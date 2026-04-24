@@ -1,8 +1,27 @@
 {
   "extends": "@electron-toolkit/tsconfig/tsconfig.node.json",
-  "include": ["electron.vite.config.*", "src/main/**/*", "src/preload/**/*"],
+  "include": [
+    "electron.vite.config.*",
+    "src/main/**/*",
+    "src/preload/**/*",
+    "src/shared/**/*",
+    "src/db/**/*",
+    "src/outputs/**/*",
+    "src/ai/**/*",
+    "src/media/**/*"
+  ],
   "compilerOptions": {
     "composite": true,
+    "baseUrl": ".",
+    "paths": {
+      "@main/*": ["src/main/*"],
+      "@shared/*": ["src/shared/*"],
+      "@db/*": ["src/db/*"],
+      "@outputs/*": ["src/outputs/*"],
+      "@ai/*": ["src/ai/*"],
+      "@media/*": ["src/media/*"],
+      "@assets/*": ["src/assets/*"]
+    },
     "types": ["electron-vite/node"]
   }
 }

@@ -2,12 +2,36 @@ import { resolve } from 'path'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 
+const sharedAliases = {
+  '@shared': resolve('src/shared'),
+  '@assets': resolve('src/assets')
+}
+
 export default defineConfig({
-  main: {},
-  preload: {},
+  main: {
+    resolve: {
+      alias: {
+        ...sharedAliases,
+        '@main': resolve('src/main'),
+        '@db': resolve('src/db'),
+        '@outputs': resolve('src/outputs'),
+        '@ai': resolve('src/ai'),
+        '@media': resolve('src/media')
+      }
+    }
+  },
+  preload: {
+    resolve: {
+      alias: {
+        ...sharedAliases,
+        '@preload': resolve('src/preload')
+      }
+    }
+  },
   renderer: {
     resolve: {
       alias: {
+        ...sharedAliases,
         '@renderer': resolve('src/renderer/src')
       }
     },
