@@ -1,0 +1,340 @@
+# VERSAI_DEVELOPMENT_TICKETS
+### Detailed Delivery Backlog (Not overly granular)
+
+---
+
+## EPIC 1: PROJECT FOUNDATION
+
+### VRS-001 — Initialize Electron + React + TypeScript Workspace
+Create the base monorepo/project structure with Electron, React, TypeScript, Vite, ESLint, Prettier, and package scripts for development/build.
+
+### VRS-002 — Configure Application Architecture Skeleton
+Create main/, renderer/, shared/, db/, outputs/, ai/, media/, and assets/ folders with clean import aliases and conventions.
+
+### VRS-003 — Add CI / Quality Gates
+Set up linting, formatting, type-checking, and automated build validation for every push/merge.
+
+### VRS-004 — Implement Environment + App Config System
+Create config loading for dev/prod paths, feature flags, logs, and future premium toggles.
+
+---
+
+## EPIC 2: ELECTRON DESKTOP CORE
+
+### VRS-005 — Create Main Application Window
+Build the primary operator workspace window with restoreable size, state persistence, and minimum startup latency.
+
+### VRS-006 — Implement Secure Preload Bridge
+Expose typed safe APIs via window.api for filesystem, database, displays, settings, and project actions.
+
+### VRS-007 — Build Native Menu + Shortcuts Layer
+Create app menus, keyboard accelerators, and cross-platform shortcuts for common actions.
+
+### VRS-008 — Add Auto Update Infrastructure (Disabled by Default)
+Prepare optional update system with manual user-controlled update flow.
+
+---
+
+## EPIC 3: DESIGN SYSTEM + UI FRAMEWORK
+
+### VRS-009 — Build Global Theme System
+Implement dark mode default theme with tokens for spacing, typography, borders, status colors, and panel styling.
+
+### VRS-010 — Create Shared UI Component Library
+Build reusable Button, Input, Modal, Panel, Toolbar, Tabs, SplitPane, Toast, Dropdown, and Dialog primitives.
+
+### VRS-011 — Implement Responsive Panel Layout Engine
+Create resizable/collapsible workspace panels for service flow, output preview, and bottom browser zones.
+
+### VRS-012 — Add Notification / Toast System
+Build lightweight user feedback for saves, imports, errors, warnings, and background tasks.
+
+---
+
+## EPIC 4: APPLICATION STATE
+
+### VRS-013 — Implement Zustand Global Stores
+Create modular stores for UI, service flow, media, outputs, settings, and live presentation state.
+
+### VRS-014 — Add Persistent UI Preferences
+Remember panel sizes, selected tabs, recent projects, and preferred startup behavior.
+
+### VRS-015 — Create Undo / Redo Infrastructure
+Implement reversible state changes for service flow edits and accidental workspace operations.
+
+---
+
+## EPIC 5: DATABASE + LOCAL DATA
+
+### VRS-016 — Integrate SQLite Database Layer
+Add SQLite runtime with migration system and typed query access.
+
+### VRS-017 — Create Core Schema Tables
+Implement songs, slides, services, service_items, media, settings, tags, recent_items tables.
+
+### VRS-018 — Build Repository Layer
+Create clean services for reading/writing songs, slides, services, settings, and media metadata.
+
+### VRS-019 — Add Backup / Restore System
+Allow local backups of project data and settings with import/export support.
+
+---
+
+## EPIC 6: MAIN WORKSPACE UI
+
+### VRS-020 — Build Operator Workspace Shell
+Create top bar, left agenda panel, dual preview/live center area, bottom browser zone, quick controls footer.
+
+### VRS-021 — Implement Top Toolbar Actions
+Add service title, save state, global search, outputs button, settings button, editor access.
+
+### VRS-022 — Build Keyboard Command System
+Support Next, Previous, Go Live, Blackout, Logo, Clear, Save, Search shortcuts.
+
+### VRS-023 — Add Launch Overlay Modal
+On startup show New Service, Open Existing, Load Last Service, Continue Blank Workspace.
+
+---
+
+## EPIC 7: SERVICE FLOW / AGENDA
+
+### VRS-024 — Build Service Flow Panel
+Create reorderable vertical agenda list with item icons, titles, active states, and drag-and-drop.
+
+### VRS-025 — Add Service Flow CRUD Actions
+Support add, duplicate, delete, rename, move, notes, reorder, and bulk clear.
+
+### VRS-026 — Implement Current / Preview Status Indicators
+Show which item is live, selected, completed, or pending.
+
+### VRS-027 — Add Save / Load Services
+Persist complete service plans and reopen later.
+
+### VRS-028 — Add Service Templates
+Support reusable service layouts like Sunday Morning, Youth Night, Prayer Meeting.
+
+---
+
+## EPIC 8: PRESENTATION ENGINE
+
+### VRS-029 — Build Preview / Live State Engine
+Maintain separate preview and live selections with safe transitions between them.
+
+### VRS-030 — Implement Scene Renderer MVP
+Render text, background image, lyric slides, timers, and basic media scenes.
+
+### VRS-031 — Add Transition System
+Support cut, fade, dissolve, and configurable default transitions.
+
+### VRS-032 — Build Blackout / Logo / Clear Modes
+Instant emergency output controls for live services.
+
+### VRS-033 — Optimize Render Performance
+Ensure smooth transitions and low-latency updates on modest hardware.
+
+---
+
+## EPIC 9: SONGS MODULE
+
+### VRS-034 — Build Song Library Browser
+Searchable songs list with sorting, tags, favorites, and recent usage.
+
+### VRS-035 — Build Song Editor
+Separate editor window for title, metadata, lyrics sections, formatting, and save actions.
+
+### VRS-036 — Implement Lyric Section Model
+Support Verse, Chorus, Bridge, Tag, Outro structures.
+
+### VRS-037 — Add Song-to-Service Flow Actions
+Preview song, add song to agenda, present instantly.
+
+### VRS-038 — Implement Lyrics Search
+Search by title, artist, lyric phrase, or tags.
+
+### VRS-039 — Add Song Import / Export
+Support JSON/text imports and future compatibility formats.
+
+---
+
+## EPIC 10: SCRIPTURE MODULE
+
+### VRS-040 — Build Bible Module Loader
+Install and manage Bible translations stored locally.
+
+### VRS-041 — Create Scripture Search Interface
+Support direct references, keyword search, recent passages, favorites.
+
+### VRS-042 — Add Scripture Rendering Templates
+Display verses with configurable fonts, backgrounds, lower thirds, multi-verse layouts.
+
+### VRS-043 — Implement Translation Switching
+Quickly swap between installed Bible versions.
+
+### VRS-044 — Add Scripture to Agenda / Present Now
+Fast operator workflow for live use.
+
+---
+
+## EPIC 11: SLIDES MODULE
+
+### VRS-045 — Build Slides Library
+Manage sermon decks, announcements, notices, timers, and reusable decks.
+
+### VRS-046 — Build Slide Editor
+Separate editor for thumbnails, canvas, text blocks, images, and slide properties.
+
+### VRS-047 — Add Slide Deck Presentation Support
+Present full decks or single slides into preview/live outputs.
+
+### VRS-048 — Implement PowerPoint Import Pipeline
+Allow PPTX import with best-effort layout conversion.
+
+---
+
+## EPIC 12: MEDIA MODULE
+
+### VRS-049 — Build Media Library Browser
+Manage videos, images, motion backgrounds, folders, and recent uploads.
+
+### VRS-050 — Implement FFmpeg Metadata Pipeline
+Generate thumbnails, detect duration/resolution, and cache metadata.
+
+### VRS-051 — Add Video Playback Support
+Reliable playback with preload and loop options.
+
+### VRS-052 — Add Image / Background Presentation
+Use stills and loops as slide backgrounds or standalone scenes.
+
+### VRS-053 — Add Missing File Recovery Tools
+Relink moved media files without losing references.
+
+---
+
+## EPIC 13: OUTPUTS + DISPLAYS
+
+### VRS-054 — Detect Connected Displays
+Enumerate monitors/projectors and expose assignment controls.
+
+### VRS-055 — Create Main Audience Output Window
+Dedicated clean output window for projector/LED wall.
+
+### VRS-056 — Create Stage / Confidence Output
+Separate lyrics/notes display for musicians and speakers.
+
+### VRS-057 — Add Stream Output Window
+Clean capture window for OBS or livestream software.
+
+### VRS-058 — Build Output Routing UI
+Assign content types to displays with easy visual mapping.
+
+---
+
+## EPIC 14: SEARCH + PRODUCTIVITY
+
+### VRS-059 — Build Global Search Engine
+One search bar for songs, scriptures, media, slides, and recent items.
+
+### VRS-060 — Add Quick Insert Commands
+Keyboard-first add actions to push content into agenda fast.
+
+### VRS-061 — Implement Recents / Favorites System
+Track common content for volunteer speed.
+
+---
+
+## EPIC 15: RELIABILITY + RECOVERY
+
+### VRS-062 — Implement Autosave Engine
+Regularly save workspace state, service data, and editors.
+
+### VRS-063 — Add Crash Recovery Session Restore
+Restore the last session after unexpected closure.
+
+### VRS-064 — Build Error Boundary UX
+Graceful UI fallback with logs instead of blank crashes.
+
+### VRS-065 — Add Logging + Diagnostics
+Structured logs for playback, outputs, database, and crashes.
+
+---
+
+## EPIC 16: PERFORMANCE HARDENING
+
+### VRS-066 — Optimize Large Libraries
+Virtualized lists and efficient search for thousands of songs/media files.
+
+### VRS-067 — Optimize Startup Time
+Lazy-load non-critical modules and minimize boot path.
+
+### VRS-068 — Optimize Memory Usage
+Prevent leaks from media previews, windows, listeners, and caches.
+
+---
+
+## EPIC 17: SETTINGS + ADMIN
+
+### VRS-069 — Build Settings Center
+General, appearance, outputs, media, shortcuts, backups, AI, plugins.
+
+### VRS-070 — Add Theme / Branding Controls
+Fonts, logo screen, church branding defaults.
+
+### VRS-071 — Add Hotkey Customization
+Allow user-defined keyboard shortcuts.
+
+---
+
+## EPIC 18: AI FEATURES (POST-MVP)
+
+### VRS-072 — Implement Smart Lyric Parsing
+Convert pasted raw lyrics into structured sections.
+
+### VRS-073 — Add Semantic Search
+Search meaning-based queries across songs and scripture.
+
+### VRS-074 — Add Live Scripture Suggestions
+Speech/transcript driven verse suggestions during preaching.
+
+### VRS-075 — Add Local AI Settings + Model Manager
+Manage downloads and CPU-friendly model options.
+
+---
+
+## EPIC 19: PACKAGING + RELEASE
+
+### VRS-076 — Configure Production Builds
+Signed Windows installers and release artifacts.
+
+### VRS-077 — Create First-Run Setup Wizard
+Guide users through displays, folders, Bible packs, and preferences.
+
+### VRS-078 — Build In-App Feedback / Bug Report Tool
+Collect beta feedback from real churches.
+
+---
+
+## EPIC 20: BETA READINESS
+
+### VRS-079 — Run End-to-End Reliability Test Pass
+Simulate real services with songs, scripture, media, multiple outputs.
+
+### VRS-080 — Prepare Beta Demo Content
+Seed sample songs, media, templates, and fake services.
+
+### VRS-081 — Launch Closed Church Beta Program
+Deploy to selected churches and gather structured feedback.
+
+---
+
+# RECOMMENDED MVP CUTOFF
+
+Ship MVP after:
+VRS-001 through VRS-071 (excluding optional AI tickets)
+
+# POST-MVP
+
+VRS-072 onward
+
+# CRITICAL PATH TO FIRST LIVE SERVICE
+
+Foundation → Workspace → Service Flow → Songs → Scripture → Renderer → Outputs → Reliability
