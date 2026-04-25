@@ -1,8 +1,13 @@
 import { contextBridge } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 
+import { ipcRenderer } from 'electron'
+import { AppConfig } from '@shared/config'
+
 // Custom APIs for renderer
-const api = {}
+const api = {
+  getConfig: (): Promise<AppConfig> => ipcRenderer.invoke('get-config')
+}
 
 // Use `contextBridge` APIs to expose Electron APIs to
 // renderer only if context isolation is enabled, otherwise
