@@ -1,4 +1,4 @@
-import { app, Menu, MenuItemConstructorOptions, shell } from 'electron'
+import { app, Menu, MenuItemConstructorOptions, shell, BrowserWindow } from 'electron'
 
 export function setupAppMenu(): void {
   const isMac = process.platform === 'darwin'
@@ -30,30 +30,38 @@ export function setupAppMenu(): void {
         {
           label: 'New Project',
           accelerator: 'CmdOrCtrl+N',
-          click: (item, focusedWindow) => {
-            if (focusedWindow) focusedWindow.webContents.send('menu-action', 'new-project')
+          click: (_item, focusedWindow) => {
+            if (focusedWindow && 'webContents' in focusedWindow) {
+              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'new-project')
+            }
           }
         },
         {
           label: 'Open Project',
           accelerator: 'CmdOrCtrl+O',
-          click: (item, focusedWindow) => {
-            if (focusedWindow) focusedWindow.webContents.send('menu-action', 'open-project')
+          click: (_item, focusedWindow) => {
+            if (focusedWindow && 'webContents' in focusedWindow) {
+              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-project')
+            }
           }
         },
         {
           label: 'Save',
           accelerator: 'CmdOrCtrl+S',
-          click: (item, focusedWindow) => {
-            if (focusedWindow) focusedWindow.webContents.send('menu-action', 'save-project')
+          click: (_item, focusedWindow) => {
+            if (focusedWindow && 'webContents' in focusedWindow) {
+              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'save-project')
+            }
           }
         },
         { type: 'separator' },
         {
           label: 'Settings',
           accelerator: 'CmdOrCtrl+,',
-          click: (item, focusedWindow) => {
-            if (focusedWindow) focusedWindow.webContents.send('menu-action', 'open-settings')
+          click: (_item, focusedWindow) => {
+            if (focusedWindow && 'webContents' in focusedWindow) {
+              ;(focusedWindow as BrowserWindow).webContents.send('menu-action', 'open-settings')
+            }
           }
         },
         { type: 'separator' },
