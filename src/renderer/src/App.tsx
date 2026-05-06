@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import Versions from './components/Versions'
 import electronLogo from './assets/electron.svg'
-import { signalRendererReady } from './ipc'
 
 function App(): React.JSX.Element {
   const ipcHandle = (): void => window.electron.ipcRenderer.send('ping')
@@ -9,7 +8,7 @@ function App(): React.JSX.Element {
   useEffect(() => {
     // Small timeout to ensure everything is rendered and stable
     const timer = setTimeout(() => {
-      signalRendererReady()
+      window.api.app.signalReady()
     }, 500)
     return () => clearTimeout(timer)
   }, [])

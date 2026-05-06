@@ -1,11 +1,9 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
-import { AppConfig } from '../shared/config'
+import { VersaiAPI } from '../shared/types'
 
 declare global {
   interface Window {
     electron: ElectronAPI
-    api: {
-      getConfig: () => Promise<AppConfig>
-    }
+    api: VersaiAPI
   }
 }

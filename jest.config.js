@@ -11,7 +11,10 @@ module.exports = {
     '^.+\\.tsx?$': [
       'ts-jest',
       {
-        esModuleInterop: true
+        tsconfig: 'tsconfig.node.json',
+        diagnostics: {
+          ignoreCodes: [1343]
+        }
       }
     ]
   }

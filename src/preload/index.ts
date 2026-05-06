@@ -1,12 +1,41 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-
-import { ipcRenderer } from 'electron'
-import { AppConfig } from '@shared/config'
+import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
-const api = {
-  getConfig: (): Promise<AppConfig> => ipcRenderer.invoke('get-config')
+const api: VersaiAPI = {
+  fs: {
+    selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
+    readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
+    writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content)
+  },
+  db: {
+    query: (sql, params) => ipcRenderer.invoke('db:query', sql, params),
+    execute: (sql, params) => ipcRenderer.invoke('db:execute', sql, params)
+  },
+  display: {
+    getScreens: () => ipcRenderer.invoke('display:getScreens'),
+    getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen')
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    update: (settings) => ipcRenderer.invoke('settings:update', settings)
+  },
+  project: {
+    create: (name, path) => ipcRenderer.invoke('project:create', name, path),
+    open: (path) => ipcRenderer.invoke('project:open', path),
+    save: (metadata) => ipcRenderer.invoke('project:save', metadata)
+  },
+  app: {
+    signalReady: () => ipcRenderer.send('renderer-ready'),
+    onMenuAction: (callback: (action: string) => void): (() => void) => {
+      const handler = (_event: unknown, action: string): void => callback(action)
+      ipcRenderer.on('menu-action', handler)
+      return () => {
+        ipcRenderer.removeListener('menu-action', handler)
+      }
+    }
+  }
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

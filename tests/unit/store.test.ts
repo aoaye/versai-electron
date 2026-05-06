@@ -1,6 +1,5 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 import { getStoredWindowState, setStoredWindowState, resetStore } from '../../src/main/store'
-import Store = require('electron-store')
+import Store from 'electron-store'
 
 jest.mock('electron-store')
 

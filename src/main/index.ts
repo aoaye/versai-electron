@@ -1,8 +1,8 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
-import { loadAppConfig } from './config'
-
 import { createMainWindow, createSplashWindow } from './windowManager'
+import { registerIpcHandlers } from './ipcHandlers'
+import { setupAppMenu } from './menu'
 
 function createWindow(): void {
   const splash = createSplashWindow()
@@ -34,7 +34,8 @@ app.whenReady().then(() => {
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
-  ipcMain.handle('get-config', () => loadAppConfig())
+  registerIpcHandlers()
+  setupAppMenu()
   createWindow()
 
   app.on('activate', function () {
