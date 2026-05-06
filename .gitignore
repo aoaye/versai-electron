@@ -4,3 +4,15 @@ out
 .DS_Store
 .eslintcache
 *.log*
+
+# Testing
+playwright-report
+test-results
+coverage
+
+# IDE
+.vscode
+.idea
+
+# OS
+Thumbs.db
