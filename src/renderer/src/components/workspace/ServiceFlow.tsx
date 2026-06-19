@@ -62,6 +62,8 @@ export interface ServiceFlowProps {
   onMoveDown?: (id: string) => void
   onEditNotes?: (id: string) => void
   onClearAll?: () => void
+  onApplyTemplate?: () => void
+  onSaveTemplate?: () => void
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
@@ -370,7 +372,9 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onMoveUp,
   onMoveDown,
   onEditNotes,
-  onClearAll
+  onClearAll,
+  onApplyTemplate,
+  onSaveTemplate
 }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -460,7 +464,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               ]}
             />
           )}
-          {onClearAll && (
+          {(onClearAll || onApplyTemplate || onSaveTemplate) && (
             <Dropdown
               align="right"
               trigger={
@@ -472,13 +476,37 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                 </button>
               }
               items={[
-                {
-                  id: 'clear-all',
-                  label: 'Clear All Items',
-                  icon: <Trash size={12} weight="bold" />,
-                  variant: 'danger',
-                  onClick: onClearAll
-                }
+                ...(onApplyTemplate
+                  ? [
+                      {
+                        id: 'apply-template',
+                        label: 'Apply Service Template...',
+                        icon: <FileText size={12} weight="bold" />,
+                        onClick: onApplyTemplate
+                      }
+                    ]
+                  : []),
+                ...(onSaveTemplate
+                  ? [
+                      {
+                        id: 'save-template',
+                        label: 'Save Layout as Template...',
+                        icon: <Copy size={12} weight="bold" />,
+                        onClick: onSaveTemplate
+                      }
+                    ]
+                  : []),
+                ...(onClearAll
+                  ? [
+                      {
+                        id: 'clear-all',
+                        label: 'Clear All Items',
+                        icon: <Trash size={12} weight="bold" />,
+                        variant: 'danger' as const,
+                        onClick: onClearAll
+                      }
+                    ]
+                  : [])
               ]}
             />
           )}

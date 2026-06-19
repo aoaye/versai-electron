@@ -70,6 +70,20 @@ export interface KeyboardShortcuts {
   search: string
 }
 
+export interface TemplateItemSpec {
+  title: string
+  type: 'song' | 'scripture' | 'presentation' | 'other'
+  slides: string[]
+}
+
+export interface ServiceTemplate {
+  id: string
+  name: string
+  description: string
+  items: TemplateItemSpec[]
+  isCustom?: boolean
+}
+
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system'
   language: string
@@ -80,6 +94,7 @@ export interface AppSettings {
   startupBehavior?: 'dashboard' | 'last-project' | 'new-project'
   shortcuts?: KeyboardShortcuts
   defaultLocation?: string
+  customTemplates?: ServiceTemplate[]
 }
 
 export interface UpdateStatus {
@@ -108,7 +123,12 @@ export interface VersaiAPI {
     update: (settings: Partial<AppSettings>) => Promise<IpcResponse<void>>
   }
   project: {
-    create: (name: string, path: string) => Promise<IpcResponse<ProjectData>>
+    create: (
+      name: string,
+      path: string,
+      initialItems?: ProjectItem[],
+      initialSlidesData?: Record<string, ProjectSlide[]>
+    ) => Promise<IpcResponse<ProjectData>>
     open: (path: string) => Promise<IpcResponse<ProjectData>>
     save: (
       metadata: ProjectMetadata | null,

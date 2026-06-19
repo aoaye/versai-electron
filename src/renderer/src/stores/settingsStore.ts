@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import { PanelStates, ProjectMetadata, AppSettings, KeyboardShortcuts } from '../../../shared/types'
+import {
+  PanelStates,
+  ProjectMetadata,
+  AppSettings,
+  KeyboardShortcuts,
+  ServiceTemplate
+} from '../../../shared/types'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
@@ -11,6 +17,7 @@ export interface SettingsState {
   startupBehavior: 'dashboard' | 'last-project' | 'new-project'
   shortcuts?: KeyboardShortcuts
   defaultLocation?: string
+  customTemplates: ServiceTemplate[]
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -35,6 +42,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   recentProjects: [],
   startupBehavior: 'dashboard',
   defaultLocation: '',
+  customTemplates: [],
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -56,6 +64,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         recentProjects: res.data.recentProjects || [],
         startupBehavior: res.data.startupBehavior || 'dashboard',
         defaultLocation: res.data.defaultLocation || '',
+        customTemplates: res.data.customTemplates || [],
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

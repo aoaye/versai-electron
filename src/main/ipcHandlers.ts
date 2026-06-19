@@ -272,7 +272,13 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'project:create',
-    async (_event, name: string, dirPath: string): Promise<IpcResponse<ProjectData>> => {
+    async (
+      _event,
+      name: string,
+      dirPath: string,
+      initialItems?: ProjectItem[],
+      initialSlidesData?: Record<string, ProjectSlide[]>
+    ): Promise<IpcResponse<ProjectData>> => {
       try {
         await fs.mkdir(dirPath, { recursive: true })
         const metadata: ProjectMetadata = {
@@ -283,8 +289,8 @@ export function registerIpcHandlers(): void {
         }
         const data: ProjectData = {
           metadata,
-          items: [],
-          slidesData: {}
+          items: initialItems || [],
+          slidesData: initialSlidesData || {}
         }
         const filePath = path.join(dirPath, `${name}.json`)
         await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')

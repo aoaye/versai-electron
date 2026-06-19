@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
-import { MagnifyingGlass, X, Monitor, TextT, Gear } from '@phosphor-icons/react'
+import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
-import { ProjectData, ProjectMetadata } from '../../shared/types'
+import { ProjectData, ProjectMetadata, ServiceTemplate } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
@@ -16,6 +16,155 @@ import {
 } from './stores'
 
 // Mock Workspace Data
+
+const PRESET_TEMPLATES: ServiceTemplate[] = [
+  {
+    id: 'blank',
+    name: 'Blank',
+    description: 'Create a clean, empty presentation agenda.',
+    items: []
+  },
+  {
+    id: 'full-church-service',
+    name: 'Full Church Service',
+    description:
+      'Standard liturgical template with worship sets, scripture, announcements, and sermon.',
+    items: [
+      {
+        title: 'Welcome / Call to Worship',
+        type: 'other',
+        slides: ['Welcome to Worship\n\nWe are glad you are here!']
+      },
+      {
+        title: 'Opening Hymn',
+        type: 'song',
+        slides: ['Opening Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nLet us prepare our hearts for worship.']
+      },
+      {
+        title: 'Worship Set',
+        type: 'song',
+        slides: ['Worship Song\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Announcements',
+        type: 'presentation',
+        slides: ['Weekly Announcements\n\n- Upcoming Events\n- Community News']
+      },
+      {
+        title: 'Scripture Reading',
+        type: 'scripture',
+        slides: ['Scripture Reading\n\n[Book Chapter:Verse]\n\n"Enter passage text here..."']
+      },
+      {
+        title: 'Sermon',
+        type: 'presentation',
+        slides: ['Sermon Title\n\nSermon Notes and Key Points']
+      },
+      {
+        title: 'Response Song',
+        type: 'song',
+        slides: ['Closing Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Closing Prayer & Benediction',
+        type: 'other',
+        slides: ['Benediction\n\nGo in peace to love and serve the Lord.']
+      }
+    ]
+  },
+  {
+    id: 'worship-session',
+    name: 'Worship Session',
+    description: 'A template focused entirely on music worship sets.',
+    items: [
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nPreparing our hearts for worship.']
+      },
+      {
+        title: 'Praise Song 1',
+        type: 'song',
+        slides: ['Praise Song 1\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Praise Song 2',
+        type: 'song',
+        slides: ['Praise Song 2\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Worship Song 3',
+        type: 'song',
+        slides: ['Worship Song 3\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Worship Song 4',
+        type: 'song',
+        slides: ['Worship Song 4\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Closing Prayer',
+        type: 'other',
+        slides: ['Closing Prayer\n\nDismissal and final blessings.']
+      }
+    ]
+  },
+  {
+    id: 'sermon-teaching',
+    name: 'Sermon/Teaching',
+    description: 'Designed for teaching sessions, classes, or sermon-only presentations.',
+    items: [
+      {
+        title: 'Welcome & Scripture',
+        type: 'scripture',
+        slides: ["Scripture Reading\n\nRead and reflect on God's word."]
+      },
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nInviting wisdom and guidance.']
+      },
+      {
+        title: 'Sermon / Presentation',
+        type: 'presentation',
+        slides: ['Presentation Title\n\nKey details and teachings...']
+      },
+      {
+        title: 'Closing Prayer',
+        type: 'other',
+        slides: ['Closing Prayer\n\nFinal thoughts and dismissal.']
+      }
+    ]
+  },
+  {
+    id: 'media-announcement',
+    name: 'Media/Announcement',
+    description: 'Ideal for announcement loops and media preshows.',
+    items: [
+      {
+        title: 'Welcome Slide',
+        type: 'presentation',
+        slides: ['Welcome to VersAI\n\nPreshow slides starting soon.']
+      },
+      {
+        title: 'Announcement Loop',
+        type: 'presentation',
+        slides: ['Weekly Announcements\n\nSlide 1 details...', 'Slide 2 details...']
+      },
+      {
+        title: 'Media Presentation',
+        type: 'presentation',
+        slides: ['Special Presentation\n\nFeaturing media showcase.']
+      },
+      { title: 'Outro Slide', type: 'other', slides: ['Thank You\n\nHave a blessed week!'] }
+    ]
+  }
+]
 
 const slidesData: Record<string, Slide[]> = {
   opening: [
@@ -101,6 +250,13 @@ function App(): React.JSX.Element {
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
 
+  // Template Modal States
+  const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
+  const [isSaveTemplateModalOpen, setIsSaveTemplateModalOpen] = useState(false)
+  const [newTemplateName, setNewTemplateName] = useState('')
+  const [newTemplateDesc, setNewTemplateDesc] = useState('')
+  const [newProjectTemplateId, setNewProjectTemplateId] = useState('blank')
+
   // Notes Modal and Clear All Modal States
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
@@ -150,7 +306,8 @@ function App(): React.JSX.Element {
     addRecentProject,
     clearRecentProjects,
     shortcuts,
-    defaultLocation
+    defaultLocation,
+    customTemplates
   } = useSettingsStore()
 
   useEffect(() => {
@@ -399,6 +556,113 @@ function App(): React.JSX.Element {
       }
     })
   }, [activeProject, items, addRecentProject, toast])
+
+  const handleApplyTemplate = useCallback(
+    (templateId: string): void => {
+      const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
+        (t) => t.id === templateId
+      )
+      if (!selectedTemplate) return
+
+      // 1. Wipe existing timeline items and slide contents
+      for (const key in slidesData) {
+        delete slidesData[key]
+      }
+
+      // 2. Generate template items and slides
+      const newItems: ServiceItem[] = []
+      selectedTemplate.items.forEach((itemSpec, idx) => {
+        const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
+        newItems.push({
+          id: itemId,
+          title: itemSpec.title,
+          type: itemSpec.type
+        })
+        slidesData[itemId] = itemSpec.slides.map((text, sIdx) => ({
+          id: `${itemId}-${sIdx + 1}`,
+          text
+        }))
+      })
+
+      // 3. Update store timeline
+      setItems(newItems, true)
+      clearHistory()
+
+      // 4. Update selections
+      if (newItems.length > 0) {
+        const firstItemId = newItems[0].id
+        setActiveServiceId(firstItemId)
+        const firstItemSlides = slidesData[firstItemId] || []
+        setSlides(firstItemSlides)
+        setActiveSlideId(firstItemSlides[0]?.id || '')
+      } else {
+        setActiveServiceId('')
+        setSlides([])
+        setActiveSlideId('')
+      }
+
+      setHasUnsavedChanges(true)
+      setIsTemplateModalOpen(false)
+      toast(`Applied template: ${selectedTemplate.name}`, 'success')
+    },
+    [
+      customTemplates,
+      setItems,
+      clearHistory,
+      setActiveServiceId,
+      setSlides,
+      setActiveSlideId,
+      setHasUnsavedChanges,
+      setIsTemplateModalOpen,
+      toast
+    ]
+  )
+
+  const handleSaveTemplateSubmit = useCallback((): void => {
+    if (!newTemplateName.trim()) {
+      toast('Template name is required', 'warning')
+      return
+    }
+
+    const itemsSpec = items.map((item) => {
+      const itemSlides = slidesData[item.id] || []
+      return {
+        title: item.title,
+        type: item.type,
+        slides: itemSlides.map((slide) => slide.text)
+      }
+    })
+
+    const newTemplate: ServiceTemplate = {
+      id: `template-${Date.now()}`,
+      name: newTemplateName.trim(),
+      description: newTemplateDesc.trim() || 'Custom service flow layout template.',
+      items: itemsSpec,
+      isCustom: true
+    }
+
+    const currentTemplates = customTemplates || []
+    updateSettings({
+      customTemplates: [...currentTemplates, newTemplate]
+    })
+      .then(() => {
+        setIsSaveTemplateModalOpen(false)
+        setNewTemplateName('')
+        setNewTemplateDesc('')
+        toast(`Saved template "${newTemplate.name}" successfully!`, 'success')
+      })
+      .catch((err) => {
+        toast(err?.message || 'Failed to save template', 'danger')
+      })
+  }, [
+    newTemplateName,
+    newTemplateDesc,
+    items,
+    customTemplates,
+    updateSettings,
+    setIsSaveTemplateModalOpen,
+    toast
+  ])
 
   // Global search parser
   const getSearchResults = (): Array<{
@@ -1031,6 +1295,12 @@ function App(): React.JSX.Element {
                 onMoveDown={handleMoveDown}
                 onEditNotes={handleOpenEditNotes}
                 onClearAll={() => setIsClearAllModalOpen(true)}
+                onApplyTemplate={() => setIsTemplateModalOpen(true)}
+                onSaveTemplate={() => {
+                  setNewTemplateName('')
+                  setNewTemplateDesc('')
+                  setIsSaveTemplateModalOpen(true)
+                }}
               />
             }
             leftCollapsed={panelStates?.leftCollapsed}
@@ -1141,7 +1411,36 @@ function App(): React.JSX.Element {
                   setNewProjectError('Project directory path is required')
                   return
                 }
-                const res = await window.api.project.create(newProjectName, newProjectPath)
+                const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
+                  (t) => t.id === newProjectTemplateId
+                )
+
+                let initialItems: ServiceItem[] | undefined
+                let initialSlidesData: Record<string, Slide[]> | undefined
+
+                if (selectedTemplate && selectedTemplate.items.length > 0) {
+                  initialItems = []
+                  initialSlidesData = {}
+                  selectedTemplate.items.forEach((itemSpec, idx) => {
+                    const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
+                    initialItems!.push({
+                      id: itemId,
+                      title: itemSpec.title,
+                      type: itemSpec.type
+                    })
+                    initialSlidesData![itemId] = itemSpec.slides.map((text, sIdx) => ({
+                      id: `${itemId}-${sIdx + 1}`,
+                      text
+                    }))
+                  })
+                }
+
+                const res = await window.api.project.create(
+                  newProjectName,
+                  newProjectPath,
+                  initialItems,
+                  initialSlidesData
+                )
                 if (res.success && res.data) {
                   handleProjectOpenSuccess(res.data)
                   toast(`Project "${res.data.metadata.name}" created successfully!`, 'success')
@@ -1150,6 +1449,7 @@ function App(): React.JSX.Element {
                   setNewProjectName('')
                   setNewProjectPath('')
                   setNewProjectError('')
+                  setNewProjectTemplateId('blank')
                 } else {
                   setNewProjectError(res.error?.message || 'Failed to create project')
                 }
@@ -1181,6 +1481,22 @@ function App(): React.JSX.Element {
               }
             }}
           />
+          <div className="flex flex-col gap-2xs">
+            <label className="text-xs font-semibold text-text-secondary">
+              Order of Service Template
+            </label>
+            <select
+              value={newProjectTemplateId}
+              onChange={(e) => setNewProjectTemplateId(e.target.value)}
+              className="bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-pointer h-9"
+            >
+              {[...PRESET_TEMPLATES, ...customTemplates].map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} — {t.description}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="flex flex-col gap-2xs">
             <label className="text-xs font-semibold text-text-secondary">Project Directory</label>
             <div className="flex gap-xs">
@@ -1459,6 +1775,53 @@ function App(): React.JSX.Element {
               <p className="text-xs text-text-muted italic">No recent projects history.</p>
             )}
           </div>
+
+          {/* Custom Templates Section */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">
+              Custom Service Templates
+            </span>
+            <p className="text-[10px] text-text-muted">
+              Manage your saved custom order of service templates.
+            </p>
+            {customTemplates && customTemplates.length > 0 ? (
+              <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs">
+                {customTemplates.map((template) => (
+                  <div
+                    key={template.id}
+                    className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                  >
+                    <div className="flex flex-col truncate flex-1 pr-sm">
+                      <span className="font-semibold text-text-primary truncate">
+                        {template.name}
+                      </span>
+                      <span className="text-[10px] text-text-muted truncate">
+                        {template.description}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        const confirmDelete = window.confirm(
+                          `Are you sure you want to delete the template "${template.name}"?`
+                        )
+                        if (confirmDelete) {
+                          const updated = customTemplates.filter((t) => t.id !== template.id)
+                          updateSettings({ customTemplates: updated })
+                          toast(`Deleted template "${template.name}"`, 'success')
+                        }
+                      }}
+                      className="text-text-muted hover:text-status-danger p-2xs cursor-pointer bg-transparent border-0"
+                      title="Delete template"
+                    >
+                      <Trash size={12} weight="bold" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-text-muted italic">No custom templates saved.</p>
+            )}
+          </div>
         </div>
       </Dialog>
 
@@ -1667,6 +2030,80 @@ function App(): React.JSX.Element {
             Are you sure you want to clear all items in the service timeline? This will empty your
             timeline. This action can be undone with Ctrl+Z.
           </p>
+        </div>
+      </Dialog>
+
+      {/* Apply Service Template Dialog */}
+      <Dialog
+        isOpen={isTemplateModalOpen}
+        onClose={() => setIsTemplateModalOpen(false)}
+        title="Apply Worship Service Template"
+        size="lg"
+      >
+        <div className="flex flex-col gap-sm py-xs">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            Select a layout to apply. <strong>Warning:</strong> This will replace all current items
+            in the service timeline.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-sm mt-xs max-h-[350px] overflow-y-auto pr-xs">
+            {[...PRESET_TEMPLATES, ...customTemplates].map((t) => (
+              <div
+                key={t.id}
+                onClick={() => {
+                  const confirmReplace = window.confirm(
+                    `Are you sure you want to load the template "${t.name}"? This will clear your current timeline.`
+                  )
+                  if (confirmReplace) {
+                    handleApplyTemplate(t.id)
+                  }
+                }}
+                className="p-md border border-border-subtle hover:border-border-strong hover:bg-background-secondary/50 rounded-xl cursor-pointer transition-all duration-fast flex flex-col gap-3xs group"
+              >
+                <span className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
+                  {t.name}
+                </span>
+                <span className="text-[10px] text-text-muted leading-relaxed">{t.description}</span>
+                <span className="text-[9px] text-action-primary/85 font-mono mt-xs font-bold">
+                  {t.items.length} items
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Save Layout as Template Dialog */}
+      <Dialog
+        isOpen={isSaveTemplateModalOpen}
+        onClose={() => setIsSaveTemplateModalOpen(false)}
+        title="Save Current Layout as Template"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsSaveTemplateModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveTemplateSubmit}>
+              Save Template
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-sm py-xs">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            Create a reusable service template from your active timeline items and slide contents.
+          </p>
+          <Input
+            label="Template Name"
+            placeholder="e.g. Sunday Evening Liturgy"
+            value={newTemplateName}
+            onChange={(e) => setNewTemplateName(e.target.value)}
+          />
+          <Input
+            label="Template Description (Optional)"
+            placeholder="e.g. Traditional order with response songs"
+            value={newTemplateDesc}
+            onChange={(e) => setNewTemplateDesc(e.target.value)}
+          />
         </div>
       </Dialog>
     </>
