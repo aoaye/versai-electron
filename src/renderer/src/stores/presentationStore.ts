@@ -2,12 +2,17 @@ import { create } from 'zustand'
 import { Slide } from '../components/workspace/SlideEditor'
 import { useOutputStore } from './outputStore'
 import { useServiceFlowStore } from './serviceFlowStore'
+import { useMediaStore } from './mediaStore'
 
 export interface PresentationState {
   slides: Slide[] // preview slides
   activeSlideId: string // preview slide selection ID
   liveSlides: Slide[] // live slides
   liveSlideId: string // live slide selection ID
+  countdownDuration: number
+  countdownTimeLeft: number
+  isTimerActive: boolean
+  countdownIntervalId?: ReturnType<typeof setInterval> | null
   setSlides: (slides: Slide[]) => void
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: Slide[]) => void
@@ -17,6 +22,12 @@ export interface PresentationState {
   prevSlide: () => void // navigates live slides
   nextPreviewSlide: () => void // navigates preview slides
   prevPreviewSlide: () => void // navigates preview slides
+  startTimer: (duration?: number) => void
+  stopTimer: () => void
+  resetTimer: () => void
+  timerPresets: number[]
+  addTimerPreset: (seconds: number) => void
+  removeTimerPreset: (seconds: number) => void
 }
 
 export const usePresentationStore = create<PresentationState>((set, get) => ({
@@ -24,6 +35,18 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   activeSlideId: '',
   liveSlides: [],
   liveSlideId: '',
+  countdownDuration: 300,
+  countdownTimeLeft: 300,
+  isTimerActive: false,
+  countdownIntervalId: null,
+  timerPresets: (() => {
+    try {
+      const stored = localStorage.getItem('versai_timer_presets')
+      return stored ? JSON.parse(stored) : [300, 600]
+    } catch {
+      return [300, 600]
+    }
+  })(),
   setSlides: (slides) => set({ slides }),
   setActiveSlideId: (activeSlideId) => set({ activeSlideId }),
   setLiveSlides: (liveSlides) => set({ liveSlides }),
@@ -40,6 +63,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (activeServiceId) {
       useServiceFlowStore.getState().setLiveId(activeServiceId)
     }
+    useMediaStore.getState().goLiveBackgroundMedia()
   },
   nextSlide: () => {
     const { liveSlides, liveSlideId } = get()
@@ -75,6 +99,63 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const currentIndex = slides.findIndex((slide) => slide.id === activeSlideId)
     if (currentIndex > 0) {
       set({ activeSlideId: slides[currentIndex - 1].id })
+    }
+  },
+  startTimer: (duration) => {
+    const durationSecs = duration ?? get().countdownDuration
+    set({
+      countdownDuration: durationSecs,
+      countdownTimeLeft: durationSecs,
+      isTimerActive: true
+    })
+    const existingInterval = get().countdownIntervalId
+    if (existingInterval) clearInterval(existingInterval)
+
+    const interval = setInterval(() => {
+      const { countdownTimeLeft } = get()
+      if (countdownTimeLeft <= 1) {
+        clearInterval(interval)
+        set({ countdownTimeLeft: 0, isTimerActive: false, countdownIntervalId: null })
+      } else {
+        set({ countdownTimeLeft: countdownTimeLeft - 1 })
+      }
+    }, 1000)
+
+    set({ countdownIntervalId: interval })
+  },
+  stopTimer: () => {
+    const interval = get().countdownIntervalId
+    if (interval) clearInterval(interval)
+    set({ isTimerActive: false, countdownIntervalId: null })
+  },
+  resetTimer: () => {
+    const interval = get().countdownIntervalId
+    if (interval) clearInterval(interval)
+    set({
+      isTimerActive: false,
+      countdownTimeLeft: get().countdownDuration,
+      countdownIntervalId: null
+    })
+  },
+  addTimerPreset: (seconds) => {
+    const { timerPresets } = get()
+    if (timerPresets.includes(seconds)) return
+    const updated = [...timerPresets, seconds].sort((a, b) => a - b)
+    set({ timerPresets: updated })
+    try {
+      localStorage.setItem('versai_timer_presets', JSON.stringify(updated))
+    } catch (e) {
+      console.error(e)
+    }
+  },
+  removeTimerPreset: (seconds) => {
+    const { timerPresets } = get()
+    const updated = timerPresets.filter((p) => p !== seconds)
+    set({ timerPresets: updated })
+    try {
+      localStorage.setItem('versai_timer_presets', JSON.stringify(updated))
+    } catch (e) {
+      console.error(e)
     }
   }
 }))

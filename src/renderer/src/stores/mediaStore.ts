@@ -2,14 +2,21 @@ import { create } from 'zustand'
 
 export interface MediaState {
   activeCategory: 'loops' | 'themes' | 'scriptures'
-  activeBackgroundMedia: string
+  previewBackgroundMedia: string
+  liveBackgroundMedia: string
   setActiveCategory: (category: 'loops' | 'themes' | 'scriptures') => void
-  setActiveBackgroundMedia: (media: string) => void
+  setPreviewBackgroundMedia: (media: string) => void
+  setLiveBackgroundMedia: (media: string) => void
+  goLiveBackgroundMedia: () => void
 }
 
 export const useMediaStore = create<MediaState>((set) => ({
   activeCategory: 'loops',
-  activeBackgroundMedia: '',
+  previewBackgroundMedia: '',
+  liveBackgroundMedia: '',
   setActiveCategory: (activeCategory) => set({ activeCategory }),
-  setActiveBackgroundMedia: (activeBackgroundMedia) => set({ activeBackgroundMedia })
+  setPreviewBackgroundMedia: (previewBackgroundMedia) => set({ previewBackgroundMedia }),
+  setLiveBackgroundMedia: (liveBackgroundMedia) => set({ liveBackgroundMedia }),
+  goLiveBackgroundMedia: () =>
+    set((state) => ({ liveBackgroundMedia: state.previewBackgroundMedia }))
 }))

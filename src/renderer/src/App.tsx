@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
-import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash } from '@phosphor-icons/react'
+import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash, Timer } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { ProjectData, ProjectMetadata, ServiceTemplate } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
@@ -240,6 +240,19 @@ const matchShortcut = (e: KeyboardEvent, binding: string): boolean => {
   return false
 }
 
+const formatTime = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+}
+
+const getPresetLabel = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  if (secs === 0) return `${mins} Min`
+  return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
 function App(): React.JSX.Element {
   const { theme, setTheme } = useTheme()
   const { toast } = useToast()
@@ -257,7 +270,10 @@ function App(): React.JSX.Element {
   const [newTemplateDesc, setNewTemplateDesc] = useState('')
   const [newProjectTemplateId, setNewProjectTemplateId] = useState('blank')
 
-  // Notes Modal and Clear All Modal States
+  // Notes Modal, Clear All,  // Pre-service Countdown Timer
+  const [isTimerDropdownOpen, setIsTimerDropdownOpen] = useState(false)
+  const [customMin, setCustomMin] = useState<string>('5')
+  const [customSec, setCustomSec] = useState<string>('0')
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
@@ -294,17 +310,25 @@ function App(): React.JSX.Element {
     slides,
     activeSlideId,
     liveSlideId,
+    countdownTimeLeft,
+    isTimerActive,
     setSlides,
     setActiveSlideId,
     setLiveSlides,
     setLiveSlideId,
     goLive,
     nextSlide,
-    prevSlide
+    prevSlide,
+    startTimer,
+    stopTimer,
+    resetTimer,
+    timerPresets,
+    addTimerPreset,
+    removeTimerPreset
   } = usePresentationStore()
   const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, setLiveOutputText, isNdiConnected } =
     useOutputStore()
-  const { setActiveBackgroundMedia } = useMediaStore()
+  const { setPreviewBackgroundMedia } = useMediaStore()
   const {
     panelStates,
     recentProjects,
@@ -348,6 +372,7 @@ function App(): React.JSX.Element {
       if (activeServiceId) {
         setLiveId(activeServiceId)
       }
+      useMediaStore.getState().goLiveBackgroundMedia()
     },
     [slides, setLiveSlides, setLiveSlideId, setLiveOutputText, activeServiceId, setLiveId]
   )
@@ -374,6 +399,7 @@ function App(): React.JSX.Element {
         setLiveSlideId('')
         setLiveOutputText('')
       }
+      useMediaStore.getState().goLiveBackgroundMedia()
       toast('Sent item live instantly!', 'success')
     },
     [
@@ -1264,6 +1290,157 @@ function App(): React.JSX.Element {
               <span>Editor Focus</span>
             </Button>
 
+            {/* Countdown Timer Dropdown */}
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
+                className={`text-[11px] font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
+                  isTimerActive
+                    ? 'text-status-live bg-background-secondary font-bold'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+                title="Worship Service Countdown Timer"
+              >
+                <Timer size={13} weight="bold" />
+                <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
+              </Button>
+              {isTimerDropdownOpen && (
+                <div className="absolute top-[34px] right-0 bg-background-elevated border border-border rounded-md shadow-lg p-xs z-50 w-[180px] flex flex-col gap-2xs animate-fade-in">
+                  <div className="text-[10px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
+                    Countdown Timer
+                  </div>
+
+                  {timerPresets.map((seconds) => (
+                    <div
+                      key={seconds}
+                      className="flex items-center justify-between hover:bg-background-secondary rounded-sm pr-xs text-[10px] h-6 group"
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          startTimer(seconds)
+                          setIsTimerDropdownOpen(false)
+                        }}
+                        className="text-left text-[10px] h-6 justify-start flex-1 hover:bg-transparent px-2xs"
+                      >
+                        Start {getPresetLabel(seconds)} Timer
+                      </Button>
+                      {seconds !== 300 && seconds !== 600 && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            removeTimerPreset(seconds)
+                          }}
+                          className="text-text-muted hover:text-status-recording transition-colors p-[2px] cursor-pointer"
+                          title="Remove preset"
+                        >
+                          <Trash size={11} />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+
+                  <div className="h-[1px] bg-border-subtle my-[2px]" />
+                  <div className="text-[9px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
+                    Custom Duration
+                  </div>
+                  <div className="flex items-center gap-xs px-2xs py-[2px]">
+                    <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
+                      <input
+                        type="number"
+                        min="0"
+                        max="599"
+                        value={customMin}
+                        onChange={(e) => setCustomMin(e.target.value)}
+                        className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
+                        placeholder="Min"
+                      />
+                      <span className="text-[9px] text-text-muted ml-[2px]">m</span>
+                    </div>
+                    <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
+                      <input
+                        type="number"
+                        min="0"
+                        max="59"
+                        value={customSec}
+                        onChange={(e) => setCustomSec(e.target.value)}
+                        className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
+                        placeholder="Sec"
+                      />
+                      <span className="text-[9px] text-text-muted ml-[2px]">s</span>
+                    </div>
+                  </div>
+                  <div className="flex gap-xs px-2xs py-[2px] mt-2xs">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const m = parseInt(customMin) || 0
+                        const s = parseInt(customSec) || 0
+                        const totalSeconds = m * 60 + s
+                        if (totalSeconds > 0) {
+                          startTimer(totalSeconds)
+                          setIsTimerDropdownOpen(false)
+                        } else {
+                          toast('Please enter a duration greater than 0', 'danger')
+                        }
+                      }}
+                      className="flex-1 text-[9px] h-5 py-0"
+                    >
+                      Start
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        const m = parseInt(customMin) || 0
+                        const s = parseInt(customSec) || 0
+                        const totalSeconds = m * 60 + s
+                        if (totalSeconds > 0) {
+                          addTimerPreset(totalSeconds)
+                          toast('Preset saved!', 'success')
+                        } else {
+                          toast('Please enter a duration greater than 0', 'danger')
+                        }
+                      }}
+                      className="flex-1 text-[9px] h-5 py-0"
+                    >
+                      Save
+                    </Button>
+                  </div>
+
+                  <div className="h-[1px] bg-border-subtle my-[2px]" />
+                  <div className="flex gap-2xs">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        stopTimer()
+                        setIsTimerDropdownOpen(false)
+                      }}
+                      className="flex-1 text-[10px] h-6"
+                    >
+                      Stop
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        resetTimer()
+                        setIsTimerDropdownOpen(false)
+                      }}
+                      className="flex-1 text-[10px] h-6"
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <Button
               variant="ghost"
               size="sm"
@@ -1372,8 +1549,8 @@ function App(): React.JSX.Element {
             bottom={
               <MediaBrowser
                 onSelectMedia={(name) => {
-                  setActiveBackgroundMedia(name)
-                  toast(`Applied background media: ${name}`, 'success')
+                  setPreviewBackgroundMedia(name)
+                  toast(`Selected background media: ${name} (Preview only)`, 'success')
                 }}
               />
             }

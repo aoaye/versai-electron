@@ -1,23 +1,167 @@
 import React from 'react'
-import { useOutputStore, usePresentationStore, useServiceFlowStore } from '../../stores'
+import { useOutputStore, usePresentationStore, useMediaStore } from '../../stores'
 import { Play } from '@phosphor-icons/react'
+import { NeatGradientBg } from './NeatGradientBg'
+
+const NEAT_CONFIGS = {
+  'Ambient Purple Motion': {
+    colors: [
+      { color: '#55048F', enabled: true },
+      { color: '#970359', enabled: true },
+      { color: '#000000', enabled: true },
+      { color: '#000000', enabled: true },
+      { color: '#440474', enabled: true },
+      { color: '#D9007E', enabled: true }
+    ],
+    speed: 2.5,
+    horizontalPressure: 3,
+    verticalPressure: 4,
+    waveFrequencyX: 2,
+    waveFrequencyY: 3,
+    waveAmplitude: 5,
+    shadows: 1,
+    highlights: 5,
+    colorBrightness: 1,
+    colorSaturation: 7,
+    wireframe: false,
+    colorBlending: 9,
+    backgroundColor: '#003FFF',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 1,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  },
+  'Ethereal Cloud Slow': {
+    colors: [
+      { color: '#1E293B', enabled: true },
+      { color: '#0F172A', enabled: true },
+      { color: '#1E1B4B', enabled: true },
+      { color: '#312E81', enabled: true },
+      { color: '#38BDF8', enabled: true }
+    ],
+    speed: 1.2,
+    horizontalPressure: 2,
+    verticalPressure: 2,
+    waveFrequencyX: 1.5,
+    waveFrequencyY: 1.5,
+    waveAmplitude: 3,
+    shadows: 2,
+    highlights: 4,
+    colorBrightness: 0.8,
+    colorSaturation: 5,
+    wireframe: false,
+    colorBlending: 7,
+    backgroundColor: '#090D16',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 1,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  },
+  'Golden Particle Spark': {
+    colors: [
+      { color: '#7C2D12', enabled: true },
+      { color: '#78350F', enabled: true },
+      { color: '#000000', enabled: true },
+      { color: '#451A03', enabled: true },
+      { color: '#F59E0B', enabled: true }
+    ],
+    speed: 3.0,
+    horizontalPressure: 4,
+    verticalPressure: 4,
+    waveFrequencyX: 3,
+    waveFrequencyY: 3,
+    waveAmplitude: 6,
+    shadows: 1,
+    highlights: 6,
+    colorBrightness: 1.1,
+    colorSaturation: 8,
+    wireframe: false,
+    colorBlending: 9,
+    backgroundColor: '#1E0E02',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 1,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  },
+  'Midnight Deep Blue Wave': {
+    colors: [
+      { color: '#172554', enabled: true },
+      { color: '#1E3A8A', enabled: true },
+      { color: '#0F172A', enabled: true },
+      { color: '#115E59', enabled: true },
+      { color: '#0D9488', enabled: true }
+    ],
+    speed: 2.0,
+    horizontalPressure: 3,
+    verticalPressure: 3,
+    waveFrequencyX: 2.5,
+    waveFrequencyY: 2.5,
+    waveAmplitude: 4,
+    shadows: 2,
+    highlights: 5,
+    colorBrightness: 0.9,
+    colorSaturation: 6,
+    wireframe: false,
+    colorBlending: 8,
+    backgroundColor: '#020617',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 1,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  }
+}
+
+const formatTime = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60)
+  const secs = seconds % 60
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+}
 
 export const OutputPreview: React.FC = () => {
-  const { isBlackout, isLogoOnly, liveOutputText, setLiveOutputText } = useOutputStore()
-  const { slides, activeSlideId } = usePresentationStore()
-  const { activeId: activeServiceId, setLiveId } = useServiceFlowStore()
+  const { isBlackout, isLogoOnly, liveOutputText } = useOutputStore()
+  const { slides, activeSlideId, countdownTimeLeft, isTimerActive, goLive } = usePresentationStore()
+  const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
 
   const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
 
   const handleGoLive = (): void => {
-    setLiveOutputText(activePreviewText)
-    if (activeServiceId) {
-      setLiveId(activeServiceId)
-    }
+    goLive()
   }
 
   return (
-    <div className="flex flex-col h-full bg-background select-none">
+    <div className="flex flex-col h-full bg-background select-none animate-fade-in">
       <div className="flex-1 p-sm flex items-center justify-center bg-background-secondary/40 gap-sm min-h-0">
         {/* Left: Preview Display */}
         <div className="flex-1 flex flex-col items-center justify-center h-full min-w-0">
@@ -27,11 +171,19 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div className="w-full max-w-[280px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
-            <span className="text-text-secondary text-[10px] font-medium font-sans drop-shadow-md leading-normal whitespace-pre-line">
+            {previewBackgroundMedia && NEAT_CONFIGS[previewBackgroundMedia] && (
+              <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} />
+            )}
+            <span className="relative z-10 text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs">
               {activePreviewText || 'No Slide Selected'}
             </span>
+            {isTimerActive && (
+              <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
+                {formatTime(countdownTimeLeft)}
+              </div>
+            )}
             {/* Tag */}
-            <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono">
+            <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20">
               PREVIEW ONLY
             </div>
           </div>
@@ -65,29 +217,39 @@ export const OutputPreview: React.FC = () => {
                 : 'border-status-live/40 ring-1 ring-status-live/20'
             }`}
           >
+            {!isBlackout && liveBackgroundMedia && NEAT_CONFIGS[liveBackgroundMedia] && (
+              <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} />
+            )}
+
             {/* Output text */}
             {!isBlackout && !isLogoOnly && liveOutputText && (
-              <span className="text-white text-[10px] font-bold font-sans drop-shadow-md leading-normal whitespace-pre-line">
+              <span className="relative z-10 text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs">
                 {liveOutputText}
               </span>
             )}
 
             {/* Logo overlay */}
             {!isBlackout && isLogoOnly && (
-              <span className="text-indigo-400 font-extrabold text-[10px] tracking-wider animate-pulse">
-                VersAI Logo
+              <span className="relative z-10 text-indigo-300 font-extrabold text-[10px] tracking-widest animate-pulse drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
+                VERSAI LOGO
               </span>
             )}
 
             {/* Blackout indicator overlay */}
             {isBlackout && (
-              <span className="text-[9px] text-text-muted/40 font-semibold uppercase tracking-wider">
+              <span className="relative z-10 text-[9px] text-text-muted/40 font-semibold uppercase tracking-wider">
                 Blackout Active
               </span>
             )}
 
+            {!isBlackout && isTimerActive && (
+              <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
+                {formatTime(countdownTimeLeft)}
+              </div>
+            )}
+
             {/* Resolution tag */}
-            <div className="absolute bottom-[2px] right-[4px] text-[7px] text-text-muted/40 font-mono">
+            <div className="absolute bottom-[2px] right-[4px] text-[7px] text-text-muted/40 font-mono z-20">
               1920x1080 (NDI)
             </div>
           </div>
