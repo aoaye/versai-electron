@@ -129,7 +129,9 @@ function App(): React.JSX.Element {
   const {
     items,
     activeId: activeServiceId,
+    liveId,
     setActiveId: setActiveServiceId,
+    setLiveId,
     setItems,
     undo,
     redo,
@@ -169,6 +171,15 @@ function App(): React.JSX.Element {
     setActiveServiceId(id)
     const firstSlideId = slidesData[id]?.[0]?.id || ''
     setActiveSlideId(firstSlideId)
+  }
+
+  const handleDoubleClickSlide = (slideId: string): void => {
+    const targetSlide = slides.find((s) => s.id === slideId)
+    if (!targetSlide) return
+    setLiveOutputText(targetSlide.text)
+    if (activeServiceId) {
+      setLiveId(activeServiceId)
+    }
   }
 
   const handleAddItem = (type: ServiceItem['type']): void => {
@@ -928,6 +939,7 @@ function App(): React.JSX.Element {
                 <ServiceFlow
                   items={items}
                   activeId={activeServiceId}
+                  liveId={liveId}
                   onSelect={handleSelectService}
                   onUndo={undo}
                   onRedo={redo}
@@ -956,6 +968,7 @@ function App(): React.JSX.Element {
                   slides={slides}
                   activeSlideId={activeSlideId}
                   onSelectSlide={setActiveSlideId}
+                  onDoubleClickSlide={handleDoubleClickSlide}
                   serviceTitle={activeServiceItem.title}
                 />
               }

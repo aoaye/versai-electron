@@ -9,6 +9,7 @@ export interface SlideEditorProps {
   slides: Slide[]
   activeSlideId: string
   onSelectSlide: (id: string) => void
+  onDoubleClickSlide?: (id: string) => void
   serviceTitle: string
 }
 
@@ -16,6 +17,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
   slides,
   activeSlideId,
   onSelectSlide,
+  onDoubleClickSlide,
   serviceTitle
 }) => {
   return (
@@ -35,6 +37,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
             <div
               key={slide.id}
               onClick={() => onSelectSlide(slide.id)}
+              onDoubleClick={() => onDoubleClickSlide?.(slide.id)}
               className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md ${
                 isActive
                   ? 'border-action-primary ring-2 ring-action-primary/30 bg-background-secondary'

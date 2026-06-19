@@ -4,10 +4,12 @@ import { ServiceItem } from '../components/workspace/ServiceFlow'
 export interface ServiceFlowState {
   items: ServiceItem[]
   activeId: string
+  liveId: string
   past: ServiceItem[][]
   future: ServiceItem[][]
   setItems: (items: ServiceItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
+  setLiveId: (id: string) => void
   undo: () => void
   redo: () => void
   canUndo: () => boolean
@@ -17,6 +19,7 @@ export interface ServiceFlowState {
 export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
   items: [],
   activeId: '',
+  liveId: '',
   past: [],
   future: [],
   setItems: (items, skipHistory = false) => {
@@ -35,6 +38,7 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
     }
   },
   setActiveId: (activeId) => set({ activeId }),
+  setLiveId: (liveId) => set({ liveId }),
   undo: () => {
     const { past, items, future } = get()
     if (past.length === 0) return

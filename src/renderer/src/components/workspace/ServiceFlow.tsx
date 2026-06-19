@@ -47,6 +47,7 @@ export interface ServiceItem {
 export interface ServiceFlowProps {
   items: ServiceItem[]
   activeId: string
+  liveId: string
   onSelect: (id: string) => void
   onReorder?: (newItems: ServiceItem[]) => void
   onUndo?: () => void
@@ -100,6 +101,7 @@ interface SortableItemProps {
   index: number
   totalItems: number
   isActive: boolean
+  isLive: boolean
   onSelect: (id: string) => void
   onRemoveItem?: (id: string) => void
   onDuplicateItem?: (id: string) => void
@@ -114,6 +116,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
   index,
   totalItems,
   isActive,
+  isLive,
   onSelect,
   onRemoveItem,
   onDuplicateItem,
@@ -222,7 +225,11 @@ const SortableItem: React.FC<SortableItemProps> = ({
       {/* Left accent bar */}
       <div
         className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-r-full transition-all duration-fast ${
-          isActive ? 'h-6 bg-white/60' : 'h-0 group-hover:h-4 bg-action-primary/60'
+          isActive
+            ? 'h-6 bg-white/60'
+            : isLive
+              ? 'h-6 bg-status-live animate-pulse'
+              : 'h-0 group-hover:h-4 bg-action-primary/60'
         }`}
       />
 
@@ -307,8 +314,14 @@ const SortableItem: React.FC<SortableItemProps> = ({
       )}
 
       {/* LIVE badge */}
-      {isActive && (
-        <span className="flex-shrink-0 text-[8px] bg-white/20 text-white px-xs py-[2px] rounded-full font-extrabold uppercase tracking-widest">
+      {isLive && (
+        <span
+          className={`flex-shrink-0 text-[8px] px-xs py-[2px] rounded-full font-extrabold uppercase tracking-widest ${
+            isActive
+              ? 'bg-white/20 text-white'
+              : 'bg-status-live/15 text-status-live border border-status-live/30 animate-pulse'
+          }`}
+        >
           Live
         </span>
       )}
@@ -343,6 +356,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
 export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   items,
   activeId,
+  liveId,
   onSelect,
   onReorder,
   onUndo,
@@ -485,6 +499,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                 index={index}
                 totalItems={items.length}
                 isActive={item.id === activeId}
+                isLive={item.id === liveId}
                 onSelect={onSelect}
                 onRemoveItem={onRemoveItem}
                 onDuplicateItem={onDuplicateItem}

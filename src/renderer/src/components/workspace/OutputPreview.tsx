@@ -1,15 +1,19 @@
 import React from 'react'
-import { useOutputStore, usePresentationStore } from '../../stores'
+import { useOutputStore, usePresentationStore, useServiceFlowStore } from '../../stores'
 import { Play } from '@phosphor-icons/react'
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, liveOutputText, setLiveOutputText } = useOutputStore()
   const { slides, activeSlideId } = usePresentationStore()
+  const { activeId: activeServiceId, setLiveId } = useServiceFlowStore()
 
   const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
 
   const handleGoLive = (): void => {
     setLiveOutputText(activePreviewText)
+    if (activeServiceId) {
+      setLiveId(activeServiceId)
+    }
   }
 
   return (
