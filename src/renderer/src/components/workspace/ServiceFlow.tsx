@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   DndContext,
   closestCenter,
@@ -24,15 +24,24 @@ import {
   ArrowCounterClockwise,
   ArrowClockwise,
   Plus,
-  X,
-  DotsSix
+  DotsSix,
+  DotsThreeVertical,
+  DotsThree,
+  Pencil,
+  Copy,
+  ArrowUp,
+  ArrowDown,
+  FileText,
+  Trash
 } from '@phosphor-icons/react'
+import { Dropdown, DropdownItem } from '../ui'
 
 export interface ServiceItem {
   id: string
   title: string
   type: 'song' | 'scripture' | 'presentation' | 'other'
   isActive?: boolean
+  notes?: string
 }
 
 export interface ServiceFlowProps {
@@ -44,8 +53,14 @@ export interface ServiceFlowProps {
   onRedo?: () => void
   canUndo?: boolean
   canRedo?: boolean
-  onAddItem?: () => void
+  onAddItem?: (type: ServiceItem['type']) => void
   onRemoveItem?: (id: string) => void
+  onDuplicateItem?: (id: string) => void
+  onRenameItem?: (id: string, newTitle: string) => void
+  onMoveUp?: (id: string) => void
+  onMoveDown?: (id: string) => void
+  onEditNotes?: (id: string) => void
+  onClearAll?: () => void
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
@@ -83,18 +98,33 @@ const TYPE_META: Record<
 interface SortableItemProps {
   item: ServiceItem
   index: number
+  totalItems: number
   isActive: boolean
   onSelect: (id: string) => void
   onRemoveItem?: (id: string) => void
+  onDuplicateItem?: (id: string) => void
+  onRenameItem?: (id: string, newTitle: string) => void
+  onMoveUp?: (id: string) => void
+  onMoveDown?: (id: string) => void
+  onEditNotes?: (id: string) => void
 }
 
 const SortableItem: React.FC<SortableItemProps> = ({
   item,
   index,
+  totalItems,
   isActive,
   onSelect,
-  onRemoveItem
+  onRemoveItem,
+  onDuplicateItem,
+  onRenameItem,
+  onMoveUp,
+  onMoveDown,
+  onEditNotes
 }) => {
+  const [isEditing, setIsEditing] = useState(false)
+  const [editTitle, setEditTitle] = useState(item.title)
+
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id
   })
@@ -107,6 +137,76 @@ const SortableItem: React.FC<SortableItemProps> = ({
   }
 
   const { Icon, label, color, bg } = TYPE_META[item.type]
+
+  const handleSaveRename = (): void => {
+    if (editTitle.trim() && editTitle.trim() !== item.title) {
+      onRenameItem?.(item.id, editTitle.trim())
+    } else {
+      setEditTitle(item.title)
+    }
+    setIsEditing(false)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'Enter') {
+      handleSaveRename()
+    } else if (e.key === 'Escape') {
+      setEditTitle(item.title)
+      setIsEditing(false)
+    }
+  }
+
+  // Build row options dropdown items dynamically based on position
+  const dropdownItems: DropdownItem[] = [
+    {
+      id: 'rename',
+      label: 'Rename',
+      icon: <Pencil size={12} weight="bold" />,
+      onClick: () => {
+        setIsEditing(true)
+        setEditTitle(item.title)
+      }
+    },
+    {
+      id: 'duplicate',
+      label: 'Duplicate',
+      icon: <Copy size={12} weight="bold" />,
+      onClick: () => onDuplicateItem?.(item.id)
+    }
+  ]
+
+  if (index > 0) {
+    dropdownItems.push({
+      id: 'move-up',
+      label: 'Move Up',
+      icon: <ArrowUp size={12} weight="bold" />,
+      onClick: () => onMoveUp?.(item.id)
+    })
+  }
+
+  if (index < totalItems - 1) {
+    dropdownItems.push({
+      id: 'move-down',
+      label: 'Move Down',
+      icon: <ArrowDown size={12} weight="bold" />,
+      onClick: () => onMoveDown?.(item.id)
+    })
+  }
+
+  dropdownItems.push({
+    id: 'notes',
+    label: 'Edit Notes',
+    icon: <FileText size={12} weight="bold" />,
+    onClick: () => onEditNotes?.(item.id)
+  })
+
+  dropdownItems.push({
+    id: 'delete',
+    label: 'Delete',
+    icon: <Trash size={12} weight="bold" />,
+    variant: 'danger',
+    onClick: () => onRemoveItem?.(item.id)
+  })
 
   return (
     <div
@@ -153,8 +253,49 @@ const SortableItem: React.FC<SortableItemProps> = ({
         <Icon size={14} weight="bold" />
       </span>
 
-      {/* Title */}
-      <span className="text-[11px] font-semibold truncate flex-1 leading-tight">{item.title}</span>
+      {/* Title / Inline Rename */}
+      {isEditing ? (
+        <input
+          type="text"
+          className="flex-1 bg-background text-[11px] font-semibold px-xs py-[2px] rounded border border-action-primary text-text-primary focus:outline-none min-w-0"
+          value={editTitle}
+          onChange={(e) => setEditTitle(e.target.value)}
+          onBlur={handleSaveRename}
+          onKeyDown={handleKeyDown}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          autoFocus
+        />
+      ) : (
+        <span
+          onDoubleClick={() => {
+            setIsEditing(true)
+            setEditTitle(item.title)
+          }}
+          className="text-[11px] font-semibold truncate flex-1 leading-tight"
+          title="Double click to rename"
+        >
+          {item.title}
+        </span>
+      )}
+
+      {/* Notes Indicator */}
+      {item.notes && item.notes.trim() && (
+        <span
+          className={`flex-shrink-0 cursor-pointer p-[2px] rounded hover:bg-background-secondary/30 transition-colors ${
+            isActive
+              ? 'text-white/70 hover:text-white'
+              : 'text-text-muted hover:text-text-secondary'
+          }`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onEditNotes?.(item.id)
+          }}
+          title={`Notes: ${item.notes}`}
+        >
+          <FileText size={11} weight="bold" />
+        </span>
+      )}
 
       {/* Type badge — hidden when active to save space */}
       {!isActive && (
@@ -172,21 +313,28 @@ const SortableItem: React.FC<SortableItemProps> = ({
         </span>
       )}
 
-      {/* Remove button */}
-      {onRemoveItem && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation()
-            onRemoveItem(item.id)
-          }}
-          title="Remove item"
-          className={`flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity bg-transparent border-0 cursor-pointer p-0 ml-2xs ${
-            isActive ? 'text-white/60 hover:text-white' : 'text-text-muted hover:text-red-400'
-          }`}
-        >
-          <X size={11} weight="bold" />
-        </button>
-      )}
+      {/* Options Dropdown */}
+      <div
+        className="flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity ml-2xs flex items-center"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <Dropdown
+          align="right"
+          trigger={
+            <button
+              title="Item options"
+              className={`p-[2px] rounded hover:bg-background-secondary/35 transition-colors bg-transparent border-0 cursor-pointer flex items-center ${
+                isActive
+                  ? 'text-white/60 hover:text-white'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              <DotsThreeVertical size={13} weight="bold" />
+            </button>
+          }
+          items={dropdownItems}
+        />
+      </div>
     </div>
   )
 }
@@ -202,12 +350,17 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   canUndo,
   canRedo,
   onAddItem,
-  onRemoveItem
+  onRemoveItem,
+  onDuplicateItem,
+  onRenameItem,
+  onMoveUp,
+  onMoveDown,
+  onEditNotes,
+  onClearAll
 }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
-        // Require a 5px move before drag starts — prevents accidental drags on click
         distance: 5
       }
     }),
@@ -255,13 +408,65 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
             </button>
           )}
           {onAddItem && (
-            <button
-              onClick={onAddItem}
-              title="Add new item"
-              className="p-[3px] text-text-secondary hover:text-action-primary transition-all bg-transparent border-0 cursor-pointer"
-            >
-              <Plus size={12} weight="bold" />
-            </button>
+            <Dropdown
+              align="right"
+              trigger={
+                <button
+                  title="Add new item"
+                  className="p-[3px] text-text-secondary hover:text-action-primary transition-all bg-transparent border-0 cursor-pointer flex items-center"
+                >
+                  <Plus size={12} weight="bold" />
+                </button>
+              }
+              items={[
+                {
+                  id: 'add-song',
+                  label: 'Add Worship Song',
+                  icon: <MusicNote size={12} weight="bold" className="text-violet-400" />,
+                  onClick: () => onAddItem('song')
+                },
+                {
+                  id: 'add-scripture',
+                  label: 'Add Scripture Reference',
+                  icon: <BookOpen size={12} weight="bold" className="text-amber-400" />,
+                  onClick: () => onAddItem('scripture')
+                },
+                {
+                  id: 'add-presentation',
+                  label: 'Add Presentation Slides',
+                  icon: <Presentation size={12} weight="bold" className="text-sky-400" />,
+                  onClick: () => onAddItem('presentation')
+                },
+                {
+                  id: 'add-other',
+                  label: 'Add Other Item',
+                  icon: <Gear size={12} weight="bold" className="text-text-muted" />,
+                  onClick: () => onAddItem('other')
+                }
+              ]}
+            />
+          )}
+          {onClearAll && (
+            <Dropdown
+              align="right"
+              trigger={
+                <button
+                  title="Timeline options"
+                  className="p-[3px] text-text-secondary hover:text-action-primary transition-all bg-transparent border-0 cursor-pointer flex items-center"
+                >
+                  <DotsThree size={14} weight="bold" />
+                </button>
+              }
+              items={[
+                {
+                  id: 'clear-all',
+                  label: 'Clear All Items',
+                  icon: <Trash size={12} weight="bold" />,
+                  variant: 'danger',
+                  onClick: onClearAll
+                }
+              ]}
+            />
           )}
           <span className="text-[9px] bg-action-primary/10 text-action-primary px-xs py-[2px] rounded-full font-extrabold tabular-nums">
             {items.length}
@@ -278,9 +483,15 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                 key={item.id}
                 item={item}
                 index={index}
+                totalItems={items.length}
                 isActive={item.id === activeId}
                 onSelect={onSelect}
                 onRemoveItem={onRemoveItem}
+                onDuplicateItem={onDuplicateItem}
+                onRenameItem={onRenameItem}
+                onMoveUp={onMoveUp}
+                onMoveDown={onMoveDown}
+                onEditNotes={onEditNotes}
               />
             ))}
           </SortableContext>

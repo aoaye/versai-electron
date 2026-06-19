@@ -106,6 +106,11 @@ function App(): React.JSX.Element {
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
 
+  // Notes Modal and Clear All Modal States
+  const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
+  const [noteText, setNoteText] = useState('')
+  const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
+
   // New Project Form States
   const [newProjectName, setNewProjectName] = useState('')
   const [newProjectPath, setNewProjectPath] = useState('')
@@ -166,20 +171,51 @@ function App(): React.JSX.Element {
     setActiveSlideId(firstSlideId)
   }
 
-  const handleAddItem = (): void => {
-    const newItemId = `song-${Date.now()}`
+  const handleAddItem = (type: ServiceItem['type']): void => {
+    const count = items.length + 1
+    const newItemId = `${type}-${Date.now()}`
+
+    let title = ''
+    let initialSlides: Slide[] = []
+
+    switch (type) {
+      case 'song':
+        title = `New Worship Song ${count}`
+        initialSlides = [
+          { id: `${newItemId}-1`, text: `${title}\nVerse 1 text goes here...` },
+          { id: `${newItemId}-2`, text: 'Chorus\nChorus text goes here...' }
+        ]
+        break
+      case 'scripture':
+        title = `New Scripture Reference ${count}`
+        initialSlides = [
+          { id: `${newItemId}-1`, text: `Scripture Passage\n\nEnter verse text here...` }
+        ]
+        break
+      case 'presentation':
+        title = `New Presentation ${count}`
+        initialSlides = [{ id: `${newItemId}-1`, text: `Slide Title\n\n- Point 1\n- Point 2` }]
+        break
+      case 'other':
+        title = `New Item ${count}`
+        initialSlides = [{ id: `${newItemId}-1`, text: `New Item\n\nEnter details here...` }]
+        break
+    }
+
     const newItem: ServiceItem = {
       id: newItemId,
-      title: `New Worship Song ${items.length + 1}`,
-      type: 'song'
+      title,
+      type
     }
-    slidesData[newItemId] = [
-      { id: `${newItemId}-1`, text: `Slide 1 content for New Song ${items.length + 1}` },
-      { id: `${newItemId}-2`, text: 'Slide 2 worship chorus content...' }
-    ]
+
+    slidesData[newItemId] = initialSlides
     setItems([...items, newItem])
     setHasUnsavedChanges(true)
-    toast('Added new worship song to service timeline!', 'success')
+    toast(`Added new ${type} item to service flow`, 'success')
+
+    if (items.length === 0) {
+      handleSelectService(newItemId)
+    }
   }
 
   const handleRemoveItem = (id: string): void => {
@@ -189,6 +225,110 @@ function App(): React.JSX.Element {
     setItems(filtered)
     setHasUnsavedChanges(true)
     toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
+
+    if (activeServiceId === id) {
+      if (filtered.length > 0) {
+        const deletedIndex = items.findIndex((item) => item.id === id)
+        const nextActiveIndex = Math.min(deletedIndex, filtered.length - 1)
+        handleSelectService(filtered[nextActiveIndex].id)
+      } else {
+        setActiveServiceId('')
+        setSlides([])
+        setActiveSlideId('')
+      }
+    }
+  }
+
+  const handleDuplicateItem = (id: string): void => {
+    const targetItem = items.find((item) => item.id === id)
+    if (!targetItem) return
+
+    const newId = `${targetItem.type}-${Date.now()}`
+    const newItem: ServiceItem = {
+      ...targetItem,
+      id: newId,
+      title: `${targetItem.title} (Copy)`,
+      isActive: false
+    }
+
+    const targetSlides = slidesData[id] || []
+    slidesData[newId] = targetSlides.map((slide, index) => ({
+      id: `${newId}-${index + 1}`,
+      text: slide.text
+    }))
+
+    const index = items.findIndex((item) => item.id === id)
+    const newItems = [...items]
+    newItems.splice(index + 1, 0, newItem)
+
+    setItems(newItems)
+    setHasUnsavedChanges(true)
+    toast(`Duplicated "${targetItem.title}"`, 'success')
+  }
+
+  const handleRenameItem = (id: string, newTitle: string): void => {
+    const updated = items.map((item) => {
+      if (item.id === id) {
+        return { ...item, title: newTitle }
+      }
+      return item
+    })
+    setItems(updated)
+    setHasUnsavedChanges(true)
+    toast(`Renamed item to "${newTitle}"`, 'success')
+  }
+
+  const handleMoveUp = (id: string): void => {
+    const index = items.findIndex((item) => item.id === id)
+    if (index <= 0) return
+    const newItems = [...items]
+    const temp = newItems[index]
+    newItems[index] = newItems[index - 1]
+    newItems[index - 1] = temp
+    setItems(newItems)
+    setHasUnsavedChanges(true)
+  }
+
+  const handleMoveDown = (id: string): void => {
+    const index = items.findIndex((item) => item.id === id)
+    if (index === -1 || index >= items.length - 1) return
+    const newItems = [...items]
+    const temp = newItems[index]
+    newItems[index] = newItems[index + 1]
+    newItems[index + 1] = temp
+    setItems(newItems)
+    setHasUnsavedChanges(true)
+  }
+
+  const handleOpenEditNotes = (id: string): void => {
+    const targetItem = items.find((item) => item.id === id)
+    if (!targetItem) return
+    setNoteEditingItemId(id)
+    setNoteText(targetItem.notes || '')
+  }
+
+  const handleSaveNotes = (): void => {
+    if (!noteEditingItemId) return
+    const updated = items.map((item) => {
+      if (item.id === noteEditingItemId) {
+        return { ...item, notes: noteText }
+      }
+      return item
+    })
+    setItems(updated)
+    setHasUnsavedChanges(true)
+    setNoteEditingItemId(null)
+    toast('Saved notes for agenda item', 'success')
+  }
+
+  const handleConfirmClearAll = (): void => {
+    setItems([])
+    setActiveServiceId('')
+    setSlides([])
+    setActiveSlideId('')
+    setIsClearAllModalOpen(false)
+    setHasUnsavedChanges(true)
+    toast('Cleared all items from service timeline', 'info')
   }
 
   const handleOpenPlan = useCallback((): void => {
@@ -796,6 +936,12 @@ function App(): React.JSX.Element {
                   onAddItem={handleAddItem}
                   onRemoveItem={handleRemoveItem}
                   onReorder={setItems}
+                  onDuplicateItem={handleDuplicateItem}
+                  onRenameItem={handleRenameItem}
+                  onMoveUp={handleMoveUp}
+                  onMoveDown={handleMoveDown}
+                  onEditNotes={handleOpenEditNotes}
+                  onClearAll={() => setIsClearAllModalOpen(true)}
                 />
               }
               leftCollapsed={panelStates?.leftCollapsed}
@@ -1365,6 +1511,59 @@ function App(): React.JSX.Element {
               )}
             </div>
           </div>
+        </div>
+      </Dialog>
+
+      {/* Edit Notes Dialog */}
+      <Dialog
+        isOpen={noteEditingItemId !== null}
+        onClose={() => setNoteEditingItemId(null)}
+        title="Edit Agenda Item Notes"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setNoteEditingItemId(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleSaveNotes}>
+              Save Notes
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-sm py-xs">
+          <label className="text-xs font-semibold text-text-secondary">
+            Notes for {items.find((i) => i.id === noteEditingItemId)?.title || 'Selected Item'}
+          </label>
+          <textarea
+            placeholder="Enter presentation cues, scripture passages, or reminders..."
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            className="w-full h-32 bg-background border border-border-subtle rounded-md p-sm text-xs focus:ring-1 focus:ring-action-primary focus:outline-none resize-none text-text-primary"
+          />
+        </div>
+      </Dialog>
+
+      {/* Clear All Confirmation Dialog */}
+      <Dialog
+        isOpen={isClearAllModalOpen}
+        onClose={() => setIsClearAllModalOpen(false)}
+        title="Clear Service Flow Timeline"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsClearAllModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={handleConfirmClearAll}>
+              Yes, Clear All
+            </Button>
+          </>
+        }
+      >
+        <div className="py-sm">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            Are you sure you want to clear all items in the service timeline? This will empty your
+            timeline. This action can be undone with Ctrl+Z.
+          </p>
         </div>
       </Dialog>
     </>
