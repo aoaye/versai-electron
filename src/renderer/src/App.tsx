@@ -552,292 +552,323 @@ function App(): React.JSX.Element {
   }
 
   return (
-    <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
-      {/* 1. Top Bar Header */}
-      <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-        {/* Left: Brand, Project Name, and Save Badge */}
-        <div className="flex items-center gap-sm">
-          <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
-            VersAI
-          </span>
-          <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
-          <span
-            className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
-            title={projectName}
-          >
-            {projectName}
-          </span>
-          <span
-            className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
-              hasUnsavedChanges
-                ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                : 'bg-action-success/10 text-action-success border-action-success/20'
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
-            />
-            {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
-          </span>
-        </div>
-
-        {/* Center: Global Search Bar */}
-        <div className="relative flex-1 max-w-[280px] mx-md">
-          <div className="relative w-full">
-            <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
-              🔍
+    <>
+      {/* DaVinci Resolve-style: full-screen branded backdrop while launch modal is open */}
+      {isLaunchModalOpen ? (
+        <div className="w-screen h-screen bg-background flex items-center justify-center overflow-hidden">
+          {/* Subtle animated background grid */}
+          <div
+            className="absolute inset-0 opacity-[0.04]"
+            style={{
+              backgroundImage:
+                'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
+              backgroundSize: '48px 48px'
+            }}
+          />
+          {/* Soft radial glow in brand colour */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
+          {/* Brand wordmark */}
+          <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
+            <span className="text-5xl font-black tracking-widest bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
+              VersAI
             </span>
-            <input
-              ref={searchInputRef}
-              type="text"
-              placeholder="Search items & slides... (Ctrl+F)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onFocus={() => setIsSearchFocused(true)}
-              onBlur={() => {
-                setTimeout(() => setIsSearchFocused(false), 200)
-              }}
-              className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary text-[8px] bg-transparent border-0 cursor-pointer p-0"
-              >
-                ✕
-              </button>
-            )}
+            <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
+              Worship Presentation System
+            </span>
           </div>
-
-          {/* Search Results Popover */}
-          {isSearchFocused && searchResults.length > 0 && (
-            <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
-              {searchResults.map((result) => (
-                <div
-                  key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
-                  onMouseDown={() => handleSearchResultClick(result)}
-                  className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
-                >
-                  <div className="flex justify-between items-center gap-xs">
-                    <span className="font-semibold text-text-primary truncate">
-                      {result.itemTitle}
-                    </span>
-                    <span
-                      className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
-                        result.type === 'agenda'
-                          ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                          : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
-                      }`}
-                    >
-                      {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
-                    </span>
-                  </div>
-                  <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
-                    {result.text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-
-        {/* Right: Actions, History, View Toggles, Theme Toggle */}
-        <div className="flex items-center gap-xs">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsNewProjectModalOpen(true)}
-            className="text-[11px] font-semibold h-7"
-          >
-            New Plan
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleOpenPlan}
-            className="text-[11px] font-semibold h-7"
-          >
-            Open Plan
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleSavePlan}
-            className="text-[11px] font-semibold h-7"
-          >
-            Save Plan
-          </Button>
-
-          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={undo}
-            disabled={!canUndo()}
-            className="text-[11px] font-semibold h-7"
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={redo}
-            disabled={!canRedo()}
-            className="text-[11px] font-semibold h-7"
-          >
-            Redo
-          </Button>
-
-          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-          {/* Toggle outputs button */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleToggleOutput}
-            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-              isOutputVisible
-                ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-            title="Toggle Output Display Panel"
-          >
-            <span>🖥️</span>
-            <span>Monitor</span>
-          </Button>
-
-          {/* Toggle editor focus button */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleToggleEditorFocus}
-            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-              isEditorFocused
-                ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-            title="Toggle Full-Screen Editor View"
-          >
-            <span>✍️</span>
-            <span>Editor Focus</span>
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setIsSettingsModalOpen(true)}
-            className="text-[11px] font-semibold h-7"
-          >
-            ⚙️ Settings
-          </Button>
-
-          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-          {/* Theme Selector */}
-          <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
-            {(['dark', 'light', 'system'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTheme(t)}
-                className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                  theme === t
-                    ? 'bg-action-primary text-white shadow-xs'
-                    : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+      ) : (
+        <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
+          {/* 1. Top Bar Header */}
+          <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
+            {/* Left: Brand, Project Name, and Save Badge */}
+            <div className="flex items-center gap-sm">
+              <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
+                VersAI
+              </span>
+              <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
+              <span
+                className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
+                title={projectName}
+              >
+                {projectName}
+              </span>
+              <span
+                className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
+                  hasUnsavedChanges
+                    ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                    : 'bg-action-success/10 text-action-success border-action-success/20'
                 }`}
               >
-                {t}
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
+                />
+                {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
+              </span>
+            </div>
+
+            {/* Center: Global Search Bar */}
+            <div className="relative flex-1 max-w-[280px] mx-md">
+              <div className="relative w-full">
+                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
+                  🔍
+                </span>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search items & slides... (Ctrl+F)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => {
+                    setTimeout(() => setIsSearchFocused(false), 200)
+                  }}
+                  className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary text-[8px] bg-transparent border-0 cursor-pointer p-0"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Search Results Popover */}
+              {isSearchFocused && searchResults.length > 0 && (
+                <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
+                  {searchResults.map((result) => (
+                    <div
+                      key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
+                      onMouseDown={() => handleSearchResultClick(result)}
+                      className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
+                    >
+                      <div className="flex justify-between items-center gap-xs">
+                        <span className="font-semibold text-text-primary truncate">
+                          {result.itemTitle}
+                        </span>
+                        <span
+                          className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
+                            result.type === 'agenda'
+                              ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                              : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
+                          }`}
+                        >
+                          {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
+                        </span>
+                      </div>
+                      <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
+                        {result.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Right: Actions, History, View Toggles, Theme Toggle */}
+            <div className="flex items-center gap-xs">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsNewProjectModalOpen(true)}
+                className="text-[11px] font-semibold h-7"
+              >
+                New Plan
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleOpenPlan}
+                className="text-[11px] font-semibold h-7"
+              >
+                Open Plan
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleSavePlan}
+                className="text-[11px] font-semibold h-7"
+              >
+                Save Plan
+              </Button>
+
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={undo}
+                disabled={!canUndo()}
+                className="text-[11px] font-semibold h-7"
+              >
+                Undo
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={redo}
+                disabled={!canRedo()}
+                className="text-[11px] font-semibold h-7"
+              >
+                Redo
+              </Button>
+
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+              {/* Toggle outputs button */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleToggleOutput}
+                className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+                  isOutputVisible
+                    ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+                title="Toggle Output Display Panel"
+              >
+                <span>🖥️</span>
+                <span>Monitor</span>
+              </Button>
+
+              {/* Toggle editor focus button */}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleToggleEditorFocus}
+                className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+                  isEditorFocused
+                    ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+                title="Toggle Full-Screen Editor View"
+              >
+                <span>✍️</span>
+                <span>Editor Focus</span>
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsSettingsModalOpen(true)}
+                className="text-[11px] font-semibold h-7"
+              >
+                ⚙️ Settings
+              </Button>
+
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+              {/* Theme Selector */}
+              <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
+                {(['dark', 'light', 'system'] as const).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => setTheme(t)}
+                    className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
+                      theme === t
+                        ? 'bg-action-primary text-white shadow-xs'
+                        : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </header>
+
+          {/* 2. Main Workspace Layout */}
+          <main className="flex-1 min-h-0 relative overflow-hidden p-sm">
+            <WorkspaceLayout
+              left={
+                <ServiceFlow
+                  items={items}
+                  activeId={activeServiceId}
+                  onSelect={handleSelectService}
+                  onUndo={undo}
+                  onRedo={redo}
+                  canUndo={canUndo()}
+                  canRedo={canRedo()}
+                  onAddItem={handleAddItem}
+                  onRemoveItem={handleRemoveItem}
+                />
+              }
+              leftCollapsed={panelStates?.leftCollapsed}
+              onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
+              topCenter={<OutputPreview />}
+              topCenterCollapsed={panelStates?.topCenterCollapsed}
+              onTopCenterCollapseChange={(collapsed) =>
+                updatePanelStates({ topCenterCollapsed: collapsed })
+              }
+              bottomCenter={
+                <SlideEditor
+                  slides={slides}
+                  activeSlideId={activeSlideId}
+                  onSelectSlide={setActiveSlideId}
+                  serviceTitle={activeServiceItem.title}
+                />
+              }
+              bottom={
+                <MediaBrowser
+                  onSelectMedia={(name) => {
+                    setActiveBackgroundMedia(name)
+                    toast(`Applied background media: ${name}`, 'success')
+                  }}
+                />
+              }
+              bottomCollapsed={panelStates?.bottomCollapsed}
+              onBottomCollapseChange={(collapsed) =>
+                updatePanelStates({ bottomCollapsed: collapsed })
+              }
+            />
+          </main>
+
+          {/* 3. Quick Controls Footer */}
+          <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
+            {/* Left: NDI Output Status */}
+            <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
+              />
+              <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
+            </div>
+
+            {/* Center: Key Reference Guide */}
+            <div className="text-[10px] text-text-muted font-medium">
+              Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
+              Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
+              {(shortcuts || defaultShortcuts).logo} | Clear:{' '}
+              {(shortcuts || defaultShortcuts).clear}
+            </div>
+
+            {/* Right: Quick Blackout/Logo Toggles */}
+            <div className="flex gap-xs">
+              <button
+                onClick={() => setLogoOnly(!isLogoOnly)}
+                className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+                  isLogoOnly
+                    ? 'bg-action-accent text-white border-transparent shadow-xs'
+                    : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+                }`}
+              >
+                Logo
               </button>
-            ))}
-          </div>
+              <button
+                onClick={() => setBlackout(!isBlackout)}
+                className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+                  isBlackout
+                    ? 'bg-status-recording text-white border-transparent shadow-xs'
+                    : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+                }`}
+              >
+                Blackout
+              </button>
+            </div>
+          </footer>
         </div>
-      </header>
-
-      {/* 2. Main Workspace Layout */}
-      <main className="flex-1 min-h-0 relative overflow-hidden p-sm">
-        <WorkspaceLayout
-          left={
-            <ServiceFlow
-              items={items}
-              activeId={activeServiceId}
-              onSelect={handleSelectService}
-              onUndo={undo}
-              onRedo={redo}
-              canUndo={canUndo()}
-              canRedo={canRedo()}
-              onAddItem={handleAddItem}
-              onRemoveItem={handleRemoveItem}
-            />
-          }
-          leftCollapsed={panelStates?.leftCollapsed}
-          onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
-          topCenter={<OutputPreview />}
-          topCenterCollapsed={panelStates?.topCenterCollapsed}
-          onTopCenterCollapseChange={(collapsed) =>
-            updatePanelStates({ topCenterCollapsed: collapsed })
-          }
-          bottomCenter={
-            <SlideEditor
-              slides={slides}
-              activeSlideId={activeSlideId}
-              onSelectSlide={setActiveSlideId}
-              serviceTitle={activeServiceItem.title}
-            />
-          }
-          bottom={
-            <MediaBrowser
-              onSelectMedia={(name) => {
-                setActiveBackgroundMedia(name)
-                toast(`Applied background media: ${name}`, 'success')
-              }}
-            />
-          }
-          bottomCollapsed={panelStates?.bottomCollapsed}
-          onBottomCollapseChange={(collapsed) => updatePanelStates({ bottomCollapsed: collapsed })}
-        />
-      </main>
-
-      {/* 3. Quick Controls Footer */}
-      <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
-        {/* Left: NDI Output Status */}
-        <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
-          />
-          <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
-        </div>
-
-        {/* Center: Key Reference Guide */}
-        <div className="text-[10px] text-text-muted font-medium">
-          Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
-          Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
-          {(shortcuts || defaultShortcuts).logo} | Clear: {(shortcuts || defaultShortcuts).clear}
-        </div>
-
-        {/* Right: Quick Blackout/Logo Toggles */}
-        <div className="flex gap-xs">
-          <button
-            onClick={() => setLogoOnly(!isLogoOnly)}
-            className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-              isLogoOnly
-                ? 'bg-action-accent text-white border-transparent shadow-xs'
-                : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-            }`}
-          >
-            Logo
-          </button>
-          <button
-            onClick={() => setBlackout(!isBlackout)}
-            className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-              isBlackout
-                ? 'bg-status-recording text-white border-transparent shadow-xs'
-                : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-            }`}
-          >
-            Blackout
-          </button>
-        </div>
-      </footer>
+      )}
 
       {/* New Project Dialog */}
       <Dialog
@@ -1155,7 +1186,7 @@ function App(): React.JSX.Element {
         isOpen={isLaunchModalOpen}
         onClose={() => setIsLaunchModalOpen(false)}
         title="Welcome to VersAI"
-        size="lg"
+        size="xl"
         footer={
           <div className="flex justify-between items-center w-full">
             <label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none">
@@ -1333,7 +1364,7 @@ function App(): React.JSX.Element {
           </div>
         </div>
       </Dialog>
-    </div>
+    </>
   )
 }
 

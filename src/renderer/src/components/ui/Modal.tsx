@@ -7,7 +7,7 @@ export interface ModalProps {
   title: string
   children: React.ReactNode
   footer?: React.ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -23,7 +23,8 @@ export const Modal: React.FC<ModalProps> = ({
   const sizeClasses = {
     sm: 'max-w-sm',
     md: 'max-w-lg',
-    lg: 'max-w-3xl'
+    lg: 'max-w-3xl',
+    xl: 'max-w-5xl'
   }
 
   return (
@@ -53,7 +54,7 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Footer */}
         {footer ? (
-          <div className="flex justify-end gap-sm p-lg border-t border-border-subtle bg-background-secondary/50 rounded-b-xl">
+          <div className="flex items-center justify-between gap-sm p-lg border-t border-border-subtle bg-background-secondary/50 rounded-b-xl w-full">
             {footer}
           </div>
         ) : (
