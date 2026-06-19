@@ -53,3 +53,11 @@ export function getSqlite(): Database.Database {
   }
   return sqliteInstance
 }
+
+export function closeDatabase(): void {
+  if (sqliteInstance) {
+    sqliteInstance.close()
+    sqliteInstance = null
+    dbInstance = null
+  }
+}

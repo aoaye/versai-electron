@@ -1,5 +1,6 @@
-import { ipcMain, dialog, screen } from 'electron'
+import { ipcMain, dialog, screen, BrowserWindow, app } from 'electron'
 import fs from 'fs/promises'
+import path from 'path'
 import {
   AppSettings,
   DisplayInfo,
@@ -8,9 +9,9 @@ import {
   UpdateStatus
 } from '../shared/types'
 import { loadAppConfig } from './config'
-import { getAppSettings, updateAppSettings } from './store'
+import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
-import { getSqlite } from '../db'
+import { getSqlite, closeDatabase, initDatabase } from '../db'
 
 export function registerIpcHandlers(): void {
   // Config handler (existing)
@@ -223,4 +224,103 @@ export function registerIpcHandlers(): void {
       }
     }
   )
+
+  // --- Backup & Restore ---
+  ipcMain.handle('app:exportBackup', async (): Promise<IpcResponse<void>> => {
+    try {
+      const result = await dialog.showSaveDialog({
+        title: 'Export VersAI Backup',
+        defaultPath: 'versai-backup.versai',
+        filters: [{ name: 'VersAI Backup', extensions: ['versai'] }]
+      })
+
+      if (result.canceled || !result.filePath) {
+        return { success: false, error: { message: 'Canceled' } }
+      }
+
+      // Read database file
+      const dbPath = path.join(app.getPath('userData'), 'database.db')
+      let dbBuffer: Buffer
+      try {
+        dbBuffer = await fs.readFile(dbPath)
+      } catch {
+        dbBuffer = Buffer.alloc(0) // If database file doesn't exist yet
+      }
+
+      // Prepare backup payload
+      const backupPayload = {
+        version: 1,
+        exportedAt: Date.now(),
+        database: dbBuffer.toString('base64'),
+        settings: getAppSettings()
+      }
+
+      await fs.writeFile(result.filePath, JSON.stringify(backupPayload, null, 2), 'utf-8')
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('app:importBackup', async (): Promise<IpcResponse<void>> => {
+    try {
+      const result = await dialog.showOpenDialog({
+        title: 'Import VersAI Backup',
+        filters: [{ name: 'VersAI Backup', extensions: ['versai'] }],
+        properties: ['openFile']
+      })
+
+      if (result.canceled || result.filePaths.length === 0) {
+        return { success: false, error: { message: 'Canceled' } }
+      }
+
+      const backupPath = result.filePaths[0]
+      const fileContent = await fs.readFile(backupPath, 'utf-8')
+      const backupPayload = JSON.parse(fileContent)
+
+      // Validation
+      if (
+        !backupPayload.version ||
+        backupPayload.database === undefined ||
+        !backupPayload.settings
+      ) {
+        return { success: false, error: { message: 'Invalid backup file format' } }
+      }
+
+      // 1. Close active database connection to unlock file
+      closeDatabase()
+
+      // 2. Overwrite database file
+      const dbPath = path.join(app.getPath('userData'), 'database.db')
+      const dbBuffer = Buffer.from(backupPayload.database, 'base64')
+      await fs.writeFile(dbPath, dbBuffer)
+
+      // 3. Restore settings in store
+      restoreAppSettings(backupPayload.settings)
+
+      // 4. Re-open database
+      initDatabase()
+
+      // 5. Reload focused window to apply settings and database changes
+      const focusedWindow = BrowserWindow.getFocusedWindow()
+      if (focusedWindow) {
+        focusedWindow.reload()
+      } else {
+        app.relaunch()
+        app.exit(0)
+      }
+
+      return { success: true }
+    } catch (error: unknown) {
+      // Ensure database is at least re-initialized in case of errors
+      try {
+        initDatabase()
+      } catch {
+        // Fallback: ignore re-initialization error if already active
+      }
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
 }

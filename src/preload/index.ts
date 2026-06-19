@@ -37,7 +37,9 @@ const api: VersaiAPI = {
     },
     checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
     downloadUpdate: () => ipcRenderer.invoke('app:downloadUpdate'),
-    installUpdate: () => ipcRenderer.invoke('app:installUpdate')
+    installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
+    exportBackup: () => ipcRenderer.invoke('app:exportBackup'),
+    importBackup: () => ipcRenderer.invoke('app:importBackup')
   }
 }
 

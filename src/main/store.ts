@@ -51,6 +51,10 @@ export function updateAppSettings(settings: Partial<AppSettings>): void {
   })
 }
 
+export function restoreAppSettings(settings: AppSettings): void {
+  getStore().set('appSettings', settings)
+}
+
 export function resetStore(): void {
   _store = null
 }

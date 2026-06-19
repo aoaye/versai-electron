@@ -767,6 +767,50 @@ function App(): React.JSX.Element {
             />
           </div>
 
+          {/* Backup & Restore Section */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">Backup & Restore</span>
+            <p className="text-[10px] text-text-muted">
+              Backup your local database and settings to a file, or restore them from a previous
+              backup.
+            </p>
+            <div className="flex gap-sm mt-2xs">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const res = await window.api.app.exportBackup()
+                  if (res.success) {
+                    toast('Backup exported successfully', 'success')
+                  } else if (res.error?.message !== 'Canceled') {
+                    toast(`Export failed: ${res.error?.message}`, 'danger')
+                  }
+                }}
+              >
+                📥 Export Backup
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const confirmRestore = window.confirm(
+                    'Are you sure you want to restore? This will replace all current songs, services, and settings.'
+                  )
+                  if (!confirmRestore) return
+
+                  const res = await window.api.app.importBackup()
+                  if (res.success) {
+                    toast('Backup restored successfully!', 'success')
+                  } else if (res.error?.message !== 'Canceled') {
+                    toast(`Restore failed: ${res.error?.message}`, 'danger')
+                  }
+                }}
+              >
+                📤 Import Backup
+              </Button>
+            </div>
+          </div>
+
           {/* Recent Projects Section */}
           <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
             <div className="flex justify-between items-center">

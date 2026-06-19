@@ -85,5 +85,7 @@ export interface VersaiAPI {
     checkForUpdates: () => Promise<IpcResponse<UpdateStatus>>
     downloadUpdate: () => Promise<IpcResponse<void>>
     installUpdate: () => Promise<IpcResponse<void>>
+    exportBackup: () => Promise<IpcResponse<void>>
+    importBackup: () => Promise<IpcResponse<void>>
   }
 }
