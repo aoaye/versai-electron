@@ -95,7 +95,11 @@ function App(): React.JSX.Element {
     items,
     activeId: activeServiceId,
     setActiveId: setActiveServiceId,
-    setItems
+    setItems,
+    undo,
+    redo,
+    canUndo,
+    canRedo
   } = useServiceFlowStore()
   const { slides, activeSlideId, setSlides, setActiveSlideId } = usePresentationStore()
   const { setLiveOutputText } = useOutputStore()
@@ -168,6 +172,51 @@ function App(): React.JSX.Element {
     setActiveSlideId(firstSlideId)
   }
 
+  const handleAddItem = (): void => {
+    const newItemId = `song-${Date.now()}`
+    const newItem: ServiceItem = {
+      id: newItemId,
+      title: `New Worship Song ${items.length + 1}`,
+      type: 'song'
+    }
+    slidesData[newItemId] = [
+      { id: `${newItemId}-1`, text: `Slide 1 content for New Song ${items.length + 1}` },
+      { id: `${newItemId}-2`, text: 'Slide 2 worship chorus content...' }
+    ]
+    setItems([...items, newItem])
+    toast('Added new worship song to service timeline!', 'success')
+  }
+
+  const handleRemoveItem = (id: string): void => {
+    const itemToRemove = items.find((item) => item.id === id)
+    if (!itemToRemove) return
+    const filtered = items.filter((item) => item.id !== id)
+    setItems(filtered)
+    toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
+  }
+
+  // Handle global keyboard shortcuts (Undo / Redo)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent): void => {
+      const isCmdOrCtrl = e.metaKey || e.ctrlKey
+      if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) {
+          redo()
+        } else {
+          undo()
+        }
+      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        redo()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [undo, redo])
+
   // Load and apply startup settings and IPC hooks
   useEffect(() => {
     const initializeApp = async (): Promise<void> => {
@@ -176,7 +225,7 @@ function App(): React.JSX.Element {
       const currentSettings = useSettingsStore.getState()
 
       // 2. Initialize timeline service list
-      setItems(serviceItems)
+      setItems(serviceItems, true)
 
       // 3. Set active item to first if not selected
       if (!currentSettings.recentProjects || currentSettings.recentProjects.length === 0) {
@@ -500,7 +549,17 @@ function App(): React.JSX.Element {
       {activeTab === 'workspace' && (
         <WorkspaceLayout
           left={
-            <ServiceFlow items={items} activeId={activeServiceId} onSelect={handleSelectService} />
+            <ServiceFlow
+              items={items}
+              activeId={activeServiceId}
+              onSelect={handleSelectService}
+              onUndo={undo}
+              onRedo={redo}
+              canUndo={canUndo()}
+              canRedo={canRedo()}
+              onAddItem={handleAddItem}
+              onRemoveItem={handleRemoveItem}
+            />
           }
           leftCollapsed={panelStates?.leftCollapsed}
           onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
