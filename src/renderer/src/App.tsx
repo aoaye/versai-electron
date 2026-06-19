@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
@@ -60,6 +60,42 @@ const slidesData: Record<string, Slide[]> = {
   ]
 }
 
+const defaultShortcuts = {
+  nextSlide: 'ArrowRight',
+  prevSlide: 'ArrowLeft',
+  goLive: 'Space',
+  blackout: 'Ctrl+B',
+  logo: 'Ctrl+L',
+  clear: 'Escape',
+  save: 'Ctrl+S',
+  search: 'Ctrl+F'
+}
+
+const matchShortcut = (e: KeyboardEvent, binding: string): boolean => {
+  const parts = binding.split('+')
+  const baseKey = parts[parts.length - 1]
+
+  const needCtrl = parts.includes('Ctrl')
+  const needAlt = parts.includes('Alt')
+  const needShift = parts.includes('Shift')
+
+  const hasCtrl = e.ctrlKey || e.metaKey
+  const hasAlt = e.altKey
+  const hasShift = e.shiftKey
+
+  if (needCtrl !== hasCtrl) return false
+  if (needAlt !== hasAlt) return false
+  if (needShift !== hasShift) return false
+
+  let eventKey = e.key
+  if (eventKey === ' ') eventKey = 'Space'
+
+  if (eventKey.toLowerCase() === baseKey.toLowerCase()) return true
+  if (e.code.toLowerCase() === baseKey.toLowerCase()) return true
+
+  return false
+}
+
 function App(): React.JSX.Element {
   const { theme, setTheme } = useTheme()
   const { toast } = useToast()
@@ -79,6 +115,9 @@ function App(): React.JSX.Element {
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
 
+  // Shortcut Recording State
+  const [activeRecordingShortcut, setActiveRecordingShortcut] = useState<string | null>(null)
+
   // --- Global Zustand Stores ---
   const {
     items,
@@ -90,7 +129,8 @@ function App(): React.JSX.Element {
     canUndo,
     canRedo
   } = useServiceFlowStore()
-  const { slides, activeSlideId, setSlides, setActiveSlideId } = usePresentationStore()
+  const { slides, activeSlideId, setSlides, setActiveSlideId, nextSlide, prevSlide } =
+    usePresentationStore()
   const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, setLiveOutputText, isNdiConnected } =
     useOutputStore()
   const { setActiveBackgroundMedia } = useMediaStore()
@@ -103,7 +143,8 @@ function App(): React.JSX.Element {
     updateSettings,
     updatePanelStates,
     addRecentProject,
-    clearRecentProjects
+    clearRecentProjects,
+    shortcuts
   } = useSettingsStore()
 
   useEffect(() => {
@@ -148,7 +189,7 @@ function App(): React.JSX.Element {
     toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
   }
 
-  const handleOpenPlan = (): void => {
+  const handleOpenPlan = useCallback((): void => {
     window.api.fs.selectDirectory().then((res) => {
       if (res.success && res.data) {
         window.api.project.open(res.data).then((pRes) => {
@@ -159,12 +200,12 @@ function App(): React.JSX.Element {
         })
       }
     })
-  }
+  }, [addRecentProject, toast])
 
-  const handleSavePlan = (): void => {
+  const handleSavePlan = useCallback((): void => {
     setHasUnsavedChanges(false)
     toast('Project saved successfully!', 'success')
-  }
+  }, [toast])
 
   // Global search parser
   const getSearchResults = (): Array<{
@@ -230,9 +271,152 @@ function App(): React.JSX.Element {
     setIsSearchFocused(false)
   }
 
-  // Handle global keyboard shortcuts (Undo / Redo, Space: Go Live, Ctrl+F: Search)
+  // Shortcut recording hook
+  useEffect(() => {
+    if (!activeRecordingShortcut) return
+
+    const handleCapture = (e: KeyboardEvent): void => {
+      e.preventDefault()
+      e.stopPropagation()
+
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+        return // Wait for the main key combination
+      }
+
+      const parts: string[] = []
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl')
+      if (e.altKey) parts.push('Alt')
+      if (e.shiftKey) parts.push('Shift')
+
+      let key = e.key
+      if (key === ' ') key = 'Space'
+      if (key.length === 1) key = key.toUpperCase()
+
+      parts.push(key)
+      const shortcutStr = parts.join('+')
+
+      const reservedShortcuts = ['Ctrl+Z', 'Ctrl+Y', 'Ctrl+C', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A']
+      if (reservedShortcuts.includes(shortcutStr)) {
+        toast(`"${shortcutStr}" is a reserved system shortcut and cannot be reassigned.`, 'danger')
+        setActiveRecordingShortcut(null)
+        return
+      }
+
+      const currentShortcuts = shortcuts || defaultShortcuts
+      updateSettings({
+        shortcuts: {
+          ...currentShortcuts,
+          [activeRecordingShortcut]: shortcutStr
+        }
+      })
+
+      setActiveRecordingShortcut(null)
+      toast(`Bound "${activeRecordingShortcut}" to ${shortcutStr}`, 'success')
+    }
+
+    window.addEventListener('keydown', handleCapture, true)
+    return () => {
+      window.removeEventListener('keydown', handleCapture, true)
+    }
+  }, [activeRecordingShortcut, shortcuts, updateSettings, toast])
+
+  // Handle global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
+      const activeShortcuts = shortcuts || defaultShortcuts
+
+      // Helper to check if typing
+      const isTyping = (): boolean => {
+        const activeEl = document.activeElement
+        return !!(
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.getAttribute('contenteditable') === 'true')
+        )
+      }
+
+      // 1. Save Plan
+      if (matchShortcut(e, activeShortcuts.save)) {
+        e.preventDefault()
+        handleSavePlan()
+        return
+      }
+
+      // 2. Focus Search
+      if (matchShortcut(e, activeShortcuts.search)) {
+        e.preventDefault()
+        if (searchInputRef.current) {
+          searchInputRef.current.focus()
+          setIsSearchFocused(true)
+        }
+        return
+      }
+
+      // 3. Clear Projection
+      if (matchShortcut(e, activeShortcuts.clear)) {
+        if (isSearchFocused || searchQuery) {
+          setSearchQuery('')
+          if (searchInputRef.current) {
+            searchInputRef.current.blur()
+          }
+          setIsSearchFocused(false)
+          e.preventDefault()
+        } else {
+          if (isTyping()) return
+          e.preventDefault()
+          setLiveOutputText('')
+          toast('Cleared live output display', 'warning')
+        }
+        return
+      }
+
+      // 4. Blackout Toggle
+      if (matchShortcut(e, activeShortcuts.blackout)) {
+        e.preventDefault()
+        setBlackout(!isBlackout)
+        toast(isBlackout ? 'Blackout Deactivated' : 'Blackout Activated', 'info')
+        return
+      }
+
+      // 5. Logo Toggle
+      if (matchShortcut(e, activeShortcuts.logo)) {
+        e.preventDefault()
+        setLogoOnly(!isLogoOnly)
+        toast(isLogoOnly ? 'Logo Deactivated' : 'Logo Activated', 'info')
+        return
+      }
+
+      // Typing check for single-key / arrow navigation shortcuts
+      if (isTyping()) return
+
+      // 6. Go Live
+      if (matchShortcut(e, activeShortcuts.goLive)) {
+        e.preventDefault()
+        const currentSlides = usePresentationStore.getState().slides
+        const currentActiveSlideId = usePresentationStore.getState().activeSlideId
+        const activePreviewText =
+          currentSlides.find((slide) => slide.id === currentActiveSlideId)?.text || ''
+        setLiveOutputText(activePreviewText)
+        toast('Went live with current preview slide!', 'success')
+        return
+      }
+
+      // 7. Next Slide
+      if (matchShortcut(e, activeShortcuts.nextSlide)) {
+        e.preventDefault()
+        nextSlide()
+        return
+      }
+
+      // 8. Previous Slide
+      if (matchShortcut(e, activeShortcuts.prevSlide)) {
+        e.preventDefault()
+        prevSlide()
+        return
+      }
+
+      // 9. Standard OS Undo/Redo (non-customized)
       const isCmdOrCtrl = e.metaKey || e.ctrlKey
       if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
         e.preventDefault()
@@ -246,36 +430,29 @@ function App(): React.JSX.Element {
         e.preventDefault()
         redo()
         setHasUnsavedChanges(true)
-      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'f') {
-        e.preventDefault()
-        if (searchInputRef.current) {
-          searchInputRef.current.focus()
-          setIsSearchFocused(true)
-        }
-      } else if (e.code === 'Space') {
-        const activeEl = document.activeElement
-        if (
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            activeEl.getAttribute('contenteditable') === 'true')
-        ) {
-          return
-        }
-        e.preventDefault()
-        const currentSlides = usePresentationStore.getState().slides
-        const currentActiveSlideId = usePresentationStore.getState().activeSlideId
-        const activePreviewText =
-          currentSlides.find((slide) => slide.id === currentActiveSlideId)?.text || ''
-        setLiveOutputText(activePreviewText)
-        toast('Went live with current preview slide!', 'success')
       }
     }
+
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [undo, redo, setLiveOutputText, toast])
+  }, [
+    undo,
+    redo,
+    nextSlide,
+    prevSlide,
+    setLiveOutputText,
+    isBlackout,
+    isLogoOnly,
+    setBlackout,
+    setLogoOnly,
+    shortcuts,
+    isSearchFocused,
+    searchQuery,
+    toast,
+    handleSavePlan
+  ])
 
   // Load and apply startup settings and IPC hooks
   useEffect(() => {
@@ -627,7 +804,9 @@ function App(): React.JSX.Element {
 
         {/* Center: Key Reference Guide */}
         <div className="text-[10px] text-text-muted font-medium">
-          Ctrl+Z: Undo | Ctrl+Y: Redo | Space: Go Live
+          Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
+          Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
+          {(shortcuts || defaultShortcuts).logo} | Clear: {(shortcuts || defaultShortcuts).clear}
         </div>
 
         {/* Right: Quick Blackout/Logo Toggles */}
@@ -825,6 +1004,43 @@ function App(): React.JSX.Element {
               onChange={(e) => updateSettings({ language: e.target.value })}
               placeholder="e.g. en, es, fr"
             />
+          </div>
+
+          {/* Custom Keyboard Shortcuts Section */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">
+              Custom Keyboard Shortcuts
+            </span>
+            <p className="text-[10px] text-text-muted">
+              Configure keyboard shortcut bindings for active workspace controls.
+            </p>
+            <div className="grid grid-cols-2 gap-xs mt-2xs bg-background-secondary border border-border-subtle rounded-md p-sm">
+              {Object.entries(shortcuts || defaultShortcuts).map(([key, binding]) => {
+                const label = key
+                  .replace(/([A-Z])/g, ' $1')
+                  .replace(/^./, (str) => str.toUpperCase())
+                const isRecording = activeRecordingShortcut === key
+
+                return (
+                  <div
+                    key={key}
+                    className="flex justify-between items-center py-2xs text-[11px] border-b border-border-subtle/50 last:border-b-0"
+                  >
+                    <span className="text-text-secondary font-medium">{label}</span>
+                    <button
+                      onClick={() => setActiveRecordingShortcut(isRecording ? null : key)}
+                      className={`px-sm py-xs text-[10px] font-bold rounded-md border transition-all duration-fast cursor-pointer ${
+                        isRecording
+                          ? 'bg-status-recording text-white border-transparent animate-pulse'
+                          : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background'
+                      }`}
+                    >
+                      {isRecording ? 'Press a key...' : binding}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
           </div>
 
           {/* Backup & Restore Section */}

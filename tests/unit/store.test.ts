@@ -67,4 +67,35 @@ describe('Store Logic', () => {
       autoUpdate: true
     })
   })
+
+  it('should update app settings with shortcuts', () => {
+    const currentSettings = {
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      shortcuts: {
+        nextSlide: 'ArrowRight',
+        prevSlide: 'ArrowLeft',
+        goLive: 'Space',
+        blackout: 'Ctrl+B',
+        logo: 'Ctrl+L',
+        clear: 'Escape',
+        save: 'Ctrl+S',
+        search: 'Ctrl+F'
+      }
+    }
+    mockStoreInstance.get.mockReturnValueOnce(currentSettings)
+
+    const updatedShortcuts = {
+      ...currentSettings.shortcuts,
+      nextSlide: 'N'
+    }
+
+    updateAppSettings({ shortcuts: updatedShortcuts })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith('appSettings', {
+      ...currentSettings,
+      shortcuts: updatedShortcuts
+    })
+  })
 })

@@ -40,6 +40,17 @@ export interface PanelStates {
   bottomCollapsed: boolean
 }
 
+export interface KeyboardShortcuts {
+  nextSlide: string
+  prevSlide: string
+  goLive: string
+  blackout: string
+  logo: string
+  clear: string
+  save: string
+  search: string
+}
+
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system'
   language: string
@@ -48,6 +59,7 @@ export interface AppSettings {
   selectedTab?: string
   recentProjects?: ProjectMetadata[]
   startupBehavior?: 'dashboard' | 'last-project' | 'new-project'
+  shortcuts?: KeyboardShortcuts
 }
 
 export interface UpdateStatus {

@@ -23,7 +23,17 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           },
           selectedTab: 'buttons',
           recentProjects: [],
-          startupBehavior: 'dashboard'
+          startupBehavior: 'dashboard',
+          shortcuts: {
+            nextSlide: 'ArrowRight',
+            prevSlide: 'ArrowLeft',
+            goLive: 'Space',
+            blackout: 'Ctrl+B',
+            logo: 'Ctrl+L',
+            clear: 'Escape',
+            save: 'Ctrl+S',
+            search: 'Ctrl+F'
+          }
         }
       }
     })
