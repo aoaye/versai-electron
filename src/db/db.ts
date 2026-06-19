@@ -39,6 +39,14 @@ export function getDb(): BetterSQLite3Database<typeof schema> {
   return dbInstance
 }
 
+export function setDbInstance(db: BetterSQLite3Database<typeof schema>): void {
+  dbInstance = db
+}
+
+export function setSqliteInstance(sqlite: Database.Database): void {
+  sqliteInstance = sqlite
+}
+
 export function getSqlite(): Database.Database {
   if (!sqliteInstance) {
     throw new Error('Database not initialized. Call initDatabase() first.')
