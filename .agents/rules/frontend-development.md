@@ -2,7 +2,7 @@
 trigger: manual
 ---
 
-##FRONTEND
+## FRONTEND
 
 #### TYPESCRIPT_CODING_STANDARDS
 

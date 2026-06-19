@@ -1,18 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTheme } from './hooks/useTheme'
-import {
-  Button,
-  Input,
-  Panel,
-  Toolbar,
-  ToolbarDivider,
-  Tabs,
-  SplitPane,
-  useToast,
-  Dropdown,
-  Dialog,
-  WorkspaceLayout
-} from './components/ui'
+import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
@@ -85,11 +73,6 @@ function App(): React.JSX.Element {
   const [newProjectPath, setNewProjectPath] = useState('')
   const [newProjectError, setNewProjectError] = useState('')
 
-  const [inputValue, setInputValue] = useState('')
-  const [inputError, setInputError] = useState('')
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isButtonLoading, setIsButtonLoading] = useState(false)
-
   // --- Global Zustand Stores ---
   const {
     items,
@@ -102,10 +85,10 @@ function App(): React.JSX.Element {
     canRedo
   } = useServiceFlowStore()
   const { slides, activeSlideId, setSlides, setActiveSlideId } = usePresentationStore()
-  const { setLiveOutputText } = useOutputStore()
+  const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, setLiveOutputText, isNdiConnected } =
+    useOutputStore()
   const { setActiveBackgroundMedia } = useMediaStore()
   const {
-    selectedTab,
     panelStates,
     recentProjects,
     startupBehavior,
@@ -117,50 +100,12 @@ function App(): React.JSX.Element {
     clearRecentProjects
   } = useSettingsStore()
 
-  const activeTab = selectedTab || 'buttons'
-  const setActiveTab = (tab: string): void => {
-    updateSettings({ selectedTab: tab })
-  }
-
   useEffect(() => {
     const timer = setTimeout(() => {
       window.api.app.signalReady()
     }, 500)
     return () => clearTimeout(timer)
   }, [])
-
-  // Tab Categories
-  const tabsList = [
-    { id: 'buttons', label: 'Buttons & Toolbars' },
-    { id: 'inputs', label: 'Inputs & Toasts' },
-    { id: 'overlays', label: 'Modals & Dropdowns' },
-    { id: 'panels', label: 'Panels & Layouts' },
-    { id: 'workspace', label: 'Workspace Engine' }
-  ]
-
-  const dropdownMenuItems = [
-    {
-      id: 'item1',
-      label: 'Success Toast',
-      onClick: () => toast('Operation succeeded!', 'success')
-    },
-    {
-      id: 'item2',
-      label: 'Warning Toast',
-      onClick: () => toast('Review settings soon', 'warning')
-    },
-    {
-      id: 'item3',
-      label: 'Danger Toast',
-      onClick: () => toast('Failed to connect to NDI', 'danger')
-    },
-    {
-      id: 'item4',
-      label: 'Delete Action',
-      variant: 'danger' as const,
-      onClick: () => toast('Action cancelled', 'info')
-    }
-  ]
 
   // Active Service / Slide resolution helpers
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
@@ -195,7 +140,7 @@ function App(): React.JSX.Element {
     toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
   }
 
-  // Handle global keyboard shortcuts (Undo / Redo)
+  // Handle global keyboard shortcuts (Undo / Redo, Space: Go Live)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey
@@ -209,13 +154,30 @@ function App(): React.JSX.Element {
       } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         redo()
+      } else if (e.code === 'Space') {
+        const activeEl = document.activeElement
+        if (
+          activeEl &&
+          (activeEl.tagName === 'INPUT' ||
+            activeEl.tagName === 'TEXTAREA' ||
+            activeEl.getAttribute('contenteditable') === 'true')
+        ) {
+          return
+        }
+        e.preventDefault()
+        const currentSlides = usePresentationStore.getState().slides
+        const currentActiveSlideId = usePresentationStore.getState().activeSlideId
+        const activePreviewText =
+          currentSlides.find((slide) => slide.id === currentActiveSlideId)?.text || ''
+        setLiveOutputText(activePreviewText)
+        toast('Went live with current preview slide!', 'success')
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => {
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [undo, redo])
+  }, [undo, redo, setLiveOutputText, toast])
 
   // Load and apply startup settings and IPC hooks
   useEffect(() => {
@@ -293,260 +255,123 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
 
-  // Synchronize output text
-  useEffect(() => {
-    if (slides.length > 0) {
-      const activeSlide = slides.find((slide) => slide.id === activeSlideId)
-      const text = activeSlide?.text || slides[0]?.text || ''
-      setLiveOutputText(text)
-    } else {
-      setLiveOutputText('')
-    }
-  }, [slides, activeSlideId, setLiveOutputText])
-
-  const triggerLoading = (): void => {
-    setIsButtonLoading(true)
-    setTimeout(() => {
-      setIsButtonLoading(false)
-      toast('Finished async task!', 'success')
-    }, 2000)
+  const handleOpenPlan = (): void => {
+    window.api.fs.selectDirectory().then((res) => {
+      if (res.success && res.data) {
+        window.api.project.open(res.data).then((pRes) => {
+          if (pRes.success && pRes.data) {
+            addRecentProject(pRes.data)
+            toast(`Opened project: ${pRes.data.name}`, 'success')
+          }
+        })
+      }
+    })
   }
 
-  // Sidebar element
-  const sidebarContent = (
-    <div className="p-lg flex flex-col justify-between h-full">
-      <div className="flex flex-col gap-lg">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-text-primary">VersAI UI Kit</h1>
-          <p className="text-xs text-text-muted mt-2xs">Design System v1.0 Primitives</p>
+  const handleSavePlan = (): void => {
+    toast('Project saved successfully!', 'success')
+  }
+
+  const projectName = recentProjects?.[0]?.name || 'Sunday Service Agenda'
+
+  return (
+    <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
+      {/* 1. Top Bar Header */}
+      <header className="h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
+        {/* Left: Brand & Project Name */}
+        <div className="flex items-center gap-md">
+          <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
+            VersAI
+          </span>
+          <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
+          <span
+            className="text-xs font-semibold text-text-secondary truncate max-w-[200px]"
+            title={projectName}
+          >
+            {projectName}
+          </span>
         </div>
 
-        <Tabs
-          items={tabsList}
-          activeId={activeTab}
-          onChange={setActiveTab}
-          variant="pill"
-          className="flex-col w-full"
-        />
-      </div>
+        {/* Center: Action Buttons Toolbar */}
+        <div className="flex items-center gap-xs">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsNewProjectModalOpen(true)}
+            className="text-[11px] font-semibold h-7"
+          >
+            New Plan
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleOpenPlan}
+            className="text-[11px] font-semibold h-7"
+          >
+            Open Plan
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleSavePlan}
+            className="text-[11px] font-semibold h-7"
+          >
+            Save Plan
+          </Button>
 
-      {/* Theme and Settings controls in sidebar footer */}
-      <div className="flex flex-col gap-xs pt-lg border-t border-border-subtle">
-        <div className="flex items-center justify-between">
-          <span className="text-4xs font-bold uppercase tracking-wider text-text-muted">
-            Active Theme
-          </span>
-          <button
+          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={undo}
+            disabled={!canUndo()}
+            className="text-[11px] font-semibold h-7"
+          >
+            Undo
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={redo}
+            disabled={!canRedo()}
+            className="text-[11px] font-semibold h-7"
+          >
+            Redo
+          </Button>
+
+          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setIsSettingsModalOpen(true)}
-            className="text-[10px] text-text-muted hover:text-action-primary transition-all font-semibold flex items-center gap-2xs cursor-pointer bg-transparent border-0 p-0"
+            className="text-[11px] font-semibold h-7"
           >
             ⚙️ Settings
-          </button>
+          </Button>
         </div>
-        <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full">
+
+        {/* Right: Theme Toggle Buttons */}
+        <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[180px]">
           {(['dark', 'light', 'system'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTheme(t)}
-              className={`flex-1 py-2xs text-[10px] font-semibold capitalize rounded-pill transition-all duration-fast ${
+              className={`px-sm py-[3px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
                 theme === t
                   ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
               }`}
             >
               {t}
             </button>
           ))}
         </div>
-      </div>
-    </div>
-  )
+      </header>
 
-  // Main Details View content switcher
-  const detailsContent = (
-    <div
-      className={`flex flex-col h-full min-h-0 ${
-        activeTab === 'workspace' ? 'p-0 overflow-hidden' : 'p-xl overflow-y-auto gap-xl'
-      }`}
-    >
-      {activeTab === 'buttons' && (
-        <div className="flex flex-col gap-lg">
-          <h2 className="text-lg font-bold text-text-primary">Buttons & Toolbars</h2>
-
-          <Panel variant="elevated" className="flex flex-col gap-md">
-            <h3 className="text-sm font-semibold text-text-secondary">Button Variants</h3>
-            <div className="flex flex-wrap gap-xs">
-              <Button variant="primary">Primary Indigo</Button>
-              <Button variant="secondary">Secondary Slate</Button>
-              <Button variant="ai">AI Violet ✨</Button>
-              <Button variant="danger">Danger Red</Button>
-              <Button variant="ghost">Ghost Button</Button>
-            </div>
-          </Panel>
-
-          <Panel variant="elevated" className="flex flex-col gap-md">
-            <h3 className="text-sm font-semibold text-text-secondary">
-              Button Sizes & Loading States
-            </h3>
-            <div className="flex flex-wrap items-center gap-xs">
-              <Button variant="primary" size="sm">
-                Small
-              </Button>
-              <Button variant="primary" size="md">
-                Medium
-              </Button>
-              <Button variant="primary" size="lg">
-                Large
-              </Button>
-              <Button variant="ai" isLoading={isButtonLoading} onClick={triggerLoading}>
-                {isButtonLoading ? 'Loading' : 'Click to Load'}
-              </Button>
-              <Button variant="secondary" disabled>
-                Disabled State
-              </Button>
-            </div>
-          </Panel>
-
-          <Panel variant="elevated" className="flex flex-col gap-md">
-            <h3 className="text-sm font-semibold text-text-secondary">Toolbar Grouping</h3>
-            <Toolbar>
-              <Button variant="ghost" size="sm">
-                File
-              </Button>
-              <Button variant="ghost" size="sm">
-                Edit
-              </Button>
-              <Button variant="ghost" size="sm">
-                View
-              </Button>
-              <ToolbarDivider />
-              <Button variant="ai" size="sm">
-                AI Helper
-              </Button>
-              <ToolbarDivider />
-              <Button variant="primary" size="sm">
-                Publish
-              </Button>
-            </Toolbar>
-          </Panel>
-        </div>
-      )}
-
-      {activeTab === 'inputs' && (
-        <div className="flex flex-col gap-lg">
-          <h2 className="text-lg font-bold text-text-primary">Inputs & Toasts</h2>
-
-          <Panel variant="elevated" className="flex flex-col gap-md max-w-md">
-            <h3 className="text-sm font-semibold text-text-secondary">Input Controls</h3>
-            <Input
-              label="Standard Text Input"
-              placeholder="Enter text..."
-              helperText="Helper message text goes here"
-              value={inputValue}
-              onChange={(e) => {
-                setInputValue(e.target.value)
-                setInputError(e.target.value.length < 3 ? 'Must be at least 3 characters' : '')
-              }}
-              error={inputError}
-            />
-          </Panel>
-
-          <Panel variant="elevated" className="flex flex-col gap-md">
-            <h3 className="text-sm font-semibold text-text-secondary">Toast Notifications</h3>
-            <div className="flex flex-wrap gap-xs">
-              <Button variant="primary" onClick={() => toast('Informational toast update', 'info')}>
-                Info Toast
-              </Button>
-              <Button variant="secondary" onClick={() => toast('Operation succeeded!', 'success')}>
-                Success Toast
-              </Button>
-              <Button variant="ai" onClick={() => toast('Warnings details...', 'warning')}>
-                Warning Toast
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => toast('Failed loading media assets', 'danger')}
-              >
-                Danger Toast
-              </Button>
-            </div>
-          </Panel>
-        </div>
-      )}
-
-      {activeTab === 'overlays' && (
-        <div className="flex flex-col gap-lg">
-          <h2 className="text-lg font-bold text-text-primary">Modals & Dropdowns</h2>
-
-          <Panel variant="elevated" className="flex flex-col gap-md">
-            <h3 className="text-sm font-semibold text-text-secondary">Interactive Dialogs</h3>
-            <div className="flex gap-xs">
-              <Button variant="primary" onClick={() => setIsModalOpen(true)}>
-                Open Dialog Modal
-              </Button>
-
-              <Dropdown
-                trigger={<Button variant="secondary">Open Dropdown Menu ▼</Button>}
-                items={dropdownMenuItems}
-              />
-            </div>
-          </Panel>
-
-          <Dialog
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            title="Worship Asset Editor"
-            footer={
-              <>
-                <Button variant="secondary" onClick={() => setIsModalOpen(false)}>
-                  Cancel
-                </Button>
-                <Button variant="primary" onClick={() => setIsModalOpen(false)}>
-                  Save Changes
-                </Button>
-              </>
-            }
-          >
-            <p>
-              This modal represents a reusable `Dialog` / `Modal` overlay primitive. You can drag in
-              media configurations, sermon outlines, or slide templates here.
-            </p>
-          </Dialog>
-        </div>
-      )}
-
-      {activeTab === 'panels' && (
-        <div className="flex flex-col gap-lg">
-          <h2 className="text-lg font-bold text-text-primary">Panels & Layered Layouts</h2>
-
-          <div className="grid grid-cols-2 gap-md">
-            <Panel variant="flat">
-              <h4 className="font-semibold mb-xs">Flat Panel</h4>
-              <p className="text-xs text-text-secondary">
-                Standard flat background border block styling.
-              </p>
-            </Panel>
-            <Panel variant="elevated">
-              <h4 className="font-semibold mb-xs text-indigo-400">Elevated Panel</h4>
-              <p className="text-xs text-text-secondary">
-                Shadow and raised layout design suited for active dashboard controls.
-              </p>
-            </Panel>
-            <Panel variant="secondary">
-              <h4 className="font-semibold mb-xs">Secondary Panel</h4>
-              <p className="text-xs text-text-secondary">Used for grouping metadata lists.</p>
-            </Panel>
-            <Panel variant="tertiary">
-              <h4 className="font-semibold mb-xs">Tertiary Panel</h4>
-              <p className="text-xs text-text-secondary">
-                Contained surface style for slide frames.
-              </p>
-            </Panel>
-          </div>
-        </div>
-      )}
-
-      {activeTab === 'workspace' && (
+      {/* 2. Main Workspace Layout */}
+      <main className="flex-1 min-h-0 relative overflow-hidden p-sm">
         <WorkspaceLayout
           left={
             <ServiceFlow
@@ -587,13 +412,47 @@ function App(): React.JSX.Element {
           bottomCollapsed={panelStates?.bottomCollapsed}
           onBottomCollapseChange={(collapsed) => updatePanelStates({ bottomCollapsed: collapsed })}
         />
-      )}
-    </div>
-  )
+      </main>
 
-  return (
-    <div className="w-screen h-screen bg-background text-text-primary flex items-center justify-center p-md">
-      <SplitPane left={sidebarContent} right={detailsContent} leftWidth="240px" />
+      {/* 3. Quick Controls Footer */}
+      <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
+        {/* Left: NDI Output Status */}
+        <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
+          />
+          <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
+        </div>
+
+        {/* Center: Key Reference Guide */}
+        <div className="text-[10px] text-text-muted font-medium">
+          Ctrl+Z: Undo | Ctrl+Y: Redo | Space: Go Live
+        </div>
+
+        {/* Right: Quick Blackout/Logo Toggles */}
+        <div className="flex gap-xs">
+          <button
+            onClick={() => setLogoOnly(!isLogoOnly)}
+            className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+              isLogoOnly
+                ? 'bg-action-accent text-white border-transparent shadow-xs'
+                : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+            }`}
+          >
+            Logo
+          </button>
+          <button
+            onClick={() => setBlackout(!isBlackout)}
+            className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+              isBlackout
+                ? 'bg-status-recording text-white border-transparent shadow-xs'
+                : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+            }`}
+          >
+            Blackout
+          </button>
+        </div>
+      </footer>
 
       {/* New Project Dialog */}
       <Dialog

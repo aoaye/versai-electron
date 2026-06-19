@@ -10,7 +10,7 @@ trigger: manual
 
 - Use dependency injection for services to improve testability and maintainability following SOLID principles
 - Implement custom decorators for cross-cutting concerns to keep code DRY and maintain separation of business logic
-- Use interceptors for transforming the response data structure consistently for {{api_standards}}
-- Leverage NestJS Guards for authorization to centralize access control logic across {{protected_resources}}
+- Use interceptors for transforming the response data structure consistently for REST APIs, Swagger Docs, DTOs, JSON transfer format
+- Leverage NestJS Guards for authorization to centralize access control logic across User Data, AI/ML endpoints, Uploads, Administrative, Data Modification, Internal/System, Billing/Subscription, Search/Bulk data, Training/Dataset Management, Websockets
 - Implement domain-driven design with modules that encapsulate related functionality and maintain clear boundaries
 - Use TypeORM or Mongoose with repository patterns to abstract database operations and simplify testing with mocks
