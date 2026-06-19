@@ -15,6 +15,7 @@ AI features are optional, granular, and disableable globally.
 ## Core Features
 
 ### Presentation Engine
+
 - Main live output screen
 - Preview / stage before send live
 - Fast transitions between songs, scriptures, slides, videos
@@ -22,6 +23,7 @@ AI features are optional, granular, and disableable globally.
 - Crash recovery / restore previous state
 
 ### Content Types
+
 - Songs
 - Scriptures
 - Videos
@@ -30,6 +32,7 @@ AI features are optional, granular, and disableable globally.
 - Custom text slides
 
 ### Agenda / Service Builder
+
 - Build planned running order
 - Drag to reorder items
 - Single click stage item
@@ -38,6 +41,7 @@ AI features are optional, granular, and disableable globally.
 - Direct launch outside agenda at any time
 
 ### Song System
+
 - Song library
 - Verse / chorus / bridge slide flow
 - Manual editing
@@ -45,6 +49,7 @@ AI features are optional, granular, and disableable globally.
 - Import existing song libraries
 
 ### Scripture System
+
 - Fast reference lookup
 - Multiple bundled Bible translations
 - Download translations for offline use
@@ -52,12 +57,14 @@ AI features are optional, granular, and disableable globally.
 - Recently used passages
 
 ### Media System
+
 - Video playback
 - Image display
 - Background media
 - Preload / cache media for reliability
 
 ### Outputs & Streaming
+
 - Default single main output
 - Unlimited additional outputs
 - Main / Stage / Stream / Aux role assignment
@@ -66,12 +73,14 @@ AI features are optional, granular, and disableable globally.
 - NDI / Syphon / Spout style integrations
 
 ### Library & Search
+
 - Separate libraries for songs, scriptures, media, slides
 - Keyword search
 - Tags
 - Favorites / recent items
 
 ### Setup & Preferences
+
 - First-run setup wizard
 - Display detection
 - Output assignment
@@ -79,6 +88,7 @@ AI features are optional, granular, and disableable globally.
 - Dark-by-default operator UI
 
 ### Import / Export
+
 - Import from competing church presentation software where possible
 - Import PowerPoint/media assets
 - Export open formats
@@ -89,6 +99,7 @@ AI features are optional, granular, and disableable globally.
 ## Additional Features
 
 ### Optional AI
+
 - Live scripture suggestions from speech transcription + embeddings
 - Semantic scripture search
 - Semantic song lyric search
@@ -97,28 +108,33 @@ AI features are optional, granular, and disableable globally.
 - Optional cloud-enhanced AI
 
 ### Advanced Collaboration
+
 - Cloud sync
 - Shared libraries
 - Multi-user prep workflows
 - Comments / change history
 
 ### Advanced Outputs
+
 - Remote control devices
 - StreamDeck / MIDI / API / webhook plugins
 - Custom output plugins
 
 ### Themes & Design
+
 - Theme packs
 - Church branding packs
 - Advanced templates
 - Motion graphic packs
 
 ### Analytics
+
 - Song usage history
 - Content insights
 - Library health suggestions
 
 ### Plugin Ecosystem
+
 - Community plugins
 - Community importers/exporters
 - Alternate AI providers

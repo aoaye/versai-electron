@@ -40,6 +40,12 @@ export interface AppSettings {
   autoUpdate: boolean
 }
 
+export interface UpdateStatus {
+  status: 'available' | 'not-available'
+  version?: string
+  releaseNotes?: string
+}
+
 export interface VersaiAPI {
   fs: {
     selectDirectory: () => Promise<IpcResponse<string>>
@@ -66,5 +72,8 @@ export interface VersaiAPI {
   app: {
     signalReady: () => void
     onMenuAction: (callback: (action: string) => void) => () => void
+    checkForUpdates: () => Promise<IpcResponse<UpdateStatus>>
+    downloadUpdate: () => Promise<IpcResponse<void>>
+    installUpdate: () => Promise<IpcResponse<void>>
   }
 }

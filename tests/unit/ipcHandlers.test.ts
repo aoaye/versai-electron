@@ -31,7 +31,12 @@ describe('IPC Handlers Registration', () => {
       'get-config',
       'fs:selectDirectory',
       'display:getScreens',
+      'display:getPrimaryScreen',
       'settings:get',
+      'settings:update',
+      'app:checkForUpdates',
+      'app:downloadUpdate',
+      'app:installUpdate',
       'db:query',
       'project:open'
     ]

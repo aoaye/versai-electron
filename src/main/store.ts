@@ -1,16 +1,21 @@
 import Store from 'electron-store'
-import { WindowState } from '../shared/types'
+import { AppSettings, WindowState } from '../shared/types'
 
-let _store: Store<{ windowState: WindowState }> | null = null
+let _store: Store<{ windowState: WindowState; appSettings: AppSettings }> | null = null
 
-function getStore(): Store<{ windowState: WindowState }> {
+function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings }> {
   if (!_store) {
-    _store = new Store<{ windowState: WindowState }>({
+    _store = new Store<{ windowState: WindowState; appSettings: AppSettings }>({
       name: 'window-state',
       defaults: {
         windowState: {
           width: 1024,
           height: 768
+        },
+        appSettings: {
+          theme: 'system',
+          language: 'en',
+          autoUpdate: false
         }
       }
     })
@@ -24,6 +29,18 @@ export function getStoredWindowState(): WindowState {
 
 export function setStoredWindowState(state: WindowState): void {
   getStore().set('windowState', state)
+}
+
+export function getAppSettings(): AppSettings {
+  return getStore().get('appSettings')
+}
+
+export function updateAppSettings(settings: Partial<AppSettings>): void {
+  const currentSettings = getAppSettings()
+  getStore().set('appSettings', {
+    ...currentSettings,
+    ...settings
+  })
 }
 
 export function resetStore(): void {

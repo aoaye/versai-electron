@@ -1,6 +1,14 @@
 import { ipcMain, dialog, screen } from 'electron'
-import { IpcResponse, DisplayInfo, AppSettings, ProjectMetadata } from '../shared/types'
+import {
+  AppSettings,
+  DisplayInfo,
+  IpcResponse,
+  ProjectMetadata,
+  UpdateStatus
+} from '../shared/types'
 import { loadAppConfig } from './config'
+import { getAppSettings, updateAppSettings } from './store'
+import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 
 export function registerIpcHandlers(): void {
   // Config handler (existing)
@@ -18,9 +26,9 @@ export function registerIpcHandlers(): void {
         return { success: false, error: { message: 'Selection canceled' } }
       }
       return { success: true, data: result.filePaths[0] }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      return { success: false, error: { message: error.message } }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
     }
   })
 
@@ -34,21 +42,79 @@ export function registerIpcHandlers(): void {
         isPrimary: d.id === screen.getPrimaryDisplay().id
       }))
       return { success: true, data: displays }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      return { success: false, error: { message: error.message } }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
     }
   })
 
-  // --- Settings (Stub) ---
+  ipcMain.handle('display:getPrimaryScreen', async (): Promise<IpcResponse<DisplayInfo>> => {
+    try {
+      const display = screen.getPrimaryDisplay()
+      return {
+        success: true,
+        data: {
+          id: display.id,
+          label: display.label || `Display ${display.id}`,
+          bounds: display.bounds,
+          isPrimary: true
+        }
+      }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  // --- Settings ---
   ipcMain.handle('settings:get', async (): Promise<IpcResponse<AppSettings>> => {
     return {
       success: true,
-      data: {
-        theme: 'system',
-        language: 'en',
-        autoUpdate: true
+      data: getAppSettings()
+    }
+  })
+
+  ipcMain.handle(
+    'settings:update',
+    async (_event, settings: Partial<AppSettings>): Promise<IpcResponse<void>> => {
+      try {
+        updateAppSettings(settings)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
       }
+    }
+  )
+
+  // --- Update Actions ---
+  ipcMain.handle('app:checkForUpdates', async (): Promise<IpcResponse<UpdateStatus>> => {
+    try {
+      const data = await checkForUpdates()
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('app:downloadUpdate', async (): Promise<IpcResponse<void>> => {
+    try {
+      await downloadUpdate()
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('app:installUpdate', async (): Promise<IpcResponse<void>> => {
+    try {
+      await installUpdate()
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
     }
   })
 

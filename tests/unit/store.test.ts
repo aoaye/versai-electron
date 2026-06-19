@@ -1,4 +1,10 @@
-import { getStoredWindowState, setStoredWindowState, resetStore } from '../../src/main/store'
+import {
+  getAppSettings,
+  getStoredWindowState,
+  resetStore,
+  setStoredWindowState,
+  updateAppSettings
+} from '../../src/main/store'
 import Store from 'electron-store'
 
 jest.mock('electron-store')
@@ -31,5 +37,34 @@ describe('Store Logic', () => {
     const newState = { width: 1200, height: 900, isMaximized: true }
     setStoredWindowState(newState)
     expect(mockStoreInstance.set).toHaveBeenCalledWith('windowState', newState)
+  })
+
+  it('should get default app settings', () => {
+    const defaultSettings = {
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false
+    }
+    mockStoreInstance.get.mockReturnValueOnce(defaultSettings)
+
+    const settings = getAppSettings()
+    expect(settings).toEqual(defaultSettings)
+    expect(mockStoreInstance.get).toHaveBeenCalledWith('appSettings')
+  })
+
+  it('should update app settings', () => {
+    const currentSettings = {
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false
+    }
+    mockStoreInstance.get.mockReturnValueOnce(currentSettings)
+
+    updateAppSettings({ autoUpdate: true })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith('appSettings', {
+      ...currentSettings,
+      autoUpdate: true
+    })
   })
 })

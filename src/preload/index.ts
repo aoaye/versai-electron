@@ -34,7 +34,10 @@ const api: VersaiAPI = {
       return () => {
         ipcRenderer.removeListener('menu-action', handler)
       }
-    }
+    },
+    checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
+    downloadUpdate: () => ipcRenderer.invoke('app:downloadUpdate'),
+    installUpdate: () => ipcRenderer.invoke('app:installUpdate')
   }
 }
 

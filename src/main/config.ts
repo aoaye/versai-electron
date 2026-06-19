@@ -10,8 +10,8 @@ export function loadAppConfig(): AppConfig {
   const env: AppEnvironment = app.isPackaged ? 'production' : 'development'
 
   const features: FeatureFlags = {
-    enableAI: import.meta.env.VITE_ENABLE_AI === 'true',
-    premiumFeatures: import.meta.env.VITE_PREMIUM_FEATURES === 'true'
+    enableAI: process.env.VITE_ENABLE_AI === 'true',
+    premiumFeatures: process.env.VITE_PREMIUM_FEATURES === 'true'
   }
 
   return {
