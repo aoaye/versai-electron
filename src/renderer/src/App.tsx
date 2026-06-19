@@ -8,6 +8,8 @@ import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { TitleBar } from './components/workspace/TitleBar'
+import versaiLogoWhite from './assets/logos/versai-white.png'
+import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
   useServiceFlowStore,
   usePresentationStore,
@@ -255,7 +257,7 @@ const getPresetLabel = (seconds: number): string => {
 }
 
 function App(): React.JSX.Element {
-  const { theme, setTheme } = useTheme()
+  const { theme, isDark, setTheme } = useTheme()
   const { toast } = useToast()
 
   // --- UI Preferences Modal States ---
@@ -327,8 +329,17 @@ function App(): React.JSX.Element {
     addTimerPreset,
     removeTimerPreset
   } = usePresentationStore()
-  const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, setLiveOutputText, isNdiConnected } =
-    useOutputStore()
+  const {
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode,
+    setLiveOutputText,
+    isNdiConnected
+  } = useOutputStore()
   const { setPreviewBackgroundMedia } = useMediaStore()
   const {
     panelStates,
@@ -903,8 +914,14 @@ function App(): React.JSX.Element {
         } else {
           if (isTyping()) return
           e.preventDefault()
-          setLiveOutputText('')
-          toast('Cleared live output display', 'warning')
+          // Toggle: if already clear, return to live; otherwise activate clear
+          if (isClear) {
+            setOutputMode('live')
+            toast('Resumed live output', 'info')
+          } else {
+            setClear()
+            toast('Cleared live output display', 'warning')
+          }
         }
         return
       }
@@ -912,16 +929,18 @@ function App(): React.JSX.Element {
       // 4. Blackout Toggle
       if (matchShortcut(e, activeShortcuts.blackout)) {
         e.preventDefault()
-        setBlackout(!isBlackout)
-        toast(isBlackout ? 'Blackout Deactivated' : 'Blackout Activated', 'info')
+        const nextActive = !isBlackout
+        setBlackout(nextActive)
+        toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
         return
       }
 
       // 5. Logo Toggle
       if (matchShortcut(e, activeShortcuts.logo)) {
         e.preventDefault()
-        setLogoOnly(!isLogoOnly)
-        toast(isLogoOnly ? 'Logo Deactivated' : 'Logo Activated', 'info')
+        const nextActive = !isLogoOnly
+        setLogoOnly(nextActive)
+        toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
         return
       }
 
@@ -979,8 +998,11 @@ function App(): React.JSX.Element {
     setLiveOutputText,
     isBlackout,
     isLogoOnly,
+    isClear,
     setBlackout,
     setLogoOnly,
+    setClear,
+    setOutputMode,
     shortcuts,
     isSearchFocused,
     searchQuery,
@@ -1122,11 +1144,14 @@ function App(): React.JSX.Element {
             />
             {/* Soft radial glow in brand colour */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
-            {/* Brand wordmark */}
+            {/* Brand wordmark — real VersAI logo */}
             <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
-              <span className="text-5xl font-black tracking-widest bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
-                VersAI
-              </span>
+              <img
+                src={isDark ? versaiLogoWhite : versaiLogoBlack}
+                alt="VersAI"
+                className="h-16 object-contain drop-shadow-[0_4px_24px_rgba(92,124,255,0.18)]"
+                draggable={false}
+              />
               <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
                 Worship Presentation System
               </span>
@@ -1583,8 +1608,24 @@ function App(): React.JSX.Element {
             {(shortcuts || defaultShortcuts).logo} | Clear: {(shortcuts || defaultShortcuts).clear}
           </div>
 
-          {/* Right: Quick Blackout/Logo Toggles */}
+          {/* Right: Quick Output Mode Toggles (exclusive group) */}
           <div className="flex gap-xs">
+            <button
+              onClick={() => {
+                if (isClear) {
+                  setOutputMode('live')
+                } else {
+                  setClear()
+                }
+              }}
+              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+                isClear
+                  ? 'bg-status-warning text-white border-transparent shadow-xs'
+                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              }`}
+            >
+              Clear
+            </button>
             <button
               onClick={() => setLogoOnly(!isLogoOnly)}
               className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${

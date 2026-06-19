@@ -59,6 +59,8 @@ export interface PanelStates {
   bottomCollapsed: boolean
 }
 
+export type OutputMode = 'live' | 'blackout' | 'logo' | 'clear'
+
 export interface KeyboardShortcuts {
   nextSlide: string
   prevSlide: string

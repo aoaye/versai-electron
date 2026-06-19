@@ -3,6 +3,7 @@ import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore }
 import { Play } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
 import { motion, AnimatePresence } from 'framer-motion'
+import versaiLogoWhite from '../../assets/logos/versai-white.png'
 
 const NEAT_CONFIGS = {
   'Ambient Purple Motion': {
@@ -151,10 +152,27 @@ const formatTime = (seconds: number): string => {
 }
 
 export const OutputPreview: React.FC = () => {
-  const { isBlackout, isLogoOnly, liveOutputText } = useOutputStore()
+  const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
   const { slides, activeSlideId, countdownTimeLeft, isTimerActive, goLive } = usePresentationStore()
   const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
   const { defaultTransition, defaultTransitionDuration } = useSettingsStore()
+
+  // Derive border/ring class based on active output mode
+  const liveRingClass = isBlackout
+    ? 'border-status-recording/40 ring-1 ring-status-recording/20'
+    : isLogoOnly
+      ? 'border-action-accent/40 ring-1 ring-action-accent/20'
+      : isClear
+        ? 'border-status-warning/40 ring-1 ring-status-warning/20'
+        : 'border-status-live/40 ring-1 ring-status-live/20'
+
+  const liveDotClass = isBlackout
+    ? 'bg-status-recording'
+    : isLogoOnly
+      ? 'bg-action-accent'
+      : isClear
+        ? 'bg-status-warning'
+        : 'bg-status-live animate-pulse'
 
   const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
 
@@ -208,19 +226,13 @@ export const OutputPreview: React.FC = () => {
         {/* Right: Live Display */}
         <div className="flex-1 flex flex-col items-center justify-center h-full min-w-0">
           <div className="w-full text-center mb-2xs flex items-center justify-center gap-2xs">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${isBlackout || isLogoOnly ? 'bg-status-recording' : 'bg-status-live animate-pulse'}`}
-            />
+            <span className={`h-1.5 w-1.5 rounded-full ${liveDotClass}`} />
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Live
             </span>
           </div>
           <div
-            className={`w-full max-w-[280px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${
-              isBlackout || isLogoOnly
-                ? 'border-status-recording/40 ring-1 ring-status-recording/20'
-                : 'border-status-live/40 ring-1 ring-status-live/20'
-            }`}
+            className={`w-full max-w-[280px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
             {!isBlackout && liveBackgroundMedia && NEAT_CONFIGS[liveBackgroundMedia] && (
               <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} />
@@ -242,17 +254,49 @@ export const OutputPreview: React.FC = () => {
               )}
             </AnimatePresence>
 
-            {/* Logo overlay */}
-            {!isBlackout && isLogoOnly && (
-              <span className="relative z-10 text-indigo-300 font-extrabold text-[10px] tracking-widest animate-pulse drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-                VERSAI LOGO
-              </span>
-            )}
+            {/* Logo overlay — real VersAI wordmark */}
+            <AnimatePresence>
+              {isLogoOnly && !isBlackout && (
+                <motion.div
+                  key="logo-overlay"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3, ease: 'easeInOut' }}
+                  className="absolute inset-0 z-10 flex items-center justify-center bg-black"
+                >
+                  <img
+                    src={versaiLogoWhite}
+                    alt="VersAI Logo"
+                    className="max-w-[70%] max-h-[60%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
+                    draggable={false}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            {/* Blackout indicator overlay */}
-            {isBlackout && (
-              <span className="relative z-10 text-[9px] text-text-muted/40 font-semibold uppercase tracking-wider">
-                Blackout Active
+            {/* Blackout overlay */}
+            <AnimatePresence>
+              {isBlackout && (
+                <motion.div
+                  key="blackout-overlay"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: 'easeInOut' }}
+                  className="absolute inset-0 z-20 bg-black flex items-center justify-center"
+                >
+                  <span className="text-[9px] text-text-muted/40 font-semibold uppercase tracking-wider">
+                    Blackout Active
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Clear mode — blank live area indicator */}
+            {isClear && !isBlackout && !isLogoOnly && (
+              <span className="relative z-10 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
+                Output Cleared
               </span>
             )}
 

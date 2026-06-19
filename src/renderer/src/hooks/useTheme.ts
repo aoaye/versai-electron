@@ -3,6 +3,7 @@ import { useSettingsStore } from '../stores'
 
 export function useTheme(): {
   theme: 'dark' | 'light' | 'system'
+  isDark: boolean
   setTheme: (theme: 'dark' | 'light' | 'system') => Promise<void>
 } {
   const theme = useSettingsStore((state) => state.theme)
@@ -58,8 +59,13 @@ export function useTheme(): {
     await window.api.settings.update({ theme: newTheme })
   }
 
+  const systemDark =
+    typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)').matches : true
+  const isDark = theme === 'dark' || (theme === 'system' && systemDark)
+
   return {
     theme,
+    isDark,
     setTheme: changeTheme
   }
 }

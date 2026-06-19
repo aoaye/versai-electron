@@ -14,6 +14,11 @@ import {
   TextT,
   Info
 } from '@phosphor-icons/react'
+import { useTheme } from '../../hooks/useTheme'
+import versaiIconWhite from '../../assets/logos/versai-logo-white.png'
+import versaiIconBlack from '../../assets/logos/versai-logo-black.png'
+import versaiTextWhite from '../../assets/logos/text-white.png'
+import versaiTextBlack from '../../assets/logos/text-black.png'
 
 interface TitleBarProps {
   projectName: string
@@ -51,6 +56,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   const [isMaximized, setIsMaximized] = useState(false)
   const [activeMenu, setActiveMenu] = useState<'file' | 'edit' | 'view' | 'help' | null>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const { isDark } = useTheme()
 
   useEffect(() => {
     // Check initial window maximized state
@@ -108,12 +114,20 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           className="flex items-center gap-xs h-full"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
-          {/* Logo Badge */}
-          <div className="flex items-center gap-[6px] mr-xs">
-            <span className="h-3 w-3 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 shadow-md animate-pulse" />
-            <span className="text-[10px] font-extrabold tracking-widest text-text-muted hover:text-text-primary transition-colors">
-              VERSAI
-            </span>
+          {/* Logo Badge — icon + text wordmark, theme-aware */}
+          <div className="flex items-center gap-[5px] mr-xs">
+            <img
+              src={isDark ? versaiIconWhite : versaiIconBlack}
+              alt="VersAI"
+              className="h-4 w-4 object-contain"
+              draggable={false}
+            />
+            <img
+              src={isDark ? versaiTextWhite : versaiTextBlack}
+              alt="VersAI"
+              className="h-[10px] object-contain opacity-70 hover:opacity-100 transition-opacity"
+              draggable={false}
+            />
           </div>
 
           {/* Menu Items */}
