@@ -1,4 +1,4 @@
-@import './base.css';
+@import './theme.css';
 
 body {
   display: flex;
@@ -134,14 +134,16 @@ code {
   overflow: hidden;
   align-items: center;
   border-radius: 22px;
-  background-color: #202127;
+  background-color: var(--background-elevated);
+  border: 1px solid var(--border-subtle);
   backdrop-filter: blur(24px);
 }
 
 .versions li {
   display: block;
   float: left;
-  border-right: 1px solid var(--ev-c-gray-1);
+  border-right: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   padding: 0 20px;
   font-size: 14px;
   line-height: 14px;

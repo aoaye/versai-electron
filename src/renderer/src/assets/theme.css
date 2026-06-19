@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Default: Dark Theme variables */
+  --background: #0b0d10;
+  --background-elevated: #11151a;
+  --background-secondary: #161b22;
+  --background-tertiary: #1c2330;
+
+  --text-primary: #ffffff;
+  --text-secondary: #c8d2e3;
+  --text-muted: #95aaca;
+  --text-link: #5c7cff;
+
+  --border: #2a3442;
+  --border-subtle: #222b36;
+  --border-strong: #49586e;
+
+  --action-primary: #5c7cff;
+  --action-primary-hover: #8a9dff;
+  --action-primary-active: #b3bdff;
+  --action-accent: #8a7cff;
+  --action-accent-hover: #a096ff;
+  --action-success: #43f0cf;
+  --action-warning: #ffb454;
+  --action-danger: #f87171;
+}
+
+.light {
+  /* Overrides for Light Theme variables */
+  --background: #f0f2f5;
+  --background-elevated: #ffffff;
+  --background-secondary: #e0e5eb;
+  --background-tertiary: #cfd6e3;
+
+  --text-primary: #000000;
+  --text-secondary: #282828;
+  --text-muted: #6f6f6f;
+  --text-link: #005bfc;
+
+  --border: #c4c4c4;
+  --border-subtle: #dfdfdf;
+  --border-strong: #8b8b8b;
+
+  --action-primary: #005bfc;
+  --action-primary-hover: #0048cc;
+  --action-primary-active: #00369e;
+  --action-accent: #6950ff;
+  --action-accent-hover: #4800fd;
+  --action-success: #3fe4c5;
+  --action-warning: #ffb454;
+  --action-danger: #dc2626;
+}
