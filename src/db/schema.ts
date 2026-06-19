@@ -1,8 +1,93 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
 
-export const dbItems = sqliteTable('db_items', {
+// 1. Songs Table
+export const songs = sqliteTable('songs', {
   id: text('id').primaryKey(),
-  key: text('key').notNull().unique(),
-  value: text('value').notNull(),
+  title: text('title').notNull(),
+  artist: text('artist'),
+  composer: text('composer'),
+  lyrics: text('lyrics'),
+  verseArrangement: text('verse_arrangement'), // Example: V1 C V2 C B C
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 2. Tags Table
+export const tags = sqliteTable('tags', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+})
+
+// 3. Song Tags (Many-to-Many Join Table)
+export const songTags = sqliteTable(
+  'song_tags',
+  {
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' })
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.songId, t.tagId] })
+  })
+)
+
+// 4. Services Table (Plans and Agendas)
+export const services = sqliteTable('services', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  description: text('description'),
+  serviceDate: integer('service_date', { mode: 'timestamp' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 5. Service Items Table (Entries within a service agenda)
+export const serviceItems = sqliteTable('service_items', {
+  id: text('id').primaryKey(),
+  serviceId: text('service_id')
+    .notNull()
+    .references(() => services.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  itemType: text('item_type').notNull(), // 'song' | 'slide' | 'media'
+  itemId: text('item_id'), // Referenced content item ID (nullable)
+  notes: text('notes'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 6. Slides Table (Standalone presentation slides)
+export const slides = sqliteTable('slides', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  content: text('content'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 7. Media Table (Media file references)
+export const media = sqliteTable('media', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  filePath: text('file_path').notNull(),
+  mediaType: text('media_type').notNull(), // 'image' | 'video' | 'audio' | 'background'
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 8. Settings Table (Application configuration key-value store)
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull()
+})
+
+// 9. Recent Items Table (Quick access log)
+export const recentItems = sqliteTable('recent_items', {
+  id: text('id').primaryKey(),
+  itemType: text('item_type').notNull(), // 'service' | 'song' | 'slide' | 'media'
+  itemId: text('item_id').notNull(),
+  openedAt: integer('opened_at', { mode: 'timestamp' }).notNull()
 })
