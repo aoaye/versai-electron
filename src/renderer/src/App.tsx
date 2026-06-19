@@ -3,6 +3,7 @@ import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
 import { MagnifyingGlass, X, Monitor, TextT, Gear } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
+import { ProjectData, ProjectMetadata } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
@@ -105,6 +106,7 @@ function App(): React.JSX.Element {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
+  const [activeProject, setActiveProject] = useState<ProjectMetadata | null>(null)
 
   // Notes Modal and Clear All Modal States
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
@@ -136,7 +138,8 @@ function App(): React.JSX.Element {
     undo,
     redo,
     canUndo,
-    canRedo
+    canRedo,
+    clearHistory
   } = useServiceFlowStore()
   const { slides, activeSlideId, setSlides, setActiveSlideId, nextSlide, prevSlide } =
     usePresentationStore()
@@ -342,24 +345,70 @@ function App(): React.JSX.Element {
     toast('Cleared all items from service timeline', 'info')
   }
 
+  const handleProjectOpenSuccess = useCallback(
+    (projectData: ProjectData): void => {
+      setActiveProject(projectData.metadata)
+      addRecentProject(projectData.metadata)
+      clearHistory()
+
+      for (const key in slidesData) {
+        delete slidesData[key]
+      }
+      Object.assign(slidesData, projectData.slidesData)
+
+      setItems(projectData.items, true)
+
+      if (projectData.items.length > 0) {
+        const firstItemId = projectData.items[0].id
+        setActiveServiceId(firstItemId)
+
+        const firstItemSlides = projectData.slidesData[firstItemId] || []
+        const firstSlideId = firstItemSlides[0]?.id || ''
+        setSlides(firstItemSlides)
+        setActiveSlideId(firstSlideId)
+      } else {
+        setActiveServiceId('')
+        setSlides([])
+        setActiveSlideId('')
+      }
+
+      setHasUnsavedChanges(false)
+    },
+    [addRecentProject, clearHistory, setItems, setActiveServiceId, setSlides, setActiveSlideId]
+  )
+
   const handleOpenPlan = useCallback((): void => {
     window.api.fs.selectDirectory().then((res) => {
       if (res.success && res.data) {
         window.api.project.open(res.data).then((pRes) => {
           if (pRes.success && pRes.data) {
-            addRecentProject(pRes.data)
-            toast(`Opened project: ${pRes.data.name}`, 'success')
+            handleProjectOpenSuccess(pRes.data)
+            toast(`Opened project: ${pRes.data.metadata.name}`, 'success')
             setIsLaunchModalOpen(false)
+          } else {
+            toast(pRes.error?.message || 'Failed to open project', 'danger')
           }
         })
       }
     })
-  }, [addRecentProject, toast])
+  }, [handleProjectOpenSuccess, toast])
 
   const handleSavePlan = useCallback((): void => {
-    setHasUnsavedChanges(false)
-    toast('Project saved successfully!', 'success')
-  }, [toast])
+    if (!activeProject) {
+      toast('No active project to save.', 'warning')
+      return
+    }
+    window.api.project.save(activeProject, items, slidesData).then((res) => {
+      if (res.success && res.data) {
+        setActiveProject(res.data)
+        addRecentProject(res.data)
+        setHasUnsavedChanges(false)
+        toast('Project saved successfully!', 'success')
+      } else {
+        toast(res.error?.message || 'Failed to save project', 'danger')
+      }
+    })
+  }, [activeProject, items, addRecentProject, toast])
 
   // Global search parser
   const getSearchResults = (): Array<{
@@ -629,8 +678,14 @@ function App(): React.JSX.Element {
       if (currentSettings.startupBehavior === 'last-project') {
         const lastProject = currentSettings.recentProjects?.[0]
         if (lastProject) {
-          toast(`Auto-loaded last project: ${lastProject.name}`, 'success')
-          await window.api.project.open(lastProject.path)
+          const res = await window.api.project.open(lastProject.path)
+          if (res.success && res.data) {
+            handleProjectOpenSuccess(res.data)
+            toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
+          } else {
+            toast(res.error?.message || 'Failed to auto-load last project', 'danger')
+            setIsLaunchModalOpen(true)
+          }
         } else {
           toast('No recent project found. Showing Launch Dashboard.', 'info')
           setIsLaunchModalOpen(true)
@@ -656,9 +711,11 @@ function App(): React.JSX.Element {
           if (res.success && res.data) {
             window.api.project.open(res.data).then((pRes) => {
               if (pRes.success && pRes.data) {
-                addRecentProject(pRes.data)
-                toast(`Opened project: ${pRes.data.name}`, 'success')
+                handleProjectOpenSuccess(pRes.data)
+                toast(`Opened project: ${pRes.data.metadata.name}`, 'success')
                 setIsLaunchModalOpen(false)
+              } else {
+                toast(pRes.error?.message || 'Failed to open project', 'danger')
               }
             })
           }
@@ -671,8 +728,14 @@ function App(): React.JSX.Element {
     return () => {
       unsubscribe()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setItems, addRecentProject])
+  }, [
+    setItems,
+    handleProjectOpenSuccess,
+    handleSavePlan,
+    toast,
+    activeServiceId,
+    setActiveServiceId
+  ])
 
   // Synchronize slides whenever activeServiceId changes
   useEffect(() => {
@@ -687,7 +750,7 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
 
-  const projectName = recentProjects?.[0]?.name || 'Sunday Service Agenda'
+  const projectName = activeProject?.name || 'Sunday Service Agenda'
 
   const isOutputVisible = !panelStates?.topCenterCollapsed
   const handleToggleOutput = (): void => {
@@ -1068,8 +1131,8 @@ function App(): React.JSX.Element {
                 }
                 const res = await window.api.project.create(newProjectName, newProjectPath)
                 if (res.success && res.data) {
-                  await addRecentProject(res.data)
-                  toast(`Project "${res.data.name}" created successfully!`, 'success')
+                  handleProjectOpenSuccess(res.data)
+                  toast(`Project "${res.data.metadata.name}" created successfully!`, 'success')
                   setIsNewProjectModalOpen(false)
                   setIsLaunchModalOpen(false)
                   setNewProjectName('')
@@ -1324,10 +1387,12 @@ function App(): React.JSX.Element {
                       onClick={async () => {
                         const res = await window.api.project.open(project.path)
                         if (res.success && res.data) {
-                          await addRecentProject(res.data)
-                          toast(`Opened project: ${res.data.name}`, 'success')
+                          handleProjectOpenSuccess(res.data)
+                          toast(`Opened project: ${res.data.metadata.name}`, 'success')
                           setIsSettingsModalOpen(false)
                           setIsLaunchModalOpen(false)
+                        } else {
+                          toast(res.error?.message || 'Failed to open project', 'danger')
                         }
                       }}
                     >
@@ -1487,9 +1552,11 @@ function App(): React.JSX.Element {
                     onClick={async () => {
                       const res = await window.api.project.open(project.path)
                       if (res.success && res.data) {
-                        await addRecentProject(res.data)
-                        toast(`Opened project: ${res.data.name}`, 'success')
+                        handleProjectOpenSuccess(res.data)
+                        toast(`Opened project: ${res.data.metadata.name}`, 'success')
                         setIsLaunchModalOpen(false)
+                      } else {
+                        toast(res.error?.message || 'Failed to open project', 'danger')
                       }
                     }}
                     className="w-full text-left p-sm border border-border-subtle bg-background-secondary/30 hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"

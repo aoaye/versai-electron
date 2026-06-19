@@ -14,6 +14,7 @@ export interface ServiceFlowState {
   redo: () => void
   canUndo: () => boolean
   canRedo: () => boolean
+  clearHistory: () => void
 }
 
 export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
@@ -62,5 +63,6 @@ export const useServiceFlowStore = create<ServiceFlowState>((set, get) => ({
     })
   },
   canUndo: () => get().past.length > 0,
-  canRedo: () => get().future.length > 0
+  canRedo: () => get().future.length > 0,
+  clearHistory: () => set({ past: [], future: [] })
 }))

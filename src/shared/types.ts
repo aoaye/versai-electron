@@ -34,6 +34,25 @@ export interface ProjectMetadata {
   lastModified: number
 }
 
+export interface ProjectItem {
+  id: string
+  title: string
+  type: 'song' | 'scripture' | 'presentation' | 'other'
+  isActive?: boolean
+  notes?: string
+}
+
+export interface ProjectSlide {
+  id: string
+  text: string
+}
+
+export interface ProjectData {
+  metadata: ProjectMetadata
+  items: ProjectItem[]
+  slidesData: Record<string, ProjectSlide[]>
+}
+
 export interface PanelStates {
   leftCollapsed: boolean
   topCenterCollapsed: boolean
@@ -87,9 +106,13 @@ export interface VersaiAPI {
     update: (settings: Partial<AppSettings>) => Promise<IpcResponse<void>>
   }
   project: {
-    create: (name: string, path: string) => Promise<IpcResponse<ProjectMetadata>>
-    open: (path: string) => Promise<IpcResponse<ProjectMetadata>>
-    save: (metadata: ProjectMetadata) => Promise<IpcResponse<void>>
+    create: (name: string, path: string) => Promise<IpcResponse<ProjectData>>
+    open: (path: string) => Promise<IpcResponse<ProjectData>>
+    save: (
+      metadata: ProjectMetadata,
+      items: ProjectItem[],
+      slidesData: Record<string, ProjectSlide[]>
+    ) => Promise<IpcResponse<ProjectMetadata>>
   }
   app: {
     signalReady: () => void

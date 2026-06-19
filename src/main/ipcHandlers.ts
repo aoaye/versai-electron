@@ -6,6 +6,9 @@ import {
   DisplayInfo,
   IpcResponse,
   ProjectMetadata,
+  ProjectData,
+  ProjectItem,
+  ProjectSlide,
   UpdateStatus
 } from '../shared/types'
 import { loadAppConfig } from './config'
@@ -152,35 +155,80 @@ export function registerIpcHandlers(): void {
     }
   )
 
-  // --- Project (Skeleton) ---
+  // --- Project Save & Load ---
   ipcMain.handle(
     'project:open',
-    async (_event, path: string): Promise<IpcResponse<ProjectMetadata>> => {
-      return {
-        success: true,
-        data: {
-          id: 'stub-id',
-          name: 'Stub Project',
-          path,
-          lastModified: Date.now()
+    async (_event, dirPath: string): Promise<IpcResponse<ProjectData>> => {
+      try {
+        const files = await fs.readdir(dirPath)
+        const planFiles = files.filter((f) => f.startsWith('plan_') && f.endsWith('.json'))
+
+        if (planFiles.length === 0) {
+          // If no plans found, automatically create an initial blank plan inside this directory
+          const folderName = path.basename(dirPath)
+          const metadata: ProjectMetadata = {
+            id: `project-${Date.now()}`,
+            name: folderName,
+            path: dirPath,
+            lastModified: Date.now()
+          }
+          const data: ProjectData = {
+            metadata,
+            items: [],
+            slidesData: {}
+          }
+          await fs.writeFile(
+            path.join(dirPath, `plan_${metadata.lastModified}.json`),
+            JSON.stringify(data, null, 2),
+            'utf-8'
+          )
+          return { success: true, data }
         }
+
+        // Parse timestamps from plan filenames
+        const planWithTimes = planFiles.map((file) => {
+          const cleaned = file.replace('plan_', '').replace('.json', '')
+          const ts = parseInt(cleaned, 10)
+          return { file, ts: isNaN(ts) ? 0 : ts }
+        })
+
+        // Sort plans chronologically descending (latest first)
+        planWithTimes.sort((a, b) => b.ts - a.ts)
+        const latestPlanFile = planWithTimes[0].file
+
+        const content = await fs.readFile(path.join(dirPath, latestPlanFile), 'utf-8')
+        const data = JSON.parse(content) as ProjectData
+
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
       }
     }
   )
 
   ipcMain.handle(
     'project:create',
-    async (_event, name: string, path: string): Promise<IpcResponse<ProjectMetadata>> => {
+    async (_event, name: string, dirPath: string): Promise<IpcResponse<ProjectData>> => {
       try {
-        return {
-          success: true,
-          data: {
-            id: `project-${Date.now()}`,
-            name,
-            path,
-            lastModified: Date.now()
-          }
+        await fs.mkdir(dirPath, { recursive: true })
+        const metadata: ProjectMetadata = {
+          id: `project-${Date.now()}`,
+          name,
+          path: dirPath,
+          lastModified: Date.now()
         }
+        const data: ProjectData = {
+          metadata,
+          items: [],
+          slidesData: {}
+        }
+        await fs.writeFile(
+          path.join(dirPath, `plan_${metadata.lastModified}.json`),
+          JSON.stringify(data, null, 2),
+          'utf-8'
+        )
+        return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }
@@ -190,10 +238,31 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'project:save',
-    async (_event, metadata: ProjectMetadata): Promise<IpcResponse<void>> => {
+    async (
+      _event,
+      metadata: ProjectMetadata,
+      items: ProjectItem[],
+      slidesData: Record<string, ProjectSlide[]>
+    ): Promise<IpcResponse<ProjectMetadata>> => {
       try {
-        console.log(`Saved project: ${metadata.name} at ${metadata.path}`)
-        return { success: true }
+        const timestamp = Date.now()
+        const updatedMetadata: ProjectMetadata = {
+          ...metadata,
+          lastModified: timestamp
+        }
+        const data: ProjectData = {
+          metadata: updatedMetadata,
+          items,
+          slidesData
+        }
+        await fs.mkdir(metadata.path, { recursive: true })
+        await fs.writeFile(
+          path.join(metadata.path, `plan_${timestamp}.json`),
+          JSON.stringify(data, null, 2),
+          'utf-8'
+        )
+        console.log(`Saved plan timestamped version plan_${timestamp}.json at ${metadata.path}`)
+        return { success: true, data: updatedMetadata }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }
