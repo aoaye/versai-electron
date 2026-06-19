@@ -24,20 +24,16 @@ function formatFilename(date: Date): string {
   const MM = String(date.getMinutes()).padStart(2, '0')
   return `plan_${dd}-${mm}-${yy}_${hh}_${MM}.json`
 }
-
-function parseTimestampFromFilename(filename: string): number {
-  const base = path.basename(filename)
-  const match = base.match(/^plan_(\d{2})-(\d{2})-(\d{2})_(\d{2})_(\d{2})\.json$/)
-  if (!match) return 0
-  const [, dd, mm, yy, hh, MM] = match
-  const date = new Date(
-    2000 + parseInt(yy, 10),
-    parseInt(mm, 10) - 1,
-    parseInt(dd, 10),
-    parseInt(hh, 10),
-    parseInt(MM, 10)
+function isValidProjectData(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false
+  const d = data as Record<string, unknown>
+  const metadata = d.metadata as Record<string, unknown> | undefined
+  return (
+    metadata !== undefined &&
+    typeof metadata.id === 'string' &&
+    typeof metadata.name === 'string' &&
+    Array.isArray(d.items)
   )
-  return date.getTime()
 }
 
 export function registerIpcHandlers(): void {
@@ -211,66 +207,61 @@ export function registerIpcHandlers(): void {
 
         if (stats.isDirectory()) {
           const files = await fs.readdir(targetPath)
-          const planFiles = files.filter((f) =>
-            /^plan_\d{2}-\d{2}-\d{2}_\d{2}_\d{2}\.json$/.test(f)
-          )
+          const jsonFiles = files.filter((f) => f.endsWith('.json'))
+          const validPlans: { filePath: string; mtimeMs: number; data: ProjectData }[] = []
 
-          if (planFiles.length === 0) {
-            // Check if there are generic/legacy plan_*.json files
-            const fallbackFiles = files.filter((f) => f.startsWith('plan_') && f.endsWith('.json'))
-            if (fallbackFiles.length === 0) {
-              // Automatically create an initial blank plan inside this directory
-              const folderName = path.basename(targetPath)
-              const metadata: ProjectMetadata = {
-                id: `project-${Date.now()}`,
-                name: folderName,
-                path: targetPath,
-                lastModified: Date.now()
-              }
-              const data: ProjectData = {
-                metadata,
-                items: [],
-                slidesData: {}
-              }
-              const timestampName = formatFilename(new Date())
-              await fs.writeFile(
-                path.join(targetPath, timestampName),
-                JSON.stringify(data, null, 2),
-                'utf-8'
-              )
-              return { success: true, data }
-            } else {
-              // Sort legacy files by modification time
-              const planWithStats = await Promise.all(
-                fallbackFiles.map(async (file) => {
-                  const s = await fs.stat(path.join(targetPath, file))
-                  return { file, time: s.mtimeMs }
+          for (const file of jsonFiles) {
+            const fullPath = path.join(targetPath, file)
+            try {
+              const fileStats = await fs.stat(fullPath)
+              const content = await fs.readFile(fullPath, 'utf-8')
+              const parsed = JSON.parse(content)
+              if (isValidProjectData(parsed)) {
+                validPlans.push({
+                  filePath: fullPath,
+                  mtimeMs: fileStats.mtimeMs,
+                  data: parsed as ProjectData
                 })
-              )
-              planWithStats.sort((a, b) => b.time - a.time)
-              filePath = path.join(targetPath, planWithStats[0].file)
+              }
+            } catch {
+              // Ignore invalid files
             }
+          }
+
+          if (validPlans.length === 0) {
+            // Auto-initialize a blank plan named after the folder
+            const folderName = path.basename(targetPath)
+            const metadata: ProjectMetadata = {
+              id: `project-${Date.now()}`,
+              name: folderName,
+              path: targetPath,
+              lastModified: Date.now()
+            }
+            const data: ProjectData = {
+              metadata,
+              items: [],
+              slidesData: {}
+            }
+            filePath = path.join(targetPath, `${folderName}.json`)
+            await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
+            return { success: true, data }
           } else {
-            // Sort by parsing custom format timestamp
-            const planWithTimes = planFiles.map((file) => {
-              return { file, ts: parseTimestampFromFilename(file) }
-            })
-            planWithTimes.sort((a, b) => b.ts - a.ts)
-            filePath = path.join(targetPath, planWithTimes[0].file)
+            // Sort by mtimeMs descending (latest first)
+            validPlans.sort((a, b) => b.mtimeMs - a.mtimeMs)
+            const selectedPlan = validPlans[0]
+            selectedPlan.data.metadata.path = targetPath
+            return { success: true, data: selectedPlan.data }
           }
         }
 
         const content = await fs.readFile(filePath, 'utf-8')
         const data = JSON.parse(content) as ProjectData
 
-        // Validate plan file schema/data structure to avoid loading random files!
-        if (!data || !data.metadata || !data.metadata.id || !Array.isArray(data.items)) {
+        if (!isValidProjectData(data)) {
           return { success: false, error: { message: 'Invalid VersAI plan file format' } }
         }
 
-        // Standardize metadata path to point to parent directory of the plan file
         data.metadata.path = path.dirname(filePath)
-
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -295,8 +286,8 @@ export function registerIpcHandlers(): void {
           items: [],
           slidesData: {}
         }
-        const filename = formatFilename(new Date())
-        await fs.writeFile(path.join(dirPath, filename), JSON.stringify(data, null, 2), 'utf-8')
+        const filePath = path.join(dirPath, `${name}.json`)
+        await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -309,14 +300,49 @@ export function registerIpcHandlers(): void {
     'project:save',
     async (
       _event,
-      metadata: ProjectMetadata,
+      metadata: ProjectMetadata | null,
       items: ProjectItem[],
       slidesData: Record<string, ProjectSlide[]>
     ): Promise<IpcResponse<ProjectMetadata>> => {
       try {
+        let activeMeta = metadata
+        let savePath = ''
+
+        if (!activeMeta || !activeMeta.path || !activeMeta.name) {
+          // Unnamed plan! Open Save File Dialog!
+          const appSettings = await getAppSettings()
+          const defaultDir = appSettings.defaultLocation || app.getPath('documents')
+          const defaultFilename = formatFilename(new Date())
+          const defaultPath = path.join(defaultDir, defaultFilename)
+
+          const result = await dialog.showSaveDialog({
+            title: 'Save Worship Plan',
+            defaultPath: defaultPath,
+            filters: [{ name: 'VersAI Plan', extensions: ['json'] }]
+          })
+
+          if (result.canceled || !result.filePath) {
+            return { success: false, error: { message: 'Save canceled' } }
+          }
+
+          savePath = result.filePath
+          const chosenDir = path.dirname(savePath)
+          const chosenName = path.basename(savePath, '.json')
+
+          activeMeta = {
+            id: `project-${Date.now()}`,
+            name: chosenName,
+            path: chosenDir,
+            lastModified: Date.now()
+          }
+        } else {
+          // Named plan - overwrite existing ${name}.json inside path
+          savePath = path.join(activeMeta.path, `${activeMeta.name}.json`)
+        }
+
         const timestamp = Date.now()
         const updatedMetadata: ProjectMetadata = {
-          ...metadata,
+          ...activeMeta,
           lastModified: timestamp
         }
         const data: ProjectData = {
@@ -324,14 +350,10 @@ export function registerIpcHandlers(): void {
           items,
           slidesData
         }
-        await fs.mkdir(metadata.path, { recursive: true })
-        const filename = formatFilename(new Date(timestamp))
-        await fs.writeFile(
-          path.join(metadata.path, filename),
-          JSON.stringify(data, null, 2),
-          'utf-8'
-        )
-        console.log(`Saved plan timestamped version ${filename} at ${metadata.path}`)
+
+        await fs.mkdir(updatedMetadata.path, { recursive: true })
+        await fs.writeFile(savePath, JSON.stringify(data, null, 2), 'utf-8')
+        console.log(`Saved plan to ${savePath}`)
         return { success: true, data: updatedMetadata }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)

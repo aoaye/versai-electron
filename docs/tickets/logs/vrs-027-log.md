@@ -2,12 +2,12 @@
 
 ## Summary of Changes
 
-Implemented a robust save and load system for worship service plans, utilising a timestamped JSON file format to enable historical saves and version safety.
+Implemented a robust save and load system for worship service plans, including feedback corrections for saving named/unnamed plans, deduplication, and modal navigation fixes.
 
 - **Data Models & API Contracts (`types.ts`):**
   - Defined the structural contracts for `ProjectItem`, `ProjectSlide`, and `ProjectData`.
   - Updated IPC project API function signatures (`create`, `open`, and `save`) to enforce these new data schemas.
-  - Added `defaultLocation` to the `AppSettings` interface, and added `selectFile` to the `VersaiAPI.fs` interface.
+  - Allowed `metadata` to be `null` in `project:save` signature to support unnamed plan saving.
 
 - **Preload API Bridge (`preload/index.ts`):**
   - Exposed `window.api.fs.selectFile` helper.
@@ -15,28 +15,29 @@ Implemented a robust save and load system for worship service plans, utilising a
 
 - **Main Process Filesystem Operations (`ipcHandlers.ts`):**
   - Added `fs:selectFile` IPC handler to open file browser dialogs filtering for `.json` plan files.
-  - Helper functions `formatFilename` and `parseTimestampFromFilename` introduced to structure names as `plan_dd-mm-yy_hh_MM.json`.
-  - **`project:create`**: Recursively creates the target directory and saves the initial blank plan.
-  - **`project:open`**: Can receive either a file path or directory path. When a `.json` file is selected, it validates the structure to prevent invalid files from polluting recent projects. If a directory is received, it scans for `plan_*.json` files following the structured date-timestamp pattern, sorts chronologically, and loads the latest.
-  - **`project:save`**: Saves items and slides data to a newly minted timestamped `plan_dd-mm-yy_hh_MM.json` inside the project directory, preserving historical revisions while designating the newest file as the active load target.
+  - **`project:create`**: Overwrites/creates the initial project file named exactly after the project name: `${name}.json` inside the directory path.
+  - **`project:open`**: Handles both files and directories:
+    - Directories: Scans for `.json` files, parses and validates their schemas, and loads the latest modified plan file. If none exist, auto-initializes `${folderName}.json` in that directory.
+    - Files: Reads, validates schema, and standardizes metadata path to parent directory.
+  - **`project:save`**:
+    - Named plans: Overwrites `${name}.json` in `path` directly on every save.
+    - Unnamed plans: Triggers a native Save File Dialog proposing a default timestamped filename `plan_dd-mm-yy_hh_MM.json` under the user's `defaultLocation`.
 
 - **Store & Setting Enhancements (`settingsStore.ts` & `serviceFlowStore.ts`):**
-  - Added `clearHistory` action to wipe the undo/redo stacks when loading a new project, preventing cross-project history pollution.
-  - Added `defaultLocation` state in settings to persist the preferred directory.
+  - Added `clearHistory` action to wipe the undo/redo stacks when loading a new project.
+  - Deduplicated `recentProjects` list in `settingsStore.ts` by checking project `path` (case-insensitive) instead of ID, avoiding duplication bugs.
 
 - **UI & State Integration (`App.tsx`):**
-  - Added `activeProject` state hook to track metadata for the currently opened project.
-  - Created `handleProjectOpenSuccess` to clear undo/redo history, update timeline items, copy slides data into the global registry, and reset the unsaved changes state.
-  - Integrated project-open hooks across all app loading vectors using file browser selection rather than folder selection.
-  - Removed mock `serviceItems` loading on startup; app now launches with a clean, blank workspace timeline.
-  - Removed confusing "Continue Blank Workspace" and "Continue to Dashboard" buttons in the Launch Overlay to force clean project instantiation.
-  - Added "Default Project Location" option to the Settings modal and implemented auto-filling the directory path in the "New Project" dialog as the user types the project name.
-  - Added a visible "No Active Plan" warning banner at the top of the main workspace and updated top-bar title and save status badges to reflect whether a project is currently active.
+  - **Fixed Welcome Modal stuck state:** Separated the mount-only startup initialization hook (wrapped in `useRef` guard to run exactly once) from the IPC menu action subscriber. This avoids repeated re-initialization when `activeServiceId` changes.
+  - **Unified root container layout:** Conditionally overlays the full-screen branded backdrop with absolute positioning (`absolute inset-0 z-[45]`) on top of the main layout, rendering standard Dialog modals (`z-50`) on top of the backdrop.
+  - **Proactive Recent list cleanup:** Automatically removes project entries from the recent projects list if opening them fails (e.g. file moved or deleted).
+  - Added "Default Project Location" option to Settings modal and auto-fills project directory path in the "New Project" dialog.
 
 ## Errors Faced and Overcoming Them
 
-- **Preload Argument Stripping:** Initially, files saved had empty agenda items and slides. Debugging revealed that `preload/index.ts` only forwarded the first argument of `window.api.project.save()` to the main process, dropping items and slides. Adding the missing parameters to the preload signature solved the persistence issues.
-- **Unused variables & Types:** Cleaned up unused `serviceItems` variables. Standardised regex skipped match destructuring `const [, dd, mm, yy, hh, MM] = match` to satisfy `@typescript-eslint/no-unused-vars`.
+- **Ternary Unmounting UI:** Unmounting the main workspace when the launch modal was open caused React hook state losses. Resolving this to use absolute overlays kept hook states intact and allowed dialog modals to render correctly.
+- **Unused variables & Types:** Cleaned up unused `parseTimestampFromFilename` and catch parameters, and refactored `isValidProjectData` to use strict unknown type-checks instead of `any`.
+- **Startup effect loops:** The previous startup effect was bound to `activeServiceId`, which triggered a re-run of `initializeApp` every time a project loaded, resetting the service timeline and locking the user inside the Welcome Modal. Splitting and locking the effect solved it.
 
 ## Notes
 

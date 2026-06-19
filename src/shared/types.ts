@@ -111,7 +111,7 @@ export interface VersaiAPI {
     create: (name: string, path: string) => Promise<IpcResponse<ProjectData>>
     open: (path: string) => Promise<IpcResponse<ProjectData>>
     save: (
-      metadata: ProjectMetadata,
+      metadata: ProjectMetadata | null,
       items: ProjectItem[],
       slidesData: Record<string, ProjectSlide[]>
     ) => Promise<IpcResponse<ProjectMetadata>>

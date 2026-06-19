@@ -388,17 +388,13 @@ function App(): React.JSX.Element {
   }, [handleProjectOpenSuccess, toast])
 
   const handleSavePlan = useCallback((): void => {
-    if (!activeProject) {
-      toast('No active project to save.', 'warning')
-      return
-    }
     window.api.project.save(activeProject, items, slidesData).then((res) => {
       if (res.success && res.data) {
         setActiveProject(res.data)
         addRecentProject(res.data)
         setHasUnsavedChanges(false)
         toast('Project saved successfully!', 'success')
-      } else {
+      } else if (res.error?.message !== 'Save canceled') {
         toast(res.error?.message || 'Failed to save project', 'danger')
       }
     })
@@ -651,8 +647,12 @@ function App(): React.JSX.Element {
     handleSavePlan
   ])
 
-  // Load and apply startup settings and IPC hooks
+  // Load and apply startup settings exactly once on mount
+  const hasInitialized = useRef(false)
   useEffect(() => {
+    if (hasInitialized.current) return
+    hasInitialized.current = true
+
     const initializeApp = async (): Promise<void> => {
       // 1. Fetch configurations from backend
       await useSettingsStore.getState().loadSettings()
@@ -686,8 +686,10 @@ function App(): React.JSX.Element {
     }
 
     initializeApp()
+  }, [handleProjectOpenSuccess, setItems, toast])
 
-    // Setup app IPC menu action subscriptions
+  // Setup app IPC menu action subscriptions
+  useEffect(() => {
     const unsubscribe = window.api.app.onMenuAction((action) => {
       if (action === 'open-settings') {
         setIsSettingsModalOpen(true)
@@ -715,14 +717,7 @@ function App(): React.JSX.Element {
     return () => {
       unsubscribe()
     }
-  }, [
-    setItems,
-    handleProjectOpenSuccess,
-    handleSavePlan,
-    toast,
-    activeServiceId,
-    setActiveServiceId
-  ])
+  }, [handleProjectOpenSuccess, handleSavePlan])
 
   // Synchronize slides whenever activeServiceId changes
   useEffect(() => {
@@ -755,364 +750,362 @@ function App(): React.JSX.Element {
 
   return (
     <>
-      {/* DaVinci Resolve-style: full-screen branded backdrop while launch modal is open */}
-      {isLaunchModalOpen ? (
-        <div className="w-screen h-screen bg-background flex items-center justify-center overflow-hidden">
-          {/* Subtle animated background grid */}
-          <div
-            className="absolute inset-0 opacity-[0.04]"
-            style={{
-              backgroundImage:
-                'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
-              backgroundSize: '48px 48px'
-            }}
-          />
-          {/* Soft radial glow in brand colour */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
-          {/* Brand wordmark */}
-          <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
-            <span className="text-5xl font-black tracking-widest bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
-              VersAI
-            </span>
-            <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
-              Worship Presentation System
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
-          {/* 1. Top Bar Header */}
-          <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-            {/* Left: Brand, Project Name, and Save Badge */}
-            <div className="flex items-center gap-sm">
-              <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
+      <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+        {/* DaVinci Resolve-style: full-screen branded backdrop while launch modal is open */}
+        {isLaunchModalOpen && (
+          <div className="absolute inset-0 z-[45] bg-background flex items-center justify-center overflow-hidden">
+            {/* Subtle animated background grid */}
+            <div
+              className="absolute inset-0 opacity-[0.04]"
+              style={{
+                backgroundImage:
+                  'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
+                backgroundSize: '48px 48px'
+              }}
+            />
+            {/* Soft radial glow in brand colour */}
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
+            {/* Brand wordmark */}
+            <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
+              <span className="text-5xl font-black tracking-widest bg-gradient-to-r from-indigo-400 via-violet-400 to-indigo-300 bg-clip-text text-transparent">
                 VersAI
               </span>
-              <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
-              <span
-                className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
-                title={projectName}
-              >
-                {projectName}
+              <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
+                Worship Presentation System
               </span>
-              {activeProject ? (
+            </div>
+          </div>
+        )}
+        {/* 1. Top Bar Header */}
+        <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
+          {/* Left: Brand, Project Name, and Save Badge */}
+          <div className="flex items-center gap-sm">
+            <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
+              VersAI
+            </span>
+            <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
+            <span
+              className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
+              title={projectName}
+            >
+              {projectName}
+            </span>
+            {activeProject ? (
+              <span
+                className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
+                  hasUnsavedChanges
+                    ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                    : 'bg-action-success/10 text-action-success border-action-success/20'
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
-                    hasUnsavedChanges
-                      ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                      : 'bg-action-success/10 text-action-success border-action-success/20'
-                  }`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
-                  />
-                  {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">
-                  No Plan Loaded
-                </span>
-              )}
-            </div>
-
-            {/* Center: Global Search Bar */}
-            <div className="relative flex-1 max-w-[280px] mx-md">
-              <div className="relative w-full">
-                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
-                  <MagnifyingGlass size={11} weight="bold" />
-                </span>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search items & slides... (Ctrl+F)"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                  onBlur={() => {
-                    setTimeout(() => setIsSearchFocused(false), 200)
-                  }}
-                  className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+                  className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
                 />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
-                  >
-                    <X size={10} weight="bold" />
-                  </button>
-                )}
-              </div>
+                {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">
+                No Plan Loaded
+              </span>
+            )}
+          </div>
 
-              {/* Search Results Popover */}
-              {isSearchFocused && searchResults.length > 0 && (
-                <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
-                  {searchResults.map((result) => (
-                    <div
-                      key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
-                      onMouseDown={() => handleSearchResultClick(result)}
-                      className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
-                    >
-                      <div className="flex justify-between items-center gap-xs">
-                        <span className="font-semibold text-text-primary truncate">
-                          {result.itemTitle}
-                        </span>
-                        <span
-                          className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
-                            result.type === 'agenda'
-                              ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                              : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
-                          }`}
-                        >
-                          {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
-                        </span>
-                      </div>
-                      <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
-                        {result.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+          {/* Center: Global Search Bar */}
+          <div className="relative flex-1 max-w-[280px] mx-md">
+            <div className="relative w-full">
+              <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
+                <MagnifyingGlass size={11} weight="bold" />
+              </span>
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder="Search items & slides... (Ctrl+F)"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => {
+                  setTimeout(() => setIsSearchFocused(false), 200)
+                }}
+                className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
+                >
+                  <X size={10} weight="bold" />
+                </button>
               )}
             </div>
 
-            {/* Right: Actions, History, View Toggles, Theme Toggle */}
-            <div className="flex items-center gap-xs">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsNewProjectModalOpen(true)}
-                className="text-[11px] font-semibold h-7"
-              >
-                New Plan
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleOpenPlan}
-                className="text-[11px] font-semibold h-7"
-              >
-                Open Plan
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSavePlan}
-                className="text-[11px] font-semibold h-7"
-              >
-                Save Plan
-              </Button>
-
-              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={undo}
-                disabled={!canUndo()}
-                className="text-[11px] font-semibold h-7"
-              >
-                Undo
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={redo}
-                disabled={!canRedo()}
-                className="text-[11px] font-semibold h-7"
-              >
-                Redo
-              </Button>
-
-              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-              {/* Toggle outputs button */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleToggleOutput}
-                className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-                  isOutputVisible
-                    ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title="Toggle Output Display Panel"
-              >
-                <Monitor size={13} weight="bold" />
-                <span>Monitor</span>
-              </Button>
-
-              {/* Toggle editor focus button */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleToggleEditorFocus}
-                className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-                  isEditorFocused
-                    ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title="Toggle Full-Screen Editor View"
-              >
-                <TextT size={13} weight="bold" />
-                <span>Editor Focus</span>
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsSettingsModalOpen(true)}
-                className="text-[11px] font-semibold h-7"
-              >
-                <Gear size={13} weight="bold" />
-                <span>Settings</span>
-              </Button>
-
-              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-              {/* Theme Selector */}
-              <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
-                {(['dark', 'light', 'system'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => setTheme(t)}
-                    className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                      theme === t
-                        ? 'bg-action-primary text-white shadow-xs'
-                        : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-                    }`}
+            {/* Search Results Popover */}
+            {isSearchFocused && searchResults.length > 0 && (
+              <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
+                {searchResults.map((result) => (
+                  <div
+                    key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
+                    onMouseDown={() => handleSearchResultClick(result)}
+                    className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
                   >
-                    {t}
-                  </button>
+                    <div className="flex justify-between items-center gap-xs">
+                      <span className="font-semibold text-text-primary truncate">
+                        {result.itemTitle}
+                      </span>
+                      <span
+                        className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
+                          result.type === 'agenda'
+                            ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                            : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
+                        }`}
+                      >
+                        {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
+                      </span>
+                    </div>
+                    <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
+                      {result.text}
+                    </p>
+                  </div>
                 ))}
               </div>
-            </div>
-          </header>
-
-          {/* 2. Main Workspace Layout */}
-          <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
-            {!activeProject && (
-              <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center text-[11px] text-action-warning select-none shrink-0 mb-xs">
-                <div className="flex items-center gap-xs font-semibold">
-                  <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse" />
-                  <span>
-                    No Active Plan: You are working in a temporary workspace. Changes will not be
-                    saved.
-                  </span>
-                </div>
-                <div className="flex items-center gap-md font-bold">
-                  <button
-                    onClick={() => setIsNewProjectModalOpen(true)}
-                    className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
-                  >
-                    Create Plan
-                  </button>
-                  <span className="text-action-warning/30">|</span>
-                  <button
-                    onClick={handleOpenPlan}
-                    className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
-                  >
-                    Open Plan
-                  </button>
-                </div>
-              </div>
             )}
-            <WorkspaceLayout
-              left={
-                <ServiceFlow
-                  items={items}
-                  activeId={activeServiceId}
-                  liveId={liveId}
-                  onSelect={handleSelectService}
-                  onUndo={undo}
-                  onRedo={redo}
-                  canUndo={canUndo()}
-                  canRedo={canRedo()}
-                  onAddItem={handleAddItem}
-                  onRemoveItem={handleRemoveItem}
-                  onReorder={setItems}
-                  onDuplicateItem={handleDuplicateItem}
-                  onRenameItem={handleRenameItem}
-                  onMoveUp={handleMoveUp}
-                  onMoveDown={handleMoveDown}
-                  onEditNotes={handleOpenEditNotes}
-                  onClearAll={() => setIsClearAllModalOpen(true)}
-                />
-              }
-              leftCollapsed={panelStates?.leftCollapsed}
-              onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
-              topCenter={<OutputPreview />}
-              topCenterCollapsed={panelStates?.topCenterCollapsed}
-              onTopCenterCollapseChange={(collapsed) =>
-                updatePanelStates({ topCenterCollapsed: collapsed })
-              }
-              bottomCenter={
-                <SlideEditor
-                  slides={slides}
-                  activeSlideId={activeSlideId}
-                  onSelectSlide={setActiveSlideId}
-                  onDoubleClickSlide={handleDoubleClickSlide}
-                  serviceTitle={activeServiceItem.title}
-                />
-              }
-              bottom={
-                <MediaBrowser
-                  onSelectMedia={(name) => {
-                    setActiveBackgroundMedia(name)
-                    toast(`Applied background media: ${name}`, 'success')
-                  }}
-                />
-              }
-              bottomCollapsed={panelStates?.bottomCollapsed}
-              onBottomCollapseChange={(collapsed) =>
-                updatePanelStates({ bottomCollapsed: collapsed })
-              }
-            />
-          </main>
+          </div>
 
-          {/* 3. Quick Controls Footer */}
-          <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
-            {/* Left: NDI Output Status */}
-            <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
+          {/* Right: Actions, History, View Toggles, Theme Toggle */}
+          <div className="flex items-center gap-xs">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsNewProjectModalOpen(true)}
+              className="text-[11px] font-semibold h-7"
+            >
+              New Plan
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleOpenPlan}
+              className="text-[11px] font-semibold h-7"
+            >
+              Open Plan
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleSavePlan}
+              className="text-[11px] font-semibold h-7"
+            >
+              Save Plan
+            </Button>
+
+            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={undo}
+              disabled={!canUndo()}
+              className="text-[11px] font-semibold h-7"
+            >
+              Undo
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={redo}
+              disabled={!canRedo()}
+              className="text-[11px] font-semibold h-7"
+            >
+              Redo
+            </Button>
+
+            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+            {/* Toggle outputs button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleToggleOutput}
+              className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+                isOutputVisible
+                  ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+              title="Toggle Output Display Panel"
+            >
+              <Monitor size={13} weight="bold" />
+              <span>Monitor</span>
+            </Button>
+
+            {/* Toggle editor focus button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleToggleEditorFocus}
+              className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+                isEditorFocused
+                  ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+              title="Toggle Full-Screen Editor View"
+            >
+              <TextT size={13} weight="bold" />
+              <span>Editor Focus</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsSettingsModalOpen(true)}
+              className="text-[11px] font-semibold h-7"
+            >
+              <Gear size={13} weight="bold" />
+              <span>Settings</span>
+            </Button>
+
+            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+            {/* Theme Selector */}
+            <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
+              {(['dark', 'light', 'system'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTheme(t)}
+                  className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
+                    theme === t
+                      ? 'bg-action-primary text-white shadow-xs'
+                      : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          </div>
+        </header>
+
+        {/* 2. Main Workspace Layout */}
+        <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
+          {!activeProject && (
+            <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center text-[11px] text-action-warning select-none shrink-0 mb-xs">
+              <div className="flex items-center gap-xs font-semibold">
+                <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse" />
+                <span>
+                  No Active Plan: You are working in a temporary workspace. Changes will not be
+                  saved.
+                </span>
+              </div>
+              <div className="flex items-center gap-md font-bold">
+                <button
+                  onClick={() => setIsNewProjectModalOpen(true)}
+                  className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                >
+                  Create Plan
+                </button>
+                <span className="text-action-warning/30">|</span>
+                <button
+                  onClick={handleOpenPlan}
+                  className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                >
+                  Open Plan
+                </button>
+              </div>
+            </div>
+          )}
+          <WorkspaceLayout
+            left={
+              <ServiceFlow
+                items={items}
+                activeId={activeServiceId}
+                liveId={liveId}
+                onSelect={handleSelectService}
+                onUndo={undo}
+                onRedo={redo}
+                canUndo={canUndo()}
+                canRedo={canRedo()}
+                onAddItem={handleAddItem}
+                onRemoveItem={handleRemoveItem}
+                onReorder={setItems}
+                onDuplicateItem={handleDuplicateItem}
+                onRenameItem={handleRenameItem}
+                onMoveUp={handleMoveUp}
+                onMoveDown={handleMoveDown}
+                onEditNotes={handleOpenEditNotes}
+                onClearAll={() => setIsClearAllModalOpen(true)}
               />
-              <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
-            </div>
+            }
+            leftCollapsed={panelStates?.leftCollapsed}
+            onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
+            topCenter={<OutputPreview />}
+            topCenterCollapsed={panelStates?.topCenterCollapsed}
+            onTopCenterCollapseChange={(collapsed) =>
+              updatePanelStates({ topCenterCollapsed: collapsed })
+            }
+            bottomCenter={
+              <SlideEditor
+                slides={slides}
+                activeSlideId={activeSlideId}
+                onSelectSlide={setActiveSlideId}
+                onDoubleClickSlide={handleDoubleClickSlide}
+                serviceTitle={activeServiceItem.title}
+              />
+            }
+            bottom={
+              <MediaBrowser
+                onSelectMedia={(name) => {
+                  setActiveBackgroundMedia(name)
+                  toast(`Applied background media: ${name}`, 'success')
+                }}
+              />
+            }
+            bottomCollapsed={panelStates?.bottomCollapsed}
+            onBottomCollapseChange={(collapsed) =>
+              updatePanelStates({ bottomCollapsed: collapsed })
+            }
+          />
+        </main>
 
-            {/* Center: Key Reference Guide */}
-            <div className="text-[10px] text-text-muted font-medium">
-              Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
-              Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
-              {(shortcuts || defaultShortcuts).logo} | Clear:{' '}
-              {(shortcuts || defaultShortcuts).clear}
-            </div>
+        {/* 3. Quick Controls Footer */}
+        <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
+          {/* Left: NDI Output Status */}
+          <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
+            />
+            <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
+          </div>
 
-            {/* Right: Quick Blackout/Logo Toggles */}
-            <div className="flex gap-xs">
-              <button
-                onClick={() => setLogoOnly(!isLogoOnly)}
-                className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-                  isLogoOnly
-                    ? 'bg-action-accent text-white border-transparent shadow-xs'
-                    : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-                }`}
-              >
-                Logo
-              </button>
-              <button
-                onClick={() => setBlackout(!isBlackout)}
-                className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-                  isBlackout
-                    ? 'bg-status-recording text-white border-transparent shadow-xs'
-                    : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-                }`}
-              >
-                Blackout
-              </button>
-            </div>
-          </footer>
-        </div>
-      )}
+          {/* Center: Key Reference Guide */}
+          <div className="text-[10px] text-text-muted font-medium">
+            Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
+            Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
+            {(shortcuts || defaultShortcuts).logo} | Clear: {(shortcuts || defaultShortcuts).clear}
+          </div>
+
+          {/* Right: Quick Blackout/Logo Toggles */}
+          <div className="flex gap-xs">
+            <button
+              onClick={() => setLogoOnly(!isLogoOnly)}
+              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+                isLogoOnly
+                  ? 'bg-action-accent text-white border-transparent shadow-xs'
+                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              }`}
+            >
+              Logo
+            </button>
+            <button
+              onClick={() => setBlackout(!isBlackout)}
+              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+                isBlackout
+                  ? 'bg-status-recording text-white border-transparent shadow-xs'
+                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              }`}
+            >
+              Blackout
+            </button>
+          </div>
+        </footer>
+      </div>
 
       {/* New Project Dialog */}
       <Dialog
@@ -1452,6 +1445,8 @@ function App(): React.JSX.Element {
                           setIsLaunchModalOpen(false)
                         } else {
                           toast(res.error?.message || 'Failed to open project', 'danger')
+                          const updated = recentProjects.filter((p) => p.path !== project.path)
+                          updateSettings({ recentProjects: updated })
                         }
                       }}
                     >
@@ -1583,6 +1578,8 @@ function App(): React.JSX.Element {
                         setIsLaunchModalOpen(false)
                       } else {
                         toast(res.error?.message || 'Failed to open project', 'danger')
+                        const updated = recentProjects.filter((p) => p.path !== project.path)
+                        updateSettings({ recentProjects: updated })
                       }
                     }}
                     className="w-full text-left p-sm border border-border-subtle bg-background-secondary/30 hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"

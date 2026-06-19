@@ -84,8 +84,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   addRecentProject: async (project) => {
     const current = get().recentProjects
-    // Remove if already exists to bring to top
-    const filtered = current.filter((p) => p.id !== project.id)
+    // Remove if already exists by path to avoid duplicates
+    const filtered = current.filter((p) => p.path.toLowerCase() !== project.path.toLowerCase())
     const updated = [project, ...filtered].slice(0, 10) // Limit to 10 recent
     set({ recentProjects: updated })
     await window.api.settings.update({ recentProjects: updated })
