@@ -4,6 +4,7 @@ import { createMainWindow, createSplashWindow } from './windowManager'
 import { registerIpcHandlers } from './ipcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
+import { initDatabase } from '../db'
 
 function createWindow(): void {
   const splash = createSplashWindow()
@@ -23,6 +24,9 @@ function createWindow(): void {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  // Initialize SQLite database and run migrations
+  initDatabase()
+
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 

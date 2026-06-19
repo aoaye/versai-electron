@@ -10,6 +10,7 @@ import {
 import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
+import { getSqlite } from '../db'
 
 export function registerIpcHandlers(): void {
   // Config handler (existing)
@@ -119,12 +120,36 @@ export function registerIpcHandlers(): void {
     }
   })
 
-  // --- Database (Skeleton) ---
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ipcMain.handle('db:query', async (_event, sql: string): Promise<IpcResponse<any[]>> => {
-    console.log(`Executing query: ${sql}`)
-    return { success: true, data: [] }
-  })
+  // --- Database ---
+  ipcMain.handle(
+    'db:query',
+    async (_event, sql: string, params: unknown[] = []): Promise<IpcResponse<unknown[]>> => {
+      try {
+        const sqlite = getSqlite()
+        const stmt = sqlite.prepare(sql)
+        const data = stmt.all(...params)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'db:execute',
+    async (_event, sql: string, params: unknown[] = []): Promise<IpcResponse<void>> => {
+      try {
+        const sqlite = getSqlite()
+        const stmt = sqlite.prepare(sql)
+        stmt.run(...params)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   // --- Project (Skeleton) ---
   ipcMain.handle(
