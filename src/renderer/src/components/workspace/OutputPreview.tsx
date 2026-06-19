@@ -1,5 +1,6 @@
 import React from 'react'
 import { useOutputStore, usePresentationStore } from '../../stores'
+import { Play } from '@phosphor-icons/react'
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, liveOutputText, setLiveOutputText } = useOutputStore()
@@ -38,7 +39,7 @@ export const OutputPreview: React.FC = () => {
             onClick={handleGoLive}
             className="flex items-center gap-xs px-sm py-2xs bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white text-[10px] font-bold rounded-md transition-all duration-fast shadow-md hover:shadow-lg active:scale-95 cursor-pointer border-0"
           >
-            <span>▶</span>
+            <Play size={12} weight="fill" />
             <span>Go Live</span>
           </button>
         </div>

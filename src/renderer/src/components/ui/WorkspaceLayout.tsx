@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { CaretRight, CaretLeft, CaretDown, CaretUp } from '@phosphor-icons/react'
 
 export interface WorkspaceLayoutProps {
   left: React.ReactNode
@@ -74,12 +75,16 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
         {/* Left Panel Toggle Handle */}
         <button
           onClick={handleLeftCollapseToggle}
-          className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal text-[10px]"
+          className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal"
           style={{
             left: isLeftCollapsed ? '0' : '240px'
           }}
         >
-          {isLeftCollapsed ? '▶' : '◀'}
+          {isLeftCollapsed ? (
+            <CaretRight size={10} weight="bold" />
+          ) : (
+            <CaretLeft size={10} weight="bold" />
+          )}
         </button>
 
         {/* Center Panel (Output Preview + Slide Editor) */}
@@ -98,12 +103,16 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           {/* Top Center Panel Toggle Handle */}
           <button
             onClick={handleTopCenterCollapseToggle}
-            className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal text-[10px]"
+            className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal"
             style={{
               top: isTopCenterCollapsed ? '0' : '200px'
             }}
           >
-            {isTopCenterCollapsed ? '▼' : '▲'}
+            {isTopCenterCollapsed ? (
+              <CaretDown size={10} weight="bold" />
+            ) : (
+              <CaretUp size={10} weight="bold" />
+            )}
           </button>
 
           {/* Bottom Center Panel (Slide Editor) */}
@@ -116,9 +125,13 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
         {/* Bottom Panel Toggle Handle */}
         <button
           onClick={handleBottomCollapseToggle}
-          className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal text-[10px]"
+          className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal"
         >
-          {isBottomCollapsed ? '▲' : '▼'}
+          {isBottomCollapsed ? (
+            <CaretUp size={10} weight="bold" />
+          ) : (
+            <CaretDown size={10} weight="bold" />
+          )}
         </button>
 
         <div

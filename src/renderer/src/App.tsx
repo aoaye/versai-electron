@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
+import { MagnifyingGlass, X, Monitor, TextT, Gear } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
@@ -610,8 +611,8 @@ function App(): React.JSX.Element {
             {/* Center: Global Search Bar */}
             <div className="relative flex-1 max-w-[280px] mx-md">
               <div className="relative w-full">
-                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
-                  🔍
+                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
+                  <MagnifyingGlass size={11} weight="bold" />
                 </span>
                 <input
                   ref={searchInputRef}
@@ -628,9 +629,9 @@ function App(): React.JSX.Element {
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary text-[8px] bg-transparent border-0 cursor-pointer p-0"
+                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
                   >
-                    ✕
+                    <X size={10} weight="bold" />
                   </button>
                 )}
               </div>
@@ -729,7 +730,7 @@ function App(): React.JSX.Element {
                 }`}
                 title="Toggle Output Display Panel"
               >
-                <span>🖥️</span>
+                <Monitor size={13} weight="bold" />
                 <span>Monitor</span>
               </Button>
 
@@ -745,7 +746,7 @@ function App(): React.JSX.Element {
                 }`}
                 title="Toggle Full-Screen Editor View"
               >
-                <span>✍️</span>
+                <TextT size={13} weight="bold" />
                 <span>Editor Focus</span>
               </Button>
 
@@ -755,7 +756,8 @@ function App(): React.JSX.Element {
                 onClick={() => setIsSettingsModalOpen(true)}
                 className="text-[11px] font-semibold h-7"
               >
-                ⚙️ Settings
+                <Gear size={13} weight="bold" />
+                <span>Settings</span>
               </Button>
 
               <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
@@ -793,6 +795,7 @@ function App(): React.JSX.Element {
                   canRedo={canRedo()}
                   onAddItem={handleAddItem}
                   onRemoveItem={handleRemoveItem}
+                  onReorder={setItems}
                 />
               }
               leftCollapsed={panelStates?.leftCollapsed}
