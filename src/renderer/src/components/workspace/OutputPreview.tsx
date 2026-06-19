@@ -14,7 +14,7 @@ export const OutputPreview: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-background select-none">
-      <div className="flex-1 p-sm flex items-center justify-center bg-[#050608] gap-sm min-h-0">
+      <div className="flex-1 p-sm flex items-center justify-center bg-background-secondary/40 gap-sm min-h-0">
         {/* Left: Preview Display */}
         <div className="flex-1 flex flex-col items-center justify-center h-full min-w-0">
           <div className="w-full text-center mb-2xs">
