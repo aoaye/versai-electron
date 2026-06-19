@@ -10,8 +10,13 @@ import {
   SplitPane,
   useToast,
   Dropdown,
-  Dialog
+  Dialog,
+  WorkspaceLayout
 } from './components/ui'
+import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
+import { OutputPreview } from './components/workspace/OutputPreview'
+import { MediaBrowser } from './components/workspace/MediaBrowser'
+import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 
 function App(): React.JSX.Element {
   const { theme, setTheme } = useTheme()
@@ -22,6 +27,10 @@ function App(): React.JSX.Element {
   const [inputError, setInputError] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isButtonLoading, setIsButtonLoading] = useState(false)
+
+  // --- Workspace Layout States ---
+  const [activeServiceId, setActiveServiceId] = useState('song1')
+  const [activeSlideId, setActiveSlideId] = useState('song1-1')
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -35,7 +44,8 @@ function App(): React.JSX.Element {
     { id: 'buttons', label: 'Buttons & Toolbars' },
     { id: 'inputs', label: 'Inputs & Toasts' },
     { id: 'overlays', label: 'Modals & Dropdowns' },
-    { id: 'panels', label: 'Panels & Layouts' }
+    { id: 'panels', label: 'Panels & Layouts' },
+    { id: 'workspace', label: 'Workspace Engine' }
   ]
 
   const dropdownMenuItems = [
@@ -61,6 +71,66 @@ function App(): React.JSX.Element {
       onClick: () => toast('Action cancelled', 'info')
     }
   ]
+
+  // Mock Workspace Data
+  const serviceItems: ServiceItem[] = [
+    { id: 'opening', title: 'Opening Prayer & Welcome', type: 'other' },
+    { id: 'song1', title: 'How Great Thou Art', type: 'song' },
+    { id: 'song2', title: 'Amazing Grace', type: 'song' },
+    { id: 'scripture', title: 'John 3:16 Scripture', type: 'scripture' },
+    { id: 'sermon', title: 'Sermon: The Power of Grace', type: 'presentation' }
+  ]
+
+  const slidesData: Record<string, Slide[]> = {
+    opening: [
+      {
+        id: 'opening-1',
+        text: 'Welcome to our Worship Service!\nLet us open our hearts in prayer.'
+      }
+    ],
+    song1: [
+      {
+        id: 'song1-1',
+        text: 'O Lord my God, when I in awesome wonder\nConsider all the worlds Thy hands have made'
+      },
+      {
+        id: 'song1-2',
+        text: 'I see the stars, I hear the rolling thunder\nThy power throughout the universe displayed'
+      },
+      {
+        id: 'song1-3',
+        text: 'Then sings my soul, my Savior God, to Thee\nHow great Thou art, how great Thou art!'
+      }
+    ],
+    song2: [
+      { id: 'song2-1', text: 'Amazing grace! How sweet the sound\nThat saved a wretch like me!' },
+      { id: 'song2-2', text: 'I once was lost, but now am found\nWas blind, but now I see.' }
+    ],
+    scripture: [
+      {
+        id: 'scripture-1',
+        text: 'John 3:16 (ESV)\nFor God so loved the world, that he gave his only Son,\nthat whoever believes in him should not perish but have eternal life.'
+      }
+    ],
+    sermon: [
+      { id: 'sermon-1', text: 'The Power of Grace\nSermon Key Points' },
+      { id: 'sermon-2', text: '1. Grace is Unmerited Favor' },
+      { id: 'sermon-3', text: '2. Grace Restores Fellowship' }
+    ]
+  }
+
+  // Active Service / Slide resolution helpers
+  const activeServiceItem =
+    serviceItems.find((item) => item.id === activeServiceId) || serviceItems[0]
+  const currentSlides = slidesData[activeServiceId] || []
+  const activeSlideText =
+    currentSlides.find((slide) => slide.id === activeSlideId)?.text || currentSlides[0]?.text || ''
+
+  const handleSelectService = (id: string): void => {
+    setActiveServiceId(id)
+    const firstSlideId = slidesData[id]?.[0]?.id || ''
+    setActiveSlideId(firstSlideId)
+  }
 
   const triggerLoading = (): void => {
     setIsButtonLoading(true)
@@ -114,7 +184,11 @@ function App(): React.JSX.Element {
 
   // Main Details View content switcher
   const detailsContent = (
-    <div className="p-xl flex flex-col gap-xl h-full overflow-y-auto">
+    <div
+      className={`flex flex-col h-full min-h-0 ${
+        activeTab === 'workspace' ? 'p-0 overflow-hidden' : 'p-xl overflow-y-auto gap-xl'
+      }`}
+    >
       {activeTab === 'buttons' && (
         <div className="flex flex-col gap-lg">
           <h2 className="text-lg font-bold text-text-primary">Buttons & Toolbars</h2>
@@ -290,6 +364,32 @@ function App(): React.JSX.Element {
             </Panel>
           </div>
         </div>
+      )}
+
+      {activeTab === 'workspace' && (
+        <WorkspaceLayout
+          left={
+            <ServiceFlow
+              items={serviceItems}
+              activeId={activeServiceId}
+              onSelect={handleSelectService}
+            />
+          }
+          topCenter={<OutputPreview currentSlideText={activeSlideText} />}
+          bottomCenter={
+            <SlideEditor
+              slides={currentSlides}
+              activeSlideId={activeSlideId}
+              onSelectSlide={setActiveSlideId}
+              serviceTitle={activeServiceItem.title}
+            />
+          }
+          bottom={
+            <MediaBrowser
+              onSelectMedia={(name) => toast(`Applied background media: ${name}`, 'success')}
+            />
+          }
+        />
       )}
     </div>
   )

@@ -1,0 +1,64 @@
+import React from 'react'
+
+export interface Slide {
+  id: string
+  text: string
+}
+
+export interface SlideEditorProps {
+  slides: Slide[]
+  activeSlideId: string
+  onSelectSlide: (id: string) => void
+  serviceTitle: string
+}
+
+export const SlideEditor: React.FC<SlideEditorProps> = ({
+  slides,
+  activeSlideId,
+  onSelectSlide,
+  serviceTitle
+}) => {
+  return (
+    <div className="flex flex-col h-full bg-background select-none">
+      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+          Slide Editor: {serviceTitle}
+        </span>
+        <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
+      </div>
+
+      {/* Grid of slides */}
+      <div className="flex-1 p-lg overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-md content-start">
+        {slides.map((slide, index) => {
+          const isActive = slide.id === activeSlideId
+          return (
+            <div
+              key={slide.id}
+              onClick={() => onSelectSlide(slide.id)}
+              className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md ${
+                isActive
+                  ? 'border-action-primary ring-2 ring-action-primary/30 bg-background-secondary'
+                  : 'border-border-subtle bg-background-elevated hover:border-border-strong'
+              }`}
+            >
+              {/* Slide text */}
+              <div className="text-[9px] font-semibold text-text-primary text-center break-words line-clamp-3">
+                {slide.text}
+              </div>
+
+              {/* Slide label */}
+              <div className="flex justify-between items-center mt-xs">
+                <span className="text-[8px] text-text-muted font-mono">Slide {index + 1}</span>
+                {isActive && (
+                  <span className="text-[7px] bg-action-primary text-white font-bold rounded-pill px-xs py-[1px]">
+                    LIVE
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

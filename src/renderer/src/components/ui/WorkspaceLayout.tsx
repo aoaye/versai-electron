@@ -1,0 +1,93 @@
+import React, { useState } from 'react'
+
+export interface WorkspaceLayoutProps {
+  left: React.ReactNode
+  topCenter: React.ReactNode
+  bottomCenter: React.ReactNode
+  bottom: React.ReactNode
+}
+
+export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
+  left,
+  topCenter,
+  bottomCenter,
+  bottom
+}) => {
+  const [isLeftCollapsed, setIsLeftCollapsed] = useState(false)
+  const [isTopCenterCollapsed, setIsTopCenterCollapsed] = useState(false)
+  const [isBottomCollapsed, setIsBottomCollapsed] = useState(false)
+
+  return (
+    <div className="flex flex-col w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle">
+      {/* Upper Area */}
+      <div className="flex-1 flex min-h-0 relative">
+        {/* Left Panel (Service Flow) */}
+        <div
+          className={`flex flex-col border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
+            isLeftCollapsed ? 'w-0 border-r-0' : 'w-[240px]'
+          }`}
+        >
+          {!isLeftCollapsed && <div className="flex-1 overflow-auto">{left}</div>}
+        </div>
+
+        {/* Left Panel Toggle Handle */}
+        <button
+          onClick={() => setIsLeftCollapsed((prev) => !prev)}
+          className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal text-[10px]"
+          style={{
+            left: isLeftCollapsed ? '0' : '240px'
+          }}
+        >
+          {isLeftCollapsed ? '▶' : '◀'}
+        </button>
+
+        {/* Center Panel (Output Preview + Slide Editor) */}
+        <div className="flex-1 flex flex-col min-w-0 relative">
+          {/* Top Center Panel (Output Preview) */}
+          <div
+            className={`border-b border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
+              isTopCenterCollapsed ? 'h-0 border-b-0' : 'h-[200px]'
+            }`}
+          >
+            {!isTopCenterCollapsed && (
+              <div className="flex-1 h-full overflow-auto">{topCenter}</div>
+            )}
+          </div>
+
+          {/* Top Center Panel Toggle Handle */}
+          <button
+            onClick={() => setIsTopCenterCollapsed((prev) => !prev)}
+            className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal text-[10px]"
+            style={{
+              top: isTopCenterCollapsed ? '0' : '200px'
+            }}
+          >
+            {isTopCenterCollapsed ? '▼' : '▲'}
+          </button>
+
+          {/* Bottom Center Panel (Slide Editor) */}
+          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
+        </div>
+      </div>
+
+      {/* Lower Area (Media Browser) */}
+      <div className="relative flex flex-col">
+        {/* Bottom Panel Toggle Handle */}
+        <button
+          onClick={() => setIsBottomCollapsed((prev) => !prev)}
+          className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal text-[10px]"
+        >
+          {isBottomCollapsed ? '▲' : '▼'}
+        </button>
+
+        <div
+          className={`border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
+            isBottomCollapsed ? 'h-0 border-t-0' : 'h-[180px]'
+          }`}
+        >
+          {!isBottomCollapsed && <div className="flex-1 h-full overflow-auto">{bottom}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
