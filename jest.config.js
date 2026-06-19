@@ -5,7 +5,8 @@ module.exports = {
   testMatch: ['**/tests/unit/**/*.test.ts'],
   moduleNameMapper: {
     '^@shared/(.*)$': '<rootDir>/src/shared/$1',
-    '^@main/(.*)$': '<rootDir>/src/main/$1'
+    '^@main/(.*)$': '<rootDir>/src/main/$1',
+    '\\.png\\?asset$': '<rootDir>/tests/mocks/fileMock.js'
   },
   transform: {
     '^.+\\.tsx?$': [

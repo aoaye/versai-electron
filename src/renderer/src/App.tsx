@@ -7,6 +7,7 @@ import { ProjectData, ProjectMetadata, ServiceTemplate } from '../../shared/type
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
+import { TitleBar } from './components/workspace/TitleBar'
 import {
   useServiceFlowStore,
   usePresentationStore,
@@ -341,7 +342,9 @@ function App(): React.JSX.Element {
     clearRecentProjects,
     shortcuts,
     defaultLocation,
-    customTemplates
+    customTemplates,
+    defaultTransition,
+    defaultTransitionDuration
   } = useSettingsStore()
 
   useEffect(() => {
@@ -1089,6 +1092,22 @@ function App(): React.JSX.Element {
   return (
     <>
       <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+        <TitleBar
+          projectName={projectName}
+          onNewPlan={() => setIsNewProjectModalOpen(true)}
+          onOpenPlan={handleOpenPlan}
+          onSavePlan={handleSavePlan}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={canUndo()}
+          canRedo={canRedo()}
+          onToggleMonitor={handleToggleOutput}
+          isMonitorActive={isOutputVisible}
+          onToggleTextTool={handleToggleEditorFocus}
+          isTextToolActive={isEditorFocused}
+          onOpenSettings={() => setIsSettingsModalOpen(true)}
+          onCheckUpdates={() => toast('Checking for updates...', 'info')}
+        />
         {/* DaVinci Resolve-style: full-screen branded backdrop while launch modal is open */}
         {isLaunchModalOpen && (
           <div className="absolute inset-0 z-[45] bg-background flex items-center justify-center overflow-hidden">
@@ -1116,18 +1135,8 @@ function App(): React.JSX.Element {
         )}
         {/* 1. Top Bar Header */}
         <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-          {/* Left: Brand, Project Name, and Save Badge */}
+          {/* Left: Save Status Badge */}
           <div className="flex items-center gap-sm">
-            <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
-              VersAI
-            </span>
-            <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
-            <span
-              className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
-              title={projectName}
-            >
-              {projectName}
-            </span>
             {activeProject ? (
               <span
                 className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
@@ -1139,7 +1148,7 @@ function App(): React.JSX.Element {
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
                 />
-                {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
+                {hasUnsavedChanges ? 'Unsaved Changes' : 'Saved'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">
@@ -1208,53 +1217,49 @@ function App(): React.JSX.Element {
             )}
           </div>
 
-          {/* Right: Actions, History, View Toggles, Theme Toggle */}
+          {/* Right: Transition Settings, View Toggles, Theme Toggle */}
           <div className="flex items-center gap-xs">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsNewProjectModalOpen(true)}
-              className="text-[11px] font-semibold h-7"
-            >
-              New Plan
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleOpenPlan}
-              className="text-[11px] font-semibold h-7"
-            >
-              Open Plan
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleSavePlan}
-              className="text-[11px] font-semibold h-7"
-            >
-              Save Plan
-            </Button>
+            {/* Transition Controls */}
+            <div className="flex items-center gap-xs">
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                Transition:
+              </span>
+              <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs shrink-0">
+                {(['cut', 'fade', 'dissolve'] as const).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => updateSettings({ defaultTransition: t })}
+                    className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
+                      defaultTransition === t
+                        ? 'bg-action-primary text-white shadow-xs'
+                        : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={undo}
-              disabled={!canUndo()}
-              className="text-[11px] font-semibold h-7"
-            >
-              Undo
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={redo}
-              disabled={!canRedo()}
-              className="text-[11px] font-semibold h-7"
-            >
-              Redo
-            </Button>
+            <div className="flex items-center gap-xs ml-xs">
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                Duration:
+              </span>
+              <input
+                type="range"
+                min="100"
+                max="2000"
+                step="50"
+                value={defaultTransitionDuration}
+                onChange={(e) =>
+                  updateSettings({ defaultTransitionDuration: parseInt(e.target.value) })
+                }
+                className="w-20 accent-action-primary cursor-pointer animate-fade-in"
+              />
+              <span className="text-[10px] font-semibold text-text-secondary w-10">
+                {defaultTransitionDuration}ms
+              </span>
+            </div>
 
             <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
 

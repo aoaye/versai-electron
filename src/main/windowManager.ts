@@ -44,6 +44,8 @@ export function createMainWindow(): BrowserWindow {
     x: windowState.x,
     y: windowState.y,
     show: false,
+    frame: false,
+    titleBarStyle: 'hidden',
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
@@ -71,6 +73,8 @@ export function createMainWindow(): BrowserWindow {
   mainWindow.on('resize', saveState)
   mainWindow.on('move', saveState)
   mainWindow.on('close', saveState)
+  mainWindow.on('maximize', () => mainWindow?.webContents.send('window-state-changed', true))
+  mainWindow.on('unmaximize', () => mainWindow?.webContents.send('window-state-changed', false))
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.

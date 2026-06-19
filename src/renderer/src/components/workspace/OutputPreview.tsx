@@ -1,7 +1,8 @@
 import React from 'react'
-import { useOutputStore, usePresentationStore, useMediaStore } from '../../stores'
+import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore } from '../../stores'
 import { Play } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
+import { motion, AnimatePresence } from 'framer-motion'
 
 const NEAT_CONFIGS = {
   'Ambient Purple Motion': {
@@ -153,8 +154,12 @@ export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, liveOutputText } = useOutputStore()
   const { slides, activeSlideId, countdownTimeLeft, isTimerActive, goLive } = usePresentationStore()
   const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
+  const { defaultTransition, defaultTransitionDuration } = useSettingsStore()
 
   const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
+
+  const durationSec = defaultTransition === 'cut' ? 0 : defaultTransitionDuration / 1000
+  const animMode = defaultTransition === 'dissolve' ? 'sync' : 'wait'
 
   const handleGoLive = (): void => {
     goLive()
@@ -222,11 +227,20 @@ export const OutputPreview: React.FC = () => {
             )}
 
             {/* Output text */}
-            {!isBlackout && !isLogoOnly && liveOutputText && (
-              <span className="relative z-10 text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs">
-                {liveOutputText}
-              </span>
-            )}
+            <AnimatePresence mode={animMode}>
+              {!isBlackout && !isLogoOnly && liveOutputText && (
+                <motion.span
+                  key={liveOutputText}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: durationSec, ease: 'easeInOut' }}
+                  className="absolute inset-0 z-10 flex items-center justify-center p-xs text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center select-text"
+                >
+                  <span className="px-xs">{liveOutputText}</span>
+                </motion.span>
+              )}
+            </AnimatePresence>
 
             {/* Logo overlay */}
             {!isBlackout && isLogoOnly && (

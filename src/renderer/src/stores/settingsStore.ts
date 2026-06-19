@@ -18,6 +18,8 @@ export interface SettingsState {
   shortcuts?: KeyboardShortcuts
   defaultLocation?: string
   customTemplates: ServiceTemplate[]
+  defaultTransition: 'cut' | 'fade' | 'dissolve'
+  defaultTransitionDuration: number
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -43,6 +45,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   startupBehavior: 'dashboard',
   defaultLocation: '',
   customTemplates: [],
+  defaultTransition: 'fade',
+  defaultTransitionDuration: 300,
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -65,6 +69,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         startupBehavior: res.data.startupBehavior || 'dashboard',
         defaultLocation: res.data.defaultLocation || '',
         customTemplates: res.data.customTemplates || [],
+        defaultTransition: res.data.defaultTransition || 'fade',
+        defaultTransitionDuration:
+          res.data.defaultTransitionDuration !== undefined
+            ? res.data.defaultTransitionDuration
+            : 300,
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

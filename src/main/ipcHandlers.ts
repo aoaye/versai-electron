@@ -15,6 +15,7 @@ import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 import { getSqlite, closeDatabase, initDatabase } from '../db'
+import { getMainWindow } from './windowManager'
 
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
@@ -40,6 +41,33 @@ export function registerIpcHandlers(): void {
   // Config handler (existing)
   ipcMain.handle('get-config', async () => {
     return loadAppConfig()
+  })
+
+  // --- Window Controls ---
+  ipcMain.handle('window:minimize', async () => {
+    const win = getMainWindow()
+    if (win) win.minimize()
+  })
+
+  ipcMain.handle('window:maximize', async () => {
+    const win = getMainWindow()
+    if (win) {
+      if (win.isMaximized()) {
+        win.unmaximize()
+      } else {
+        win.maximize()
+      }
+    }
+  })
+
+  ipcMain.handle('window:close', async () => {
+    const win = getMainWindow()
+    if (win) win.close()
+  })
+
+  ipcMain.handle('window:isMaximized', async () => {
+    const win = getMainWindow()
+    return win ? win.isMaximized() : false
   })
 
   // --- Filesystem ---

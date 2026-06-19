@@ -95,6 +95,8 @@ export interface AppSettings {
   shortcuts?: KeyboardShortcuts
   defaultLocation?: string
   customTemplates?: ServiceTemplate[]
+  defaultTransition?: 'cut' | 'fade' | 'dissolve'
+  defaultTransitionDuration?: number
 }
 
 export interface UpdateStatus {
@@ -144,5 +146,12 @@ export interface VersaiAPI {
     installUpdate: () => Promise<IpcResponse<void>>
     exportBackup: () => Promise<IpcResponse<void>>
     importBackup: () => Promise<IpcResponse<void>>
+  }
+  window: {
+    minimize: () => Promise<void>
+    maximize: () => Promise<void>
+    close: () => Promise<void>
+    isMaximized: () => Promise<boolean>
+    onStateChange: (callback: (isMaximized: boolean) => void) => () => void
   }
 }
