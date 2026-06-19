@@ -10,6 +10,7 @@ export interface SettingsState {
   recentProjects: ProjectMetadata[]
   startupBehavior: 'dashboard' | 'last-project' | 'new-project'
   shortcuts?: KeyboardShortcuts
+  defaultLocation?: string
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -33,6 +34,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   selectedTab: 'buttons',
   recentProjects: [],
   startupBehavior: 'dashboard',
+  defaultLocation: '',
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -53,6 +55,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         selectedTab: res.data.selectedTab || 'buttons',
         recentProjects: res.data.recentProjects || [],
         startupBehavior: res.data.startupBehavior || 'dashboard',
+        defaultLocation: res.data.defaultLocation || '',
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

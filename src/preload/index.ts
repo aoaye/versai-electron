@@ -6,6 +6,7 @@ import { VersaiAPI } from '../shared/types'
 const api: VersaiAPI = {
   fs: {
     selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
+    selectFile: (filters) => ipcRenderer.invoke('fs:selectFile', filters),
     readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
     writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content)
   },
@@ -24,7 +25,8 @@ const api: VersaiAPI = {
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),
     open: (path) => ipcRenderer.invoke('project:open', path),
-    save: (metadata) => ipcRenderer.invoke('project:save', metadata)
+    save: (metadata, items, slidesData) =>
+      ipcRenderer.invoke('project:save', metadata, items, slidesData)
   },
   app: {
     signalReady: () => ipcRenderer.send('renderer-ready'),

@@ -16,13 +16,6 @@ import {
 } from './stores'
 
 // Mock Workspace Data
-const serviceItems: ServiceItem[] = [
-  { id: 'opening', title: 'Opening Prayer & Welcome', type: 'other' },
-  { id: 'song1', title: 'How Great Thou Art', type: 'song' },
-  { id: 'song2', title: 'Amazing Grace', type: 'song' },
-  { id: 'scripture', title: 'John 3:16 Scripture', type: 'scripture' },
-  { id: 'sermon', title: 'Sermon: The Power of Grace', type: 'presentation' }
-]
 
 const slidesData: Record<string, Slide[]> = {
   opening: [
@@ -156,7 +149,8 @@ function App(): React.JSX.Element {
     updatePanelStates,
     addRecentProject,
     clearRecentProjects,
-    shortcuts
+    shortcuts,
+    defaultLocation
   } = useSettingsStore()
 
   useEffect(() => {
@@ -378,7 +372,7 @@ function App(): React.JSX.Element {
   )
 
   const handleOpenPlan = useCallback((): void => {
-    window.api.fs.selectDirectory().then((res) => {
+    window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
       if (res.success && res.data) {
         window.api.project.open(res.data).then((pRes) => {
           if (pRes.success && pRes.data) {
@@ -664,15 +658,8 @@ function App(): React.JSX.Element {
       await useSettingsStore.getState().loadSettings()
       const currentSettings = useSettingsStore.getState()
 
-      // 2. Initialize timeline service list
-      setItems(serviceItems, true)
-
-      // 3. Set active item to first if not selected
-      if (!currentSettings.recentProjects || currentSettings.recentProjects.length === 0) {
-        if (!activeServiceId) {
-          setActiveServiceId('song1')
-        }
-      }
+      // 2. Initialize timeline service list to empty
+      setItems([], true)
 
       // 4. Handle preferred startup behavior
       if (currentSettings.startupBehavior === 'last-project') {
@@ -707,7 +694,7 @@ function App(): React.JSX.Element {
       } else if (action === 'new-project') {
         setIsNewProjectModalOpen(true)
       } else if (action === 'open-project') {
-        window.api.fs.selectDirectory().then((res) => {
+        window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
           if (res.success && res.data) {
             window.api.project.open(res.data).then((pRes) => {
               if (pRes.success && pRes.data) {
@@ -750,7 +737,7 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
 
-  const projectName = activeProject?.name || 'Sunday Service Agenda'
+  const projectName = activeProject?.name || 'No Active Plan'
 
   const isOutputVisible = !panelStates?.topCenterCollapsed
   const handleToggleOutput = (): void => {
@@ -808,18 +795,24 @@ function App(): React.JSX.Element {
               >
                 {projectName}
               </span>
-              <span
-                className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
-                  hasUnsavedChanges
-                    ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                    : 'bg-action-success/10 text-action-success border-action-success/20'
-                }`}
-              >
+              {activeProject ? (
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
-                />
-                {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
-              </span>
+                  className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
+                    hasUnsavedChanges
+                      ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                      : 'bg-action-success/10 text-action-success border-action-success/20'
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
+                  />
+                  {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">
+                  No Plan Loaded
+                </span>
+              )}
             </div>
 
             {/* Center: Global Search Bar */}
@@ -996,7 +989,33 @@ function App(): React.JSX.Element {
           </header>
 
           {/* 2. Main Workspace Layout */}
-          <main className="flex-1 min-h-0 relative overflow-hidden p-sm">
+          <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
+            {!activeProject && (
+              <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center text-[11px] text-action-warning select-none shrink-0 mb-xs">
+                <div className="flex items-center gap-xs font-semibold">
+                  <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse" />
+                  <span>
+                    No Active Plan: You are working in a temporary workspace. Changes will not be
+                    saved.
+                  </span>
+                </div>
+                <div className="flex items-center gap-md font-bold">
+                  <button
+                    onClick={() => setIsNewProjectModalOpen(true)}
+                    className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                  >
+                    Create Plan
+                  </button>
+                  <span className="text-action-warning/30">|</span>
+                  <button
+                    onClick={handleOpenPlan}
+                    className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                  >
+                    Open Plan
+                  </button>
+                </div>
+              </div>
+            )}
             <WorkspaceLayout
               left={
                 <ServiceFlow
@@ -1154,8 +1173,19 @@ function App(): React.JSX.Element {
             placeholder="e.g. Sunday Morning Worship"
             value={newProjectName}
             onChange={(e) => {
-              setNewProjectName(e.target.value)
-              if (e.target.value.trim()) setNewProjectError('')
+              const name = e.target.value
+              setNewProjectName(name)
+              if (name.trim()) {
+                setNewProjectError('')
+                if (defaultLocation) {
+                  const separator = defaultLocation.includes('\\') ? '\\' : '/'
+                  setNewProjectPath(`${defaultLocation}${separator}${name}`)
+                }
+              } else {
+                if (defaultLocation) {
+                  setNewProjectPath('')
+                }
+              }
             }}
           />
           <div className="flex flex-col gap-2xs">
@@ -1229,8 +1259,37 @@ function App(): React.JSX.Element {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Default Project Location Section */}
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
+            <label className="text-xs font-semibold text-text-secondary">
+              Default Project Location
+            </label>
+            <div className="flex gap-xs mt-2xs">
+              <input
+                type="text"
+                readOnly
+                placeholder="No default location selected"
+                value={defaultLocation || ''}
+                className="flex-1 bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
+              />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const res = await window.api.fs.selectDirectory()
+                  if (res.success && res.data) {
+                    await updateSettings({ defaultLocation: res.data })
+                    toast('Default project location updated', 'success')
+                  }
+                }}
+              >
+                Browse
+              </Button>
+            </div>
             <p className="text-[10px] text-text-muted mt-2xs">
-              Configure how the application responds when launched.
+              Configure the default directory for newly created worship plans.
             </p>
           </div>
 
@@ -1429,9 +1488,6 @@ function App(): React.JSX.Element {
               />
               Show this dashboard on startup
             </label>
-            <Button variant="secondary" size="sm" onClick={() => setIsLaunchModalOpen(false)}>
-              Continue to Dashboard
-            </Button>
           </div>
         }
       >
@@ -1501,36 +1557,6 @@ function App(): React.JSX.Element {
                   </h4>
                   <p className="text-[10px] text-text-muted mt-2xs">
                     Browse local folder directory to select and open an existing worship agenda.
-                  </p>
-                </div>
-              </button>
-
-              {/* Continue Blank Button */}
-              <button
-                onClick={() => setIsLaunchModalOpen(false)}
-                className="w-full text-left p-md border border-border-subtle bg-background-secondary/50 hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
-              >
-                <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
-                  <svg
-                    className="h-5 w-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M13 5l7 7-7 7M5 5l7 7-7 7"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                    Continue Blank Workspace
-                  </h4>
-                  <p className="text-[10px] text-text-muted mt-2xs">
-                    Head straight to the blank dashboard without loading any plan.
                   </p>
                 </div>
               </button>

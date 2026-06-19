@@ -16,6 +16,30 @@ import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 import { getSqlite, closeDatabase, initDatabase } from '../db'
 
+function formatFilename(date: Date): string {
+  const dd = String(date.getDate()).padStart(2, '0')
+  const mm = String(date.getMonth() + 1).padStart(2, '0')
+  const yy = String(date.getFullYear() % 100).padStart(2, '0')
+  const hh = String(date.getHours()).padStart(2, '0')
+  const MM = String(date.getMinutes()).padStart(2, '0')
+  return `plan_${dd}-${mm}-${yy}_${hh}_${MM}.json`
+}
+
+function parseTimestampFromFilename(filename: string): number {
+  const base = path.basename(filename)
+  const match = base.match(/^plan_(\d{2})-(\d{2})-(\d{2})_(\d{2})_(\d{2})\.json$/)
+  if (!match) return 0
+  const [, dd, mm, yy, hh, MM] = match
+  const date = new Date(
+    2000 + parseInt(yy, 10),
+    parseInt(mm, 10) - 1,
+    parseInt(dd, 10),
+    parseInt(hh, 10),
+    parseInt(MM, 10)
+  )
+  return date.getTime()
+}
+
 export function registerIpcHandlers(): void {
   // Config handler (existing)
   ipcMain.handle('get-config', async () => {
@@ -37,6 +61,28 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  ipcMain.handle(
+    'fs:selectFile',
+    async (
+      _event,
+      filters?: { name: string; extensions: string[] }[]
+    ): Promise<IpcResponse<string>> => {
+      try {
+        const result = await dialog.showOpenDialog({
+          properties: ['openFile'],
+          filters: filters || [{ name: 'All Files', extensions: ['*'] }]
+        })
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: false, error: { message: 'Selection canceled' } }
+        }
+        return { success: true, data: result.filePaths[0] }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   // --- Displays ---
   ipcMain.handle('display:getScreens', async (): Promise<IpcResponse<DisplayInfo[]>> => {
@@ -158,46 +204,72 @@ export function registerIpcHandlers(): void {
   // --- Project Save & Load ---
   ipcMain.handle(
     'project:open',
-    async (_event, dirPath: string): Promise<IpcResponse<ProjectData>> => {
+    async (_event, targetPath: string): Promise<IpcResponse<ProjectData>> => {
       try {
-        const files = await fs.readdir(dirPath)
-        const planFiles = files.filter((f) => f.startsWith('plan_') && f.endsWith('.json'))
+        const stats = await fs.stat(targetPath)
+        let filePath = targetPath
 
-        if (planFiles.length === 0) {
-          // If no plans found, automatically create an initial blank plan inside this directory
-          const folderName = path.basename(dirPath)
-          const metadata: ProjectMetadata = {
-            id: `project-${Date.now()}`,
-            name: folderName,
-            path: dirPath,
-            lastModified: Date.now()
-          }
-          const data: ProjectData = {
-            metadata,
-            items: [],
-            slidesData: {}
-          }
-          await fs.writeFile(
-            path.join(dirPath, `plan_${metadata.lastModified}.json`),
-            JSON.stringify(data, null, 2),
-            'utf-8'
+        if (stats.isDirectory()) {
+          const files = await fs.readdir(targetPath)
+          const planFiles = files.filter((f) =>
+            /^plan_\d{2}-\d{2}-\d{2}_\d{2}_\d{2}\.json$/.test(f)
           )
-          return { success: true, data }
+
+          if (planFiles.length === 0) {
+            // Check if there are generic/legacy plan_*.json files
+            const fallbackFiles = files.filter((f) => f.startsWith('plan_') && f.endsWith('.json'))
+            if (fallbackFiles.length === 0) {
+              // Automatically create an initial blank plan inside this directory
+              const folderName = path.basename(targetPath)
+              const metadata: ProjectMetadata = {
+                id: `project-${Date.now()}`,
+                name: folderName,
+                path: targetPath,
+                lastModified: Date.now()
+              }
+              const data: ProjectData = {
+                metadata,
+                items: [],
+                slidesData: {}
+              }
+              const timestampName = formatFilename(new Date())
+              await fs.writeFile(
+                path.join(targetPath, timestampName),
+                JSON.stringify(data, null, 2),
+                'utf-8'
+              )
+              return { success: true, data }
+            } else {
+              // Sort legacy files by modification time
+              const planWithStats = await Promise.all(
+                fallbackFiles.map(async (file) => {
+                  const s = await fs.stat(path.join(targetPath, file))
+                  return { file, time: s.mtimeMs }
+                })
+              )
+              planWithStats.sort((a, b) => b.time - a.time)
+              filePath = path.join(targetPath, planWithStats[0].file)
+            }
+          } else {
+            // Sort by parsing custom format timestamp
+            const planWithTimes = planFiles.map((file) => {
+              return { file, ts: parseTimestampFromFilename(file) }
+            })
+            planWithTimes.sort((a, b) => b.ts - a.ts)
+            filePath = path.join(targetPath, planWithTimes[0].file)
+          }
         }
 
-        // Parse timestamps from plan filenames
-        const planWithTimes = planFiles.map((file) => {
-          const cleaned = file.replace('plan_', '').replace('.json', '')
-          const ts = parseInt(cleaned, 10)
-          return { file, ts: isNaN(ts) ? 0 : ts }
-        })
-
-        // Sort plans chronologically descending (latest first)
-        planWithTimes.sort((a, b) => b.ts - a.ts)
-        const latestPlanFile = planWithTimes[0].file
-
-        const content = await fs.readFile(path.join(dirPath, latestPlanFile), 'utf-8')
+        const content = await fs.readFile(filePath, 'utf-8')
         const data = JSON.parse(content) as ProjectData
+
+        // Validate plan file schema/data structure to avoid loading random files!
+        if (!data || !data.metadata || !data.metadata.id || !Array.isArray(data.items)) {
+          return { success: false, error: { message: 'Invalid VersAI plan file format' } }
+        }
+
+        // Standardize metadata path to point to parent directory of the plan file
+        data.metadata.path = path.dirname(filePath)
 
         return { success: true, data }
       } catch (error: unknown) {
@@ -223,11 +295,8 @@ export function registerIpcHandlers(): void {
           items: [],
           slidesData: {}
         }
-        await fs.writeFile(
-          path.join(dirPath, `plan_${metadata.lastModified}.json`),
-          JSON.stringify(data, null, 2),
-          'utf-8'
-        )
+        const filename = formatFilename(new Date())
+        await fs.writeFile(path.join(dirPath, filename), JSON.stringify(data, null, 2), 'utf-8')
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -256,12 +325,13 @@ export function registerIpcHandlers(): void {
           slidesData
         }
         await fs.mkdir(metadata.path, { recursive: true })
+        const filename = formatFilename(new Date(timestamp))
         await fs.writeFile(
-          path.join(metadata.path, `plan_${timestamp}.json`),
+          path.join(metadata.path, filename),
           JSON.stringify(data, null, 2),
           'utf-8'
         )
-        console.log(`Saved plan timestamped version plan_${timestamp}.json at ${metadata.path}`)
+        console.log(`Saved plan timestamped version ${filename} at ${metadata.path}`)
         return { success: true, data: updatedMetadata }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)

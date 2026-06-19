@@ -79,6 +79,7 @@ export interface AppSettings {
   recentProjects?: ProjectMetadata[]
   startupBehavior?: 'dashboard' | 'last-project' | 'new-project'
   shortcuts?: KeyboardShortcuts
+  defaultLocation?: string
 }
 
 export interface UpdateStatus {
@@ -90,6 +91,7 @@ export interface UpdateStatus {
 export interface VersaiAPI {
   fs: {
     selectDirectory: () => Promise<IpcResponse<string>>
+    selectFile: (filters?: { name: string; extensions: string[] }[]) => Promise<IpcResponse<string>>
     readFile: (path: string) => Promise<IpcResponse<string>>
     writeFile: (path: string, content: string) => Promise<IpcResponse<void>>
   }
