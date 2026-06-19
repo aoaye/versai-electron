@@ -49,6 +49,7 @@ export interface ServiceFlowProps {
   activeId: string
   liveId: string
   onSelect: (id: string) => void
+  onDoubleClickItem?: (id: string) => void
   onReorder?: (newItems: ServiceItem[]) => void
   onUndo?: () => void
   onRedo?: () => void
@@ -105,6 +106,7 @@ interface SortableItemProps {
   isActive: boolean
   isLive: boolean
   onSelect: (id: string) => void
+  onDoubleClickItem?: (id: string) => void
   onRemoveItem?: (id: string) => void
   onDuplicateItem?: (id: string) => void
   onRenameItem?: (id: string, newTitle: string) => void
@@ -120,6 +122,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
   isActive,
   isLive,
   onSelect,
+  onDoubleClickItem,
   onRemoveItem,
   onDuplicateItem,
   onRenameItem,
@@ -218,6 +221,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
       ref={setNodeRef}
       style={style}
       onClick={() => onSelect(item.id)}
+      onDoubleClick={() => onDoubleClickItem?.(item.id)}
       className={`group relative flex items-center gap-xs px-xs py-sm rounded-lg cursor-pointer transition-all duration-fast select-none ${
         isActive
           ? 'bg-gradient-to-r from-indigo-600/90 to-violet-600/80 text-white shadow-md'
@@ -360,6 +364,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   activeId,
   liveId,
   onSelect,
+  onDoubleClickItem,
   onReorder,
   onUndo,
   onRedo,
@@ -529,6 +534,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                 isActive={item.id === activeId}
                 isLive={item.id === liveId}
                 onSelect={onSelect}
+                onDoubleClickItem={onDoubleClickItem}
                 onRemoveItem={onRemoveItem}
                 onDuplicateItem={onDuplicateItem}
                 onRenameItem={onRenameItem}

@@ -290,8 +290,18 @@ function App(): React.JSX.Element {
     canRedo,
     clearHistory
   } = useServiceFlowStore()
-  const { slides, activeSlideId, setSlides, setActiveSlideId, nextSlide, prevSlide } =
-    usePresentationStore()
+  const {
+    slides,
+    activeSlideId,
+    liveSlideId,
+    setSlides,
+    setActiveSlideId,
+    setLiveSlides,
+    setLiveSlideId,
+    goLive,
+    nextSlide,
+    prevSlide
+  } = usePresentationStore()
   const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, setLiveOutputText, isNdiConnected } =
     useOutputStore()
   const { setActiveBackgroundMedia } = useMediaStore()
@@ -327,14 +337,56 @@ function App(): React.JSX.Element {
     setActiveSlideId(firstSlideId)
   }
 
-  const handleDoubleClickSlide = (slideId: string): void => {
-    const targetSlide = slides.find((s) => s.id === slideId)
-    if (!targetSlide) return
-    setLiveOutputText(targetSlide.text)
-    if (activeServiceId) {
-      setLiveId(activeServiceId)
-    }
-  }
+  const handleDoubleClickSlide = useCallback(
+    (slideId: string): void => {
+      const targetSlide = slides.find((s) => s.id === slideId)
+      if (!targetSlide) return
+
+      setLiveSlides(slides)
+      setLiveSlideId(slideId)
+      setLiveOutputText(targetSlide.text)
+      if (activeServiceId) {
+        setLiveId(activeServiceId)
+      }
+    },
+    [slides, setLiveSlides, setLiveSlideId, setLiveOutputText, activeServiceId, setLiveId]
+  )
+
+  const handleDoubleClickItem = useCallback(
+    (itemId: string): void => {
+      const itemSlides = slidesData[itemId] || []
+      const firstSlide = itemSlides[0]
+
+      // Set preview state
+      setActiveServiceId(itemId)
+      setSlides(itemSlides)
+      if (firstSlide) {
+        setActiveSlideId(firstSlide.id)
+      }
+
+      // Set live state
+      setLiveSlides(itemSlides)
+      setLiveId(itemId)
+      if (firstSlide) {
+        setLiveSlideId(firstSlide.id)
+        setLiveOutputText(firstSlide.text)
+      } else {
+        setLiveSlideId('')
+        setLiveOutputText('')
+      }
+      toast('Sent item live instantly!', 'success')
+    },
+    [
+      setActiveServiceId,
+      setSlides,
+      setActiveSlideId,
+      setLiveSlides,
+      setLiveId,
+      setLiveSlideId,
+      setLiveOutputText,
+      toast
+    ]
+  )
 
   const handleAddItem = (type: ServiceItem['type']): void => {
     const count = items.length + 1
@@ -850,11 +902,7 @@ function App(): React.JSX.Element {
       // 6. Go Live
       if (matchShortcut(e, activeShortcuts.goLive)) {
         e.preventDefault()
-        const currentSlides = usePresentationStore.getState().slides
-        const currentActiveSlideId = usePresentationStore.getState().activeSlideId
-        const activePreviewText =
-          currentSlides.find((slide) => slide.id === currentActiveSlideId)?.text || ''
-        setLiveOutputText(activePreviewText)
+        goLive()
         toast('Went live with current preview slide!', 'success')
         return
       }
@@ -1282,6 +1330,7 @@ function App(): React.JSX.Element {
                 activeId={activeServiceId}
                 liveId={liveId}
                 onSelect={handleSelectService}
+                onDoubleClickItem={handleDoubleClickItem}
                 onUndo={undo}
                 onRedo={redo}
                 canUndo={canUndo()}
@@ -1314,6 +1363,7 @@ function App(): React.JSX.Element {
               <SlideEditor
                 slides={slides}
                 activeSlideId={activeSlideId}
+                liveSlideId={liveSlideId}
                 onSelectSlide={setActiveSlideId}
                 onDoubleClickSlide={handleDoubleClickSlide}
                 serviceTitle={activeServiceItem.title}

@@ -8,6 +8,7 @@ export interface Slide {
 export interface SlideEditorProps {
   slides: Slide[]
   activeSlideId: string
+  liveSlideId: string
   onSelectSlide: (id: string) => void
   onDoubleClickSlide?: (id: string) => void
   serviceTitle: string
@@ -16,6 +17,7 @@ export interface SlideEditorProps {
 export const SlideEditor: React.FC<SlideEditorProps> = ({
   slides,
   activeSlideId,
+  liveSlideId,
   onSelectSlide,
   onDoubleClickSlide,
   serviceTitle
@@ -33,15 +35,20 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
       <div className="flex-1 p-lg overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-md content-start">
         {slides.map((slide, index) => {
           const isActive = slide.id === activeSlideId
+          const isLive = slide.id === liveSlideId
           return (
             <div
               key={slide.id}
               onClick={() => onSelectSlide(slide.id)}
               onDoubleClick={() => onDoubleClickSlide?.(slide.id)}
               className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md ${
-                isActive
-                  ? 'border-action-primary ring-2 ring-action-primary/30 bg-background-secondary'
-                  : 'border-border-subtle bg-background-elevated hover:border-border-strong'
+                isLive
+                  ? isActive
+                    ? 'border-action-primary ring-2 ring-action-primary/30 bg-status-live/15'
+                    : 'border-status-live ring-2 ring-status-live/30 bg-status-live/5'
+                  : isActive
+                    ? 'border-action-primary ring-2 ring-action-primary/30 bg-background-secondary'
+                    : 'border-border-subtle bg-background-elevated hover:border-border-strong'
               }`}
             >
               {/* Slide text */}
@@ -52,11 +59,18 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
               {/* Slide label */}
               <div className="flex justify-between items-center mt-xs">
                 <span className="text-[8px] text-text-muted font-mono">Slide {index + 1}</span>
-                {isActive && (
-                  <span className="text-[7px] bg-action-primary text-white font-bold rounded-pill px-xs py-[1px]">
-                    LIVE
-                  </span>
-                )}
+                <div className="flex gap-3xs">
+                  {isActive && (
+                    <span className="text-[7px] bg-action-primary text-white font-bold rounded-pill px-xs py-[1px]">
+                      PREVIEW
+                    </span>
+                  )}
+                  {isLive && (
+                    <span className="text-[7px] bg-status-live text-white font-bold rounded-pill px-xs py-[1px]">
+                      LIVE
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           )
