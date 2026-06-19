@@ -372,7 +372,7 @@ function App(): React.JSX.Element {
   return (
     <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
       {/* 1. Top Bar Header */}
-      <header className="h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
+      <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
         {/* Left: Brand, Project Name, and Save Badge */}
         <div className="flex items-center gap-sm">
           <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
