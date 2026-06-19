@@ -17,6 +17,54 @@ import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
+import { useServiceFlowStore, usePresentationStore, useOutputStore, useMediaStore } from './stores'
+
+// Mock Workspace Data
+const serviceItems: ServiceItem[] = [
+  { id: 'opening', title: 'Opening Prayer & Welcome', type: 'other' },
+  { id: 'song1', title: 'How Great Thou Art', type: 'song' },
+  { id: 'song2', title: 'Amazing Grace', type: 'song' },
+  { id: 'scripture', title: 'John 3:16 Scripture', type: 'scripture' },
+  { id: 'sermon', title: 'Sermon: The Power of Grace', type: 'presentation' }
+]
+
+const slidesData: Record<string, Slide[]> = {
+  opening: [
+    {
+      id: 'opening-1',
+      text: 'Welcome to our Worship Service!\nLet us open our hearts in prayer.'
+    }
+  ],
+  song1: [
+    {
+      id: 'song1-1',
+      text: 'O Lord my God, when I in awesome wonder\nConsider all the worlds Thy hands have made'
+    },
+    {
+      id: 'song1-2',
+      text: 'I see the stars, I hear the rolling thunder\nThy power throughout the universe displayed'
+    },
+    {
+      id: 'song1-3',
+      text: 'Then sings my soul, my Savior God, to Thee\nHow great Thou art, how great Thou art!'
+    }
+  ],
+  song2: [
+    { id: 'song2-1', text: 'Amazing grace! How sweet the sound\nThat saved a wretch like me!' },
+    { id: 'song2-2', text: 'I once was lost, but now am found\nWas blind, but now I see.' }
+  ],
+  scripture: [
+    {
+      id: 'scripture-1',
+      text: 'John 3:16 (ESV)\nFor God so loved the world, that he gave his only Son,\nthat whoever believes in him should not perish but have eternal life.'
+    }
+  ],
+  sermon: [
+    { id: 'sermon-1', text: 'The Power of Grace\nSermon Key Points' },
+    { id: 'sermon-2', text: '1. Grace is Unmerited Favor' },
+    { id: 'sermon-3', text: '2. Grace Restores Fellowship' }
+  ]
+}
 
 function App(): React.JSX.Element {
   const { theme, setTheme } = useTheme()
@@ -28,9 +76,16 @@ function App(): React.JSX.Element {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isButtonLoading, setIsButtonLoading] = useState(false)
 
-  // --- Workspace Layout States ---
-  const [activeServiceId, setActiveServiceId] = useState('song1')
-  const [activeSlideId, setActiveSlideId] = useState('song1-1')
+  // --- Global Zustand Stores ---
+  const {
+    items,
+    activeId: activeServiceId,
+    setActiveId: setActiveServiceId,
+    setItems
+  } = useServiceFlowStore()
+  const { slides, activeSlideId, setSlides, setActiveSlideId } = usePresentationStore()
+  const { setLiveOutputText } = useOutputStore()
+  const { setActiveBackgroundMedia } = useMediaStore()
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -72,65 +127,47 @@ function App(): React.JSX.Element {
     }
   ]
 
-  // Mock Workspace Data
-  const serviceItems: ServiceItem[] = [
-    { id: 'opening', title: 'Opening Prayer & Welcome', type: 'other' },
-    { id: 'song1', title: 'How Great Thou Art', type: 'song' },
-    { id: 'song2', title: 'Amazing Grace', type: 'song' },
-    { id: 'scripture', title: 'John 3:16 Scripture', type: 'scripture' },
-    { id: 'sermon', title: 'Sermon: The Power of Grace', type: 'presentation' }
-  ]
-
-  const slidesData: Record<string, Slide[]> = {
-    opening: [
-      {
-        id: 'opening-1',
-        text: 'Welcome to our Worship Service!\nLet us open our hearts in prayer.'
-      }
-    ],
-    song1: [
-      {
-        id: 'song1-1',
-        text: 'O Lord my God, when I in awesome wonder\nConsider all the worlds Thy hands have made'
-      },
-      {
-        id: 'song1-2',
-        text: 'I see the stars, I hear the rolling thunder\nThy power throughout the universe displayed'
-      },
-      {
-        id: 'song1-3',
-        text: 'Then sings my soul, my Savior God, to Thee\nHow great Thou art, how great Thou art!'
-      }
-    ],
-    song2: [
-      { id: 'song2-1', text: 'Amazing grace! How sweet the sound\nThat saved a wretch like me!' },
-      { id: 'song2-2', text: 'I once was lost, but now am found\nWas blind, but now I see.' }
-    ],
-    scripture: [
-      {
-        id: 'scripture-1',
-        text: 'John 3:16 (ESV)\nFor God so loved the world, that he gave his only Son,\nthat whoever believes in him should not perish but have eternal life.'
-      }
-    ],
-    sermon: [
-      { id: 'sermon-1', text: 'The Power of Grace\nSermon Key Points' },
-      { id: 'sermon-2', text: '1. Grace is Unmerited Favor' },
-      { id: 'sermon-3', text: '2. Grace Restores Fellowship' }
-    ]
-  }
-
   // Active Service / Slide resolution helpers
-  const activeServiceItem =
-    serviceItems.find((item) => item.id === activeServiceId) || serviceItems[0]
-  const currentSlides = slidesData[activeServiceId] || []
-  const activeSlideText =
-    currentSlides.find((slide) => slide.id === activeSlideId)?.text || currentSlides[0]?.text || ''
+  const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
+    items[0] || { title: '' }
 
   const handleSelectService = (id: string): void => {
     setActiveServiceId(id)
     const firstSlideId = slidesData[id]?.[0]?.id || ''
     setActiveSlideId(firstSlideId)
   }
+
+  // Populate items on mount
+  useEffect(() => {
+    setItems(serviceItems)
+    if (!activeServiceId) {
+      setActiveServiceId('song1')
+    }
+  }, [setItems, activeServiceId, setActiveServiceId])
+
+  // Synchronize slides whenever activeServiceId changes
+  useEffect(() => {
+    if (activeServiceId) {
+      const currentSlidesForActive = slidesData[activeServiceId] || []
+      setSlides(currentSlidesForActive)
+
+      const firstSlideId = currentSlidesForActive[0]?.id || ''
+      if (!currentSlidesForActive.some((s) => s.id === activeSlideId)) {
+        setActiveSlideId(firstSlideId)
+      }
+    }
+  }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
+
+  // Synchronize output text
+  useEffect(() => {
+    if (slides.length > 0) {
+      const activeSlide = slides.find((slide) => slide.id === activeSlideId)
+      const text = activeSlide?.text || slides[0]?.text || ''
+      setLiveOutputText(text)
+    } else {
+      setLiveOutputText('')
+    }
+  }, [slides, activeSlideId, setLiveOutputText])
 
   const triggerLoading = (): void => {
     setIsButtonLoading(true)
@@ -369,16 +406,12 @@ function App(): React.JSX.Element {
       {activeTab === 'workspace' && (
         <WorkspaceLayout
           left={
-            <ServiceFlow
-              items={serviceItems}
-              activeId={activeServiceId}
-              onSelect={handleSelectService}
-            />
+            <ServiceFlow items={items} activeId={activeServiceId} onSelect={handleSelectService} />
           }
-          topCenter={<OutputPreview currentSlideText={activeSlideText} />}
+          topCenter={<OutputPreview />}
           bottomCenter={
             <SlideEditor
-              slides={currentSlides}
+              slides={slides}
               activeSlideId={activeSlideId}
               onSelectSlide={setActiveSlideId}
               serviceTitle={activeServiceItem.title}
@@ -386,7 +419,10 @@ function App(): React.JSX.Element {
           }
           bottom={
             <MediaBrowser
-              onSelectMedia={(name) => toast(`Applied background media: ${name}`, 'success')}
+              onSelectMedia={(name) => {
+                setActiveBackgroundMedia(name)
+                toast(`Applied background media: ${name}`, 'success')
+              }}
             />
           }
         />

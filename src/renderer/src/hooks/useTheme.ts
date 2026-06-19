@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
-import { useUIStore } from '../store'
+import { useSettingsStore } from '../stores'
 
 export function useTheme(): {
   theme: 'dark' | 'light' | 'system'
   setTheme: (theme: 'dark' | 'light' | 'system') => Promise<void>
 } {
-  const theme = useUIStore((state) => state.theme)
-  const setStoreTheme = useUIStore((state) => state.setTheme)
+  const theme = useSettingsStore((state) => state.theme)
+  const setStoreTheme = useSettingsStore((state) => state.setTheme)
 
   useEffect(() => {
     // 1. Fetch initial theme from Electron settings store

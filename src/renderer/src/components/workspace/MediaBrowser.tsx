@@ -1,11 +1,12 @@
-import React, { useState } from 'react'
+import React from 'react'
+import { useMediaStore } from '../../stores'
 
 export interface MediaBrowserProps {
   onSelectMedia: (name: string) => void
 }
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({ onSelectMedia }) => {
-  const [activeCategory, setActiveCategory] = useState<'loops' | 'themes' | 'scriptures'>('loops')
+  const { activeCategory, setActiveCategory } = useMediaStore()
 
   const mediaItems = {
     loops: [

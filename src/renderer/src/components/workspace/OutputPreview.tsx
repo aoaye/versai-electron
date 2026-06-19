@@ -1,12 +1,8 @@
-import React, { useState } from 'react'
+import React from 'react'
+import { useOutputStore } from '../../stores'
 
-export interface OutputPreviewProps {
-  currentSlideText?: string
-}
-
-export const OutputPreview: React.FC<OutputPreviewProps> = ({ currentSlideText = '' }) => {
-  const [isBlackout, setIsBlackout] = useState(false)
-  const [isLogoOnly, setIsLogoOnly] = useState(false)
+export const OutputPreview: React.FC = () => {
+  const { isBlackout, isLogoOnly, setBlackout, setLogoOnly, liveOutputText } = useOutputStore()
 
   return (
     <div className="flex flex-col h-full bg-background select-none">
@@ -19,7 +15,7 @@ export const OutputPreview: React.FC<OutputPreviewProps> = ({ currentSlideText =
         </div>
         <div className="flex gap-xs">
           <button
-            onClick={() => setIsLogoOnly((prev) => !prev)}
+            onClick={() => setLogoOnly(!isLogoOnly)}
             className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast ${
               isLogoOnly
                 ? 'bg-action-accent text-white border-transparent shadow-xs'
@@ -29,7 +25,7 @@ export const OutputPreview: React.FC<OutputPreviewProps> = ({ currentSlideText =
             Logo
           </button>
           <button
-            onClick={() => setIsBlackout((prev) => !prev)}
+            onClick={() => setBlackout(!isBlackout)}
             className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast ${
               isBlackout
                 ? 'bg-status-recording text-white border-transparent shadow-xs'
@@ -45,9 +41,9 @@ export const OutputPreview: React.FC<OutputPreviewProps> = ({ currentSlideText =
       <div className="flex-1 p-md flex items-center justify-center bg-[#050608]">
         <div className="w-full h-full max-w-[320px] max-h-[140px] aspect-video bg-black border border-border/20 rounded-md relative flex items-center justify-center p-sm shadow-inner text-center overflow-hidden">
           {/* Output text */}
-          {!isBlackout && !isLogoOnly && currentSlideText && (
+          {!isBlackout && !isLogoOnly && liveOutputText && (
             <span className="text-white text-xs font-bold font-sans drop-shadow-md leading-normal">
-              {currentSlideText}
+              {liveOutputText}
             </span>
           )}
 
