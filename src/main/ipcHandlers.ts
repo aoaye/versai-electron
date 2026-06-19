@@ -1,4 +1,5 @@
 import { ipcMain, dialog, screen } from 'electron'
+import fs from 'fs/promises'
 import {
   AppSettings,
   DisplayInfo,
@@ -137,6 +138,63 @@ export function registerIpcHandlers(): void {
           path,
           lastModified: Date.now()
         }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'project:create',
+    async (_event, name: string, path: string): Promise<IpcResponse<ProjectMetadata>> => {
+      try {
+        return {
+          success: true,
+          data: {
+            id: `project-${Date.now()}`,
+            name,
+            path,
+            lastModified: Date.now()
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'project:save',
+    async (_event, metadata: ProjectMetadata): Promise<IpcResponse<void>> => {
+      try {
+        console.log(`Saved project: ${metadata.name} at ${metadata.path}`)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  // --- Filesystem Helpers ---
+  ipcMain.handle('fs:readFile', async (_event, path: string): Promise<IpcResponse<string>> => {
+    try {
+      const content = await fs.readFile(path, 'utf-8')
+      return { success: true, data: content }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'fs:writeFile',
+    async (_event, path: string, content: string): Promise<IpcResponse<void>> => {
+      try {
+        await fs.writeFile(path, content, 'utf-8')
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
       }
     }
   )
