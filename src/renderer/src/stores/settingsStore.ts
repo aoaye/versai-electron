@@ -1,41 +1,84 @@
 import { create } from 'zustand'
+import { PanelStates, ProjectMetadata, AppSettings } from '../../../shared/types'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
   language: string
   autoUpdate: boolean
+  panelStates: PanelStates
+  selectedTab: string
+  recentProjects: ProjectMetadata[]
+  startupBehavior: 'dashboard' | 'last-project' | 'new-project'
+
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
   setAutoUpdate: (autoUpdate: boolean) => void
   loadSettings: () => Promise<void>
-  updateSettings: (
-    settings: Partial<{
-      theme: 'dark' | 'light' | 'system'
-      language: string
-      autoUpdate: boolean
-    }>
-  ) => Promise<void>
+  updateSettings: (settings: Partial<AppSettings>) => Promise<void>
+  updatePanelStates: (states: Partial<PanelStates>) => Promise<void>
+  addRecentProject: (project: ProjectMetadata) => Promise<void>
+  clearRecentProjects: () => Promise<void>
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
   language: 'en',
   autoUpdate: false,
+  panelStates: {
+    leftCollapsed: false,
+    topCenterCollapsed: false,
+    bottomCollapsed: false
+  },
+  selectedTab: 'buttons',
+  recentProjects: [],
+  startupBehavior: 'dashboard',
+
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
+
   loadSettings: async () => {
     const res = await window.api.settings.get()
     if (res.success && res.data) {
       set({
         theme: res.data.theme,
         language: res.data.language,
-        autoUpdate: res.data.autoUpdate
+        autoUpdate: res.data.autoUpdate,
+        panelStates: res.data.panelStates || {
+          leftCollapsed: false,
+          topCenterCollapsed: false,
+          bottomCollapsed: false
+        },
+        selectedTab: res.data.selectedTab || 'buttons',
+        recentProjects: res.data.recentProjects || [],
+        startupBehavior: res.data.startupBehavior || 'dashboard'
       })
     }
   },
+
   updateSettings: async (settings) => {
     set(settings)
     await window.api.settings.update(settings)
+  },
+
+  updatePanelStates: async (states) => {
+    const current = get().panelStates
+    const updated = { ...current, ...states }
+    set({ panelStates: updated })
+    await window.api.settings.update({ panelStates: updated })
+  },
+
+  addRecentProject: async (project) => {
+    const current = get().recentProjects
+    // Remove if already exists to bring to top
+    const filtered = current.filter((p) => p.id !== project.id)
+    const updated = [project, ...filtered].slice(0, 10) // Limit to 10 recent
+    set({ recentProjects: updated })
+    await window.api.settings.update({ recentProjects: updated })
+  },
+
+  clearRecentProjects: async () => {
+    set({ recentProjects: [] })
+    await window.api.settings.update({ recentProjects: [] })
   }
 }))

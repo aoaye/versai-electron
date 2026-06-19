@@ -17,7 +17,13 @@ import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
-import { useServiceFlowStore, usePresentationStore, useOutputStore, useMediaStore } from './stores'
+import {
+  useServiceFlowStore,
+  usePresentationStore,
+  useOutputStore,
+  useMediaStore,
+  useSettingsStore
+} from './stores'
 
 // Mock Workspace Data
 const serviceItems: ServiceItem[] = [
@@ -70,7 +76,15 @@ function App(): React.JSX.Element {
   const { theme, setTheme } = useTheme()
   const { toast } = useToast()
 
-  const [activeTab, setActiveTab] = useState('buttons')
+  // --- UI Preferences Modal States ---
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
+  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
+
+  // New Project Form States
+  const [newProjectName, setNewProjectName] = useState('')
+  const [newProjectPath, setNewProjectPath] = useState('')
+  const [newProjectError, setNewProjectError] = useState('')
+
   const [inputValue, setInputValue] = useState('')
   const [inputError, setInputError] = useState('')
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -86,6 +100,23 @@ function App(): React.JSX.Element {
   const { slides, activeSlideId, setSlides, setActiveSlideId } = usePresentationStore()
   const { setLiveOutputText } = useOutputStore()
   const { setActiveBackgroundMedia } = useMediaStore()
+  const {
+    selectedTab,
+    panelStates,
+    recentProjects,
+    startupBehavior,
+    language,
+    autoUpdate,
+    updateSettings,
+    updatePanelStates,
+    addRecentProject,
+    clearRecentProjects
+  } = useSettingsStore()
+
+  const activeTab = selectedTab || 'buttons'
+  const setActiveTab = (tab: string): void => {
+    updateSettings({ selectedTab: tab })
+  }
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -137,13 +168,68 @@ function App(): React.JSX.Element {
     setActiveSlideId(firstSlideId)
   }
 
-  // Populate items on mount
+  // Load and apply startup settings and IPC hooks
   useEffect(() => {
-    setItems(serviceItems)
-    if (!activeServiceId) {
-      setActiveServiceId('song1')
+    const initializeApp = async (): Promise<void> => {
+      // 1. Fetch configurations from backend
+      await useSettingsStore.getState().loadSettings()
+      const currentSettings = useSettingsStore.getState()
+
+      // 2. Initialize timeline service list
+      setItems(serviceItems)
+
+      // 3. Set active item to first if not selected
+      if (!currentSettings.recentProjects || currentSettings.recentProjects.length === 0) {
+        if (!activeServiceId) {
+          setActiveServiceId('song1')
+        }
+      }
+
+      // 4. Handle preferred startup behavior
+      if (currentSettings.startupBehavior === 'last-project') {
+        const lastProject = currentSettings.recentProjects?.[0]
+        if (lastProject) {
+          toast(`Auto-loaded last project: ${lastProject.name}`, 'success')
+          await window.api.project.open(lastProject.path)
+        } else {
+          toast('No recent project found. Defaulting to dashboard.', 'info')
+          if (!activeServiceId) setActiveServiceId('song1')
+        }
+      } else if (currentSettings.startupBehavior === 'new-project') {
+        toast('Startup Action: Create new project', 'info')
+        setIsNewProjectModalOpen(true)
+      }
     }
-  }, [setItems, activeServiceId, setActiveServiceId])
+
+    initializeApp()
+
+    // Setup app IPC menu action subscriptions
+    const unsubscribe = window.api.app.onMenuAction((action) => {
+      if (action === 'open-settings') {
+        setIsSettingsModalOpen(true)
+      } else if (action === 'new-project') {
+        setIsNewProjectModalOpen(true)
+      } else if (action === 'open-project') {
+        window.api.fs.selectDirectory().then((res) => {
+          if (res.success && res.data) {
+            window.api.project.open(res.data).then((pRes) => {
+              if (pRes.success && pRes.data) {
+                addRecentProject(pRes.data)
+                toast(`Opened project: ${pRes.data.name}`, 'success')
+              }
+            })
+          }
+        })
+      } else if (action === 'save-project') {
+        toast('Project saved successfully!', 'success')
+      }
+    })
+
+    return () => {
+      unsubscribe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setItems, addRecentProject])
 
   // Synchronize slides whenever activeServiceId changes
   useEffect(() => {
@@ -195,11 +281,19 @@ function App(): React.JSX.Element {
         />
       </div>
 
-      {/* Theme controls in sidebar footer */}
+      {/* Theme and Settings controls in sidebar footer */}
       <div className="flex flex-col gap-xs pt-lg border-t border-border-subtle">
-        <span className="text-4xs font-bold uppercase tracking-wider text-text-muted">
-          Active Theme
-        </span>
+        <div className="flex items-center justify-between">
+          <span className="text-4xs font-bold uppercase tracking-wider text-text-muted">
+            Active Theme
+          </span>
+          <button
+            onClick={() => setIsSettingsModalOpen(true)}
+            className="text-[10px] text-text-muted hover:text-action-primary transition-all font-semibold flex items-center gap-2xs cursor-pointer bg-transparent border-0 p-0"
+          >
+            ⚙️ Settings
+          </button>
+        </div>
         <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full">
           {(['dark', 'light', 'system'] as const).map((t) => (
             <button
@@ -369,6 +463,234 @@ function App(): React.JSX.Element {
               media configurations, sermon outlines, or slide templates here.
             </p>
           </Dialog>
+
+          {/* New Project Dialog */}
+          <Dialog
+            isOpen={isNewProjectModalOpen}
+            onClose={() => {
+              setIsNewProjectModalOpen(false)
+              setNewProjectName('')
+              setNewProjectPath('')
+              setNewProjectError('')
+            }}
+            title="Create New Worship Project"
+            footer={
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setIsNewProjectModalOpen(false)
+                    setNewProjectName('')
+                    setNewProjectPath('')
+                    setNewProjectError('')
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={async () => {
+                    if (!newProjectName.trim()) {
+                      setNewProjectError('Project name is required')
+                      return
+                    }
+                    if (!newProjectPath.trim()) {
+                      setNewProjectError('Project directory path is required')
+                      return
+                    }
+                    const res = await window.api.project.create(newProjectName, newProjectPath)
+                    if (res.success && res.data) {
+                      await addRecentProject(res.data)
+                      toast(`Project "${res.data.name}" created successfully!`, 'success')
+                      setIsNewProjectModalOpen(false)
+                      setNewProjectName('')
+                      setNewProjectPath('')
+                      setNewProjectError('')
+                    } else {
+                      setNewProjectError(res.error?.message || 'Failed to create project')
+                    }
+                  }}
+                >
+                  Create Project
+                </Button>
+              </>
+            }
+          >
+            <div className="flex flex-col gap-md py-sm">
+              <Input
+                label="Project Name"
+                placeholder="e.g. Sunday Morning Worship"
+                value={newProjectName}
+                onChange={(e) => {
+                  setNewProjectName(e.target.value)
+                  if (e.target.value.trim()) setNewProjectError('')
+                }}
+              />
+              <div className="flex flex-col gap-2xs">
+                <label className="text-xs font-semibold text-text-secondary">
+                  Project Directory
+                </label>
+                <div className="flex gap-xs">
+                  <input
+                    type="text"
+                    readOnly
+                    placeholder="No directory selected"
+                    value={newProjectPath}
+                    className="flex-1 bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      const res = await window.api.fs.selectDirectory()
+                      if (res.success && res.data) {
+                        setNewProjectPath(res.data)
+                        setNewProjectError('')
+                      }
+                    }}
+                  >
+                    Browse...
+                  </Button>
+                </div>
+              </div>
+              {newProjectError && (
+                <p className="text-xs text-status-danger font-semibold mt-xs">{newProjectError}</p>
+              )}
+            </div>
+          </Dialog>
+
+          {/* App Preferences & Settings Dialog */}
+          <Dialog
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            title="Application Settings"
+            footer={
+              <Button variant="primary" onClick={() => setIsSettingsModalOpen(false)}>
+                Done
+              </Button>
+            }
+          >
+            <div className="flex flex-col gap-lg py-sm max-h-[400px] overflow-y-auto pr-xs">
+              {/* Startup Behavior Section */}
+              <div className="flex flex-col gap-2xs">
+                <label className="text-xs font-semibold text-text-secondary">
+                  Preferred Startup Behavior
+                </label>
+                <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm">
+                  {(
+                    [
+                      { id: 'dashboard', label: 'Dashboard' },
+                      { id: 'last-project', label: 'Last Project' },
+                      { id: 'new-project', label: 'New Project' }
+                    ] as const
+                  ).map((b) => (
+                    <button
+                      key={b.id}
+                      onClick={() => updateSettings({ startupBehavior: b.id })}
+                      className={`flex-1 py-2xs text-[10px] font-semibold capitalize rounded-pill transition-all duration-fast ${
+                        startupBehavior === b.id
+                          ? 'bg-action-primary text-white shadow-xs'
+                          : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                      }`}
+                    >
+                      {b.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-text-muted mt-2xs">
+                  Configure how the application responds when launched.
+                </p>
+              </div>
+
+              {/* Auto-Update Section */}
+              <div className="flex items-center justify-between border-t border-border-subtle pt-md">
+                <div className="flex flex-col gap-2xs">
+                  <span className="text-xs font-semibold text-text-secondary">Auto Updates</span>
+                  <p className="text-[10px] text-text-muted">
+                    Automatically download and prompt to install future releases.
+                  </p>
+                </div>
+                <button
+                  onClick={() => updateSettings({ autoUpdate: !autoUpdate })}
+                  className={`w-10 h-6 flex items-center rounded-full p-1 cursor-pointer transition-all duration-fast ${
+                    autoUpdate
+                      ? 'bg-action-primary justify-end'
+                      : 'bg-background-secondary border border-border-subtle justify-start'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full shadow-md transition-all duration-fast ${
+                      autoUpdate ? 'bg-white' : 'bg-text-muted'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Language Section */}
+              <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
+                <Input
+                  label="Application Language"
+                  value={language}
+                  onChange={(e) => updateSettings({ language: e.target.value })}
+                  placeholder="e.g. en, es, fr"
+                />
+              </div>
+
+              {/* Recent Projects Section */}
+              <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+                <div className="flex justify-between items-center">
+                  <span className="text-xs font-semibold text-text-secondary">Recent Projects</span>
+                  {recentProjects && recentProjects.length > 0 && (
+                    <button
+                      onClick={() => {
+                        clearRecentProjects()
+                        toast('Recent projects history cleared', 'info')
+                      }}
+                      className="text-[10px] text-status-danger hover:underline cursor-pointer bg-transparent border-0 p-0 font-semibold"
+                    >
+                      Clear History
+                    </button>
+                  )}
+                </div>
+
+                {recentProjects && recentProjects.length > 0 ? (
+                  <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs">
+                    {recentProjects.map((project) => (
+                      <div
+                        key={project.id}
+                        className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                      >
+                        <div className="flex flex-col truncate flex-1 pr-sm">
+                          <span className="font-semibold text-text-primary truncate">
+                            {project.name}
+                          </span>
+                          <span className="text-[10px] text-text-muted truncate font-mono">
+                            {project.path}
+                          </span>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={async () => {
+                            const res = await window.api.project.open(project.path)
+                            if (res.success && res.data) {
+                              await addRecentProject(res.data)
+                              toast(`Opened project: ${res.data.name}`, 'success')
+                              setIsSettingsModalOpen(false)
+                            }
+                          }}
+                        >
+                          Open
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-text-muted italic">No recent projects history.</p>
+                )}
+              </div>
+            </div>
+          </Dialog>
         </div>
       )}
 
@@ -408,7 +730,13 @@ function App(): React.JSX.Element {
           left={
             <ServiceFlow items={items} activeId={activeServiceId} onSelect={handleSelectService} />
           }
+          leftCollapsed={panelStates?.leftCollapsed}
+          onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
           topCenter={<OutputPreview />}
+          topCenterCollapsed={panelStates?.topCenterCollapsed}
+          onTopCenterCollapseChange={(collapsed) =>
+            updatePanelStates({ topCenterCollapsed: collapsed })
+          }
           bottomCenter={
             <SlideEditor
               slides={slides}
@@ -425,6 +753,8 @@ function App(): React.JSX.Element {
               }}
             />
           }
+          bottomCollapsed={panelStates?.bottomCollapsed}
+          onBottomCollapseChange={(collapsed) => updatePanelStates({ bottomCollapsed: collapsed })}
         />
       )}
     </div>

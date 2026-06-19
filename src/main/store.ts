@@ -15,7 +15,15 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
         appSettings: {
           theme: 'system',
           language: 'en',
-          autoUpdate: false
+          autoUpdate: false,
+          panelStates: {
+            leftCollapsed: false,
+            topCenterCollapsed: false,
+            bottomCollapsed: false
+          },
+          selectedTab: 'buttons',
+          recentProjects: [],
+          startupBehavior: 'dashboard'
         }
       }
     })

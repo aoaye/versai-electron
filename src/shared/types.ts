@@ -34,10 +34,20 @@ export interface ProjectMetadata {
   lastModified: number
 }
 
+export interface PanelStates {
+  leftCollapsed: boolean
+  topCenterCollapsed: boolean
+  bottomCollapsed: boolean
+}
+
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system'
   language: string
   autoUpdate: boolean
+  panelStates?: PanelStates
+  selectedTab?: string
+  recentProjects?: ProjectMetadata[]
+  startupBehavior?: 'dashboard' | 'last-project' | 'new-project'
 }
 
 export interface UpdateStatus {

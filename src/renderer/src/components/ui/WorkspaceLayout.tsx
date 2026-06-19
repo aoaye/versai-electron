@@ -5,17 +5,58 @@ export interface WorkspaceLayoutProps {
   topCenter: React.ReactNode
   bottomCenter: React.ReactNode
   bottom: React.ReactNode
+  leftCollapsed?: boolean
+  onLeftCollapseChange?: (collapsed: boolean) => void
+  topCenterCollapsed?: boolean
+  onTopCenterCollapseChange?: (collapsed: boolean) => void
+  bottomCollapsed?: boolean
+  onBottomCollapseChange?: (collapsed: boolean) => void
 }
 
 export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   left,
   topCenter,
   bottomCenter,
-  bottom
+  bottom,
+  leftCollapsed,
+  onLeftCollapseChange,
+  topCenterCollapsed,
+  onTopCenterCollapseChange,
+  bottomCollapsed,
+  onBottomCollapseChange
 }) => {
-  const [isLeftCollapsed, setIsLeftCollapsed] = useState(false)
-  const [isTopCenterCollapsed, setIsTopCenterCollapsed] = useState(false)
-  const [isBottomCollapsed, setIsBottomCollapsed] = useState(false)
+  const [localLeftCollapsed, setLocalLeftCollapsed] = useState(false)
+  const [localTopCenterCollapsed, setLocalTopCenterCollapsed] = useState(false)
+  const [localBottomCollapsed, setLocalBottomCollapsed] = useState(false)
+
+  const isLeftCollapsed = leftCollapsed !== undefined ? leftCollapsed : localLeftCollapsed
+  const isTopCenterCollapsed =
+    topCenterCollapsed !== undefined ? topCenterCollapsed : localTopCenterCollapsed
+  const isBottomCollapsed = bottomCollapsed !== undefined ? bottomCollapsed : localBottomCollapsed
+
+  const handleLeftCollapseToggle = (): void => {
+    if (onLeftCollapseChange) {
+      onLeftCollapseChange(!isLeftCollapsed)
+    } else {
+      setLocalLeftCollapsed(!localLeftCollapsed)
+    }
+  }
+
+  const handleTopCenterCollapseToggle = (): void => {
+    if (onTopCenterCollapseChange) {
+      onTopCenterCollapseChange(!isTopCenterCollapsed)
+    } else {
+      setLocalTopCenterCollapsed(!localTopCenterCollapsed)
+    }
+  }
+
+  const handleBottomCollapseToggle = (): void => {
+    if (onBottomCollapseChange) {
+      onBottomCollapseChange(!isBottomCollapsed)
+    } else {
+      setLocalBottomCollapsed(!localBottomCollapsed)
+    }
+  }
 
   return (
     <div className="flex flex-col w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle">
@@ -32,7 +73,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
         {/* Left Panel Toggle Handle */}
         <button
-          onClick={() => setIsLeftCollapsed((prev) => !prev)}
+          onClick={handleLeftCollapseToggle}
           className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal text-[10px]"
           style={{
             left: isLeftCollapsed ? '0' : '240px'
@@ -56,7 +97,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
           {/* Top Center Panel Toggle Handle */}
           <button
-            onClick={() => setIsTopCenterCollapsed((prev) => !prev)}
+            onClick={handleTopCenterCollapseToggle}
             className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal text-[10px]"
             style={{
               top: isTopCenterCollapsed ? '0' : '200px'
@@ -74,7 +115,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
       <div className="relative flex flex-col">
         {/* Bottom Panel Toggle Handle */}
         <button
-          onClick={() => setIsBottomCollapsed((prev) => !prev)}
+          onClick={handleBottomCollapseToggle}
           className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal text-[10px]"
         >
           {isBottomCollapsed ? '▲' : '▼'}
