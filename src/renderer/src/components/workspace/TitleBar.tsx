@@ -125,7 +125,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <img
               src={isDark ? versaiTextWhite : versaiTextBlack}
               alt="VersAI"
-              className="h-[10px] object-contain opacity-70 hover:opacity-100 transition-opacity"
+              className="h-[10px] w-auto object-contain opacity-70 hover:opacity-100 transition-opacity"
               draggable={false}
             />
           </div>

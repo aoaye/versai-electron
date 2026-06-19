@@ -1149,7 +1149,7 @@ function App(): React.JSX.Element {
               <img
                 src={isDark ? versaiLogoWhite : versaiLogoBlack}
                 alt="VersAI"
-                className="h-16 object-contain drop-shadow-[0_4px_24px_rgba(92,124,255,0.18)]"
+                className="h-16 w-auto max-w-xs object-contain drop-shadow-[0_4px_24px_rgba(92,124,255,0.18)]"
                 draggable={false}
               />
               <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
