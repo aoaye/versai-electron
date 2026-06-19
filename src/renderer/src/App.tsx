@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
@@ -73,6 +73,12 @@ function App(): React.JSX.Element {
   const [newProjectPath, setNewProjectPath] = useState('')
   const [newProjectError, setNewProjectError] = useState('')
 
+  // Save State and Search States
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [isSearchFocused, setIsSearchFocused] = useState(false)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+
   // --- Global Zustand Stores ---
   const {
     items,
@@ -129,6 +135,7 @@ function App(): React.JSX.Element {
       { id: `${newItemId}-2`, text: 'Slide 2 worship chorus content...' }
     ]
     setItems([...items, newItem])
+    setHasUnsavedChanges(true)
     toast('Added new worship song to service timeline!', 'success')
   }
 
@@ -137,10 +144,93 @@ function App(): React.JSX.Element {
     if (!itemToRemove) return
     const filtered = items.filter((item) => item.id !== id)
     setItems(filtered)
+    setHasUnsavedChanges(true)
     toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
   }
 
-  // Handle global keyboard shortcuts (Undo / Redo, Space: Go Live)
+  const handleOpenPlan = (): void => {
+    window.api.fs.selectDirectory().then((res) => {
+      if (res.success && res.data) {
+        window.api.project.open(res.data).then((pRes) => {
+          if (pRes.success && pRes.data) {
+            addRecentProject(pRes.data)
+            toast(`Opened project: ${pRes.data.name}`, 'success')
+          }
+        })
+      }
+    })
+  }
+
+  const handleSavePlan = (): void => {
+    setHasUnsavedChanges(false)
+    toast('Project saved successfully!', 'success')
+  }
+
+  // Global search parser
+  const getSearchResults = (): Array<{
+    type: 'agenda' | 'slide'
+    itemId: string
+    itemTitle: string
+    slideId?: string
+    slideIndex?: number
+    text: string
+  }> => {
+    if (!searchQuery.trim()) return []
+    const query = searchQuery.toLowerCase()
+    const results: Array<{
+      type: 'agenda' | 'slide'
+      itemId: string
+      itemTitle: string
+      slideId?: string
+      slideIndex?: number
+      text: string
+    }> = []
+
+    // 1. Search agenda items
+    items.forEach((item) => {
+      if (item.title.toLowerCase().includes(query)) {
+        results.push({
+          type: 'agenda',
+          itemId: item.id,
+          itemTitle: item.title,
+          text: `Agenda Item (${item.type})`
+        })
+      }
+    })
+
+    // 2. Search slides
+    Object.entries(slidesData).forEach(([itemId, slides]) => {
+      const item = items.find((i) => i.id === itemId)
+      const itemTitle = item ? item.title : 'Unknown Item'
+      slides.forEach((slide, index) => {
+        if (slide.text.toLowerCase().includes(query)) {
+          results.push({
+            type: 'slide',
+            itemId,
+            itemTitle,
+            slideId: slide.id,
+            slideIndex: index,
+            text: slide.text.replace(/\n/g, ' ')
+          })
+        }
+      })
+    })
+
+    return results.slice(0, 8)
+  }
+
+  const searchResults = getSearchResults()
+
+  const handleSearchResultClick = (result: { itemId: string; slideId?: string }): void => {
+    handleSelectService(result.itemId)
+    if (result.slideId) {
+      setActiveSlideId(result.slideId)
+    }
+    setSearchQuery('')
+    setIsSearchFocused(false)
+  }
+
+  // Handle global keyboard shortcuts (Undo / Redo, Space: Go Live, Ctrl+F: Search)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
       const isCmdOrCtrl = e.metaKey || e.ctrlKey
@@ -151,9 +241,17 @@ function App(): React.JSX.Element {
         } else {
           undo()
         }
+        setHasUnsavedChanges(true)
       } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
         e.preventDefault()
         redo()
+        setHasUnsavedChanges(true)
+      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        if (searchInputRef.current) {
+          searchInputRef.current.focus()
+          setIsSearchFocused(true)
+        }
       } else if (e.code === 'Space') {
         const activeEl = document.activeElement
         if (
@@ -232,7 +330,7 @@ function App(): React.JSX.Element {
           }
         })
       } else if (action === 'save-project') {
-        toast('Project saved successfully!', 'success')
+        handleSavePlan()
       }
     })
 
@@ -255,44 +353,113 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
 
-  const handleOpenPlan = (): void => {
-    window.api.fs.selectDirectory().then((res) => {
-      if (res.success && res.data) {
-        window.api.project.open(res.data).then((pRes) => {
-          if (pRes.success && pRes.data) {
-            addRecentProject(pRes.data)
-            toast(`Opened project: ${pRes.data.name}`, 'success')
-          }
-        })
-      }
-    })
-  }
-
-  const handleSavePlan = (): void => {
-    toast('Project saved successfully!', 'success')
-  }
-
   const projectName = recentProjects?.[0]?.name || 'Sunday Service Agenda'
+
+  const isOutputVisible = !panelStates?.topCenterCollapsed
+  const handleToggleOutput = (): void => {
+    updatePanelStates({ topCenterCollapsed: !panelStates?.topCenterCollapsed })
+  }
+
+  const isEditorFocused = panelStates?.leftCollapsed && panelStates?.bottomCollapsed
+  const handleToggleEditorFocus = (): void => {
+    if (isEditorFocused) {
+      updatePanelStates({ leftCollapsed: false, bottomCollapsed: false })
+    } else {
+      updatePanelStates({ leftCollapsed: true, bottomCollapsed: true })
+    }
+  }
 
   return (
     <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden">
       {/* 1. Top Bar Header */}
       <header className="h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-        {/* Left: Brand & Project Name */}
-        <div className="flex items-center gap-md">
+        {/* Left: Brand, Project Name, and Save Badge */}
+        <div className="flex items-center gap-sm">
           <span className="text-sm font-extrabold tracking-wider bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
             VersAI
           </span>
           <div className="h-4 w-[1px] bg-border-strong rounded-pill" />
           <span
-            className="text-xs font-semibold text-text-secondary truncate max-w-[200px]"
+            className="text-xs font-semibold text-text-secondary truncate max-w-[120px]"
             title={projectName}
           >
             {projectName}
           </span>
+          <span
+            className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
+              hasUnsavedChanges
+                ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                : 'bg-action-success/10 text-action-success border-action-success/20'
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
+            />
+            {hasUnsavedChanges ? 'Unsaved' : 'Saved'}
+          </span>
         </div>
 
-        {/* Center: Action Buttons Toolbar */}
+        {/* Center: Global Search Bar */}
+        <div className="relative flex-1 max-w-[280px] mx-md">
+          <div className="relative w-full">
+            <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted text-[10px]">
+              🔍
+            </span>
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search items & slides... (Ctrl+F)"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => setIsSearchFocused(true)}
+              onBlur={() => {
+                setTimeout(() => setIsSearchFocused(false), 200)
+              }}
+              className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary text-[8px] bg-transparent border-0 cursor-pointer p-0"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* Search Results Popover */}
+          {isSearchFocused && searchResults.length > 0 && (
+            <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
+              {searchResults.map((result) => (
+                <div
+                  key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
+                  onMouseDown={() => handleSearchResultClick(result)}
+                  className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
+                >
+                  <div className="flex justify-between items-center gap-xs">
+                    <span className="font-semibold text-text-primary truncate">
+                      {result.itemTitle}
+                    </span>
+                    <span
+                      className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
+                        result.type === 'agenda'
+                          ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                          : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
+                      }`}
+                    >
+                      {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
+                    </span>
+                  </div>
+                  <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
+                    {result.text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right: Actions, History, View Toggles, Theme Toggle */}
         <div className="flex items-center gap-xs">
           <Button
             variant="ghost"
@@ -342,6 +509,38 @@ function App(): React.JSX.Element {
 
           <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
 
+          {/* Toggle outputs button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleToggleOutput}
+            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+              isOutputVisible
+                ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+            title="Toggle Output Display Panel"
+          >
+            <span>🖥️</span>
+            <span>Monitor</span>
+          </Button>
+
+          {/* Toggle editor focus button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleToggleEditorFocus}
+            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+              isEditorFocused
+                ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+            title="Toggle Full-Screen Editor View"
+          >
+            <span>✍️</span>
+            <span>Editor Focus</span>
+          </Button>
+
           <Button
             variant="ghost"
             size="sm"
@@ -350,23 +549,25 @@ function App(): React.JSX.Element {
           >
             ⚙️ Settings
           </Button>
-        </div>
 
-        {/* Right: Theme Toggle Buttons */}
-        <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[180px]">
-          {(['dark', 'light', 'system'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTheme(t)}
-              className={`px-sm py-[3px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                theme === t
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+          <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+
+          {/* Theme Selector */}
+          <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
+            {(['dark', 'light', 'system'] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTheme(t)}
+                className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
+                  theme === t
+                    ? 'bg-action-primary text-white shadow-xs'
+                    : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                }`}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
         </div>
       </header>
 
