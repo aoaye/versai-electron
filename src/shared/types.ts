@@ -108,6 +108,18 @@ export interface UpdateStatus {
   releaseNotes?: string
 }
 
+export type SongSectionType = 'verse' | 'chorus' | 'bridge' | 'tag' | 'outro'
+
+export interface ParsedSection {
+  type: SongSectionType
+  /** Auto-generated label, e.g. "Verse 1", "Chorus 2" */
+  label: string
+  /** Raw lyric content for this section (marker line stripped) */
+  content: string
+  /** 0-based position in the song */
+  index: number
+}
+
 export interface SongTagInfo {
   id: string
   name: string

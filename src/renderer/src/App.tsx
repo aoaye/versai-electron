@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
+import { stripSectionMarkers } from './utils/lyricsParser'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
 import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash, Timer } from '@phosphor-icons/react'
@@ -447,7 +448,8 @@ function App(): React.JSX.Element {
   const handlePreviewLibrarySong = useCallback(
     (song: SongWithTags): void => {
       setPreviewSong(song)
-      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
+      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
       const parsedSlides = verses.map((verse, index) => ({
         id: `${song.id}-preview-${index + 1}`,
         text: verse.trim()
@@ -463,7 +465,8 @@ function App(): React.JSX.Element {
   const handleAddSongToFlow = useCallback(
     (song: SongWithTags): void => {
       const newItemId = `song-${song.id}-${Date.now()}`
-      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
+      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
       const initialSlides = verses.map((verse, index) => ({
         id: `${newItemId}-${index + 1}`,
         text: verse.trim()
@@ -497,7 +500,8 @@ function App(): React.JSX.Element {
   const handleLiveLibrarySong = useCallback(
     (song: SongWithTags): void => {
       setPreviewSong(null)
-      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
+      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
       const parsedSlides = verses.map((verse, index) => ({
         id: `${song.id}-live-${index + 1}`,
         text: verse.trim()
