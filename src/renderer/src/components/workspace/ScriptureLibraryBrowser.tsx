@@ -266,6 +266,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         <div className="flex items-center gap-2xs overflow-x-auto pb-[2px] scrollbar-thin">
           {installedBibles.map((bible) => {
             const isSelected = activeTranslationId === bible.id
+            const abbreviation = bible.id.split(/[\s_-]+/)[0].toUpperCase()
             return (
               <button
                 key={bible.id}
@@ -277,7 +278,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
                 }`}
               >
-                {bible.id}
+                {abbreviation}
               </button>
             )
           })}
@@ -323,7 +324,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           <div className="flex-1 flex overflow-hidden min-h-0">
             {/* Books Grid (Left) */}
             <div className="flex-1 overflow-y-auto border-r border-border-subtle/50 p-2xs">
-              <div className="grid grid-cols-4 gap-[2px]">
+              <div className="grid grid-cols-3 gap-[2px]">
                 {books.map((b) => {
                   const category = getBookCategory(b.bookNumber)
                   const isSelected = activeBook?.bookNumber === b.bookNumber

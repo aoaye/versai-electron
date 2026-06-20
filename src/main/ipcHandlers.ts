@@ -755,9 +755,10 @@ export function registerIpcHandlers(): void {
 
         const parsed = parseBibleFile(fileContent, fileName)
         const fileNameWithoutExt = path.basename(filePath, path.extname(filePath))
-        let translationId = fileNameWithoutExt.replace(/[^a-z0-9_]/gi, '').toUpperCase()
-        if (!translationId) {
-          translationId = parsed.translationName
+        const nameParts = fileNameWithoutExt.split(/[\s_-]+/)
+        let translationId = nameParts[0].replace(/[^a-z0-9]/gi, '').toUpperCase()
+        if (!translationId || translationId.length < 2) {
+          translationId = fileNameWithoutExt
             .replace(/[^a-z0-9]/gi, '')
             .substring(0, 8)
             .toUpperCase()

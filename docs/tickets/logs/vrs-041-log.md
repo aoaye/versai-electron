@@ -22,9 +22,12 @@ Refactored the Scripture library panel to clean up lookup and search tabs, and a
 
 ### UI Components
 
-- **Lookup Grid:** Replaced the legacy dropdown lookup in [ScriptureLibraryBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureLibraryBrowser.tsx) with a three-column layout featuring categorized genre-colored buttons (Law, History, Poetry, Prophets, Gospels & Acts, Epistles, Revelation).
+- **Lookup Grid:** Replaced the legacy dropdown lookup in [ScriptureLibraryBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureLibraryBrowser.tsx) with a three-column layout featuring categorized genre-colored buttons. Changed the Books Grid to render in a clean **3-column wide** layout.
 - **Search Autocomplete:** Integrated a toggle for Reference vs Keyword search. Reference search features unique prefix autocomplete (e.g. typing `S` auto-fills `Song of Solomon `) that only triggers on text additions to preserve backspace deletion behavior. Rejects invalid characters like `%`.
-- **Scripture Viewer:** Created [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) rendering scripture text in a two-column layout. Single-clicking a verse updates the active slide preview. Top actions include Go Live, Add to Flow, and Toggle Favorites.
+- **Scripture Viewer & Bug Fixes:**
+  - Created [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) rendering scripture text in a two-column layout. Single-clicking a verse updates the active slide preview. Top actions include Go Live, Add to Flow, and Toggle Favorites.
+  - **Infinite Render Loop Fix:** Fixed a React infinite rendering cycle crash on chapter selection by removing `activeSlideId` from the slide sync `useEffect` dependency array, reading it dynamically from the store state using `.getState()`.
+  - **Selector Abbreviation Display:** Updated the horizontal version selector to display neat uppercase abbreviations (e.g. `ASV`, `KJV`) instead of long IDs.
 - **Center Pane Integration:** Integrated ScriptureViewer in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) and synchronized active tab switches between library views and presentation modes.
 
 ## Verification

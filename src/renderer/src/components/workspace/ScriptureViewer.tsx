@@ -65,17 +65,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     }))
   }, [loadedVerses, activeTranslationId])
 
-  // Sync verses to PresentationStore when loadedVerses changes
+  // Sync verses to PresentationStore when currentSlides changes
   useEffect(() => {
     if (currentSlides.length > 0 && activeTranslationId) {
-      // Auto-preview the first verse slide or keep the current slide if active
       setSlides(currentSlides)
-      const isAlreadyPreviewed = currentSlides.some((s) => s.id === activeSlideId)
+      const currentActiveId = usePresentationStore.getState().activeSlideId
+      const isAlreadyPreviewed = currentSlides.some((s) => s.id === currentActiveId)
       if (!isAlreadyPreviewed) {
         setActiveSlideId(currentSlides[0].id)
       }
     }
-  }, [currentSlides, activeTranslationId, setSlides, setActiveSlideId, activeSlideId])
+  }, [currentSlides, activeTranslationId, setSlides, setActiveSlideId])
 
   // Split verses into two columns
   const [column1, column2] = useMemo(() => {
