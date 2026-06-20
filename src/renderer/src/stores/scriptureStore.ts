@@ -141,7 +141,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
 
   loadPreviewVerses: async (translationId) => {
     const { activeBook, activeChapter, selectedVerseStart, selectedVerseEnd } = get()
-    if (!activeBook || !activeChapter || !selectedVerseStart) {
+    if (!activeBook || !activeChapter) {
       set({ loadedVerses: [] })
       return
     }
@@ -153,7 +153,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         activeBook.bookNumber,
         activeChapter,
         selectedVerseStart,
-        selectedVerseEnd ?? selectedVerseStart
+        selectedVerseEnd
       )
       if (res.success && res.data) {
         set({ loadedVerses: res.data, loading: false })

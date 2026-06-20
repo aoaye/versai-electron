@@ -23,6 +23,7 @@ import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor } from './components/workspace/SongEditor'
+import { ScriptureViewer } from './components/workspace/ScriptureViewer'
 import versaiLogoWhite from './assets/logos/versai-white.png'
 import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
@@ -309,7 +310,9 @@ function App(): React.JSX.Element {
   const [isNewSong, setIsNewSong] = useState<boolean>(false)
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
-  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor'>('slides')
+  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor' | 'scriptures'>('slides')
+
+  // Auto-switch center pane tab is handled directly in onTabChange
 
   // New Project Form States
   const [newProjectName, setNewProjectName] = useState('')
@@ -2063,7 +2066,16 @@ function App(): React.JSX.Element {
                     }}
                     onExportSong={handleExportSong}
                     activeTab={activeLibraryTab}
-                    onTabChange={setActiveLibraryTab}
+                    onTabChange={(tab) => {
+                      setActiveLibraryTab(tab)
+                      if (tab === 'scriptures') {
+                        setCenterPaneTab('scriptures')
+                      } else {
+                        if (centerPaneTab === 'scriptures') {
+                          setCenterPaneTab('slides')
+                        }
+                      }
+                    }}
                     selectedSongId={previewSong?.id}
                     onPreviewScripture={handlePreviewScripture}
                     onAddScriptureToFlow={handleAddScriptureToFlow}
@@ -2087,7 +2099,9 @@ function App(): React.JSX.Element {
                       <Tabs
                         variant="underline"
                         activeId={centerPaneTab}
-                        onChange={(id) => setCenterPaneTab(id as 'slides' | 'editor')}
+                        onChange={(id) =>
+                          setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures')
+                        }
                         items={[
                           { id: 'editor', label: 'Song Editor' },
                           { id: 'slides', label: 'Slide Presentation' }
@@ -2118,6 +2132,42 @@ function App(): React.JSX.Element {
                           previewTitle ||
                           (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
                         }
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : activeLibraryTab === 'scriptures' ? (
+                <div className="flex flex-col h-full bg-background overflow-hidden">
+                  <div className="px-md pt-xs border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
+                    <div className="flex-1">
+                      <Tabs
+                        variant="underline"
+                        activeId={centerPaneTab}
+                        onChange={(id) =>
+                          setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures')
+                        }
+                        items={[
+                          { id: 'scriptures', label: 'Scripture Viewer' },
+                          { id: 'slides', label: 'Slide Presentation' }
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-h-0 relative">
+                    {centerPaneTab === 'scriptures' ? (
+                      <ScriptureViewer
+                        onPreviewScripture={handlePreviewScripture}
+                        onAddScriptureToFlow={handleAddScriptureToFlow}
+                        projectId={activeProject?.id}
+                      />
+                    ) : (
+                      <SlideEditor
+                        slides={slides}
+                        activeSlideId={activeSlideId}
+                        liveSlideId={liveSlideId}
+                        onSelectSlide={setActiveSlideId}
+                        onDoubleClickSlide={handleDoubleClickSlide}
+                        serviceTitle={previewTitle || 'Scripture Slides'}
                       />
                     )}
                   </div>

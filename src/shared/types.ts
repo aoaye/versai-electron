@@ -259,8 +259,8 @@ export interface VersaiAPI {
       translationId: string,
       bookNumber: number,
       chapter: number,
-      start: number,
-      end?: number
+      start?: number | null,
+      end?: number | null
     ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
     search: (
       translationId: string,

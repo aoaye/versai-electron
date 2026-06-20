@@ -1,17 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import {
-  BookOpen,
-  MagnifyingGlass,
-  Star,
-  Clock,
-  Plus,
-  Play,
-  Trash,
-  Spinner,
-  ArrowRight
-} from '@phosphor-icons/react'
+import { BookOpen, MagnifyingGlass, Star, Clock, Trash, Spinner } from '@phosphor-icons/react'
 import { useBibleStore, useScriptureStore } from '../../stores'
-import { useToast } from '../ui/Toast'
+import { ScriptureBookInfo } from '../../../../shared/types'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
@@ -21,12 +11,62 @@ interface ScriptureLibraryBrowserProps {
 
 type ScriptureSubTab = 'lookup' | 'search' | 'favorites' | 'recents'
 
-export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({
-  onPreviewScripture,
-  onAddScriptureToFlow,
-  projectId
-}) => {
-  const { toast } = useToast()
+interface BookCategory {
+  name: string
+  color: string
+}
+
+function getBookCategory(bookNum: number): BookCategory {
+  if (bookNum <= 5) return { name: 'Law', color: 'bg-[#7c5a3c]' }
+  if (bookNum <= 17) return { name: 'History', color: 'bg-[#d97706]' }
+  if (bookNum <= 22) return { name: 'Poetry', color: 'bg-[#b91c1c]' }
+  if (bookNum <= 39) return { name: 'Prophets', color: 'bg-[#7e22ce]' }
+  if (bookNum <= 44) return { name: 'Gospels & Acts', color: 'bg-[#0891b2]' }
+  if (bookNum <= 65) return { name: 'Epistles', color: 'bg-[#059669]' }
+  return { name: 'Revelation', color: 'bg-[#84cc16]' }
+}
+
+function splitReference(input: string): { bookPart: string; numbersPart: string } {
+  const startsWithNum = /^[123]\s+/.test(input)
+  const offset = startsWithNum ? 2 : 0
+
+  let digitIndex = -1
+  for (let i = offset; i < input.length; i++) {
+    if (/\d/.test(input[i])) {
+      digitIndex = i
+      break
+    }
+  }
+
+  if (digitIndex === -1) {
+    return { bookPart: input, numbersPart: '' }
+  }
+
+  return {
+    bookPart: input.substring(0, digitIndex).trim(),
+    numbersPart: input.substring(digitIndex)
+  }
+}
+
+function parseNumbers(numbersStr: string): {
+  chapter: number | null
+  verseStart: number | null
+  verseEnd: number | null
+} {
+  const clean = numbersStr.trim()
+  if (!clean) return { chapter: null, verseStart: null, verseEnd: null }
+
+  const match = clean.match(/^(\d+)(?:(?:\s+|:)(\d+)(?:\s*-\s*(\d+))?)?/)
+  if (!match) return { chapter: null, verseStart: null, verseEnd: null }
+
+  const chapter = parseInt(match[1], 10)
+  const verseStart = match[2] ? parseInt(match[2], 10) : null
+  const verseEnd = match[3] ? parseInt(match[3], 10) : null
+
+  return { chapter, verseStart, verseEnd }
+}
+
+export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({ projectId }) => {
   const { installedBibles, activeTranslationId, setActiveTranslationId } = useBibleStore()
   const {
     books,
@@ -36,7 +76,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     versesCount,
     selectedVerseStart,
     selectedVerseEnd,
-    loadedVerses,
     searchResults,
     favorites,
     recents,
@@ -46,17 +85,18 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     selectBook,
     selectChapter,
     setVerseRange,
-    loadPreviewVerses,
     performSearch,
     fetchFavorites,
     toggleFavorite,
     loadRecentsForProject,
-    addRecentScripture,
     clearRecents
   } = useScriptureStore()
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
+  const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('reference')
   const [searchInput, setSearchInput] = useState('')
+  const [refSearchValue, setRefSearchValue] = useState('')
+  const lastInputLength = React.useRef(0)
 
   // Sync books when translation changes
   useEffect(() => {
@@ -73,20 +113,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   }, [projectId, fetchFavorites, loadRecentsForProject])
 
-  // Auto load preview verses when range changes
-  useEffect(() => {
-    if (activeTranslationId && activeBook && activeChapter && selectedVerseStart) {
-      loadPreviewVerses(activeTranslationId)
-    }
-  }, [
-    activeTranslationId,
-    activeBook,
-    activeChapter,
-    selectedVerseStart,
-    selectedVerseEnd,
-    loadPreviewVerses
-  ])
-
   // Helper to format scripture reference
   const getReferenceString = (
     bookName: string,
@@ -100,24 +126,45 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     return `${bookName} ${chapter}:${start}`
   }
 
-  // Handle book select
-  const handleBookChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
-    const bookNum = parseInt(e.target.value, 10)
-    const book = books.find((b) => b.bookNumber === bookNum) || null
+  // Grid selections
+  const handleBookClick = async (book: ScriptureBookInfo): Promise<void> => {
     if (activeTranslationId) {
-      selectBook(activeTranslationId, book)
+      await selectBook(activeTranslationId, book)
     }
   }
 
-  // Handle chapter select
-  const handleChapterChange = (e: React.ChangeEvent<HTMLSelectElement>): void => {
-    const ch = parseInt(e.target.value, 10) || null
+  const handleChapterClick = async (chapter: number): Promise<void> => {
     if (activeTranslationId) {
-      selectChapter(activeTranslationId, ch)
+      await selectChapter(activeTranslationId, chapter)
+      setVerseRange(null, null)
     }
   }
 
-  // Run keyword search
+  const isVerseSelected = (v: number): boolean => {
+    if (selectedVerseStart === null) return false
+    if (selectedVerseEnd === null) return selectedVerseStart === v
+    return v >= selectedVerseStart && v <= selectedVerseEnd
+  }
+
+  const handleVerseClick = (v: number): void => {
+    if (selectedVerseStart === null) {
+      setVerseRange(v, v)
+    } else if (selectedVerseEnd === null || selectedVerseEnd === selectedVerseStart) {
+      if (v < selectedVerseStart) {
+        setVerseRange(v, v)
+      } else {
+        setVerseRange(selectedVerseStart, v)
+      }
+    } else {
+      if (v === selectedVerseStart && v === selectedVerseEnd) {
+        setVerseRange(null, null)
+      } else {
+        setVerseRange(v, v)
+      }
+    }
+  }
+
+  // Handle keyword search submit
   const handleSearchSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
     if (activeTranslationId && searchInput.trim()) {
@@ -125,7 +172,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   }
 
-  // Load a full passage (from favorites/recents/search click)
+  // Load full passage (from favorites / recents / search results clicks)
   const loadPassage = async (
     bookNumber: number,
     bookName: string,
@@ -146,122 +193,57 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   }
 
-  // Prepare slides format for flow/presentation preview
-  const getSlidesForCurrentRange = (): { id: string; text: string }[] => {
-    if (loadedVerses.length === 0) return []
-    return loadedVerses.map((v) => ({
-      id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}-${Date.now()}`,
-      text: `${v.bookName} ${v.chapter}:${v.verse}\n\n${v.text}`
-    }))
-  }
+  // Reference search input change handler
+  const handleRefSearchChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const val = e.target.value
+    const filtered = val.replace(/[^a-zA-Z0-9\s:\-,]/g, '')
 
-  // Trigger preview in center pane
-  const triggerPreview = (): void => {
-    if (
-      !onPreviewScripture ||
-      loadedVerses.length === 0 ||
-      !activeBook ||
-      !activeChapter ||
-      !selectedVerseStart
-    )
-      return
-    const refTitle = getReferenceString(
-      activeBook.bookName,
-      activeChapter,
-      selectedVerseStart,
-      selectedVerseEnd
-    )
-    const slides = getSlidesForCurrentRange()
-    onPreviewScripture(`Preview: ${refTitle} (${activeTranslationId})`, slides)
+    const isAddition = filtered.length > lastInputLength.current
+    lastInputLength.current = filtered.length
 
-    // Add to project-keyed recents history
-    if (projectId) {
-      addRecentScripture(
-        projectId,
-        activeBook.bookNumber,
-        activeBook.bookName,
-        activeChapter,
-        selectedVerseStart,
-        selectedVerseEnd ?? selectedVerseStart
-      )
+    if (isAddition) {
+      const { bookPart, numbersPart } = splitReference(filtered)
+      const searchLower = bookPart.trim().toLowerCase()
+      if (searchLower.length > 0) {
+        const matches = books.filter((b) => b.bookName.toLowerCase().startsWith(searchLower))
+        if (matches.length === 1) {
+          const matchedBook = matches[0]
+          if (bookPart.toLowerCase() !== matchedBook.bookName.toLowerCase()) {
+            const autocompleted = matchedBook.bookName + ' ' + numbersPart
+            setRefSearchValue(autocompleted)
+            lastInputLength.current = autocompleted.length
+
+            if (activeTranslationId) {
+              await selectBook(activeTranslationId, matchedBook)
+              const { chapter, verseStart, verseEnd } = parseNumbers(numbersPart)
+              if (chapter !== null) {
+                await selectChapter(activeTranslationId, chapter)
+                setVerseRange(verseStart, verseEnd)
+              }
+            }
+            return
+          }
+        }
+      }
     }
-  }
 
-  // Trigger Go Live directly
-  const triggerGoLive = (): void => {
-    if (loadedVerses.length === 0 || !activeBook || !activeChapter || !selectedVerseStart) return
-    const slides = getSlidesForCurrentRange()
+    setRefSearchValue(filtered)
 
-    // Register slides to live presentation state directly
-    // @ts-ignore (external Zustand stores)
-    import('../../stores').then(({ usePresentationStore, useOutputStore }) => {
-      usePresentationStore.setState({
-        liveSlides: slides,
-        liveSlideId: slides[0]?.id || ''
-      })
-      useOutputStore.getState().setLiveOutputText(slides[0]?.text || '')
-    })
-
-    toast(
-      `Go Live: ${getReferenceString(activeBook.bookName, activeChapter, selectedVerseStart, selectedVerseEnd)}`,
-      'success'
+    const { bookPart, numbersPart } = splitReference(filtered)
+    const matchedBook = books.find(
+      (b) => b.bookName.toLowerCase() === bookPart.trim().toLowerCase()
     )
 
-    // Add to recents
-    if (projectId) {
-      addRecentScripture(
-        projectId,
-        activeBook.bookNumber,
-        activeBook.bookName,
-        activeChapter,
-        selectedVerseStart,
-        selectedVerseEnd ?? selectedVerseStart
-      )
+    if (matchedBook && activeTranslationId) {
+      await selectBook(activeTranslationId, matchedBook)
+      const { chapter, verseStart, verseEnd } = parseNumbers(numbersPart)
+      if (chapter !== null) {
+        await selectChapter(activeTranslationId, chapter)
+        setVerseRange(verseStart, verseEnd)
+      } else {
+        await selectChapter(activeTranslationId, null)
+      }
     }
-  }
-
-  // Trigger Add to Service Flow
-  const triggerAddToFlow = (): void => {
-    if (
-      !onAddScriptureToFlow ||
-      loadedVerses.length === 0 ||
-      !activeBook ||
-      !activeChapter ||
-      !selectedVerseStart
-    )
-      return
-    const refTitle = getReferenceString(
-      activeBook.bookName,
-      activeChapter,
-      selectedVerseStart,
-      selectedVerseEnd
-    )
-    const slides = getSlidesForCurrentRange()
-    onAddScriptureToFlow(`${refTitle} (${activeTranslationId})`, slides)
-  }
-
-  // Handle Favorites toggle
-  const handleFavoriteToggle = (): void => {
-    if (!activeBook || !activeChapter || !selectedVerseStart) return
-    toggleFavorite(
-      activeBook.bookNumber,
-      activeBook.bookName,
-      activeChapter,
-      selectedVerseStart,
-      selectedVerseEnd ?? selectedVerseStart
-    )
-  }
-
-  // Check if current preview is in favorites
-  const isCurrentFavorited = (): boolean => {
-    if (!activeBook || !activeChapter || !selectedVerseStart) return false
-    return favorites.some(
-      (f) =>
-        f.bookNumber === activeBook.bookNumber &&
-        f.chapter === activeChapter &&
-        f.verseStart === selectedVerseStart &&
-        f.verseEnd === (selectedVerseEnd ?? selectedVerseStart)
-    )
   }
 
   if (installedBibles.length === 0) {
@@ -279,21 +261,33 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden text-xs">
       {/* Translation Selector Bar */}
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between shrink-0 gap-sm">
-        <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
-          Bible:
-        </span>
-        <select
-          value={activeTranslationId || ''}
-          onChange={(e) => setActiveTranslationId(e.target.value)}
-          className="flex-1 text-xs bg-background border border-border-subtle rounded px-xs py-[3px] text-text-primary focus:outline-none focus:border-action-primary"
-        >
-          {installedBibles.map((bible) => (
-            <option key={bible.id} value={bible.id}>
-              {bible.name} ({bible.id})
-            </option>
-          ))}
-        </select>
+      <div className="p-xs border-b border-border-subtle bg-background-secondary/35 shrink-0 flex flex-col gap-2xs">
+        {/* Horizontal scroll of versions */}
+        <div className="flex items-center gap-2xs overflow-x-auto pb-[2px] scrollbar-thin">
+          {installedBibles.map((bible) => {
+            const isSelected = activeTranslationId === bible.id
+            return (
+              <button
+                key={bible.id}
+                type="button"
+                onClick={() => setActiveTranslationId(bible.id)}
+                className={`px-sm py-[3px] text-[9px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-action-primary border-action-primary text-white shadow-sm'
+                    : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                }`}
+              >
+                {bible.id}
+              </button>
+            )
+          })}
+        </div>
+        {/* Active translation full name */}
+        {activeTranslationId && (
+          <div className="px-xs text-[9px] font-semibold text-text-muted truncate">
+            {installedBibles.find((b) => b.id === activeTranslationId)?.name || activeTranslationId}
+          </div>
+        )}
       </div>
 
       {/* Sub tabs */}
@@ -326,160 +320,198 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       <div className="flex-1 overflow-hidden flex flex-col">
         {/* Tab 1: Lookup */}
         {subTab === 'lookup' && (
-          <div className="p-sm flex flex-col gap-xs shrink-0 bg-background/20 border-b border-border-subtle/50">
-            {/* Book Selector */}
-            <div className="flex items-center gap-xs">
-              <span className="w-10 text-[10px] text-text-muted font-medium">Book:</span>
-              <select
-                value={activeBook?.bookNumber || ''}
-                onChange={handleBookChange}
-                className="flex-1 bg-background border border-border-subtle rounded px-xs py-[4px] text-text-primary focus:outline-none"
-              >
-                <option value="">-- Select Book --</option>
-                {books.map((b) => (
-                  <option key={b.bookNumber} value={b.bookNumber}>
-                    {b.bookName}
-                  </option>
-                ))}
-              </select>
+          <div className="flex-1 flex overflow-hidden min-h-0">
+            {/* Books Grid (Left) */}
+            <div className="flex-1 overflow-y-auto border-r border-border-subtle/50 p-2xs">
+              <div className="grid grid-cols-4 gap-[2px]">
+                {books.map((b) => {
+                  const category = getBookCategory(b.bookNumber)
+                  const isSelected = activeBook?.bookNumber === b.bookNumber
+                  return (
+                    <button
+                      key={b.bookNumber}
+                      type="button"
+                      onClick={() => handleBookClick(b)}
+                      className={`text-[8px] leading-tight font-semibold px-[2px] py-[4px] rounded text-white truncate text-center cursor-pointer transition-all border ${
+                        isSelected
+                          ? 'border-white ring-1 ring-white/50 scale-[0.97]'
+                          : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
+                      } ${category.color}`}
+                      title={b.bookName}
+                    >
+                      {b.bookName}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
 
-            {/* Chapter Selector */}
-            {activeBook && (
-              <div className="flex items-center gap-xs animate-fade-in">
-                <span className="w-10 text-[10px] text-text-muted font-medium">Chapter:</span>
-                <select
-                  value={activeChapter || ''}
-                  onChange={handleChapterChange}
-                  className="flex-1 bg-background border border-border-subtle rounded px-xs py-[4px] text-text-primary focus:outline-none"
-                >
-                  <option value="">-- Select Chapter --</option>
-                  {Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => (
-                    <option key={ch} value={ch}>
-                      Chapter {ch}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {/* Chapters Grid (Middle) */}
+            <div className="w-12 border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs flex flex-col gap-[2px]">
+              {activeBook ? (
+                Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
+                  const isSelected = activeChapter === ch
+                  return (
+                    <button
+                      key={ch}
+                      type="button"
+                      onClick={() => handleChapterClick(ch)}
+                      className={`text-[9px] font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-action-primary text-white'
+                          : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                      }`}
+                    >
+                      {ch}
+                    </button>
+                  )
+                })
+              ) : (
+                <div className="text-[8px] text-text-muted/40 text-center py-sm">Ch</div>
+              )}
+            </div>
 
-            {/* Verse Range Selector */}
-            {activeBook && activeChapter && (
-              <div className="flex items-center gap-xs animate-fade-in">
-                <span className="w-10 text-[10px] text-text-muted font-medium">Verses:</span>
-                <div className="flex-1 flex items-center gap-2xs">
-                  <select
-                    value={selectedVerseStart || ''}
-                    onChange={(e) => {
-                      const start = parseInt(e.target.value, 10) || null
-                      setVerseRange(
-                        start,
-                        selectedVerseEnd && selectedVerseEnd >= (start ?? 1)
-                          ? selectedVerseEnd
-                          : start
-                      )
-                    }}
-                    className="flex-1 bg-background border border-border-subtle rounded px-2xs py-[4px] text-text-primary focus:outline-none text-center"
-                  >
-                    <option value="">From</option>
-                    {Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                  <ArrowRight size={10} className="text-text-muted" />
-                  <select
-                    value={selectedVerseEnd || ''}
-                    disabled={!selectedVerseStart}
-                    onChange={(e) => {
-                      const end = parseInt(e.target.value, 10) || null
-                      setVerseRange(selectedVerseStart, end)
-                    }}
-                    className="flex-1 bg-background border border-border-subtle rounded px-2xs py-[4px] text-text-primary focus:outline-none text-center disabled:opacity-50"
-                  >
-                    <option value="">To</option>
-                    {selectedVerseStart &&
-                      Array.from(
-                        { length: versesCount - selectedVerseStart + 1 },
-                        (_, i) => i + selectedVerseStart
-                      ).map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-            )}
+            {/* Verses Grid (Right) */}
+            <div className="w-12 overflow-y-auto bg-background-elevated/40 p-2xs flex flex-col gap-[2px]">
+              {activeBook && activeChapter ? (
+                Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
+                  const isSelected = isVerseSelected(v)
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => handleVerseClick(v)}
+                      className={`text-[9px] font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-action-accent text-white'
+                          : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                      }`}
+                    >
+                      {v}
+                    </button>
+                  )
+                })
+              ) : (
+                <div className="text-[8px] text-text-muted/40 text-center py-sm">Vs</div>
+              )}
+            </div>
           </div>
         )}
 
         {/* Tab 2: Keyword Search */}
         {subTab === 'search' && (
-          <div className="flex-1 overflow-hidden flex flex-col">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="p-sm border-b border-border-subtle/50 flex gap-2xs shrink-0"
-            >
-              <div className="relative flex-1 flex items-center">
-                <MagnifyingGlass
-                  size={12}
-                  className="absolute left-xs text-text-muted pointer-events-none"
-                />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Enter keyword (e.g. grace, light)..."
-                  className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
-                />
-              </div>
+          <div className="flex-1 overflow-hidden flex flex-col bg-background/20 border-b border-border-subtle/50">
+            {/* Search Type Toggle */}
+            <div className="px-sm pt-xs border-b border-border-subtle/30 flex gap-xs shrink-0">
               <button
-                type="submit"
-                disabled={!searchInput.trim()}
-                className="px-sm py-[4px] bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
+                type="button"
+                onClick={() => setSearchMode('reference')}
+                className={`pb-xs text-[10px] font-bold border-b-2 cursor-pointer transition-all ${
+                  searchMode === 'reference'
+                    ? 'border-action-primary text-text-primary'
+                    : 'border-transparent text-text-muted hover:text-text-primary'
+                }`}
               >
-                Search
+                By Reference
               </button>
-            </form>
-
-            {/* Results */}
-            <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[3px]">
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-xl text-text-muted gap-2xs">
-                  <Spinner size={16} className="animate-spin text-action-primary" />
-                  <span className="text-[10px]">Searching scripture...</span>
-                </div>
-              ) : searchResults.length > 0 ? (
-                searchResults.map((v) => (
-                  <div
-                    key={v.id}
-                    onClick={() =>
-                      loadPassage(v.bookNumber, v.bookName, v.chapter, v.verse, v.verse)
-                    }
-                    className="p-xs bg-background/40 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors"
-                  >
-                    <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
-                      <span>
-                        {v.bookName} {v.chapter}:{v.verse}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
-                      {v.text}
-                    </p>
-                  </div>
-                ))
-              ) : searchQuery ? (
-                <div className="text-center py-lg text-[10px] text-text-muted italic">
-                  No matches found for &quot;{searchQuery}&quot;
-                </div>
-              ) : (
-                <div className="text-center py-lg text-[10px] text-text-muted italic">
-                  Type a word above to search the translation.
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => setSearchMode('keyword')}
+                className={`pb-xs text-[10px] font-bold border-b-2 cursor-pointer transition-all ${
+                  searchMode === 'keyword'
+                    ? 'border-action-primary text-text-primary'
+                    : 'border-transparent text-text-muted hover:text-text-primary'
+                }`}
+              >
+                By Keyword
+              </button>
             </div>
+
+            {searchMode === 'reference' ? (
+              <div className="p-sm flex flex-col gap-xs shrink-0">
+                <div className="relative flex items-center">
+                  <MagnifyingGlass
+                    size={12}
+                    className="absolute left-xs text-text-muted pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={refSearchValue}
+                    onChange={handleRefSearchChange}
+                    placeholder="Enter reference (e.g. John 3:16)..."
+                    className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                  />
+                </div>
+                <div className="text-[9px] text-text-muted italic px-xs">
+                  Typing autocompletes book names. Clean alphanumeric references only.
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 overflow-hidden flex flex-col">
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="p-sm border-b border-border-subtle/50 flex gap-2xs shrink-0"
+                >
+                  <div className="relative flex-1 flex items-center">
+                    <MagnifyingGlass
+                      size={12}
+                      className="absolute left-xs text-text-muted pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      placeholder="Enter keyword (e.g. grace, love)..."
+                      className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={!searchInput.trim()}
+                    className="px-sm py-[4px] bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
+                  >
+                    Search
+                  </button>
+                </form>
+
+                {/* Results */}
+                <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[3px]">
+                  {loading ? (
+                    <div className="flex flex-col items-center justify-center py-xl text-text-muted gap-2xs">
+                      <Spinner size={16} className="animate-spin text-action-primary" />
+                      <span className="text-[10px]">Searching scripture...</span>
+                    </div>
+                  ) : searchResults.length > 0 ? (
+                    searchResults.map((v) => (
+                      <div
+                        key={v.id}
+                        onClick={() =>
+                          loadPassage(v.bookNumber, v.bookName, v.chapter, v.verse, v.verse)
+                        }
+                        className="p-xs bg-background/40 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors"
+                      >
+                        <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
+                          <span>
+                            {v.bookName} {v.chapter}:{v.verse}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
+                          {v.text}
+                        </p>
+                      </div>
+                    ))
+                  ) : searchQuery ? (
+                    <div className="text-center py-lg text-[10px] text-text-muted italic">
+                      No matches found for &quot;{searchQuery}&quot;
+                    </div>
+                  ) : (
+                    <div className="text-center py-lg text-[10px] text-text-muted italic">
+                      Type a word above to search.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -570,89 +602,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                 <div className="text-center py-lg text-[10px] text-text-muted italic">
                   No recent scripture history.
                 </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Preview & Action Panel at bottom */}
-        {subTab === 'lookup' && activeBook && activeChapter && selectedVerseStart && (
-          <div className="flex-1 border-t border-border-subtle bg-background-secondary/20 flex flex-col overflow-hidden animate-fade-in">
-            {/* Passage title & Favorite switch */}
-            <div className="px-md py-xs border-b border-border-subtle/40 flex items-center justify-between bg-background-elevated/40">
-              <span className="font-bold text-text-primary">
-                {getReferenceString(
-                  activeBook.bookName,
-                  activeChapter,
-                  selectedVerseStart,
-                  selectedVerseEnd
-                )}
-              </span>
-              <button
-                type="button"
-                onClick={handleFavoriteToggle}
-                className={`p-xs rounded-full hover:bg-background-secondary cursor-pointer ${
-                  isCurrentFavorited()
-                    ? 'text-amber-400'
-                    : 'text-text-muted/40 hover:text-amber-400'
-                }`}
-                title={isCurrentFavorited() ? 'Remove from favorites' : 'Add to favorites'}
-              >
-                <Star size={12} weight={isCurrentFavorited() ? 'fill' : 'bold'} />
-              </button>
-            </div>
-
-            {/* Verse content preview list */}
-            <div className="flex-1 overflow-y-auto p-md flex flex-col gap-sm">
-              {loading ? (
-                <div className="flex-1 flex flex-col items-center justify-center text-text-muted gap-2xs">
-                  <Spinner size={16} className="animate-spin text-action-primary" />
-                  <span className="text-[10px]">Loading verses...</span>
-                </div>
-              ) : loadedVerses.length > 0 ? (
-                loadedVerses.map((v) => (
-                  <div key={v.id} className="text-xs leading-relaxed text-text-primary">
-                    <span className="font-bold text-action-primary mr-xs bg-action-primary/10 px-xs py-[1px] rounded text-[9px] select-none">
-                      {v.verse}
-                    </span>
-                    {v.text}
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-lg text-[10px] text-text-muted italic">
-                  No verses loaded.
-                </div>
-              )}
-            </div>
-
-            {/* Actions Footer */}
-            <div className="p-sm border-t border-border-subtle bg-background-secondary/30 flex gap-sm shrink-0">
-              <button
-                type="button"
-                onClick={triggerPreview}
-                disabled={loadedVerses.length === 0}
-                className="flex-1 py-sm bg-background border border-border-subtle rounded-md text-[10px] font-bold text-text-primary hover:border-border-strong hover:bg-background-secondary cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                👁 Preview
-              </button>
-              <button
-                type="button"
-                onClick={triggerGoLive}
-                disabled={loadedVerses.length === 0}
-                className="flex-1 py-sm bg-action-accent text-white rounded-md text-[10px] font-bold hover:bg-violet-700 cursor-pointer shadow transition-all flex items-center justify-center gap-xs disabled:opacity-40 disabled:cursor-not-allowed border-0"
-              >
-                <Play size={10} weight="fill" /> Go Live
-              </button>
-              {onAddScriptureToFlow && (
-                <button
-                  type="button"
-                  onClick={triggerAddToFlow}
-                  disabled={loadedVerses.length === 0}
-                  className="p-sm bg-background border border-border-subtle rounded-md hover:border-border-strong hover:bg-background-secondary cursor-pointer flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-                  title="Add to Service Flow"
-                >
-                  <Plus size={11} weight="bold" />
-                </button>
               )}
             </div>
           </div>

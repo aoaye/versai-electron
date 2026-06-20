@@ -754,7 +754,14 @@ export function registerIpcHandlers(): void {
         const fileName = path.basename(filePath)
 
         const parsed = parseBibleFile(fileContent, fileName)
-        const translationId = parsed.translationName.replace(/[^a-z0-9]/gi, '_').toUpperCase()
+        const fileNameWithoutExt = path.basename(filePath, path.extname(filePath))
+        let translationId = fileNameWithoutExt.replace(/[^a-z0-9_]/gi, '').toUpperCase()
+        if (!translationId) {
+          translationId = parsed.translationName
+            .replace(/[^a-z0-9]/gi, '')
+            .substring(0, 8)
+            .toUpperCase()
+        }
         const name = parsed.translationName
         const finalTaskId =
           taskId || `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
@@ -873,8 +880,8 @@ export function registerIpcHandlers(): void {
       translationId: string,
       bookNumber: number,
       chapter: number,
-      start: number,
-      end?: number
+      start?: number | null,
+      end?: number | null
     ): Promise<IpcResponse<ScriptureVerseInfo[]>> => {
       try {
         const verses = await getVersesByRange(translationId, bookNumber, chapter, start, end)

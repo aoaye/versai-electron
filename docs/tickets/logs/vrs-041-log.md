@@ -1,38 +1,34 @@
-# Ticket Log — VRS-041: Create Scripture Search Interface
+# Ticket Log — VRS-041: Refactoring Scripture Search & Library Interface
 
 ## Overview
 
-Implemented the Scripture Search Interface supporting direct reference lookup, keyword search, recent passages, and favorites.
+Refactored the Scripture library panel to clean up lookup and search tabs, and added a Scripture Viewer in the center pane.
 
 ## Changes Completed
 
-### Database
+### Database & Repository
 
-- Added `favoriteScriptures` table in `src/db/schema.ts` to persist bookmarks globally.
-- Created and executed migration `0003_great_captain_flint.sql`.
+- Modified `getVersesByRange` in [scriptureRepository.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/db/repositories/scriptureRepository.ts) to accept optional `start` and `end` bounds, defaulting to the full chapter when omitted.
 
-### Backend & IPC
+### Backend Parser & IPC Bridge
 
-- Created `src/db/repositories/scriptureRepository.ts` for database operations.
-- Exposed methods on `window.api.bible` in `src/preload/index.ts` and registered handlers in `src/main/ipcHandlers.ts`.
+- Refactored `parseZefania` in [bibleIO.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/main/bibleIO.ts) to utilize dynamic XML attribute matching regexes. This resolves strict-ordering failures, allowing translations like ASV (where `bname` precedes `bnumber`) to parse correctly.
+- Added a validation rule in `parseBibleFile` that checks for empty datasets and returns a user-friendly error if 0 verses are successfully loaded.
+- Modified the `bible:install` IPC handler in [ipcHandlers.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/main/ipcHandlers.ts) to generate clean uppercase abbreviations from uploaded filenames to be used as translation IDs.
 
-### Frontend Store
+### Zustand Stores
 
-- Built `src/renderer/src/stores/scriptureStore.ts` utilizing Zustand.
-- Implemented plan-keyed local storage for recent passages (`recents-scriptures-${projectId}`) to separate history across service plans.
-- Cached favorites from the database globally.
+- Updated `loadPreviewVerses` in [scriptureStore.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/scriptureStore.ts) to fetch full chapters when range parameters are null.
 
 ### UI Components
 
-- Created `src/renderer/src/components/workspace/ScriptureLibraryBrowser.tsx` featuring four sub-tabs (Quick Lookup, Keyword Search, Favorites, Recents) and actions for double-click selection, **Go Live**, and **Add to Flow**.
-- Integrated into `src/renderer/src/components/workspace/SongLibraryBrowser.tsx` under the "Scriptures" tab.
+- **Lookup Grid:** Replaced the legacy dropdown lookup in [ScriptureLibraryBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureLibraryBrowser.tsx) with a three-column layout featuring categorized genre-colored buttons (Law, History, Poetry, Prophets, Gospels & Acts, Epistles, Revelation).
+- **Search Autocomplete:** Integrated a toggle for Reference vs Keyword search. Reference search features unique prefix autocomplete (e.g. typing `S` auto-fills `Song of Solomon `) that only triggers on text additions to preserve backspace deletion behavior. Rejects invalid characters like `%`.
+- **Scripture Viewer:** Created [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) rendering scripture text in a two-column layout. Single-clicking a verse updates the active slide preview. Top actions include Go Live, Add to Flow, and Toggle Favorites.
+- **Center Pane Integration:** Integrated ScriptureViewer in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) and synchronized active tab switches between library views and presentation modes.
 
-### Verification
+## Verification
 
-- Wrote and verified Jest unit tests in `tests/unit/stores/scriptureStore.test.ts`.
-- Validated all tests passing (91/91), clean linter (`npm run lint`), and successful project builds (`npm run build`).
-
-## Issues Resolved
-
-- **Icon Compatibility:** Substituted `History` with `Clock` to prevent compilation errors from `@phosphor-icons/react`.
-- **JSX Quotes Escaping:** Replaced raw double quotes with `&quot;` in `ScriptureLibraryBrowser.tsx`.
+- Run `npm run typecheck` — 0 TypeScript compilation errors.
+- Run `npm run test:unit` — 91/91 unit tests passed successfully.
+- Run `npm run lint` — 0 ESLint errors/warnings.

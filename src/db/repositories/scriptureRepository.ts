@@ -97,8 +97,8 @@ export async function getVersesByRange(
   translationId: string,
   bookNumber: number,
   chapter: number,
-  start: number,
-  end?: number
+  start?: number | null,
+  end?: number | null
 ): Promise<ScriptureVerseInfo[]> {
   const db = getDb()
   const conditions = [
@@ -107,11 +107,13 @@ export async function getVersesByRange(
     eq(bibleVerses.chapter, chapter)
   ]
 
-  if (end && end >= start) {
-    conditions.push(gte(bibleVerses.verse, start))
-    conditions.push(lte(bibleVerses.verse, end))
-  } else {
-    conditions.push(eq(bibleVerses.verse, start))
+  if (start !== undefined && start !== null) {
+    if (end !== undefined && end !== null && end >= start) {
+      conditions.push(gte(bibleVerses.verse, start))
+      conditions.push(lte(bibleVerses.verse, end))
+    } else {
+      conditions.push(eq(bibleVerses.verse, start))
+    }
   }
 
   return db

@@ -82,8 +82,8 @@ const api: VersaiAPI = {
       translationId: string,
       bookNumber: number,
       chapter: number,
-      start: number,
-      end?: number
+      start?: number | null,
+      end?: number | null
     ) =>
       ipcRenderer.invoke('bible:getVersesByRange', translationId, bookNumber, chapter, start, end),
     search: (translationId: string, query: string, limit?: number) =>
