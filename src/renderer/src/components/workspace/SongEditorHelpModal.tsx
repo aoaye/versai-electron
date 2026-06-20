@@ -63,7 +63,9 @@ export const SongEditorHelpModal: React.FC<SongEditorHelpModalProps> = ({ open, 
   useEffect(() => {
     if (open) {
       document.addEventListener('keydown', handleKeyDown)
-      return () => document.removeEventListener('keydown', handleKeyDown)
+    }
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [open, handleKeyDown])
 
