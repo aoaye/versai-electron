@@ -1,5 +1,5 @@
 import { act } from 'react'
-import { useOutputStore } from '../../src/renderer/src/stores/outputStore'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 
 // Reset store state before each test
 beforeEach(() => {

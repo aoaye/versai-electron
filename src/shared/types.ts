@@ -99,6 +99,7 @@ export interface AppSettings {
   customTemplates?: ServiceTemplate[]
   defaultTransition?: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration?: number
+  performanceMode?: 'quality' | 'balanced' | 'low-power'
 }
 
 export interface UpdateStatus {

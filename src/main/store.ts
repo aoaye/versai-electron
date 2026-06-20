@@ -24,6 +24,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           selectedTab: 'buttons',
           recentProjects: [],
           startupBehavior: 'dashboard',
+          performanceMode: 'balanced',
           shortcuts: {
             nextSlide: 'ArrowRight',
             prevSlide: 'ArrowLeft',

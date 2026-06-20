@@ -20,6 +20,7 @@ export interface SettingsState {
   customTemplates: ServiceTemplate[]
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
+  performanceMode: 'quality' | 'balanced' | 'low-power'
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -47,6 +48,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   customTemplates: [],
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
+  performanceMode: 'balanced',
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -74,6 +76,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           res.data.defaultTransitionDuration !== undefined
             ? res.data.defaultTransitionDuration
             : 300,
+        performanceMode: res.data.performanceMode || 'balanced',
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

@@ -195,7 +195,7 @@ export const OutputPreview: React.FC = () => {
           </div>
           <div className="w-full max-w-[280px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
             {previewBackgroundMedia && NEAT_CONFIGS[previewBackgroundMedia] && (
-              <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} />
+              <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} type="preview" />
             )}
             <span className="relative z-10 text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs">
               {activePreviewText || 'No Slide Selected'}
@@ -235,7 +235,7 @@ export const OutputPreview: React.FC = () => {
             className={`w-full max-w-[280px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
             {!isBlackout && liveBackgroundMedia && NEAT_CONFIGS[liveBackgroundMedia] && (
-              <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} />
+              <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} type="live" />
             )}
 
             {/* Output text */}

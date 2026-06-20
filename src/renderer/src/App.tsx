@@ -355,7 +355,8 @@ function App(): React.JSX.Element {
     defaultLocation,
     customTemplates,
     defaultTransition,
-    defaultTransitionDuration
+    defaultTransitionDuration,
+    performanceMode
   } = useSettingsStore()
 
   useEffect(() => {
@@ -1907,6 +1908,38 @@ function App(): React.JSX.Element {
               onChange={(e) => updateSettings({ language: e.target.value })}
               placeholder="e.g. en, es, fr"
             />
+          </div>
+
+          {/* Render Performance Section */}
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
+            <label className="text-xs font-semibold text-text-secondary">
+              Render Performance Mode
+            </label>
+            <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
+              {(
+                [
+                  { id: 'quality', label: 'Quality' },
+                  { id: 'balanced', label: 'Balanced' },
+                  { id: 'low-power', label: 'Low Power' }
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => updateSettings({ performanceMode: p.id })}
+                  className={`flex-1 py-2xs text-[10px] font-semibold capitalize rounded-pill transition-all duration-fast border-0 cursor-pointer ${
+                    performanceMode === p.id
+                      ? 'bg-action-primary text-white shadow-xs'
+                      : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-text-muted mt-2xs">
+              Quality (Full resolution), Balanced (Medium resolution), or Low Power (Low resolution
+              + auto-pauses animation on blur).
+            </p>
           </div>
 
           {/* Custom Keyboard Shortcuts Section */}
