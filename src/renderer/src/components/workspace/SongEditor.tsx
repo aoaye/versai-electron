@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import { SongWithTags, SongSectionType } from '../../../../shared/types'
 import { Button, Input } from '../ui'
 import { FloppyDisk, Trash, X, BookOpen } from '@phosphor-icons/react'
@@ -83,6 +84,65 @@ export interface SongEditorProps {
   onDelete?: (id: string) => Promise<void>
 }
 
+// ─── Caret position measurement ──────────────────────────────────────────────
+
+/**
+ * Returns the screen-space { x, y, lineHeight } of a character position inside
+ * a textarea by cloning its styles into a hidden mirror div and measuring a
+ * marker span at the given offset. The mirror is positioned at the same fixed
+ * coordinates as the textarea so getBoundingClientRect gives true screen coords.
+ */
+const getCaretScreenPosition = (
+  ta: HTMLTextAreaElement,
+  pos: number
+): { x: number; y: number; lineHeight: number } => {
+  const taRect = ta.getBoundingClientRect()
+  const computed = window.getComputedStyle(ta)
+  const lineHeight = parseFloat(computed.lineHeight) || 20
+
+  const mirror = document.createElement('div')
+  Object.assign(mirror.style, {
+    position: 'fixed',
+    top: `${taRect.top}px`,
+    left: `${taRect.left}px`,
+    width: `${taRect.width}px`,
+    height: `${taRect.height}px`,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    whiteSpace: 'pre-wrap',
+    wordWrap: 'break-word',
+    boxSizing: computed.boxSizing,
+    paddingTop: computed.paddingTop,
+    paddingRight: computed.paddingRight,
+    paddingBottom: computed.paddingBottom,
+    paddingLeft: computed.paddingLeft,
+    borderTopWidth: computed.borderTopWidth,
+    borderRightWidth: computed.borderRightWidth,
+    borderBottomWidth: computed.borderBottomWidth,
+    borderLeftWidth: computed.borderLeftWidth,
+    borderStyle: 'solid',
+    borderColor: 'transparent',
+    fontFamily: computed.fontFamily,
+    fontSize: computed.fontSize,
+    fontWeight: computed.fontWeight,
+    lineHeight: computed.lineHeight,
+    letterSpacing: computed.letterSpacing
+  })
+
+  mirror.textContent = ta.value.slice(0, pos)
+  const marker = document.createElement('span')
+  marker.textContent = '\u200b' // zero-width space
+  mirror.appendChild(marker)
+
+  document.body.appendChild(mirror)
+  mirror.scrollTop = ta.scrollTop
+  const rect = marker.getBoundingClientRect()
+  document.body.removeChild(mirror)
+
+  return { x: rect.left, y: rect.top, lineHeight }
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, onDelete }) => {
@@ -100,10 +160,14 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteFilter, setPaletteFilter] = useState('')
   const [paletteActiveIndex, setPaletteActiveIndex] = useState(0)
-  /** Caret position (selectionStart) when the palette was opened */
-  const paletteOpenPos = useRef<number>(0)
-  /** Position of the '[' trigger character in the textarea value */
-  const bracketPos = useRef<number>(0)
+  /** Screen-space position + text indices stored when palette opens */
+  const [palettePos, setPalettePos] = useState<{
+    x: number
+    y: number
+    lineHeight: number
+    bracketIdx: number
+    openIdx: number
+  } | null>(null)
 
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const paletteRef = useRef<HTMLDivElement>(null)
@@ -120,29 +184,31 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
   // Clamp active index when filter narrows the list
   const clampedActiveIndex = Math.min(paletteActiveIndex, Math.max(0, filteredOptions.length - 1))
 
-  // ── Insert selected tag ────────────────────────────────────────────────────
+  // ── Insert selected tag ──────────────────────────────────────────
   const insertTag = useCallback(
     (tag: string) => {
-      const ta = textareaRef.current
-      if (!ta) return
+      if (!palettePos) return
 
-      const before = lyrics.slice(0, bracketPos.current)
-      const after = lyrics.slice(paletteOpenPos.current)
+      const before = lyrics.slice(0, palettePos.bracketIdx)
+      const after = lyrics.slice(palettePos.openIdx)
       const newLyrics = `${before}${tag}\n${after}`
+      const newCaret = before.length + tag.length + 1
 
       setLyrics(newLyrics)
       setPaletteOpen(false)
       setPaletteFilter('')
       setPaletteActiveIndex(0)
+      setPalettePos(null)
 
-      // Restore focus and place cursor after the inserted tag + newline
+      // Restore focus and caret position — ref accessed inside RAF, not during render
       requestAnimationFrame(() => {
+        const ta = textareaRef.current
+        if (!ta) return
         ta.focus()
-        const newCaret = before.length + tag.length + 1
         ta.setSelectionRange(newCaret, newCaret)
       })
     },
-    [lyrics]
+    [lyrics, palettePos]
   )
 
   // ── Textarea keydown handler ───────────────────────────────────────────────
@@ -188,8 +254,8 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
       const lineContent = val.slice(lineStart, pos)
       // Only open palette if '[' is the very first char on this line
       if (lineContent === '[') {
-        bracketPos.current = pos - 1
-        paletteOpenPos.current = pos
+        const screenPos = getCaretScreenPosition(e.target as HTMLTextAreaElement, pos - 1)
+        setPalettePos({ ...screenPos, bracketIdx: pos - 1, openIdx: pos })
         setPaletteFilter('')
         setPaletteActiveIndex(0)
         setPaletteOpen(true)
@@ -198,12 +264,13 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
     }
 
     // While palette is open, update filter from chars typed after '['
-    if (paletteOpen) {
-      const typed = val.slice(bracketPos.current + 1, pos)
+    if (paletteOpen && palettePos) {
+      const typed = val.slice(palettePos.bracketIdx + 1, pos)
       // If user deleted back past the '[', close the palette
-      if (pos <= bracketPos.current || typed.includes('\n')) {
+      if (pos <= palettePos.bracketIdx || typed.includes('\n')) {
         setPaletteOpen(false)
         setPaletteFilter('')
+        setPalettePos(null)
       } else {
         setPaletteFilter(typed)
         setPaletteActiveIndex(0)
@@ -342,59 +409,82 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
                 }
                 className="flex-1 w-full h-full bg-background-elevated border border-border-subtle rounded-md px-lg py-sm text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans leading-relaxed"
               />
+            </div>
 
-              {/* ── Bracket command palette ─────────────────────────────── */}
-              {paletteOpen && filteredOptions.length > 0 && (
-                <div
-                  ref={paletteRef}
-                  className="absolute left-0 bottom-full mb-1 z-50 w-52 bg-background-elevated border border-border-subtle rounded-lg shadow-xl overflow-hidden animate-fade-in"
-                  role="listbox"
-                  aria-label="Section type picker"
-                >
-                  <div className="px-sm pt-sm pb-xs">
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted">
-                      Insert section tag
-                    </span>
-                  </div>
-                  {filteredOptions.map((opt, i) => (
-                    <button
-                      key={opt.type}
-                      type="button"
-                      role="option"
-                      aria-selected={i === clampedActiveIndex}
-                      onMouseDown={(e) => {
-                        e.preventDefault() // prevent textarea blur
-                        insertTag(opt.tag)
+            {/* ── Bracket command palette — rendered via portal so z-index is never clipped ── */}
+            {paletteOpen &&
+              palettePos &&
+              filteredOptions.length > 0 &&
+              createPortal(
+                (() => {
+                  // Decide whether to show above or below the caret line
+                  const PALETTE_HEIGHT = 52 + filteredOptions.length * 34 // rough estimate
+                  const spaceBelow = window.innerHeight - (palettePos.y + palettePos.lineHeight)
+                  const showAbove = spaceBelow < PALETTE_HEIGHT && palettePos.y > PALETTE_HEIGHT
+
+                  return (
+                    <div
+                      ref={paletteRef}
+                      style={{
+                        position: 'fixed',
+                        left: palettePos.x,
+                        ...(showAbove
+                          ? { bottom: window.innerHeight - palettePos.y + 4 }
+                          : { top: palettePos.y + palettePos.lineHeight + 2 }),
+                        zIndex: 99999,
+                        minWidth: '13rem'
                       }}
-                      className={`w-full flex items-center justify-between px-sm py-xs text-left transition-colors border-0 cursor-pointer ${
-                        i === clampedActiveIndex ? opt.activeBg : 'bg-transparent'
-                      } ${opt.bg}`}
+                      className="bg-background-elevated border border-border-subtle rounded-lg shadow-2xl overflow-hidden animate-fade-in"
+                      role="listbox"
+                      aria-label="Section type picker"
                     >
-                      <div className="flex items-center gap-sm">
-                        <span
-                          className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${
-                            PILL_COLORS[opt.type]
-                          }`}
-                        >
-                          {opt.tag}
-                        </span>
-                        <span className={`text-xs font-semibold ${opt.color}`}>
-                          {SECTION_TYPE_LABELS[opt.type]}
+                      <div className="px-sm pt-sm pb-xs">
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted">
+                          Insert section tag
                         </span>
                       </div>
-                      {i === clampedActiveIndex && (
-                        <span className="text-[9px] text-text-muted">↵</span>
-                      )}
-                    </button>
-                  ))}
-                  <div className="px-sm py-xs border-t border-border-subtle/50">
-                    <span className="text-[9px] text-text-muted">
-                      ↑↓ navigate · ↵ insert · Esc dismiss
-                    </span>
-                  </div>
-                </div>
+                      {filteredOptions.map((opt, i) => (
+                        <button
+                          key={opt.type}
+                          type="button"
+                          role="option"
+                          aria-selected={i === clampedActiveIndex}
+                          onMouseDown={(e) => {
+                            e.preventDefault()
+                            // eslint-disable-next-line react-hooks/refs -- false positive: ref is only accessed inside requestAnimationFrame within this event handler, not during render
+                            insertTag(opt.tag)
+                          }}
+                          className={`w-full flex items-center justify-between px-sm py-xs text-left transition-colors border-0 cursor-pointer ${
+                            i === clampedActiveIndex ? opt.activeBg : 'bg-transparent'
+                          } ${opt.bg}`}
+                        >
+                          <div className="flex items-center gap-sm">
+                            <span
+                              className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${
+                                PILL_COLORS[opt.type]
+                              }`}
+                            >
+                              {opt.tag}
+                            </span>
+                            <span className={`text-xs font-semibold ${opt.color}`}>
+                              {SECTION_TYPE_LABELS[opt.type]}
+                            </span>
+                          </div>
+                          {i === clampedActiveIndex && (
+                            <span className="text-[9px] text-text-muted">↵</span>
+                          )}
+                        </button>
+                      ))}
+                      <div className="px-sm py-xs border-t border-border-subtle/50">
+                        <span className="text-[9px] text-text-muted">
+                          ↑↓ navigate · ↵ insert · Esc dismiss
+                        </span>
+                      </div>
+                    </div>
+                  )
+                })(),
+                document.body
               )}
-            </div>
 
             {/* ── Live arrangement pill row ───────────────────────────────── */}
             <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
