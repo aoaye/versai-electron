@@ -185,15 +185,15 @@ export const OutputPreview: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-background select-none animate-fade-in">
-      <div className="flex-1 p-sm flex items-center justify-center bg-background-secondary/40 gap-sm min-h-0">
-        {/* Left: Preview Display */}
-        <div className="flex-1 flex flex-col items-center justify-center h-full min-w-0">
+      <div className="flex-1 p-md flex flex-col items-center justify-start bg-background-secondary/40 gap-md overflow-y-auto min-h-0">
+        {/* Top: Preview Display */}
+        <div className="w-full flex flex-col items-center shrink-0">
           <div className="w-full text-center mb-2xs">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Preview
             </span>
           </div>
-          <div className="w-full max-w-[280px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
+          <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
             {previewBackgroundMedia && NEAT_CONFIGS[previewBackgroundMedia] && (
               <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} type="preview" />
             )}
@@ -213,18 +213,18 @@ export const OutputPreview: React.FC = () => {
         </div>
 
         {/* Center: Transition Action */}
-        <div className="flex flex-col justify-center items-center px-2xs h-full shrink-0">
+        <div className="w-full flex justify-center shrink-0">
           <button
             onClick={handleGoLive}
-            className="flex items-center gap-xs px-sm py-2xs bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white text-[10px] font-bold rounded-md transition-all duration-fast shadow-md hover:shadow-lg active:scale-95 cursor-pointer border-0"
+            className="flex items-center gap-xs px-md py-xs bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white text-[10px] font-bold rounded-md transition-all duration-fast shadow-md hover:shadow-lg active:scale-95 cursor-pointer border-0"
           >
             <Play size={12} weight="fill" />
             <span>Go Live</span>
           </button>
         </div>
 
-        {/* Right: Live Display */}
-        <div className="flex-1 flex flex-col items-center justify-center h-full min-w-0">
+        {/* Bottom: Live Display */}
+        <div className="w-full flex flex-col items-center shrink-0">
           <div className="w-full text-center mb-2xs flex items-center justify-center gap-2xs">
             <span className={`h-1.5 w-1.5 rounded-full ${liveDotClass}`} />
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
@@ -232,7 +232,7 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div
-            className={`w-full max-w-[280px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
+            className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
             {!isBlackout && liveBackgroundMedia && NEAT_CONFIGS[liveBackgroundMedia] && (
               <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} type="live" />

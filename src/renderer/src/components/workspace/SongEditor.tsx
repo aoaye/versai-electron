@@ -98,6 +98,47 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
           </div>
         )}
 
+        {/* 1. Lyrics Editor at the top with a taller footprint */}
+        <div className="flex flex-col gap-2xs h-[320px] shrink-0">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="song-lyrics-input"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Lyrics
+            </label>
+            {/* Collapsible hover slide splitting tip */}
+            <div className="group relative">
+              <button
+                type="button"
+                className="text-indigo-500 hover:text-indigo-600 transition-colors p-[2px] rounded-full hover:bg-indigo-500/10 focus:outline-none flex items-center justify-center cursor-help border-0"
+              >
+                <Info size={15} weight="bold" />
+              </button>
+              <div className="absolute right-0 top-6 z-50 w-72 p-sm bg-background-elevated border border-border-subtle rounded-lg shadow-xl opacity-0 scale-95 origin-top-right group-hover:opacity-100 group-hover:scale-100 transition-all duration-normal pointer-events-none text-[11px] text-text-secondary leading-relaxed">
+                <span className="font-semibold text-text-primary block mb-xs">
+                  Slide Splitting Tip
+                </span>
+                <span>
+                  Use a blank line (double Enter) to split the lyrics into multiple slides. For
+                  example:
+                </span>
+                <pre className="mt-2xs font-mono text-[9px] bg-background p-2xs rounded border border-border-subtle text-text-muted select-none">
+                  {`Verse 1\nAmazing grace how sweet the sound\nThat saved a wretch like me\n\nChorus\nMy chains are gone I've been set free\nMy Savior Has ransomed me`}
+                </pre>
+              </div>
+            </div>
+          </div>
+          <textarea
+            id="song-lyrics-input"
+            value={lyrics}
+            onChange={(e) => setLyrics(e.target.value)}
+            placeholder="Enter song lyrics here..."
+            className="flex-1 w-full bg-background-elevated border border-border-subtle rounded-md px-lg py-xs text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans"
+          />
+        </div>
+
+        {/* 2. Song Metadata Fields below the Lyrics Editor */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-md shrink-0">
           <Input
             label="Title *"
@@ -131,33 +172,6 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
             placeholder="e.g. Hymn, Worship, Grace"
             id="song-tags-input"
           />
-        </div>
-
-        <div className="flex flex-col gap-2xs flex-1 min-h-[150px]">
-          <label htmlFor="song-lyrics-input" className="text-xs font-semibold text-text-secondary">
-            Lyrics
-          </label>
-          <textarea
-            id="song-lyrics-input"
-            value={lyrics}
-            onChange={(e) => setLyrics(e.target.value)}
-            placeholder="Enter song lyrics here..."
-            className="flex-1 w-full bg-background border border-border-subtle rounded-md px-lg py-xs text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans"
-          />
-        </div>
-
-        {/* Tip Box for lyrics formatting */}
-        <div className="p-sm bg-indigo-500/5 border border-indigo-500/10 text-[11px] text-text-secondary rounded-lg flex gap-xs items-start shrink-0">
-          <Info size={14} className="text-indigo-500 shrink-0 mt-[2px]" weight="bold" />
-          <div className="flex flex-col gap-2xs">
-            <span className="font-semibold text-text-primary">Slide Splitting Tip</span>
-            <span>
-              Use a blank line (double Enter) to split the lyrics into multiple slides. For example:
-            </span>
-            <pre className="mt-2xs font-mono text-[9px] bg-background-elevated p-2xs rounded border border-border-subtle text-text-muted">
-              {`Verse 1\nAmazing grace how sweet the sound\nThat saved a wretch like me\n\nChorus\nMy chains are gone I've been set free\nMy Savior Has ransomed me`}
-            </pre>
-          </div>
         </div>
 
         {/* Footer Actions */}
