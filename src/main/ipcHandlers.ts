@@ -35,6 +35,19 @@ import {
   installBibleTranslationAsync,
   BibleTranslationInfo
 } from '../db/repositories/bibleRepository'
+import {
+  getBooksForTranslation,
+  getChaptersCount,
+  getVersesCount,
+  getVersesByRange,
+  searchVerses,
+  getFavoriteScriptures,
+  addFavoriteScripture,
+  deleteFavoriteScripture,
+  ScriptureBookInfo,
+  ScriptureVerseInfo,
+  FavoriteScriptureInfo
+} from '../db/repositories/scriptureRepository'
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
   const mm = String(date.getMonth() + 1).padStart(2, '0')
@@ -808,4 +821,132 @@ export function registerIpcHandlers(): void {
       }
     }
   )
+
+  ipcMain.handle(
+    'bible:getBooks',
+    async (_event, translationId: string): Promise<IpcResponse<ScriptureBookInfo[]>> => {
+      try {
+        const books = await getBooksForTranslation(translationId)
+        return { success: true, data: books }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'bible:getChaptersCount',
+    async (_event, translationId: string, bookNumber: number): Promise<IpcResponse<number>> => {
+      try {
+        const count = await getChaptersCount(translationId, bookNumber)
+        return { success: true, data: count }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'bible:getVersesCount',
+    async (
+      _event,
+      translationId: string,
+      bookNumber: number,
+      chapter: number
+    ): Promise<IpcResponse<number>> => {
+      try {
+        const count = await getVersesCount(translationId, bookNumber, chapter)
+        return { success: true, data: count }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'bible:getVersesByRange',
+    async (
+      _event,
+      translationId: string,
+      bookNumber: number,
+      chapter: number,
+      start: number,
+      end?: number
+    ): Promise<IpcResponse<ScriptureVerseInfo[]>> => {
+      try {
+        const verses = await getVersesByRange(translationId, bookNumber, chapter, start, end)
+        return { success: true, data: verses }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'bible:search',
+    async (
+      _event,
+      translationId: string,
+      query: string,
+      limit?: number
+    ): Promise<IpcResponse<ScriptureVerseInfo[]>> => {
+      try {
+        const results = await searchVerses(translationId, query, limit)
+        return { success: true, data: results }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('bible:getFavorites', async (): Promise<IpcResponse<FavoriteScriptureInfo[]>> => {
+    try {
+      const favorites = await getFavoriteScriptures()
+      return { success: true, data: favorites }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'bible:addFavorite',
+    async (
+      _event,
+      bookNumber: number,
+      bookName: string,
+      chapter: number,
+      verseStart: number,
+      verseEnd: number
+    ): Promise<IpcResponse<FavoriteScriptureInfo>> => {
+      try {
+        const favorite = await addFavoriteScripture(
+          bookNumber,
+          bookName,
+          chapter,
+          verseStart,
+          verseEnd
+        )
+        return { success: true, data: favorite }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('bible:deleteFavorite', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await deleteFavoriteScripture(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
 }

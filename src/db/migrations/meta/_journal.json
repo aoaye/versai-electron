@@ -22,6 +22,13 @@
       "when": 1781961785854,
       "tag": "0002_heavy_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1781963898386,
+      "tag": "0003_great_captain_flint",
+      "breakpoints": true
     }
   ]
 }

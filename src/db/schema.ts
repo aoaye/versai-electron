@@ -125,3 +125,14 @@ export const bibleVerses = sqliteTable(
     )
   })
 )
+
+// 12. Favorite Scriptures Table
+export const favoriteScriptures = sqliteTable('favorite_scriptures', {
+  id: text('id').primaryKey(),
+  bookNumber: integer('book_number').notNull(),
+  bookName: text('book_name').notNull(),
+  chapter: integer('chapter').notNull(),
+  verseStart: integer('verse_start').notNull(),
+  verseEnd: integer('verse_end').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+})

@@ -248,6 +248,34 @@ export interface VersaiAPI {
       >
     >
     uninstall: (translationId: string) => Promise<IpcResponse<void>>
+    getBooks: (translationId: string) => Promise<IpcResponse<ScriptureBookInfo[]>>
+    getChaptersCount: (translationId: string, bookNumber: number) => Promise<IpcResponse<number>>
+    getVersesCount: (
+      translationId: string,
+      bookNumber: number,
+      chapter: number
+    ) => Promise<IpcResponse<number>>
+    getVersesByRange: (
+      translationId: string,
+      bookNumber: number,
+      chapter: number,
+      start: number,
+      end?: number
+    ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+    search: (
+      translationId: string,
+      query: string,
+      limit?: number
+    ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+    getFavorites: () => Promise<IpcResponse<FavoriteScriptureInfo[]>>
+    addFavorite: (
+      bookNumber: number,
+      bookName: string,
+      chapter: number,
+      verseStart: number,
+      verseEnd: number
+    ) => Promise<IpcResponse<FavoriteScriptureInfo>>
+    deleteFavorite: (id: string) => Promise<IpcResponse<void>>
     onInstallProgress: (
       callback: (data: {
         taskId: string
@@ -259,4 +287,31 @@ export interface VersaiAPI {
       }) => void
     ) => () => void
   }
+}
+
+export interface ScriptureBookInfo {
+  bookNumber: number
+  bookName: string
+  bookAbbreviation: string
+}
+
+export interface ScriptureVerseInfo {
+  id: string
+  translationId: string
+  bookNumber: number
+  bookName: string
+  bookAbbreviation: string
+  chapter: number
+  verse: number
+  text: string
+}
+
+export interface FavoriteScriptureInfo {
+  id: string
+  bookNumber: number
+  bookName: string
+  chapter: number
+  verseStart: number
+  verseEnd: number
+  createdAt: Date
 }

@@ -32,7 +32,8 @@ import {
   useMediaStore,
   useSettingsStore,
   useSongStore,
-  useBibleStore
+  useBibleStore,
+  useScriptureStore
 } from './stores'
 
 // Mock Workspace Data
@@ -301,6 +302,7 @@ function App(): React.JSX.Element {
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
   const [previewSong, setPreviewSong] = useState<SongWithTags | null>(null)
+  const [previewTitle, setPreviewTitle] = useState<string>('')
 
   // Song Editing States
   const [editingSong, setEditingSong] = useState<SongWithTags | null>(null)
@@ -396,12 +398,20 @@ function App(): React.JSX.Element {
   }, [fetchInstalled])
 
   // Active Service / Slide resolution helpers
+  // Load scripture recents when active project changes
+  useEffect(() => {
+    if (activeProject?.id) {
+      useScriptureStore.getState().loadRecentsForProject(activeProject.id)
+    }
+  }, [activeProject?.id])
+
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
     items[0] || { title: '' }
 
   const handleSelectService = useCallback(
     (id: string): void => {
       setPreviewSong(null)
+      setPreviewTitle('')
       setActiveServiceId(id)
       const firstSlideId = slidesData[id]?.[0]?.id || ''
       setActiveSlideId(firstSlideId)
@@ -428,6 +438,7 @@ function App(): React.JSX.Element {
   const handleDoubleClickItem = useCallback(
     (itemId: string): void => {
       setPreviewSong(null)
+      setPreviewTitle('')
       const itemSlides = slidesData[itemId] || []
       const firstSlide = itemSlides[0]
 
@@ -466,6 +477,7 @@ function App(): React.JSX.Element {
   const handlePreviewLibrarySong = useCallback(
     (song: SongWithTags): void => {
       setPreviewSong(song)
+      setPreviewTitle('')
       const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
       const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
       const parsedSlides = verses.map((verse, index) => ({
@@ -478,6 +490,38 @@ function App(): React.JSX.Element {
       setActiveServiceId('')
     },
     [setSlides, setActiveSlideId, setActiveServiceId]
+  )
+
+  const handlePreviewScripture = useCallback(
+    (title: string, scriptureSlides: { id: string; text: string }[]): void => {
+      setPreviewSong(null)
+      setPreviewTitle(title)
+      setSlides(scriptureSlides)
+      setActiveSlideId(scriptureSlides[0]?.id || '')
+      setActiveServiceId('')
+    },
+    [setSlides, setActiveSlideId, setActiveServiceId]
+  )
+
+  const handleAddScriptureToFlow = useCallback(
+    (title: string, scriptureSlides: { id: string; text: string }[]): void => {
+      const newItemId = `scripture-${Date.now()}`
+      const newItem: ServiceItem = {
+        id: newItemId,
+        title,
+        type: 'scripture'
+      }
+
+      slidesData[newItemId] = scriptureSlides
+      setItems([...items, newItem])
+      setHasUnsavedChanges(true)
+      toast(`Added "${title}" to service flow`, 'success')
+
+      if (items.length === 0) {
+        handleSelectService(newItemId)
+      }
+    },
+    [items, setItems, handleSelectService, toast]
   )
 
   const handleAddSongToFlow = useCallback(
@@ -2021,6 +2065,9 @@ function App(): React.JSX.Element {
                     activeTab={activeLibraryTab}
                     onTabChange={setActiveLibraryTab}
                     selectedSongId={previewSong?.id}
+                    onPreviewScripture={handlePreviewScripture}
+                    onAddScriptureToFlow={handleAddScriptureToFlow}
+                    projectId={activeProject?.id}
                   />
                 )}
               />
@@ -2068,7 +2115,8 @@ function App(): React.JSX.Element {
                         onSelectSlide={setActiveSlideId}
                         onDoubleClickSlide={handleDoubleClickSlide}
                         serviceTitle={
-                          previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                          previewTitle ||
+                          (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
                         }
                       />
                     )}
@@ -2082,7 +2130,8 @@ function App(): React.JSX.Element {
                   onSelectSlide={setActiveSlideId}
                   onDoubleClickSlide={handleDoubleClickSlide}
                   serviceTitle={
-                    previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                    previewTitle ||
+                    (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
                   }
                 />
               )

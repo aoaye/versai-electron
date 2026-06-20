@@ -73,6 +73,31 @@ const api: VersaiAPI = {
     install: (taskId: string) => ipcRenderer.invoke('bible:install', taskId),
     getInstalled: () => ipcRenderer.invoke('bible:getInstalled'),
     uninstall: (translationId: string) => ipcRenderer.invoke('bible:uninstall', translationId),
+    getBooks: (translationId: string) => ipcRenderer.invoke('bible:getBooks', translationId),
+    getChaptersCount: (translationId: string, bookNumber: number) =>
+      ipcRenderer.invoke('bible:getChaptersCount', translationId, bookNumber),
+    getVersesCount: (translationId: string, bookNumber: number, chapter: number) =>
+      ipcRenderer.invoke('bible:getVersesCount', translationId, bookNumber, chapter),
+    getVersesByRange: (
+      translationId: string,
+      bookNumber: number,
+      chapter: number,
+      start: number,
+      end?: number
+    ) =>
+      ipcRenderer.invoke('bible:getVersesByRange', translationId, bookNumber, chapter, start, end),
+    search: (translationId: string, query: string, limit?: number) =>
+      ipcRenderer.invoke('bible:search', translationId, query, limit),
+    getFavorites: () => ipcRenderer.invoke('bible:getFavorites'),
+    addFavorite: (
+      bookNumber: number,
+      bookName: string,
+      chapter: number,
+      verseStart: number,
+      verseEnd: number
+    ) =>
+      ipcRenderer.invoke('bible:addFavorite', bookNumber, bookName, chapter, verseStart, verseEnd),
+    deleteFavorite: (id: string) => ipcRenderer.invoke('bible:deleteFavorite', id),
     onInstallProgress: (
       callback: (data: {
         taskId: string
