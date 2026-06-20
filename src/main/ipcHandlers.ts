@@ -119,6 +119,55 @@ export function registerIpcHandlers(): void {
     }
   )
 
+  ipcMain.handle(
+    'fs:selectFiles',
+    async (
+      _event,
+      filters?: { name: string; extensions: string[] }[]
+    ): Promise<IpcResponse<string[]>> => {
+      try {
+        const result = await dialog.showOpenDialog({
+          properties: ['openFile', 'multiSelections'],
+          filters: filters || [{ name: 'All Files', extensions: ['*'] }]
+        })
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: false, error: { message: 'Selection canceled' } }
+        }
+        return { success: true, data: result.filePaths }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'fs:selectSavePath',
+    async (
+      _event,
+      options?: {
+        title?: string
+        defaultPath?: string
+        filters?: { name: string; extensions: string[] }[]
+      }
+    ): Promise<IpcResponse<string>> => {
+      try {
+        const result = await dialog.showSaveDialog({
+          title: options?.title,
+          defaultPath: options?.defaultPath,
+          filters: options?.filters || [{ name: 'All Files', extensions: ['*'] }]
+        })
+        if (result.canceled || !result.filePath) {
+          return { success: false, error: { message: 'Selection canceled' } }
+        }
+        return { success: true, data: result.filePath }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
   // --- Displays ---
   ipcMain.handle('display:getScreens', async (): Promise<IpcResponse<DisplayInfo[]>> => {
     try {

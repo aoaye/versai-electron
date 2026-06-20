@@ -191,8 +191,12 @@ export const SongEditor: React.FC<SongEditorProps> = ({ song, onSave, onCancel, 
 
       const before = lyrics.slice(0, palettePos.bracketIdx)
       const after = lyrics.slice(palettePos.openIdx)
-      const newLyrics = `${before}${tag}\n${after}`
-      const newCaret = before.length + tag.length + 1
+
+      const hasNewlineAhead = after.startsWith('\n') || after.startsWith('\r\n')
+      const needsNewline = !hasNewlineAhead
+
+      const newLyrics = `${before}${tag}${needsNewline ? '\n' : ''}${after}`
+      const newCaret = before.length + tag.length + (needsNewline ? 1 : 0)
 
       setLyrics(newLyrics)
       setPaletteOpen(false)

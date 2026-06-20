@@ -1,8 +1,19 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { stripSectionMarkers } from './utils/lyricsParser'
+import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
-import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash, Timer } from '@phosphor-icons/react'
+import {
+  MagnifyingGlass,
+  X,
+  Monitor,
+  TextT,
+  Gear,
+  Trash,
+  Timer,
+  Plus,
+  UploadSimple
+} from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { ProjectData, ProjectMetadata, ServiceTemplate, SongWithTags } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
@@ -290,7 +301,9 @@ function App(): React.JSX.Element {
   // Song Editing States
   const [editingSong, setEditingSong] = useState<SongWithTags | null>(null)
   const [isNewSong, setIsNewSong] = useState<boolean>(false)
-  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor'>('editor')
+  const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
+  const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
+  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor'>('slides')
 
   // New Project Form States
   const [newProjectName, setNewProjectName] = useState('')
@@ -581,6 +594,241 @@ function App(): React.JSX.Element {
     },
     [previewSong, setSlides, setActiveSlideId, toast]
   )
+
+  const handleNewSongAction = useCallback((): void => {
+    setIsNewSong(true)
+    setEditingSong(null)
+    setIsImportingSong(false)
+    setCenterPaneTab('editor')
+  }, [])
+
+  const handleImportSongAction = useCallback(async (): Promise<void> => {
+    const filters = [
+      {
+        name: 'All Supported Formats',
+        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
+      },
+      { name: 'JSON Song Files', extensions: ['json'] },
+      { name: 'Text Lyrics Files', extensions: ['txt'] },
+      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
+      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
+    ]
+
+    const selectRes = await window.api.fs.selectFile(filters)
+    if (!selectRes.success || !selectRes.data) {
+      return
+    }
+
+    const filePath = selectRes.data
+    const readRes = await window.api.fs.readFile(filePath)
+    if (!readRes.success || !readRes.data) {
+      toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+      return
+    }
+
+    const parts = filePath.split(/[/\\]/)
+    const fileName = parts[parts.length - 1]
+
+    try {
+      const parsedSongs = parseImportedSong(readRes.data, fileName)
+      if (parsedSongs.length === 0) {
+        toast('No songs found in the selected file.', 'warning')
+        return
+      }
+
+      if (parsedSongs.length === 1) {
+        const imported = parsedSongs[0]
+        const tempSong: SongWithTags = {
+          id: `imported-${Date.now()}`,
+          title: imported.title,
+          artist: imported.artist,
+          composer: imported.composer,
+          lyrics: imported.lyrics,
+          verseArrangement: imported.verseArrangement,
+          isFavorite: false,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          tags: imported.tagNames.map((t, idx) => ({
+            id: `tag-temp-${idx}-${Date.now()}`,
+            name: t,
+            createdAt: new Date()
+          }))
+        }
+        setIsNewSong(true)
+        setEditingSong(tempSong)
+        setIsImportingSong(false)
+        setCenterPaneTab('editor')
+        toast(`Loaded imported song "${tempSong.title}" for review.`, 'success')
+      } else {
+        const { createSong } = useSongStore.getState()
+        let successCount = 0
+        for (const imported of parsedSongs) {
+          const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+          const success = await createSong(
+            {
+              id: newId,
+              title: imported.title,
+              artist: imported.artist,
+              composer: imported.composer,
+              lyrics: imported.lyrics,
+              verseArrangement: imported.verseArrangement,
+              isFavorite: imported.isFavorite,
+              createdAt: new Date(),
+              updatedAt: new Date()
+            },
+            imported.tagNames
+          )
+          if (success) {
+            successCount++
+          }
+        }
+        toast(`Successfully bulk imported ${successCount} songs to library.`, 'success')
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      toast(`Failed to parse file: ${message}`, 'danger')
+    }
+  }, [toast])
+
+  const handleExportSong = useCallback(
+    async (song: SongWithTags): Promise<void> => {
+      const filters = [
+        { name: 'JSON Song File', extensions: ['json'] },
+        { name: 'Text Lyrics File', extensions: ['txt'] }
+      ]
+
+      const selectRes = await window.api.fs.selectSavePath({
+        title: 'Export Song',
+        defaultPath: `${song.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`,
+        filters
+      })
+
+      if (!selectRes.success || !selectRes.data) {
+        return
+      }
+
+      const savePath = selectRes.data
+      const isJson = savePath.endsWith('.json')
+      const content = isJson ? serializeSongToJson(song) : serializeSongToTxt(song)
+
+      const writeRes = await window.api.fs.writeFile(savePath, content)
+      if (writeRes.success) {
+        toast(`Song exported successfully to ${savePath.split(/[/\\]/).pop()}`, 'success')
+      } else {
+        toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
+      }
+    },
+    [toast]
+  )
+
+  const handleBulkImportSongs = useCallback(async (): Promise<void> => {
+    const filters = [
+      {
+        name: 'All Supported Formats',
+        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
+      },
+      { name: 'JSON Song Files', extensions: ['json'] },
+      { name: 'Text Lyrics Files', extensions: ['txt'] },
+      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
+      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
+    ]
+
+    const selectRes = await window.api.fs.selectFiles(filters)
+    if (!selectRes.success || !selectRes.data || selectRes.data.length === 0) {
+      return
+    }
+
+    const filePaths = selectRes.data
+    const { createSong, fetchSongs } = useSongStore.getState()
+    let successCount = 0
+    let failedCount = 0
+
+    for (const filePath of filePaths) {
+      try {
+        const readRes = await window.api.fs.readFile(filePath)
+        if (!readRes.success || !readRes.data) {
+          failedCount++
+          continue
+        }
+
+        const parts = filePath.split(/[/\\]/)
+        const fileName = parts[parts.length - 1]
+        const parsedSongs = parseImportedSong(readRes.data, fileName)
+
+        for (const imported of parsedSongs) {
+          const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+          const success = await createSong(
+            {
+              id: newId,
+              title: imported.title,
+              artist: imported.artist,
+              composer: imported.composer,
+              lyrics: imported.lyrics,
+              verseArrangement: imported.verseArrangement,
+              isFavorite: imported.isFavorite,
+              createdAt: new Date(),
+              updatedAt: new Date()
+            },
+            imported.tagNames
+          )
+          if (success) {
+            successCount++
+          } else {
+            failedCount++
+          }
+        }
+      } catch {
+        failedCount++
+      }
+    }
+
+    await fetchSongs()
+    if (failedCount === 0) {
+      toast(`Successfully imported ${successCount} songs to library.`, 'success')
+    } else {
+      toast(`Imported ${successCount} songs. ${failedCount} files failed to import.`, 'warning')
+    }
+  }, [toast])
+
+  const handleExportLibrary = useCallback(async (): Promise<void> => {
+    const { songs } = useSongStore.getState()
+    if (songs.length === 0) {
+      toast('No songs in library to export.', 'warning')
+      return
+    }
+
+    const selectRes = await window.api.fs.selectSavePath({
+      title: 'Export Song Library',
+      defaultPath: 'versai-song-library.json',
+      filters: [{ name: 'JSON Document', extensions: ['json'] }]
+    })
+
+    if (!selectRes.success || !selectRes.data) {
+      return
+    }
+
+    const savePath = selectRes.data
+    const exportData = songs.map((song) => ({
+      title: song.title,
+      artist: song.artist,
+      composer: song.composer,
+      lyrics: song.lyrics,
+      verseArrangement: song.verseArrangement,
+      isFavorite: song.isFavorite,
+      tagNames: song.tags.map((t) => t.name)
+    }))
+
+    const content = JSON.stringify(exportData, null, 2)
+    const writeRes = await window.api.fs.writeFile(savePath, content)
+    if (writeRes.success) {
+      toast(
+        `Exported ${songs.length} songs successfully to ${savePath.split(/[/\\]/).pop()}`,
+        'success'
+      )
+    } else {
+      toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
+    }
+  }, [toast])
 
   const handleAddItem = (type: ServiceItem['type']): void => {
     const count = items.length + 1
@@ -1161,7 +1409,8 @@ function App(): React.JSX.Element {
     isSearchFocused,
     searchQuery,
     toast,
-    handleSavePlan
+    handleSavePlan,
+    goLive
   ])
 
   // Load and apply startup settings exactly once on mount
@@ -1234,7 +1483,7 @@ function App(): React.JSX.Element {
     return () => {
       unsubscribe()
     }
-  }, [handleProjectOpenSuccess, handleSavePlan])
+  }, [handleProjectOpenSuccess, handleSavePlan, toast])
 
   // Synchronize slides whenever activeServiceId changes
   useEffect(() => {
@@ -1314,8 +1563,8 @@ function App(): React.JSX.Element {
         )}
         {/* 1. Top Bar Header */}
         <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-          {/* Left: Save Status Badge */}
-          <div className="flex items-center gap-sm">
+          {/* Left: Save Status Badge & Search Bar */}
+          <div className="flex items-center gap-md">
             {activeProject ? (
               <span
                 className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
@@ -1334,64 +1583,96 @@ function App(): React.JSX.Element {
                 No Plan Loaded
               </span>
             )}
-          </div>
 
-          {/* Center: Global Search Bar */}
-          <div className="relative flex-1 max-w-[280px] mx-md">
-            <div className="relative w-full">
-              <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
-                <MagnifyingGlass size={11} weight="bold" />
-              </span>
-              <input
-                ref={searchInputRef}
-                type="text"
-                placeholder="Search items & slides... (Ctrl+F)"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => {
-                  setTimeout(() => setIsSearchFocused(false), 200)
-                }}
-                className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
-                >
-                  <X size={10} weight="bold" />
-                </button>
+            {/* Search Bar */}
+            <div className="relative w-[220px]">
+              <div className="relative w-full">
+                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
+                  <MagnifyingGlass size={11} weight="bold" />
+                </span>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search items & slides... (Ctrl+F)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => {
+                    setTimeout(() => setIsSearchFocused(false), 200)
+                  }}
+                  className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
+                  >
+                    <X size={10} weight="bold" />
+                  </button>
+                )}
+              </div>
+
+              {/* Search Results Popover */}
+              {isSearchFocused && searchResults.length > 0 && (
+                <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
+                  {searchResults.map((result) => (
+                    <div
+                      key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
+                      onMouseDown={() => handleSearchResultClick(result)}
+                      className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
+                    >
+                      <div className="flex justify-between items-center gap-xs">
+                        <span className="font-semibold text-text-primary truncate">
+                          {result.itemTitle}
+                        </span>
+                        <span
+                          className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
+                            result.type === 'agenda'
+                              ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                              : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
+                          }`}
+                        >
+                          {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
+                        </span>
+                      </div>
+                      <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
+                        {result.text}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
+          </div>
 
-            {/* Search Results Popover */}
-            {isSearchFocused && searchResults.length > 0 && (
-              <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
-                {searchResults.map((result) => (
-                  <div
-                    key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
-                    onMouseDown={() => handleSearchResultClick(result)}
-                    className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
-                  >
-                    <div className="flex justify-between items-center gap-xs">
-                      <span className="font-semibold text-text-primary truncate">
-                        {result.itemTitle}
-                      </span>
-                      <span
-                        className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
-                          result.type === 'agenda'
-                            ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                            : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
-                        }`}
-                      >
-                        {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
-                      </span>
-                    </div>
-                    <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
-                      {result.text}
-                    </p>
-                  </div>
-                ))}
+          {/* Center: Contextual Action Tabs for Songs Library */}
+          <div className="flex items-center justify-center flex-1">
+            {activeLibraryTab === 'songs' && (
+              <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill flex gap-4xs shrink-0 select-none">
+                <button
+                  type="button"
+                  onClick={handleNewSongAction}
+                  className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
+                    isNewSong && !isImportingSong
+                      ? 'bg-action-accent text-white shadow-xs'
+                      : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
+                  }`}
+                >
+                  <Plus size={10} weight="bold" />
+                  New Song
+                </button>
+                <button
+                  type="button"
+                  onClick={handleImportSongAction}
+                  className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
+                    isImportingSong
+                      ? 'bg-action-accent text-white shadow-xs'
+                      : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
+                  }`}
+                >
+                  <UploadSimple size={10} weight="bold" />
+                  Import Song
+                </button>
               </div>
             )}
           </div>
@@ -1724,17 +2005,16 @@ function App(): React.JSX.Element {
                     onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
                     onAddSongToFlow={handleAddSongToFlow}
                     onDeleteSong={handleDeleteSong}
-                    onNewSong={() => {
-                      setIsNewSong(true)
-                      setEditingSong(null)
-                      setCenterPaneTab('editor')
-                    }}
                     onEditSong={(song) => {
                       setEditingSong(song)
                       setIsNewSong(false)
+                      setIsImportingSong(false)
                       setCenterPaneTab('editor')
                       handlePreviewLibrarySong(song)
                     }}
+                    onExportSong={handleExportSong}
+                    activeTab={activeLibraryTab}
+                    onTabChange={setActiveLibraryTab}
                     selectedSongId={previewSong?.id}
                   />
                 )}
@@ -2244,6 +2524,67 @@ function App(): React.JSX.Element {
                 }}
               >
                 📤 Import Backup
+              </Button>
+            </div>
+          </div>
+
+          {/* Song Library Data Section */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">Song Library Data</span>
+            <div className="flex flex-col gap-2xs">
+              <p className="text-[10px] text-text-muted leading-relaxed">
+                Bulk import songs from multiple files (JSON, TXT, ChordPro, OpenLyrics/OpenSong XML)
+                or export your entire song library.
+              </p>
+              <p className="text-[9px] text-text-muted/80 bg-background-elevated border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text">
+                <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
+                <br />
+                Single song or array of objects with fields:
+                <br />•{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  title
+                </code>{' '}
+                (required, string)
+                <br />•{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  lyrics
+                </code>{' '}
+                /{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">text</code>{' '}
+                /{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  content
+                </code>{' '}
+                (lyrics body, string)
+                <br />•{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  artist
+                </code>{' '}
+                /{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  author
+                </code>{' '}
+                (string)
+                <br />•{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  composer
+                </code>{' '}
+                (string)
+                <br />•{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
+                  tagNames
+                </code>{' '}
+                /{' '}
+                <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">tags</code>{' '}
+                (string array)
+              </p>
+            </div>
+            <div className="flex gap-sm mt-2xs">
+              <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
+                📥 Import Songs (Bulk)
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
+                📤 Export Song Library
               </Button>
             </div>
           </div>

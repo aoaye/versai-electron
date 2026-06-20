@@ -7,6 +7,8 @@ const api: VersaiAPI = {
   fs: {
     selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
     selectFile: (filters) => ipcRenderer.invoke('fs:selectFile', filters),
+    selectFiles: (filters) => ipcRenderer.invoke('fs:selectFiles', filters),
+    selectSavePath: (options) => ipcRenderer.invoke('fs:selectSavePath', options),
     readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
     writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content)
   },

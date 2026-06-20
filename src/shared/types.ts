@@ -143,6 +143,14 @@ export interface VersaiAPI {
   fs: {
     selectDirectory: () => Promise<IpcResponse<string>>
     selectFile: (filters?: { name: string; extensions: string[] }[]) => Promise<IpcResponse<string>>
+    selectFiles: (
+      filters?: { name: string; extensions: string[] }[]
+    ) => Promise<IpcResponse<string[]>>
+    selectSavePath: (options?: {
+      title?: string
+      defaultPath?: string
+      filters?: { name: string; extensions: string[] }[]
+    }) => Promise<IpcResponse<string>>
     readFile: (path: string) => Promise<IpcResponse<string>>
     writeFile: (path: string, content: string) => Promise<IpcResponse<void>>
   }

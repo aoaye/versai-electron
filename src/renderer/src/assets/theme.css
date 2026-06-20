@@ -53,3 +53,7 @@
   --action-warning: #ffb454;
   --action-danger: #dc2626;
 }
+.bg-contextual-tabs {
+  background-color: color-mix(in srgb, var(--action-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--action-accent) 30%, transparent);
+}
