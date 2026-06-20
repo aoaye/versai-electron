@@ -167,6 +167,34 @@ export interface VersaiAPI {
     logRecentUsage: (id: string) => Promise<IpcResponse<void>>
     getRecent: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
     getMostUsed: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
+    create: (
+      songData: {
+        id: string
+        title: string
+        artist?: string | null
+        composer?: string | null
+        lyrics?: string | null
+        verseArrangement?: string | null
+        isFavorite?: boolean
+        createdAt: Date
+        updatedAt: Date
+      },
+      tagNames: string[]
+    ) => Promise<IpcResponse<void>>
+    update: (
+      id: string,
+      songData: Partial<{
+        title: string
+        artist: string | null
+        composer: string | null
+        lyrics: string | null
+        verseArrangement: string | null
+        isFavorite: boolean
+        updatedAt: Date
+      }>,
+      tagNames?: string[]
+    ) => Promise<IpcResponse<void>>
+    delete: (id: string) => Promise<IpcResponse<void>>
   }
   app: {
     signalReady: () => void

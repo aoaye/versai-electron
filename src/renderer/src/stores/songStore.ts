@@ -13,6 +13,34 @@ export interface SongState {
 
   fetchSongs: () => Promise<void>
   toggleFavorite: (id: string) => Promise<void>
+  createSong: (
+    songData: {
+      id: string
+      title: string
+      artist?: string | null
+      composer?: string | null
+      lyrics?: string | null
+      verseArrangement?: string | null
+      isFavorite?: boolean
+      createdAt: Date
+      updatedAt: Date
+    },
+    tagNames: string[]
+  ) => Promise<boolean>
+  updateSong: (
+    id: string,
+    songData: Partial<{
+      title: string
+      artist: string | null
+      composer: string | null
+      lyrics: string | null
+      verseArrangement: string | null
+      isFavorite: boolean
+      updatedAt: Date
+    }>,
+    tagNames?: string[]
+  ) => Promise<boolean>
+  deleteSong: (id: string) => Promise<boolean>
   setSearchQuery: (query: string) => void
   setSelectedTagId: (tagId: string | null) => void
   setFavoritesOnly: (favOnly: boolean) => void
@@ -67,6 +95,48 @@ export const useSongStore = create<SongState>((set, get) => ({
       }
     } catch (err) {
       console.error('Failed to toggle favorite status:', err)
+    }
+  },
+
+  createSong: async (songData, tagNames) => {
+    try {
+      const res = await window.api.songs.create(songData, tagNames)
+      if (res.success) {
+        await get().fetchSongs()
+        return true
+      }
+      return false
+    } catch (err) {
+      console.error('Failed to create song:', err)
+      return false
+    }
+  },
+
+  updateSong: async (id, songData, tagNames) => {
+    try {
+      const res = await window.api.songs.update(id, songData, tagNames)
+      if (res.success) {
+        await get().fetchSongs()
+        return true
+      }
+      return false
+    } catch (err) {
+      console.error('Failed to update song:', err)
+      return false
+    }
+  },
+
+  deleteSong: async (id) => {
+    try {
+      const res = await window.api.songs.delete(id)
+      if (res.success) {
+        await get().fetchSongs()
+        return true
+      }
+      return false
+    } catch (err) {
+      console.error('Failed to delete song:', err)
+      return false
     }
   },
 

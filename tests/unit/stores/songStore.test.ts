@@ -2,6 +2,28 @@ import { act } from 'react'
 import { useSongStore } from '../../../src/renderer/src/stores/songStore'
 import { SongWithTags } from '../../../src/shared/types'
 
+const mockCreate = jest.fn()
+const mockUpdate = jest.fn()
+const mockDelete = jest.fn()
+const mockGetAll = jest.fn()
+const mockGetRecent = jest.fn()
+const mockGetMostUsed = jest.fn()
+
+beforeAll(() => {
+  global.window = {
+    api: {
+      songs: {
+        create: mockCreate,
+        update: mockUpdate,
+        delete: mockDelete,
+        getAll: mockGetAll,
+        getRecent: mockGetRecent,
+        getMostUsed: mockGetMostUsed
+      }
+    }
+  } as unknown as Window & typeof globalThis
+})
+
 const mockSongs: SongWithTags[] = [
   {
     id: '1',
@@ -183,6 +205,86 @@ describe('songStore', () => {
       expect(filtered[0].title).toBe('Be Thou My Vision')
       expect(filtered[1].title).toBe('How Great Thou Art')
       expect(filtered[2].title).toBe('Amazing Grace') // Fallback alphabetical
+    })
+  })
+
+  describe('actions calling window.api.songs', () => {
+    beforeEach(() => {
+      jest.clearAllMocks()
+      // Mock fetchSongs call inside the action
+      mockGetAll.mockResolvedValue({ success: true, data: mockSongs })
+      mockGetRecent.mockResolvedValue({ success: true, data: [] })
+      mockGetMostUsed.mockResolvedValue({ success: true, data: [] })
+    })
+
+    it('createSong calls window.api.songs.create and fetches songs on success', async () => {
+      mockCreate.mockResolvedValue({ success: true })
+
+      const songData = {
+        id: 'new-id',
+        title: 'New Song',
+        artist: 'New Artist',
+        composer: null,
+        lyrics: 'Lyrics',
+        verseArrangement: null,
+        isFavorite: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+      const tags = ['NewTag']
+
+      const result = await useSongStore.getState().createSong(songData, tags)
+
+      expect(result).toBe(true)
+      expect(mockCreate).toHaveBeenCalledWith(songData, tags)
+      expect(mockGetAll).toHaveBeenCalled()
+    })
+
+    it('createSong returns false and does not fetch songs on failure', async () => {
+      mockCreate.mockResolvedValue({ success: false, error: { message: 'Failed' } })
+
+      const songData = {
+        id: 'new-id',
+        title: 'New Song',
+        artist: 'New Artist',
+        composer: null,
+        lyrics: 'Lyrics',
+        verseArrangement: null,
+        isFavorite: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+
+      const result = await useSongStore.getState().createSong(songData, [])
+
+      expect(result).toBe(false)
+      expect(mockCreate).toHaveBeenCalled()
+      expect(mockGetAll).not.toHaveBeenCalled()
+    })
+
+    it('updateSong calls window.api.songs.update and fetches songs on success', async () => {
+      mockUpdate.mockResolvedValue({ success: true })
+
+      const id = '1'
+      const updateData = { title: 'Updated Title' }
+      const tags = ['UpdatedTag']
+
+      const result = await useSongStore.getState().updateSong(id, updateData, tags)
+
+      expect(result).toBe(true)
+      expect(mockUpdate).toHaveBeenCalledWith(id, updateData, tags)
+      expect(mockGetAll).toHaveBeenCalled()
+    })
+
+    it('deleteSong calls window.api.songs.delete and fetches songs on success', async () => {
+      mockDelete.mockResolvedValue({ success: true })
+
+      const id = '1'
+      const result = await useSongStore.getState().deleteSong(id)
+
+      expect(result).toBe(true)
+      expect(mockDelete).toHaveBeenCalledWith(id)
+      expect(mockGetAll).toHaveBeenCalled()
     })
   })
 })

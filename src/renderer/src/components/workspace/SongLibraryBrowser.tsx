@@ -8,7 +8,8 @@ import {
   MusicNote,
   BookOpen,
   XCircle,
-  Spinner
+  Spinner,
+  Pencil
 } from '@phosphor-icons/react'
 import { useSongStore } from '../../stores'
 import { Dropdown } from '../ui'
@@ -18,6 +19,8 @@ interface SongLibraryBrowserProps {
   onSelectSong: (song: SongWithTags) => void
   onDoubleClickSong: (song: SongWithTags) => void
   onAddSelectedToFlow: () => void
+  onNewSong: () => void
+  onEditSong: (song: SongWithTags) => void
   selectedSongId?: string
   dragHandle?: React.ReactNode
 }
@@ -26,6 +29,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   onSelectSong,
   onDoubleClickSong,
   onAddSelectedToFlow,
+  onNewSong,
+  onEditSong,
   selectedSongId,
   dragHandle
 }) => {
@@ -181,41 +186,54 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             />
           </div>
 
-          {/* Sort Dropdown */}
-          <Dropdown
-            align="right"
-            trigger={
-              <button
-                type="button"
-                className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
-              >
-                <ArrowsDownUp size={10} weight="bold" />
-                {sortLabels[sortBy]}
-              </button>
-            }
-            items={[
-              {
-                id: 'sort-title',
-                label: 'Alphabetical: Title',
-                onClick: () => setSortBy('title')
-              },
-              {
-                id: 'sort-artist',
-                label: 'Alphabetical: Artist',
-                onClick: () => setSortBy('artist')
-              },
-              {
-                id: 'sort-recent',
-                label: 'Recently Used',
-                onClick: () => setSortBy('recent')
-              },
-              {
-                id: 'sort-popular',
-                label: 'Most Used',
-                onClick: () => setSortBy('popular')
+          <div className="flex items-center gap-2xs">
+            {/* Sort Dropdown */}
+            <Dropdown
+              align="right"
+              trigger={
+                <button
+                  type="button"
+                  className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
+                >
+                  <ArrowsDownUp size={10} weight="bold" />
+                  {sortLabels[sortBy]}
+                </button>
               }
-            ]}
-          />
+              items={[
+                {
+                  id: 'sort-title',
+                  label: 'Alphabetical: Title',
+                  onClick: () => setSortBy('title')
+                },
+                {
+                  id: 'sort-artist',
+                  label: 'Alphabetical: Artist',
+                  onClick: () => setSortBy('artist')
+                },
+                {
+                  id: 'sort-recent',
+                  label: 'Recently Used',
+                  onClick: () => setSortBy('recent')
+                },
+                {
+                  id: 'sort-popular',
+                  label: 'Most Used',
+                  onClick: () => setSortBy('popular')
+                }
+              ]}
+            />
+
+            {/* New Song Button */}
+            <button
+              type="button"
+              onClick={onNewSong}
+              title="Create a new song"
+              className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
+            >
+              <Plus size={10} weight="bold" />
+              New
+            </button>
+          </div>
         </div>
       </div>
 
@@ -254,6 +272,19 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
                 {/* Action Buttons */}
                 <div className="flex items-center gap-[3px] shrink-0">
+                  {/* Pencil (Edit) Icon */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onEditSong(song)
+                    }}
+                    className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
+                    title="Edit song"
+                  >
+                    <Pencil size={11} weight="bold" />
+                  </button>
+
                   {/* Favorite Star Icon (Far Right) */}
                   <button
                     type="button"

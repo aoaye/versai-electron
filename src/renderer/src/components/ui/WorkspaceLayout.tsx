@@ -87,12 +87,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
       {/* Main Right Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-background">
-        {/* Upper Area (Output Preview + Slide Editor) */}
-        <div className="flex-1 flex flex-col min-h-0 relative">
-          {/* Top Center Panel (Output Preview) */}
+        {/* Upper Area (Slide Editor + Output Preview on Right) */}
+        <div className="flex-1 flex flex-row min-w-0 min-h-0 relative">
+          {/* Center Column (Slide/Song Editor) */}
+          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
+
+          {/* Right Column (Output Preview) */}
           <div
-            className={`border-b border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
-              isTopCenterCollapsed ? 'h-0 border-b-0' : 'h-[200px]'
+            className={`border-l border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
+              isTopCenterCollapsed ? 'w-0 border-l-0' : 'w-[300px]'
             }`}
           >
             {!isTopCenterCollapsed && (
@@ -100,23 +103,20 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             )}
           </div>
 
-          {/* Top Center Panel Toggle Handle */}
+          {/* Right Panel Toggle Handle */}
           <button
             onClick={handleTopCenterCollapseToggle}
-            className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal"
+            className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-l-md shadow-xs transition-all duration-normal"
             style={{
-              top: isTopCenterCollapsed ? '0' : '200px'
+              right: isTopCenterCollapsed ? '0' : '300px'
             }}
           >
             {isTopCenterCollapsed ? (
-              <CaretDown size={10} weight="bold" />
+              <CaretLeft size={10} weight="bold" />
             ) : (
-              <CaretUp size={10} weight="bold" />
+              <CaretRight size={10} weight="bold" />
             )}
           </button>
-
-          {/* Bottom Center Panel (Slide Editor) */}
-          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
         </div>
 
         {/* Lower Area (Media Browser) */}

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
-import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
+import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
 import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash, Timer } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
 import { ProjectData, ProjectMetadata, ServiceTemplate, SongWithTags } from '../../shared/types'
@@ -10,6 +10,7 @@ import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
+import { SongEditor } from './components/workspace/SongEditor'
 import versaiLogoWhite from './assets/logos/versai-white.png'
 import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
@@ -17,7 +18,8 @@ import {
   usePresentationStore,
   useOutputStore,
   useMediaStore,
-  useSettingsStore
+  useSettingsStore,
+  useSongStore
 } from './stores'
 
 // Mock Workspace Data
@@ -284,6 +286,11 @@ function App(): React.JSX.Element {
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
   const [previewSong, setPreviewSong] = useState<SongWithTags | null>(null)
 
+  // Song Editing States
+  const [editingSong, setEditingSong] = useState<SongWithTags | null>(null)
+  const [isNewSong, setIsNewSong] = useState<boolean>(false)
+  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor'>('editor')
+
   // New Project Form States
   const [newProjectName, setNewProjectName] = useState('')
   const [newProjectPath, setNewProjectPath] = useState('')
@@ -529,6 +536,91 @@ function App(): React.JSX.Element {
       setLiveOutputText,
       toast
     ]
+  )
+
+  const handleSaveSong = useCallback(
+    async (
+      songData: {
+        title: string
+        artist: string | null
+        composer: string | null
+        lyrics: string | null
+        verseArrangement: string | null
+        isFavorite: boolean
+      },
+      tags: string[]
+    ): Promise<void> => {
+      const { createSong, updateSong } = useSongStore.getState()
+
+      if (isNewSong) {
+        const newId = `song-${Date.now()}`
+        const newSongData = {
+          ...songData,
+          id: newId,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }
+        const success = await createSong(newSongData, tags)
+        if (success) {
+          toast(`Created song "${songData.title}"`, 'success')
+          setEditingSong(null)
+          setIsNewSong(false)
+          // Preview the newly created song
+          const createdSong: SongWithTags = {
+            ...newSongData,
+            tags: tags.map((t, idx) => ({
+              id: `tag-${idx}-${Date.now()}`,
+              name: t,
+              createdAt: new Date()
+            }))
+          }
+          handlePreviewLibrarySong(createdSong)
+        } else {
+          toast('Failed to create song', 'danger')
+        }
+      } else if (editingSong) {
+        const success = await updateSong(editingSong.id, songData, tags)
+        if (success) {
+          toast(`Updated song "${songData.title}"`, 'success')
+          setEditingSong(null)
+          setIsNewSong(false)
+          // Preview the updated song
+          const updatedSong: SongWithTags = {
+            ...editingSong,
+            ...songData,
+            tags: tags.map((t, idx) => ({
+              id: `tag-${idx}-${Date.now()}`,
+              name: t,
+              createdAt: new Date()
+            }))
+          }
+          handlePreviewLibrarySong(updatedSong)
+        } else {
+          toast('Failed to update song', 'danger')
+        }
+      }
+    },
+    [isNewSong, editingSong, handlePreviewLibrarySong, toast]
+  )
+
+  const handleDeleteSong = useCallback(
+    async (id: string): Promise<void> => {
+      const { deleteSong } = useSongStore.getState()
+      const success = await deleteSong(id)
+      if (success) {
+        toast('Song deleted successfully', 'success')
+        setEditingSong(null)
+        setIsNewSong(false)
+        if (previewSong?.id === id) {
+          setPreviewSong(null)
+          setSlides([])
+          setActiveSlideId('')
+        }
+      } else {
+        toast('Failed to delete song', 'danger')
+      }
+    },
+    [previewSong, setSlides, setActiveSlideId, toast]
   )
 
   const handleAddItem = (type: ServiceItem['type']): void => {
@@ -1671,6 +1763,17 @@ function App(): React.JSX.Element {
                     onSelectSong={handlePreviewLibrarySong}
                     onDoubleClickSong={handleLiveLibrarySong}
                     onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
+                    onNewSong={() => {
+                      setIsNewSong(true)
+                      setEditingSong(null)
+                      setCenterPaneTab('editor')
+                    }}
+                    onEditSong={(song) => {
+                      setEditingSong(song)
+                      setIsNewSong(false)
+                      setCenterPaneTab('editor')
+                      handlePreviewLibrarySong(song)
+                    }}
                     selectedSongId={previewSong?.id}
                   />
                 )}
@@ -1684,16 +1787,59 @@ function App(): React.JSX.Element {
               updatePanelStates({ topCenterCollapsed: collapsed })
             }
             bottomCenter={
-              <SlideEditor
-                slides={slides}
-                activeSlideId={activeSlideId}
-                liveSlideId={liveSlideId}
-                onSelectSlide={setActiveSlideId}
-                onDoubleClickSlide={handleDoubleClickSlide}
-                serviceTitle={
-                  previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
-                }
-              />
+              editingSong !== null || isNewSong ? (
+                <div className="flex flex-col h-full bg-background overflow-hidden">
+                  <div className="px-md pt-xs border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
+                    <div className="flex-1">
+                      <Tabs
+                        variant="underline"
+                        activeId={centerPaneTab}
+                        onChange={(id) => setCenterPaneTab(id as 'slides' | 'editor')}
+                        items={[
+                          { id: 'editor', label: 'Song Editor' },
+                          { id: 'slides', label: 'Slide Presentation' }
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-h-0 relative">
+                    {centerPaneTab === 'editor' ? (
+                      <SongEditor
+                        key={editingSong ? editingSong.id : 'new-song'}
+                        song={editingSong}
+                        onSave={handleSaveSong}
+                        onCancel={() => {
+                          setEditingSong(null)
+                          setIsNewSong(false)
+                        }}
+                        onDelete={handleDeleteSong}
+                      />
+                    ) : (
+                      <SlideEditor
+                        slides={slides}
+                        activeSlideId={activeSlideId}
+                        liveSlideId={liveSlideId}
+                        onSelectSlide={setActiveSlideId}
+                        onDoubleClickSlide={handleDoubleClickSlide}
+                        serviceTitle={
+                          previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <SlideEditor
+                  slides={slides}
+                  activeSlideId={activeSlideId}
+                  liveSlideId={liveSlideId}
+                  onSelectSlide={setActiveSlideId}
+                  onDoubleClickSlide={handleDoubleClickSlide}
+                  serviceTitle={
+                    previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                  }
+                />
+              )
             }
             bottom={
               <MediaBrowser

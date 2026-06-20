@@ -34,7 +34,10 @@ const api: VersaiAPI = {
     toggleFavorite: (id) => ipcRenderer.invoke('songs:toggleFavorite', id),
     logRecentUsage: (id) => ipcRenderer.invoke('songs:logRecentUsage', id),
     getRecent: (limit) => ipcRenderer.invoke('songs:getRecent', limit),
-    getMostUsed: (limit) => ipcRenderer.invoke('songs:getMostUsed', limit)
+    getMostUsed: (limit) => ipcRenderer.invoke('songs:getMostUsed', limit),
+    create: (songData, tagNames) => ipcRenderer.invoke('songs:create', songData, tagNames),
+    update: (id, songData, tagNames) => ipcRenderer.invoke('songs:update', id, songData, tagNames),
+    delete: (id) => ipcRenderer.invoke('songs:delete', id)
   },
   app: {
     signalReady: () => ipcRenderer.send('renderer-ready'),
