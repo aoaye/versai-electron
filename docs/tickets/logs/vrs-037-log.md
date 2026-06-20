@@ -1,7 +1,7 @@
 # VRS-037 — Add Song-to-Service Flow Actions: Completion Log
 
 **Branch:** `vrs-037`
-**Merged to:** _Pending review_
+**Merged to:** `main`
 
 ---
 
