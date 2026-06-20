@@ -9,7 +9,9 @@ import {
   BookOpen,
   XCircle,
   Spinner,
-  Pencil
+  Pencil,
+  DotsThreeVertical,
+  Trash
 } from '@phosphor-icons/react'
 import { useSongStore } from '../../stores'
 import { Dropdown } from '../ui'
@@ -19,6 +21,8 @@ interface SongLibraryBrowserProps {
   onSelectSong: (song: SongWithTags) => void
   onDoubleClickSong: (song: SongWithTags) => void
   onAddSelectedToFlow: () => void
+  onAddSongToFlow: (song: SongWithTags) => void
+  onDeleteSong: (id: string) => void
   onNewSong: () => void
   onEditSong: (song: SongWithTags) => void
   selectedSongId?: string
@@ -29,6 +33,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   onSelectSong,
   onDoubleClickSong,
   onAddSelectedToFlow,
+  onAddSongToFlow,
+  onDeleteSong,
   onNewSong,
   onEditSong,
   selectedSongId,
@@ -65,6 +71,12 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     artist: 'Sort: Artist',
     recent: 'Sort: Recent',
     popular: 'Sort: Popular'
+  }
+
+  const handleDeleteClick = (song: SongWithTags): void => {
+    if (window.confirm(`Are you sure you want to delete "${song.title}"?`)) {
+      onDeleteSong(song.id)
+    }
   }
 
   return (
@@ -247,18 +259,46 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         ) : filteredSongs.length > 0 ? (
           filteredSongs.map((song) => {
             const isSelected = selectedSongId === song.id
+            const dropdownItems = [
+              {
+                id: 'add-flow',
+                label: 'Add to Service Flow',
+                onClick: () => onAddSongToFlow(song),
+                icon: <Plus size={11} weight="bold" />
+              },
+              {
+                id: 'edit-song',
+                label: 'Edit Song',
+                onClick: () => onEditSong(song),
+                icon: <Pencil size={11} weight="bold" />
+              },
+              {
+                id: 'delete-song',
+                label: 'Delete Song',
+                onClick: () => handleDeleteClick(song),
+                icon: <Trash size={11} weight="bold" />,
+                variant: 'danger' as const
+              }
+            ]
 
             return (
               <div
                 key={song.id}
-                onClick={() => onSelectSong(song)}
-                onDoubleClick={() => onDoubleClickSong(song)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelectSong(song)
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  onDoubleClickSong(song)
+                }}
                 className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-background-secondary'
                     : 'bg-transparent hover:bg-background-secondary/35'
                 }`}
-                title="Click to preview, Double click to send live"
+                title="Click to preview, Double click to add to service flow"
               >
                 {/* Song details */}
                 <div className="flex flex-col min-w-0 flex-1 pr-xs">
@@ -271,7 +311,10 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 </div>
 
                 {/* Action Buttons */}
-                <div className="flex items-center gap-[3px] shrink-0">
+                <div
+                  className="flex items-center gap-[3px] shrink-0"
+                  onClick={(e) => e.stopPropagation()}
+                >
                   {/* Pencil (Edit) Icon */}
                   <button
                     type="button"
@@ -301,6 +344,21 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   >
                     <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
                   </button>
+
+                  {/* Options Dropdown */}
+                  <Dropdown
+                    align="right"
+                    trigger={
+                      <button
+                        type="button"
+                        className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
+                        title="More options"
+                      >
+                        <DotsThreeVertical size={11} weight="bold" />
+                      </button>
+                    }
+                    items={dropdownItems}
+                  />
                 </div>
               </div>
             )

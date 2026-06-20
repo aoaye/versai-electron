@@ -497,51 +497,6 @@ function App(): React.JSX.Element {
     [items, setItems, handleSelectService, toast]
   )
 
-  const handleLiveLibrarySong = useCallback(
-    (song: SongWithTags): void => {
-      setPreviewSong(null)
-      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
-      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-      const parsedSlides = verses.map((verse, index) => ({
-        id: `${song.id}-live-${index + 1}`,
-        text: verse.trim()
-      }))
-
-      setSlides(parsedSlides)
-      setActiveSlideId(parsedSlides[0]?.id || '')
-      setActiveServiceId('')
-
-      setLiveSlides(parsedSlides)
-      setLiveId(`library-live-${song.id}`)
-      if (parsedSlides[0]) {
-        setLiveSlideId(parsedSlides[0].id)
-        setLiveOutputText(parsedSlides[0].text)
-      } else {
-        setLiveSlideId('')
-        setLiveOutputText('')
-      }
-      useMediaStore.getState().goLiveBackgroundMedia()
-
-      window.api.songs.logRecentUsage(song.id).then((res) => {
-        if (!res.success) {
-          console.error('Failed to log song usage:', res.error)
-        }
-      })
-
-      toast(`Sent "${song.title}" live instantly!`, 'success')
-    },
-    [
-      setSlides,
-      setActiveSlideId,
-      setActiveServiceId,
-      setLiveSlides,
-      setLiveId,
-      setLiveSlideId,
-      setLiveOutputText,
-      toast
-    ]
-  )
-
   const handleSaveSong = useCallback(
     async (
       songData: {
@@ -1765,8 +1720,10 @@ function App(): React.JSX.Element {
                   <SongLibraryBrowser
                     dragHandle={dragHandle}
                     onSelectSong={handlePreviewLibrarySong}
-                    onDoubleClickSong={handleLiveLibrarySong}
+                    onDoubleClickSong={handleAddSongToFlow}
                     onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
+                    onAddSongToFlow={handleAddSongToFlow}
+                    onDeleteSong={handleDeleteSong}
                     onNewSong={() => {
                       setIsNewSong(true)
                       setEditingSong(null)
