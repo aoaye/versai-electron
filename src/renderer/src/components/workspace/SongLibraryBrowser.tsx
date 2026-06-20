@@ -284,8 +284,15 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             return (
               <div
                 key={song.id}
-                onClick={() => onSelectSong(song)}
-                onDoubleClick={() => onDoubleClickSong(song)}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onSelectSong(song)
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  e.preventDefault()
+                  onDoubleClickSong(song)
+                }}
                 className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer ${
                   isSelected
                     ? 'bg-background-secondary'
