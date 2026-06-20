@@ -60,39 +60,42 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   }
 
   return (
-    <div className="flex flex-col w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle">
-      {/* Upper Area */}
-      <div className="flex-1 flex min-h-0 relative">
-        {/* Left Panel (Service Flow) */}
-        <div
-          className={`flex flex-col border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
-            isLeftCollapsed ? 'w-0 border-r-0' : 'w-[240px]'
-          }`}
-        >
-          {!isLeftCollapsed && <div className="flex-1 overflow-auto">{left}</div>}
-        </div>
+    <div className="flex w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle relative">
+      {/* Left Panel (Service Flow + Library Browser) */}
+      <div
+        className={`flex flex-col border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
+          isLeftCollapsed ? 'w-0 border-r-0' : 'w-[320px]'
+        }`}
+      >
+        {!isLeftCollapsed && <div className="flex-1 overflow-auto">{left}</div>}
+      </div>
 
-        {/* Left Panel Toggle Handle */}
-        <button
-          onClick={handleLeftCollapseToggle}
-          className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal"
-          style={{
-            left: isLeftCollapsed ? '0' : '240px'
-          }}
-        >
-          {isLeftCollapsed ? (
-            <CaretRight size={10} weight="bold" />
-          ) : (
-            <CaretLeft size={10} weight="bold" />
-          )}
-        </button>
+      {/* Left Panel Toggle Handle */}
+      <button
+        onClick={handleLeftCollapseToggle}
+        className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal"
+        style={{
+          left: isLeftCollapsed ? '0' : '320px'
+        }}
+      >
+        {isLeftCollapsed ? (
+          <CaretRight size={10} weight="bold" />
+        ) : (
+          <CaretLeft size={10} weight="bold" />
+        )}
+      </button>
 
-        {/* Center Panel (Output Preview + Slide Editor) */}
-        <div className="flex-1 flex flex-col min-w-0 relative">
-          {/* Top Center Panel (Output Preview) */}
+      {/* Main Right Area */}
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 relative bg-background">
+        {/* Upper Area (Slide Editor + Output Preview on Right) */}
+        <div className="flex-1 flex flex-row min-w-0 min-h-0 relative">
+          {/* Center Column (Slide/Song Editor) */}
+          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
+
+          {/* Right Column (Output Preview) */}
           <div
-            className={`border-b border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
-              isTopCenterCollapsed ? 'h-0 border-b-0' : 'h-[200px]'
+            className={`border-l border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
+              isTopCenterCollapsed ? 'w-0 border-l-0' : 'w-[300px]'
             }`}
           >
             {!isTopCenterCollapsed && (
@@ -100,46 +103,43 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             )}
           </div>
 
-          {/* Top Center Panel Toggle Handle */}
+          {/* Right Panel Toggle Handle */}
           <button
             onClick={handleTopCenterCollapseToggle}
-            className="absolute left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-b-md shadow-xs transition-all duration-normal"
+            className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-l-md shadow-xs transition-all duration-normal"
             style={{
-              top: isTopCenterCollapsed ? '0' : '200px'
+              right: isTopCenterCollapsed ? '0' : '300px'
             }}
           >
             {isTopCenterCollapsed ? (
-              <CaretDown size={10} weight="bold" />
+              <CaretLeft size={10} weight="bold" />
             ) : (
+              <CaretRight size={10} weight="bold" />
+            )}
+          </button>
+        </div>
+
+        {/* Lower Area (Media Browser) */}
+        <div className="relative flex flex-col">
+          {/* Bottom Panel Toggle Handle */}
+          <button
+            onClick={handleBottomCollapseToggle}
+            className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal"
+          >
+            {isBottomCollapsed ? (
               <CaretUp size={10} weight="bold" />
+            ) : (
+              <CaretDown size={10} weight="bold" />
             )}
           </button>
 
-          {/* Bottom Center Panel (Slide Editor) */}
-          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
-        </div>
-      </div>
-
-      {/* Lower Area (Media Browser) */}
-      <div className="relative flex flex-col">
-        {/* Bottom Panel Toggle Handle */}
-        <button
-          onClick={handleBottomCollapseToggle}
-          className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal"
-        >
-          {isBottomCollapsed ? (
-            <CaretUp size={10} weight="bold" />
-          ) : (
-            <CaretDown size={10} weight="bold" />
-          )}
-        </button>
-
-        <div
-          className={`border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
-            isBottomCollapsed ? 'h-0 border-t-0' : 'h-[180px]'
-          }`}
-        >
-          {!isBottomCollapsed && <div className="flex-1 h-full overflow-auto">{bottom}</div>}
+          <div
+            className={`border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
+              isBottomCollapsed ? 'h-0 border-t-0' : 'h-[180px]'
+            }`}
+          >
+            {!isBottomCollapsed && <div className="flex-1 h-full overflow-auto">{bottom}</div>}
+          </div>
         </div>
       </div>
     </div>

@@ -1,13 +1,16 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { useTheme } from './hooks/useTheme'
-import { Button, Input, useToast, Dialog, WorkspaceLayout } from './components/ui'
+import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
 import { MagnifyingGlass, X, Monitor, TextT, Gear, Trash, Timer } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
-import { ProjectData, ProjectMetadata, ServiceTemplate } from '../../shared/types'
+import { ProjectData, ProjectMetadata, ServiceTemplate, SongWithTags } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { TitleBar } from './components/workspace/TitleBar'
+import { LeftPanelStack } from './components/workspace/LeftPanelStack'
+import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
+import { SongEditor } from './components/workspace/SongEditor'
 import versaiLogoWhite from './assets/logos/versai-white.png'
 import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
@@ -15,7 +18,8 @@ import {
   usePresentationStore,
   useOutputStore,
   useMediaStore,
-  useSettingsStore
+  useSettingsStore,
+  useSongStore
 } from './stores'
 
 // Mock Workspace Data
@@ -280,6 +284,12 @@ function App(): React.JSX.Element {
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
+  const [previewSong, setPreviewSong] = useState<SongWithTags | null>(null)
+
+  // Song Editing States
+  const [editingSong, setEditingSong] = useState<SongWithTags | null>(null)
+  const [isNewSong, setIsNewSong] = useState<boolean>(false)
+  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor'>('editor')
 
   // New Project Form States
   const [newProjectName, setNewProjectName] = useState('')
@@ -370,11 +380,15 @@ function App(): React.JSX.Element {
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
     items[0] || { title: '' }
 
-  const handleSelectService = (id: string): void => {
-    setActiveServiceId(id)
-    const firstSlideId = slidesData[id]?.[0]?.id || ''
-    setActiveSlideId(firstSlideId)
-  }
+  const handleSelectService = useCallback(
+    (id: string): void => {
+      setPreviewSong(null)
+      setActiveServiceId(id)
+      const firstSlideId = slidesData[id]?.[0]?.id || ''
+      setActiveSlideId(firstSlideId)
+    },
+    [setActiveServiceId, setActiveSlideId]
+  )
 
   const handleDoubleClickSlide = useCallback(
     (slideId: string): void => {
@@ -394,6 +408,7 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickItem = useCallback(
     (itemId: string): void => {
+      setPreviewSong(null)
       const itemSlides = slidesData[itemId] || []
       const firstSlide = itemSlides[0]
 
@@ -427,6 +442,185 @@ function App(): React.JSX.Element {
       setLiveOutputText,
       toast
     ]
+  )
+
+  const handlePreviewLibrarySong = useCallback(
+    (song: SongWithTags): void => {
+      setPreviewSong(song)
+      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const parsedSlides = verses.map((verse, index) => ({
+        id: `${song.id}-preview-${index + 1}`,
+        text: verse.trim()
+      }))
+
+      setSlides(parsedSlides)
+      setActiveSlideId(parsedSlides[0]?.id || '')
+      setActiveServiceId('')
+    },
+    [setSlides, setActiveSlideId, setActiveServiceId]
+  )
+
+  const handleAddSongToFlow = useCallback(
+    (song: SongWithTags): void => {
+      const newItemId = `song-${song.id}-${Date.now()}`
+      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const initialSlides = verses.map((verse, index) => ({
+        id: `${newItemId}-${index + 1}`,
+        text: verse.trim()
+      }))
+
+      const newItem: ServiceItem = {
+        id: newItemId,
+        title: song.title,
+        type: 'song'
+      }
+
+      slidesData[newItemId] = initialSlides
+      setItems([...items, newItem])
+      setHasUnsavedChanges(true)
+
+      window.api.songs.logRecentUsage(song.id).then((res) => {
+        if (!res.success) {
+          console.error('Failed to log song usage:', res.error)
+        }
+      })
+
+      toast(`Added "${song.title}" to service flow`, 'success')
+
+      if (items.length === 0) {
+        handleSelectService(newItemId)
+      }
+    },
+    [items, setItems, handleSelectService, toast]
+  )
+
+  const handleLiveLibrarySong = useCallback(
+    (song: SongWithTags): void => {
+      setPreviewSong(null)
+      const verses = song.lyrics ? song.lyrics.split(/\n\s*\n+/) : []
+      const parsedSlides = verses.map((verse, index) => ({
+        id: `${song.id}-live-${index + 1}`,
+        text: verse.trim()
+      }))
+
+      setSlides(parsedSlides)
+      setActiveSlideId(parsedSlides[0]?.id || '')
+      setActiveServiceId('')
+
+      setLiveSlides(parsedSlides)
+      setLiveId(`library-live-${song.id}`)
+      if (parsedSlides[0]) {
+        setLiveSlideId(parsedSlides[0].id)
+        setLiveOutputText(parsedSlides[0].text)
+      } else {
+        setLiveSlideId('')
+        setLiveOutputText('')
+      }
+      useMediaStore.getState().goLiveBackgroundMedia()
+
+      window.api.songs.logRecentUsage(song.id).then((res) => {
+        if (!res.success) {
+          console.error('Failed to log song usage:', res.error)
+        }
+      })
+
+      toast(`Sent "${song.title}" live instantly!`, 'success')
+    },
+    [
+      setSlides,
+      setActiveSlideId,
+      setActiveServiceId,
+      setLiveSlides,
+      setLiveId,
+      setLiveSlideId,
+      setLiveOutputText,
+      toast
+    ]
+  )
+
+  const handleSaveSong = useCallback(
+    async (
+      songData: {
+        title: string
+        artist: string | null
+        composer: string | null
+        lyrics: string | null
+        verseArrangement: string | null
+        isFavorite: boolean
+      },
+      tags: string[]
+    ): Promise<void> => {
+      const { createSong, updateSong } = useSongStore.getState()
+
+      if (isNewSong) {
+        const newId = `song-${Date.now()}`
+        const newSongData = {
+          ...songData,
+          id: newId,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }
+        const success = await createSong(newSongData, tags)
+        if (success) {
+          toast(`Created song "${songData.title}"`, 'success')
+          setEditingSong(null)
+          setIsNewSong(false)
+          // Preview the newly created song
+          const createdSong: SongWithTags = {
+            ...newSongData,
+            tags: tags.map((t, idx) => ({
+              id: `tag-${idx}-${Date.now()}`,
+              name: t,
+              createdAt: new Date()
+            }))
+          }
+          handlePreviewLibrarySong(createdSong)
+        } else {
+          toast('Failed to create song', 'danger')
+        }
+      } else if (editingSong) {
+        const success = await updateSong(editingSong.id, songData, tags)
+        if (success) {
+          toast(`Updated song "${songData.title}"`, 'success')
+          setEditingSong(null)
+          setIsNewSong(false)
+          // Preview the updated song
+          const updatedSong: SongWithTags = {
+            ...editingSong,
+            ...songData,
+            tags: tags.map((t, idx) => ({
+              id: `tag-${idx}-${Date.now()}`,
+              name: t,
+              createdAt: new Date()
+            }))
+          }
+          handlePreviewLibrarySong(updatedSong)
+        } else {
+          toast('Failed to update song', 'danger')
+        }
+      }
+    },
+    [isNewSong, editingSong, handlePreviewLibrarySong, toast]
+  )
+
+  const handleDeleteSong = useCallback(
+    async (id: string): Promise<void> => {
+      const { deleteSong } = useSongStore.getState()
+      const success = await deleteSong(id)
+      if (success) {
+        toast('Song deleted successfully', 'success')
+        setEditingSong(null)
+        setIsNewSong(false)
+        if (previewSong?.id === id) {
+          setPreviewSong(null)
+          setSlides([])
+          setActiveSlideId('')
+        }
+      } else {
+        toast('Failed to delete song', 'danger')
+      }
+    },
+    [previewSong, setSlides, setActiveSlideId, toast]
   )
 
   const handleAddItem = (type: ServiceItem['type']): void => {
@@ -1533,31 +1727,56 @@ function App(): React.JSX.Element {
           )}
           <WorkspaceLayout
             left={
-              <ServiceFlow
-                items={items}
-                activeId={activeServiceId}
-                liveId={liveId}
-                onSelect={handleSelectService}
-                onDoubleClickItem={handleDoubleClickItem}
-                onUndo={undo}
-                onRedo={redo}
-                canUndo={canUndo()}
-                canRedo={canRedo()}
-                onAddItem={handleAddItem}
-                onRemoveItem={handleRemoveItem}
-                onReorder={setItems}
-                onDuplicateItem={handleDuplicateItem}
-                onRenameItem={handleRenameItem}
-                onMoveUp={handleMoveUp}
-                onMoveDown={handleMoveDown}
-                onEditNotes={handleOpenEditNotes}
-                onClearAll={() => setIsClearAllModalOpen(true)}
-                onApplyTemplate={() => setIsTemplateModalOpen(true)}
-                onSaveTemplate={() => {
-                  setNewTemplateName('')
-                  setNewTemplateDesc('')
-                  setIsSaveTemplateModalOpen(true)
-                }}
+              <LeftPanelStack
+                renderServiceFlow={(dragHandle) => (
+                  <ServiceFlow
+                    dragHandle={dragHandle}
+                    items={items}
+                    activeId={activeServiceId}
+                    liveId={liveId}
+                    onSelect={handleSelectService}
+                    onDoubleClickItem={handleDoubleClickItem}
+                    onUndo={undo}
+                    onRedo={redo}
+                    canUndo={canUndo()}
+                    canRedo={canRedo()}
+                    onAddItem={handleAddItem}
+                    onRemoveItem={handleRemoveItem}
+                    onReorder={setItems}
+                    onDuplicateItem={handleDuplicateItem}
+                    onRenameItem={handleRenameItem}
+                    onMoveUp={handleMoveUp}
+                    onMoveDown={handleMoveDown}
+                    onEditNotes={handleOpenEditNotes}
+                    onClearAll={() => setIsClearAllModalOpen(true)}
+                    onApplyTemplate={() => setIsTemplateModalOpen(true)}
+                    onSaveTemplate={() => {
+                      setNewTemplateName('')
+                      setNewTemplateDesc('')
+                      setIsSaveTemplateModalOpen(true)
+                    }}
+                  />
+                )}
+                renderLibraryBrowser={(dragHandle) => (
+                  <SongLibraryBrowser
+                    dragHandle={dragHandle}
+                    onSelectSong={handlePreviewLibrarySong}
+                    onDoubleClickSong={handleLiveLibrarySong}
+                    onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
+                    onNewSong={() => {
+                      setIsNewSong(true)
+                      setEditingSong(null)
+                      setCenterPaneTab('editor')
+                    }}
+                    onEditSong={(song) => {
+                      setEditingSong(song)
+                      setIsNewSong(false)
+                      setCenterPaneTab('editor')
+                      handlePreviewLibrarySong(song)
+                    }}
+                    selectedSongId={previewSong?.id}
+                  />
+                )}
               />
             }
             leftCollapsed={panelStates?.leftCollapsed}
@@ -1568,14 +1787,59 @@ function App(): React.JSX.Element {
               updatePanelStates({ topCenterCollapsed: collapsed })
             }
             bottomCenter={
-              <SlideEditor
-                slides={slides}
-                activeSlideId={activeSlideId}
-                liveSlideId={liveSlideId}
-                onSelectSlide={setActiveSlideId}
-                onDoubleClickSlide={handleDoubleClickSlide}
-                serviceTitle={activeServiceItem.title}
-              />
+              editingSong !== null || isNewSong ? (
+                <div className="flex flex-col h-full bg-background overflow-hidden">
+                  <div className="px-md pt-xs border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
+                    <div className="flex-1">
+                      <Tabs
+                        variant="underline"
+                        activeId={centerPaneTab}
+                        onChange={(id) => setCenterPaneTab(id as 'slides' | 'editor')}
+                        items={[
+                          { id: 'editor', label: 'Song Editor' },
+                          { id: 'slides', label: 'Slide Presentation' }
+                        ]}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex-1 min-h-0 relative">
+                    {centerPaneTab === 'editor' ? (
+                      <SongEditor
+                        key={editingSong ? editingSong.id : 'new-song'}
+                        song={editingSong}
+                        onSave={handleSaveSong}
+                        onCancel={() => {
+                          setEditingSong(null)
+                          setIsNewSong(false)
+                        }}
+                        onDelete={handleDeleteSong}
+                      />
+                    ) : (
+                      <SlideEditor
+                        slides={slides}
+                        activeSlideId={activeSlideId}
+                        liveSlideId={liveSlideId}
+                        onSelectSlide={setActiveSlideId}
+                        onDoubleClickSlide={handleDoubleClickSlide}
+                        serviceTitle={
+                          previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <SlideEditor
+                  slides={slides}
+                  activeSlideId={activeSlideId}
+                  liveSlideId={liveSlideId}
+                  onSelectSlide={setActiveSlideId}
+                  onDoubleClickSlide={handleDoubleClickSlide}
+                  serviceTitle={
+                    previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title
+                  }
+                />
+              )
             }
             bottom={
               <MediaBrowser

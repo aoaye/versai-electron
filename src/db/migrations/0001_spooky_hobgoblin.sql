@@ -1,0 +1,1 @@
+ALTER TABLE `songs` ADD `is_favorite` integer DEFAULT false NOT NULL;

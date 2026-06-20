@@ -8,6 +8,7 @@ export const songs = sqliteTable('songs', {
   composer: text('composer'),
   lyrics: text('lyrics'),
   verseArrangement: text('verse_arrangement'), // Example: V1 C V2 C B C
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
