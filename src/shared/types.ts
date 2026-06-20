@@ -108,6 +108,25 @@ export interface UpdateStatus {
   releaseNotes?: string
 }
 
+export interface SongTagInfo {
+  id: string
+  name: string
+  createdAt: Date
+}
+
+export interface SongWithTags {
+  id: string
+  title: string
+  artist: string | null
+  composer: string | null
+  lyrics: string | null
+  verseArrangement: string | null
+  isFavorite: boolean
+  createdAt: Date
+  updatedAt: Date
+  tags: SongTagInfo[]
+}
+
 export interface VersaiAPI {
   fs: {
     selectDirectory: () => Promise<IpcResponse<string>>
@@ -140,6 +159,14 @@ export interface VersaiAPI {
       items: ProjectItem[],
       slidesData: Record<string, ProjectSlide[]>
     ) => Promise<IpcResponse<ProjectMetadata>>
+  }
+  songs: {
+    getAll: () => Promise<IpcResponse<SongWithTags[]>>
+    getById: (id: string) => Promise<IpcResponse<SongWithTags | null>>
+    toggleFavorite: (id: string) => Promise<IpcResponse<void>>
+    logRecentUsage: (id: string) => Promise<IpcResponse<void>>
+    getRecent: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
+    getMostUsed: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
   }
   app: {
     signalReady: () => void

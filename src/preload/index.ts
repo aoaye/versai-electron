@@ -28,6 +28,14 @@ const api: VersaiAPI = {
     save: (metadata, items, slidesData) =>
       ipcRenderer.invoke('project:save', metadata, items, slidesData)
   },
+  songs: {
+    getAll: () => ipcRenderer.invoke('songs:getAll'),
+    getById: (id) => ipcRenderer.invoke('songs:getById', id),
+    toggleFavorite: (id) => ipcRenderer.invoke('songs:toggleFavorite', id),
+    logRecentUsage: (id) => ipcRenderer.invoke('songs:logRecentUsage', id),
+    getRecent: (limit) => ipcRenderer.invoke('songs:getRecent', limit),
+    getMostUsed: (limit) => ipcRenderer.invoke('songs:getMostUsed', limit)
+  },
   app: {
     signalReady: () => ipcRenderer.send('renderer-ready'),
     onMenuAction: (callback: (action: string) => void): (() => void) => {

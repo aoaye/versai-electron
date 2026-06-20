@@ -65,6 +65,7 @@ export interface ServiceFlowProps {
   onClearAll?: () => void
   onApplyTemplate?: () => void
   onSaveTemplate?: () => void
+  dragHandle?: React.ReactNode
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
@@ -239,22 +240,9 @@ const SortableItem: React.FC<SortableItemProps> = ({
         }`}
       />
 
-      {/* Drag handle — only visible on hover */}
-      <div
-        {...attributes}
-        {...listeners}
-        onClick={(e) => e.stopPropagation()}
-        className={`flex-shrink-0 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity pl-xs ${
-          isActive ? 'text-white/50' : 'text-text-muted'
-        }`}
-        title="Drag to reorder"
-      >
-        <DotsSix size={14} weight="bold" />
-      </div>
-
       {/* Index number */}
       <span
-        className={`flex-shrink-0 text-[10px] font-mono w-4 text-right ${
+        className={`flex-shrink-0 text-[10px] font-mono w-4 text-right ml-xs ${
           isActive ? 'text-white/50' : 'text-text-muted'
         }`}
       >
@@ -354,6 +342,19 @@ const SortableItem: React.FC<SortableItemProps> = ({
           items={dropdownItems}
         />
       </div>
+
+      {/* Drag handle — to the right of options, with enough space */}
+      <div
+        {...attributes}
+        {...listeners}
+        onClick={(e) => e.stopPropagation()}
+        className={`flex-shrink-0 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity ml-sm mr-xs flex items-center ${
+          isActive ? 'text-white/50' : 'text-text-muted hover:text-text-primary'
+        }`}
+        title="Drag to reorder"
+      >
+        <DotsSix size={14} weight="bold" />
+      </div>
     </div>
   )
 }
@@ -379,7 +380,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onEditNotes,
   onClearAll,
   onApplyTemplate,
-  onSaveTemplate
+  onSaveTemplate,
+  dragHandle
 }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -406,9 +408,12 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
     <div className="flex flex-col h-full bg-background-elevated select-none">
       {/* Header */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
-        <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">
-          Service Flow
-        </span>
+        <div className="flex items-center gap-xs">
+          {dragHandle}
+          <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">
+            Service Flow
+          </span>
+        </div>
         <div className="flex items-center gap-xs">
           {onUndo && (
             <button

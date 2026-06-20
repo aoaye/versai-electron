@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { eq, desc, sql, count } from 'drizzle-orm'
 import { getDb } from '../db'
-import { songs, tags, songTags } from '../schema'
+import { songs, tags, songTags, recentItems } from '../schema'
 
 export interface SongTagInfo {
   id: string
@@ -15,6 +15,7 @@ export interface SongWithTags {
   composer: string | null
   lyrics: string | null
   verseArrangement: string | null
+  isFavorite: boolean
   createdAt: Date
   updatedAt: Date
   tags: SongTagInfo[]
@@ -93,6 +94,7 @@ export async function createSong(
     composer?: string | null
     lyrics?: string | null
     verseArrangement?: string | null
+    isFavorite?: boolean
     createdAt: Date
     updatedAt: Date
   },
@@ -101,7 +103,12 @@ export async function createSong(
   const db = getDb()
 
   db.transaction((tx) => {
-    tx.insert(songs).values(songData).run()
+    tx.insert(songs)
+      .values({
+        ...songData,
+        isFavorite: songData.isFavorite ?? false
+      })
+      .run()
 
     for (const tagName of tagNames) {
       let tag = tx.select().from(tags).where(eq(tags.name, tagName)).get()
@@ -137,6 +144,7 @@ export async function updateSong(
     composer: string | null
     lyrics: string | null
     verseArrangement: string | null
+    isFavorite: boolean
     updatedAt: Date
   }>,
   tagNames?: string[]
@@ -182,4 +190,122 @@ export async function updateSong(
 export async function deleteSong(id: string): Promise<void> {
   const db = getDb()
   await db.delete(songs).where(eq(songs.id, id)).run()
+}
+
+/**
+ * Toggle the favorite status of a song.
+ */
+export async function toggleSongFavorite(id: string): Promise<void> {
+  const db = getDb()
+  const song = await db
+    .select({ isFavorite: songs.isFavorite })
+    .from(songs)
+    .where(eq(songs.id, id))
+    .get()
+  if (!song) return
+  await db.update(songs).set({ isFavorite: !song.isFavorite }).where(eq(songs.id, id)).run()
+}
+
+/**
+ * Log when a song is used (e.g. presented or opened).
+ */
+export async function logSongUsage(songId: string): Promise<void> {
+  const db = getDb()
+  const id = `recent-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
+  await db
+    .insert(recentItems)
+    .values({
+      id,
+      itemType: 'song',
+      itemId: songId,
+      openedAt: new Date()
+    })
+    .run()
+}
+
+/**
+ * Helper to fetch tags for a list of song IDs.
+ */
+async function getTagsForSongs(songIds: string[]): Promise<Record<string, SongTagInfo[]>> {
+  if (songIds.length === 0) return {}
+  const db = getDb()
+  const allMappings = await db
+    .select({
+      songId: songTags.songId,
+      tag: {
+        id: tags.id,
+        name: tags.name,
+        createdAt: tags.createdAt
+      }
+    })
+    .from(songTags)
+    .innerJoin(tags, eq(songTags.tagId, tags.id))
+    .all()
+
+  return allMappings.reduce<Record<string, SongTagInfo[]>>((acc, mapping) => {
+    if (songIds.includes(mapping.songId)) {
+      if (!acc[mapping.songId]) {
+        acc[mapping.songId] = []
+      }
+      acc[mapping.songId].push(mapping.tag)
+    }
+    return acc
+  }, {})
+}
+
+/**
+ * Get recently used songs.
+ */
+export async function getRecentSongs(limit = 10): Promise<SongWithTags[]> {
+  const db = getDb()
+
+  // Find unique songs ordered by latest opened_at in recent_items
+  const recentRows = await db
+    .select({
+      song: songs,
+      latestOpened: sql<number>`MAX(${recentItems.openedAt})`
+    })
+    .from(recentItems)
+    .innerJoin(songs, eq(recentItems.itemId, songs.id))
+    .where(eq(recentItems.itemType, 'song'))
+    .groupBy(songs.id)
+    .orderBy(desc(sql`MAX(${recentItems.openedAt})`))
+    .limit(limit)
+    .all()
+
+  const songIds = recentRows.map((r) => r.song.id)
+  const tagMappings = await getTagsForSongs(songIds)
+
+  return recentRows.map((r) => ({
+    ...r.song,
+    tags: tagMappings[r.song.id] || []
+  }))
+}
+
+/**
+ * Get most frequently used songs.
+ */
+export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
+  const db = getDb()
+
+  const mostUsedRows = await db
+    .select({
+      song: songs,
+      useCount: count()
+    })
+    .from(recentItems)
+    .innerJoin(songs, eq(recentItems.itemId, songs.id))
+    .where(eq(recentItems.itemType, 'song'))
+    .groupBy(songs.id)
+    .orderBy(desc(count()))
+    .limit(limit)
+    .all()
+
+  const songIds = mostUsedRows.map((r) => r.song.id)
+  const tagMappings = await getTagsForSongs(songIds)
+
+  return mostUsedRows.map((r) => ({
+    ...r.song,
+    tags: tagMappings[r.song.id] || []
+  }))
 }

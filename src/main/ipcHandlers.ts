@@ -16,6 +16,14 @@ import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 import { getSqlite, closeDatabase, initDatabase } from '../db'
 import { getMainWindow } from './windowManager'
+import {
+  getAllSongs,
+  getSongById,
+  toggleSongFavorite,
+  logSongUsage,
+  getRecentSongs,
+  getMostUsedSongs
+} from '../db/repositories/songRepository'
 
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
@@ -218,6 +226,73 @@ export function registerIpcHandlers(): void {
         const stmt = sqlite.prepare(sql)
         stmt.run(...params)
         return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  // --- Songs Module ---
+  ipcMain.handle('songs:getAll', async (): Promise<IpcResponse<unknown>> => {
+    try {
+      const data = await getAllSongs()
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('songs:getById', async (_event, id: string): Promise<IpcResponse<unknown>> => {
+    try {
+      const data = await getSongById(id)
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('songs:toggleFavorite', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await toggleSongFavorite(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('songs:logRecentUsage', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await logSongUsage(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'songs:getRecent',
+    async (_event, limit?: number): Promise<IpcResponse<unknown>> => {
+      try {
+        const data = await getRecentSongs(limit)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'songs:getMostUsed',
+    async (_event, limit?: number): Promise<IpcResponse<unknown>> => {
+      try {
+        const data = await getMostUsedSongs(limit)
+        return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }

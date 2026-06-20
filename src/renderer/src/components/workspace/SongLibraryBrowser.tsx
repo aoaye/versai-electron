@@ -1,0 +1,289 @@
+import React, { useEffect } from 'react'
+import {
+  MagnifyingGlass,
+  Star,
+  Tag,
+  ArrowsDownUp,
+  Plus,
+  MusicNote,
+  BookOpen,
+  XCircle,
+  Spinner
+} from '@phosphor-icons/react'
+import { useSongStore } from '../../stores'
+import { Dropdown } from '../ui'
+import { SongWithTags } from '../../../../shared/types'
+
+interface SongLibraryBrowserProps {
+  onSelectSong: (song: SongWithTags) => void
+  onDoubleClickSong: (song: SongWithTags) => void
+  onAddSelectedToFlow: () => void
+  selectedSongId?: string
+  dragHandle?: React.ReactNode
+}
+
+export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
+  onSelectSong,
+  onDoubleClickSong,
+  onAddSelectedToFlow,
+  selectedSongId,
+  dragHandle
+}) => {
+  const {
+    loading,
+    searchQuery,
+    selectedTagId,
+    favoritesOnly,
+    sortBy,
+    fetchSongs,
+    toggleFavorite,
+    setSearchQuery,
+    setSelectedTagId,
+    setFavoritesOnly,
+    setSortBy,
+    getAllTags,
+    getFilteredSongs
+  } = useSongStore()
+
+  // Fetch songs on mount
+  useEffect(() => {
+    fetchSongs()
+  }, [fetchSongs])
+
+  const filteredSongs = getFilteredSongs()
+  const tagsList = getAllTags()
+  const selectedTag = tagsList.find((t) => t.id === selectedTagId)
+
+  // Map sort keys to human names
+  const sortLabels = {
+    title: 'Sort: Title',
+    artist: 'Sort: Artist',
+    recent: 'Sort: Recent',
+    popular: 'Sort: Popular'
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden">
+      {/* Header Tabs */}
+      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-xs">
+          {dragHandle}
+          <div className="flex items-center gap-sm ml-xs">
+            <button
+              type="button"
+              className="text-[10px] font-black uppercase tracking-widest text-text-primary border-b border-action-primary pb-[2px] flex items-center gap-2xs focus:outline-none"
+            >
+              <MusicNote size={10} weight="bold" />
+              Songs
+            </button>
+            <button
+              type="button"
+              disabled
+              title="Scriptures tab coming soon"
+              className="text-[10px] font-black uppercase tracking-widest text-text-muted cursor-not-allowed opacity-40 pb-[2px] flex items-center gap-2xs focus:outline-none"
+            >
+              <BookOpen size={10} weight="bold" />
+              Scriptures
+            </button>
+          </div>
+        </div>
+
+        {/* Add to Flow Button on the far right */}
+        <button
+          type="button"
+          disabled={!selectedSongId}
+          onClick={onAddSelectedToFlow}
+          title={selectedSongId ? 'Add to Flow' : 'Select a library item to add it to service flow'}
+          className={`p-[5px] rounded-md transition-all focus:outline-none border flex items-center justify-center ${
+            selectedSongId
+              ? 'bg-action-primary text-white border-transparent hover:bg-action-primary-hover cursor-pointer shadow-sm'
+              : 'bg-background-secondary text-text-muted/40 cursor-not-allowed border-border-subtle/50'
+          }`}
+        >
+          <Plus size={11} weight="bold" />
+        </button>
+      </div>
+
+      {/* Search & Filter Toolbar */}
+      <div className="p-xs border-b border-border-subtle bg-background-elevated flex flex-col gap-xs shrink-0">
+        {/* Search Input */}
+        <div className="relative flex items-center">
+          <MagnifyingGlass
+            size={12}
+            className="absolute left-xs text-text-muted pointer-events-none"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search title, lyrics, or artist..."
+            className="w-full text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 flex items-center justify-center"
+            >
+              <XCircle size={12} weight="fill" />
+            </button>
+          )}
+        </div>
+
+        {/* Toolbar Buttons */}
+        <div className="flex items-center gap-xs justify-between">
+          <div className="flex items-center gap-2xs">
+            {/* Favorites Star Filter Toggle */}
+            <button
+              type="button"
+              onClick={() => setFavoritesOnly(!favoritesOnly)}
+              title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
+              className={`p-xs border rounded-md transition-all cursor-pointer flex items-center justify-center ${
+                favoritesOnly
+                  ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
+                  : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+              }`}
+            >
+              <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
+            </button>
+
+            {/* Tag Filter Dropdown */}
+            <Dropdown
+              align="left"
+              trigger={
+                <button
+                  type="button"
+                  title="Filter by tag"
+                  className={`px-sm py-xs border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
+                    selectedTagId
+                      ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
+                      : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                  }`}
+                >
+                  <Tag size={10} weight={selectedTagId ? 'fill' : 'bold'} />
+                  {selectedTag ? selectedTag.name : 'Tags'}
+                </button>
+              }
+              items={[
+                {
+                  id: 'all-tags',
+                  label: 'All Tags',
+                  onClick: () => setSelectedTagId(null),
+                  icon: <Tag size={10} weight="bold" />
+                },
+                ...tagsList.map((tag) => ({
+                  id: tag.id,
+                  label: tag.name,
+                  onClick: () => setSelectedTagId(tag.id),
+                  icon: <Tag size={10} weight="bold" />
+                }))
+              ]}
+            />
+          </div>
+
+          {/* Sort Dropdown */}
+          <Dropdown
+            align="right"
+            trigger={
+              <button
+                type="button"
+                className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
+              >
+                <ArrowsDownUp size={10} weight="bold" />
+                {sortLabels[sortBy]}
+              </button>
+            }
+            items={[
+              {
+                id: 'sort-title',
+                label: 'Alphabetical: Title',
+                onClick: () => setSortBy('title')
+              },
+              {
+                id: 'sort-artist',
+                label: 'Alphabetical: Artist',
+                onClick: () => setSortBy('artist')
+              },
+              {
+                id: 'sort-recent',
+                label: 'Recently Used',
+                onClick: () => setSortBy('recent')
+              },
+              {
+                id: 'sort-popular',
+                label: 'Most Used',
+                onClick: () => setSortBy('popular')
+              }
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Song List Content */}
+      <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[2px]">
+        {loading ? (
+          <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center text-text-muted">
+            <Spinner size={20} className="animate-spin text-action-primary" />
+            <span className="text-[10px] font-medium">Loading song library...</span>
+          </div>
+        ) : filteredSongs.length > 0 ? (
+          filteredSongs.map((song) => {
+            const isSelected = selectedSongId === song.id
+
+            return (
+              <div
+                key={song.id}
+                onClick={() => onSelectSong(song)}
+                onDoubleClick={() => onDoubleClickSong(song)}
+                className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-background-secondary'
+                    : 'bg-transparent hover:bg-background-secondary/35'
+                }`}
+                title="Click to preview, Double click to send live"
+              >
+                {/* Song details */}
+                <div className="flex flex-col min-w-0 flex-1 pr-xs">
+                  <span className={`text-[11px] font-semibold truncate text-text-primary`}>
+                    {song.title}
+                  </span>
+                  <span className="text-[9px] text-text-muted truncate">
+                    {song.artist || 'Unknown Artist'}
+                  </span>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="flex items-center gap-[3px] shrink-0">
+                  {/* Favorite Star Icon (Far Right) */}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      toggleFavorite(song.id)
+                    }}
+                    className={`p-[3px] rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
+                      song.isFavorite
+                        ? 'text-amber-400 opacity-100'
+                        : 'text-text-muted/30 hover:text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100'
+                    }`}
+                    title={song.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
+                  >
+                    <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
+                  </button>
+                </div>
+              </div>
+            )
+          })
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
+            <MusicNote size={24} weight="thin" className="text-text-muted" />
+            <span className="text-[10px] text-text-muted font-medium">No songs found</span>
+            <span className="text-[9px] text-text-muted/70">
+              Try adjusting your filters or search
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

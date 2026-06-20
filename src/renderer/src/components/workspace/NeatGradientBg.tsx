@@ -7,7 +7,7 @@ interface NeatGradientBgProps {
   type?: 'preview' | 'live'
 }
 
-interface OptimizedNeatGradient extends NeatGradient {
+interface OptimizedNeatGradient {
   _isVisible: boolean
   _visibilityHandler?: () => void
 }
