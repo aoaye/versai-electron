@@ -719,7 +719,10 @@ export function registerIpcHandlers(): void {
   // --- Bible Module Loader ---
   ipcMain.handle(
     'bible:install',
-    async (): Promise<IpcResponse<{ taskId: string; translationId: string; name: string }>> => {
+    async (
+      _event,
+      taskId: string
+    ): Promise<IpcResponse<{ taskId: string; translationId: string; name: string }>> => {
       try {
         const result = await dialog.showOpenDialog({
           title: 'Install Bible Translation',
@@ -740,7 +743,8 @@ export function registerIpcHandlers(): void {
         const parsed = parseBibleFile(fileContent, fileName)
         const translationId = parsed.translationName.replace(/[^a-z0-9]/gi, '_').toUpperCase()
         const name = parsed.translationName
-        const taskId = `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+        const finalTaskId =
+          taskId || `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
 
         // Start asynchronous insert loop in background (non-blocking)
         installBibleTranslationAsync(
@@ -752,7 +756,7 @@ export function registerIpcHandlers(): void {
             const win = getMainWindow()
             if (win) {
               win.webContents.send('bible:install-progress', {
-                taskId,
+                taskId: finalTaskId,
                 translationId,
                 name,
                 progress,
@@ -764,7 +768,7 @@ export function registerIpcHandlers(): void {
           const win = getMainWindow()
           if (win) {
             win.webContents.send('bible:install-progress', {
-              taskId,
+              taskId: finalTaskId,
               translationId,
               name,
               progress: 0,
@@ -774,7 +778,7 @@ export function registerIpcHandlers(): void {
           }
         })
 
-        return { success: true, data: { taskId, translationId, name } }
+        return { success: true, data: { taskId: finalTaskId, translationId, name } }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }

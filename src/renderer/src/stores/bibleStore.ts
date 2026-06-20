@@ -66,52 +66,70 @@ export const useBibleStore = create<BibleState>((set, get) => {
     },
 
     installTranslation: async (toastApi) => {
+      const taskId = `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+      // Spawn persistent starting toast
+      const toastId = toastApi.toast('Starting installation...', 'info', 0)
+      activeTasksToasts.set(taskId, toastId)
+
+      // Set up local callback for this specific task BEFORE starting install
+      const removeListener = window.api.bible.onInstallProgress((progressData) => {
+        if (progressData.taskId !== taskId) return
+
+        if (progressData.status === 'installing') {
+          toastApi.updateToast(toastId, {
+            message: `Installing ${progressData.name} (${progressData.progress}%)...`,
+            progress: progressData.progress
+          })
+        } else if (progressData.status === 'completed') {
+          toastApi.updateToast(toastId, {
+            message: `Installed ${progressData.name} successfully!`,
+            type: 'success',
+            progress: 100,
+            duration: 3000
+          })
+          get().fetchInstalled()
+          removeListener()
+        } else if (progressData.status === 'failed') {
+          toastApi.updateToast(toastId, {
+            message: `Installation of ${progressData.name} failed: ${progressData.error}`,
+            type: 'danger',
+            progress: undefined,
+            duration: 5000
+          })
+          removeListener()
+        }
+      })
+
       try {
-        const res = await window.api.bible.install()
+        const res = await window.api.bible.install(taskId)
         if (!res.success) {
-          if (res.error?.message !== 'Canceled') {
-            toastApi.toast(`Installation failed: ${res.error?.message}`, 'danger')
+          removeListener()
+          if (res.error?.message === 'Canceled') {
+            toastApi.updateToast(toastId, {
+              message: 'Installation canceled',
+              type: 'warning',
+              progress: undefined,
+              duration: 2000
+            })
+          } else {
+            toastApi.updateToast(toastId, {
+              message: `Installation failed: ${res.error?.message}`,
+              type: 'danger',
+              progress: undefined,
+              duration: 4000
+            })
           }
           return
         }
-
-        const { taskId, name } = res.data!
-
-        // Spawn persistent progress toast
-        const toastId = toastApi.toast(`Installing ${name} (0%)...`, 'info', 0)
-        activeTasksToasts.set(taskId, toastId)
-
-        // Set up local callback for this specific task
-        const removeListener = window.api.bible.onInstallProgress((progressData) => {
-          if (progressData.taskId !== taskId) return
-
-          if (progressData.status === 'installing') {
-            toastApi.updateToast(toastId, {
-              message: `Installing ${name} (${progressData.progress}%)...`,
-              progress: progressData.progress
-            })
-          } else if (progressData.status === 'completed') {
-            toastApi.updateToast(toastId, {
-              message: `Installed ${name} successfully!`,
-              type: 'success',
-              progress: 100,
-              duration: 3000
-            })
-            get().fetchInstalled()
-            removeListener()
-          } else if (progressData.status === 'failed') {
-            toastApi.updateToast(toastId, {
-              message: `Installation of ${name} failed: ${progressData.error}`,
-              type: 'danger',
-              progress: undefined,
-              duration: 5000
-            })
-            removeListener()
-          }
-        })
       } catch (err: unknown) {
+        removeListener()
         const message = err instanceof Error ? err.message : String(err)
-        toastApi.toast(`Failed to start installation: ${message}`, 'danger')
+        toastApi.updateToast(toastId, {
+          message: `Failed to start installation: ${message}`,
+          type: 'danger',
+          progress: undefined,
+          duration: 4000
+        })
       }
     },
 

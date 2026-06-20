@@ -70,7 +70,7 @@ const api: VersaiAPI = {
     }
   },
   bible: {
-    install: () => ipcRenderer.invoke('bible:install'),
+    install: (taskId: string) => ipcRenderer.invoke('bible:install', taskId),
     getInstalled: () => ipcRenderer.invoke('bible:getInstalled'),
     uninstall: (translationId: string) => ipcRenderer.invoke('bible:uninstall', translationId),
     onInstallProgress: (
