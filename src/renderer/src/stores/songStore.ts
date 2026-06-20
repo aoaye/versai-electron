@@ -176,7 +176,8 @@ export const useSongStore = create<SongState>((set, get) => ({
         (s) =>
           s.title.toLowerCase().includes(query) ||
           (s.artist && s.artist.toLowerCase().includes(query)) ||
-          (s.lyrics && s.lyrics.toLowerCase().includes(query))
+          (s.lyrics && s.lyrics.toLowerCase().includes(query)) ||
+          s.tags.some((t) => t.name.toLowerCase().includes(query))
       )
     }
 

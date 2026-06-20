@@ -170,6 +170,13 @@ describe('songStore', () => {
       expect(filtered[0].title).toBe('Amazing Grace')
     })
 
+    it('filters by search query matching tag names case-insensitively', () => {
+      act(() => useSongStore.getState().setSearchQuery('worship'))
+      const filtered = useSongStore.getState().getFilteredSongs()
+      expect(filtered).toHaveLength(1)
+      expect(filtered[0].title).toBe('How Great Thou Art')
+    })
+
     it('sorts by artist', () => {
       act(() => useSongStore.getState().setSortBy('artist'))
       const filtered = useSongStore.getState().getFilteredSongs()
