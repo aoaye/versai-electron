@@ -1,7 +1,7 @@
 # VRS-038 — Implement Lyrics Search: Completion Log
 
 **Branch:** `vrs-038`
-**Merged to:** _Pending review_
+**Merged to:** `main`
 
 ---
 
