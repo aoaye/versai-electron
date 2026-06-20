@@ -1,7 +1,7 @@
 # VRS-037 — Add Song-to-Service Flow Actions: Completion Log
 
 **Branch:** `vrs-037`
-**Merged to:** `main`
+**Merged to:** _Pending review_
 
 ---
 
@@ -10,6 +10,7 @@
 ### 1. Updated Interaction Model
 
 - Changed the double-click handler on library songs from `handleLiveLibrarySong` (present live instantly) to `handleAddSongToFlow` (append song to agenda service flow).
+- Added `e.stopPropagation()` and `e.preventDefault()` to the list row click and double-click event listeners to prevent event bubbling that could trigger unexpected selections or actions.
 - Updated the row card tooltip text from `"Click to preview, Double click to send live"` to `"Click to preview, Double click to add to service flow"`.
 - Single-click to select and preview remains unchanged.
 
