@@ -28,6 +28,13 @@ import {
   deleteSong
 } from '../db/repositories/songRepository'
 
+import { parseBibleFile } from './bibleIO'
+import {
+  getInstalledBibles,
+  uninstallBible,
+  installBibleTranslationAsync,
+  BibleTranslationInfo
+} from '../db/repositories/bibleRepository'
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
   const mm = String(date.getMonth() + 1).padStart(2, '0')
@@ -708,4 +715,93 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  // --- Bible Module Loader ---
+  ipcMain.handle(
+    'bible:install',
+    async (): Promise<IpcResponse<{ taskId: string; translationId: string; name: string }>> => {
+      try {
+        const result = await dialog.showOpenDialog({
+          title: 'Install Bible Translation',
+          filters: [
+            { name: 'Bible Translations', extensions: ['xml', 'usx', 'osis', 'usfm', 'txt'] }
+          ],
+          properties: ['openFile']
+        })
+
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: false, error: { message: 'Canceled' } }
+        }
+
+        const filePath = result.filePaths[0]
+        const fileContent = await fs.readFile(filePath, 'utf-8')
+        const fileName = path.basename(filePath)
+
+        const parsed = parseBibleFile(fileContent, fileName)
+        const translationId = parsed.translationName.replace(/[^a-z0-9]/gi, '_').toUpperCase()
+        const name = parsed.translationName
+        const taskId = `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+
+        // Start asynchronous insert loop in background (non-blocking)
+        installBibleTranslationAsync(
+          translationId,
+          name,
+          parsed.language,
+          parsed.verses,
+          (progress) => {
+            const win = getMainWindow()
+            if (win) {
+              win.webContents.send('bible:install-progress', {
+                taskId,
+                translationId,
+                name,
+                progress,
+                status: progress === 100 ? 'completed' : 'installing'
+              })
+            }
+          }
+        ).catch((err) => {
+          const win = getMainWindow()
+          if (win) {
+            win.webContents.send('bible:install-progress', {
+              taskId,
+              translationId,
+              name,
+              progress: 0,
+              status: 'failed',
+              error: err instanceof Error ? err.message : String(err)
+            })
+          }
+        })
+
+        return { success: true, data: { taskId, translationId, name } }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('bible:getInstalled', async (): Promise<IpcResponse<BibleTranslationInfo[]>> => {
+    try {
+      const bibles = await getInstalledBibles()
+      return { success: true, data: bibles }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'bible:uninstall',
+    async (_event, translationId: string): Promise<IpcResponse<void>> => {
+      try {
+        await uninstallBible(translationId)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 }

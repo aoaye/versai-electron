@@ -68,6 +68,37 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('window-state-changed', handler)
       }
     }
+  },
+  bible: {
+    install: () => ipcRenderer.invoke('bible:install'),
+    getInstalled: () => ipcRenderer.invoke('bible:getInstalled'),
+    uninstall: (translationId: string) => ipcRenderer.invoke('bible:uninstall', translationId),
+    onInstallProgress: (
+      callback: (data: {
+        taskId: string
+        translationId: string
+        name: string
+        progress: number
+        status: string
+        error?: string
+      }) => void
+    ): (() => void) => {
+      const handler = (
+        _event: unknown,
+        data: {
+          taskId: string
+          translationId: string
+          name: string
+          progress: number
+          status: string
+          error?: string
+        }
+      ): void => callback(data)
+      ipcRenderer.on('bible:install-progress', handler)
+      return () => {
+        ipcRenderer.removeListener('bible:install-progress', handler)
+      }
+    }
   }
 }
 

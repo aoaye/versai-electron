@@ -232,4 +232,29 @@ export interface VersaiAPI {
     isMaximized: () => Promise<boolean>
     onStateChange: (callback: (isMaximized: boolean) => void) => () => void
   }
+  bible: {
+    install: () => Promise<IpcResponse<{ taskId: string; translationId: string; name: string }>>
+    getInstalled: () => Promise<
+      IpcResponse<
+        {
+          id: string
+          name: string
+          language: string
+          createdAt: Date
+          updatedAt: Date
+        }[]
+      >
+    >
+    uninstall: (translationId: string) => Promise<IpcResponse<void>>
+    onInstallProgress: (
+      callback: (data: {
+        taskId: string
+        translationId: string
+        name: string
+        progress: number
+        status: string
+        error?: string
+      }) => void
+    ) => () => void
+  }
 }

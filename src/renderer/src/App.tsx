@@ -31,7 +31,8 @@ import {
   useOutputStore,
   useMediaStore,
   useSettingsStore,
-  useSongStore
+  useSongStore,
+  useBibleStore
 } from './stores'
 
 // Mock Workspace Data
@@ -274,7 +275,10 @@ const getPresetLabel = (seconds: number): string => {
 
 function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
-  const { toast } = useToast()
+  const { toast, updateToast } = useToast()
+
+  const { installedBibles, fetchInstalled, installTranslation, uninstallTranslation } =
+    useBibleStore()
 
   // --- UI Preferences Modal States ---
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
@@ -384,11 +388,12 @@ function App(): React.JSX.Element {
   } = useSettingsStore()
 
   useEffect(() => {
+    fetchInstalled()
     const timer = setTimeout(() => {
       window.api.app.signalReady()
     }, 500)
     return () => clearTimeout(timer)
-  }, [])
+  }, [fetchInstalled])
 
   // Active Service / Slide resolution helpers
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
@@ -2585,6 +2590,59 @@ function App(): React.JSX.Element {
               </Button>
               <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
                 📤 Export Song Library
+              </Button>
+            </div>
+          </div>
+
+          {/* Bible Translations Section */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">Bible Translations</span>
+            <p className="text-[10px] text-text-muted leading-relaxed">
+              Install and manage Bible translations locally. Supports OpenSong, Zefania, OSIS, USX,
+              and USFM formats.
+            </p>
+
+            {installedBibles && installedBibles.length > 0 ? (
+              <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs mt-2xs">
+                {installedBibles.map((bible) => (
+                  <div
+                    key={bible.id}
+                    className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                  >
+                    <div className="flex flex-col truncate flex-1 pr-sm">
+                      <span className="font-semibold text-text-primary truncate">{bible.name}</span>
+                      <span className="text-[10px] text-text-muted truncate font-sans">
+                        Language: {bible.language} | ID: {bible.id}
+                      </span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (window.confirm(`Are you sure you want to uninstall ${bible.name}?`)) {
+                          uninstallTranslation(bible.id, { toast })
+                        }
+                      }}
+                      className="text-status-danger hover:text-red-400 font-semibold text-[10px] h-7"
+                    >
+                      Uninstall
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-elevated/20 mt-2xs">
+                No Bible translations installed. Click below to install.
+              </div>
+            )}
+
+            <div className="flex gap-sm mt-2xs">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => installTranslation({ toast, updateToast })}
+              >
+                📥 Install Translation
               </Button>
             </div>
           </div>

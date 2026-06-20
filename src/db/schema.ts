@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, primaryKey, index } from 'drizzle-orm/sqlite-core'
 
 // 1. Songs Table
 export const songs = sqliteTable('songs', {
@@ -92,3 +92,36 @@ export const recentItems = sqliteTable('recent_items', {
   itemId: text('item_id').notNull(),
   openedAt: integer('opened_at', { mode: 'timestamp' }).notNull()
 })
+// 10. Bible Translations Table
+export const bibleTranslations = sqliteTable('bible_translations', {
+  id: text('id').primaryKey(), // e.g. 'KJV', 'ESV'
+  name: text('name').notNull(), // e.g. 'King James Version'
+  language: text('language').notNull().default('English'), // e.g. 'English', 'Spanish'
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 11. Bible Verses Table
+export const bibleVerses = sqliteTable(
+  'bible_verses',
+  {
+    id: text('id').primaryKey(), // e.g. 'KJV-1-1-1'
+    translationId: text('translation_id')
+      .notNull()
+      .references(() => bibleTranslations.id, { onDelete: 'cascade' }),
+    bookNumber: integer('book_number').notNull(), // 1-66
+    bookName: text('book_name').notNull(), // e.g. 'Genesis'
+    bookAbbreviation: text('book_abbreviation').notNull(), // e.g. 'Gen'
+    chapter: integer('chapter').notNull(),
+    verse: integer('verse').notNull(),
+    text: text('text').notNull()
+  },
+  (table) => ({
+    lookupIdx: index('bible_verses_lookup_idx').on(
+      table.translationId,
+      table.bookNumber,
+      table.chapter,
+      table.verse
+    )
+  })
+)
