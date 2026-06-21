@@ -153,9 +153,35 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const { slides, activeSlideId, countdownTimeLeft, isTimerActive, goLive } = usePresentationStore()
+  const { slides, activeSlideId, liveSlideId, countdownTimeLeft, isTimerActive, goLive } =
+    usePresentationStore()
   const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
-  const { defaultTransition, defaultTransitionDuration } = useSettingsStore()
+  const {
+    defaultTransition,
+    defaultTransitionDuration,
+    scriptureFont,
+    scriptureLayout,
+    scriptureBackground
+  } = useSettingsStore()
+
+  const isPreviewScripture = activeSlideId?.startsWith('scripture-')
+  const isLiveScripture = liveSlideId?.startsWith('scripture-')
+
+  const getFontClass = (font: string): string => {
+    switch (font) {
+      case 'serif':
+        return 'font-serif'
+      case 'mono':
+        return 'font-mono'
+      case 'outfit':
+        return 'font-outfit'
+      case 'playfair':
+        return 'font-playfair'
+      case 'sans':
+      default:
+        return 'font-sans'
+    }
+  }
 
   // Derive border/ring class based on active output mode
   const liveRingClass = isBlackout
@@ -194,12 +220,43 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
-            {previewBackgroundMedia && NEAT_CONFIGS[previewBackgroundMedia] && (
-              <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} type="preview" />
+            {isPreviewScripture && scriptureBackground === 'green' && (
+              <div className="absolute inset-0 bg-[#00ff00]" />
             )}
-            <span className="relative z-10 text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs">
-              {activePreviewText || 'No Slide Selected'}
-            </span>
+            {isPreviewScripture && scriptureBackground === 'black' && (
+              <div className="absolute inset-0 bg-black" />
+            )}
+            {(!isPreviewScripture || scriptureBackground === 'theme') &&
+              previewBackgroundMedia &&
+              NEAT_CONFIGS[previewBackgroundMedia] && (
+                <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} type="preview" />
+              )}
+
+            {isPreviewScripture && scriptureLayout === 'lower-third' ? (
+              (() => {
+                const parts = activePreviewText.split('\n\n')
+                const ref = parts[0] || ''
+                const body = parts.slice(1).join('\n\n') || ''
+                return (
+                  <div
+                    className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 ${getFontClass(scriptureFont)}`}
+                  >
+                    <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold">
+                      {ref}
+                    </span>
+                    <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] text-center max-w-[90%]">
+                      {body}
+                    </span>
+                  </div>
+                )
+              })()
+            ) : (
+              <span
+                className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs ${isPreviewScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
+              >
+                {activePreviewText || 'No Slide Selected'}
+              </span>
+            )}
             {isTimerActive && (
               <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
                 {formatTime(countdownTimeLeft)}
@@ -234,23 +291,56 @@ export const OutputPreview: React.FC = () => {
           <div
             className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
-            {!isBlackout && liveBackgroundMedia && NEAT_CONFIGS[liveBackgroundMedia] && (
-              <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} type="live" />
+            {!isBlackout && isLiveScripture && scriptureBackground === 'green' && (
+              <div className="absolute inset-0 bg-[#00ff00]" />
             )}
+            {!isBlackout && isLiveScripture && scriptureBackground === 'black' && (
+              <div className="absolute inset-0 bg-black" />
+            )}
+            {!isBlackout &&
+              (!isLiveScripture || scriptureBackground === 'theme') &&
+              liveBackgroundMedia &&
+              NEAT_CONFIGS[liveBackgroundMedia] && (
+                <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} type="live" />
+              )}
 
             {/* Output text */}
             <AnimatePresence mode={animMode}>
               {!isBlackout && !isLogoOnly && liveOutputText && (
-                <motion.span
+                <motion.div
                   key={liveOutputText}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: durationSec, ease: 'easeInOut' }}
-                  className="absolute inset-0 z-10 flex items-center justify-center p-xs text-white text-[10px] font-bold font-sans drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center select-text"
+                  className="absolute inset-0 z-10 p-xs flex flex-col items-center justify-center select-text"
                 >
-                  <span className="px-xs">{liveOutputText}</span>
-                </motion.span>
+                  {isLiveScripture && scriptureLayout === 'lower-third' ? (
+                    (() => {
+                      const parts = liveOutputText.split('\n\n')
+                      const ref = parts[0] || ''
+                      const body = parts.slice(1).join('\n\n') || ''
+                      return (
+                        <div
+                          className={`absolute bottom-xs left-xs right-xs bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 flex flex-col items-center justify-center text-center ${getFontClass(scriptureFont)}`}
+                        >
+                          <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold">
+                            {ref}
+                          </span>
+                          <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] text-center max-w-[90%]">
+                            {body}
+                          </span>
+                        </div>
+                      )
+                    })()
+                  ) : (
+                    <span
+                      className={`text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs ${isLiveScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
+                    >
+                      {liveOutputText}
+                    </span>
+                  )}
+                </motion.div>
               )}
             </AnimatePresence>
 

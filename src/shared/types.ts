@@ -101,6 +101,10 @@ export interface AppSettings {
   defaultTransitionDuration?: number
   performanceMode?: 'quality' | 'balanced' | 'low-power'
   bibleVersionDisplay?: 'id' | 'name'
+  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureLayout?: 'fullscreen' | 'lower-third'
+  scriptureBackground?: 'theme' | 'black' | 'green'
+  scriptureVerseLayout?: 'per-verse' | 'continuous'
 }
 
 export interface UpdateStatus {

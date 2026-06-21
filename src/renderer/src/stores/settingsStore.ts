@@ -22,6 +22,10 @@ export interface SettingsState {
   defaultTransitionDuration: number
   performanceMode: 'quality' | 'balanced' | 'low-power'
   bibleVersionDisplay: 'id' | 'name'
+  scriptureFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureLayout: 'fullscreen' | 'lower-third'
+  scriptureBackground: 'theme' | 'black' | 'green'
+  scriptureVerseLayout: 'per-verse' | 'continuous'
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -51,6 +55,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   defaultTransitionDuration: 300,
   performanceMode: 'balanced',
   bibleVersionDisplay: 'id',
+  scriptureFont: 'sans',
+  scriptureLayout: 'fullscreen',
+  scriptureBackground: 'theme',
+  scriptureVerseLayout: 'per-verse',
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -80,6 +88,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 300,
         performanceMode: res.data.performanceMode || 'balanced',
         bibleVersionDisplay: res.data.bibleVersionDisplay || 'id',
+        scriptureFont: res.data.scriptureFont || 'sans',
+        scriptureLayout: res.data.scriptureLayout || 'fullscreen',
+        scriptureBackground: res.data.scriptureBackground || 'theme',
+        scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

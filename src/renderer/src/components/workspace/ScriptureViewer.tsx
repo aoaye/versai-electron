@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from 'react'
-import { Plus, Star, BookOpen } from '@phosphor-icons/react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Plus, Star, BookOpen, Gear } from '@phosphor-icons/react'
 import {
   useScriptureStore,
   useBibleStore,
@@ -21,7 +21,14 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 }) => {
   const { toast } = useToast()
   const { activeTranslationId, installedBibles } = useBibleStore()
-  const { bibleVersionDisplay } = useSettingsStore()
+  const {
+    bibleVersionDisplay,
+    scriptureFont,
+    scriptureLayout,
+    scriptureBackground,
+    scriptureVerseLayout,
+    updateSettings
+  } = useSettingsStore()
   const {
     activeBook,
     activeChapter,
@@ -36,6 +43,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   } = useScriptureStore()
 
   const { activeSlideId, setActiveSlideId, setSlides } = usePresentationStore()
+  const [showStylesToolbar, setShowStylesToolbar] = useState(false)
 
   // Auto load preview verses when range, book, chapter or translation changes
   useEffect(() => {
@@ -78,11 +86,21 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   // Convert loaded verses to presentation slides
   const currentSlides = useMemo(() => {
     if (loadedVerses.length === 0 || !activeTranslationId) return []
+    if (scriptureVerseLayout === 'continuous') {
+      const first = loadedVerses[0]
+      const combinedText = loadedVerses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
+      return [
+        {
+          id: `scripture-${first.translationId}-${first.bookNumber}-${first.chapter}-continuous`,
+          text: `${referenceTitle} (${versionSuffix})\n\n${combinedText}`
+        }
+      ]
+    }
     return loadedVerses.map((v) => ({
       id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
       text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
     }))
-  }, [loadedVerses, activeTranslationId])
+  }, [loadedVerses, activeTranslationId, scriptureVerseLayout, referenceTitle, versionSuffix])
 
   // Sync verses to PresentationStore when currentSlides changes
   useEffect(() => {
@@ -170,7 +188,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   // Handle single verse preview click
   const handleVerseClick = (v: (typeof loadedVerses)[0]): void => {
-    const slideId = `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
+    const slideId =
+      scriptureVerseLayout === 'continuous'
+        ? `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-continuous`
+        : `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
     setActiveSlideId(slideId)
   }
 
@@ -226,6 +247,18 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         <div className="flex items-center gap-xs">
           <button
             type="button"
+            onClick={() => setShowStylesToolbar(!showStylesToolbar)}
+            className={`px-sm py-xs border text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer ${
+              showStylesToolbar
+                ? 'bg-background-secondary border-action-primary'
+                : 'bg-background border-border-subtle hover:border-border-strong'
+            }`}
+            title="Scripture Styling Options"
+          >
+            <Gear size={10} weight="bold" /> Style Settings
+          </button>
+          <button
+            type="button"
             onClick={triggerAddToFlow}
             className="px-sm py-xs bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer"
           >
@@ -234,6 +267,97 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         </div>
       </div>
 
+      {showStylesToolbar && (
+        <div className="px-md py-sm bg-background-secondary border-b border-border-subtle flex flex-wrap gap-sm items-center justify-between shrink-0 transition-all duration-200">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-sm w-full">
+            {/* Layout */}
+            <div className="flex flex-col gap-[2px]">
+              <label className="text-[9px] uppercase tracking-wider font-bold text-text-muted">
+                Layout
+              </label>
+              <select
+                value={scriptureLayout}
+                onChange={(e) =>
+                  updateSettings({
+                    scriptureLayout: e.target.value as 'fullscreen' | 'lower-third'
+                  })
+                }
+                className="bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded px-xs py-[2px] text-[10px] outline-none cursor-pointer"
+              >
+                <option value="fullscreen">Full Screen</option>
+                <option value="lower-third">Lower Third</option>
+              </select>
+            </div>
+
+            {/* Font */}
+            <div className="flex flex-col gap-[2px]">
+              <label className="text-[9px] uppercase tracking-wider font-bold text-text-muted">
+                Font Family
+              </label>
+              <select
+                value={scriptureFont}
+                onChange={(e) =>
+                  updateSettings({
+                    scriptureFont: e.target.value as
+                      | 'sans'
+                      | 'serif'
+                      | 'mono'
+                      | 'outfit'
+                      | 'playfair'
+                  })
+                }
+                className="bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded px-xs py-[2px] text-[10px] outline-none cursor-pointer"
+              >
+                <option value="sans">Sans-Serif</option>
+                <option value="serif">Serif</option>
+                <option value="mono">Monospace</option>
+                <option value="outfit">Outfit</option>
+                <option value="playfair">Playfair Display</option>
+              </select>
+            </div>
+
+            {/* Background */}
+            <div className="flex flex-col gap-[2px]">
+              <label className="text-[9px] uppercase tracking-wider font-bold text-text-muted">
+                Background
+              </label>
+              <select
+                value={scriptureBackground}
+                onChange={(e) =>
+                  updateSettings({
+                    scriptureBackground: e.target.value as 'theme' | 'black' | 'green'
+                  })
+                }
+                className="bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded px-xs py-[2px] text-[10px] outline-none cursor-pointer"
+              >
+                <option value="theme">Theme Gradient</option>
+                <option value="black">Solid Black</option>
+                <option value="green">Chroma Key Green</option>
+              </select>
+            </div>
+
+            {/* Verse Layout */}
+            <div className="flex flex-col gap-[2px]">
+              <label className="text-[9px] uppercase tracking-wider font-bold text-text-muted">
+                Verse Mode
+              </label>
+              <select
+                value={scriptureVerseLayout}
+                onChange={(e) =>
+                  updateSettings({
+                    scriptureVerseLayout: e.target.value as 'per-verse' | 'continuous'
+                  })
+                }
+                className="bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded px-xs py-[2px] text-[10px] outline-none cursor-pointer"
+              >
+                <option value="per-verse">One Verse per Slide</option>
+                <option value="continuous">Continuous Paragraph</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Scripture Text Viewer */}
       <div className="flex-1 overflow-y-auto p-md scrollbar-thin">
         <div className="grid grid-cols-2 gap-x-lg gap-y-sm">
@@ -241,7 +365,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           <div className="flex flex-col gap-sm">
             {column1.map((v) => {
               const slideId = `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
-              const isSelected = activeSlideId === slideId
+              const isSelected =
+                scriptureVerseLayout === 'continuous'
+                  ? activeSlideId ===
+                    `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-continuous`
+                  : activeSlideId === slideId
               return (
                 <div
                   key={v.id}
@@ -265,7 +393,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           <div className="flex flex-col gap-sm">
             {column2.map((v) => {
               const slideId = `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
-              const isSelected = activeSlideId === slideId
+              const isSelected =
+                scriptureVerseLayout === 'continuous'
+                  ? activeSlideId ===
+                    `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-continuous`
+                  : activeSlideId === slideId
               return (
                 <div
                   key={v.id}
