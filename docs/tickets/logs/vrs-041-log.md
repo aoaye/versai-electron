@@ -57,6 +57,33 @@ Completed subsequent polishing and follow-up usability adjustments:
 - Refactored the Chapters and Verses grids in [ScriptureLibraryBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureLibraryBrowser.tsx) to be 2-columns wide (`w-[72px]`) alongside the 3-column books grid.
 - Connected the "Add to Flow" button in [SongLibraryBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/SongLibraryBrowser.tsx) (Left sidebar header) to handle Scripture selections when the Scriptures tab is active. It detects the active chapter or range, constructs presentation slides, and appends them to the service flow.
 
+### Song Editor Opening & Preview Synchronization Fix
+
+- Fixed the regression where "Edit Song" did not open because `handlePreviewLibrarySong` was called within `onEditSong` and immediately cleared `editingSong` back to `null`.
+- In `onEditSong`, we now preview the song's slides in the background directly instead of invoking the full preview router, maintaining the active edit session.
+- Clicking "Edit" on the same song you are already editing now correctly brings focus to the song editor tab without prompting or resetting state.
+
+### Slide Viewer Renaming & Interface Restructuring
+
+- Renamed all user-facing instances of "Slide Editor" to **"Slide Viewer"**.
+- Maintained the tabbed interface inside the songs library tab context only: users see `SONG EDITOR: [CURRENT SONG NAME]` and `SLIDE VIEWER`.
+- Removed the tabs from the Scripture Viewer. When the scriptures library tab is open, the `<ScriptureViewer>` is rendered directly in the pane.
+
+### "No Song Selected" Blank State
+
+- Added a dedicated blank state for the Slide Viewer inside the songs tab. If no song is selected (meaning `previewSong === null` and no non-scripture service flow item is selected/active), a clean empty area with a helper message ("No Song Selected") is rendered instead of showing the scripture slides, keeping the contexts separate.
+
+### Service Flow Selection Retention
+
+- Selection and double-clicking of non-scripture service flow items now automatically calls `setActiveLibraryTab('songs')`, unlocking the Slide Editor and keeping the active song editor session open in the background for clean previews.
+- Refactored `handlePreviewScripture` to check if the currently selected service flow item's scripture reference matches the loaded verses. This prevents the selection highlight in the service flow from disappearing when clicking/displaying a scripture item.
+
+### Cursor caret fix on input elements
+
+- Fixed the issue where the text cursor could disappear or fail to show above inputs/textareas due to user-select styles. Appended a global CSS rule in [main.css](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/assets/main.css) explicitly overriding inputs and textareas to have `user-select: text !important` and `-webkit-user-select: text !important`, ensuring native text cursors are always visible.
+- Added system-level `color-scheme: dark;` and `color-scheme: light;` rules inside [theme.css](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/assets/theme.css) to explicitly tell Chromium when the application's light theme is active. This fixes the native mouse text selection pointer (I-beam) rendering white on white in light mode, forcing it to correctly display black.
+- Configured dynamic theme-aligned `caret-color` (`var(--text-primary)`) on inputs and textareas. This fixes the light mode bug where the insertion caret bar appeared white on a white background, ensuring it is solid black in light mode and solid white in dark mode.
+
 ## Verification
 
 - Run `npm run typecheck` — 0 TypeScript compilation errors.

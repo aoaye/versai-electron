@@ -3,6 +3,7 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
   /* Default: Dark Theme variables */
   --background: #0b0d10;
   --background-elevated: #11151a;
@@ -29,6 +30,7 @@
 }
 
 .light {
+  color-scheme: light;
   /* Overrides for Light Theme variables */
   --background: #f0f2f5;
   --background-elevated: #ffffff;

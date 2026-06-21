@@ -2,7 +2,7 @@ import React from 'react'
 
 export interface TabItem {
   id: string
-  label: string
+  label: React.ReactNode
   icon?: React.ReactNode
 }
 

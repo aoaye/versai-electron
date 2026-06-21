@@ -42,6 +42,14 @@ export interface ServiceItem {
   type: 'song' | 'scripture' | 'presentation' | 'other'
   isActive?: boolean
   notes?: string
+  scriptureRef?: {
+    bookNumber: number
+    bookName: string
+    chapter: number
+    verseStart?: number | null
+    verseEnd?: number | null
+    translationId: string
+  }
 }
 
 export interface ServiceFlowProps {

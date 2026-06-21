@@ -97,6 +97,24 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           setActiveSlideId(currentSlides[0].id)
         }
       }
+
+      // Add looked up range to recent history
+      if (projectId && activeBook && activeChapter) {
+        const start = selectedVerseStart || 1
+        const end =
+          selectedVerseEnd ||
+          (selectedVerseStart
+            ? selectedVerseStart
+            : (loadedVerses[loadedVerses.length - 1]?.verse ?? 1))
+        addRecentScripture(
+          projectId,
+          activeBook.bookNumber,
+          activeBook.bookName,
+          activeChapter,
+          start,
+          end
+        )
+      }
     }
   }, [
     currentSlides,
@@ -105,7 +123,14 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     setActiveSlideId,
     onPreviewScripture,
     referenceTitle,
-    versionSuffix
+    versionSuffix,
+    projectId,
+    activeBook,
+    activeChapter,
+    selectedVerseStart,
+    selectedVerseEnd,
+    loadedVerses,
+    addRecentScripture
   ])
 
   // Split verses into two columns
@@ -147,11 +172,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const handleVerseClick = (v: (typeof loadedVerses)[0]): void => {
     const slideId = `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
     setActiveSlideId(slideId)
-
-    // Add to project-keyed recents history
-    if (projectId) {
-      addRecentScripture(projectId, v.bookNumber, v.bookName, v.chapter, v.verse, v.verse)
-    }
   }
 
   // Action: Add to Flow
@@ -184,10 +204,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle">
       {/* Header action bar */}
-      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
+      <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0">
         <div className="flex items-center gap-xs">
-          <span className="text-xs font-bold text-text-primary">
-            {referenceTitle} <span className="text-text-muted font-normal">({versionSuffix})</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+            Scripture Viewer: {referenceTitle}{' '}
+            <span className="text-text-muted font-normal uppercase">({versionSuffix})</span>
           </span>
           <button
             type="button"

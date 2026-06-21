@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { stripSectionMarkers } from './utils/lyricsParser'
 import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
 import { useTheme } from './hooks/useTheme'
@@ -22,7 +22,7 @@ import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
-import { SongEditor } from './components/workspace/SongEditor'
+import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
 import versaiLogoWhite from './assets/logos/versai-white.png'
 import versaiLogoBlack from './assets/logos/versai-black.png'
@@ -312,6 +312,56 @@ function App(): React.JSX.Element {
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
   const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor' | 'scriptures'>('slides')
 
+  // Song ref and dirty/confirmation dialog states
+  const songEditorRef = useRef<SongEditorRef | null>(null)
+  const [isSongEditorDirty, setIsSongEditorDirty] = useState(false)
+  const [unsavedChangesDialog, setUnsavedChangesDialog] = useState<{
+    isOpen: boolean
+    title?: string
+    onConfirm?: () => void
+    onSaveAndConfirm?: () => Promise<void>
+  }>({ isOpen: false })
+
+  const checkUnsavedChanges = useCallback(
+    (action: () => void | Promise<void>) => {
+      if (isSongEditorDirty) {
+        setUnsavedChangesDialog({
+          isOpen: true,
+          title: 'Unsaved Changes',
+          onConfirm: () => {
+            setUnsavedChangesDialog({ isOpen: false })
+            setIsSongEditorDirty(false)
+            action()
+          },
+          onSaveAndConfirm: async () => {
+            if (songEditorRef.current) {
+              const saved = await songEditorRef.current.save()
+              if (saved) {
+                setUnsavedChangesDialog({ isOpen: false })
+                setIsSongEditorDirty(false)
+                action()
+              }
+            }
+          }
+        })
+      } else {
+        action()
+      }
+    },
+    [isSongEditorDirty]
+  )
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent): void => {
+      if (isSongEditorDirty) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [isSongEditorDirty])
+
   // Auto-switch center pane tab is handled directly in onTabChange
 
   // New Project Form States
@@ -393,6 +443,22 @@ function App(): React.JSX.Element {
     bibleVersionDisplay
   } = useSettingsStore()
 
+  // Scripture viewer reactive hooks
+  const activeBook = useScriptureStore((state) => state.activeBook)
+  const activeChapter = useScriptureStore((state) => state.activeChapter)
+  const selectedVerseStart = useScriptureStore((state) => state.selectedVerseStart)
+  const selectedVerseEnd = useScriptureStore((state) => state.selectedVerseEnd)
+  const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
+
+  const isSongActive = useMemo(() => {
+    if (previewSong !== null) return true
+    if (activeServiceId) {
+      const activeItem = items.find((it) => it.id === activeServiceId)
+      return activeItem ? activeItem.type !== 'scripture' : false
+    }
+    return false
+  }, [previewSong, activeServiceId, items])
+
   useEffect(() => {
     fetchInstalled()
     const timer = setTimeout(() => {
@@ -414,13 +480,63 @@ function App(): React.JSX.Element {
 
   const handleSelectService = useCallback(
     (id: string): void => {
-      setPreviewSong(null)
-      setPreviewTitle('')
-      setActiveServiceId(id)
-      const firstSlideId = slidesData[id]?.[0]?.id || ''
-      setActiveSlideId(firstSlideId)
+      const item = items.find((it) => it.id === id)
+      if (item && item.type === 'scripture') {
+        checkUnsavedChanges(() => {
+          setEditingSong(null)
+          setIsNewSong(false)
+          setActiveLibraryTab('scriptures')
+          setCenterPaneTab('scriptures')
+
+          if (item.scriptureRef) {
+            const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
+              item.scriptureRef
+            const book = {
+              bookNumber,
+              bookName,
+              bookAbbreviation: bookName.substring(0, 3)
+            }
+            const { selectBook, selectChapter, setVerseRange } = useScriptureStore.getState()
+            selectBook(translationId, book)
+            selectChapter(translationId, chapter)
+            setVerseRange(verseStart || null, verseEnd || null)
+          }
+
+          setPreviewSong(null)
+          setPreviewTitle('')
+          setActiveServiceId(id)
+          const firstSlideId = slidesData[id]?.[0]?.id || ''
+          setActiveSlideId(firstSlideId)
+        })
+      } else {
+        setActiveLibraryTab('songs')
+        if (editingSong !== null || isNewSong) {
+          setCenterPaneTab('slides')
+        } else {
+          setEditingSong(null)
+          setIsNewSong(false)
+          setCenterPaneTab('slides')
+        }
+
+        setPreviewSong(null)
+        setPreviewTitle('')
+        setActiveServiceId(id)
+        const firstSlideId = slidesData[id]?.[0]?.id || ''
+        setActiveSlideId(firstSlideId)
+      }
     },
-    [setActiveServiceId, setActiveSlideId]
+    [
+      items,
+      editingSong,
+      isNewSong,
+      checkUnsavedChanges,
+      setActiveLibraryTab,
+      setCenterPaneTab,
+      setPreviewSong,
+      setPreviewTitle,
+      setActiveServiceId,
+      setActiveSlideId
+    ]
   )
 
   const handleDoubleClickSlide = useCallback(
@@ -441,35 +557,99 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickItem = useCallback(
     (itemId: string): void => {
-      setPreviewSong(null)
-      setPreviewTitle('')
-      const itemSlides = slidesData[itemId] || []
-      const firstSlide = itemSlides[0]
+      const item = items.find((it) => it.id === itemId)
+      if (item && item.type === 'scripture') {
+        checkUnsavedChanges(() => {
+          setEditingSong(null)
+          setIsNewSong(false)
+          setActiveLibraryTab('scriptures')
+          setCenterPaneTab('scriptures')
 
-      // Set preview state
-      setActiveServiceId(itemId)
-      setSlides(itemSlides)
-      if (firstSlide) {
-        setActiveSlideId(firstSlide.id)
-      }
+          if (item.scriptureRef) {
+            const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
+              item.scriptureRef
+            const book = {
+              bookNumber,
+              bookName,
+              bookAbbreviation: bookName.substring(0, 3)
+            }
+            const { selectBook, selectChapter, setVerseRange } = useScriptureStore.getState()
+            selectBook(translationId, book)
+            selectChapter(translationId, chapter)
+            setVerseRange(verseStart || null, verseEnd || null)
+          }
 
-      // Set live state
-      setLiveSlides(itemSlides)
-      setLiveId(itemId)
-      if (firstSlide) {
-        setLiveSlideId(firstSlide.id)
-        setLiveOutputText(firstSlide.text)
+          setPreviewSong(null)
+          setPreviewTitle('')
+          const itemSlides = slidesData[itemId] || []
+          const firstSlide = itemSlides[0]
+
+          // Set preview state
+          setActiveServiceId(itemId)
+          setSlides(itemSlides)
+          if (firstSlide) {
+            setActiveSlideId(firstSlide.id)
+          }
+
+          // Set live state
+          setLiveSlides(itemSlides)
+          setLiveId(itemId)
+          if (firstSlide) {
+            setLiveSlideId(firstSlide.id)
+            setLiveOutputText(firstSlide.text)
+          } else {
+            setLiveSlideId('')
+            setLiveOutputText('')
+          }
+          useMediaStore.getState().goLiveBackgroundMedia()
+          toast('Sent item live instantly!', 'success')
+        })
       } else {
-        setLiveSlideId('')
-        setLiveOutputText('')
+        setActiveLibraryTab('songs')
+        if (editingSong !== null || isNewSong) {
+          setCenterPaneTab('slides')
+        } else {
+          setEditingSong(null)
+          setIsNewSong(false)
+          setCenterPaneTab('slides')
+        }
+
+        setPreviewSong(null)
+        setPreviewTitle('')
+        const itemSlides = slidesData[itemId] || []
+        const firstSlide = itemSlides[0]
+
+        // Set preview state
+        setActiveServiceId(itemId)
+        setSlides(itemSlides)
+        if (firstSlide) {
+          setActiveSlideId(firstSlide.id)
+        }
+
+        // Set live state
+        setLiveSlides(itemSlides)
+        setLiveId(itemId)
+        if (firstSlide) {
+          setLiveSlideId(firstSlide.id)
+          setLiveOutputText(firstSlide.text)
+        } else {
+          setLiveSlideId('')
+          setLiveOutputText('')
+        }
+        useMediaStore.getState().goLiveBackgroundMedia()
+        toast('Sent item live instantly!', 'success')
       }
-      useMediaStore.getState().goLiveBackgroundMedia()
-      toast('Sent item live instantly!', 'success')
     },
     [
-      setActiveServiceId,
+      items,
+      editingSong,
+      isNewSong,
+      checkUnsavedChanges,
+      setActiveLibraryTab,
+      setCenterPaneTab,
       setSlides,
       setActiveSlideId,
+      setActiveServiceId,
       setLiveSlides,
       setLiveId,
       setLiveSlideId,
@@ -480,6 +660,14 @@ function App(): React.JSX.Element {
 
   const handlePreviewLibrarySong = useCallback(
     (song: SongWithTags): void => {
+      if (editingSong !== null || isNewSong) {
+        setCenterPaneTab('slides')
+      } else {
+        setEditingSong(null)
+        setIsNewSong(false)
+        setCenterPaneTab('slides')
+      }
+
       setPreviewSong(song)
       setPreviewTitle('')
       const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
@@ -493,7 +681,7 @@ function App(): React.JSX.Element {
       setActiveSlideId(parsedSlides[0]?.id || '')
       setActiveServiceId('')
     },
-    [setSlides, setActiveSlideId, setActiveServiceId]
+    [editingSong, isNewSong, setSlides, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
   )
 
   const handlePreviewScripture = useCallback(
@@ -502,18 +690,58 @@ function App(): React.JSX.Element {
       setPreviewTitle(title)
       setSlides(scriptureSlides)
       setActiveSlideId(scriptureSlides[0]?.id || '')
-      setActiveServiceId('')
+
+      const activeItem = items.find((it) => it.id === activeServiceId)
+      const isViewingActiveServiceScripture =
+        activeItem &&
+        activeItem.type === 'scripture' &&
+        activeItem.scriptureRef &&
+        activeBook &&
+        activeItem.scriptureRef.bookNumber === activeBook.bookNumber &&
+        activeItem.scriptureRef.chapter === activeChapter &&
+        activeItem.scriptureRef.verseStart === selectedVerseStart &&
+        activeItem.scriptureRef.verseEnd === selectedVerseEnd &&
+        activeItem.scriptureRef.translationId === activeTranslationId
+
+      if (!isViewingActiveServiceScripture) {
+        setActiveServiceId('')
+      }
     },
-    [setSlides, setActiveSlideId, setActiveServiceId]
+    [
+      items,
+      activeServiceId,
+      activeBook,
+      activeChapter,
+      selectedVerseStart,
+      selectedVerseEnd,
+      activeTranslationId,
+      setSlides,
+      setActiveSlideId,
+      setActiveServiceId
+    ]
   )
 
   const handleAddScriptureToFlow = useCallback(
     (title: string, scriptureSlides: { id: string; text: string }[]): void => {
       const newItemId = `scripture-${Date.now()}`
+      const scriptureStore = useScriptureStore.getState()
+      const bibleStore = useBibleStore.getState()
+
       const newItem: ServiceItem = {
         id: newItemId,
         title,
-        type: 'scripture'
+        type: 'scripture',
+        scriptureRef:
+          scriptureStore.activeBook && scriptureStore.activeChapter
+            ? {
+                bookNumber: scriptureStore.activeBook.bookNumber,
+                bookName: scriptureStore.activeBook.bookName,
+                chapter: scriptureStore.activeChapter,
+                verseStart: scriptureStore.selectedVerseStart,
+                verseEnd: scriptureStore.selectedVerseEnd,
+                translationId: bibleStore.activeTranslationId || ''
+              }
+            : undefined
       }
 
       slidesData[newItemId] = scriptureSlides
@@ -521,9 +749,7 @@ function App(): React.JSX.Element {
       setHasUnsavedChanges(true)
       toast(`Added "${title}" to service flow`, 'success')
 
-      if (items.length === 0) {
-        handleSelectService(newItemId)
-      }
+      handleSelectService(newItemId)
     },
     [items, setItems, handleSelectService, toast]
   )
@@ -649,99 +875,103 @@ function App(): React.JSX.Element {
   )
 
   const handleNewSongAction = useCallback((): void => {
-    setIsNewSong(true)
-    setEditingSong(null)
-    setIsImportingSong(false)
-    setCenterPaneTab('editor')
-  }, [])
+    checkUnsavedChanges(() => {
+      setIsNewSong(true)
+      setEditingSong(null)
+      setIsImportingSong(false)
+      setCenterPaneTab('editor')
+    })
+  }, [checkUnsavedChanges])
 
   const handleImportSongAction = useCallback(async (): Promise<void> => {
-    const filters = [
-      {
-        name: 'All Supported Formats',
-        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
-      },
-      { name: 'JSON Song Files', extensions: ['json'] },
-      { name: 'Text Lyrics Files', extensions: ['txt'] },
-      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
-      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
-    ]
+    checkUnsavedChanges(async () => {
+      const filters = [
+        {
+          name: 'All Supported Formats',
+          extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
+        },
+        { name: 'JSON Song Files', extensions: ['json'] },
+        { name: 'Text Lyrics Files', extensions: ['txt'] },
+        { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
+        { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
+      ]
 
-    const selectRes = await window.api.fs.selectFile(filters)
-    if (!selectRes.success || !selectRes.data) {
-      return
-    }
-
-    const filePath = selectRes.data
-    const readRes = await window.api.fs.readFile(filePath)
-    if (!readRes.success || !readRes.data) {
-      toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
-      return
-    }
-
-    const parts = filePath.split(/[/\\]/)
-    const fileName = parts[parts.length - 1]
-
-    try {
-      const parsedSongs = parseImportedSong(readRes.data, fileName)
-      if (parsedSongs.length === 0) {
-        toast('No songs found in the selected file.', 'warning')
+      const selectRes = await window.api.fs.selectFile(filters)
+      if (!selectRes.success || !selectRes.data) {
         return
       }
 
-      if (parsedSongs.length === 1) {
-        const imported = parsedSongs[0]
-        const tempSong: SongWithTags = {
-          id: `imported-${Date.now()}`,
-          title: imported.title,
-          artist: imported.artist,
-          composer: imported.composer,
-          lyrics: imported.lyrics,
-          verseArrangement: imported.verseArrangement,
-          isFavorite: false,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          tags: imported.tagNames.map((t, idx) => ({
-            id: `tag-temp-${idx}-${Date.now()}`,
-            name: t,
-            createdAt: new Date()
-          }))
-        }
-        setIsNewSong(true)
-        setEditingSong(tempSong)
-        setIsImportingSong(false)
-        setCenterPaneTab('editor')
-        toast(`Loaded imported song "${tempSong.title}" for review.`, 'success')
-      } else {
-        const { createSong } = useSongStore.getState()
-        let successCount = 0
-        for (const imported of parsedSongs) {
-          const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-          const success = await createSong(
-            {
-              id: newId,
-              title: imported.title,
-              artist: imported.artist,
-              composer: imported.composer,
-              lyrics: imported.lyrics,
-              verseArrangement: imported.verseArrangement,
-              isFavorite: imported.isFavorite,
-              createdAt: new Date(),
-              updatedAt: new Date()
-            },
-            imported.tagNames
-          )
-          if (success) {
-            successCount++
-          }
-        }
-        toast(`Successfully bulk imported ${successCount} songs to library.`, 'success')
+      const filePath = selectRes.data
+      const readRes = await window.api.fs.readFile(filePath)
+      if (!readRes.success || !readRes.data) {
+        toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+        return
       }
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err)
-      toast(`Failed to parse file: ${message}`, 'danger')
-    }
-  }, [toast])
+
+      const parts = filePath.split(/[/\\]/)
+      const fileName = parts[parts.length - 1]
+
+      try {
+        const parsedSongs = parseImportedSong(readRes.data, fileName)
+        if (parsedSongs.length === 0) {
+          toast('No songs found in the selected file.', 'warning')
+          return
+        }
+
+        if (parsedSongs.length === 1) {
+          const imported = parsedSongs[0]
+          const tempSong: SongWithTags = {
+            id: `imported-${Date.now()}`,
+            title: imported.title,
+            artist: imported.artist,
+            composer: imported.composer,
+            lyrics: imported.lyrics,
+            verseArrangement: imported.verseArrangement,
+            isFavorite: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            tags: imported.tagNames.map((t, idx) => ({
+              id: `tag-temp-${idx}-${Date.now()}`,
+              name: t,
+              createdAt: new Date()
+            }))
+          }
+          setIsNewSong(true)
+          setEditingSong(tempSong)
+          setIsImportingSong(false)
+          setCenterPaneTab('editor')
+          toast(`Loaded imported song "${tempSong.title}" for review.`, 'success')
+        } else {
+          const { createSong } = useSongStore.getState()
+          let successCount = 0
+          for (const imported of parsedSongs) {
+            const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+            const success = await createSong(
+              {
+                id: newId,
+                title: imported.title,
+                artist: imported.artist,
+                composer: imported.composer,
+                lyrics: imported.lyrics,
+                verseArrangement: imported.verseArrangement,
+                isFavorite: imported.isFavorite,
+                createdAt: new Date(),
+                updatedAt: new Date()
+              },
+              imported.tagNames
+            )
+            if (success) {
+              successCount++
+            }
+          }
+          toast(`Successfully bulk imported ${successCount} songs to library.`, 'success')
+        }
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err)
+        toast(`Failed to parse file: ${message}`, 'danger')
+      }
+    })
+  }, [checkUnsavedChanges, toast])
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
@@ -2060,19 +2290,42 @@ function App(): React.JSX.Element {
                     onAddSongToFlow={handleAddSongToFlow}
                     onDeleteSong={handleDeleteSong}
                     onEditSong={(song) => {
-                      setEditingSong(song)
-                      setIsNewSong(false)
-                      setIsImportingSong(false)
-                      setCenterPaneTab('editor')
-                      handlePreviewLibrarySong(song)
+                      if (editingSong?.id === song.id) {
+                        setCenterPaneTab('editor')
+                        return
+                      }
+                      checkUnsavedChanges(() => {
+                        setEditingSong(song)
+                        setIsNewSong(false)
+                        setIsImportingSong(false)
+                        setCenterPaneTab('editor')
+
+                        // Preview song slides in background
+                        setPreviewSong(song)
+                        setPreviewTitle('')
+                        const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
+                        const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+                        const parsedSlides = verses.map((verse, index) => ({
+                          id: `${song.id}-preview-${index + 1}`,
+                          text: verse.trim()
+                        }))
+                        setSlides(parsedSlides)
+                        setActiveSlideId(parsedSlides[0]?.id || '')
+                        setActiveServiceId('')
+                      })
                     }}
                     onExportSong={handleExportSong}
                     activeTab={activeLibraryTab}
                     onTabChange={(tab) => {
-                      setActiveLibraryTab(tab)
                       if (tab === 'scriptures') {
-                        setCenterPaneTab('scriptures')
+                        checkUnsavedChanges(() => {
+                          setActiveLibraryTab(tab)
+                          setCenterPaneTab('scriptures')
+                          setEditingSong(null)
+                          setIsNewSong(false)
+                        })
                       } else {
+                        setActiveLibraryTab(tab)
                         if (centerPaneTab === 'scriptures') {
                           setCenterPaneTab('slides')
                         }
@@ -2096,17 +2349,32 @@ function App(): React.JSX.Element {
             bottomCenter={
               editingSong !== null || isNewSong ? (
                 <div className="flex flex-col h-full bg-background overflow-hidden">
-                  <div className="px-md pt-xs border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
+                  <div className="border-b border-border-subtle bg-background-secondary/30 flex justify-between items-center shrink-0">
                     <div className="flex-1">
                       <Tabs
                         variant="underline"
+                        className="border-none w-auto"
                         activeId={centerPaneTab}
                         onChange={(id) =>
                           setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures')
                         }
                         items={[
-                          { id: 'editor', label: 'Song Editor' },
-                          { id: 'slides', label: 'Slide Presentation' }
+                          {
+                            id: 'editor',
+                            label: (
+                              <span className="uppercase tracking-wider text-xs font-bold">
+                                Song Editor: {editingSong ? editingSong.title : 'New Song'}
+                              </span>
+                            )
+                          },
+                          {
+                            id: 'slides',
+                            label: (
+                              <span className="uppercase tracking-wider text-xs font-bold">
+                                Slide Viewer
+                              </span>
+                            )
+                          }
                         ]}
                       />
                     </div>
@@ -2114,14 +2382,18 @@ function App(): React.JSX.Element {
                   <div className="flex-1 min-h-0 relative">
                     {centerPaneTab === 'editor' ? (
                       <SongEditor
+                        ref={songEditorRef}
                         key={editingSong ? editingSong.id : 'new-song'}
                         song={editingSong}
                         onSave={handleSaveSong}
                         onCancel={() => {
-                          setEditingSong(null)
-                          setIsNewSong(false)
+                          checkUnsavedChanges(() => {
+                            setEditingSong(null)
+                            setIsNewSong(false)
+                          })
                         }}
                         onDelete={handleDeleteSong}
+                        onDirtyChange={setIsSongEditorDirty}
                       />
                     ) : (
                       <SlideEditor
@@ -2139,42 +2411,12 @@ function App(): React.JSX.Element {
                   </div>
                 </div>
               ) : activeLibraryTab === 'scriptures' ? (
-                <div className="flex flex-col h-full bg-background overflow-hidden">
-                  <div className="px-md pt-xs border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
-                    <div className="flex-1">
-                      <Tabs
-                        variant="underline"
-                        activeId={centerPaneTab}
-                        onChange={(id) =>
-                          setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures')
-                        }
-                        items={[
-                          { id: 'scriptures', label: 'Scripture Viewer' },
-                          { id: 'slides', label: 'Slide Presentation' }
-                        ]}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex-1 min-h-0 relative">
-                    {centerPaneTab === 'scriptures' ? (
-                      <ScriptureViewer
-                        onPreviewScripture={handlePreviewScripture}
-                        onAddScriptureToFlow={handleAddScriptureToFlow}
-                        projectId={activeProject?.id}
-                      />
-                    ) : (
-                      <SlideEditor
-                        slides={slides}
-                        activeSlideId={activeSlideId}
-                        liveSlideId={liveSlideId}
-                        onSelectSlide={setActiveSlideId}
-                        onDoubleClickSlide={handleDoubleClickSlide}
-                        serviceTitle={previewTitle || 'Scripture Slides'}
-                      />
-                    )}
-                  </div>
-                </div>
-              ) : (
+                <ScriptureViewer
+                  onPreviewScripture={handlePreviewScripture}
+                  onAddScriptureToFlow={handleAddScriptureToFlow}
+                  projectId={activeProject?.id}
+                />
+              ) : isSongActive ? (
                 <SlideEditor
                   slides={slides}
                   activeSlideId={activeSlideId}
@@ -2186,6 +2428,15 @@ function App(): React.JSX.Element {
                     (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
                   }
                 />
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
+                  <TextT size={32} className="text-text-muted/40 mb-xs" />
+                  <span className="text-xs font-semibold text-text-primary">No Song Selected</span>
+                  <span className="text-[10px] text-text-muted max-w-[280px]">
+                    Select a song in the library or a song item in the service flow to view its
+                    slides.
+                  </span>
+                </div>
               )
             }
             bottom={
@@ -3166,6 +3417,47 @@ function App(): React.JSX.Element {
             value={newTemplateDesc}
             onChange={(e) => setNewTemplateDesc(e.target.value)}
           />
+        </div>
+      </Dialog>
+
+      {/* Unsaved Changes Confirmation Dialog */}
+      <Dialog
+        isOpen={unsavedChangesDialog.isOpen}
+        onClose={() => setUnsavedChangesDialog({ isOpen: false })}
+        title={unsavedChangesDialog.title || 'Unsaved Changes'}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setUnsavedChangesDialog({ isOpen: false })}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (unsavedChangesDialog.onConfirm) {
+                  unsavedChangesDialog.onConfirm()
+                }
+              }}
+            >
+              Discard Changes
+            </Button>
+            <Button
+              variant="primary"
+              onClick={async () => {
+                if (unsavedChangesDialog.onSaveAndConfirm) {
+                  await unsavedChangesDialog.onSaveAndConfirm()
+                }
+              }}
+            >
+              Save Changes
+            </Button>
+          </>
+        }
+      >
+        <div className="py-sm">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            You have unsaved changes in the Song Editor. Would you like to save them before
+            proceeding?
+          </p>
         </div>
       </Dialog>
     </>

@@ -26,7 +26,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
     <div className="flex flex-col h-full bg-background select-none">
       <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
         <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-          Slide Editor: {serviceTitle}
+          Slide Viewer: {serviceTitle}
         </span>
         <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
       </div>
