@@ -15,6 +15,7 @@ interface ScriptureViewerProps {
 }
 
 export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
+  onPreviewScripture,
   onAddScriptureToFlow,
   projectId
 }) => {
@@ -86,14 +87,26 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   // Sync verses to PresentationStore when currentSlides changes
   useEffect(() => {
     if (currentSlides.length > 0 && activeTranslationId) {
-      setSlides(currentSlides)
-      const currentActiveId = usePresentationStore.getState().activeSlideId
-      const isAlreadyPreviewed = currentSlides.some((s) => s.id === currentActiveId)
-      if (!isAlreadyPreviewed) {
-        setActiveSlideId(currentSlides[0].id)
+      if (onPreviewScripture) {
+        onPreviewScripture(`${referenceTitle} (${versionSuffix})`, currentSlides)
+      } else {
+        setSlides(currentSlides)
+        const currentActiveId = usePresentationStore.getState().activeSlideId
+        const isAlreadyPreviewed = currentSlides.some((s) => s.id === currentActiveId)
+        if (!isAlreadyPreviewed) {
+          setActiveSlideId(currentSlides[0].id)
+        }
       }
     }
-  }, [currentSlides, activeTranslationId, setSlides, setActiveSlideId])
+  }, [
+    currentSlides,
+    activeTranslationId,
+    setSlides,
+    setActiveSlideId,
+    onPreviewScripture,
+    referenceTitle,
+    versionSuffix
+  ])
 
   // Split verses into two columns
   const [column1, column2] = useMemo(() => {
@@ -214,7 +227,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-background-elevated border-action-primary/50 text-text-primary font-medium shadow-xs'
+                      ? 'bg-action-primary/10 border-action-primary text-text-primary font-semibold shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >
@@ -238,7 +251,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-background-elevated border-action-primary/50 text-text-primary font-medium shadow-xs'
+                      ? 'bg-action-primary/10 border-action-primary text-text-primary font-semibold shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >

@@ -1544,12 +1544,13 @@ function App(): React.JSX.Element {
       const currentSlidesForActive = slidesData[activeServiceId] || []
       setSlides(currentSlidesForActive)
 
+      const currentActiveId = usePresentationStore.getState().activeSlideId
       const firstSlideId = currentSlidesForActive[0]?.id || ''
-      if (!currentSlidesForActive.some((s) => s.id === activeSlideId)) {
+      if (!currentSlidesForActive.some((s) => s.id === currentActiveId)) {
         setActiveSlideId(firstSlideId)
       }
     }
-  }, [activeServiceId, setSlides, setActiveSlideId, activeSlideId])
+  }, [activeServiceId, setSlides, setActiveSlideId])
 
   const projectName = activeProject?.name || 'No Active Plan'
 
