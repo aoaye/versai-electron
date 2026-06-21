@@ -124,6 +124,13 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('bible:install-progress', handler)
       }
     }
+  },
+  slides: {
+    getAll: () => ipcRenderer.invoke('slides:getAll'),
+    getById: (id) => ipcRenderer.invoke('slides:getById', id),
+    create: (slideData) => ipcRenderer.invoke('slides:create', slideData),
+    update: (id, slideData) => ipcRenderer.invoke('slides:update', id, slideData),
+    delete: (id) => ipcRenderer.invoke('slides:delete', id)
   }
 }
 

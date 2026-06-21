@@ -16,7 +16,14 @@ import {
   Sliders
 } from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
-import { ProjectData, ProjectMetadata, ServiceTemplate, SongWithTags } from '../../shared/types'
+import {
+  ProjectData,
+  ProjectMetadata,
+  ServiceTemplate,
+  SongWithTags,
+  SlideInfo,
+  ProjectSlide
+} from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
@@ -305,6 +312,7 @@ function App(): React.JSX.Element {
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
   const [previewSong, setPreviewSong] = useState<SongWithTags | null>(null)
+  const [previewSlideDeck, setPreviewSlideDeck] = useState<SlideInfo | null>(null)
   const [previewTitle, setPreviewTitle] = useState<string>('')
 
   // Song Editing States
@@ -458,13 +466,14 @@ function App(): React.JSX.Element {
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
 
   const isSongActive = useMemo(() => {
-    if (previewSong !== null) return true
-    if (activeServiceId) {
-      const activeItem = items.find((it) => it.id === activeServiceId)
-      return activeItem ? activeItem.type !== 'scripture' : false
-    }
-    return false
-  }, [previewSong, activeServiceId, items])
+    if (previewSong !== null || previewSlideDeck !== null) return true
+    const activeItem = items.find((item) => item.id === activeServiceId)
+    return activeItem
+      ? activeItem.type === 'song' ||
+          activeItem.type === 'presentation' ||
+          activeItem.type === 'other'
+      : false
+  }, [previewSong, previewSlideDeck, activeServiceId, items])
 
   useEffect(() => {
     fetchInstalled()
@@ -510,6 +519,7 @@ function App(): React.JSX.Element {
           }
 
           setPreviewSong(null)
+          setPreviewSlideDeck(null)
           setPreviewTitle('')
           setActiveServiceId(id)
           const firstSlideId = slidesData[id]?.[0]?.id || ''
@@ -526,6 +536,7 @@ function App(): React.JSX.Element {
         }
 
         setPreviewSong(null)
+        setPreviewSlideDeck(null)
         setPreviewTitle('')
         setActiveServiceId(id)
         const firstSlideId = slidesData[id]?.[0]?.id || ''
@@ -676,6 +687,7 @@ function App(): React.JSX.Element {
       }
 
       setPreviewSong(song)
+      setPreviewSlideDeck(null)
       setPreviewTitle('')
       const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
       const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
@@ -694,6 +706,7 @@ function App(): React.JSX.Element {
   const handlePreviewScripture = useCallback(
     (title: string, scriptureSlides: { id: string; text: string }[]): void => {
       setPreviewSong(null)
+      setPreviewSlideDeck(null)
       setPreviewTitle(title)
       setSlides(scriptureSlides)
       setActiveSlideId(scriptureSlides[0]?.id || '')
@@ -792,6 +805,65 @@ function App(): React.JSX.Element {
       if (items.length === 0) {
         handleSelectService(newItemId)
       }
+    },
+    [items, setItems, handleSelectService, toast]
+  )
+
+  const handlePreviewSlideDeck = useCallback(
+    (deck: SlideInfo): void => {
+      setPreviewSong(null)
+      setPreviewSlideDeck(deck)
+      setPreviewTitle('')
+
+      let parsedSlides: ProjectSlide[] = []
+      if (deck.content) {
+        try {
+          parsedSlides = JSON.parse(deck.content)
+        } catch (e) {
+          console.error('Failed to parse slide deck content:', e)
+        }
+      }
+
+      if (parsedSlides.length === 0) {
+        parsedSlides = [{ id: `${deck.id}-preview-1`, text: deck.title }]
+      }
+
+      setSlides(parsedSlides)
+      setActiveSlideId(parsedSlides[0]?.id || '')
+      setActiveServiceId('')
+      setCenterPaneTab('slides')
+    },
+    [setSlides, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
+  )
+
+  const handleAddSlideDeckToFlow = useCallback(
+    (deck: SlideInfo): void => {
+      const newItemId = `presentation-${Date.now()}`
+      let parsedSlides: ProjectSlide[] = []
+      if (deck.content) {
+        try {
+          parsedSlides = JSON.parse(deck.content)
+        } catch (e) {
+          console.error('Failed to parse slide deck content:', e)
+        }
+      }
+
+      if (parsedSlides.length === 0) {
+        parsedSlides = [{ id: `${newItemId}-1`, text: deck.title }]
+      }
+
+      const newItem: ServiceItem = {
+        id: newItemId,
+        title: deck.title,
+        type: 'presentation'
+      }
+
+      slidesData[newItemId] = parsedSlides
+      setItems([...items, newItem])
+      setHasUnsavedChanges(true)
+      toast(`Added "${deck.title}" to service flow`, 'success')
+
+      handleSelectService(newItemId)
     },
     [items, setItems, handleSelectService, toast]
   )
@@ -2445,7 +2517,11 @@ function App(): React.JSX.Element {
                   onDoubleClickSlide={handleDoubleClickSlide}
                   serviceTitle={
                     previewTitle ||
-                    (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
+                    (previewSong
+                      ? `Preview: ${previewSong.title}`
+                      : previewSlideDeck
+                        ? `Preview: ${previewSlideDeck.title}`
+                        : activeServiceItem.title)
                   }
                 />
               ) : (
@@ -2453,8 +2529,7 @@ function App(): React.JSX.Element {
                   <TextT size={32} className="text-text-muted/40 mb-xs" />
                   <span className="text-xs font-semibold text-text-primary">No Song Selected</span>
                   <span className="text-[10px] text-text-muted max-w-[280px]">
-                    Select a song in the library or a song item in the service flow to view its
-                    slides.
+                    Select a song or slide deck, or an item in the service flow to view its slides.
                   </span>
                 </div>
               )
@@ -2465,6 +2540,8 @@ function App(): React.JSX.Element {
                   setPreviewBackgroundMedia(name)
                   toast(`Selected background media: ${name} (Preview only)`, 'success')
                 }}
+                onPreviewSlideDeck={handlePreviewSlideDeck}
+                onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
               />
             }
             bottomCollapsed={panelStates?.bottomCollapsed}

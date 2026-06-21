@@ -9,7 +9,8 @@ import {
   ProjectData,
   ProjectItem,
   ProjectSlide,
-  UpdateStatus
+  UpdateStatus,
+  SlideInfo
 } from '../shared/types'
 import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
@@ -27,6 +28,13 @@ import {
   updateSong,
   deleteSong
 } from '../db/repositories/songRepository'
+import {
+  getAllSlides,
+  getSlideById,
+  createSlide,
+  updateSlide,
+  deleteSlide
+} from '../db/repositories/slideRepository'
 
 import { parseBibleFile } from './bibleIO'
 import {
@@ -428,6 +436,70 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('songs:delete', async (_event, id: string): Promise<IpcResponse<void>> => {
     try {
       await deleteSong(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  // --- Slides Module ---
+  ipcMain.handle('slides:getAll', async (): Promise<IpcResponse<SlideInfo[]>> => {
+    try {
+      const data = await getAllSlides()
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'slides:getById',
+    async (_event, id: string): Promise<IpcResponse<SlideInfo | null>> => {
+      try {
+        const data = await getSlideById(id)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'slides:create',
+    async (_event, slideData: SlideInfo): Promise<IpcResponse<void>> => {
+      try {
+        await createSlide(slideData)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'slides:update',
+    async (
+      _event,
+      id: string,
+      slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
+    ): Promise<IpcResponse<void>> => {
+      try {
+        await updateSlide(id, slideData)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('slides:delete', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await deleteSlide(id)
       return { success: true }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)

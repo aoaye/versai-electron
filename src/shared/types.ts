@@ -293,6 +293,24 @@ export interface VersaiAPI {
       }) => void
     ) => () => void
   }
+  slides: {
+    getAll: () => Promise<IpcResponse<SlideInfo[]>>
+    getById: (id: string) => Promise<IpcResponse<SlideInfo | null>>
+    create: (slideData: SlideInfo) => Promise<IpcResponse<void>>
+    update: (
+      id: string,
+      slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
+    ) => Promise<IpcResponse<void>>
+    delete: (id: string) => Promise<IpcResponse<void>>
+  }
+}
+
+export interface SlideInfo {
+  id: string
+  title: string
+  content: string | null
+  createdAt: Date
+  updatedAt: Date
 }
 
 export interface ScriptureBookInfo {
