@@ -45,10 +45,12 @@ Completed subsequent polishing and follow-up usability adjustments:
 - Added Settings toggle option in preferences modal in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) allowing the user to select the display format.
 - Modified [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) to format translation suffixes dynamically based on this toggle.
 
-### Scripture Viewer UI Polishing
+### Scripture Viewer UI Polishing & Selection Fix
 
 - Removed the redundant "Go Live" action button from the action header, deleting the unused `Play` import.
-- Updated active verse styling in the scripture text columns to include both a border (`border-action-primary/50`) and an elevated background (`bg-background-elevated` with shadow-xs) for a premium highlighted look.
+- **Fixed Verse Click Preview Bug:** Destructured and invoked `onPreviewScripture` inside the scripture slides synchronizer `useEffect`. This correctly clears `activeServiceId` when previewing temporary lookup scriptures, preventing the `App.tsx` slide synchronization effect from resetting the preview state back to the active service item slides.
+- **Improved activeServiceId Effect:** Optimized the slide sync `useEffect` in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) by removing the redundant `activeSlideId` dependency (using `.getState()` instead) to avoid resets during preview navigation.
+- **Selected Verse Styling:** Restored clear highlight contrast for the selected/active verse. It now utilizes the standard `bg-action-primary/10` active color, a solid `border-action-primary` border, and `font-semibold` to make selected passages immediately stand out.
 
 ### Lookup Sidebar Enhancements
 

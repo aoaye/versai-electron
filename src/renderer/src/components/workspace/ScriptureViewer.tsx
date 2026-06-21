@@ -182,7 +182,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background select-none overflow-hidden border-l border-border-subtle">
+    <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle">
       {/* Header action bar */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
         <div className="flex items-center gap-xs">
@@ -227,7 +227,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-action-primary/10 border-action-primary text-text-primary font-semibold shadow-xs'
+                      ? 'bg-background border-action-primary text-text-primary font-semibold shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >
@@ -251,7 +251,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-action-primary/10 border-action-primary text-text-primary font-semibold shadow-xs'
+                      ? 'bg-background border-action-primary text-text-primary font-semibold shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >
