@@ -20,7 +20,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   projectId
 }) => {
   const { toast } = useToast()
-  const { activeTranslationId, installedBibles } = useBibleStore()
+  const { activeTranslationId, installedBibles, setActiveTranslationId } = useBibleStore()
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
   const {
     activeBook,
@@ -305,6 +305,30 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           >
             <Star size={12} weight={isFavorited ? 'fill' : 'bold'} />
           </button>
+
+          {/* Quick Translation Switcher */}
+          {installedBibles.length > 1 && (
+            <div className="flex items-center gap-[2px] ml-sm border-l border-border-subtle pl-sm">
+              {installedBibles.map((bible) => {
+                const isActive = bible.id === activeTranslationId
+                return (
+                  <button
+                    key={bible.id}
+                    type="button"
+                    onClick={() => setActiveTranslationId(bible.id)}
+                    className={`px-[5px] py-[2px] rounded text-[9px] font-bold uppercase transition-all cursor-pointer border ${
+                      isActive
+                        ? 'bg-action-primary/15 border-action-primary text-action-primary shadow-xs'
+                        : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                    }`}
+                    title={`Switch to ${bible.name}`}
+                  >
+                    {bible.id}
+                  </button>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         {/* Buttons */}
