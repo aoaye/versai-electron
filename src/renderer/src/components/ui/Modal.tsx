@@ -8,6 +8,7 @@ export interface ModalProps {
   children: React.ReactNode
   footer?: React.ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
+  align?: 'center' | 'top'
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -16,7 +17,8 @@ export const Modal: React.FC<ModalProps> = ({
   title,
   children,
   footer,
-  size = 'md'
+  size = 'md',
+  align = 'center'
 }) => {
   if (!isOpen) return null
 
@@ -28,7 +30,9 @@ export const Modal: React.FC<ModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-md">
+    <div
+      className={`fixed inset-0 z-50 flex justify-center p-md ${align === 'top' ? 'items-start pt-[10vh]' : 'items-center'}`}
+    >
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
 

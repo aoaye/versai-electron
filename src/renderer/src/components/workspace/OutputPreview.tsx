@@ -161,7 +161,8 @@ export const OutputPreview: React.FC = () => {
     defaultTransitionDuration,
     scriptureFont,
     scriptureLayout,
-    scriptureBackground
+    scriptureBackground,
+    scriptureBackgroundCustomColor
   } = useSettingsStore()
 
   const isPreviewScripture = activeSlideId?.startsWith('scripture-')
@@ -225,6 +226,12 @@ export const OutputPreview: React.FC = () => {
             )}
             {isPreviewScripture && scriptureBackground === 'black' && (
               <div className="absolute inset-0 bg-black" />
+            )}
+            {isPreviewScripture && scriptureBackground === 'custom' && (
+              <div
+                className="absolute inset-0"
+                style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
+              />
             )}
             {(!isPreviewScripture || scriptureBackground === 'theme') &&
               previewBackgroundMedia &&
@@ -296,6 +303,12 @@ export const OutputPreview: React.FC = () => {
             )}
             {!isBlackout && isLiveScripture && scriptureBackground === 'black' && (
               <div className="absolute inset-0 bg-black" />
+            )}
+            {!isBlackout && isLiveScripture && scriptureBackground === 'custom' && (
+              <div
+                className="absolute inset-0"
+                style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
+              />
             )}
             {!isBlackout &&
               (!isLiveScripture || scriptureBackground === 'theme') &&

@@ -24,7 +24,8 @@ export interface SettingsState {
   bibleVersionDisplay: 'id' | 'name'
   scriptureFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout: 'fullscreen' | 'lower-third'
-  scriptureBackground: 'theme' | 'black' | 'green'
+  scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
+  scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
@@ -58,6 +59,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureFont: 'sans',
   scriptureLayout: 'fullscreen',
   scriptureBackground: 'theme',
+  scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
 
   setTheme: (theme) => set({ theme }),
@@ -91,6 +93,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureFont: res.data.scriptureFont || 'sans',
         scriptureLayout: res.data.scriptureLayout || 'fullscreen',
         scriptureBackground: res.data.scriptureBackground || 'theme',
+        scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',

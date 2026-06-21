@@ -2,44 +2,54 @@
 
 ## Overview
 
-Added support for custom scripture rendering templates in the Slide Viewer (OutputPreview), allowing configuration of typography fonts, solid background overlays (black, green, or theme), layouts (fullscreen vs. lower-third overlays), and multi-verse slide generation configurations (One Slide per Verse vs. Continuous Paragraph).
+Added support for custom scripture rendering templates in the Slide Viewer (OutputPreview), allowing configuration of typography fonts, solid background overlays (black, green, theme, or custom solid colors), layouts (fullscreen vs. lower-third overlays), and multi-verse slide generation configurations (One Verse per Slide vs. Continuous Paragraph).
+
+Moved the styling controls into a premium top-aligned visual settings modal and added manual click & shift-click verse range selections within the Scripture Viewer.
 
 ## Changes Completed
 
-### 1. Types Configuration
+### 1. Types & Settings Store Configuration
 
-- Extended `AppSettings` in [types.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/shared/types.ts) with four optional template fields: `scriptureFont`, `scriptureLayout`, `scriptureBackground`, and `scriptureVerseLayout`.
+- Extended `AppSettings` in [types.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/shared/types.ts) with four template fields: `scriptureFont`, `scriptureLayout`, `scriptureBackground`, `scriptureBackgroundCustomColor`, and `scriptureVerseLayout`.
+- Modified [settingsStore.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/settingsStore.ts) to define default fallback values (`'sans'`, `'fullscreen'`, `'theme'`, `#1e293b`, `'per-verse'`) and handled loading/saving for custom settings.
 
-### 2. Settings Store State
+### 2. Font Loading & Styling Utilities
 
-- Modified [settingsStore.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/settingsStore.ts) to define default fallback values (`'sans'`, `'fullscreen'`, `'theme'`, `'per-verse'`) for scripture settings, ensuring availability in the settings store.
-- Updated the loading logic inside `loadSettings` to correctly load settings from Electron/local storage or fall back to defaults if not found.
+- Modified [theme.css](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/assets/theme.css) to import **Outfit** and **Playfair Display** Google Fonts, declaring custom utility classes `.font-outfit` and `.font-playfair`.
+- Modified [Modal.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/ui/Modal.tsx) to support a custom `align?: 'center' | 'top'` prop to center the overlay around the top area of the viewport.
 
-### 3. Font Loading & Styling Utilities
+### 3. Visual Styling Modal UI
 
-- Modified [theme.css](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/assets/theme.css) to import **Outfit** and **Playfair Display** Google Fonts.
-- Declared custom utility classes `.font-outfit` and `.font-playfair` mapping the fonts to their respective font families in CSS.
+- Added a "Style Settings" action button to the center-center contextual action bar inside the top taskbar in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) that displays when the Scriptures library is active.
+- Built a premium top-aligned style modal in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) featuring a highly visual preview layout:
+  - **Layout:** Mini monitor cards simulating centered fullscreen text vs. bottom-aligned lower-third overlays.
+  - **Typography:** Custom font selection buttons displaying font examples styled in their actual typography families (Serif, Sans, Mono, Outfit, Playfair).
+  - **Background Style:** Colorful mini swatch preview cards supporting Theme/Media gradients, solid black, chroma key green screen, or custom color presets (including a native color picker swatch input).
+  - **Verse Mode:** Graphic cards illustrating how slides flow in single verse vs. continuous paragraph modes.
+- Removed the local inline settings toolbar dropdown from the Scripture Viewer header.
 
-### 4. Collapsible Toolbar UI & Verse Generator
+### 4. Direct Grid Range Selection (Click & Shift-Click)
 
-- Updated [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) to build a collapsible "Style Settings" toolbar. Clicking the button toggles dropdown controls for **Layout** (Fullscreen, Lower Third), **Font Family** (Sans-Serif, Serif, Monospace, Outfit, Playfair Display), **Background** (Theme Gradient, Solid Black, Chroma Key Green), and **Verse Mode** (One Verse per Slide, Continuous Paragraph).
-- Refactored slide generation inside `currentSlides`:
-  - If `scriptureVerseLayout === 'continuous'`, all loaded verses are concatenated into a single slide string: `[16] For God so loved... [17] For God did not...` with the passage reference title at the top.
-  - Clicking any individual verse in the viewer list correctly updates active slide focus to this continuous slide.
-  - Highlighting logic correctly marks all verses in the list as active/selected if the active slide is the combined chapter/passage slide.
+- Refactored [ScriptureViewer.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/ScriptureViewer.tsx) to support manual range selection by clicking and **Shift-clicking** verses in the grid.
+- Click selects a single verse, while Shift-click extends the range from the first clicked verse to the target.
+- Added keying (`key={`${activeBook?.bookNumber}-${activeChapter}`}`) to the ScriptureViewer in [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) to automatically remount the component and reset local selection states when switching loaded passages.
+- Grid items show clear visual hierarchy:
+  - **Active Verse:** Prominent `bg-action-primary/20` and `border-action-primary` for the verse currently shown on screen.
+  - **Selected Range:** Subtly highlighted `bg-action-primary/10` and `border-action-primary/30` for verses grouped into the generated slide range.
+- Derived the scripture timeline title and slide content dynamically based on this selection. In continuous mode, only the selected subset of verses is combined into a single slide, preventing overflow on larger passages.
 
 ### 5. Slide Preview & Live Layout Formatting
 
-- Updated [OutputPreview.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/OutputPreview.tsx) to identify scripture slides by verifying if the slide ID starts with `"scripture-"` for both active preview and live displays.
-- **Background Overrides:** If background is set to `'green'` or `'black'`, the neat gradient background is hidden and replaced with a solid `#00ff00` or `#000000` color block.
-- **Font Styling:** Applied the mapped typography classes (`font-sans`, `font-serif`, `font-mono`, `font-outfit`, `font-playfair`) dynamically using a `getFontClass` helper.
-- **Lower-Third Overlay:** If layout is set to `'lower-third'`, scripture text is split by newlines into reference and body and styled as a bold, readable bottom overlay bar with a semi-transparent dark backdrop (`bg-black/75` with a subtle white border and blur filter) to guarantee high contrast and readability on top of active video loops or green screens. Centered fullscreen layouts are maintained by default.
+- Updated [OutputPreview.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/OutputPreview.tsx) to identify scripture slides using prefix matching.
+- Implemented background overrides: renders solid `#00ff00` for chroma-key green, `#000000` for black, a custom hex color block for `custom`, or falls back to theme gradient loops.
+- Styled text using custom font family classes and positioned lower-third overlays inside a semi-transparent blur card at the bottom of the container.
 
 ---
 
 ## Issues & Resolutions
 
-- **Linter Typecasting & Returns:** The eslint rules forbid using `as any` and require explicit return types. Resolving this, we cast select inputs to precise enum union definitions (e.g., `e.target.value as 'theme' | 'black' | 'green'`) and added an explicit `: string` return type annotations to the `getFontClass` function.
+- **Synchronous Effect Render Warnings:** The React linter caught synchronous state updates inside a `useEffect` loop. To resolve this, we removed the synchronization effect completely, deriving the grid selection range dynamically during the render cycle.
+- **Unescaped Quotes:** Escaped raw double quote characters with `&quot;` inside the HTML card templates of [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx).
 
 ---
 
@@ -47,6 +57,6 @@ Added support for custom scripture rendering templates in the Slide Viewer (Outp
 
 ### Automated Tests
 
-- **TypeScript Typechecking:** `npm run typecheck` completed successfully with no node or web compiler errors.
-- **Jest Unit Tests:** `npm run test:unit` completed successfully. All 10 test suites and 91 unit tests passed.
+- **TypeScript Typechecking:** `npm run typecheck` completed successfully with 0 errors.
+- **Jest Unit Tests:** `npm run test:unit` completed successfully (10/10 suites, 91/91 tests).
 - **Linter Style Enforcement:** `npm run lint` completed successfully with 0 errors and warnings.

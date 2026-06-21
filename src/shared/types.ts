@@ -103,7 +103,8 @@ export interface AppSettings {
   bibleVersionDisplay?: 'id' | 'name'
   scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout?: 'fullscreen' | 'lower-third'
-  scriptureBackground?: 'theme' | 'black' | 'green'
+  scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
+  scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
 }
 
