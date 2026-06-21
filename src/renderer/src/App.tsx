@@ -389,7 +389,8 @@ function App(): React.JSX.Element {
     customTemplates,
     defaultTransition,
     defaultTransitionDuration,
-    performanceMode
+    performanceMode,
+    bibleVersionDisplay
   } = useSettingsStore()
 
   useEffect(() => {
@@ -2548,6 +2549,37 @@ function App(): React.JSX.Element {
             <p className="text-[10px] text-text-muted mt-2xs">
               Quality (Full resolution), Balanced (Medium resolution), or Low Power (Low resolution
               + auto-pauses animation on blur).
+            </p>
+          </div>
+
+          {/* Scripture Version Display Section */}
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
+            <label className="text-xs font-semibold text-text-secondary">
+              Scripture Version Display Format
+            </label>
+            <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
+              {(
+                [
+                  { id: 'id', label: 'Abbreviation (e.g. KJV)' },
+                  { id: 'name', label: 'Full Name' }
+                ] as const
+              ).map((mode) => (
+                <button
+                  key={mode.id}
+                  onClick={() => updateSettings({ bibleVersionDisplay: mode.id })}
+                  className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
+                    bibleVersionDisplay === mode.id
+                      ? 'bg-action-primary text-white shadow-xs'
+                      : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+                  }`}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-text-muted mt-2xs">
+              Choose whether the scripture viewer header displays the version abbreviation or the
+              full translation name.
             </p>
           </div>
 

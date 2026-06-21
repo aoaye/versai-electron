@@ -21,6 +21,7 @@ export interface SettingsState {
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
   performanceMode: 'quality' | 'balanced' | 'low-power'
+  bibleVersionDisplay: 'id' | 'name'
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -49,6 +50,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
   performanceMode: 'balanced',
+  bibleVersionDisplay: 'id',
 
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -77,6 +79,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? res.data.defaultTransitionDuration
             : 300,
         performanceMode: res.data.performanceMode || 'balanced',
+        bibleVersionDisplay: res.data.bibleVersionDisplay || 'id',
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

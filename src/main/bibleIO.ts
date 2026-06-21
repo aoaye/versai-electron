@@ -186,6 +186,7 @@ export interface ParsedBible {
   translationName: string
   language: string
   verses: ParsedVerse[]
+  translationAbbreviation?: string
 }
 
 /**
@@ -261,6 +262,8 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
     )
   }
 
+  parsed.translationAbbreviation = detectTranslationAbbreviation(trimmed, fileNameWithoutExt)
+
   return parsed
 }
 
@@ -282,17 +285,50 @@ export function matchBook(identifier: string): CanonicalBook | null {
 }
 
 function detectTranslationName(content: string, fallback: string): string {
-  // Try OpenSong: <bible translation="..."
-  let match = content.match(/<bible[^>]*?translation="([^"]+)"/i)
-  if (match) return match[1].trim()
-
-  // Try OSIS osisIDWork
-  match = content.match(/<osisText[^>]*?osisIDWork="([^"]+)"/i)
-  if (match) return match[1].trim()
+  // Try Zefania biblename attribute
+  let match = content.match(/<XMLBible\s+[^>]*?biblename=(["'])(.*?)\1/i)
+  if (match) return match[2].trim()
 
   // Try title tag
   match = content.match(/<title>([^<]+)<\/title>/i)
   if (match) return match[1].trim()
+
+  // Try OpenSong: <bible translation="..."
+  match = content.match(/<bible[^>]*?translation=["']([^"']+)["']/i)
+  if (match) return match[1].trim()
+
+  // Try OSIS osisIDWork
+  match = content.match(/<osisText[^>]*?osisIDWork=["']([^"']+)["']/i)
+  if (match) return match[1].trim()
+
+  return fallback
+}
+
+function detectTranslationAbbreviation(content: string, fallback: string): string {
+  // Try Zefania <identifier>
+  let match = content.match(/<identifier(?:\s+[^>]*)?>([^<]+)<\/identifier>/i)
+  if (match) return match[1].trim().toUpperCase()
+
+  // Try Zefania XMLBible biblename if it's short (like ASV, KJV)
+  match = content.match(/<XMLBible\s+[^>]*?biblename=(["'])(.*?)\1/i)
+  if (match) {
+    const val = match[2].trim().toUpperCase()
+    if (val.length <= 8) return val
+  }
+
+  // Try OSIS osisIDWork
+  match = content.match(/<osisText[^>]*?osisIDWork=["']([^"']+)["']/i)
+  if (match) {
+    const val = match[1].trim().toUpperCase()
+    if (val.length <= 8) return val
+  }
+
+  // Try OpenSong translation attribute
+  match = content.match(/<bible[^>]*?translation=["']([^"']+)["']/i)
+  if (match) {
+    const val = match[1].trim().toUpperCase()
+    if (val.length <= 8) return val
+  }
 
   return fallback
 }

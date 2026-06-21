@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo } from 'react'
-import { Play, Plus, Star, BookOpen } from '@phosphor-icons/react'
-import { useScriptureStore, useBibleStore, usePresentationStore } from '../../stores'
+import { Plus, Star, BookOpen } from '@phosphor-icons/react'
+import {
+  useScriptureStore,
+  useBibleStore,
+  usePresentationStore,
+  useSettingsStore
+} from '../../stores'
 import { useToast } from '../ui/Toast'
 
 interface ScriptureViewerProps {
@@ -14,7 +19,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   projectId
 }) => {
   const { toast } = useToast()
-  const { activeTranslationId } = useBibleStore()
+  const { activeTranslationId, installedBibles } = useBibleStore()
+  const { bibleVersionDisplay } = useSettingsStore()
   const {
     activeBook,
     activeChapter,
@@ -55,6 +61,18 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     }
     return `${activeBook.bookName} ${activeChapter}`
   }, [activeBook, activeChapter, selectedVerseStart, selectedVerseEnd])
+
+  const activeTranslation = useMemo(() => {
+    return installedBibles.find((b) => b.id === activeTranslationId)
+  }, [installedBibles, activeTranslationId])
+
+  const versionSuffix = useMemo(() => {
+    if (!activeTranslationId) return ''
+    if (bibleVersionDisplay === 'name' && activeTranslation) {
+      return activeTranslation.name
+    }
+    return activeTranslationId
+  }, [activeTranslationId, bibleVersionDisplay, activeTranslation])
 
   // Convert loaded verses to presentation slides
   const currentSlides = useMemo(() => {
@@ -123,39 +141,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     }
   }
 
-  // Action: Go Live
-  const triggerGoLive = (): void => {
-    if (currentSlides.length === 0) return
-    const activeSlide = currentSlides.find((s) => s.id === activeSlideId) || currentSlides[0]
-
-    // Set live presentation state directly
-    import('../../stores').then(({ usePresentationStore, useOutputStore }) => {
-      usePresentationStore.setState({
-        liveSlides: currentSlides,
-        liveSlideId: activeSlide.id
-      })
-      useOutputStore.getState().setLiveOutputText(activeSlide.text)
-    })
-
-    toast(`Scripture Live: ${referenceTitle}`, 'success')
-
-    // Add reference to recents
-    if (projectId && activeBook && activeChapter) {
-      addRecentScripture(
-        projectId,
-        activeBook.bookNumber,
-        activeBook.bookName,
-        activeChapter,
-        selectedVerseStart ?? 1,
-        selectedVerseEnd ?? loadedVerses[loadedVerses.length - 1]?.verse ?? 1
-      )
-    }
-  }
-
   // Action: Add to Flow
   const triggerAddToFlow = (): void => {
     if (currentSlides.length === 0 || !onAddScriptureToFlow) return
-    onAddScriptureToFlow(`${referenceTitle} (${activeTranslationId})`, currentSlides)
+    onAddScriptureToFlow(`${referenceTitle} (${versionSuffix})`, currentSlides)
   }
 
   if (loading) {
@@ -185,8 +174,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 flex justify-between items-center shrink-0">
         <div className="flex items-center gap-xs">
           <span className="text-xs font-bold text-text-primary">
-            {referenceTitle}{' '}
-            <span className="text-text-muted font-normal">({activeTranslationId})</span>
+            {referenceTitle} <span className="text-text-muted font-normal">({versionSuffix})</span>
           </span>
           <button
             type="button"
@@ -202,13 +190,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
         {/* Buttons */}
         <div className="flex items-center gap-xs">
-          <button
-            type="button"
-            onClick={triggerGoLive}
-            className="px-sm py-xs bg-action-accent hover:bg-action-accent-hover text-white rounded text-[10px] font-bold transition-all flex items-center gap-xs border-0 cursor-pointer shadow-sm"
-          >
-            <Play size={10} weight="fill" /> Go Live
-          </button>
           <button
             type="button"
             onClick={triggerAddToFlow}
@@ -233,7 +214,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-action-primary/10 border-action-primary/30 text-text-primary font-medium'
+                      ? 'bg-background-elevated border-action-primary/50 text-text-primary font-medium shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >
@@ -257,7 +238,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                   onClick={() => handleVerseClick(v)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isSelected
-                      ? 'bg-action-primary/10 border-action-primary/30 text-text-primary font-medium'
+                      ? 'bg-background-elevated border-action-primary/50 text-text-primary font-medium shadow-xs'
                       : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
                   }`}
                 >

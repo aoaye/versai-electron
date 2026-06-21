@@ -14,7 +14,7 @@ import {
   Trash,
   DownloadSimple
 } from '@phosphor-icons/react'
-import { useSongStore } from '../../stores'
+import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
 import { Dropdown } from '../ui'
 import { SongWithTags } from '../../../../shared/types'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
@@ -67,6 +67,35 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     getAllTags,
     getFilteredSongs
   } = useSongStore()
+
+  const { activeBook, activeChapter, selectedVerseStart, selectedVerseEnd, loadedVerses } =
+    useScriptureStore()
+  const { activeTranslationId, installedBibles } = useBibleStore()
+  const { bibleVersionDisplay } = useSettingsStore()
+
+  // Format scripture reference title
+  const referenceTitle = (() => {
+    if (!activeBook || !activeChapter) return ''
+    if (selectedVerseStart) {
+      if (selectedVerseEnd && selectedVerseEnd > selectedVerseStart) {
+        return `${activeBook.bookName} ${activeChapter}:${selectedVerseStart}-${selectedVerseEnd}`
+      }
+      return `${activeBook.bookName} ${activeChapter}:${selectedVerseStart}`
+    }
+    return `${activeBook.bookName} ${activeChapter}`
+  })()
+
+  const activeTranslation = installedBibles.find((b) => b.id === activeTranslationId)
+  const versionSuffix = activeTranslationId
+    ? bibleVersionDisplay === 'name' && activeTranslation
+      ? activeTranslation.name
+      : activeTranslationId
+    : ''
+
+  const isAddEnabled =
+    activeTab === 'songs'
+      ? !!selectedSongId
+      : !!activeBook && !!activeChapter && loadedVerses.length > 0
 
   // Fetch songs on mount
   useEffect(() => {
@@ -128,11 +157,29 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         {/* Add to Flow Button on the far right */}
         <button
           type="button"
-          disabled={!selectedSongId}
-          onClick={onAddSelectedToFlow}
-          title={selectedSongId ? 'Add to Flow' : 'Select a library item to add it to service flow'}
+          disabled={!isAddEnabled}
+          onClick={() => {
+            if (activeTab === 'songs') {
+              onAddSelectedToFlow()
+            } else {
+              if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
+              const title = `${referenceTitle} (${versionSuffix})`
+              const slides = loadedVerses.map((v) => ({
+                id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
+                text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
+              }))
+              onAddScriptureToFlow(title, slides)
+            }
+          }}
+          title={
+            isAddEnabled
+              ? 'Add to Flow'
+              : activeTab === 'songs'
+                ? 'Select a song to add it to service flow'
+                : 'Select a book and chapter to add it to service flow'
+          }
           className={`p-[5px] rounded-md transition-all focus:outline-none border flex items-center justify-center ${
-            selectedSongId
+            isAddEnabled
               ? 'bg-action-primary text-white border-transparent hover:bg-action-primary-hover cursor-pointer shadow-sm'
               : 'bg-background-secondary text-text-muted/40 cursor-not-allowed border-border-subtle/50'
           }`}

@@ -348,7 +348,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             </div>
 
             {/* Chapters Grid (Middle) */}
-            <div className="w-12 border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs flex flex-col gap-[2px]">
+            <div className="w-[72px] border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
               {activeBook ? (
                 Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
                   const isSelected = activeChapter === ch
@@ -368,12 +368,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   )
                 })
               ) : (
-                <div className="text-[8px] text-text-muted/40 text-center py-sm">Ch</div>
+                <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">Ch</div>
               )}
             </div>
 
             {/* Verses Grid (Right) */}
-            <div className="w-12 overflow-y-auto bg-background-elevated/40 p-2xs flex flex-col gap-[2px]">
+            <div className="w-[72px] overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
               {activeBook && activeChapter ? (
                 Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
                   const isSelected = isVerseSelected(v)
@@ -393,7 +393,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   )
                 })
               ) : (
-                <div className="text-[8px] text-text-muted/40 text-center py-sm">Vs</div>
+                <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">Vs</div>
               )}
             </div>
           </div>

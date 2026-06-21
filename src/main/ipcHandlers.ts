@@ -755,13 +755,18 @@ export function registerIpcHandlers(): void {
 
         const parsed = parseBibleFile(fileContent, fileName)
         const fileNameWithoutExt = path.basename(filePath, path.extname(filePath))
-        const nameParts = fileNameWithoutExt.split(/[\s_-]+/)
-        let translationId = nameParts[0].replace(/[^a-z0-9]/gi, '').toUpperCase()
+        let translationId = parsed.translationAbbreviation
+          ? parsed.translationAbbreviation.replace(/[^a-z0-9]/gi, '').toUpperCase()
+          : ''
         if (!translationId || translationId.length < 2) {
-          translationId = fileNameWithoutExt
-            .replace(/[^a-z0-9]/gi, '')
-            .substring(0, 8)
-            .toUpperCase()
+          const nameParts = fileNameWithoutExt.split(/[\s_-]+/)
+          translationId = nameParts[0].replace(/[^a-z0-9]/gi, '').toUpperCase()
+          if (!translationId || translationId.length < 2) {
+            translationId = fileNameWithoutExt
+              .replace(/[^a-z0-9]/gi, '')
+              .substring(0, 8)
+              .toUpperCase()
+          }
         }
         const name = parsed.translationName
         const finalTaskId =

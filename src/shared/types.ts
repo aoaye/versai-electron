@@ -100,6 +100,7 @@ export interface AppSettings {
   defaultTransition?: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration?: number
   performanceMode?: 'quality' | 'balanced' | 'low-power'
+  bibleVersionDisplay?: 'id' | 'name'
 }
 
 export interface UpdateStatus {
