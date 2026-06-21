@@ -45,6 +45,13 @@ export interface ProjectItem {
 export interface ProjectSlide {
   id: string
   text: string
+  layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
+  imagePath?: string
+  backgroundType?: 'color' | 'image' | 'none'
+  backgroundColor?: string
+  backgroundImage?: string
+  transition?: 'cut' | 'fade'
+  duration?: number
 }
 
 export interface ProjectData {

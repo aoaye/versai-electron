@@ -6,6 +6,7 @@ export interface SlideState {
   loading: boolean
   fetchSlides: () => Promise<void>
   createSlideDeck: (title: string, content: string) => Promise<void>
+  updateSlideDeck: (id: string, title: string, content: string) => Promise<void>
   deleteSlideDeck: (id: string) => Promise<void>
 }
 
@@ -46,6 +47,17 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       }
     } catch (err) {
       console.error('Failed to create slide deck:', err)
+    }
+  },
+
+  updateSlideDeck: async (id: string, title: string, content: string) => {
+    try {
+      const res = await window.api.slides.update(id, { title, content, updatedAt: new Date() })
+      if (res.success) {
+        await get().fetchSlides()
+      }
+    } catch (err) {
+      console.error('Failed to update slide deck:', err)
     }
   },
 

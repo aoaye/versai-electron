@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Plus, Play, Trash, BookOpen } from '@phosphor-icons/react'
+import { Plus, Play, Trash, BookOpen, Pencil } from '@phosphor-icons/react'
 import {
   useMediaStore,
   useSlideStore,
@@ -14,12 +14,14 @@ export interface MediaBrowserProps {
   onSelectMedia: (name: string) => void
   onPreviewSlideDeck?: (deck: SlideInfo) => void
   onAddSlideDeckToFlow?: (deck: SlideInfo) => void
+  onEditSlideDeck?: (deck: SlideInfo) => void
 }
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   onSelectMedia,
   onPreviewSlideDeck,
-  onAddSlideDeckToFlow
+  onAddSlideDeckToFlow,
+  onEditSlideDeck
 }) => {
   const { activeCategory, setActiveCategory } = useMediaStore()
   const { slidesList, fetchSlides, createSlideDeck, deleteSlideDeck } = useSlideStore()
@@ -74,8 +76,18 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     toast(`Created slide deck "${title.trim()}"`, 'success')
   }
 
+  const isImportedDeck = (deck: SlideInfo): boolean => {
+    if (!deck.content) return false
+    try {
+      const data = JSON.parse(deck.content)
+      return data && typeof data === 'object' && !Array.isArray(data) && data.type === 'powerpoint'
+    } catch {
+      return false
+    }
+  }
+
   const handleContextAction = async (
-    action: 'add' | 'present' | 'preview' | 'delete',
+    action: 'add' | 'present' | 'preview' | 'delete' | 'edit',
     deck: SlideInfo
   ): Promise<void> => {
     if (action === 'delete') {
@@ -89,7 +101,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     let parsedSlides: { id: string; text: string }[] = []
     if (deck.content) {
       try {
-        parsedSlides = JSON.parse(deck.content)
+        const data = JSON.parse(deck.content)
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          parsedSlides = data.slides || []
+        } else if (Array.isArray(data)) {
+          parsedSlides = data
+        }
       } catch (e) {
         console.error('Failed to parse deck content:', e)
       }
@@ -101,6 +118,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
     if (action === 'preview') {
       onPreviewSlideDeck?.(deck)
+    } else if (action === 'edit') {
+      onEditSlideDeck?.(deck)
     } else if (action === 'add') {
       onAddSlideDeckToFlow?.(deck)
     } else if (action === 'present') {
@@ -183,9 +202,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             {/* List of Decks */}
             {slidesList.map((deck) => {
               let count = 0
+              const isImported = isImportedDeck(deck)
               if (deck.content) {
                 try {
-                  count = JSON.parse(deck.content).length
+                  const data = JSON.parse(deck.content)
+                  if (data && typeof data === 'object' && !Array.isArray(data)) {
+                    count = (data.slides || []).length
+                  } else if (Array.isArray(data)) {
+                    count = data.length
+                  }
                 } catch {
                   // ignore JSON parse error
                 }
@@ -206,8 +231,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
                       {deck.title}
                     </div>
-                    <div className="text-[8px] text-text-muted text-center font-mono">
-                      {count} {count === 1 ? 'Slide' : 'Slides'}
+                    <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
+                      <span>
+                        {count} {count === 1 ? 'Slide' : 'Slides'}
+                      </span>
+                      {isImported && (
+                        <span className="text-[7px] bg-[#d24726] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                          PPTX
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -246,10 +278,20 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             <BookOpen size={11} weight="bold" />
             Preview Deck
           </button>
+          {!isImportedDeck(contextMenu.deck) && (
+            <button
+              type="button"
+              onClick={() => handleContextAction('edit', contextMenu.deck)}
+              className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+            >
+              <Pencil size={11} weight="bold" />
+              Edit Slide Deck
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleContextAction('add', contextMenu.deck)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
           >
             <Plus size={11} weight="bold" />
             Add to Service Flow

@@ -2,6 +2,7 @@ import React from 'react'
 import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore } from '../../stores'
 import { Play } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
+import { Slide } from './SlideEditor'
 import { motion, AnimatePresence } from 'framer-motion'
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
 
@@ -49,92 +50,92 @@ const NEAT_CONFIGS = {
       { color: '#312E81', enabled: true },
       { color: '#38BDF8', enabled: true }
     ],
-    speed: 1.2,
+    speed: 1,
     horizontalPressure: 2,
-    verticalPressure: 2,
-    waveFrequencyX: 1.5,
-    waveFrequencyY: 1.5,
+    verticalPressure: 3,
+    waveFrequencyX: 1,
+    waveFrequencyY: 2,
     waveAmplitude: 3,
-    shadows: 2,
-    highlights: 4,
+    shadows: 1,
+    highlights: 3,
     colorBrightness: 0.8,
     colorSaturation: 5,
     wireframe: false,
     colorBlending: 7,
-    backgroundColor: '#090D16',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 1,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Golden Particle Spark': {
-    colors: [
-      { color: '#7C2D12', enabled: true },
-      { color: '#78350F', enabled: true },
-      { color: '#000000', enabled: true },
-      { color: '#451A03', enabled: true },
-      { color: '#F59E0B', enabled: true }
-    ],
-    speed: 3.0,
-    horizontalPressure: 4,
-    verticalPressure: 4,
-    waveFrequencyX: 3,
-    waveFrequencyY: 3,
-    waveAmplitude: 6,
-    shadows: 1,
-    highlights: 6,
-    colorBrightness: 1.1,
-    colorSaturation: 8,
-    wireframe: false,
-    colorBlending: 9,
-    backgroundColor: '#1E0E02',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 1,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Midnight Deep Blue Wave': {
-    colors: [
-      { color: '#172554', enabled: true },
-      { color: '#1E3A8A', enabled: true },
-      { color: '#0F172A', enabled: true },
-      { color: '#115E59', enabled: true },
-      { color: '#0D9488', enabled: true }
-    ],
-    speed: 2.0,
-    horizontalPressure: 3,
-    verticalPressure: 3,
-    waveFrequencyX: 2.5,
-    waveFrequencyY: 2.5,
-    waveAmplitude: 4,
-    shadows: 2,
-    highlights: 5,
-    colorBrightness: 0.9,
-    colorSaturation: 6,
-    wireframe: false,
-    colorBlending: 8,
     backgroundColor: '#020617',
     backgroundAlpha: 1,
     grainScale: 0,
     grainSparsity: 0,
     grainIntensity: 0,
-    grainSpeed: 1,
+    grainSpeed: 0.5,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  },
+  'Golden Hour Flow': {
+    colors: [
+      { color: '#7C2D12', enabled: true },
+      { color: '#451A03', enabled: true },
+      { color: '#9A3412', enabled: true },
+      { color: '#B45309', enabled: true },
+      { color: '#F59E0B', enabled: true }
+    ],
+    speed: 1.5,
+    horizontalPressure: 2.5,
+    verticalPressure: 3.5,
+    waveFrequencyX: 1.5,
+    waveFrequencyY: 2.5,
+    waveAmplitude: 4,
+    shadows: 1,
+    highlights: 4,
+    colorBrightness: 0.9,
+    colorSaturation: 6,
+    wireframe: false,
+    colorBlending: 8,
+    backgroundColor: '#0c0a09',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 0.7,
+    resolution: 1,
+    flowDistortionA: 0,
+    flowDistortionB: 0,
+    flowScale: 1,
+    flowEase: 0,
+    flowEnabled: true,
+    enableProceduralTexture: false
+  },
+  'Deep Forest Aurora': {
+    colors: [
+      { color: '#064E3B', enabled: true },
+      { color: '#022C22', enabled: true },
+      { color: '#0F766E', enabled: true },
+      { color: '#115E59', enabled: true },
+      { color: '#34D399', enabled: true }
+    ],
+    speed: 1.2,
+    horizontalPressure: 2.2,
+    verticalPressure: 3.2,
+    waveFrequencyX: 1.2,
+    waveFrequencyY: 2.2,
+    waveAmplitude: 3.5,
+    shadows: 1,
+    highlights: 3.5,
+    colorBrightness: 0.85,
+    colorSaturation: 5.5,
+    wireframe: false,
+    colorBlending: 7.5,
+    backgroundColor: '#022c22',
+    backgroundAlpha: 1,
+    grainScale: 0,
+    grainSparsity: 0,
+    grainIntensity: 0,
+    grainSpeed: 0.6,
     resolution: 1,
     flowDistortionA: 0,
     flowDistortionB: 0,
@@ -153,8 +154,15 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const { slides, activeSlideId, liveSlideId, countdownTimeLeft, isTimerActive, goLive } =
-    usePresentationStore()
+  const {
+    slides,
+    activeSlideId,
+    liveSlides,
+    liveSlideId,
+    countdownTimeLeft,
+    isTimerActive,
+    goLive
+  } = usePresentationStore()
   const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
   const {
     defaultTransition,
@@ -201,13 +209,182 @@ export const OutputPreview: React.FC = () => {
         ? 'bg-status-warning'
         : 'bg-status-live animate-pulse'
 
-  const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
+  const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
+  const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
+  const activePreviewText = activePreviewSlide?.text || ''
 
   const durationSec = defaultTransition === 'cut' ? 0 : defaultTransitionDuration / 1000
   const animMode = defaultTransition === 'dissolve' ? 'sync' : 'wait'
 
   const handleGoLive = (): void => {
     goLive()
+  }
+
+  // Helper to render backgrounds (custom color/image, scripture, or neat loops)
+  const renderBackground = (
+    slide?: Slide,
+    neatBg?: string,
+    isScripture?: boolean,
+    type: 'preview' | 'live' = 'preview'
+  ): React.ReactNode => {
+    if (slide) {
+      if (slide.backgroundType === 'color') {
+        return (
+          <div
+            className="absolute inset-0 z-0"
+            style={{ backgroundColor: slide.backgroundColor || '#000000' }}
+          />
+        )
+      }
+      if (slide.backgroundType === 'image' && slide.backgroundImage) {
+        return (
+          <div
+            className="absolute inset-0 z-0 bg-center bg-cover"
+            style={{
+              backgroundImage: `url(file:///${slide.backgroundImage.replace(/\\/g, '/')})`
+            }}
+          />
+        )
+      }
+    }
+
+    if (isScripture) {
+      if (scriptureBackground === 'green') {
+        return <div className="absolute inset-0 z-0 bg-[#00ff00]" />
+      }
+      if (scriptureBackground === 'black') {
+        return <div className="absolute inset-0 z-0 bg-black" />
+      }
+      if (scriptureBackground === 'custom') {
+        return (
+          <div
+            className="absolute inset-0 z-0"
+            style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
+          />
+        )
+      }
+    }
+
+    if (neatBg && NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]) {
+      return (
+        <NeatGradientBg config={NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]} type={type} />
+      )
+    }
+
+    return null
+  }
+
+  // Helper to render layout content (split, lower third, full image, centered text)
+  const renderSlideContent = (
+    slide?: Slide,
+    fallbackText?: string,
+    isScripture?: boolean
+  ): React.ReactNode => {
+    const text = slide ? slide.text : fallbackText || ''
+
+    if (isScripture && scriptureLayout === 'lower-third') {
+      const parts = text.split('\n\n')
+      const ref = parts[0] || ''
+      const body = parts.slice(1).join('\n\n') || ''
+      return (
+        <div
+          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${getFontClass(scriptureFont)}`}
+        >
+          <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold leading-none">
+            {ref}
+          </span>
+          <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] max-w-[90%]">
+            {body}
+          </span>
+        </div>
+      )
+    }
+
+    if (!slide) {
+      return (
+        <span
+          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${isScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
+        >
+          {text || 'No Slide Selected'}
+        </span>
+      )
+    }
+
+    switch (slide.layout) {
+      case 'image-only':
+        return slide.imagePath ? (
+          <img
+            src={`file:///${slide.imagePath.replace(/\\/g, '/')}`}
+            alt="Slide graphic"
+            className="absolute inset-0 z-10 h-full w-full object-contain p-xs pointer-events-none"
+          />
+        ) : (
+          <span className="relative z-10 text-white/50 text-[8px] font-semibold">
+            No Image Selected
+          </span>
+        )
+
+      case 'split-horizontal':
+        return (
+          <div className="absolute inset-0 z-10 p-xs flex flex-row items-center gap-xs">
+            <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text">
+              {text}
+            </div>
+            <div className="w-[45%] h-full flex items-center justify-center">
+              {slide.imagePath ? (
+                <img
+                  src={`file:///${slide.imagePath.replace(/\\/g, '/')}`}
+                  alt="Slide graphic"
+                  className="max-h-[90%] max-w-full object-contain pointer-events-none"
+                />
+              ) : (
+                <div className="h-full w-full border border-dashed border-white/15 rounded flex items-center justify-center text-[7px] text-white/20">
+                  No Image
+                </div>
+              )}
+            </div>
+          </div>
+        )
+
+      case 'split-vertical':
+        return (
+          <div className="absolute inset-0 z-10 p-xs flex flex-col items-center gap-2xs">
+            <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs">
+              {text}
+            </div>
+            <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
+              {slide.imagePath ? (
+                <img
+                  src={`file:///${slide.imagePath.replace(/\\/g, '/')}`}
+                  alt="Slide graphic"
+                  className="max-h-full max-w-[95%] object-contain pointer-events-none"
+                />
+              ) : (
+                <div className="h-full w-[90%] border border-dashed border-white/15 rounded flex items-center justify-center text-[7px] text-white/20">
+                  No Image
+                </div>
+              )}
+            </div>
+          </div>
+        )
+
+      case 'lower-third':
+        return (
+          <div className="absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center">
+            <span className="text-white text-[8px] font-semibold leading-normal max-w-[90%] select-text">
+              {text}
+            </span>
+          </div>
+        )
+
+      case 'text-only':
+      default:
+        return (
+          <span className="relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all">
+            {text}
+          </span>
+        )
+    }
   }
 
   return (
@@ -221,49 +398,14 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
-            {isPreviewScripture && scriptureBackground === 'green' && (
-              <div className="absolute inset-0 bg-[#00ff00]" />
+            {renderBackground(
+              activePreviewSlide,
+              previewBackgroundMedia,
+              isPreviewScripture,
+              'preview'
             )}
-            {isPreviewScripture && scriptureBackground === 'black' && (
-              <div className="absolute inset-0 bg-black" />
-            )}
-            {isPreviewScripture && scriptureBackground === 'custom' && (
-              <div
-                className="absolute inset-0"
-                style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
-              />
-            )}
-            {(!isPreviewScripture || scriptureBackground === 'theme') &&
-              previewBackgroundMedia &&
-              NEAT_CONFIGS[previewBackgroundMedia] && (
-                <NeatGradientBg config={NEAT_CONFIGS[previewBackgroundMedia]} type="preview" />
-              )}
+            {renderSlideContent(activePreviewSlide, activePreviewText, isPreviewScripture)}
 
-            {isPreviewScripture && scriptureLayout === 'lower-third' ? (
-              (() => {
-                const parts = activePreviewText.split('\n\n')
-                const ref = parts[0] || ''
-                const body = parts.slice(1).join('\n\n') || ''
-                return (
-                  <div
-                    className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 ${getFontClass(scriptureFont)}`}
-                  >
-                    <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold">
-                      {ref}
-                    </span>
-                    <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] text-center max-w-[90%]">
-                      {body}
-                    </span>
-                  </div>
-                )
-              })()
-            ) : (
-              <span
-                className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs ${isPreviewScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
-              >
-                {activePreviewText || 'No Slide Selected'}
-              </span>
-            )}
             {isTimerActive && (
               <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
                 {formatTime(countdownTimeLeft)}
@@ -298,24 +440,8 @@ export const OutputPreview: React.FC = () => {
           <div
             className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
-            {!isBlackout && isLiveScripture && scriptureBackground === 'green' && (
-              <div className="absolute inset-0 bg-[#00ff00]" />
-            )}
-            {!isBlackout && isLiveScripture && scriptureBackground === 'black' && (
-              <div className="absolute inset-0 bg-black" />
-            )}
-            {!isBlackout && isLiveScripture && scriptureBackground === 'custom' && (
-              <div
-                className="absolute inset-0"
-                style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
-              />
-            )}
             {!isBlackout &&
-              (!isLiveScripture || scriptureBackground === 'theme') &&
-              liveBackgroundMedia &&
-              NEAT_CONFIGS[liveBackgroundMedia] && (
-                <NeatGradientBg config={NEAT_CONFIGS[liveBackgroundMedia]} type="live" />
-              )}
+              renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture, 'live')}
 
             {/* Output text */}
             <AnimatePresence mode={animMode}>
@@ -326,33 +452,9 @@ export const OutputPreview: React.FC = () => {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: durationSec, ease: 'easeInOut' }}
-                  className="absolute inset-0 z-10 p-xs flex flex-col items-center justify-center select-text"
+                  className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
                 >
-                  {isLiveScripture && scriptureLayout === 'lower-third' ? (
-                    (() => {
-                      const parts = liveOutputText.split('\n\n')
-                      const ref = parts[0] || ''
-                      const body = parts.slice(1).join('\n\n') || ''
-                      return (
-                        <div
-                          className={`absolute bottom-xs left-xs right-xs bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 flex flex-col items-center justify-center text-center ${getFontClass(scriptureFont)}`}
-                        >
-                          <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold">
-                            {ref}
-                          </span>
-                          <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] text-center max-w-[90%]">
-                            {body}
-                          </span>
-                        </div>
-                      )
-                    })()
-                  ) : (
-                    <span
-                      className={`text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs ${isLiveScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
-                    >
-                      {liveOutputText}
-                    </span>
-                  )}
+                  {renderSlideContent(activeLiveSlide, liveOutputText, isLiveScripture)}
                 </motion.div>
               )}
             </AnimatePresence>

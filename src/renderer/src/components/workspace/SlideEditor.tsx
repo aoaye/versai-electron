@@ -3,6 +3,13 @@ import React from 'react'
 export interface Slide {
   id: string
   text: string
+  layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
+  imagePath?: string
+  backgroundType?: 'color' | 'image' | 'none'
+  backgroundColor?: string
+  backgroundImage?: string
+  transition?: 'cut' | 'fade'
+  duration?: number
 }
 
 export interface SlideEditorProps {
@@ -12,6 +19,7 @@ export interface SlideEditorProps {
   onSelectSlide: (id: string) => void
   onDoubleClickSlide?: (id: string) => void
   serviceTitle: string
+  onEditSlideDeck?: () => void
 }
 
 export const SlideEditor: React.FC<SlideEditorProps> = ({
@@ -20,7 +28,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
   liveSlideId,
   onSelectSlide,
   onDoubleClickSlide,
-  serviceTitle
+  serviceTitle,
+  onEditSlideDeck
 }) => {
   return (
     <div className="flex flex-col h-full bg-background select-none">
@@ -28,7 +37,17 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
         <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
           Slide Viewer: {serviceTitle}
         </span>
-        <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
+        <div className="flex items-center gap-sm">
+          <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
+          {onEditSlideDeck && (
+            <button
+              onClick={onEditSlideDeck}
+              className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+            >
+              <span>Edit Deck</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Grid of slides */}

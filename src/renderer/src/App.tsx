@@ -27,6 +27,7 @@ import {
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
+import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -42,7 +43,8 @@ import {
   useSettingsStore,
   useSongStore,
   useBibleStore,
-  useScriptureStore
+  useScriptureStore,
+  useSlideStore
 } from './stores'
 
 // Mock Workspace Data
@@ -320,7 +322,13 @@ function App(): React.JSX.Element {
   const [isNewSong, setIsNewSong] = useState<boolean>(false)
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
-  const [centerPaneTab, setCenterPaneTab] = useState<'slides' | 'editor' | 'scriptures'>('slides')
+  const [centerPaneTab, setCenterPaneTab] = useState<
+    'slides' | 'editor' | 'scriptures' | 'deck-editor'
+  >('slides')
+
+  // Slide Deck Editing States
+  const [editingSlideDeck, setEditingSlideDeck] = useState<SlideInfo | null>(null)
+  const [isSlideEditorDirty, setIsSlideEditorDirty] = useState(false)
 
   // Song ref and dirty/confirmation dialog states
   const songEditorRef = useRef<SongEditorRef | null>(null)
@@ -354,11 +362,17 @@ function App(): React.JSX.Element {
             }
           }
         })
+      } else if (isSlideEditorDirty) {
+        const confirm = window.confirm('You have unsaved slide changes. Discard them?')
+        if (confirm) {
+          setIsSlideEditorDirty(false)
+          action()
+        }
       } else {
         action()
       }
     },
-    [isSongEditorDirty]
+    [isSongEditorDirty, isSlideEditorDirty]
   )
 
   useEffect(() => {
@@ -809,6 +823,16 @@ function App(): React.JSX.Element {
     [items, setItems, handleSelectService, toast]
   )
 
+  const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
+    if (!deck || !deck.content) return false
+    try {
+      const data = JSON.parse(deck.content)
+      return data && typeof data === 'object' && !Array.isArray(data) && data.type === 'powerpoint'
+    } catch {
+      return false
+    }
+  }, [])
+
   const handlePreviewSlideDeck = useCallback(
     (deck: SlideInfo): void => {
       setPreviewSong(null)
@@ -818,7 +842,12 @@ function App(): React.JSX.Element {
       let parsedSlides: ProjectSlide[] = []
       if (deck.content) {
         try {
-          parsedSlides = JSON.parse(deck.content)
+          const data = JSON.parse(deck.content)
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            parsedSlides = data.slides || []
+          } else if (Array.isArray(data)) {
+            parsedSlides = data
+          }
         } catch (e) {
           console.error('Failed to parse slide deck content:', e)
         }
@@ -842,7 +871,12 @@ function App(): React.JSX.Element {
       let parsedSlides: ProjectSlide[] = []
       if (deck.content) {
         try {
-          parsedSlides = JSON.parse(deck.content)
+          const data = JSON.parse(deck.content)
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            parsedSlides = data.slides || []
+          } else if (Array.isArray(data)) {
+            parsedSlides = data
+          }
         } catch (e) {
           console.error('Failed to parse slide deck content:', e)
         }
@@ -866,6 +900,64 @@ function App(): React.JSX.Element {
       handleSelectService(newItemId)
     },
     [items, setItems, handleSelectService, toast]
+  )
+
+  const handleEditSlideDeck = useCallback(
+    (deck: SlideInfo): void => {
+      checkUnsavedChanges(() => {
+        setEditingSong(null)
+        setIsNewSong(false)
+        setEditingSlideDeck(deck)
+      })
+    },
+    [checkUnsavedChanges]
+  )
+
+  const handleSaveSlideDeck = useCallback(
+    async (deckId: string, deckTitle: string, deckContent: string): Promise<void> => {
+      try {
+        const res = await window.api.slides.update(deckId, {
+          title: deckTitle,
+          content: deckContent
+        })
+        if (res.success) {
+          toast(`Saved slide deck "${deckTitle}"`, 'success')
+
+          const { fetchSlides } = useSlideStore.getState()
+          await fetchSlides()
+
+          if (previewSlideDeck && previewSlideDeck.id === deckId) {
+            let parsedSlides: ProjectSlide[] = []
+            try {
+              const data = JSON.parse(deckContent)
+              if (data && typeof data === 'object' && !Array.isArray(data)) {
+                parsedSlides = data.slides || []
+              } else if (Array.isArray(data)) {
+                parsedSlides = data
+              }
+            } catch (e) {
+              console.error(e)
+            }
+            setSlides(parsedSlides)
+            setActiveSlideId(parsedSlides[0]?.id || '')
+          }
+
+          setEditingSlideDeck((prev) => {
+            if (prev && prev.id === deckId) {
+              return { ...prev, title: deckTitle, content: deckContent, updatedAt: new Date() }
+            }
+            return prev
+          })
+          setIsSlideEditorDirty(false)
+        } else {
+          toast(res.error?.message || 'Failed to save slide deck', 'danger')
+        }
+      } catch (err) {
+        console.error('Failed to save slide deck:', err)
+        toast('An error occurred while saving', 'danger')
+      }
+    },
+    [previewSlideDeck, setSlides, setActiveSlideId, toast]
   )
 
   const handleSaveSong = useCallback(
@@ -2438,7 +2530,18 @@ function App(): React.JSX.Element {
               updatePanelStates({ topCenterCollapsed: collapsed })
             }
             bottomCenter={
-              editingSong !== null || isNewSong ? (
+              editingSlideDeck !== null ? (
+                <SlideDeckEditor
+                  key={editingSlideDeck.id}
+                  deck={editingSlideDeck}
+                  onSave={handleSaveSlideDeck}
+                  onClose={() => {
+                    setEditingSlideDeck(null)
+                    setIsSlideEditorDirty(false)
+                  }}
+                  onDirtyChange={setIsSlideEditorDirty}
+                />
+              ) : editingSong !== null || isNewSong ? (
                 <div className="flex flex-col h-full bg-background overflow-hidden">
                   <div className="border-b border-border-subtle bg-background-secondary/30 flex justify-between items-center shrink-0">
                     <div className="flex-1">
@@ -2447,7 +2550,7 @@ function App(): React.JSX.Element {
                         className="border-none w-auto"
                         activeId={centerPaneTab}
                         onChange={(id) =>
-                          setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures')
+                          setCenterPaneTab(id as 'slides' | 'editor' | 'scriptures' | 'deck-editor')
                         }
                         items={[
                           {
@@ -2523,6 +2626,11 @@ function App(): React.JSX.Element {
                         ? `Preview: ${previewSlideDeck.title}`
                         : activeServiceItem.title)
                   }
+                  onEditSlideDeck={
+                    previewSlideDeck && !isImportedDeck(previewSlideDeck)
+                      ? () => handleEditSlideDeck(previewSlideDeck)
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
@@ -2542,6 +2650,7 @@ function App(): React.JSX.Element {
                 }}
                 onPreviewSlideDeck={handlePreviewSlideDeck}
                 onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
+                onEditSlideDeck={handleEditSlideDeck}
               />
             }
             bottomCollapsed={panelStates?.bottomCollapsed}
