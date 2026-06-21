@@ -1,7 +1,25 @@
 import React, { useEffect, useState } from 'react'
-import { BookOpen, MagnifyingGlass, Star, Clock, Trash, Spinner } from '@phosphor-icons/react'
-import { useBibleStore, useScriptureStore } from '../../stores'
+import {
+  BookOpen,
+  MagnifyingGlass,
+  Star,
+  Clock,
+  Trash,
+  Spinner,
+  Plus,
+  Play
+} from '@phosphor-icons/react'
+import {
+  useBibleStore,
+  useScriptureStore,
+  usePresentationStore,
+  useSettingsStore,
+  useOutputStore,
+  useServiceFlowStore,
+  useMediaStore
+} from '../../stores'
 import { ScriptureBookInfo } from '../../../../shared/types'
+import { useToast } from '../ui/Toast'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
@@ -66,7 +84,11 @@ function parseNumbers(numbersStr: string): {
   return { chapter, verseStart, verseEnd }
 }
 
-export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({ projectId }) => {
+export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({
+  projectId,
+  onPreviewScripture,
+  onAddScriptureToFlow
+}) => {
   const { installedBibles, activeTranslationId, setActiveTranslationId } = useBibleStore()
   const {
     books,
@@ -92,7 +114,148 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     clearRecents
   } = useScriptureStore()
 
+  const { toast } = useToast()
+  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
+
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
+
+  // Context Menu State
+  const [contextMenu, setContextMenu] = useState<{
+    x: number
+    y: number
+    visible: boolean
+    item: {
+      bookNumber: number
+      bookName: string
+      chapter: number
+      verseStart: number
+      verseEnd: number
+    }
+  } | null>(null)
+
+  // Close context menu on outside click
+  useEffect(() => {
+    const handleCloseMenu = (): void => {
+      if (contextMenu) setContextMenu(null)
+    }
+    window.addEventListener('click', handleCloseMenu)
+    return () => window.removeEventListener('click', handleCloseMenu)
+  }, [contextMenu])
+
+  const handleContextMenu = (
+    e: React.MouseEvent,
+    item: {
+      bookNumber: number
+      bookName: string
+      chapter: number
+      verseStart: number
+      verseEnd: number
+    }
+  ): void => {
+    e.preventDefault()
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      visible: true,
+      item
+    })
+  }
+
+  // Active translation details for versionSuffix
+  const activeTranslation = installedBibles.find((b) => b.id === activeTranslationId)
+  const versionSuffix = activeTranslationId
+    ? bibleVersionDisplay === 'name' && activeTranslation
+      ? activeTranslation.name
+      : activeTranslationId
+    : ''
+
+  const handleContextAction = async (
+    action: 'add' | 'present' | 'preview',
+    item: {
+      bookNumber: number
+      bookName: string
+      chapter: number
+      verseStart: number
+      verseEnd: number
+    }
+  ): Promise<void> => {
+    if (!activeTranslationId) return
+
+    if (action === 'preview') {
+      loadPassage(item.bookNumber, item.bookName, item.chapter, item.verseStart, item.verseEnd)
+      return
+    }
+
+    try {
+      const res = await window.api.bible.getVersesByRange(
+        activeTranslationId,
+        item.bookNumber,
+        item.chapter,
+        item.verseStart,
+        item.verseEnd
+      )
+
+      if (res.success && res.data && res.data.length > 0) {
+        const verses = res.data
+        const title = getReferenceString(
+          item.bookName,
+          item.chapter,
+          item.verseStart,
+          item.verseEnd
+        )
+
+        let slides: { id: string; text: string }[] = []
+        if (scriptureVerseLayout === 'continuous') {
+          const first = verses[0]
+          const combinedText = verses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
+          const rangeText =
+            verses.length > 1
+              ? `${first.bookName} ${first.chapter}:${item.verseStart}-${item.verseEnd}`
+              : `${first.bookName} ${first.chapter}:${item.verseStart}`
+          slides = [
+            {
+              id: `scripture-${first.translationId}-${first.bookNumber}-${first.chapter}-${item.verseStart}-${item.verseEnd}-continuous`,
+              text: `${rangeText} (${versionSuffix})\n\n${combinedText}`
+            }
+          ]
+        } else {
+          slides = verses.map((v) => ({
+            id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
+            text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
+          }))
+        }
+
+        if (action === 'add') {
+          if (onAddScriptureToFlow) {
+            onAddScriptureToFlow(`${title} (${versionSuffix})`, slides)
+          }
+        } else if (action === 'present') {
+          if (onPreviewScripture) {
+            onPreviewScripture(`${title} (${versionSuffix})`, slides)
+          } else {
+            setSlides(slides)
+            setActiveSlideId(slides[0].id)
+          }
+          setLiveSlides(slides)
+          setLiveSlideId(slides[0].id)
+          useOutputStore.getState().setLiveOutputText(slides[0].text)
+
+          const activeServiceId = useServiceFlowStore.getState().activeId
+          if (activeServiceId) {
+            useServiceFlowStore.getState().setLiveId(activeServiceId)
+          }
+          useMediaStore.getState().goLiveBackgroundMedia()
+          toast(`Presenting ${title} live`, 'success')
+        }
+      } else {
+        toast(`Failed to load verses for ${item.bookName}`, 'danger')
+      }
+    } catch (err) {
+      console.error('Failed to load verses for context action:', err)
+      toast('Failed to load verses', 'danger')
+    }
+  }
   const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('reference')
   const [searchInput, setSearchInput] = useState('')
   const [refSearchValue, setRefSearchValue] = useState('')
@@ -489,6 +652,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         onClick={() =>
                           loadPassage(v.bookNumber, v.bookName, v.chapter, v.verse, v.verse)
                         }
+                        onContextMenu={(e) =>
+                          handleContextMenu(e, {
+                            bookNumber: v.bookNumber,
+                            bookName: v.bookName,
+                            chapter: v.chapter,
+                            verseStart: v.verse,
+                            verseEnd: v.verse
+                          })
+                        }
                         className="p-xs bg-background/40 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors"
                       >
                         <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
@@ -525,6 +697,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   key={f.id}
                   onClick={() =>
                     loadPassage(f.bookNumber, f.bookName, f.chapter, f.verseStart, f.verseEnd)
+                  }
+                  onContextMenu={(e) =>
+                    handleContextMenu(e, {
+                      bookNumber: f.bookNumber,
+                      bookName: f.bookName,
+                      chapter: f.chapter,
+                      verseStart: f.verseStart,
+                      verseEnd: f.verseEnd
+                    })
                   }
                   className="group flex items-center justify-between p-xs bg-background/30 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors"
                 >
@@ -583,6 +764,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     onClick={() =>
                       loadPassage(r.bookNumber, r.bookName, r.chapter, r.verseStart, r.verseEnd)
                     }
+                    onContextMenu={(e) =>
+                      handleContextMenu(e, {
+                        bookNumber: r.bookNumber,
+                        bookName: r.bookName,
+                        chapter: r.chapter,
+                        verseStart: r.verseStart,
+                        verseEnd: r.verseEnd
+                      })
+                    }
                     className="p-xs bg-background/30 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors flex items-center justify-between"
                   >
                     <div className="flex flex-col">
@@ -608,6 +798,38 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           </div>
         )}
       </div>
+
+      {contextMenu?.visible && (
+        <div
+          style={{ top: contextMenu.y, left: contextMenu.x }}
+          className="fixed w-44 rounded-md bg-background-elevated border border-border-subtle shadow-lg z-50 overflow-hidden py-2xs"
+        >
+          <button
+            type="button"
+            onClick={() => handleContextAction('preview', contextMenu.item)}
+            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+          >
+            <BookOpen size={11} weight="bold" />
+            Preview Passage
+          </button>
+          <button
+            type="button"
+            onClick={() => handleContextAction('add', contextMenu.item)}
+            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+          >
+            <Plus size={11} weight="bold" />
+            Add to Service Flow
+          </button>
+          <button
+            type="button"
+            onClick={() => handleContextAction('present', contextMenu.item)}
+            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+          >
+            <Play size={11} weight="fill" />
+            Present Live
+          </button>
+        </div>
+      )}
     </div>
   )
 }
