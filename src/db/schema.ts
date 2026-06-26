@@ -86,6 +86,11 @@ export const media = sqliteTable('media', {
   filePath: text('file_path').notNull(),
   mediaType: text('media_type').notNull(), // 'image' | 'video' | 'audio' | 'background'
   folderId: text('folder_id').references(() => mediaFolders.id, { onDelete: 'set null' }),
+  // FFmpeg-extracted metadata (nullable — populated after import processing)
+  thumbnailPath: text('thumbnail_path'), // path to extracted PNG frame (video/background only)
+  duration: integer('duration'), // duration in seconds (null for images)
+  width: integer('width'), // pixel width
+  height: integer('height'), // pixel height
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

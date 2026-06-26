@@ -143,7 +143,20 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('media:importFiles', mediaType, folderId),
     deleteItem: (id) => ipcRenderer.invoke('media:deleteItem', id),
     renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
-    getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit)
+    getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit),
+    reprocessMetadata: (id) => ipcRenderer.invoke('media:reprocessMetadata', id),
+    onImportProgress: (
+      callback: (data: {
+        current: number
+        total: number
+        fileName: string
+        phase: string
+        progress: number
+      }) => void
+    ) => {
+      ipcRenderer.on('media:importProgress', (_event, data) => callback(data))
+      return () => ipcRenderer.removeAllListeners('media:importProgress')
+    }
   }
 }
 

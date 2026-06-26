@@ -50,6 +50,7 @@ import {
   MediaFolderInfo,
   MediaInfo
 } from '../db/repositories/mediaRepository'
+import { processMediaFile } from '../media/ffmpegService'
 
 import { parseBibleFile } from './bibleIO'
 import {
@@ -1153,18 +1154,50 @@ export function registerIpcHandlers(): void {
         }
 
         const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
         await fs.mkdir(outputDir, { recursive: true })
+        await fs.mkdir(thumbnailDir, { recursive: true })
 
+        const mainWindow = getMainWindow()
+        const total = result.filePaths.length
         const importedItems: MediaInfo[] = []
 
-        for (const filePath of result.filePaths) {
+        for (let i = 0; i < total; i++) {
+          const filePath = result.filePaths[i]
           const ext = path.extname(filePath)
           const baseName = path.basename(filePath, ext)
           const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
           const localFileName = `${id}${ext}`
           const localFilePath = path.join(outputDir, localFileName)
 
+          // Emit progress: copying
+          const progressPct = Math.round(((i + 0.3) / total) * 100)
+          mainWindow?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'copying',
+            progress: progressPct
+          })
+
           await fs.copyFile(filePath, localFilePath)
+
+          // Emit progress: processing metadata
+          mainWindow?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'processing',
+            progress: Math.round(((i + 0.7) / total) * 100)
+          })
+
+          // Run FFmpeg probe + thumbnail generation (gracefully degrades on failure)
+          const { metadata, thumbnailPath } = await processMediaFile(
+            localFilePath,
+            mediaType,
+            thumbnailDir,
+            id
+          )
 
           const mediaData: MediaInfo = {
             id,
@@ -1172,13 +1205,35 @@ export function registerIpcHandlers(): void {
             filePath: localFilePath,
             mediaType,
             folderId,
+            thumbnailPath: thumbnailPath ?? null,
+            duration: metadata.duration,
+            width: metadata.width,
+            height: metadata.height,
             createdAt: new Date(),
             updatedAt: new Date()
           }
 
           await createMedia(mediaData)
           importedItems.push(mediaData)
+
+          // Emit progress: done this file
+          mainWindow?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'done',
+            progress: Math.round(((i + 1) / total) * 100)
+          })
         }
+
+        // Signal completion
+        mainWindow?.webContents.send('media:importProgress', {
+          current: total,
+          total,
+          fileName: '',
+          phase: 'complete',
+          progress: 100
+        })
 
         return { success: true, data: importedItems }
       } catch (error: unknown) {
@@ -1192,10 +1247,19 @@ export function registerIpcHandlers(): void {
     try {
       const mediaItem = await getMediaById(id)
       if (mediaItem) {
+        // Delete primary file
         try {
           await fs.unlink(mediaItem.filePath)
         } catch (e) {
           console.warn(`Failed to delete physical file ${mediaItem.filePath}:`, e)
+        }
+        // Delete thumbnail if it exists
+        if (mediaItem.thumbnailPath) {
+          try {
+            await fs.unlink(mediaItem.thumbnailPath)
+          } catch (e) {
+            console.warn(`Failed to delete thumbnail ${mediaItem.thumbnailPath}:`, e)
+          }
         }
         await deleteMedia(id)
       }
@@ -1225,6 +1289,43 @@ export function registerIpcHandlers(): void {
       try {
         const data = await getRecentMedia(limit)
         return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  // Reprocess metadata + thumbnail for an existing media item (e.g. imported before vrs-050)
+  ipcMain.handle(
+    'media:reprocessMetadata',
+    async (_event, id: string): Promise<IpcResponse<MediaInfo>> => {
+      try {
+        const mediaItem = await getMediaById(id)
+        if (!mediaItem) {
+          return { success: false, error: { message: 'Media item not found' } }
+        }
+
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        const { metadata, thumbnailPath } = await processMediaFile(
+          mediaItem.filePath,
+          mediaItem.mediaType as 'image' | 'video' | 'audio' | 'background',
+          thumbnailDir,
+          id
+        )
+
+        await updateMedia(id, {
+          thumbnailPath: thumbnailPath ?? mediaItem.thumbnailPath,
+          duration: metadata.duration,
+          width: metadata.width,
+          height: metadata.height,
+          updatedAt: new Date()
+        })
+
+        const updated = await getMediaById(id)
+        return { success: true, data: updated as MediaInfo }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }

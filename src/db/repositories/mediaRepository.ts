@@ -17,6 +17,10 @@ export interface MediaInfo {
   filePath: string
   mediaType: string // 'image' | 'video' | 'audio' | 'background'
   folderId: string | null
+  thumbnailPath?: string | null
+  duration?: number | null
+  width?: number | null
+  height?: number | null
   createdAt: Date
   updatedAt: Date
 }

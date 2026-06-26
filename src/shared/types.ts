@@ -329,6 +329,16 @@ export interface VersaiAPI {
     deleteItem: (id: string) => Promise<IpcResponse<void>>
     renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
     getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
+    reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
+    onImportProgress: (
+      callback: (data: {
+        current: number
+        total: number
+        fileName: string
+        phase: string
+        progress: number
+      }) => void
+    ) => () => void
   }
 }
 
@@ -382,6 +392,11 @@ export interface MediaInfo {
   filePath: string
   mediaType: 'image' | 'video' | 'audio' | 'background'
   folderId: string | null
+  // FFmpeg-extracted metadata (nullable — populated after import processing)
+  thumbnailPath?: string | null
+  duration?: number | null // seconds
+  width?: number | null
+  height?: number | null
   createdAt: Date
   updatedAt: Date
 }

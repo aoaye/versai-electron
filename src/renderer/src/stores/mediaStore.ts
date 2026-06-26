@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
+import { ToastType, ToastItem } from '../components/ui/Toast'
 
 export interface MediaState {
   activeCategory: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
@@ -22,9 +23,13 @@ export interface MediaState {
   createFolder: (name: string) => Promise<void>
   deleteFolder: (id: string) => Promise<void>
   renameFolder: (id: string, name: string) => Promise<void>
-  importFiles: () => Promise<void>
+  importFiles: (toastApi: {
+    toast: (message: string, type?: ToastType, duration?: number) => string
+    updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
+  }) => Promise<void>
   deleteItem: (id: string) => Promise<void>
   renameItem: (id: string, title: string) => Promise<void>
+  reprocessMetadata: (id: string) => Promise<void>
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
@@ -189,7 +194,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }
   },
 
-  importFiles: async () => {
+  importFiles: async (toastApi) => {
     const { activeCategory, currentFolderId } = get()
     let mediaType: 'image' | 'video' | 'audio' | 'background' | null = null
     if (activeCategory === 'loops') mediaType = 'background'
@@ -199,12 +204,62 @@ export const useMediaStore = create<MediaState>((set, get) => ({
 
     if (!mediaType) return
 
+    // Spawn a persistent progress toast (duration=0 means it stays until updated)
+    const toastId = toastApi.toast('Preparing import...', 'info', 0)
+
+    // Listen for per-file progress events from the main process
+    const removeListener = window.api.media.onImportProgress((data) => {
+      if (data.phase === 'complete') {
+        toastApi.updateToast(toastId, {
+          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
+          type: 'success',
+          progress: 100,
+          duration: 3000
+        })
+        removeListener()
+        get().fetchCategoryContents()
+      } else if (data.phase === 'copying') {
+        toastApi.updateToast(toastId, {
+          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+      } else if (data.phase === 'processing') {
+        toastApi.updateToast(toastId, {
+          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+      }
+    })
+
     try {
       const res = await window.api.media.importFiles(mediaType, currentFolderId)
-      if (res.success && res.data && res.data.length > 0) {
-        await get().fetchCategoryContents()
+      if (!res.success) {
+        removeListener()
+        toastApi.updateToast(toastId, {
+          message: res.error?.message || 'Import failed',
+          type: 'danger',
+          progress: undefined,
+          duration: 4000
+        })
+      } else if (res.data && res.data.length === 0) {
+        // User cancelled the dialog
+        removeListener()
+        toastApi.updateToast(toastId, {
+          message: 'Import cancelled',
+          type: 'warning',
+          progress: undefined,
+          duration: 2000
+        })
       }
     } catch (e) {
+      removeListener()
+      const message = e instanceof Error ? e.message : String(e)
+      toastApi.updateToast(toastId, {
+        message: `Import error: ${message}`,
+        type: 'danger',
+        progress: undefined,
+        duration: 4000
+      })
       console.error('Failed to import files:', e)
     }
   },
@@ -228,6 +283,15 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       }
     } catch (e) {
       console.error('Failed to rename item:', e)
+    }
+  },
+
+  reprocessMetadata: async (id) => {
+    try {
+      await window.api.media.reprocessMetadata(id)
+      await get().fetchCategoryContents()
+    } catch (e) {
+      console.error('Failed to reprocess metadata:', e)
     }
   },
 

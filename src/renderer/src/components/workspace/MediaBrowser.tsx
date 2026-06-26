@@ -60,12 +60,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     deleteItem,
     renameItem,
     setLiveBackgroundMedia,
-    goLiveBackgroundMedia
+    goLiveBackgroundMedia,
+    reprocessMetadata
   } = useMediaStore()
 
   const { slidesList, fetchSlides, createSlideDeck, deleteSlideDeck } = useSlideStore()
   const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
-  const { toast } = useToast()
+  const { toast, updateToast } = useToast()
 
   // Modals / Dialogs overlay state
   const [modalState, setModalState] = useState<{
@@ -141,7 +142,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleContextAction = async (
-    action: 'add' | 'present' | 'preview' | 'delete' | 'edit' | 'rename',
+    action: 'add' | 'present' | 'preview' | 'delete' | 'edit' | 'rename' | 'reprocess',
     target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
   ): Promise<void> => {
     if (contextMenu?.type === 'deck' && target.deck) {
@@ -232,6 +233,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       } else if (action === 'present') {
         setLiveBackgroundMedia(media.filePath)
         toast(`Presenting ${media.title} live`, 'success')
+      } else if (action === 'reprocess') {
+        toast(`Reprocessing metadata for "${media.title}"…`, 'info')
+        await reprocessMetadata(media.id)
+        toast(`Metadata updated for "${media.title}"`, 'success')
       }
     }
   }
@@ -255,8 +260,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleImportTrigger = async (): Promise<void> => {
-    toast('Opening import dialog...', 'info')
-    await importFiles()
+    await importFiles({ toast, updateToast })
   }
 
   // System background loops
@@ -276,6 +280,19 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const getMediaThumbnail = (item: MediaInfo): React.ReactNode => {
+    // Video/background: use extracted thumbnail if available, else icon
+    if (item.mediaType === 'video' || item.mediaType === 'background') {
+      if (item.thumbnailPath) {
+        return (
+          <img
+            src={`file:///${item.thumbnailPath.replace(/\\/g, '/')}`}
+            alt={item.title}
+            className="h-full w-full object-cover rounded-sm pointer-events-none"
+          />
+        )
+      }
+      return <Video size={20} className="text-action-primary" />
+    }
     if (item.mediaType === 'image') {
       return (
         <img
@@ -285,9 +302,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         />
       )
     }
-    if (item.mediaType === 'video') return <Video size={20} className="text-action-primary" />
     if (item.mediaType === 'audio') return <MusicNotes size={20} className="text-[#3b82f6]" />
     return <span>🎥</span>
+  }
+
+  /** Format seconds into m:ss */
+  const formatDuration = (seconds: number): string => {
+    const m = Math.floor(seconds / 60)
+    const s = Math.floor(seconds % 60)
+    return `${m}:${String(s).padStart(2, '0')}`
   }
 
   const isMediaCategory =
@@ -500,8 +523,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
                 title="Click to preview background. Right click for options."
               >
-                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden">
+                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
+                  {/* Duration badge for video/audio */}
+                  {item.duration != null && (
+                    <span className="absolute bottom-[2px] right-[3px] bg-black/70 text-white text-[8px] font-mono px-[3px] py-[1px] rounded-sm leading-none">
+                      {formatDuration(item.duration)}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[10px] font-semibold text-text-secondary truncate text-center pb-xs">
                   {item.title}
@@ -528,8 +557,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 onContextMenu={(e) => handleContextMenu(e, 'media', { media: item })}
                 className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
               >
-                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden">
+                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
+                  {item.duration != null && (
+                    <span className="absolute bottom-[2px] right-[3px] bg-black/70 text-white text-[8px] font-mono px-[3px] py-[1px] rounded-sm leading-none">
+                      {formatDuration(item.duration)}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-col min-w-0">
                   <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
@@ -699,6 +733,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               >
                 <Pencil size={11} weight="bold" />
                 Rename File
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('reprocess', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <ArrowLeft size={11} weight="bold" />
+                Reprocess Metadata
               </button>
               <button
                 type="button"
