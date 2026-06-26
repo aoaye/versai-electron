@@ -213,8 +213,10 @@ export const OutputPreview: React.FC = () => {
   const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
   const activePreviewText = activePreviewSlide?.text || ''
 
-  const durationSec = defaultTransition === 'cut' ? 0 : defaultTransitionDuration / 1000
-  const animMode = defaultTransition === 'dissolve' ? 'sync' : 'wait'
+  const activeLiveTransition = activeLiveSlide?.transition || defaultTransition
+  const durationSec = activeLiveTransition === 'cut' ? 0 : defaultTransitionDuration / 1000
+  const animMode =
+    activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
 
   const handleGoLive = (): void => {
     goLive()

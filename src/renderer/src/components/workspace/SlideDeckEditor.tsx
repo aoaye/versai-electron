@@ -68,10 +68,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const { toast } = useToast()
 
   // Parsing slides from content
-  const [slides, setSlides] = useState<Slide[]>(() => getInitialSlides(deck.content))
+  const [slides, setSlides] = useState<Slide[]>(() => getInitialSlides(deck.content || undefined))
   const [title, setTitle] = useState(deck.title)
   const [selectedSlideId, setSelectedSlideId] = useState<string>(() => {
-    const initial = getInitialSlides(deck.content)
+    const initial = getInitialSlides(deck.content || undefined)
     return initial[0]?.id || ''
   })
   const [isDirty, setIsDirty] = useState(false)

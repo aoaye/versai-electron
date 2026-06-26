@@ -13,6 +13,7 @@ export interface PresentationState {
   countdownTimeLeft: number
   isTimerActive: boolean
   countdownIntervalId?: ReturnType<typeof setInterval> | null
+  autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
   setSlides: (slides: Slide[]) => void
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: Slide[]) => void
@@ -28,6 +29,7 @@ export interface PresentationState {
   timerPresets: number[]
   addTimerPreset: (seconds: number) => void
   removeTimerPreset: (seconds: number) => void
+  setupAutoAdvance: () => void
 }
 
 export const usePresentationStore = create<PresentationState>((set, get) => ({
@@ -39,6 +41,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   countdownTimeLeft: 300,
   isTimerActive: false,
   countdownIntervalId: null,
+  autoAdvanceTimeoutId: null,
   timerPresets: (() => {
     try {
       const stored = localStorage.getItem('versai_timer_presets')
@@ -49,8 +52,14 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   })(),
   setSlides: (slides) => set({ slides }),
   setActiveSlideId: (activeSlideId) => set({ activeSlideId }),
-  setLiveSlides: (liveSlides) => set({ liveSlides }),
-  setLiveSlideId: (liveSlideId) => set({ liveSlideId }),
+  setLiveSlides: (liveSlides) => {
+    set({ liveSlides })
+    get().setupAutoAdvance()
+  },
+  setLiveSlideId: (liveSlideId) => {
+    set({ liveSlideId })
+    get().setupAutoAdvance()
+  },
   goLive: () => {
     const { slides, activeSlideId } = get()
     const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
@@ -64,25 +73,30 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       useServiceFlowStore.getState().setLiveId(activeServiceId)
     }
     useMediaStore.getState().goLiveBackgroundMedia()
+    get().setupAutoAdvance()
   },
   nextSlide: () => {
     const { liveSlides, liveSlideId } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
-    if (currentIndex !== -1 && currentIndex < liveSlides.length - 1) {
-      const nextSlide = liveSlides[currentIndex + 1]
+    if (currentIndex !== -1) {
+      const nextIndex = (currentIndex + 1) % liveSlides.length
+      const nextSlide = liveSlides[nextIndex]
       set({ liveSlideId: nextSlide.id })
       useOutputStore.getState().setLiveOutputText(nextSlide.text)
+      get().setupAutoAdvance()
     }
   },
   prevSlide: () => {
     const { liveSlides, liveSlideId } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
-    if (currentIndex > 0) {
-      const prevSlide = liveSlides[currentIndex - 1]
+    if (currentIndex !== -1) {
+      const prevIndex = (currentIndex - 1 + liveSlides.length) % liveSlides.length
+      const prevSlide = liveSlides[prevIndex]
       set({ liveSlideId: prevSlide.id })
       useOutputStore.getState().setLiveOutputText(prevSlide.text)
+      get().setupAutoAdvance()
     }
   },
   nextPreviewSlide: () => {
@@ -157,5 +171,29 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     } catch (e) {
       console.error(e)
     }
+  },
+  setupAutoAdvance: () => {
+    const { liveSlides, liveSlideId, autoAdvanceTimeoutId } = get()
+    if (autoAdvanceTimeoutId) {
+      clearTimeout(autoAdvanceTimeoutId)
+      set({ autoAdvanceTimeoutId: null })
+    }
+
+    if (liveSlides.length <= 1) return
+
+    const activeSlide = liveSlides.find((s) => s.id === liveSlideId)
+    const outputMode = useOutputStore.getState().outputMode
+
+    if (activeSlide && activeSlide.duration && activeSlide.duration > 0 && outputMode === 'live') {
+      const timeout = setTimeout(() => {
+        get().nextSlide()
+      }, activeSlide.duration * 1000)
+      set({ autoAdvanceTimeoutId: timeout })
+    }
   }
 }))
+
+// Subscribe to output mode changes to pause/resume auto-advance timers
+useOutputStore.subscribe(() => {
+  usePresentationStore.getState().setupAutoAdvance()
+})

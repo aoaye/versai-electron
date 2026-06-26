@@ -1,0 +1,154 @@
+import { act } from 'react'
+import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
+import { Slide } from '../../../src/renderer/src/components/workspace/SlideEditor'
+
+const mockSlides: Slide[] = [
+  { id: 'slide-1', text: 'First Slide Text', duration: 3, transition: 'fade' },
+  { id: 'slide-2', text: 'Second Slide Text', duration: 2, transition: 'cut' },
+  { id: 'slide-3', text: 'Third Slide Text', duration: 0 } // manual
+]
+
+beforeEach(() => {
+  jest.useFakeTimers()
+  act(() => {
+    // Reset output store
+    useOutputStore.setState({
+      outputMode: 'live',
+      liveOutputText: '',
+      isBlackout: false,
+      isLogoOnly: false,
+      isClear: false
+    })
+
+    // Reset presentation store
+    const store = usePresentationStore.getState()
+    if (store.autoAdvanceTimeoutId) {
+      clearTimeout(store.autoAdvanceTimeoutId)
+    }
+    usePresentationStore.setState({
+      slides: mockSlides,
+      activeSlideId: 'slide-1',
+      liveSlides: [],
+      liveSlideId: '',
+      autoAdvanceTimeoutId: null
+    })
+  })
+})
+
+afterEach(() => {
+  const store = usePresentationStore.getState()
+  if (store.autoAdvanceTimeoutId) {
+    clearTimeout(store.autoAdvanceTimeoutId)
+  }
+  jest.useRealTimers()
+})
+
+describe('presentationStore — Slide Presentation & Auto-Advance', () => {
+  it('sends slides live and correctly initializes auto-advance if slide has duration', () => {
+    act(() => {
+      usePresentationStore.getState().goLive()
+    })
+
+    const state = usePresentationStore.getState()
+    expect(state.liveSlides).toEqual(mockSlides)
+    expect(state.liveSlideId).toBe('slide-1')
+    expect(useOutputStore.getState().liveOutputText).toBe('First Slide Text')
+    expect(state.autoAdvanceTimeoutId).not.toBeNull()
+  })
+
+  it('loops back to the first slide when nextSlide is called on the last slide', () => {
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-3'
+      })
+    })
+
+    act(() => {
+      usePresentationStore.getState().nextSlide()
+    })
+
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+    expect(useOutputStore.getState().liveOutputText).toBe('First Slide Text')
+  })
+
+  it('loops to the last slide when prevSlide is called on the first slide', () => {
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-1'
+      })
+    })
+
+    act(() => {
+      usePresentationStore.getState().prevSlide()
+    })
+
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-3')
+    expect(useOutputStore.getState().liveOutputText).toBe('Third Slide Text')
+  })
+
+  it('auto-advances slides automatically based on slide duration', () => {
+    act(() => {
+      usePresentationStore.getState().goLive() // starts on slide-1 (3s duration)
+    })
+
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+
+    // Advance 2.9 seconds - should still be slide-1
+    act(() => {
+      jest.advanceTimersByTime(2900)
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+
+    // Advance to 3 seconds - should advance to slide-2 (2s duration)
+    act(() => {
+      jest.advanceTimersByTime(100)
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
+
+    // Advance to 5 seconds - should advance to slide-3 (0s duration - manual)
+    act(() => {
+      jest.advanceTimersByTime(2000)
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-3')
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).toBeNull()
+  })
+
+  it('cancels auto-advance when output mode is set to blackout and resumes when set back to live', () => {
+    act(() => {
+      usePresentationStore.getState().goLive() // starts on slide-1
+    })
+
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).not.toBeNull()
+
+    // Activate blackout
+    act(() => {
+      useOutputStore.getState().setBlackout(true)
+    })
+
+    // Timeout should be cleared
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).toBeNull()
+
+    // Advance time - should not have changed slides
+    act(() => {
+      jest.advanceTimersByTime(4000)
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+
+    // Turn off blackout (return to live)
+    act(() => {
+      useOutputStore.getState().setBlackout(false)
+    })
+
+    // Timeout should be rescheduled
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).not.toBeNull()
+
+    // Advance time - should advance now
+    act(() => {
+      jest.advanceTimersByTime(3000)
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
+  })
+})
