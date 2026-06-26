@@ -10,7 +10,14 @@ import {
   Video,
   MusicNotes,
   ArrowLeft,
-  UploadSimple
+  UploadSimple,
+  ClockCounterClockwise,
+  VideoCamera,
+  Image,
+  SpeakerSimpleHigh,
+  Repeat,
+  Swatches,
+  SquaresFour
 } from '@phosphor-icons/react'
 import {
   useMediaStore,
@@ -265,11 +272,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       { id: 'theme1', name: 'Modern Minimal Sans', thumbnail: '🔤' },
       { id: 'theme2', name: 'Bold Worship Drop', thumbnail: '📰' },
       { id: 'theme3', name: 'Classic Serif Bordered', thumbnail: '📖' }
-    ],
-    scriptures: [
-      { id: 'scrip1', name: 'Genesis 1:1 (KJV)', thumbnail: '📜' },
-      { id: 'scrip2', name: 'John 3:16 (ESV)', thumbnail: '📜' },
-      { id: 'scrip3', name: 'Psalm 23:1 (NIV)', thumbnail: '📜' }
     ]
   }
 
@@ -294,37 +296,41 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     activeCategory === 'images' ||
     activeCategory === 'audio'
 
+  const TABS: {
+    id: 'recent' | 'loops' | 'videos' | 'images' | 'audio' | 'themes' | 'slides'
+    label: string
+    Icon: React.ElementType
+  }[] = [
+    { id: 'recent', label: 'Recent', Icon: ClockCounterClockwise },
+    { id: 'loops', label: 'Loops', Icon: Repeat },
+    { id: 'videos', label: 'Videos', Icon: VideoCamera },
+    { id: 'images', label: 'Images', Icon: Image },
+    { id: 'audio', label: 'Audio', Icon: SpeakerSimpleHigh },
+    { id: 'themes', label: 'Themes', Icon: Swatches },
+    { id: 'slides', label: 'Slides', Icon: SquaresFour }
+  ]
+
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none">
-      {/* Categories header */}
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
-        <div className="flex gap-sm">
-          {(
-            [
-              'loops',
-              'videos',
-              'images',
-              'audio',
-              'recent',
-              'themes',
-              'scriptures',
-              'slides'
-            ] as const
-          ).map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`text-xs font-semibold capitalize transition-all duration-fast cursor-pointer border-0 bg-transparent ${
-                activeCategory === cat
-                  ? 'text-action-primary'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {cat === 'loops' ? 'loops' : cat}
-            </button>
-          ))}
-        </div>
-        <span className="text-[10px] text-text-muted font-mono">Media Assets Browser</span>
+      {/* Categories tab bar */}
+      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
+        {TABS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            onClick={() => setActiveCategory(id)}
+            className={`flex items-center gap-[5px] px-[10px] py-[7px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
+              activeCategory === id
+                ? 'text-action-primary'
+                : 'text-text-muted hover:text-text-secondary'
+            }`}
+          >
+            <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
+            {label}
+            {activeCategory === id && (
+              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
+            )}
+          </button>
+        ))}
       </div>
 
       {/* Directory Folder Navigation Header (for media types) */}
@@ -545,10 +551,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         )}
 
         {!loading &&
-          !isMediaCategory &&
-          activeCategory !== 'slides' &&
-          activeCategory !== 'recent' &&
-          mediaItems[activeCategory as keyof typeof mediaItems]?.map((item) => (
+          activeCategory === 'themes' &&
+          mediaItems.themes.map((item) => (
             <div
               key={item.id}
               onClick={() => onSelectMedia(item.name)}

@@ -2,15 +2,7 @@ import { create } from 'zustand'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
 
 export interface MediaState {
-  activeCategory:
-    | 'loops'
-    | 'themes'
-    | 'scriptures'
-    | 'slides'
-    | 'videos'
-    | 'images'
-    | 'audio'
-    | 'recent'
+  activeCategory: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
   currentFolderId: string | null
   folders: MediaFolder[]
   mediaList: MediaInfo[]
@@ -19,15 +11,7 @@ export interface MediaState {
   loading: boolean
 
   setActiveCategory: (
-    category:
-      | 'loops'
-      | 'themes'
-      | 'scriptures'
-      | 'slides'
-      | 'videos'
-      | 'images'
-      | 'audio'
-      | 'recent'
+    category: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
   ) => void
   setCurrentFolderId: (folderId: string | null) => void
   setBreadcrumbs: (breadcrumbs: { id: string | null; name: string }[]) => void
