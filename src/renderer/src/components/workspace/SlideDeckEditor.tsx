@@ -76,6 +76,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   })
   const [isDirty, setIsDirty] = useState(false)
 
+  const [loop, setLoop] = useState<boolean>(() => {
+    if (deck.content) {
+      try {
+        const data = JSON.parse(deck.content)
+        if (data && typeof data === 'object' && !Array.isArray(data)) {
+          return data.loop !== undefined ? data.loop : true
+        }
+      } catch (e) {
+        console.error('Failed to parse loop setting:', e)
+      }
+    }
+    return true
+  })
+
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
@@ -197,6 +211,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
     const payload = JSON.stringify({
       type: 'native',
+      loop,
       slides
     })
 
@@ -535,6 +550,28 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
         <div className="w-56 border-l border-border-subtle bg-background-elevated/40 flex flex-col overflow-y-auto">
           <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/20 shrink-0">
             <span className="text-[10px] font-bold text-text-secondary uppercase">Properties</span>
+          </div>
+
+          {/* Deck properties */}
+          <div className="p-md border-b border-border-subtle flex flex-col gap-xs shrink-0 bg-background-secondary/10">
+            <span className="text-[10px] font-bold text-text-secondary uppercase">
+              Deck Settings
+            </span>
+            <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
+              <input
+                type="checkbox"
+                checked={loop}
+                onChange={(e) => {
+                  setLoop(e.target.checked)
+                  setIsDirty(true)
+                }}
+                className="rounded border-border bg-background h-3.5 w-3.5 focus:ring-action-primary text-action-primary cursor-pointer"
+              />
+              <span>Loop Presentation</span>
+            </label>
+            <span className="text-[8px] text-text-muted leading-tight mt-3xs">
+              When enabled, the presentation loops back to the first slide automatically.
+            </span>
           </div>
 
           {activeSlide ? (

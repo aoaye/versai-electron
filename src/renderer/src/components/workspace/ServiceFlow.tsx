@@ -42,6 +42,7 @@ export interface ServiceItem {
   type: 'song' | 'scripture' | 'presentation' | 'other'
   isActive?: boolean
   notes?: string
+  loop?: boolean
   scriptureRef?: {
     bookNumber: number
     bookName: string

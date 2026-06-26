@@ -14,10 +14,12 @@ export interface PresentationState {
   isTimerActive: boolean
   countdownIntervalId?: ReturnType<typeof setInterval> | null
   autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
+  loop: boolean
   setSlides: (slides: Slide[]) => void
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: Slide[]) => void
   setLiveSlideId: (id: string) => void
+  setLoop: (loop: boolean) => void
   goLive: () => void
   nextSlide: () => void // navigates live slides
   prevSlide: () => void // navigates live slides
@@ -42,6 +44,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   isTimerActive: false,
   countdownIntervalId: null,
   autoAdvanceTimeoutId: null,
+  loop: true,
   timerPresets: (() => {
     try {
       const stored = localStorage.getItem('versai_timer_presets')
@@ -60,6 +63,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     set({ liveSlideId })
     get().setupAutoAdvance()
   },
+  setLoop: (loop) => set({ loop }),
   goLive: () => {
     const { slides, activeSlideId } = get()
     const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
@@ -76,10 +80,19 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     get().setupAutoAdvance()
   },
   nextSlide: () => {
-    const { liveSlides, liveSlideId } = get()
+    const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex !== -1) {
+      if (currentIndex === liveSlides.length - 1 && !loop) {
+        // Stop at the last slide. Clear any timer.
+        const { autoAdvanceTimeoutId } = get()
+        if (autoAdvanceTimeoutId) {
+          clearTimeout(autoAdvanceTimeoutId)
+          set({ autoAdvanceTimeoutId: null })
+        }
+        return
+      }
       const nextIndex = (currentIndex + 1) % liveSlides.length
       const nextSlide = liveSlides[nextIndex]
       set({ liveSlideId: nextSlide.id })
@@ -88,10 +101,13 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     }
   },
   prevSlide: () => {
-    const { liveSlides, liveSlideId } = get()
+    const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex !== -1) {
+      if (currentIndex === 0 && !loop) {
+        return
+      }
       const prevIndex = (currentIndex - 1 + liveSlides.length) % liveSlides.length
       const prevSlide = liveSlides[prevIndex]
       set({ liveSlideId: prevSlide.id })

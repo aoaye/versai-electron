@@ -151,4 +151,46 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
     })
     expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
   })
+
+  it('does not loop when loop is set to false and nextSlide is called on the last slide, and clears auto-advance timers', () => {
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-3',
+        loop: false
+      })
+    })
+
+    // Start a dummy auto-advance timer to make sure it gets cleared
+    act(() => {
+      usePresentationStore.setState({
+        autoAdvanceTimeoutId: setTimeout(() => {}, 1000)
+      })
+    })
+
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).not.toBeNull()
+
+    act(() => {
+      usePresentationStore.getState().nextSlide()
+    })
+
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-3')
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).toBeNull()
+  })
+
+  it('does not loop when loop is set to false and prevSlide is called on the first slide', () => {
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-1',
+        loop: false
+      })
+    })
+
+    act(() => {
+      usePresentationStore.getState().prevSlide()
+    })
+
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+  })
 })

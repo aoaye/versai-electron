@@ -422,6 +422,7 @@ function App(): React.JSX.Element {
     liveSlideId,
     countdownTimeLeft,
     isTimerActive,
+    setLoop,
     setSlides,
     setActiveSlideId,
     setLiveSlides,
@@ -538,6 +539,9 @@ function App(): React.JSX.Element {
           setActiveServiceId(id)
           const firstSlideId = slidesData[id]?.[0]?.id || ''
           setActiveSlideId(firstSlideId)
+          setLoop(
+            item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
+          )
         })
       } else {
         setActiveLibraryTab('songs')
@@ -555,6 +559,7 @@ function App(): React.JSX.Element {
         setActiveServiceId(id)
         const firstSlideId = slidesData[id]?.[0]?.id || ''
         setActiveSlideId(firstSlideId)
+        setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
       }
     },
     [
@@ -567,7 +572,8 @@ function App(): React.JSX.Element {
       setPreviewSong,
       setPreviewTitle,
       setActiveServiceId,
-      setActiveSlideId
+      setActiveSlideId,
+      setLoop
     ]
   )
 
@@ -633,6 +639,9 @@ function App(): React.JSX.Element {
             setLiveSlideId('')
             setLiveOutputText('')
           }
+          setLoop(
+            item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
+          )
           useMediaStore.getState().goLiveBackgroundMedia()
           toast('Sent item live instantly!', 'success')
         })
@@ -668,6 +677,7 @@ function App(): React.JSX.Element {
           setLiveSlideId('')
           setLiveOutputText('')
         }
+        setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
         useMediaStore.getState().goLiveBackgroundMedia()
         toast('Sent item live instantly!', 'success')
       }
@@ -686,6 +696,7 @@ function App(): React.JSX.Element {
       setLiveId,
       setLiveSlideId,
       setLiveOutputText,
+      setLoop,
       toast
     ]
   )
@@ -840,11 +851,13 @@ function App(): React.JSX.Element {
       setPreviewTitle('')
 
       let parsedSlides: ProjectSlide[] = []
+      let loopVal = true
       if (deck.content) {
         try {
           const data = JSON.parse(deck.content)
           if (data && typeof data === 'object' && !Array.isArray(data)) {
             parsedSlides = data.slides || []
+            loopVal = data.loop !== undefined ? data.loop : true
           } else if (Array.isArray(data)) {
             parsedSlides = data
           }
@@ -858,22 +871,25 @@ function App(): React.JSX.Element {
       }
 
       setSlides(parsedSlides)
+      setLoop(loopVal)
       setActiveSlideId(parsedSlides[0]?.id || '')
       setActiveServiceId('')
       setCenterPaneTab('slides')
     },
-    [setSlides, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
+    [setSlides, setLoop, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
   )
 
   const handleAddSlideDeckToFlow = useCallback(
     (deck: SlideInfo): void => {
       const newItemId = `presentation-${Date.now()}`
       let parsedSlides: ProjectSlide[] = []
+      let loopVal = true
       if (deck.content) {
         try {
           const data = JSON.parse(deck.content)
           if (data && typeof data === 'object' && !Array.isArray(data)) {
             parsedSlides = data.slides || []
+            loopVal = data.loop !== undefined ? data.loop : true
           } else if (Array.isArray(data)) {
             parsedSlides = data
           }
@@ -889,7 +905,8 @@ function App(): React.JSX.Element {
       const newItem: ServiceItem = {
         id: newItemId,
         title: deck.title,
-        type: 'presentation'
+        type: 'presentation',
+        loop: loopVal
       }
 
       slidesData[newItemId] = parsedSlides
@@ -928,10 +945,12 @@ function App(): React.JSX.Element {
 
           if (previewSlideDeck && previewSlideDeck.id === deckId) {
             let parsedSlides: ProjectSlide[] = []
+            let loopVal = true
             try {
               const data = JSON.parse(deckContent)
               if (data && typeof data === 'object' && !Array.isArray(data)) {
                 parsedSlides = data.slides || []
+                loopVal = data.loop !== undefined ? data.loop : true
               } else if (Array.isArray(data)) {
                 parsedSlides = data
               }
@@ -939,6 +958,7 @@ function App(): React.JSX.Element {
               console.error(e)
             }
             setSlides(parsedSlides)
+            setLoop(loopVal)
             setActiveSlideId(parsedSlides[0]?.id || '')
           }
 
@@ -957,7 +977,7 @@ function App(): React.JSX.Element {
         toast('An error occurred while saving', 'danger')
       }
     },
-    [previewSlideDeck, setSlides, setActiveSlideId, toast]
+    [previewSlideDeck, setSlides, setLoop, setActiveSlideId, toast]
   )
 
   const handleSaveSong = useCallback(
