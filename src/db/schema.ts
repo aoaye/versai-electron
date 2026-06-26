@@ -69,12 +69,23 @@ export const slides = sqliteTable('slides', {
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
 
-// 7. Media Table (Media file references)
+// 7. Media Folders Table
+export const mediaFolders = sqliteTable('media_folders', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  parentId: text('parent_id'),
+  mediaType: text('media_type').notNull(), // 'image' | 'video' | 'audio' | 'background'
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+})
+
+// 8. Media Table (Media file references)
 export const media = sqliteTable('media', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
   filePath: text('file_path').notNull(),
   mediaType: text('media_type').notNull(), // 'image' | 'video' | 'audio' | 'background'
+  folderId: text('folder_id').references(() => mediaFolders.id, { onDelete: 'set null' }),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

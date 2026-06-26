@@ -267,10 +267,41 @@ export const OutputPreview: React.FC = () => {
       }
     }
 
-    if (neatBg && NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]) {
-      return (
-        <NeatGradientBg config={NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]} type={type} />
-      )
+    if (neatBg) {
+      if (NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]) {
+        return (
+          <NeatGradientBg config={NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]} type={type} />
+        )
+      }
+
+      const normalizedPath = neatBg.replace(/\\/g, '/')
+      const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(normalizedPath)
+      const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
+
+      if (isVideo) {
+        return (
+          <video
+            key={normalizedPath}
+            className="absolute inset-0 z-0 w-full h-full object-cover"
+            src={`file:///${normalizedPath}`}
+            autoPlay
+            loop
+            muted
+            playsInline
+          />
+        )
+      }
+
+      if (isImage) {
+        return (
+          <div
+            className="absolute inset-0 z-0 bg-center bg-cover"
+            style={{
+              backgroundImage: `url(file:///${normalizedPath})`
+            }}
+          />
+        )
+      }
     }
 
     return null

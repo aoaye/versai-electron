@@ -35,6 +35,21 @@ import {
   updateSlide,
   deleteSlide
 } from '../db/repositories/slideRepository'
+import {
+  getFolderContents,
+  createFolder,
+  renameFolder,
+  deleteFolder,
+  getSubfolders,
+  getItemsInFolder,
+  getRecentMedia,
+  createMedia,
+  deleteMedia,
+  getMediaById,
+  updateMedia,
+  MediaFolderInfo,
+  MediaInfo
+} from '../db/repositories/mediaRepository'
 
 import { parseBibleFile } from './bibleIO'
 import {
@@ -1034,4 +1049,205 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  // ==========================================
+  // MEDIA LIBRARY IPC HANDLERS
+  // ==========================================
+
+  ipcMain.handle(
+    'media:getCategoryContents',
+    async (
+      _event,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ): Promise<IpcResponse<{ folders: MediaFolderInfo[]; items: MediaInfo[] }>> => {
+      try {
+        const data = await getFolderContents(mediaType, folderId)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:createFolder',
+    async (
+      _event,
+      name: string,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      parentId: string | null
+    ): Promise<IpcResponse<MediaFolderInfo>> => {
+      try {
+        const id = `folder-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+        const folderData: MediaFolderInfo = {
+          id,
+          name,
+          parentId,
+          mediaType,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }
+        await createFolder(folderData)
+        return { success: true, data: folderData }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:deleteFolder', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await deleteFolderRecursive(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:renameFolder',
+    async (_event, id: string, name: string): Promise<IpcResponse<void>> => {
+      try {
+        await renameFolder(id, name)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:importFiles',
+    async (
+      _event,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const filters: { name: string; extensions: string[] }[] = []
+        if (mediaType === 'image') {
+          filters.push({ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] })
+        } else if (mediaType === 'video') {
+          filters.push({ name: 'Videos', extensions: ['mp4', 'webm', 'mkv', 'avi', 'mov'] })
+        } else if (mediaType === 'audio') {
+          filters.push({ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] })
+        } else if (mediaType === 'background') {
+          filters.push({
+            name: 'Motion Backgrounds',
+            extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg']
+          })
+        }
+
+        const result = await dialog.showOpenDialog({
+          properties: ['openFile', 'multiSelections'],
+          filters
+        })
+
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: true, data: [] }
+        }
+
+        const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
+        await fs.mkdir(outputDir, { recursive: true })
+
+        const importedItems: MediaInfo[] = []
+
+        for (const filePath of result.filePaths) {
+          const ext = path.extname(filePath)
+          const baseName = path.basename(filePath, ext)
+          const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+          const localFileName = `${id}${ext}`
+          const localFilePath = path.join(outputDir, localFileName)
+
+          await fs.copyFile(filePath, localFilePath)
+
+          const mediaData: MediaInfo = {
+            id,
+            title: baseName,
+            filePath: localFilePath,
+            mediaType,
+            folderId,
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+
+          await createMedia(mediaData)
+          importedItems.push(mediaData)
+        }
+
+        return { success: true, data: importedItems }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:deleteItem', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      const mediaItem = await getMediaById(id)
+      if (mediaItem) {
+        try {
+          await fs.unlink(mediaItem.filePath)
+        } catch (e) {
+          console.warn(`Failed to delete physical file ${mediaItem.filePath}:`, e)
+        }
+        await deleteMedia(id)
+      }
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:renameItem',
+    async (_event, id: string, title: string): Promise<IpcResponse<void>> => {
+      try {
+        await updateMedia(id, { title })
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:getRecent',
+    async (_event, limit: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await getRecentMedia(limit)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+}
+
+async function deleteFolderRecursive(folderId: string): Promise<void> {
+  const items = await getItemsInFolder(folderId)
+  for (const item of items) {
+    try {
+      await fs.unlink(item.filePath)
+    } catch (e) {
+      console.warn(`Failed to delete file ${item.filePath} in recursive folder deletion:`, e)
+    }
+    await deleteMedia(item.id)
+  }
+
+  const subfolders = await getSubfolders(folderId)
+  for (const sub of subfolders) {
+    await deleteFolderRecursive(sub.id)
+  }
+
+  await deleteFolder(folderId)
 }

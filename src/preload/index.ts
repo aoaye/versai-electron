@@ -131,6 +131,19 @@ const api: VersaiAPI = {
     create: (slideData) => ipcRenderer.invoke('slides:create', slideData),
     update: (id, slideData) => ipcRenderer.invoke('slides:update', id, slideData),
     delete: (id) => ipcRenderer.invoke('slides:delete', id)
+  },
+  media: {
+    getCategoryContents: (mediaType, folderId) =>
+      ipcRenderer.invoke('media:getCategoryContents', mediaType, folderId),
+    createFolder: (name, mediaType, parentId) =>
+      ipcRenderer.invoke('media:createFolder', name, mediaType, parentId),
+    deleteFolder: (id) => ipcRenderer.invoke('media:deleteFolder', id),
+    renameFolder: (id, name) => ipcRenderer.invoke('media:renameFolder', id, name),
+    importFiles: (mediaType, folderId) =>
+      ipcRenderer.invoke('media:importFiles', mediaType, folderId),
+    deleteItem: (id) => ipcRenderer.invoke('media:deleteItem', id),
+    renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
+    getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit)
   }
 }
 

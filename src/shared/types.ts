@@ -310,6 +310,26 @@ export interface VersaiAPI {
     ) => Promise<IpcResponse<void>>
     delete: (id: string) => Promise<IpcResponse<void>>
   }
+  media: {
+    getCategoryContents: (
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ) => Promise<IpcResponse<{ folders: MediaFolder[]; items: MediaInfo[] }>>
+    createFolder: (
+      name: string,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      parentId: string | null
+    ) => Promise<IpcResponse<MediaFolder>>
+    deleteFolder: (id: string) => Promise<IpcResponse<void>>
+    renameFolder: (id: string, name: string) => Promise<IpcResponse<void>>
+    importFiles: (
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ) => Promise<IpcResponse<MediaInfo[]>>
+    deleteItem: (id: string) => Promise<IpcResponse<void>>
+    renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
+    getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
+  }
 }
 
 export interface SlideInfo {
@@ -345,4 +365,23 @@ export interface FavoriteScriptureInfo {
   verseStart: number
   verseEnd: number
   createdAt: Date
+}
+
+export interface MediaFolder {
+  id: string
+  name: string
+  parentId: string | null
+  mediaType: 'image' | 'video' | 'audio' | 'background'
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface MediaInfo {
+  id: string
+  title: string
+  filePath: string
+  mediaType: 'image' | 'video' | 'audio' | 'background'
+  folderId: string | null
+  createdAt: Date
+  updatedAt: Date
 }

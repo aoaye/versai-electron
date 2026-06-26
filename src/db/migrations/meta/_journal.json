@@ -29,6 +29,13 @@
       "when": 1781963898386,
       "tag": "0003_great_captain_flint",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1782506512659,
+      "tag": "0004_military_the_anarchist",
+      "breakpoints": true
     }
   ]
 }
