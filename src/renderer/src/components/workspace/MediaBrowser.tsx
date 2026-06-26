@@ -52,6 +52,7 @@ export interface MediaBrowserProps {
   onPreviewSlideDeck?: (deck: SlideInfo) => void
   onAddSlideDeckToFlow?: (deck: SlideInfo) => void
   onEditSlideDeck?: (deck: SlideInfo) => void
+  onConvertToNative?: (deck: SlideInfo) => void
 }
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({
@@ -60,7 +61,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   onAddMediaToFlow,
   onPreviewSlideDeck,
   onAddSlideDeckToFlow,
-  onEditSlideDeck
+  onEditSlideDeck,
+  onConvertToNative
 }) => {
   const {
     activeCategory,
@@ -324,7 +326,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       toast('Converting PDF pages to images...', 'info')
 
-      const loadingTask = pdfjsLib.getDocument({ data: bufferRes.data })
+      const rawData = bufferRes.data
+      const pdfData = new Uint8Array(
+        rawData.buffer ? (rawData.buffer as ArrayBuffer) : (rawData as unknown as ArrayLike<number>)
+      )
+
+      const loadingTask = pdfjsLib.getDocument({ data: pdfData })
       const pdf = await loadingTask.promise
 
       const pagesData: { text: string; dataUrl: string }[] = []
@@ -421,6 +428,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       }
 
       if (action === 'convertToNative') {
+        if (onConvertToNative) {
+          onConvertToNative(deck)
+          return
+        }
         if (
           window.confirm(
             `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`

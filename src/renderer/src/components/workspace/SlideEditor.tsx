@@ -1,5 +1,6 @@
 import React from 'react'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { SlideElement } from '../../../../shared/types'
 
 export interface Slide {
   id: string
@@ -12,6 +13,8 @@ export interface Slide {
   transition?: 'cut' | 'fade'
   transitionDuration?: number
   duration?: number
+  notes?: string
+  elements?: SlideElement[]
 }
 
 export interface SlideEditorProps {
@@ -22,6 +25,9 @@ export interface SlideEditorProps {
   onDoubleClickSlide?: (id: string) => void
   serviceTitle: string
   onEditSlideDeck?: () => void
+  isImported?: boolean
+  isPdf?: boolean
+  onConvertToNative?: () => void
 }
 
 export const SlideEditor: React.FC<SlideEditorProps> = ({
@@ -31,7 +37,10 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
   onSelectSlide,
   onDoubleClickSlide,
   serviceTitle,
-  onEditSlideDeck
+  onEditSlideDeck,
+  isImported,
+  isPdf,
+  onConvertToNative
 }) => {
   return (
     <div className="flex flex-col h-full bg-background select-none">
@@ -41,13 +50,37 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
         </span>
         <div className="flex items-center gap-sm">
           <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
-          {onEditSlideDeck && (
-            <button
-              onClick={onEditSlideDeck}
-              className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
-            >
-              <span>Edit Deck</span>
-            </button>
+          {isImported ? (
+            <div className="flex items-center gap-xs">
+              <button
+                disabled
+                className="text-[9px] font-bold uppercase tracking-wider bg-background-elevated border border-border-subtle text-text-muted px-sm py-[2px] rounded-md flex items-center select-none cursor-not-allowed opacity-60"
+                title={
+                  isPdf
+                    ? 'PDF presentations cannot be edited'
+                    : 'Imported presentations are read-only'
+                }
+              >
+                <span>Edit Locked</span>
+              </button>
+              {!isPdf && onConvertToNative && (
+                <button
+                  onClick={onConvertToNative}
+                  className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
+                >
+                  <span>Convert to Native</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            onEditSlideDeck && (
+              <button
+                onClick={onEditSlideDeck}
+                className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+              >
+                <span>Edit Deck</span>
+              </button>
+            )
           )}
         </div>
       </div>

@@ -46,6 +46,20 @@ export interface ProjectItem {
   preload?: 'auto' | 'metadata' | 'none'
 }
 
+export interface SlideElement {
+  type: 'text' | 'image'
+  x: number // percentage
+  y: number // percentage
+  w: number // percentage
+  h: number // percentage
+  text?: string
+  color?: string
+  fontSize?: number // in pt
+  fontFamily?: string
+  align?: 'left' | 'center' | 'right' | 'justify'
+  imagePath?: string
+}
+
 export interface ProjectSlide {
   id: string
   text: string
@@ -53,10 +67,12 @@ export interface ProjectSlide {
   imagePath?: string
   backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
+  backgroundImage?: string
   transition?: 'cut' | 'fade'
   transitionDuration?: number
   duration?: number
   notes?: string
+  elements?: SlideElement[]
 }
 
 export interface ProjectData {

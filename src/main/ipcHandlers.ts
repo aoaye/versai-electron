@@ -104,6 +104,15 @@ function isValidProjectData(data: unknown): boolean {
   )
 }
 
+function ensureDate(val: unknown): Date {
+  if (val instanceof Date) return val
+  if (typeof val === 'string' || typeof val === 'number') {
+    const d = new Date(val)
+    if (!isNaN(d.getTime())) return d
+  }
+  return new Date()
+}
+
 export function registerIpcHandlers(): void {
   // Config handler (existing)
   ipcMain.handle('get-config', async () => {
@@ -430,21 +439,19 @@ export function registerIpcHandlers(): void {
     'songs:create',
     async (
       _event,
-      songData: {
-        id: string
-        title: string
-        artist?: string | null
-        composer?: string | null
-        lyrics?: string | null
-        verseArrangement?: string | null
-        isFavorite?: boolean
-        createdAt: Date
-        updatedAt: Date
+      songData: Omit<Parameters<typeof createSong>[0], 'createdAt' | 'updatedAt'> & {
+        createdAt: unknown
+        updatedAt: unknown
       },
       tagNames: string[]
     ): Promise<IpcResponse<void>> => {
       try {
-        await createSong(songData, tagNames)
+        const parsedSongData = {
+          ...songData,
+          createdAt: ensureDate(songData.createdAt),
+          updatedAt: ensureDate(songData.updatedAt)
+        }
+        await createSong(parsedSongData as Parameters<typeof createSong>[0], tagNames)
         return { success: true }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -458,19 +465,15 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       id: string,
-      songData: Partial<{
-        title: string
-        artist: string | null
-        composer: string | null
-        lyrics: string | null
-        verseArrangement: string | null
-        isFavorite: boolean
-        updatedAt: Date
-      }>,
+      songData: Omit<Parameters<typeof updateSong>[1], 'updatedAt'> & { updatedAt?: unknown },
       tagNames?: string[]
     ): Promise<IpcResponse<void>> => {
       try {
-        await updateSong(id, songData, tagNames)
+        const parsedSongData = { ...songData }
+        if (songData.updatedAt !== undefined) {
+          parsedSongData.updatedAt = ensureDate(songData.updatedAt)
+        }
+        await updateSong(id, parsedSongData as Parameters<typeof updateSong>[1], tagNames)
         return { success: true }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -515,9 +518,20 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'slides:create',
-    async (_event, slideData: SlideInfo): Promise<IpcResponse<void>> => {
+    async (
+      _event,
+      slideData: Omit<SlideInfo, 'createdAt' | 'updatedAt'> & {
+        createdAt: unknown
+        updatedAt: unknown
+      }
+    ): Promise<IpcResponse<void>> => {
       try {
-        await createSlide(slideData)
+        const parsedSlideData = {
+          ...slideData,
+          createdAt: ensureDate(slideData.createdAt),
+          updatedAt: ensureDate(slideData.updatedAt)
+        }
+        await createSlide(parsedSlideData as SlideInfo)
         return { success: true }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
@@ -531,10 +545,14 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       id: string,
-      slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
+      slideData: Omit<Parameters<typeof updateSlide>[1], 'updatedAt'> & { updatedAt?: unknown }
     ): Promise<IpcResponse<void>> => {
       try {
-        await updateSlide(id, slideData)
+        const parsedSlideData = { ...slideData }
+        if (slideData.updatedAt !== undefined) {
+          parsedSlideData.updatedAt = ensureDate(slideData.updatedAt)
+        }
+        await updateSlide(id, parsedSlideData as Parameters<typeof updateSlide>[1])
         return { success: true }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)

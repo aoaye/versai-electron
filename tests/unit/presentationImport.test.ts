@@ -29,6 +29,12 @@ const mockZipText: Record<string, string> = {
   `,
   'ppt/slides/slide1.xml': `
     <p:sp>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="1219200" y="685800"/>
+          <a:ext cx="6096000" cy="3429000"/>
+        </a:xfrm>
+      </p:spPr>
       <p:txBody>
         <a:p>
           <a:r>
@@ -52,6 +58,12 @@ const mockZipText: Record<string, string> = {
   `,
   'ppt/slides/slide2.xml': `
     <p:sp>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="1219200" y="685800"/>
+          <a:ext cx="6096000" cy="3429000"/>
+        </a:xfrm>
+      </p:spPr>
       <p:txBody>
         <a:p>
           <a:r>
@@ -62,6 +74,12 @@ const mockZipText: Record<string, string> = {
       </p:txBody>
     </p:sp>
     <p:pic>
+      <p:spPr>
+        <a:xfrm>
+          <a:off x="2438400" y="1371600"/>
+          <a:ext cx="3048000" cy="1714500"/>
+        </a:xfrm>
+      </p:spPr>
       <p:blipFill>
         <a:blip r:embed="rIdImg"/>
       </p:blipFill>
@@ -77,7 +95,7 @@ const mockZipText: Record<string, string> = {
       </style:style>
     </office:automatic-styles>
     <draw:page draw:name="page1">
-      <draw:frame>
+      <draw:frame svg:x="2.8cm" svg:y="1.575cm" svg:width="14cm" svg:height="7.875cm">
         <text:p>
           <text:span text:style-name="T1">Bold ODP text</text:span>
         </text:p>
@@ -149,11 +167,22 @@ describe('presentationImport', () => {
     expect(content.slides[0].text).toBe('**[Google](https://google.com)**')
     expect(content.slides[0].layout).toBe('text-only')
     expect(content.slides[0].notes).toBe('Presenter note content')
+    expect(content.slides[0].elements).toBeDefined()
+    expect(content.slides[0].elements.length).toBe(1)
+    expect(content.slides[0].elements[0].type).toBe('text')
+    expect(content.slides[0].elements[0].x).toBeCloseTo(10)
+    expect(content.slides[0].elements[0].y).toBeCloseTo(10)
 
     // Slide 2: Italic and image (split-vertical)
     expect(content.slides[1].text).toBe('*Italic Text & More*')
     expect(content.slides[1].layout).toBe('split-vertical')
-    expect(content.slides[1].imagePath).toContain('image1.png')
+    expect(content.slides[1].imagePath).toContain('_el2.png')
+    expect(content.slides[1].elements).toBeDefined()
+    expect(content.slides[1].elements.length).toBe(2)
+    expect(content.slides[1].elements[0].type).toBe('text')
+    expect(content.slides[1].elements[1].type).toBe('image')
+    expect(content.slides[1].elements[1].x).toBeCloseTo(20)
+    expect(content.slides[1].elements[1].y).toBeCloseTo(20)
   })
 
   it('correctly parses ODP presentations, automatic styles, and presenter notes', async () => {
@@ -176,5 +205,10 @@ describe('presentationImport', () => {
     expect(content.slides.length).toBe(1)
     expect(content.slides[0].text).toBe('**Bold ODP text**')
     expect(content.slides[0].notes).toBe('ODP presenter note')
+    expect(content.slides[0].elements).toBeDefined()
+    expect(content.slides[0].elements.length).toBe(1)
+    expect(content.slides[0].elements[0].type).toBe('text')
+    expect(content.slides[0].elements[0].x).toBeCloseTo(10)
+    expect(content.slides[0].elements[0].y).toBeCloseTo(10)
   })
 })
