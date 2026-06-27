@@ -8,6 +8,8 @@
 
 import path from 'path'
 import fs from 'fs/promises'
+import { execFile } from 'child_process'
+import { promisify } from 'util'
 import { createRequire } from 'module'
 import ffmpeg from 'fluent-ffmpeg'
 
@@ -16,9 +18,11 @@ const require = createRequire(import.meta.url)
 const ffmpegPath: string = require('ffmpeg-static') as string
 const ffprobePath: string = (require('ffprobe-static') as { path: string }).path
 
-// Set binary paths from bundled static packages
+// Set binary paths for fluent-ffmpeg (used for probing)
 ffmpeg.setFfmpegPath(ffmpegPath)
 ffmpeg.setFfprobePath(ffprobePath)
+
+const execFileAsync = promisify(execFile)
 
 export interface MediaMetadata {
   duration: number | null // seconds (float), null for images
@@ -52,47 +56,42 @@ export function probeFile(filePath: string): Promise<MediaMetadata | null> {
 }
 
 /**
- * Extract a single frame from a video as a PNG thumbnail.
- * Seeks to `seekSeconds` (default 1s) and outputs to `outputPath`.
+ * Extract a single video frame as a PNG thumbnail using the ffmpeg binary directly.
  *
- * Uses explicit -vframes/-f image2 output options instead of .frames() which
- * is less reliable across containers/codecs. Also validates the output file
- * size > 0 after ffmpeg signals completion, since ffmpeg can emit 'end'
- * without writing a valid file in some edge cases.
+ * Using execFile rather than the fluent-ffmpeg pipeline avoids Windows-specific
+ * quirks where the higher-level API emits 'end' without writing a valid output file.
+ * The raw command is: ffmpeg -ss <seek> -i <input> -vframes 1 -y <output>
  *
- * Returns the outputPath on success, or null on failure.
+ * Returns outputPath on success, or null on failure.
  */
-export function generateThumbnail(
+export async function generateThumbnail(
   videoPath: string,
   outputPath: string,
   seekSeconds = 1
 ): Promise<string | null> {
-  return new Promise((resolve) => {
-    ffmpeg(videoPath)
-      .inputOption('-ss', String(seekSeconds))
-      .outputOptions(['-vframes 1', '-f image2', '-q:v 2'])
-      .output(outputPath)
-      .on('end', async () => {
-        // Validate the output file was actually written with content
-        try {
-          const stat = await fs.stat(outputPath)
-          if (stat.size > 0) {
-            resolve(outputPath)
-          } else {
-            console.warn(`[ffmpegService] Thumbnail generated but empty: "${outputPath}"`)
-            resolve(null)
-          }
-        } catch {
-          console.warn(`[ffmpegService] Thumbnail file not found after generation: "${outputPath}"`)
-          resolve(null)
-        }
-      })
-      .on('error', (err) => {
-        console.warn(`[ffmpegService] Thumbnail generation failed for "${videoPath}":`, err.message)
-        resolve(null)
-      })
-      .run()
-  })
+  try {
+    await execFileAsync(ffmpegPath, [
+      '-ss',
+      String(seekSeconds),
+      '-i',
+      videoPath,
+      '-vframes',
+      '1',
+      '-y', // overwrite if exists
+      outputPath
+    ])
+    // Validate the file was actually written with content
+    const stat = await fs.stat(outputPath)
+    if (stat.size > 0) {
+      return outputPath
+    }
+    console.warn(`[ffmpegService] Thumbnail written but empty: "${outputPath}"`)
+    return null
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn(`[ffmpegService] Thumbnail generation failed for "${videoPath}": ${msg}`)
+    return null
+  }
 }
 
 export interface ProcessResult {

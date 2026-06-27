@@ -404,7 +404,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Grid of items */}
-      <div className="flex-1 overflow-x-auto p-md flex gap-md items-center min-w-0 scrollbar-thin">
+      <div className="flex-1 overflow-y-auto p-md flex flex-wrap gap-md items-start content-start min-w-0 scrollbar-thin">
         {loading && (
           <div className="text-[10px] text-text-muted font-mono animate-pulse w-full text-center">
             Loading folder contents...
