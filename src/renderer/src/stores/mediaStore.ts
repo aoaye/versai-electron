@@ -30,6 +30,7 @@ export interface MediaState {
   deleteItem: (id: string) => Promise<void>
   renameItem: (id: string, title: string) => Promise<void>
   reprocessMetadata: (id: string) => Promise<void>
+  updateOptions: (id: string, loop: boolean, preload: 'auto' | 'metadata' | 'none') => Promise<void>
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
@@ -292,6 +293,15 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       await get().fetchCategoryContents()
     } catch (e) {
       console.error('Failed to reprocess metadata:', e)
+    }
+  },
+
+  updateOptions: async (id, loop, preload) => {
+    try {
+      await window.api.media.updateOptions(id, loop, preload)
+      await get().fetchCategoryContents()
+    } catch (e) {
+      console.error('Failed to update media options:', e)
     }
   },
 

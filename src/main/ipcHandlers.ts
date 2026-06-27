@@ -1284,6 +1284,27 @@ export function registerIpcHandlers(): void {
   )
 
   ipcMain.handle(
+    'media:updateOptions',
+    async (
+      _event,
+      id: string,
+      loop: boolean,
+      preload: 'auto' | 'metadata' | 'none'
+    ): Promise<IpcResponse<void>> => {
+      try {
+        await updateMedia(id, {
+          loop: loop ? 1 : 0,
+          preload
+        })
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
     'media:getRecent',
     async (_event, limit: number): Promise<IpcResponse<MediaInfo[]>> => {
       try {

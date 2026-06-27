@@ -91,6 +91,8 @@ export const media = sqliteTable('media', {
   duration: integer('duration'), // duration in seconds (null for images)
   width: integer('width'), // pixel width
   height: integer('height'), // pixel height
+  loop: integer('loop').default(1), // boolean flag (1 = loop, 0 = play once)
+  preload: text('preload').default('auto'), // HTML5 preload option ('auto' | 'metadata' | 'none')
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

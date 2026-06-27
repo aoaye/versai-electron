@@ -1,9 +1,11 @@
 import React from 'react'
 import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore } from '../../stores'
-import { Play } from '@phosphor-icons/react'
+import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
 import { Slide } from './SlideEditor'
 import { motion, AnimatePresence } from 'framer-motion'
+import { MediaInfo } from '../../../../shared/types'
+
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
 
 const NEAT_CONFIGS = {
@@ -163,7 +165,122 @@ export const OutputPreview: React.FC = () => {
     isTimerActive,
     goLive
   } = usePresentationStore()
-  const { previewBackgroundMedia, liveBackgroundMedia } = useMediaStore()
+  const { previewBackgroundMedia, liveBackgroundMedia, mediaList, recentUploads } = useMediaStore()
+
+  // Video playback states
+  const liveVideoRef = React.useRef<HTMLVideoElement>(null)
+  const [isPlaying, setIsPlaying] = React.useState(true)
+  const [currentTime, setCurrentTime] = React.useState(0)
+  const [duration, setDuration] = React.useState(0)
+  const [isMuted, setIsMuted] = React.useState(true)
+  const [isLooping, setIsLooping] = React.useState(true)
+
+  const getMediaInfoByPath = (path: string): MediaInfo | null => {
+    if (!path) return null
+    const norm = path.replace(/\\/g, '/').toLowerCase()
+    return (
+      [...mediaList, ...recentUploads].find(
+        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+      ) || null
+    )
+  }
+
+  // Sync state if live background changes
+  React.useEffect(() => {
+    if (liveVideoRef.current) {
+      setIsPlaying(!liveVideoRef.current.paused)
+      setIsMuted(liveVideoRef.current.muted)
+      setIsLooping(liveVideoRef.current.loop)
+      setCurrentTime(liveVideoRef.current.currentTime)
+      setDuration(liveVideoRef.current.duration || 0)
+    }
+  }, [liveBackgroundMedia])
+
+  const handleTimeUpdate = (): void => {
+    if (liveVideoRef.current) {
+      setCurrentTime(liveVideoRef.current.currentTime)
+    }
+  }
+
+  const handleDurationChange = (): void => {
+    if (liveVideoRef.current) {
+      setDuration(liveVideoRef.current.duration || 0)
+    }
+  }
+
+  const handleVolumeChange = (): void => {
+    if (liveVideoRef.current) {
+      setIsMuted(liveVideoRef.current.muted)
+    }
+  }
+
+  const handleLoadedMetadata = (e: React.SyntheticEvent<HTMLVideoElement>): void => {
+    const videoEl = e.currentTarget
+    if (videoEl) {
+      const srcAttr = videoEl.getAttribute('src') || ''
+      const filePath = srcAttr.replace(/^file:\/\/\//, '').replace(/^file:\/\//, '')
+      const mediaItem = getMediaInfoByPath(filePath)
+
+      if (mediaItem) {
+        // Mute by default only for loops (backgrounds), unmute for videos
+        const defaultMute = mediaItem.mediaType === 'background'
+        videoEl.muted = defaultMute
+        setIsMuted(defaultMute)
+
+        const defaultLoop = mediaItem.loop !== null ? !!mediaItem.loop : true
+        videoEl.loop = defaultLoop
+        setIsLooping(defaultLoop)
+      } else {
+        // Fallback default
+        videoEl.muted = true
+        setIsMuted(true)
+        videoEl.loop = true
+        setIsLooping(true)
+      }
+
+      setDuration(videoEl.duration || 0)
+    }
+  }
+
+  const handlePlayPause = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    if (liveVideoRef.current) {
+      if (liveVideoRef.current.paused) {
+        liveVideoRef.current.play().catch(console.error)
+        setIsPlaying(true)
+      } else {
+        liveVideoRef.current.pause()
+        setIsPlaying(false)
+      }
+    }
+  }
+
+  const handleMuteToggle = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    if (liveVideoRef.current) {
+      const nextMuted = !liveVideoRef.current.muted
+      liveVideoRef.current.muted = nextMuted
+      setIsMuted(nextMuted)
+    }
+  }
+
+  const handleLoopToggle = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    if (liveVideoRef.current) {
+      const nextLoop = !liveVideoRef.current.loop
+      liveVideoRef.current.loop = nextLoop
+      setIsLooping(nextLoop)
+    }
+  }
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    if (liveVideoRef.current) {
+      const val = parseFloat(e.target.value)
+      liveVideoRef.current.currentTime = val
+      setCurrentTime(val)
+    }
+  }
+
   const {
     defaultTransition,
     defaultTransitionDuration,
@@ -279,15 +396,24 @@ export const OutputPreview: React.FC = () => {
       const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
 
       if (isVideo) {
+        const mediaItem = getMediaInfoByPath(normalizedPath)
+        const preloadVal = mediaItem?.preload || 'auto'
+
         return (
           <video
             key={normalizedPath}
+            ref={type === 'live' ? liveVideoRef : undefined}
             className="absolute inset-0 z-0 w-full h-full object-cover"
             src={`file:///${normalizedPath}`}
             autoPlay
-            loop
-            muted
+            loop={type === 'preview' ? true : isLooping}
+            muted={type === 'preview' ? true : isMuted}
+            preload={preloadVal}
             playsInline
+            onTimeUpdate={type === 'live' ? handleTimeUpdate : undefined}
+            onDurationChange={type === 'live' ? handleDurationChange : undefined}
+            onVolumeChange={type === 'live' ? handleVolumeChange : undefined}
+            onLoadedMetadata={type === 'live' ? handleLoadedMetadata : undefined}
           />
         )
       }
@@ -420,6 +546,10 @@ export const OutputPreview: React.FC = () => {
     }
   }
 
+  const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''
+  const isLiveVideoActive =
+    !isBlackout && liveBackgroundMedia && /\.(mp4|webm|mov|ogg)$/i.test(liveBackgroundNormalized)
+
   return (
     <div className="flex flex-col h-full bg-background select-none animate-fade-in">
       <div className="flex-1 p-md flex flex-col items-center justify-start bg-background-secondary/40 gap-md overflow-y-auto min-h-0">
@@ -541,6 +671,61 @@ export const OutputPreview: React.FC = () => {
             {!isBlackout && isTimerActive && (
               <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
                 {formatTime(countdownTimeLeft)}
+              </div>
+            )}
+
+            {isLiveVideoActive && (
+              <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
+                {/* Play/Pause */}
+                <button
+                  type="button"
+                  onClick={handlePlayPause}
+                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
+                >
+                  {isPlaying ? <Pause size={10} weight="fill" /> : <Play size={10} weight="fill" />}
+                </button>
+
+                {/* Scrub range input */}
+                <input
+                  type="range"
+                  min={0}
+                  max={duration || 100}
+                  value={currentTime}
+                  onChange={handleSeek}
+                  className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/20 accent-action-primary focus:outline-none"
+                  style={{
+                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${duration ? (currentTime / duration) * 100 : 0}%, rgba(255,255,255,0.2) ${duration ? (currentTime / duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
+                  }}
+                />
+
+                {/* Time Badge */}
+                <span className="text-[7px] font-mono text-white/70 select-none">
+                  {formatTime(Math.round(currentTime))}/{formatTime(Math.round(duration))}
+                </span>
+
+                {/* Mute Toggle */}
+                <button
+                  type="button"
+                  onClick={handleMuteToggle}
+                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
+                >
+                  {isMuted ? (
+                    <SpeakerSimpleSlash size={10} weight="bold" />
+                  ) : (
+                    <SpeakerSimpleHigh size={10} weight="bold" />
+                  )}
+                </button>
+
+                {/* Loop Toggle */}
+                <button
+                  type="button"
+                  onClick={handleLoopToggle}
+                  className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors duration-fast ${
+                    isLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
+                  }`}
+                >
+                  <Repeat size={10} weight="bold" />
+                </button>
               </div>
             )}
 

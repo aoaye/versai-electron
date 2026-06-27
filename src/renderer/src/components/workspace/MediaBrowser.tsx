@@ -17,7 +17,8 @@ import {
   SpeakerSimpleHigh,
   Repeat,
   Swatches,
-  SquaresFour
+  SquaresFour,
+  Check
 } from '@phosphor-icons/react'
 import {
   useMediaStore,
@@ -162,7 +163,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleContextAction = async (
-    action: 'add' | 'present' | 'preview' | 'delete' | 'edit' | 'rename' | 'reprocess',
+    action:
+      | 'add'
+      | 'present'
+      | 'preview'
+      | 'delete'
+      | 'edit'
+      | 'rename'
+      | 'reprocess'
+      | 'toggle-loop'
+      | 'toggle-preload',
     target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
   ): Promise<void> => {
     if (contextMenu?.type === 'deck' && target.deck) {
@@ -257,6 +267,21 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         toast(`Reprocessing metadata for "${media.title}"…`, 'info')
         await reprocessMetadata(media.id)
         toast(`Metadata updated for "${media.title}"`, 'success')
+      } else if (action === 'toggle-loop') {
+        const currentLoop = media.loop !== null ? !!media.loop : true
+        const nextLoop = !currentLoop
+        const preloadVal = media.preload || 'auto'
+        await useMediaStore.getState().updateOptions(media.id, nextLoop, preloadVal)
+        toast(`Loop ${nextLoop ? 'enabled' : 'disabled'} for "${media.title}"`, 'success')
+      } else if (action === 'toggle-preload') {
+        const currentPreload = media.preload !== 'none'
+        const nextPreload = currentPreload ? 'none' : 'auto'
+        const loopVal = media.loop !== null ? !!media.loop : true
+        await useMediaStore.getState().updateOptions(media.id, loopVal, nextPreload)
+        toast(
+          `Preloading ${nextPreload === 'auto' ? 'enabled' : 'disabled'} for "${media.mediaType === 'audio' ? 'audio' : 'video'}"`,
+          'success'
+        )
       }
     }
   }
@@ -757,6 +782,40 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 <ArrowLeft size={11} weight="bold" />
                 Reprocess Metadata
               </button>
+              {(contextMenu.media.mediaType === 'video' ||
+                contextMenu.media.mediaType === 'background' ||
+                contextMenu.media.mediaType === 'audio') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleContextAction('toggle-loop', { media: contextMenu.media })}
+                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                  >
+                    <div className="flex items-center gap-xs">
+                      <Repeat size={11} weight="bold" />
+                      <span>Loop Playback</span>
+                    </div>
+                    {(contextMenu.media.loop !== null ? !!contextMenu.media.loop : true) && (
+                      <Check size={11} weight="bold" className="text-action-primary" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleContextAction('toggle-preload', { media: contextMenu.media })
+                    }
+                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                  >
+                    <div className="flex items-center gap-xs">
+                      <ClockCounterClockwise size={11} weight="bold" />
+                      <span>Preload File</span>
+                    </div>
+                    {contextMenu.media.preload !== 'none' && (
+                      <Check size={11} weight="bold" className="text-action-primary" />
+                    )}
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => handleContextAction('delete', { media: contextMenu.media })}

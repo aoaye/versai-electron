@@ -43,6 +43,13 @@
       "when": 1782508323511,
       "tag": "0005_steady_mole_man",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1782542461540,
+      "tag": "0006_tidy_sauron",
+      "breakpoints": true
     }
   ]
 }

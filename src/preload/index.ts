@@ -145,6 +145,8 @@ const api: VersaiAPI = {
     renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
     getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit),
     reprocessMetadata: (id) => ipcRenderer.invoke('media:reprocessMetadata', id),
+    updateOptions: (id, loop, preload) =>
+      ipcRenderer.invoke('media:updateOptions', id, loop, preload),
     onImportProgress: (
       callback: (data: {
         current: number

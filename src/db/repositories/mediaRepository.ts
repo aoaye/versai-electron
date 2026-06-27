@@ -21,6 +21,8 @@ export interface MediaInfo {
   duration?: number | null
   width?: number | null
   height?: number | null
+  loop?: number | null
+  preload?: string | null
   createdAt: Date
   updatedAt: Date
 }

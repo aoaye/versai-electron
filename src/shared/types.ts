@@ -330,6 +330,11 @@ export interface VersaiAPI {
     renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
     getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
     reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
+    updateOptions: (
+      id: string,
+      loop: boolean,
+      preload: 'auto' | 'metadata' | 'none'
+    ) => Promise<IpcResponse<void>>
     onImportProgress: (
       callback: (data: {
         current: number
@@ -397,6 +402,8 @@ export interface MediaInfo {
   duration?: number | null // seconds
   width?: number | null
   height?: number | null
+  loop?: boolean | null
+  preload?: 'auto' | 'metadata' | 'none' | null
   createdAt: Date
   updatedAt: Date
 }
