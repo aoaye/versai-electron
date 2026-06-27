@@ -115,7 +115,10 @@ export async function processMediaFile(
 
   if (mediaType === 'video' || mediaType === 'background') {
     const thumbFile = path.join(thumbnailDir, `${thumbnailId}.png`)
-    thumbnailPath = await generateThumbnail(filePath, thumbFile)
+    // Seek to 10% of the video duration if known, fallback to 1s
+    const seekSeconds =
+      metadata.duration && metadata.duration > 0 ? Math.max(0.1, metadata.duration * 0.1) : 1
+    thumbnailPath = await generateThumbnail(filePath, thumbFile, seekSeconds)
   }
 
   return { metadata, thumbnailPath }

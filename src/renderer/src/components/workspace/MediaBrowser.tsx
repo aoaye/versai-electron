@@ -108,9 +108,29 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
   ): void => {
     e.preventDefault()
+
+    // Estimate menu heights to calculate safe viewport offsets
+    let menuHeight = 160
+    if (type === 'folder') menuHeight = 80
+    if (type === 'media') menuHeight = 130
+    const menuWidth = 180
+
+    let x = e.clientX
+    let y = e.clientY
+
+    // Open upwards if near bottom of screen
+    if (y + menuHeight > window.innerHeight) {
+      y = Math.max(10, e.clientY - menuHeight)
+    }
+
+    // Open leftwards if near right side of screen
+    if (x + menuWidth > window.innerWidth) {
+      x = Math.max(10, e.clientX - menuWidth)
+    }
+
     setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       visible: true,
       type,
       ...target
