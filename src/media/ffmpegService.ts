@@ -7,6 +7,7 @@
 //   asarUnpack: ["node_modules/ffmpeg-static", "node_modules/ffprobe-static"]
 
 import path from 'path'
+import fs from 'fs/promises'
 import { createRequire } from 'module'
 import ffmpeg from 'fluent-ffmpeg'
 
@@ -53,6 +54,12 @@ export function probeFile(filePath: string): Promise<MediaMetadata | null> {
 /**
  * Extract a single frame from a video as a PNG thumbnail.
  * Seeks to `seekSeconds` (default 1s) and outputs to `outputPath`.
+ *
+ * Uses explicit -vframes/-f image2 output options instead of .frames() which
+ * is less reliable across containers/codecs. Also validates the output file
+ * size > 0 after ffmpeg signals completion, since ffmpeg can emit 'end'
+ * without writing a valid file in some edge cases.
+ *
  * Returns the outputPath on success, or null on failure.
  */
 export function generateThumbnail(
@@ -60,15 +67,26 @@ export function generateThumbnail(
   outputPath: string,
   seekSeconds = 1
 ): Promise<string | null> {
-  const outputDir = path.dirname(outputPath)
-  const outputFilename = path.basename(outputPath)
-
   return new Promise((resolve) => {
     ffmpeg(videoPath)
-      .seekInput(seekSeconds)
-      .frames(1)
-      .output(path.join(outputDir, outputFilename))
-      .on('end', () => resolve(outputPath))
+      .inputOption('-ss', String(seekSeconds))
+      .outputOptions(['-vframes 1', '-f image2', '-q:v 2'])
+      .output(outputPath)
+      .on('end', async () => {
+        // Validate the output file was actually written with content
+        try {
+          const stat = await fs.stat(outputPath)
+          if (stat.size > 0) {
+            resolve(outputPath)
+          } else {
+            console.warn(`[ffmpegService] Thumbnail generated but empty: "${outputPath}"`)
+            resolve(null)
+          }
+        } catch {
+          console.warn(`[ffmpegService] Thumbnail file not found after generation: "${outputPath}"`)
+          resolve(null)
+        }
+      })
       .on('error', (err) => {
         console.warn(`[ffmpegService] Thumbnail generation failed for "${videoPath}":`, err.message)
         resolve(null)

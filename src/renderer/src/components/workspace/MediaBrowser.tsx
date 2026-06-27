@@ -483,12 +483,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                   <div
                     key={item.id}
                     onClick={() => onSelectMedia(item.name)}
-                    className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm"
+                    className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm"
                   >
-                    <div className="text-xl flex items-center justify-center h-12 bg-background-secondary rounded-sm">
+                    <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm">
                       {item.thumbnail}
                     </div>
-                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
                       {item.name}
                     </div>
                   </div>
@@ -502,13 +502,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 key={folder.id}
                 onDoubleClick={() => navigateToFolder(folder.id, folder.name)}
                 onContextMenu={(e) => handleContextMenu(e, 'folder', { folder })}
-                className="flex-shrink-0 w-32 h-[100px] bg-background/60 border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                className="flex-shrink-0 w-[168px] h-[130px] bg-background/60 border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
                 title="Double click to open. Right click to manage."
               >
-                <div className="flex items-center justify-center h-12 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
-                  <Folder size={26} weight="fill" className="text-[#facc15]" />
+                <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
+                  <Folder size={28} weight="fill" className="text-[#facc15]" />
                 </div>
-                <div className="text-[10px] font-semibold text-text-secondary truncate text-center pb-xs">
+                <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
                   {folder.name}
                 </div>
               </div>
@@ -520,19 +520,19 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 key={item.id}
                 onClick={() => onSelectMedia(item.filePath)}
                 onContextMenu={(e) => handleContextMenu(e, 'media', { media: item })}
-                className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
                 title="Click to preview background. Right click for options."
               >
-                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden relative">
+                <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
                   {/* Duration badge for video/audio */}
                   {item.duration != null && (
-                    <span className="absolute bottom-[2px] right-[3px] bg-black/70 text-white text-[8px] font-mono px-[3px] py-[1px] rounded-sm leading-none">
+                    <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
                       {formatDuration(item.duration)}
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] font-semibold text-text-secondary truncate text-center pb-xs">
+                <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
                   {item.title}
                 </div>
               </div>
@@ -555,23 +555,18 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 key={item.id}
                 onClick={() => onSelectMedia(item.filePath)}
                 onContextMenu={(e) => handleContextMenu(e, 'media', { media: item })}
-                className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
               >
-                <div className="flex items-center justify-center h-12 bg-background-secondary rounded-sm overflow-hidden relative">
+                <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
                   {item.duration != null && (
-                    <span className="absolute bottom-[2px] right-[3px] bg-black/70 text-white text-[8px] font-mono px-[3px] py-[1px] rounded-sm leading-none">
+                    <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
                       {formatDuration(item.duration)}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
-                    {item.title}
-                  </div>
-                  <div className="text-[7px] text-text-muted text-center font-mono uppercase">
-                    {item.mediaType}
-                  </div>
+                <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                  {item.title}
                 </div>
               </div>
             ))}
