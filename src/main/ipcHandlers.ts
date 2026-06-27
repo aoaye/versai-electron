@@ -1144,7 +1144,8 @@ export function registerIpcHandlers(): void {
           })
         }
 
-        const result = await dialog.showOpenDialog({
+        const mainWin = getMainWindow()
+        const result = await dialog.showOpenDialog(mainWin!, {
           properties: ['openFile', 'multiSelections'],
           filters
         })
@@ -1158,7 +1159,6 @@ export function registerIpcHandlers(): void {
         await fs.mkdir(outputDir, { recursive: true })
         await fs.mkdir(thumbnailDir, { recursive: true })
 
-        const mainWindow = getMainWindow()
         const total = result.filePaths.length
         const importedItems: MediaInfo[] = []
 
@@ -1172,7 +1172,7 @@ export function registerIpcHandlers(): void {
 
           // Emit progress: copying
           const progressPct = Math.round(((i + 0.3) / total) * 100)
-          mainWindow?.webContents.send('media:importProgress', {
+          mainWin?.webContents.send('media:importProgress', {
             current: i + 1,
             total,
             fileName: baseName,
@@ -1183,7 +1183,7 @@ export function registerIpcHandlers(): void {
           await fs.copyFile(filePath, localFilePath)
 
           // Emit progress: processing metadata
-          mainWindow?.webContents.send('media:importProgress', {
+          mainWin?.webContents.send('media:importProgress', {
             current: i + 1,
             total,
             fileName: baseName,
@@ -1217,7 +1217,7 @@ export function registerIpcHandlers(): void {
           importedItems.push(mediaData)
 
           // Emit progress: done this file
-          mainWindow?.webContents.send('media:importProgress', {
+          mainWin?.webContents.send('media:importProgress', {
             current: i + 1,
             total,
             fileName: baseName,
@@ -1227,7 +1227,7 @@ export function registerIpcHandlers(): void {
         }
 
         // Signal completion
-        mainWindow?.webContents.send('media:importProgress', {
+        mainWin?.webContents.send('media:importProgress', {
           current: total,
           total,
           fileName: '',
