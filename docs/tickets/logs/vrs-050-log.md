@@ -113,6 +113,12 @@ Used `createRequire(import.meta.url)` to safely `require()` the static binary pa
 - Duration badge also appears in the Recent tab
 - Added **Reprocess Metadata** to the media item context menu
 - `handleContextAction` extended with `'reprocess'` action
+- Switched layout from a single horizontal scroll row to a vertically-scrolling wrapping flex grid (`flex-wrap`)
+- Implemented smart dynamic positioning for context menus to prevent menu cutoff at the bottom and sides of the screen (opens upwards when clicked low)
+
+**`src/main/windowManager.ts`**
+
+- Configured `webSecurity: false` in `webPreferences` of the main `BrowserWindow` so the local Vite server (running on `localhost`) is allowed to load local files and thumbnails from the user's local filesystem (`file:///` protocol)
 
 ---
 
@@ -120,6 +126,9 @@ Used `createRequire(import.meta.url)` to safely `require()` the static binary pa
 
 - **TS parse error on JSDoc glob patterns**: A `/**` comment block containing `**/node_modules/**` caused TypeScript to error with `TS1005: ';' expected`. Fixed by converting the JSDoc block to plain `//` comments.
 - **`require()` in ESNext context**: `const x = require('ffmpeg-static')` caused `TS1005` since the tsconfig uses `moduleResolution: bundler`/`ESNext`. Fixed using `createRequire(import.meta.url)` from the Node `module` built-in.
+- **Electron Web Security File Protocol Block**: By default, Chromium blocks rendering local files via `file:///` protocols from web origins. Fixed by setting `webSecurity: false` in `webPreferences`.
+- **fluent-ffmpeg Windows Pipeline Failure**: Higher-level `.output().run()` pipelines failed to write frames properly on Windows. Replaced with direct `execFile` calling the static `ffmpeg` binary with `-ss`, `-i`, `-vframes 1`, `-y` arguments.
+- **Seek Offset Preference**: Adjusted thumbnail seek offset to generate frames 10% into the video rather than a static 1-second offset.
 
 ---
 
@@ -130,7 +139,8 @@ Used `createRequire(import.meta.url)` to safely `require()` the static binary pa
 - **Manual test recommended:**
   1. Open Media Browser → Videos or Loops tab
   2. Click Import File, select an MP4 — observe the progress toast updating through "Copying" → "Processing" → success
-  3. Verify thumbnail image appears in the card with a duration badge (e.g. `0:45`)
+  3. Verify thumbnail image appears in the card with a duration badge (e.g. `0:45`) — thumbnail will capture the frame at 10% of the video length
   4. Import a PNG image — verify it renders directly (no thumbnail generated, no duration)
-  5. Right-click a video card → Reprocess Metadata — verify toast confirms success
-  6. Delete the video — verify both the media file and thumbnail PNG are removed from `userData/media/`
+  5. Right-click a video card → Reprocess Metadata — verify toast confirms success and thumbnail is updated
+  6. Right-click cards near the bottom of the screen — verify the context menu is positioned cleanly upwards and is not cut off
+  7. Delete the video — verify both the media file and thumbnail PNG are removed from `userData/media/`
