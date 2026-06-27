@@ -1,8 +1,8 @@
-# VRS-050 — FFmpeg Metadata Pipeline (Complete)
+# VRS-050 — FFmpeg Metadata Pipeline (Incomplete / Inconclusive)
 
 **Branch:** `vrs-050`
 **Epic:** 12
-**Status:** Complete — committed, branch open pending merge
+**Status:** Incomplete / Inconclusive — imports are successful, but thumbnails still fail to render in the UI. Left open for future troubleshooting.
 
 ---
 
@@ -43,17 +43,12 @@ Enhance the media import pipeline to automatically extract duration, resolution,
 
 ### Media Processing Layer
 
-**`src/media/ffmpegService.ts`** _(new file)_
+**`src/media/ffmpegService.ts`**
 
-- `probeFile(filePath)` — wraps `ffprobe` in a Promise, returns `{ duration, width, height }` or null on failure
-- `generateThumbnail(videoPath, outputPath, seekSeconds=1)` — extracts a single frame at 1s using `ffmpeg`, saves as PNG
-- `processMediaFile(filePath, mediaType, thumbnailDir, thumbnailId)` — orchestrates probe + thumbnail:
-  - `video` / `background`: probe + thumbnail generation
-  - `image`: probe for resolution (no thumbnail — image itself is the preview)
-  - `audio`: probe for duration only
-  - All operations degrade gracefully — import continues even if FFmpeg fails
-
-Used `createRequire(import.meta.url)` to safely `require()` the static binary paths in an ESM/ESNext TypeScript context.
+- Switched from fluent-ffmpeg to direct `execFile` calls to standard static `ffmpeg`/`ffprobe` binaries for absolute reliability and avoiding overhead wrapper library issues.
+- `probeFile(filePath)` — directly calls `ffprobe` and parses stream duration, width, height from output JSON.
+- `generateThumbnail(videoPath, outputPath, seekSeconds)` — extracts a single frame using `ffmpeg` with output seeking (`-i` before `-ss`) to resolve Windows unspecified pixel format issues, and saves as PNG.
+- Seek offset: adjusted to capture the frame at 10% of the video duration instead of the first second.
 
 ---
 
@@ -81,7 +76,7 @@ Used `createRequire(import.meta.url)` to safely `require()` the static binary pa
 
 - **`media:importFiles`** — Rewrote to call `processMediaFile` per file after copying; emits `media:importProgress` IPC events at each phase (copying → processing → done → complete) with `{ current, total, fileName, phase, progress }` payload
 - **`media:deleteItem`** — Updated to also unlink `thumbnailPath` when deleting media
-- **`media:reprocessMetadata`** _(new)_ — Re-runs probe + thumbnail generation for an existing item (e.g. files imported before this ticket)
+- **`media:reprocessMetadata`** — Re-runs probe + thumbnail generation for an existing item (e.g. files imported before this ticket)
 
 ---
 
@@ -122,25 +117,6 @@ Used `createRequire(import.meta.url)` to safely `require()` the static binary pa
 
 ---
 
-## Issues Encountered
+## Remaining Issues
 
-- **TS parse error on JSDoc glob patterns**: A `/**` comment block containing `**/node_modules/**` caused TypeScript to error with `TS1005: ';' expected`. Fixed by converting the JSDoc block to plain `//` comments.
-- **`require()` in ESNext context**: `const x = require('ffmpeg-static')` caused `TS1005` since the tsconfig uses `moduleResolution: bundler`/`ESNext`. Fixed using `createRequire(import.meta.url)` from the Node `module` built-in.
-- **Electron Web Security File Protocol Block**: By default, Chromium blocks rendering local files via `file:///` protocols from web origins. Fixed by setting `webSecurity: false` in `webPreferences`.
-- **fluent-ffmpeg Windows Pipeline Failure**: Higher-level `.output().run()` pipelines failed to write frames properly on Windows. Replaced with direct `execFile` calling the static `ffmpeg` binary with `-ss`, `-i`, `-vframes 1`, `-y` arguments.
-- **Seek Offset Preference**: Adjusted thumbnail seek offset to generate frames 10% into the video rather than a static 1-second offset.
-
----
-
-## Verification
-
-- `npm run typecheck` → ✅ 0 errors
-- `npm run lint` → ✅ 0 warnings
-- **Manual test recommended:**
-  1. Open Media Browser → Videos or Loops tab
-  2. Click Import File, select an MP4 — observe the progress toast updating through "Copying" → "Processing" → success
-  3. Verify thumbnail image appears in the card with a duration badge (e.g. `0:45`) — thumbnail will capture the frame at 10% of the video length
-  4. Import a PNG image — verify it renders directly (no thumbnail generated, no duration)
-  5. Right-click a video card → Reprocess Metadata — verify toast confirms success and thumbnail is updated
-  6. Right-click cards near the bottom of the screen — verify the context menu is positioned cleanly upwards and is not cut off
-  7. Delete the video — verify both the media file and thumbnail PNG are removed from `userData/media/`
+- While the metadata extraction, duration badges, and vertical wrapping grid work successfully, and the physical thumbnails are generated and saved onto the disk (`C:\Users\aoaye\AppData\Roaming\versai-electron\media\thumbnails\`), they still fail to render in the UI (showing a broken image placeholder). This requires further investigation of Electron file protocols, sandboxing, or renderer-side path mapping.
