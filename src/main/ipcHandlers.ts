@@ -1209,6 +1209,8 @@ export function registerIpcHandlers(): void {
             duration: metadata.duration,
             width: metadata.width,
             height: metadata.height,
+            loop: mediaType === 'background' ? 1 : 0,
+            preload: 'auto',
             createdAt: new Date(),
             updatedAt: new Date()
           }

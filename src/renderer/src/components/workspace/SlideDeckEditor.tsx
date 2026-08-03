@@ -370,7 +370,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       : '#000000',
                   backgroundImage:
                     activeSlide.backgroundType === 'image' && activeSlide.backgroundImage
-                      ? `url(file:///${activeSlide.backgroundImage.replace(/\\/g, '/')})`
+                      ? `url(local-file:///${activeSlide.backgroundImage.replace(/\\/g, '/')})`
                       : 'none',
                   backgroundSize: 'cover',
                   backgroundPosition: 'center'
@@ -380,7 +380,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 {activeSlide.layout === 'image-only' ? (
                   activeSlide.imagePath ? (
                     <img
-                      src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                      src={`local-file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
                       alt="Slide graphic"
                       className="max-h-full max-w-full object-contain pointer-events-none"
                     />
@@ -398,7 +398,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     <div className="w-[45%] h-full flex items-center justify-center">
                       {activeSlide.imagePath ? (
                         <img
-                          src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                          src={`local-file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
                           alt="Slide graphic"
                           className="max-h-[90%] max-w-full object-contain pointer-events-none"
                         />
@@ -418,7 +418,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
                       {activeSlide.imagePath ? (
                         <img
-                          src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                          src={`local-file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
                           alt="Slide graphic"
                           className="max-h-full max-w-[90%] object-contain pointer-events-none"
                         />

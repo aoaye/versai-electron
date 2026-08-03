@@ -32,6 +32,8 @@ import { useToast } from '../ui/Toast'
 
 export interface MediaBrowserProps {
   onSelectMedia: (name: string) => void
+  onDoubleClickMedia?: (name: string) => void
+  onAddMediaToFlow?: (media: MediaInfo) => void
   onPreviewSlideDeck?: (deck: SlideInfo) => void
   onAddSlideDeckToFlow?: (deck: SlideInfo) => void
   onEditSlideDeck?: (deck: SlideInfo) => void
@@ -39,6 +41,8 @@ export interface MediaBrowserProps {
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   onSelectMedia,
+  onDoubleClickMedia,
+  onAddMediaToFlow,
   onPreviewSlideDeck,
   onAddSlideDeckToFlow,
   onEditSlideDeck
@@ -263,6 +267,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       } else if (action === 'present') {
         setLiveBackgroundMedia(media.filePath)
         toast(`Presenting ${media.title} live`, 'success')
+      } else if (action === 'add') {
+        onAddMediaToFlow?.(media)
+        toast(`Added "${media.title}" to Agenda`, 'success')
       } else if (action === 'reprocess') {
         toast(`Reprocessing metadata for "${media.title}"…`, 'info')
         await reprocessMetadata(media.id)
@@ -325,12 +332,24 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const getMediaThumbnail = (item: MediaInfo): React.ReactNode => {
+    const isImagePath = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(item.filePath)
+
+    if (isImagePath) {
+      return (
+        <img
+          src={`local-file:///${item.filePath.replace(/\\/g, '/')}`}
+          alt={item.title}
+          className="h-full w-full object-cover rounded-sm pointer-events-none"
+        />
+      )
+    }
+
     // Video/background: use extracted thumbnail if available, else icon
     if (item.mediaType === 'video' || item.mediaType === 'background') {
       if (item.thumbnailPath) {
         return (
           <img
-            src={`file:///${item.thumbnailPath.replace(/\\/g, '/')}`}
+            src={`local-file:///${item.thumbnailPath.replace(/\\/g, '/')}`}
             alt={item.title}
             className="h-full w-full object-cover rounded-sm pointer-events-none"
           />
@@ -341,7 +360,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     if (item.mediaType === 'image') {
       return (
         <img
-          src={`file:///${item.filePath.replace(/\\/g, '/')}`}
+          src={`local-file:///${item.filePath.replace(/\\/g, '/')}`}
           alt={item.title}
           className="h-full w-full object-cover rounded-sm pointer-events-none"
         />
@@ -370,7 +389,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     Icon: React.ElementType
   }[] = [
     { id: 'recent', label: 'Recent', Icon: ClockCounterClockwise },
-    { id: 'loops', label: 'Loops', Icon: Repeat },
+    { id: 'loops', label: 'Background Media', Icon: Repeat },
     { id: 'videos', label: 'Videos', Icon: VideoCamera },
     { id: 'images', label: 'Images', Icon: Image },
     { id: 'audio', label: 'Audio', Icon: SpeakerSimpleHigh },
@@ -564,9 +583,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               <div
                 key={item.id}
                 onClick={() => onSelectMedia(item.filePath)}
+                onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
                 onContextMenu={(e) => handleContextMenu(e, 'media', { media: item })}
                 className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
-                title="Click to preview background. Right click for options."
+                title="Click to preview background. Double click to go live. Right click for options."
               >
                 <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
@@ -599,8 +619,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               <div
                 key={item.id}
                 onClick={() => onSelectMedia(item.filePath)}
+                onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
                 onContextMenu={(e) => handleContextMenu(e, 'media', { media: item })}
                 className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                title="Click to preview background. Double click to go live. Right click for options."
               >
                 <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
                   {getMediaThumbnail(item)}
@@ -766,6 +788,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 <Play size={11} weight="fill" />
                 Present Live
               </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('add', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Plus size={11} weight="bold" />
+                Add to Agenda
+              </button>
+
               <button
                 type="button"
                 onClick={() => handleContextAction('rename', { media: contextMenu.media })}

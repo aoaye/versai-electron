@@ -22,12 +22,14 @@ import {
   ServiceTemplate,
   SongWithTags,
   SlideInfo,
-  ProjectSlide
+  ProjectSlide,
+  MediaInfo
 } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
+import { MediaPreview } from './components/workspace/MediaPreview'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -448,7 +450,8 @@ function App(): React.JSX.Element {
     setLiveOutputText,
     isNdiConnected
   } = useOutputStore()
-  const { setPreviewBackgroundMedia } = useMediaStore()
+  const { previewBackgroundMedia, setPreviewBackgroundMedia, setLiveBackgroundMedia } =
+    useMediaStore()
   const {
     panelStates,
     recentProjects,
@@ -481,14 +484,16 @@ function App(): React.JSX.Element {
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
 
   const isSongActive = useMemo(() => {
-    if (previewSong !== null || previewSlideDeck !== null) return true
+    if (previewSong !== null || previewSlideDeck !== null || previewBackgroundMedia !== '')
+      return true
     const activeItem = items.find((item) => item.id === activeServiceId)
     return activeItem
       ? activeItem.type === 'song' ||
           activeItem.type === 'presentation' ||
+          activeItem.type === 'media' ||
           activeItem.type === 'other'
       : false
-  }, [previewSong, previewSlideDeck, activeServiceId, items])
+  }, [previewSong, previewSlideDeck, previewBackgroundMedia, activeServiceId, items])
 
   useEffect(() => {
     fetchInstalled()
@@ -512,6 +517,16 @@ function App(): React.JSX.Element {
   const handleSelectService = useCallback(
     (id: string): void => {
       const item = items.find((it) => it.id === id)
+      if (item && item.type === 'media') {
+        if (item.filePath) {
+          setPreviewBackgroundMedia(item.filePath)
+          setActiveServiceId(id)
+          setSlides([{ id: `${id}-slide`, text: item.title }])
+          setActiveSlideId(`${id}-slide`)
+          setCenterPaneTab('slides')
+        }
+        return
+      }
       if (item && item.type === 'scripture') {
         checkUnsavedChanges(() => {
           setEditingSong(null)
@@ -573,7 +588,9 @@ function App(): React.JSX.Element {
       setPreviewTitle,
       setActiveServiceId,
       setActiveSlideId,
-      setLoop
+      setLoop,
+      setPreviewBackgroundMedia,
+      setSlides
     ]
   )
 
@@ -596,6 +613,14 @@ function App(): React.JSX.Element {
   const handleDoubleClickItem = useCallback(
     (itemId: string): void => {
       const item = items.find((it) => it.id === itemId)
+      if (item && item.type === 'media') {
+        if (item.filePath) {
+          setLiveBackgroundMedia(item.filePath)
+          setLiveId(itemId)
+          toast(`Presenting media "${item.title}" live`, 'success')
+        }
+        return
+      }
       if (item && item.type === 'scripture') {
         checkUnsavedChanges(() => {
           setEditingSong(null)
@@ -697,6 +722,7 @@ function App(): React.JSX.Element {
       setLiveSlideId,
       setLiveOutputText,
       setLoop,
+      setLiveBackgroundMedia,
       toast
     ]
   )
@@ -913,6 +939,37 @@ function App(): React.JSX.Element {
       setItems([...items, newItem])
       setHasUnsavedChanges(true)
       toast(`Added "${deck.title}" to service flow`, 'success')
+
+      handleSelectService(newItemId)
+    },
+    [items, setItems, handleSelectService, toast]
+  )
+
+  const handleDoubleClickMedia = useCallback(
+    (filePath: string): void => {
+      setLiveBackgroundMedia(filePath)
+      toast(`Presenting media live`, 'success')
+    },
+    [setLiveBackgroundMedia, toast]
+  )
+
+  const handleAddMediaToFlow = useCallback(
+    (media: MediaInfo): void => {
+      const newItemId = `media-${Date.now()}`
+      const newItem: ServiceItem = {
+        id: newItemId,
+        title: media.title,
+        type: 'media',
+        filePath: media.filePath,
+        mediaType: media.mediaType,
+        loop: media.loop !== null ? !!media.loop : media.mediaType === 'background',
+        preload: media.preload || 'auto'
+      }
+
+      slidesData[newItemId] = [{ id: `${newItemId}-slide`, text: media.title }]
+      setItems([...items, newItem])
+      setHasUnsavedChanges(true)
+      toast(`Added "${media.title}" to Agenda`, 'success')
 
       handleSelectService(newItemId)
     },
@@ -1304,7 +1361,198 @@ function App(): React.JSX.Element {
     }
   }, [toast])
 
-  const handleAddItem = (type: ServiceItem['type']): void => {
+  const handleAddItem = (
+    type: 'song' | 'scripture' | 'presentation' | 'other' | 'media-file' | 'document-file'
+  ): void => {
+    if (type === 'media-file') {
+      window.api.fs
+        .selectFile([
+          {
+            name: 'Media Files',
+            extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'mp3', 'wav', 'ogg', 'm4a']
+          }
+        ])
+        .then((res) => {
+          if (!res.success || !res.data) return
+          const filePath = res.data
+          const ext = filePath.split('.').pop()?.toLowerCase() || ''
+          const baseName =
+            filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() || 'Media File'
+
+          let mediaType: 'image' | 'video' | 'audio' | 'background' = 'video'
+          if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) {
+            mediaType = 'audio'
+          } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(ext)) {
+            mediaType = 'image'
+          }
+
+          const newItemId = `media-${Date.now()}`
+          const newItem: ServiceItem = {
+            id: newItemId,
+            title: baseName,
+            type: 'media',
+            filePath,
+            mediaType,
+            loop: false,
+            preload: 'auto'
+          }
+
+          slidesData[newItemId] = [{ id: `${newItemId}-slide`, text: baseName }]
+
+          setItems([...items, newItem])
+          setHasUnsavedChanges(true)
+          toast(`Added media "${baseName}" to Agenda`, 'success')
+
+          if (items.length === 0) {
+            handleSelectService(newItemId)
+          }
+        })
+      return
+    }
+
+    if (type === 'document-file') {
+      window.api.fs
+        .selectFile([
+          { name: 'Document Files', extensions: ['txt', 'json', 'chordpro', 'cho', 'pro'] }
+        ])
+        .then(async (res) => {
+          if (!res.success || !res.data) return
+          const filePath = res.data
+          const ext = filePath.split('.').pop()?.toLowerCase() || ''
+          const baseName =
+            filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() || 'Document File'
+
+          const readRes = await window.api.fs.readFile(filePath)
+          if (!readRes.success || !readRes.data) {
+            toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+            return
+          }
+
+          const contentStr = readRes.data as string
+          const newItemId = `doc-${Date.now()}`
+
+          let initialSlides: Slide[] = []
+          let docType: 'song' | 'presentation' = 'presentation'
+          let title = baseName
+
+          if (ext === 'json') {
+            try {
+              const data = JSON.parse(contentStr) as Record<string, unknown>
+              if (Array.isArray(data)) {
+                initialSlides = (data as unknown[]).map((text: unknown, index: number) => {
+                  const textStr =
+                    typeof text === 'string'
+                      ? text
+                      : text &&
+                          typeof text === 'object' &&
+                          'text' in text &&
+                          typeof (text as Record<string, unknown>).text === 'string'
+                        ? String((text as Record<string, unknown>).text)
+                        : JSON.stringify(text)
+                  return {
+                    id: `${newItemId}-${index}`,
+                    text: textStr
+                  }
+                })
+              } else if (data && typeof data === 'object') {
+                if (data.type === 'song' || data.verses || data.lyrics) {
+                  docType = 'song'
+                  title = typeof data.title === 'string' ? data.title : baseName
+                  const verses = (data.verses || data.lyrics || []) as unknown[]
+                  initialSlides = verses.map((v: unknown, index: number) => {
+                    if (typeof v === 'string') {
+                      return { id: `${newItemId}-${index}`, text: v }
+                    }
+                    const vObj = v as Record<string, unknown>
+                    const name =
+                      typeof vObj?.name === 'string'
+                        ? vObj.name
+                        : typeof vObj?.label === 'string'
+                          ? vObj.label
+                          : ''
+                    const text = typeof vObj?.text === 'string' ? vObj.text : ''
+                    return {
+                      id: `${newItemId}-${index}`,
+                      text: name ? `${name}\n${text}` : text
+                    }
+                  })
+                } else {
+                  title = typeof data.title === 'string' ? data.title : baseName
+                  const slides = (data.slides || []) as unknown[]
+                  initialSlides = slides.map((s: unknown, index: number) => {
+                    if (typeof s === 'string') {
+                      return { id: `${newItemId}-${index}`, text: s }
+                    }
+                    const sObj = s as Record<string, unknown>
+                    const layoutVal =
+                      typeof sObj?.layout === 'string' &&
+                      [
+                        'text-only',
+                        'image-only',
+                        'split-horizontal',
+                        'split-vertical',
+                        'lower-third'
+                      ].includes(sObj.layout)
+                        ? (sObj.layout as Slide['layout'])
+                        : undefined
+                    return {
+                      id: `${newItemId}-${index}`,
+                      text: typeof sObj?.text === 'string' ? sObj.text : '',
+                      layout: layoutVal,
+                      imagePath: typeof sObj?.imagePath === 'string' ? sObj.imagePath : undefined
+                    }
+                  })
+                }
+              }
+            } catch {
+              initialSlides = [{ id: `${newItemId}-1`, text: contentStr }]
+            }
+          } else {
+            const lines = contentStr.split('\n')
+            const hasChords = lines.some((l) => l.includes('[') && l.includes(']'))
+
+            if (hasChords || ext === 'chordpro' || ext === 'cho' || ext === 'pro') {
+              docType = 'song'
+              const parsedText = contentStr.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\}/g, '')
+              const blocks = parsedText.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
+              initialSlides = blocks.map((block, index) => ({
+                id: `${newItemId}-${index}`,
+                text: block.trim()
+              }))
+            } else {
+              const blocks = contentStr.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
+              initialSlides = blocks.map((block, index) => ({
+                id: `${newItemId}-${index}`,
+                text: block.trim()
+              }))
+            }
+          }
+
+          if (initialSlides.length === 0) {
+            initialSlides = [{ id: `${newItemId}-1`, text: contentStr || 'Empty Document' }]
+          }
+
+          const newItem: ServiceItem = {
+            id: newItemId,
+            title,
+            type: docType
+          }
+
+          slidesData[newItemId] = initialSlides
+          setItems([...items, newItem])
+          setHasUnsavedChanges(true)
+          toast(
+            `Imported document "${title}" as ${docType === 'song' ? 'Song' : 'Slides'}`,
+            'success'
+          )
+
+          if (items.length === 0) {
+            handleSelectService(newItemId)
+          }
+        })
+      return
+    }
+
     const count = items.length + 1
     const newItemId = `${type}-${Date.now()}`
 
@@ -2631,6 +2879,33 @@ function App(): React.JSX.Element {
                   onAddScriptureToFlow={handleAddScriptureToFlow}
                   projectId={activeProject?.id}
                 />
+              ) : previewBackgroundMedia !== '' ? (
+                <MediaPreview
+                  mediaPath={previewBackgroundMedia}
+                  slideText={slides.find((s) => s.id === activeSlideId)?.text || ''}
+                  activeSlide={slides.find((s) => s.id === activeSlideId)}
+                  isScripture={activeServiceItem?.type === 'scripture'}
+                  onGoLive={() => {
+                    usePresentationStore.getState().goLive()
+                    toast('Sent media live!', 'success')
+                  }}
+                  onClose={() => {
+                    setPreviewBackgroundMedia('')
+                    const activeItem = items.find((it) => it.id === activeServiceId)
+                    if (!activeItem || activeItem.type !== 'media') {
+                      setSlides([])
+                      setActiveSlideId('')
+                    }
+                  }}
+                  mediaTitle={
+                    previewBackgroundMedia
+                      .replace(/\\/g, '/')
+                      .split('/')
+                      .pop()
+                      ?.split('.')
+                      .shift() || 'Media File'
+                  }
+                />
               ) : isSongActive ? (
                 <SlideEditor
                   slides={slides}
@@ -2664,10 +2939,19 @@ function App(): React.JSX.Element {
             }
             bottom={
               <MediaBrowser
-                onSelectMedia={(name) => {
-                  setPreviewBackgroundMedia(name)
-                  toast(`Selected background media: ${name} (Preview only)`, 'success')
+                onSelectMedia={(filePath) => {
+                  setPreviewBackgroundMedia(filePath)
+                  const baseName =
+                    filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                    'Media File'
+                  setSlides([{ id: 'preview-media-slide', text: baseName }])
+                  setActiveSlideId('preview-media-slide')
+                  setActiveServiceId('')
+                  setCenterPaneTab('slides')
+                  toast(`Previewing media "${baseName}"`, 'success')
                 }}
+                onDoubleClickMedia={handleDoubleClickMedia}
+                onAddMediaToFlow={handleAddMediaToFlow}
                 onPreviewSlideDeck={handlePreviewSlideDeck}
                 onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
                 onEditSlideDeck={handleEditSlideDeck}

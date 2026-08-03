@@ -37,9 +37,13 @@ export interface ProjectMetadata {
 export interface ProjectItem {
   id: string
   title: string
-  type: 'song' | 'scripture' | 'presentation' | 'other'
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   isActive?: boolean
   notes?: string
+  filePath?: string
+  mediaType?: 'image' | 'video' | 'audio' | 'background'
+  loop?: boolean
+  preload?: 'auto' | 'metadata' | 'none'
 }
 
 export interface ProjectSlide {
@@ -81,7 +85,7 @@ export interface KeyboardShortcuts {
 
 export interface TemplateItemSpec {
   title: string
-  type: 'song' | 'scripture' | 'presentation' | 'other'
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   slides: string[]
 }
 
