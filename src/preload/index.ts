@@ -12,7 +12,8 @@ const api: VersaiAPI = {
     selectFiles: (filters) => ipcRenderer.invoke('fs:selectFiles', filters),
     selectSavePath: (options) => ipcRenderer.invoke('fs:selectSavePath', options),
     readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
-    writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content)
+    writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content),
+    readFileBuffer: (path) => ipcRenderer.invoke('fs:readFileBuffer', path)
   },
   db: {
     query: (sql, params) => ipcRenderer.invoke('db:query', sql, params),
@@ -177,7 +178,10 @@ const api: VersaiAPI = {
     update: (id, slideData) => ipcRenderer.invoke('slides:update', id, slideData),
     delete: (id) => ipcRenderer.invoke('slides:delete', id),
     clone: (id) => ipcRenderer.invoke('slides:clone', id),
-    importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath)
+    importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath),
+    importPowerPoint: () => ipcRenderer.invoke('slides:importPowerPoint'),
+    importOdp: () => ipcRenderer.invoke('slides:importOdp'),
+    saveImportedPdf: (title, pages) => ipcRenderer.invoke('slides:saveImportedPdf', title, pages)
   },
   media: {
     getCategoryContents: (mediaType, folderId) =>

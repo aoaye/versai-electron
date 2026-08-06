@@ -46,6 +46,20 @@ export interface ProjectItem {
   preload?: 'auto' | 'metadata' | 'none'
 }
 
+export interface SlideElement {
+  type: 'text' | 'image'
+  x: number // percentage
+  y: number // percentage
+  w: number // percentage
+  h: number // percentage
+  text?: string
+  color?: string
+  fontSize?: number // in pt
+  fontFamily?: string
+  align?: 'left' | 'center' | 'right' | 'justify'
+  imagePath?: string
+}
+
 export interface ProjectSlide {
   id: string
   text: string
@@ -57,6 +71,8 @@ export interface ProjectSlide {
   transition?: 'cut' | 'fade'
   transitionDuration?: number
   duration?: number
+  notes?: string
+  elements?: SlideElement[]
 }
 
 export interface ProjectData {
@@ -261,6 +277,7 @@ export interface VersaiAPI {
     }) => Promise<IpcResponse<string>>
     readFile: (path: string) => Promise<IpcResponse<string>>
     writeFile: (path: string, content: string) => Promise<IpcResponse<void>>
+    readFileBuffer: (path: string) => Promise<IpcResponse<Uint8Array>>
   }
   db: {
     query: (sql: string, params?: unknown[]) => Promise<IpcResponse<unknown[]>>
@@ -419,6 +436,12 @@ export interface VersaiAPI {
     delete: (id: string) => Promise<IpcResponse<void>>
     clone: (id: string) => Promise<IpcResponse<SlideInfo>>
     importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
+    importPowerPoint: () => Promise<IpcResponse<SlideInfo>>
+    importOdp: () => Promise<IpcResponse<SlideInfo>>
+    saveImportedPdf: (
+      title: string,
+      pages: { text: string; dataUrl: string }[]
+    ) => Promise<IpcResponse<SlideInfo>>
   }
   media: {
     getCategoryContents: (

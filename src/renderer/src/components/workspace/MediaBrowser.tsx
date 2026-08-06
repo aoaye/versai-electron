@@ -22,8 +22,12 @@ import {
   Warning,
   Link,
   MagnifyingGlass,
-  Copy
+  Copy,
+  ArrowsClockwise,
+  FilePdf,
+  Presentation
 } from '@phosphor-icons/react'
+import * as pdfjsLib from 'pdfjs-dist'
 import {
   useMediaStore,
   useSlideStore,
@@ -36,6 +40,11 @@ import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
 
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url
+).toString()
+
 export interface MediaBrowserProps {
   onSelectMedia: (name: string) => void
   onDoubleClickMedia?: (name: string) => void
@@ -43,6 +52,7 @@ export interface MediaBrowserProps {
   onPreviewSlideDeck?: (deck: SlideInfo) => void
   onAddSlideDeckToFlow?: (deck: SlideInfo) => void
   onEditSlideDeck?: (deck: SlideInfo) => void
+  onConvertToNative?: (deck: SlideInfo) => void
 }
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({
@@ -51,7 +61,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   onAddMediaToFlow,
   onPreviewSlideDeck,
   onAddSlideDeckToFlow,
-  onEditSlideDeck
+  onEditSlideDeck,
+  onConvertToNative
 }) => {
   const {
     activeCategory,
@@ -86,7 +97,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     setCategoryFilter,
     setSearchQuery,
     cloneSlideDeck,
-    importPptxDeck,
     fetchSlides,
     createSlideDeck,
     deleteSlideDeck
@@ -250,18 +260,22 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const handleImportPowerPoint = async (): Promise<void> => {
     const toastId = toast('Importing PowerPoint presentation...', 'info')
     try {
-      const imported = await importPptxDeck()
-      if (imported) {
+      const res = await window.api.slides.importPowerPoint()
+      if (res.success && res.data) {
         updateToast(toastId, {
-          message: `Successfully imported PowerPoint deck "${imported.title}"`,
+          message: `Successfully imported PowerPoint deck "${res.data.title}"`,
           type: 'success'
         })
-      } else {
-        updateToast(toastId, {
-          message: 'PowerPoint import canceled or failed',
-          type: 'info'
-        })
+        fetchSlides()
+        return
       }
+      updateToast(toastId, {
+        message:
+          res.error?.message && res.error.message !== 'Selection canceled'
+            ? `Import failed: ${res.error.message}`
+            : 'PowerPoint import canceled',
+        type: res.error?.message && res.error.message !== 'Selection canceled' ? 'danger' : 'info'
+      })
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       updateToast(toastId, {
@@ -271,15 +285,121 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     }
   }
 
+  const handleImportOdp = async (): Promise<void> => {
+    try {
+      const res = await window.api.slides.importOdp()
+      if (res.success && res.data) {
+        toast(`Imported presentation "${res.data.title}"`, 'success')
+        fetchSlides()
+      } else if (res.error && res.error.message !== 'Selection canceled') {
+        toast(`Import failed: ${res.error.message}`, 'danger')
+      }
+    } catch (e: unknown) {
+      console.error(e)
+      toast(`Import failed: ${e instanceof Error ? e.message : String(e)}`, 'danger')
+    }
+  }
+
+  const handleImportPdf = async (): Promise<void> => {
+    try {
+      const selectRes = await window.api.fs.selectFile([
+        { name: 'PDF Documents', extensions: ['pdf'] }
+      ])
+      if (!selectRes.success || !selectRes.data) {
+        return
+      }
+
+      const filePath = selectRes.data
+      const title =
+        filePath
+          .split(/[\\/]/)
+          .pop()
+          ?.replace(/\.pdf$/i, '') || 'Imported PDF'
+
+      toast('Reading PDF file...', 'info')
+
+      const bufferRes = await window.api.fs.readFileBuffer(filePath)
+      if (!bufferRes.success || !bufferRes.data) {
+        toast('Failed to read PDF file buffer', 'danger')
+        return
+      }
+
+      toast('Converting PDF pages to images...', 'info')
+
+      const rawData = bufferRes.data
+      const pdfData = new Uint8Array(
+        rawData.buffer ? (rawData.buffer as ArrayBuffer) : (rawData as unknown as ArrayLike<number>)
+      )
+
+      const loadingTask = pdfjsLib.getDocument({ data: pdfData })
+      const pdf = await loadingTask.promise
+
+      const pagesData: { text: string; dataUrl: string }[] = []
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i)
+        const viewport = page.getViewport({ scale: 1.5 })
+        const canvas = document.createElement('canvas')
+        const context = canvas.getContext('2d')
+        canvas.height = viewport.height
+        canvas.width = viewport.width
+
+        await page.render({ canvasContext: context!, viewport, canvas }).promise
+
+        const textContent = await page.getTextContent()
+        const pageText = textContent.items.map((item) => (item as { str: string }).str).join(' ')
+
+        pagesData.push({
+          text: pageText,
+          dataUrl: canvas.toDataURL('image/png')
+        })
+      }
+
+      toast('Saving imported pages...', 'info')
+
+      const saveRes = await window.api.slides.saveImportedPdf(title, pagesData)
+      if (saveRes.success && saveRes.data) {
+        toast(`Imported PDF "${title}" with ${pdf.numPages} pages`, 'success')
+        fetchSlides()
+      } else {
+        toast(`Failed to save PDF slides: ${saveRes.error?.message}`, 'danger')
+      }
+    } catch (e: unknown) {
+      console.error(e)
+      toast(`PDF Import failed: ${e instanceof Error ? e.message : String(e)}`, 'danger')
+    }
+  }
+
+  const getImportType = (deck: SlideInfo): string => {
+    if (!deck.content) return ''
+    try {
+      const data = JSON.parse(deck.content)
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        if (data.importType) return String(data.importType)
+        if (data.type === 'powerpoint') return 'pptx'
+      }
+    } catch {
+      // ignore
+    }
+    return ''
+  }
+
   const isImportedDeck = (deck: SlideInfo): boolean => {
     if (!deck.content) return false
     try {
       const data = JSON.parse(deck.content)
-      return data && typeof data === 'object' && !Array.isArray(data) && data.type === 'powerpoint'
+      return (
+        data &&
+        typeof data === 'object' &&
+        !Array.isArray(data) &&
+        (data.type === 'powerpoint' || Boolean(data.importType))
+      )
     } catch {
       return false
     }
   }
+
+  const isPdfDeck = (deck: SlideInfo): boolean => getImportType(deck) === 'pdf'
 
   const handleContextAction = async (
     action:
@@ -293,7 +413,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       | 'reprocess'
       | 'relink'
       | 'toggle-loop'
-      | 'toggle-preload',
+      | 'toggle-preload'
+      | 'convertToNative',
     target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
   ): Promise<void> => {
     if (contextMenu?.type === 'deck' && target.deck) {
@@ -302,6 +423,31 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         if (window.confirm(`Are you sure you want to delete "${deck.title}"?`)) {
           await deleteSlideDeck(deck.id)
           toast(`Deleted slide deck "${deck.title}"`, 'success')
+        }
+        return
+      }
+
+      if (action === 'convertToNative') {
+        if (onConvertToNative) {
+          onConvertToNative(deck)
+          return
+        }
+        if (
+          window.confirm(
+            `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`
+          )
+        ) {
+          try {
+            const parsed = JSON.parse(deck.content || '{}')
+            parsed.type = 'native'
+            delete parsed.importType
+            await window.api.slides.update(deck.id, { content: JSON.stringify(parsed) })
+            toast(`Converted "${deck.title}" to a native editable deck`, 'success')
+            fetchSlides()
+          } catch (e) {
+            console.error(e)
+            toast('Failed to convert slide deck', 'danger')
+          }
         }
         return
       }
@@ -778,12 +924,36 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             <div
               onClick={handleImportPowerPoint}
               className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-[#d24726]/60 hover:border-[#d24726] rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-              title="Import PowerPoint presentation (.pptx / .ppt)"
+              title="Import PowerPoint presentation (.pptx / .ppsx / .ppt)"
             >
               <div className="text-xl flex items-center justify-center h-10 w-10 bg-[#d24726]/10 text-[#d24726] rounded-full">
-                <UploadSimple size={16} weight="bold" />
+                <Presentation size={16} weight="bold" />
               </div>
               <div className="text-[10px] font-bold text-[#d24726]">Import PPTX</div>
+            </div>
+
+            {/* Import ODP Card */}
+            <div
+              onClick={handleImportOdp}
+              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+              title="Import an OpenDocument Presentation (.odp)"
+            >
+              <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
+                <BookOpen size={16} weight="bold" />
+              </div>
+              <div className="text-[10px] font-bold text-action-primary">Import ODP</div>
+            </div>
+
+            {/* Import PDF Card */}
+            <div
+              onClick={handleImportPdf}
+              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+              title="Import a PDF document"
+            >
+              <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
+                <FilePdf size={16} weight="bold" />
+              </div>
+              <div className="text-[10px] font-bold text-action-primary">Import PDF</div>
             </div>
 
             {/* List of Decks */}
@@ -801,6 +971,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               .map((deck) => {
                 let count = 0
                 const isImported = isImportedDeck(deck)
+                const importType = getImportType(deck)
                 if (deck.content) {
                   try {
                     const data = JSON.parse(deck.content)
@@ -823,7 +994,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     title="Right-click for options. Double-click to add to agenda."
                   >
                     <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                      🔲
+                      {isImported
+                        ? importType === 'pdf'
+                          ? '📄'
+                          : importType === 'odp'
+                            ? '📊'
+                            : '📈'
+                        : '🔲'}
                     </div>
                     <div className="flex flex-col min-w-0">
                       <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
@@ -839,8 +1016,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                           </span>
                         )}
                         {isImported && (
-                          <span className="text-[7px] bg-[#d24726] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
-                            PPTX
+                          <span
+                            className={`text-[7px] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none uppercase ${
+                              importType === 'pdf'
+                                ? 'bg-status-danger'
+                                : importType === 'odp'
+                                  ? 'bg-action-primary'
+                                  : 'bg-[#d24726]'
+                            }`}
+                          >
+                            {importType || 'PPTX'}
                           </span>
                         )}
                       </div>
@@ -1106,6 +1291,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 >
                   <Pencil size={11} weight="bold" />
                   Edit Slide Deck
+                </button>
+              )}
+              {isImportedDeck(contextMenu.deck) && !isPdfDeck(contextMenu.deck) && (
+                <button
+                  type="button"
+                  onClick={() => handleContextAction('convertToNative', { deck: contextMenu.deck })}
+                  className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                >
+                  <ArrowsClockwise size={11} weight="bold" />
+                  Convert to Native Deck
                 </button>
               )}
               <button

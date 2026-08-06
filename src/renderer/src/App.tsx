@@ -25,7 +25,8 @@ import {
   ProjectSlide,
   MediaInfo,
   DisplayInfo,
-  OutputProfile
+  OutputProfile,
+  SlideElement
 } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
@@ -898,6 +899,16 @@ function App(): React.JSX.Element {
     }
   }, [])
 
+  const isPdfDeck = useCallback((deck: SlideInfo | null): boolean => {
+    if (!deck || !deck.content) return false
+    try {
+      const data = JSON.parse(deck.content)
+      return data && typeof data === 'object' && !Array.isArray(data) && data.importType === 'pdf'
+    } catch {
+      return false
+    }
+  }, [])
+
   const handlePreviewSlideDeck = useCallback(
     (deck: SlideInfo): void => {
       setPreviewSong(null)
@@ -1013,6 +1024,55 @@ function App(): React.JSX.Element {
       })
     },
     [checkUnsavedChanges]
+  )
+
+  const handleConvertToNative = useCallback(
+    async (deck: SlideInfo): Promise<void> => {
+      if (
+        window.confirm(
+          `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`
+        )
+      ) {
+        try {
+          const parsed = JSON.parse(deck.content || '{}')
+
+          let nativeSlides: ProjectSlide[] = []
+          if (parsed.slides) {
+            nativeSlides = parsed.slides.map((s: ProjectSlide) => {
+              const { elements, ...rest } = s
+              return {
+                ...rest,
+                text: elements
+                  ? elements
+                      .map((e: SlideElement) => e.text || '')
+                      .filter(Boolean)
+                      .join('\n')
+                  : s.text || '',
+                layout: s.layout || 'text-only'
+              }
+            })
+          } else if (Array.isArray(parsed)) {
+            nativeSlides = parsed
+          }
+
+          const payload = JSON.stringify(nativeSlides)
+          await window.api.slides.update(deck.id, { content: payload })
+          toast(`Converted "${deck.title}" to a native editable deck`, 'success')
+
+          const { fetchSlides } = useSlideStore.getState()
+          await fetchSlides()
+
+          const updatedDeck = await window.api.slides.getById(deck.id)
+          if (updatedDeck && updatedDeck.success && updatedDeck.data) {
+            handlePreviewSlideDeck(updatedDeck.data)
+          }
+        } catch (e) {
+          console.error(e)
+          toast('Failed to convert slide deck', 'danger')
+        }
+      }
+    },
+    [handlePreviewSlideDeck, toast]
   )
 
   const handleSaveSlideDeck = useCallback(
@@ -3132,6 +3192,15 @@ function App(): React.JSX.Element {
                           previewTitle ||
                           (previewSong ? `Preview: ${previewSong.title}` : activeServiceItem.title)
                         }
+                        isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
+                        isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
+                        onConvertToNative={
+                          previewSlideDeck &&
+                          isImportedDeck(previewSlideDeck) &&
+                          !isPdfDeck(previewSlideDeck)
+                            ? () => handleConvertToNative(previewSlideDeck)
+                            : undefined
+                        }
                       />
                     )}
                   </div>
@@ -3191,6 +3260,15 @@ function App(): React.JSX.Element {
                       ? () => handleEditSlideDeck(previewSlideDeck)
                       : undefined
                   }
+                  isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
+                  isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
+                  onConvertToNative={
+                    previewSlideDeck &&
+                    isImportedDeck(previewSlideDeck) &&
+                    !isPdfDeck(previewSlideDeck)
+                      ? () => handleConvertToNative(previewSlideDeck)
+                      : undefined
+                  }
                 />
               ) : (
                 <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
@@ -3220,6 +3298,7 @@ function App(): React.JSX.Element {
                 onPreviewSlideDeck={handlePreviewSlideDeck}
                 onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
                 onEditSlideDeck={handleEditSlideDeck}
+                onConvertToNative={handleConvertToNative}
               />
             }
             bottomCollapsed={panelStates?.bottomCollapsed}

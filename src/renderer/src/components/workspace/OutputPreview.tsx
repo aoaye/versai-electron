@@ -562,6 +562,56 @@ export const OutputPreview: React.FC = () => {
     return null
   }
 
+  const renderStyledText = (text: string): React.ReactNode => {
+    const tokens = text.split(/(\*\*\*.*?\*\*\*|\*\*.*?\*\*|\*.*?\*|\[.*?\]\(.*?\))/g)
+    return tokens.map((token, idx) => {
+      if (token.startsWith('***') && token.endsWith('***')) {
+        return (
+          <strong key={idx} className="font-bold italic">
+            {token.slice(3, -3)}
+          </strong>
+        )
+      }
+      if (token.startsWith('**') && token.endsWith('**')) {
+        return (
+          <strong key={idx} className="font-bold">
+            {token.slice(2, -2)}
+          </strong>
+        )
+      }
+      if (token.startsWith('*') && token.endsWith('*')) {
+        return (
+          <em key={idx} className="italic">
+            {token.slice(1, -1)}
+          </em>
+        )
+      }
+      if (token.startsWith('[') && token.includes('](')) {
+        const match = /\[(.*?)\]\((.*?)\)/.exec(token)
+        if (match) {
+          const linkText = match[1]
+          const linkUrl = match[2]
+          return (
+            <a
+              key={idx}
+              href={linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline hover:opacity-85"
+              style={{ color: 'inherit' }}
+              onClick={(e) => {
+                e.stopPropagation()
+              }}
+            >
+              {linkText}
+            </a>
+          )
+        }
+      }
+      return token
+    })
+  }
+
   // Helper to render layout content (split, lower third, full image, centered text)
   const renderSlideContent = (
     slide?: Slide,
@@ -598,6 +648,67 @@ export const OutputPreview: React.FC = () => {
       )
     }
 
+    // Check if the slide has absolute positioning elements
+    if (slide.elements && Array.isArray(slide.elements)) {
+      return (
+        <div
+          className="absolute inset-0 z-10 w-full h-full overflow-hidden"
+          style={{ containerType: 'size' }}
+        >
+          {slide.elements.map((el, elIdx) => {
+            if (el.type === 'image' && el.imagePath) {
+              return (
+                <img
+                  key={elIdx}
+                  src={`file:///${el.imagePath.replace(/\\/g, '/')}`}
+                  style={{
+                    position: 'absolute',
+                    left: `${el.x}%`,
+                    top: `${el.y}%`,
+                    width: `${el.w}%`,
+                    height: `${el.h}%`,
+                    objectFit: 'contain'
+                  }}
+                  className="pointer-events-none"
+                  alt="Slide asset"
+                />
+              )
+            }
+            if (el.type === 'text') {
+              const ptSize = el.fontSize || 18
+              const fontSizeCqw = (ptSize / 960) * 100
+
+              return (
+                <div
+                  key={elIdx}
+                  style={{
+                    position: 'absolute',
+                    left: `${el.x}%`,
+                    top: `${el.y}%`,
+                    width: `${el.w}%`,
+                    height: `${el.h}%`,
+                    color: el.color || '#ffffff',
+                    fontSize: `${fontSizeCqw}cqw`,
+                    fontFamily: el.fontFamily || 'sans-serif',
+                    textAlign: el.align || 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word'
+                  }}
+                  className="leading-normal select-text font-semibold"
+                >
+                  <div>{renderStyledText(el.text || '')}</div>
+                </div>
+              )
+            }
+            return null
+          })}
+        </div>
+      )
+    }
+
     switch (slide.layout) {
       case 'image-only':
         return slide.imagePath ? (
@@ -616,7 +727,7 @@ export const OutputPreview: React.FC = () => {
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-row items-center gap-xs">
             <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text">
-              {text}
+              {renderStyledText(text)}
             </div>
             <div className="w-[45%] h-full flex items-center justify-center">
               {slide.imagePath ? (
@@ -638,7 +749,7 @@ export const OutputPreview: React.FC = () => {
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-col items-center gap-2xs">
             <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs">
-              {text}
+              {renderStyledText(text)}
             </div>
             <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
               {slide.imagePath ? (
@@ -660,7 +771,7 @@ export const OutputPreview: React.FC = () => {
         return (
           <div className="absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center">
             <span className="text-white text-[8px] font-semibold leading-normal max-w-[90%] select-text">
-              {text}
+              {renderStyledText(text)}
             </span>
           </div>
         )
@@ -669,7 +780,7 @@ export const OutputPreview: React.FC = () => {
       default:
         return (
           <span className="relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all">
-            {text}
+            {renderStyledText(text)}
           </span>
         )
     }
@@ -695,7 +806,10 @@ export const OutputPreview: React.FC = () => {
               Preview
             </span>
           </div>
-          <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden">
+          <div
+            style={{ containerType: 'size' }}
+            className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden"
+          >
             {renderBackground(
               activePreviewSlide,
               previewBackgroundMedia,
