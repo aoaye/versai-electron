@@ -1,10 +1,12 @@
-import { runGlobalSearch, GlobalSearchContext } from '../../src/renderer/src/search/globalSearch'
-import type {
-  SongWithTags,
-  SlideInfo,
-  MediaInfo,
-  FavoriteScriptureInfo
-} from '../../src/shared/types'
+import {
+  runGlobalSearch,
+  parseSearchQuery,
+  applyUsageBoost,
+  usageFromRecents,
+  buildUsageSignals,
+  GlobalSearchContext
+} from '../../src/renderer/src/search/globalSearch'
+import type { SongWithTags, SlideInfo, MediaInfo } from '../../src/shared/types'
 
 function baseCtx(overrides: Partial<GlobalSearchContext> = {}): GlobalSearchContext {
   return {
@@ -14,12 +16,37 @@ function baseCtx(overrides: Partial<GlobalSearchContext> = {}): GlobalSearchCont
     agendaItems: [],
     agendaSlides: {},
     recentSongs: [],
-    recentScriptures: [],
     recentMedia: [],
     perSourceLimit: 5,
     ...overrides
   }
 }
+
+describe('parseSearchQuery', () => {
+  it('parses known prefixes', () => {
+    expect(parseSearchQuery('song:grace')).toEqual({ filter: 'song', text: 'grace' })
+    expect(parseSearchQuery('media: loop')).toEqual({ filter: 'media', text: 'loop' })
+    expect(parseSearchQuery('slide:easter')).toEqual({ filter: 'slide', text: 'easter' })
+    expect(parseSearchQuery('agenda:worship')).toEqual({ filter: 'agenda', text: 'worship' })
+    expect(parseSearchQuery('action:')).toEqual({ filter: 'action', text: '' })
+  })
+
+  it('leaves unknown prefixes as plain text', () => {
+    expect(parseSearchQuery('foo:bar')).toEqual({ filter: 'all', text: 'foo:bar' })
+  })
+})
+
+describe('applyUsageBoost', () => {
+  it('boosts recent and favorite entity keys', () => {
+    const usage = {
+      recentIds: new Set(['song:1']),
+      favoriteIds: new Set(['song:1']),
+      usageCounts: new Map([['song:1', 8]])
+    }
+    expect(applyUsageBoost(50, 'song:1', usage)).toBeGreaterThan(50)
+    expect(applyUsageBoost(50, 'song:2', usage)).toBe(50)
+  })
+})
 
 describe('runGlobalSearch', () => {
   it('returns empty for blank query', async () => {
@@ -55,6 +82,36 @@ describe('runGlobalSearch', () => {
     expect(results.some((r) => r.songId === 's2')).toBe(false)
   })
 
+  it('respects song: prefix and excludes media', async () => {
+    const songs = [{ id: 's1', title: 'Grace Song', tags: [] }] as SongWithTags[]
+    const searchMedia = jest.fn().mockResolvedValue([
+      {
+        id: 'm1',
+        title: 'Grace Video',
+        filePath: 'C:/a.mp4',
+        mediaType: 'video',
+        folderId: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+    ])
+
+    const results = await runGlobalSearch(baseCtx({ query: 'song:grace', songs }), {
+      searchMedia
+    })
+
+    expect(searchMedia).not.toHaveBeenCalled()
+    expect(
+      results.every((r) => r.type === 'song' || (r.type === 'recent' && r.recentKind === 'song'))
+    ).toBe(true)
+    expect(results.some((r) => r.type === 'media')).toBe(false)
+  })
+
+  it('lists action stubs for action: prefix', async () => {
+    const results = await runGlobalSearch(baseCtx({ query: 'action:live' }))
+    expect(results.some((r) => r.type === 'action' && r.actionId === 'go-live')).toBe(true)
+  })
+
   it('matches agenda and agenda slides', async () => {
     const results = await runGlobalSearch(
       baseCtx({
@@ -77,19 +134,8 @@ describe('runGlobalSearch', () => {
     expect(results[0].slideDeckId).toBe('d1')
   })
 
-  it('includes filtered recents', async () => {
+  it('includes filtered recents for songs and media only', async () => {
     const recentSongs = [{ id: 'rs1', title: 'Recent Anthem', tags: [] }] as SongWithTags[]
-    const recentScriptures = [
-      {
-        id: 'rf1',
-        bookNumber: 43,
-        bookName: 'John',
-        chapter: 3,
-        verseStart: 16,
-        verseEnd: 16,
-        createdAt: new Date()
-      }
-    ] as FavoriteScriptureInfo[]
     const recentMedia = [
       {
         id: 'rm1',
@@ -106,26 +152,13 @@ describe('runGlobalSearch', () => {
       baseCtx({
         query: 'loop',
         recentSongs,
-        recentScriptures,
         recentMedia
       })
     )
     expect(results.some((r) => r.type === 'recent' && r.recentKind === 'media')).toBe(true)
   })
 
-  it('fans out to bible and media fetchers and caps per source', async () => {
-    const searchBible = jest.fn().mockResolvedValue([
-      {
-        id: 'v1',
-        translationId: 'kjv',
-        bookNumber: 43,
-        bookName: 'John',
-        bookAbbreviation: 'Jhn',
-        chapter: 3,
-        verse: 16,
-        text: 'For God so loved the world'
-      }
-    ])
+  it('does not include scripture results and fans out to media only', async () => {
     const searchMedia = jest.fn().mockResolvedValue([
       {
         id: 'm1',
@@ -139,13 +172,11 @@ describe('runGlobalSearch', () => {
     ])
 
     const results = await runGlobalSearch(baseCtx({ query: 'loved', perSourceLimit: 5 }), {
-      searchBible,
       searchMedia
     })
 
-    expect(searchBible).toHaveBeenCalledWith('loved', 5)
     expect(searchMedia).toHaveBeenCalledWith('loved', 5)
-    expect(results.some((r) => r.type === 'scripture')).toBe(true)
+    expect(results.map((r) => r.type)).not.toContain('scripture')
     expect(results.some((r) => r.type === 'media' && r.mediaPath?.includes('a.mp4'))).toBe(true)
   })
 
@@ -168,5 +199,48 @@ describe('runGlobalSearch', () => {
     const results = await runGlobalSearch(baseCtx({ query: 'grace', songs }))
     const songResults = results.filter((r) => r.type === 'song')
     expect(songResults[0].songId).toBe('title')
+  })
+
+  it('boosts songs present in usage recentIds', async () => {
+    const songs = [
+      { id: 'cold', title: 'Good News', lyrics: '', tags: [] },
+      { id: 'hot', title: 'Goodness of God', lyrics: '', tags: [] }
+    ] as SongWithTags[]
+
+    const results = await runGlobalSearch(
+      baseCtx({
+        query: 'good',
+        songs,
+        usage: { recentIds: new Set(['song:hot']) }
+      })
+    )
+    const songResults = results.filter((r) => r.type === 'song')
+    expect(songResults[0].songId).toBe('hot')
+  })
+
+  it('usageFromRecents builds song and media keys', () => {
+    const signals = usageFromRecents([{ id: 's1', title: 'A', tags: [] }] as SongWithTags[], [
+      { id: 'm1' } as MediaInfo
+    ])
+    expect(signals.recentIds?.has('song:s1')).toBe(true)
+    expect(signals.recentIds?.has('media:m1')).toBe(true)
+  })
+
+  it('buildUsageSignals includes favorites and most-used ranks', () => {
+    const signals = buildUsageSignals({
+      songs: [
+        { id: 'fav', title: 'F', isFavorite: true, tags: [] },
+        { id: 'plain', title: 'P', isFavorite: false, tags: [] }
+      ] as SongWithTags[],
+      mostUsedSongs: [
+        { id: 'hot', title: 'H', tags: [] },
+        { id: 'warm', title: 'W', tags: [] }
+      ] as SongWithTags[]
+    })
+    expect(signals.favoriteIds?.has('song:fav')).toBe(true)
+    expect(signals.favoriteIds?.has('song:plain')).toBe(false)
+    expect(signals.usageCounts?.get('song:hot')).toBeGreaterThan(
+      signals.usageCounts?.get('song:warm') ?? 0
+    )
   })
 })

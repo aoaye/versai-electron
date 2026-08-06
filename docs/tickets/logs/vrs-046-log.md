@@ -41,3 +41,7 @@ Dedicated slide deck editor with thumbnail strip, canvas preview, layout presets
 ## Notes
 
 Asset URLs use the shared `toLocalFileUrl` helper (Windows-safe `local-file://local/?path=...`) so editor backgrounds load with the fixed media protocol.
+
+## Product decision (2026-08-06) — RETRACTED
+
+Native in-app slide deck authoring is **no longer a product goal**. Presentations should be created outside VersAI and imported (VRS-048); only **songs** are authored in-app. VRS-046 remains historically complete as built, but further work on the deck editor is out of scope. Cleanup of create/edit/convert-native UI is a separate pass. See updated `docs/tickets/vrs-046.md`.

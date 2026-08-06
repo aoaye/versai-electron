@@ -1,21 +1,17 @@
-import type {
-  FavoriteScriptureInfo,
-  MediaInfo,
-  ScriptureVerseInfo,
-  SlideInfo,
-  SongWithTags
-} from '../../../shared/types'
+import type { MediaInfo, SlideInfo, SongWithTags } from '../../../shared/types'
 
 export type GlobalSearchResultType =
   | 'song'
-  | 'scripture'
   | 'media'
   | 'slideDeck'
   | 'agenda'
   | 'agendaSlide'
   | 'recent'
+  | 'action'
 
-export type RecentKind = 'song' | 'scripture' | 'media'
+export type RecentKind = 'song' | 'media'
+
+export type SearchTypeFilter = 'song' | 'media' | 'slide' | 'agenda' | 'action' | 'all'
 
 export interface GlobalSearchResult {
   id: string
@@ -25,6 +21,8 @@ export interface GlobalSearchResult {
   score: number
   /** When type is recent, which open path to use */
   recentKind?: RecentKind
+  /** Stable action id when type is action (VRS-060 will execute these) */
+  actionId?: string
   songId?: string
   mediaId?: string
   mediaPath?: string
@@ -32,14 +30,15 @@ export interface GlobalSearchResult {
   itemId?: string
   slideId?: string
   slideIndex?: number
-  scripture?: {
-    bookNumber: number
-    bookName: string
-    chapter: number
-    verse: number
-    translationId: string
-    text: string
-  }
+}
+
+/** Optional usage signals — VRS-061 will populate; 059 applies boosts when present */
+export interface SearchUsageSignals {
+  /** Entity keys e.g. `song:id`, `media:id`, `deck:id` */
+  recentIds?: ReadonlySet<string>
+  favoriteIds?: ReadonlySet<string>
+  /** Higher = more frequent */
+  usageCounts?: ReadonlyMap<string, number>
 }
 
 export interface AgendaItemRef {
@@ -60,18 +59,46 @@ export interface GlobalSearchContext {
   agendaItems: AgendaItemRef[]
   agendaSlides: Record<string, AgendaSlideRef[]>
   recentSongs: SongWithTags[]
-  recentScriptures: FavoriteScriptureInfo[]
   recentMedia: MediaInfo[]
+  usage?: SearchUsageSignals
   perSourceLimit?: number
 }
 
 export interface GlobalSearchFetchers {
-  searchBible?: (query: string, limit: number) => Promise<ScriptureVerseInfo[]>
   searchMedia?: (query: string, limit: number) => Promise<MediaInfo[]>
+}
+
+const PREFIX_MAP: Record<string, SearchTypeFilter> = {
+  song: 'song',
+  songs: 'song',
+  media: 'media',
+  slide: 'slide',
+  slides: 'slide',
+  deck: 'slide',
+  agenda: 'agenda',
+  action: 'action',
+  actions: 'action'
+}
+
+export interface ParsedSearchQuery {
+  filter: SearchTypeFilter
+  text: string
+}
+
+/** Parse `song:grace` / `media: loop` style prefixes. Unknown prefixes leave text unchanged. */
+export function parseSearchQuery(raw: string): ParsedSearchQuery {
+  const trimmed = raw.trim()
+  const match = /^([a-z]+)\s*:\s*(.*)$/i.exec(trimmed)
+  if (!match) return { filter: 'all', text: trimmed }
+  const key = match[1].toLowerCase()
+  const filter = PREFIX_MAP[key]
+  if (!filter) return { filter: 'all', text: trimmed }
+  return { filter, text: match[2].trim() }
 }
 
 function scoreMatch(query: string, ...fields: (string | null | undefined)[]): number {
   const q = query.toLowerCase()
+  if (!q) return 0
   let best = 0
   for (const field of fields) {
     if (!field) continue
@@ -83,37 +110,107 @@ function scoreMatch(query: string, ...fields: (string | null | undefined)[]): nu
   return best
 }
 
+/** Apply recent / favorite / frequency boosts (exact > recent > favorite > frequency > body). */
+export function applyUsageBoost(
+  baseScore: number,
+  entityKey: string,
+  usage?: SearchUsageSignals
+): number {
+  if (baseScore <= 0 || !usage) return baseScore
+  let score = baseScore
+  if (usage.recentIds?.has(entityKey)) score += 15
+  if (usage.favoriteIds?.has(entityKey)) score += 12
+  const count = usage.usageCounts?.get(entityKey) ?? 0
+  if (count > 0) score += Math.min(10, Math.floor(Math.log2(count + 1) * 3))
+  return score
+}
+
 function truncate(text: string, max = 80): string {
   const flat = text.replace(/\s+/g, ' ').trim()
   if (flat.length <= max) return flat
   return `${flat.slice(0, max - 1)}…`
 }
 
+function allows(filter: SearchTypeFilter, type: GlobalSearchResultType): boolean {
+  if (filter === 'all') return type !== 'action' // actions only when action: or explicit registry later
+  if (filter === 'song') return type === 'song' || type === 'recent'
+  if (filter === 'media') return type === 'media' || type === 'recent'
+  if (filter === 'slide') return type === 'slideDeck'
+  if (filter === 'agenda') return type === 'agenda' || type === 'agendaSlide'
+  if (filter === 'action') return type === 'action'
+  return true
+}
+
+/**
+ * Built-in action stubs for `action:` queries. VRS-060 wires execution;
+ * 059 only surfaces matching action titles so the result model is ready.
+ */
+const BUILTIN_ACTIONS: { id: string; title: string; subtitle: string }[] = [
+  { id: 'preview', title: 'Preview selection', subtitle: 'Action · Enter (VRS-060)' },
+  { id: 'go-live', title: 'Go Live', subtitle: 'Action · Shift+Enter (VRS-060)' },
+  { id: 'add-to-flow', title: 'Add to Service Flow', subtitle: 'Action · Ctrl+Enter (VRS-060)' },
+  { id: 'edit', title: 'Edit', subtitle: 'Action · Alt+Enter (VRS-060)' }
+]
+
 /**
  * Fan-out search across library sources. Sync sources run immediately;
- * bible/media use optional async fetchers.
+ * media uses an optional async fetcher. Scripture is excluded (own search bar).
  */
 export async function runGlobalSearch(
   ctx: GlobalSearchContext,
   fetchers: GlobalSearchFetchers = {}
 ): Promise<GlobalSearchResult[]> {
-  const query = ctx.query.trim()
-  if (!query) return []
+  const { filter, text: query } = parseSearchQuery(ctx.query)
+  if (!query && filter !== 'action') return []
 
   const limit = ctx.perSourceLimit ?? 5
   const results: GlobalSearchResult[] = []
+  const usage = ctx.usage
+
+  const pushIfAllowed = (result: GlobalSearchResult): void => {
+    if (!allows(filter, result.type)) return
+    if (filter === 'song' && result.type === 'recent' && result.recentKind !== 'song') return
+    if (filter === 'media' && result.type === 'recent' && result.recentKind !== 'media') return
+    results.push(result)
+  }
+
+  // Actions (prefix `action:` or empty text with action filter)
+  if (filter === 'action' || filter === 'all') {
+    // Only list actions when filter is action: (all leaves them out to avoid noise)
+    if (filter === 'action') {
+      const q = query.toLowerCase()
+      for (const action of BUILTIN_ACTIONS) {
+        const score = q ? scoreMatch(q, action.title, action.id) : 60
+        if (score <= 0) continue
+        pushIfAllowed({
+          id: `action-${action.id}`,
+          type: 'action',
+          title: action.title,
+          subtitle: action.subtitle,
+          score,
+          actionId: action.id
+        })
+      }
+    }
+  }
+
+  if (filter === 'action') {
+    results.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title))
+    return results.slice(0, limit)
+  }
 
   // Songs
   for (const song of ctx.songs) {
-    const score = scoreMatch(
+    const base = scoreMatch(
       query,
       song.title,
       song.artist,
       song.lyrics,
       ...song.tags.map((t) => t.name)
     )
-    if (score <= 0) continue
-    results.push({
+    if (base <= 0) continue
+    const score = applyUsageBoost(base, `song:${song.id}`, usage)
+    pushIfAllowed({
       id: `song-${song.id}`,
       type: 'song',
       title: song.title,
@@ -125,9 +222,10 @@ export async function runGlobalSearch(
 
   // Slide decks
   for (const deck of ctx.slideDecks) {
-    const score = scoreMatch(query, deck.title, deck.content)
-    if (score <= 0) continue
-    results.push({
+    const base = scoreMatch(query, deck.title, deck.content)
+    if (base <= 0) continue
+    const score = applyUsageBoost(base, `deck:${deck.id}`, usage)
+    pushIfAllowed({
       id: `deck-${deck.id}`,
       type: 'slideDeck',
       title: deck.title,
@@ -139,14 +237,14 @@ export async function runGlobalSearch(
 
   // Agenda items
   for (const item of ctx.agendaItems) {
-    const score = scoreMatch(query, item.title)
-    if (score <= 0) continue
-    results.push({
+    const base = scoreMatch(query, item.title)
+    if (base <= 0) continue
+    pushIfAllowed({
       id: `agenda-${item.id}`,
       type: 'agenda',
       title: item.title,
       subtitle: `Agenda · ${item.type}`,
-      score,
+      score: base,
       itemId: item.id
     })
   }
@@ -156,14 +254,14 @@ export async function runGlobalSearch(
     const item = ctx.agendaItems.find((i) => i.id === itemId)
     const itemTitle = item?.title || 'Agenda item'
     slides.forEach((slide, index) => {
-      const score = scoreMatch(query, slide.text)
-      if (score <= 0) return
-      results.push({
+      const base = scoreMatch(query, slide.text)
+      if (base <= 0) return
+      pushIfAllowed({
         id: `agenda-slide-${itemId}-${slide.id}`,
         type: 'agendaSlide',
         title: itemTitle,
         subtitle: `Slide ${index + 1} · ${truncate(slide.text)}`,
-        score: score - 5,
+        score: base - 5,
         itemId,
         slideId: slide.id,
         slideIndex: index
@@ -171,98 +269,48 @@ export async function runGlobalSearch(
     })
   }
 
-  // Recents (filter by query)
+  // Recents (filter by query) — songs + media only
   for (const song of ctx.recentSongs) {
-    const score = scoreMatch(query, song.title, song.artist)
-    if (score <= 0) continue
-    results.push({
+    const base = scoreMatch(query, song.title, song.artist)
+    if (base <= 0) continue
+    pushIfAllowed({
       id: `recent-song-${song.id}`,
       type: 'recent',
       title: song.title,
       subtitle: 'Recent · Song',
-      score: score - 2,
+      score: applyUsageBoost(base - 2, `song:${song.id}`, usage),
       recentKind: 'song',
       songId: song.id
     })
   }
 
-  for (const ref of ctx.recentScriptures) {
-    const label = `${ref.bookName} ${ref.chapter}:${ref.verseStart}${
-      ref.verseEnd && ref.verseEnd !== ref.verseStart ? `-${ref.verseEnd}` : ''
-    }`
-    const score = scoreMatch(query, label, ref.bookName)
-    if (score <= 0) continue
-    results.push({
-      id: `recent-scripture-${ref.id}`,
-      type: 'recent',
-      title: label,
-      subtitle: 'Recent · Scripture',
-      score: score - 2,
-      recentKind: 'scripture',
-      scripture: {
-        bookNumber: ref.bookNumber,
-        bookName: ref.bookName,
-        chapter: ref.chapter,
-        verse: ref.verseStart,
-        translationId: '',
-        text: label
-      }
-    })
-  }
-
   for (const mediaItem of ctx.recentMedia) {
-    const score = scoreMatch(query, mediaItem.title, mediaItem.filePath)
-    if (score <= 0) continue
-    results.push({
+    const base = scoreMatch(query, mediaItem.title, mediaItem.filePath)
+    if (base <= 0) continue
+    pushIfAllowed({
       id: `recent-media-${mediaItem.id}`,
       type: 'recent',
       title: mediaItem.title,
       subtitle: `Recent · ${mediaItem.mediaType}`,
-      score: score - 2,
+      score: applyUsageBoost(base - 2, `media:${mediaItem.id}`, usage),
       recentKind: 'media',
       mediaId: mediaItem.id,
       mediaPath: mediaItem.filePath
     })
   }
 
-  // Async: bible + full media library
+  // Async: full media library
   const asyncJobs: Promise<void>[] = []
 
-  if (fetchers.searchBible) {
-    asyncJobs.push(
-      fetchers.searchBible(query, limit).then((verses) => {
-        for (const v of verses.slice(0, limit)) {
-          const score = scoreMatch(query, v.text, v.bookName)
-          if (score <= 0) continue
-          results.push({
-            id: `scripture-${v.id}`,
-            type: 'scripture',
-            title: `${v.bookName} ${v.chapter}:${v.verse}`,
-            subtitle: truncate(v.text),
-            score,
-            scripture: {
-              bookNumber: v.bookNumber,
-              bookName: v.bookName,
-              chapter: v.chapter,
-              verse: v.verse,
-              translationId: v.translationId,
-              text: v.text
-            }
-          })
-        }
-      })
-    )
-  }
-
-  if (fetchers.searchMedia) {
+  if (fetchers.searchMedia && (filter === 'all' || filter === 'media')) {
     asyncJobs.push(
       fetchers.searchMedia(query, limit).then((items) => {
         for (const m of items.slice(0, limit)) {
-          const score = scoreMatch(query, m.title, m.filePath)
-          if (score <= 0) continue
-          // Skip duplicates already added via recents
+          const base = scoreMatch(query, m.title, m.filePath)
+          if (base <= 0) continue
           if (results.some((r) => r.mediaId === m.id)) continue
-          results.push({
+          const score = applyUsageBoost(base, `media:${m.id}`, usage)
+          pushIfAllowed({
             id: `media-${m.id}`,
             type: 'media',
             title: m.title,
@@ -296,13 +344,45 @@ export async function runGlobalSearch(
   return capped.slice(0, limit * 5)
 }
 
+/** Build usage signals from current library state (VRS-061 will own persistence). */
+export function buildUsageSignals(input: {
+  songs?: SongWithTags[]
+  recentSongs?: SongWithTags[]
+  mostUsedSongs?: SongWithTags[]
+  recentMedia?: MediaInfo[]
+}): SearchUsageSignals {
+  const recentIds = new Set<string>()
+  for (const s of input.recentSongs || []) recentIds.add(`song:${s.id}`)
+  for (const m of input.recentMedia || []) recentIds.add(`media:${m.id}`)
+
+  const favoriteIds = new Set<string>()
+  for (const s of input.songs || []) {
+    if (s.isFavorite) favoriteIds.add(`song:${s.id}`)
+  }
+
+  // mostUsedSongs is ordered by frequency desc; synthesize relative counts
+  const usageCounts = new Map<string, number>()
+  const mostUsed = input.mostUsedSongs || []
+  mostUsed.forEach((s, index) => {
+    usageCounts.set(`song:${s.id}`, mostUsed.length - index)
+  })
+
+  return { recentIds, favoriteIds, usageCounts }
+}
+
+/** @deprecated Prefer buildUsageSignals — kept for call sites that only have recents */
+export function usageFromRecents(
+  recentSongs: SongWithTags[],
+  recentMedia: MediaInfo[]
+): SearchUsageSignals {
+  return buildUsageSignals({ recentSongs, recentMedia })
+}
+
 /** Label for result type pills */
 export function globalSearchTypeLabel(type: GlobalSearchResultType): string {
   switch (type) {
     case 'song':
       return 'Song'
-    case 'scripture':
-      return 'Scripture'
     case 'media':
       return 'Media'
     case 'slideDeck':
@@ -313,6 +393,8 @@ export function globalSearchTypeLabel(type: GlobalSearchResultType): string {
       return 'Agenda slide'
     case 'recent':
       return 'Recent'
+    case 'action':
+      return 'Action'
     default:
       return 'Result'
   }

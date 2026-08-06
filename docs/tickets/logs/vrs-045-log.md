@@ -38,3 +38,7 @@ Slides library for managing reusable decks (Sermon, Announcement, Notice, Timer,
 ## Notes
 
 Earlier work added category to the TypeScript schema without journaling the migration; that caused silent `no such column: category` failures. Journaling `0007` fixed library create/list/import for real databases.
+
+## Product decision (2026-08-06)
+
+Library remains for **imported** reusable decks. In-app native deck authoring is retracted (see VRS-046). Prefer import (VRS-048) over create-from-scratch UI going forward.

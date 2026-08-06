@@ -2,20 +2,29 @@ import React, { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { AudiencePayload, ProjectSlide, SlideElement } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
-import { isNeatConfigName } from './neatConfigs'
+import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
+import { useMediaStore } from '../../stores/mediaStore'
+import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
   const norm = mediaPath.replace(/\\/g, '/').toLowerCase()
-  if (norm.includes('loop') || norm.includes('background')) {
-    return false
+  const { mediaList, recentUploads } = useMediaStore.getState()
+  const fromLibrary = [...mediaList, ...recentUploads].find(
+    (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+  )
+  if (fromLibrary) {
+    return isForegroundMediaPath(mediaPath, fromLibrary.mediaType)
   }
-  const isAudio = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(norm)
-  const isVideo = /\.(mp4|webm|mov|avi)$/i.test(norm)
-  const isImage = /\.(png|jpg|jpeg|gif|webp)$/i.test(norm)
-  return isAudio || isVideo || isImage
+  const serviceItem = useServiceFlowStore
+    .getState()
+    .items.find((it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm)
+  if (serviceItem) {
+    return isForegroundMediaPath(mediaPath, serviceItem.mediaType)
+  }
+  return isForegroundMediaPath(mediaPath)
 }
 
 function formatTime(seconds: number): string {
@@ -167,6 +176,11 @@ export function LiveRenderer({
     }
 
     if (neatBg) {
+      const solidColor = parseSolidColorBackground(neatBg)
+      if (solidColor) {
+        return <div className="absolute inset-0 z-0" style={{ backgroundColor: solidColor }} />
+      }
+
       if (isNeatConfigName(neatBg)) {
         return <NeatGradientBg name={neatBg} type="live" />
       }
@@ -299,7 +313,7 @@ export function LiveRenderer({
             className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex flex-col justify-end z-10 ${compact ? 'p-xs' : 'p-[5vw]'}`}
           >
             <h1
-              className={`font-bold text-white text-center leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+              className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
             >
               {text}
             </h1>
@@ -311,7 +325,7 @@ export function LiveRenderer({
           className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${compact ? 'p-xs' : 'p-[5vw]'}`}
         >
           <h1
-            className={`font-bold text-white text-center leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
+            className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
           >
             {text}
           </h1>
@@ -326,7 +340,7 @@ export function LiveRenderer({
             className={`flex-1 flex items-center justify-center z-10 ${compact ? 'p-xs' : 'p-[5vw]'}`}
           >
             <h1
-              className={`font-bold text-white text-center leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
+              className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
             >
               {text}
             </h1>
@@ -346,7 +360,7 @@ export function LiveRenderer({
               className={`flex-1 flex items-center justify-center ${compact ? 'p-xs' : 'p-[4vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
               >
                 {text}
               </h1>
@@ -372,7 +386,7 @@ export function LiveRenderer({
               className={`flex-1 flex items-center justify-center bg-black/40 backdrop-blur-sm ${compact ? 'p-xs' : 'p-[4vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
               >
                 {text}
               </h1>
@@ -392,7 +406,7 @@ export function LiveRenderer({
               className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
               >
                 {text}
               </h1>
