@@ -2,6 +2,26 @@ import { create } from 'zustand'
 import { MediaFolder, MediaInfo } from '../../../shared/types'
 import { ToastType, ToastItem } from '../components/ui/Toast'
 
+/** Shared clock for Media Preview + Output Preview/Live mirrors */
+export interface MediaPlaybackState {
+  isPlaying: boolean
+  currentTime: number
+  duration: number
+  isMuted: boolean
+  isLooping: boolean
+  /** Bumped on explicit seeks so followers force-sync even for small deltas */
+  seekEpoch: number
+}
+
+export const createDefaultPlayback = (): MediaPlaybackState => ({
+  isPlaying: true,
+  currentTime: 0,
+  duration: 0,
+  isMuted: true,
+  isLooping: true,
+  seekEpoch: 0
+})
+
 export interface MediaState {
   activeCategory: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
   currentFolderId: string | null
@@ -10,12 +30,15 @@ export interface MediaState {
   recentUploads: MediaInfo[]
   breadcrumbs: { id: string | null; name: string }[]
   loading: boolean
+  selectedIds: string[]
 
   setActiveCategory: (
     category: 'loops' | 'themes' | 'slides' | 'videos' | 'images' | 'audio' | 'recent'
   ) => void
   setCurrentFolderId: (folderId: string | null) => void
   setBreadcrumbs: (breadcrumbs: { id: string | null; name: string }[]) => void
+  setSelectedIds: (selectedIds: string[]) => void
+  clearSelection: () => void
   navigateToFolder: (id: string | null, name: string) => void
   navigateUp: () => void
   fetchCategoryContents: () => Promise<void>
@@ -27,6 +50,13 @@ export interface MediaState {
     toast: (message: string, type?: ToastType, duration?: number) => string
     updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
   }) => Promise<void>
+  importFromPaths: (
+    filePaths: string[],
+    toastApi: {
+      toast: (message: string, type?: ToastType, duration?: number) => string
+      updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
+    }
+  ) => Promise<void>
   deleteItem: (id: string) => Promise<void>
   renameItem: (id: string, title: string) => Promise<void>
   reprocessMetadata: (id: string) => Promise<void>
@@ -34,9 +64,15 @@ export interface MediaState {
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
+  playback: MediaPlaybackState
   setPreviewBackgroundMedia: (media: string) => void
   setLiveBackgroundMedia: (media: string) => void
   goLiveBackgroundMedia: () => void
+  setPlayback: (partial: Partial<MediaPlaybackState>) => void
+  seekPlayback: (time: number) => void
+  togglePlaybackPlaying: () => void
+  togglePlaybackMuted: () => void
+  togglePlaybackLooping: () => void
 }
 
 export const useMediaStore = create<MediaState>((set, get) => ({
@@ -47,9 +83,14 @@ export const useMediaStore = create<MediaState>((set, get) => ({
   recentUploads: [],
   breadcrumbs: [{ id: null, name: 'Root' }],
   loading: false,
+  selectedIds: [],
 
   previewBackgroundMedia: '',
   liveBackgroundMedia: '',
+  playback: createDefaultPlayback(),
+
+  setSelectedIds: (selectedIds) => set({ selectedIds }),
+  clearSelection: () => set({ selectedIds: [] }),
 
   setActiveCategory: (activeCategory) => {
     set({
@@ -57,7 +98,8 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       currentFolderId: null,
       breadcrumbs: [{ id: null, name: 'Root' }],
       folders: [],
-      mediaList: []
+      mediaList: [],
+      selectedIds: []
     })
     if (
       activeCategory === 'loops' ||
@@ -265,6 +307,64 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }
   },
 
+  importFromPaths: async (filePaths, toastApi) => {
+    if (!filePaths || filePaths.length === 0) return
+    const { activeCategory, currentFolderId } = get()
+    let mediaType: 'image' | 'video' | 'audio' | 'background' | undefined = undefined
+    if (activeCategory === 'loops') mediaType = 'background'
+    else if (activeCategory === 'videos') mediaType = 'video'
+    else if (activeCategory === 'images') mediaType = 'image'
+    else if (activeCategory === 'audio') mediaType = 'audio'
+
+    const toastId = toastApi.toast('Preparing file import...', 'info', 0)
+
+    const removeListener = window.api.media.onImportProgress((data) => {
+      if (data.phase === 'complete') {
+        toastApi.updateToast(toastId, {
+          message: `Imported ${data.total} file${data.total !== 1 ? 's' : ''} successfully`,
+          type: 'success',
+          progress: 100,
+          duration: 3000
+        })
+        removeListener()
+        get().fetchCategoryContents()
+      } else if (data.phase === 'copying') {
+        toastApi.updateToast(toastId, {
+          message: `Copying "${data.fileName}" (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+      } else if (data.phase === 'processing') {
+        toastApi.updateToast(toastId, {
+          message: `Processing "${data.fileName}" (${data.current}/${data.total})…`,
+          progress: data.progress
+        })
+      }
+    })
+
+    try {
+      const res = await window.api.media.importFromPaths(filePaths, mediaType, currentFolderId)
+      if (!res.success) {
+        removeListener()
+        toastApi.updateToast(toastId, {
+          message: res.error?.message || 'Import failed',
+          type: 'danger',
+          progress: undefined,
+          duration: 4000
+        })
+      }
+    } catch (e) {
+      removeListener()
+      const message = e instanceof Error ? e.message : String(e)
+      toastApi.updateToast(toastId, {
+        message: `Import error: ${message}`,
+        type: 'danger',
+        progress: undefined,
+        duration: 4000
+      })
+      console.error('Failed to import dropped files:', e)
+    }
+  },
+
   deleteItem: async (id) => {
     try {
       const res = await window.api.media.deleteItem(id)
@@ -305,8 +405,66 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }
   },
 
-  setPreviewBackgroundMedia: (previewBackgroundMedia) => set({ previewBackgroundMedia }),
+  setPreviewBackgroundMedia: (previewBackgroundMedia) => {
+    const prev = get().previewBackgroundMedia
+    if (prev === previewBackgroundMedia) {
+      set({ previewBackgroundMedia })
+      return
+    }
+
+    // Resolve default loop from library metadata when available
+    const norm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+    const item = [...get().mediaList, ...get().recentUploads].find(
+      (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+    )
+    const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
+
+    set({
+      previewBackgroundMedia,
+      playback: {
+        ...createDefaultPlayback(),
+        isLooping: defaultLoop ?? true,
+        isMuted: true
+      }
+    })
+  },
   setLiveBackgroundMedia: (liveBackgroundMedia) => set({ liveBackgroundMedia }),
   goLiveBackgroundMedia: () =>
-    set((state) => ({ liveBackgroundMedia: state.previewBackgroundMedia }))
+    set((state) => ({
+      liveBackgroundMedia: state.previewBackgroundMedia,
+      // Keep currentTime / mute / loop / playing — Live resumes mid-stream
+      playback: {
+        ...state.playback,
+        seekEpoch: state.playback.seekEpoch + 1
+      }
+    })),
+
+  setPlayback: (partial) =>
+    set((state) => ({
+      playback: { ...state.playback, ...partial }
+    })),
+
+  seekPlayback: (time) =>
+    set((state) => ({
+      playback: {
+        ...state.playback,
+        currentTime: Math.max(0, time),
+        seekEpoch: state.playback.seekEpoch + 1
+      }
+    })),
+
+  togglePlaybackPlaying: () =>
+    set((state) => ({
+      playback: { ...state.playback, isPlaying: !state.playback.isPlaying }
+    })),
+
+  togglePlaybackMuted: () =>
+    set((state) => ({
+      playback: { ...state.playback, isMuted: !state.playback.isMuted }
+    })),
+
+  togglePlaybackLooping: () =>
+    set((state) => ({
+      playback: { ...state.playback, isLooping: !state.playback.isLooping }
+    }))
 }))

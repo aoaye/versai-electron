@@ -64,6 +64,7 @@ export const serviceItems = sqliteTable('service_items', {
 export const slides = sqliteTable('slides', {
   id: text('id').primaryKey(),
   title: text('title').notNull(),
+  category: text('category').notNull().default('General'),
   content: text('content'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()

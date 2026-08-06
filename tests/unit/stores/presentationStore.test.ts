@@ -193,4 +193,34 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
 
     expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
   })
+
+  it('navigates preview slides using nextPreviewSlide and prevPreviewSlide', () => {
+    act(() => {
+      usePresentationStore.setState({
+        slides: mockSlides,
+        activeSlideId: 'slide-1'
+      })
+    })
+
+    act(() => {
+      usePresentationStore.getState().nextPreviewSlide()
+    })
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
+
+    act(() => {
+      usePresentationStore.getState().nextPreviewSlide()
+    })
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-3')
+
+    // At end, stays on last preview slide
+    act(() => {
+      usePresentationStore.getState().nextPreviewSlide()
+    })
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-3')
+
+    act(() => {
+      usePresentationStore.getState().prevPreviewSlide()
+    })
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
+  })
 })

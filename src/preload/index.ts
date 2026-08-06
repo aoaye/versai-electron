@@ -1,10 +1,11 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
 const api: VersaiAPI = {
   fs: {
+    getPathForFile: (file: File) => webUtils.getPathForFile(file),
     selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
     selectFile: (filters) => ipcRenderer.invoke('fs:selectFile', filters),
     selectFiles: (filters) => ipcRenderer.invoke('fs:selectFiles', filters),
@@ -130,7 +131,9 @@ const api: VersaiAPI = {
     getById: (id) => ipcRenderer.invoke('slides:getById', id),
     create: (slideData) => ipcRenderer.invoke('slides:create', slideData),
     update: (id, slideData) => ipcRenderer.invoke('slides:update', id, slideData),
-    delete: (id) => ipcRenderer.invoke('slides:delete', id)
+    delete: (id) => ipcRenderer.invoke('slides:delete', id),
+    clone: (id) => ipcRenderer.invoke('slides:clone', id),
+    importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath)
   },
   media: {
     getCategoryContents: (mediaType, folderId) =>
@@ -141,12 +144,18 @@ const api: VersaiAPI = {
     renameFolder: (id, name) => ipcRenderer.invoke('media:renameFolder', id, name),
     importFiles: (mediaType, folderId) =>
       ipcRenderer.invoke('media:importFiles', mediaType, folderId),
+    importFromPaths: (filePaths, mediaType, folderId) =>
+      ipcRenderer.invoke('media:importFromPaths', filePaths, mediaType, folderId),
     deleteItem: (id) => ipcRenderer.invoke('media:deleteItem', id),
     renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
     getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit),
     reprocessMetadata: (id) => ipcRenderer.invoke('media:reprocessMetadata', id),
+    reprocessMissingThumbnails: () => ipcRenderer.invoke('media:reprocessMissingThumbnails'),
     updateOptions: (id, loop, preload) =>
       ipcRenderer.invoke('media:updateOptions', id, loop, preload),
+    checkMissing: () => ipcRenderer.invoke('media:checkMissing'),
+    relinkItem: (id, newPath) => ipcRenderer.invoke('media:relinkFile', id, newPath),
+    autoRelinkFolder: (folderPath) => ipcRenderer.invoke('media:autoRelinkFolder', folderPath),
     onImportProgress: (
       callback: (data: {
         current: number

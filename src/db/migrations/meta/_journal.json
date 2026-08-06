@@ -50,6 +50,13 @@
       "when": 1782542461540,
       "tag": "0006_tidy_sauron",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1785888000000,
+      "tag": "0007_slides_category",
+      "breakpoints": true
     }
   ]
 }

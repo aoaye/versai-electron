@@ -1,34 +1,40 @@
-# VRS-045 — Build Slides Library Log
+# VRS-045 — Build Slides Library
 
-## Summary of Changes
+**Ticket:** VRS-045  
+**Epic:** 11 (Slides Module)  
+**Status:** Complete  
+**Updated:** 2026-08-06
 
-We built a slides library to manage reusable slide decks (sermons, announcements, notices, timers) hosted in the bottom Media Assets Browser (as a new `'slides'` category/tab alongside loops, scriptures, themes). Selecting a deck previews it in the center viewer, right-clicking opens a context menu, and double-clicking adds it to the agenda. Inline deck creation uses a simple title prompt (`window.prompt`) and seeds 3 placeholder slides.
+---
 
-### Key Modifications
+## Summary
 
-- **Shared API & IPC:**
-  - Modified [types.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/shared/types.ts) to define `SlideInfo` and declare the `slides` IPC interface property under `VersaiAPI`.
-  - Modified [preload/index.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/preload/index.ts) to expose `api.slides` methods (`getAll`, `getById`, `create`, `update`, `delete`) to the renderer.
-  - Modified [main/ipcHandlers.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/main/ipcHandlers.ts) to register SQLite main-process slide handlers.
+Slides library for managing reusable decks (Sermon, Announcement, Notice, Timer, General) with SQLite persistence, category filters, search, and deck cloning in the Media Browser.
 
-- **Stores:**
-  - Created [slideStore.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/slideStore.ts) containing the frontend Zustand store for fetching, creating, and deleting slide decks from SQLite.
-  - Registered `slideStore` in the stores exporter [index.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/index.ts).
-  - Modified [mediaStore.ts](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/stores/mediaStore.ts) to support `'slides'` category in state.
+## What Was Implemented
 
-- **Frontend UI Components:**
-  - Modified [App.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/App.tsx) to manage `previewSlideDeck` state, callbacks for previewing and adding slide decks to flow, and passing them to `<MediaBrowser />`.
-  - Modified [MediaBrowser.tsx](file:///c:/Users/aoaye/OneDrive/Desktop/versai-electron/src/renderer/src/components/workspace/MediaBrowser.tsx) to render a list of slide decks from `useSlideStore`, support a `+ New Deck` button, handle double-clicks to add to flow, and render a right-click context menu.
+### Database
 
-## Verification & Testing
+- `slides.category` column (`Sermon` | `Announcement` | `Notice` | `Timer` | `General`, default `General`).
+- Migration `0007_slides_category.sql` registered in `meta/_journal.json` so existing databases receive the column on startup.
 
-- Verified TypeScript compile soundness using `npm run typecheck`, which completed successfully.
-- Verified unit test suite execution with `npm run test:unit`, passing all 91 tests.
-- Checked styles and code consistency rules with `npm run lint`.
+### Backend
 
-## Issues and Resolutions
+- `slideRepository`: create / update / clone with category; clone appends `(Copy)` to the title.
+- IPC: `slides:getAll`, `slides:getById`, `slides:create`, `slides:update`, `slides:delete`, `slides:clone`.
+- Preload + `SlideInfo` types include `category`.
 
-- **Issue:** TypeScript compile errors in `App.tsx` and `slideStore.ts` due to incorrect relative paths and missing destructured type imports.
-- **Resolution:** Updated `slideStore.ts` relative import path from `../../../../shared/types` to `../../../shared/types`. Destructured `ProjectSlide` in `App.tsx` imports from `../../shared/types`.
-- **Issue:** Lint error on empty catch block in `MediaBrowser.tsx` due to `no-empty` block rule.
-- **Resolution:** Added descriptive comments inside the catch block to satisfy the rule and handle the error correctly.
+### Frontend
+
+- `slideStore`: `categoryFilter`, `searchQuery`, `cloneSlideDeck`, category-aware create/update.
+- `MediaBrowser` Slides tab: category chips, title search, category badges, context-menu **Clone Slide Deck**, PPTX badge for imported decks.
+
+## Verification
+
+- Create / clone / filter / search decks in the Slides tab.
+- Confirm category persists across app restart (migration applied).
+- `npm run typecheck` / `npm run lint` clean for related changes.
+
+## Notes
+
+Earlier work added category to the TypeScript schema without journaling the migration; that caused silent `no such column: category` failures. Journaling `0007` fixed library create/list/import for real databases.

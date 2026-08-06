@@ -51,10 +51,11 @@ export interface ProjectSlide {
   text: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
-  backgroundType?: 'color' | 'image' | 'none'
+  backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
   backgroundImage?: string
   transition?: 'cut' | 'fade'
+  transitionDuration?: number
   duration?: number
 }
 
@@ -158,6 +159,7 @@ export interface SongWithTags {
 
 export interface VersaiAPI {
   fs: {
+    getPathForFile: (file: File) => string
     selectDirectory: () => Promise<IpcResponse<string>>
     selectFile: (filters?: { name: string; extensions: string[] }[]) => Promise<IpcResponse<string>>
     selectFiles: (
@@ -313,6 +315,8 @@ export interface VersaiAPI {
       slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
     ) => Promise<IpcResponse<void>>
     delete: (id: string) => Promise<IpcResponse<void>>
+    clone: (id: string) => Promise<IpcResponse<SlideInfo>>
+    importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
   }
   media: {
     getCategoryContents: (
@@ -330,15 +334,24 @@ export interface VersaiAPI {
       mediaType: 'image' | 'video' | 'audio' | 'background',
       folderId: string | null
     ) => Promise<IpcResponse<MediaInfo[]>>
+    importFromPaths: (
+      filePaths: string[],
+      mediaType?: 'image' | 'video' | 'audio' | 'background',
+      folderId?: string | null
+    ) => Promise<IpcResponse<MediaInfo[]>>
     deleteItem: (id: string) => Promise<IpcResponse<void>>
     renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
     getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
     reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
+    reprocessMissingThumbnails: () => Promise<IpcResponse<{ reprocessedCount: number }>>
     updateOptions: (
       id: string,
       loop: boolean,
       preload: 'auto' | 'metadata' | 'none'
     ) => Promise<IpcResponse<void>>
+    checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
+    relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
+    autoRelinkFolder: (folderPath?: string) => Promise<IpcResponse<{ relinkedCount: number }>>
     onImportProgress: (
       callback: (data: {
         current: number
@@ -354,6 +367,7 @@ export interface VersaiAPI {
 export interface SlideInfo {
   id: string
   title: string
+  category?: string
   content: string | null
   createdAt: Date
   updatedAt: Date

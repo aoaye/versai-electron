@@ -432,6 +432,8 @@ function App(): React.JSX.Element {
     goLive,
     nextSlide,
     prevSlide,
+    nextPreviewSlide,
+    prevPreviewSlide,
     startTimer,
     stopTimer,
     resetTimer,
@@ -2071,6 +2073,19 @@ function App(): React.JSX.Element {
       // Typing check for single-key / arrow navigation shortcuts
       if (isTyping()) return
 
+      // Preview Slide Navigation (Shift + ArrowRight / Shift + ArrowLeft)
+      if (e.shiftKey && (e.key === 'ArrowRight' || e.code === 'ArrowRight')) {
+        e.preventDefault()
+        nextPreviewSlide()
+        return
+      }
+
+      if (e.shiftKey && (e.key === 'ArrowLeft' || e.code === 'ArrowLeft')) {
+        e.preventDefault()
+        prevPreviewSlide()
+        return
+      }
+
       // 6. Go Live
       if (matchShortcut(e, activeShortcuts.goLive)) {
         e.preventDefault()
@@ -2132,7 +2147,9 @@ function App(): React.JSX.Element {
     searchQuery,
     toast,
     handleSavePlan,
-    goLive
+    goLive,
+    nextPreviewSlide,
+    prevPreviewSlide
   ])
 
   // Load and apply startup settings exactly once on mount
@@ -2886,6 +2903,7 @@ function App(): React.JSX.Element {
                   activeSlide={slides.find((s) => s.id === activeSlideId)}
                   isScripture={activeServiceItem?.type === 'scripture'}
                   onGoLive={() => {
+                    // presentationStore.goLive() also promotes previewBackgroundMedia → live
                     usePresentationStore.getState().goLive()
                     toast('Sent media live!', 'success')
                   }}

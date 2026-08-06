@@ -13,9 +13,10 @@ import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { createRequire } from 'module'
 
-const require = createRequire(import.meta.url)
-const ffmpegPath: string = require('ffmpeg-static') as string
-const ffprobePath: string = (require('ffprobe-static') as { path: string }).path
+const cjsRequire =
+  typeof require !== 'undefined' ? require : createRequire((0, eval)('import.meta.url'))
+const ffmpegPath: string = cjsRequire('ffmpeg-static') as string
+const ffprobePath: string = (cjsRequire('ffprobe-static') as { path: string }).path
 
 const execFileAsync = promisify(execFile)
 
@@ -76,30 +77,43 @@ export async function generateThumbnail(
   outputPath: string,
   seekSeconds = 1
 ): Promise<string | null> {
-  try {
-    await execFileAsync(ffmpegPath, [
-      '-i',
-      videoPath,
-      '-ss',
-      String(seekSeconds),
-      '-vframes',
-      '1',
-      '-y', // overwrite if exists
-      outputPath
-    ])
+  const tryGenerate = async (seek: number): Promise<string | null> => {
+    try {
+      await execFileAsync(ffmpegPath, [
+        '-i',
+        videoPath,
+        '-ss',
+        String(seek),
+        '-vframes',
+        '1',
+        '-y', // overwrite if exists
+        outputPath
+      ])
 
-    // Validate the file was actually written with content
-    const stat = await fs.stat(outputPath)
-    if (stat.size > 0) {
-      return outputPath
+      // Validate the file was actually written with content
+      const stat = await fs.stat(outputPath)
+      if (stat.size > 0) {
+        return outputPath
+      }
+      console.warn(`[ffmpegService] Thumbnail written but empty: "${outputPath}"`)
+      return null
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.warn(
+        `[ffmpegService] Thumbnail generation failed at ${seek}s for "${videoPath}": ${msg}`
+      )
+      return null
     }
-    console.warn(`[ffmpegService] Thumbnail written but empty: "${outputPath}"`)
-    return null
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    console.warn(`[ffmpegService] Thumbnail generation failed for "${videoPath}": ${msg}`)
-    return null
   }
+
+  let result = await tryGenerate(seekSeconds)
+  if (!result && seekSeconds > 0) {
+    console.warn(`[ffmpegService] Retrying thumbnail at 0s for "${videoPath}"`)
+    result = await tryGenerate(0)
+  }
+
+  // Soft-fail: callers (import pipeline) should continue without a thumbnail
+  return result
 }
 
 export interface ProcessResult {

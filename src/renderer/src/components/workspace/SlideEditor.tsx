@@ -1,14 +1,16 @@
 import React from 'react'
+import { toLocalFileUrl } from '../../../../shared/utils'
 
 export interface Slide {
   id: string
   text: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
-  backgroundType?: 'color' | 'image' | 'none'
+  backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
   backgroundImage?: string
   transition?: 'cut' | 'fade'
+  transitionDuration?: number
   duration?: number
 }
 
@@ -55,12 +57,38 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
         {slides.map((slide, index) => {
           const isActive = slide.id === activeSlideId
           const isLive = slide.id === liveSlideId
+
+          const hasCustomBg = slide.backgroundType && slide.backgroundType !== 'none'
+
+          const getThumbnailStyle = (): React.CSSProperties => {
+            if (slide.backgroundType === 'color') {
+              return { backgroundColor: slide.backgroundColor || '#000000' }
+            }
+            if (
+              (slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
+              slide.backgroundImage
+            ) {
+              const bgPath = slide.backgroundImage.replace(/\\/g, '/')
+              const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(bgPath)
+              if (isVideo) {
+                return { backgroundColor: '#0f172a' }
+              }
+              return {
+                backgroundImage: `url(${toLocalFileUrl(bgPath)})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center'
+              }
+            }
+            return {}
+          }
+
           return (
             <div
               key={slide.id}
               onClick={() => onSelectSlide(slide.id)}
               onDoubleClick={() => onDoubleClickSlide?.(slide.id)}
-              className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md ${
+              style={getThumbnailStyle()}
+              className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md overflow-hidden ${
                 isLive
                   ? isActive
                     ? 'border-action-primary ring-2 ring-action-primary/30 bg-status-live/15'
@@ -70,14 +98,42 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                     : 'border-border-subtle bg-background-elevated hover:border-border-strong'
               }`}
             >
+              {/* If video background, render subtle background video element */}
+              {(slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
+                slide.backgroundImage &&
+                /\.(mp4|webm|mov|ogg)$/i.test(slide.backgroundImage) && (
+                  <video
+                    src={toLocalFileUrl(slide.backgroundImage)}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="absolute inset-0 z-0 w-full h-full object-cover pointer-events-none opacity-60"
+                  />
+                )}
+
               {/* Slide text */}
-              <div className="text-[9px] font-semibold text-text-primary text-center break-words line-clamp-3">
+              <div
+                className={`relative z-10 text-[9px] font-semibold text-center break-words line-clamp-3 ${
+                  hasCustomBg
+                    ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                    : 'text-text-primary'
+                }`}
+              >
                 {slide.text}
               </div>
 
               {/* Slide label */}
-              <div className="flex justify-between items-center mt-xs">
-                <span className="text-[8px] text-text-muted font-mono">Slide {index + 1}</span>
+              <div className="relative z-10 flex justify-between items-center mt-xs">
+                <span
+                  className={`text-[8px] font-mono ${
+                    hasCustomBg
+                      ? 'text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+                      : 'text-text-muted'
+                  }`}
+                >
+                  Slide {index + 1}
+                </span>
                 <div className="flex gap-3xs">
                   {isActive && (
                     <span className="text-[7px] bg-action-primary text-white font-bold rounded-pill px-xs py-[1px]">

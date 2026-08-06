@@ -1,25 +1,14 @@
-import { app, BrowserWindow, ipcMain, protocol, net } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { createMainWindow, createSplashWindow } from './windowManager'
 import { registerIpcHandlers } from './ipcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'
+import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 
-// Register local-file scheme as privileged
-protocol.registerSchemesAsPrivileged([
-  {
-    scheme: 'local-file',
-    privileges: {
-      standard: true,
-      bypassCSP: true,
-      secure: true,
-      supportFetchAPI: true,
-      corsEnabled: true,
-      stream: true
-    }
-  }
-])
+// Must be registered before app ready
+registerLocalFileScheme()
 
 function createWindow(): void {
   const splash = createSplashWindow()
@@ -47,23 +36,12 @@ app.whenReady().then(() => {
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // Register local-file protocol handler
-  protocol.handle('local-file', (request) => {
-    try {
-      const fileUrl = request.url
-        .replace(/^local-file:\/\/\//, 'file:///')
-        .replace(/^local-file:\/\//, 'file://')
-      return net.fetch(fileUrl)
-    } catch (err) {
-      console.error('local-file protocol failed:', err)
-      return new Response('Internal Error', { status: 500 })
-    }
-  })
+  // Serve local media with Windows-safe path resolution + HTTP Range support
+  registerLocalFileProtocolHandler()
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))

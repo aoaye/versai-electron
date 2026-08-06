@@ -11,6 +11,7 @@ import { NeatGradientBg } from './NeatGradientBg'
 import { Slide } from './SlideEditor'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MediaInfo } from '../../../../shared/types'
+import { toLocalFileUrl } from '../../../../shared/utils'
 
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
 
@@ -171,25 +172,23 @@ export const OutputPreview: React.FC = () => {
     isTimerActive,
     goLive
   } = usePresentationStore()
-  const { previewBackgroundMedia, liveBackgroundMedia, mediaList, recentUploads } = useMediaStore()
+  const {
+    previewBackgroundMedia,
+    liveBackgroundMedia,
+    mediaList,
+    recentUploads,
+    playback,
+    setPlayback,
+    seekPlayback,
+    togglePlaybackPlaying,
+    togglePlaybackMuted,
+    togglePlaybackLooping
+  } = useMediaStore()
 
-  // Live Video/Audio playback states
   const liveVideoRef = React.useRef<HTMLVideoElement>(null)
   const liveAudioRef = React.useRef<HTMLAudioElement>(null)
-  const [isPlaying, setIsPlaying] = React.useState(true)
-  const [currentTime, setCurrentTime] = React.useState(0)
-  const [duration, setDuration] = React.useState(0)
-  const [isMuted, setIsMuted] = React.useState(true)
-  const [isLooping, setIsLooping] = React.useState(true)
-
-  // Preview Video/Audio playback states
   const previewVideoRef = React.useRef<HTMLVideoElement>(null)
   const previewAudioRef = React.useRef<HTMLAudioElement>(null)
-  const [isPreviewPlaying, setIsPreviewPlaying] = React.useState(true)
-  const [previewCurrentTime, setPreviewCurrentTime] = React.useState(0)
-  const [previewDuration, setPreviewDuration] = React.useState(0)
-  const [isPreviewMuted, setIsPreviewMuted] = React.useState(true)
-  const [isPreviewLooping, setIsPreviewLooping] = React.useState(true)
 
   const getMediaInfoByPath = (path: string): MediaInfo | null => {
     if (!path) return null
@@ -269,236 +268,119 @@ export const OutputPreview: React.FC = () => {
     return isAudio || isVideo || isImage
   }
 
-  // Sync Live state if live background changes
-  React.useEffect(() => {
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      const timer = setTimeout(() => {
-        setIsPlaying(!el.paused)
-        setIsMuted(el.muted)
-        setIsLooping(el.loop)
-        setCurrentTime(el.currentTime)
-        setDuration(el.duration || 0)
-      }, 0)
-      return () => clearTimeout(timer)
-    }
-    return undefined
-  }, [liveBackgroundMedia, getLiveActiveMediaElement])
+  /** Keep a follower <video>/<audio> aligned with the shared playback clock */
+  const syncFollower = React.useCallback(
+    (
+      el: HTMLVideoElement | HTMLAudioElement | null,
+      options: { forceMuted: boolean; forceSeek: boolean }
+    ): void => {
+      if (!el) return
 
-  // Sync Preview state if preview background changes
-  React.useEffect(() => {
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      const timer = setTimeout(() => {
-        setIsPreviewPlaying(!el.paused)
-        setIsPreviewMuted(el.muted)
-        setIsPreviewLooping(el.loop)
-        setPreviewCurrentTime(el.currentTime)
-        setPreviewDuration(el.duration || 0)
-      }, 0)
-      return () => clearTimeout(timer)
-    }
-    return undefined
-  }, [previewBackgroundMedia, getPreviewActiveMediaElement])
+      el.loop = playback.isLooping
+      el.muted = options.forceMuted ? true : playback.isMuted
 
-  // Live element callbacks
-  const handleLiveTimeUpdate = (): void => {
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      setCurrentTime(el.currentTime)
-    }
-  }
-
-  const handleLiveDurationChange = (): void => {
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      setDuration(el.duration || 0)
-    }
-  }
-
-  const handleLiveVolumeChange = (): void => {
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      setIsMuted(el.muted)
-    }
-  }
-
-  const handleLiveLoadedMetadata = (
-    e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>
-  ): void => {
-    const el = e.currentTarget
-    if (el) {
-      const srcAttr = el.getAttribute('src') || ''
-      const filePath = srcAttr
-        .replace(/^local-file:\/\/\//, '')
-        .replace(/^local-file:\/\//, '')
-        .replace(/^file:\/\/\//, '')
-        .replace(/^file:\/\//, '')
-      const mediaItem = getMediaInfoByPath(filePath)
-
-      if (mediaItem) {
-        const defaultMute = mediaItem.mediaType === 'background'
-        el.muted = defaultMute
-        setIsMuted(defaultMute)
-
-        const defaultLoop =
-          mediaItem.loop !== null ? !!mediaItem.loop : mediaItem.mediaType === 'background'
-        el.loop = defaultLoop
-        setIsLooping(defaultLoop)
-      } else {
-        const isBg =
-          filePath.toLowerCase().includes('loop') || filePath.toLowerCase().includes('background')
-        el.muted = isBg
-        setIsMuted(isBg)
-        el.loop = isBg
-        setIsLooping(isBg)
+      if (options.forceSeek || !playback.isPlaying) {
+        if (Math.abs(el.currentTime - playback.currentTime) > 0.12) {
+          try {
+            el.currentTime = playback.currentTime
+          } catch {
+            /* ignore until seekable */
+          }
+        }
       }
 
-      setDuration(el.duration || 0)
+      if (playback.isPlaying && el.paused) {
+        el.play().catch(() => {
+          /* preview is always muted so autoplay should succeed */
+        })
+      } else if (!playback.isPlaying && !el.paused) {
+        el.pause()
+      }
+    },
+    [
+      playback.isPlaying,
+      playback.isLooping,
+      playback.isMuted,
+      playback.currentTime,
+      playback.seekEpoch
+    ]
+  )
+
+  // Preview output is a silent visual mirror of Media Preview controls
+  React.useEffect(() => {
+    syncFollower(getPreviewActiveMediaElement(), {
+      forceMuted: true,
+      forceSeek: true
+    })
+  }, [
+    syncFollower,
+    getPreviewActiveMediaElement,
+    previewBackgroundMedia,
+    playback.seekEpoch,
+    playback.isPlaying,
+    playback.isLooping
+  ])
+
+  // Live output follows the same clock (shared mute/loop) and resumes mid-stream
+  React.useEffect(() => {
+    syncFollower(getLiveActiveMediaElement(), {
+      forceMuted: false,
+      forceSeek: true
+    })
+  }, [
+    syncFollower,
+    getLiveActiveMediaElement,
+    liveBackgroundMedia,
+    playback.seekEpoch,
+    playback.isPlaying,
+    playback.isLooping,
+    playback.isMuted
+  ])
+
+  const handleFollowerLoadedMetadata = (
+    e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>,
+    role: 'preview' | 'live'
+  ): void => {
+    const el = e.currentTarget
+    el.loop = playback.isLooping
+    el.muted = role === 'preview' ? true : playback.isMuted
+
+    // Resume from shared clock instead of restarting at 0
+    try {
+      el.currentTime = playback.currentTime
+    } catch {
+      /* ignore */
+    }
+
+    if (el.duration && !Number.isNaN(el.duration)) {
+      setPlayback({ duration: el.duration })
+    }
+
+    if (playback.isPlaying) {
+      el.play().catch(console.error)
+    } else {
+      el.pause()
     }
   }
 
   const handleLivePlayPause = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      if (el.paused) {
-        el.play().catch(console.error)
-        setIsPlaying(true)
-      } else {
-        el.pause()
-        setIsPlaying(false)
-      }
-    }
+    togglePlaybackPlaying()
   }
 
   const handleLiveMuteToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      const nextMuted = !el.muted
-      el.muted = nextMuted
-      setIsMuted(nextMuted)
-    }
+    togglePlaybackMuted()
   }
 
   const handleLiveLoopToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      const nextLoop = !el.loop
-      el.loop = nextLoop
-      setIsLooping(nextLoop)
-    }
+    togglePlaybackLooping()
   }
 
   const handleLiveSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const el = getLiveActiveMediaElement()
-    if (el) {
-      const val = parseFloat(e.target.value)
-      el.currentTime = val
-      setCurrentTime(val)
-    }
-  }
-
-  // Preview element callbacks
-  const handlePreviewTimeUpdate = (): void => {
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      setPreviewCurrentTime(el.currentTime)
-    }
-  }
-
-  const handlePreviewDurationChange = (): void => {
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      setPreviewDuration(el.duration || 0)
-    }
-  }
-
-  const handlePreviewVolumeChange = (): void => {
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      setIsPreviewMuted(el.muted)
-    }
-  }
-
-  const handlePreviewLoadedMetadata = (
-    e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>
-  ): void => {
-    const el = e.currentTarget
-    if (el) {
-      const srcAttr = el.getAttribute('src') || ''
-      const filePath = srcAttr
-        .replace(/^local-file:\/\/\//, '')
-        .replace(/^local-file:\/\//, '')
-        .replace(/^file:\/\/\//, '')
-        .replace(/^file:\/\//, '')
-      const mediaItem = getMediaInfoByPath(filePath)
-
-      if (mediaItem) {
-        // Preview is always muted to keep operator space quiet, but respect loop config
-        el.muted = true
-        setIsPreviewMuted(true)
-
-        const defaultLoop =
-          mediaItem.loop !== null ? !!mediaItem.loop : mediaItem.mediaType === 'background'
-        el.loop = defaultLoop
-        setIsPreviewLooping(defaultLoop)
-      } else {
-        el.muted = true
-        setIsPreviewMuted(true)
-        const isBg =
-          filePath.toLowerCase().includes('loop') || filePath.toLowerCase().includes('background')
-        el.loop = isBg
-        setIsPreviewLooping(isBg)
-      }
-
-      setPreviewDuration(el.duration || 0)
-    }
-  }
-
-  const handlePreviewPlayPause = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      if (el.paused) {
-        el.play().catch(console.error)
-        setIsPreviewPlaying(true)
-      } else {
-        el.pause()
-        setIsPreviewPlaying(false)
-      }
-    }
-  }
-
-  const handlePreviewMuteToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      const nextMuted = !el.muted
-      el.muted = nextMuted
-      setIsPreviewMuted(nextMuted)
-    }
-  }
-
-  const handlePreviewLoopToggle = (e: React.MouseEvent): void => {
-    e.stopPropagation()
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      const nextLoop = !el.loop
-      el.loop = nextLoop
-      setIsPreviewLooping(nextLoop)
-    }
-  }
-
-  const handlePreviewSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    const el = getPreviewActiveMediaElement()
-    if (el) {
-      const val = parseFloat(e.target.value)
-      el.currentTime = val
-      setPreviewCurrentTime(val)
-    }
+    const val = parseFloat(e.target.value)
+    seekPlayback(val)
   }
 
   const {
@@ -551,7 +433,9 @@ export const OutputPreview: React.FC = () => {
   const activePreviewText = activePreviewSlide?.text || ''
 
   const activeLiveTransition = activeLiveSlide?.transition || defaultTransition
-  const durationSec = activeLiveTransition === 'cut' ? 0 : defaultTransitionDuration / 1000
+  const rawDurationMs = activeLiveSlide?.transitionDuration ?? defaultTransitionDuration
+  const transitionSec = rawDurationMs > 10 ? rawDurationMs / 1000 : rawDurationMs
+  const durationSec = activeLiveTransition === 'cut' ? 0 : transitionSec
   const animMode =
     activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
 
@@ -575,12 +459,30 @@ export const OutputPreview: React.FC = () => {
           />
         )
       }
-      if (slide.backgroundType === 'image' && slide.backgroundImage) {
+      if (
+        (slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
+        slide.backgroundImage
+      ) {
+        const bgPath = slide.backgroundImage.replace(/\\/g, '/')
+        const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(bgPath)
+        if (isVideo) {
+          return (
+            <video
+              key={bgPath}
+              className="absolute inset-0 z-0 w-full h-full object-cover"
+              src={toLocalFileUrl(bgPath)}
+              autoPlay
+              loop
+              muted
+              playsInline
+            />
+          )
+        }
         return (
           <div
             className="absolute inset-0 z-0 bg-center bg-cover"
             style={{
-              backgroundImage: `url(local-file:///${slide.backgroundImage.replace(/\\/g, '/')})`
+              backgroundImage: `url(${toLocalFileUrl(bgPath)})`
             }}
           />
         )
@@ -619,47 +521,34 @@ export const OutputPreview: React.FC = () => {
       if (isVideo) {
         const mediaItem = getMediaInfoByPath(normalizedPath)
         const preloadVal = mediaItem?.preload || 'auto'
+        // Preview mirror is always silent; Live respects shared mute
+        const muted = type === 'preview' ? true : playback.isMuted
 
         return (
           <video
-            key={normalizedPath}
+            key={`${type}-${normalizedPath}`}
             ref={type === 'live' ? liveVideoRef : previewVideoRef}
             className="absolute inset-0 z-0 w-full h-full object-cover"
-            src={`local-file:///${normalizedPath}`}
-            autoPlay
-            loop={type === 'preview' ? isPreviewLooping : isLooping}
-            muted={type === 'preview' ? isPreviewMuted : isMuted}
+            src={toLocalFileUrl(normalizedPath)}
+            loop={playback.isLooping}
+            muted={muted}
             preload={preloadVal}
             playsInline
-            onTimeUpdate={type === 'live' ? handleLiveTimeUpdate : handlePreviewTimeUpdate}
-            onDurationChange={
-              type === 'live' ? handleLiveDurationChange : handlePreviewDurationChange
-            }
-            onVolumeChange={type === 'live' ? handleLiveVolumeChange : handlePreviewVolumeChange}
-            onLoadedMetadata={
-              type === 'live' ? handleLiveLoadedMetadata : handlePreviewLoadedMetadata
-            }
+            onLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, type)}
           />
         )
       }
 
       if (isAudio) {
+        const muted = type === 'preview' ? true : playback.isMuted
         return (
           <audio
-            key={normalizedPath}
+            key={`${type}-${normalizedPath}`}
             ref={type === 'live' ? liveAudioRef : previewAudioRef}
-            src={`local-file:///${normalizedPath}`}
-            autoPlay
-            loop={type === 'preview' ? isPreviewLooping : isLooping}
-            muted={type === 'preview' ? isPreviewMuted : isMuted}
-            onTimeUpdate={type === 'live' ? handleLiveTimeUpdate : handlePreviewTimeUpdate}
-            onDurationChange={
-              type === 'live' ? handleLiveDurationChange : handlePreviewDurationChange
-            }
-            onVolumeChange={type === 'live' ? handleLiveVolumeChange : handlePreviewVolumeChange}
-            onLoadedMetadata={
-              type === 'live' ? handleLiveLoadedMetadata : handlePreviewLoadedMetadata
-            }
+            src={toLocalFileUrl(normalizedPath)}
+            loop={playback.isLooping}
+            muted={muted}
+            onLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, type)}
           />
         )
       }
@@ -669,7 +558,7 @@ export const OutputPreview: React.FC = () => {
           <div
             className="absolute inset-0 z-0 bg-center bg-cover"
             style={{
-              backgroundImage: `url(local-file:///${normalizedPath})`
+              backgroundImage: `url(${toLocalFileUrl(normalizedPath)})`
             }}
           />
         )
@@ -719,7 +608,7 @@ export const OutputPreview: React.FC = () => {
       case 'image-only':
         return slide.imagePath ? (
           <img
-            src={`local-file:///${slide.imagePath.replace(/\\/g, '/')}`}
+            src={toLocalFileUrl(slide.imagePath)}
             alt="Slide graphic"
             className="absolute inset-0 z-10 h-full w-full object-contain p-xs pointer-events-none"
           />
@@ -738,7 +627,7 @@ export const OutputPreview: React.FC = () => {
             <div className="w-[45%] h-full flex items-center justify-center">
               {slide.imagePath ? (
                 <img
-                  src={`local-file:///${slide.imagePath.replace(/\\/g, '/')}`}
+                  src={toLocalFileUrl(slide.imagePath)}
                   alt="Slide graphic"
                   className="max-h-[90%] max-w-full object-contain pointer-events-none"
                 />
@@ -760,7 +649,7 @@ export const OutputPreview: React.FC = () => {
             <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
               {slide.imagePath ? (
                 <img
-                  src={`local-file:///${slide.imagePath.replace(/\\/g, '/')}`}
+                  src={toLocalFileUrl(slide.imagePath)}
                   alt="Slide graphic"
                   className="max-h-full max-w-[95%] object-contain pointer-events-none"
                 />
@@ -827,70 +716,10 @@ export const OutputPreview: React.FC = () => {
                 {formatTime(countdownTimeLeft)}
               </div>
             )}
-            {/* Tag */}
+            {/* Tag — media controls live in Media Preview; this is a silent mirror */}
             <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20">
-              PREVIEW ONLY
+              {isPreviewMediaActive ? 'MIRROR · CONTROLS IN MEDIA PREVIEW' : 'PREVIEW ONLY'}
             </div>
-
-            {isPreviewMediaActive && (
-              <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
-                {/* Play/Pause */}
-                <button
-                  type="button"
-                  onClick={handlePreviewPlayPause}
-                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
-                >
-                  {isPreviewPlaying ? (
-                    <Pause size={10} weight="fill" />
-                  ) : (
-                    <Play size={10} weight="fill" />
-                  )}
-                </button>
-
-                {/* Scrub range input */}
-                <input
-                  type="range"
-                  min={0}
-                  max={previewDuration || 100}
-                  value={previewCurrentTime}
-                  onChange={handlePreviewSeek}
-                  className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/20 accent-action-primary focus:outline-none"
-                  style={{
-                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${previewDuration ? (previewCurrentTime / previewDuration) * 100 : 0}%, rgba(255,255,255,0.2) ${previewDuration ? (previewCurrentTime / previewDuration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
-                  }}
-                />
-
-                {/* Time Badge */}
-                <span className="text-[7px] font-mono text-white/70 select-none">
-                  {formatTime(Math.round(previewCurrentTime))}/
-                  {formatTime(Math.round(previewDuration))}
-                </span>
-
-                {/* Mute Toggle */}
-                <button
-                  type="button"
-                  onClick={handlePreviewMuteToggle}
-                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
-                >
-                  {isPreviewMuted ? (
-                    <SpeakerSimpleSlash size={10} weight="bold" />
-                  ) : (
-                    <SpeakerSimpleHigh size={10} weight="bold" />
-                  )}
-                </button>
-
-                {/* Loop Toggle */}
-                <button
-                  type="button"
-                  onClick={handlePreviewLoopToggle}
-                  className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors duration-fast ${
-                    isPreviewLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
-                  }`}
-                >
-                  <Repeat size={10} weight="bold" />
-                </button>
-              </div>
-            )}
           </div>
         </div>
 
@@ -992,52 +821,52 @@ export const OutputPreview: React.FC = () => {
 
             {isLiveMediaActive && (
               <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
-                {/* Play/Pause */}
                 <button
                   type="button"
                   onClick={handleLivePlayPause}
                   className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
                 >
-                  {isPlaying ? <Pause size={10} weight="fill" /> : <Play size={10} weight="fill" />}
+                  {playback.isPlaying ? (
+                    <Pause size={10} weight="fill" />
+                  ) : (
+                    <Play size={10} weight="fill" />
+                  )}
                 </button>
 
-                {/* Scrub range input */}
                 <input
                   type="range"
                   min={0}
-                  max={duration || 100}
-                  value={currentTime}
+                  max={playback.duration || 100}
+                  value={playback.currentTime}
                   onChange={handleLiveSeek}
                   className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/20 accent-action-primary focus:outline-none"
                   style={{
-                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${duration ? (currentTime / duration) * 100 : 0}%, rgba(255,255,255,0.2) ${duration ? (currentTime / duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
+                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.2) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
                   }}
                 />
 
-                {/* Time Badge */}
                 <span className="text-[7px] font-mono text-white/70 select-none">
-                  {formatTime(Math.round(currentTime))}/{formatTime(Math.round(duration))}
+                  {formatTime(Math.round(playback.currentTime))}/
+                  {formatTime(Math.round(playback.duration))}
                 </span>
 
-                {/* Mute Toggle */}
                 <button
                   type="button"
                   onClick={handleLiveMuteToggle}
                   className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
                 >
-                  {isMuted ? (
+                  {playback.isMuted ? (
                     <SpeakerSimpleSlash size={10} weight="bold" />
                   ) : (
                     <SpeakerSimpleHigh size={10} weight="bold" />
                   )}
                 </button>
 
-                {/* Loop Toggle */}
                 <button
                   type="button"
                   onClick={handleLiveLoopToggle}
                   className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors duration-fast ${
-                    isLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
+                    playback.isLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
                   }`}
                 >
                   <Repeat size={10} weight="bold" />
