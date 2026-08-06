@@ -82,6 +82,36 @@ describe('runGlobalSearch', () => {
     expect(results.some((r) => r.songId === 's2')).toBe(false)
   })
 
+  it('uses searchSongs fetcher instead of scanning lyrics in memory', async () => {
+    const songs = [
+      {
+        id: 's1',
+        title: 'Quiet Song',
+        artist: null,
+        lyrics: null,
+        tags: []
+      }
+    ] as SongWithTags[]
+
+    const searchSongs = jest.fn().mockResolvedValue([
+      {
+        id: 's9',
+        title: 'Lyric Hit',
+        artist: 'A',
+        lyrics: null,
+        tags: []
+      }
+    ])
+
+    // Without FTS fetcher, lyric-only query would miss (no title match)
+    const without = await runGlobalSearch(baseCtx({ query: 'sweet', songs }))
+    expect(without.some((r) => r.type === 'song')).toBe(false)
+
+    const withFts = await runGlobalSearch(baseCtx({ query: 'sweet', songs }), { searchSongs })
+    expect(searchSongs).toHaveBeenCalled()
+    expect(withFts.some((r) => r.songId === 's9')).toBe(true)
+  })
+
   it('respects song: prefix and excludes media', async () => {
     const songs = [{ id: 's1', title: 'Grace Song', tags: [] }] as SongWithTags[]
     const searchMedia = jest.fn().mockResolvedValue([

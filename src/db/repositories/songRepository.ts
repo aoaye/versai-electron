@@ -1,7 +1,13 @@
-import { eq, desc, sql, count } from 'drizzle-orm'
+import { eq, desc, sql, count, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
 import { songs, tags, songTags, recentItems } from '../schema'
 import { logItemUsage } from './usageRepository'
+import {
+  deleteSongFromFts,
+  searchSongIdsViaFts,
+  upsertSongFts,
+  clampSongSearchLimit
+} from '../songFts'
 
 export interface SongTagInfo {
   id: string
@@ -22,15 +28,26 @@ export interface SongWithTags {
   tags: SongTagInfo[]
 }
 
+/** List projection: lyrics/verseArrangement omitted (null) to keep library payloads light. */
+const songListColumns = {
+  id: songs.id,
+  title: songs.title,
+  artist: songs.artist,
+  composer: songs.composer,
+  lyrics: sql<string | null>`NULL`.as('lyrics'),
+  verseArrangement: sql<string | null>`NULL`.as('verse_arrangement'),
+  isFavorite: songs.isFavorite,
+  createdAt: songs.createdAt,
+  updatedAt: songs.updatedAt
+}
+
 /**
- * Fetch all songs in the database, including their associated tags.
- * Performance: Uses a join query to prevent N+1 select queries.
+ * Fetch all songs without lyrics/arrangement payloads, including tags.
  */
 export async function getAllSongs(): Promise<SongWithTags[]> {
   const db = getDb()
-  const allSongs = await db.select().from(songs).all()
+  const allSongs = await db.select(songListColumns).from(songs).all()
 
-  // Fetch all song-tag mappings in a single step
   const allMappings = await db
     .select({
       songId: songTags.songId,
@@ -44,7 +61,6 @@ export async function getAllSongs(): Promise<SongWithTags[]> {
     .innerJoin(tags, eq(songTags.tagId, tags.id))
     .all()
 
-  // Group associated tags by songId
   const mappingsBySongId = allMappings.reduce<Record<string, SongTagInfo[]>>((acc, mapping) => {
     if (!acc[mapping.songId]) {
       acc[mapping.songId] = []
@@ -55,12 +71,14 @@ export async function getAllSongs(): Promise<SongWithTags[]> {
 
   return allSongs.map((song) => ({
     ...song,
+    lyrics: null,
+    verseArrangement: null,
     tags: mappingsBySongId[song.id] || []
   }))
 }
 
 /**
- * Fetch a single song with its tags by ID.
+ * Fetch a single song with full lyrics + tags (for open/edit/preview).
  */
 export async function getSongById(id: string): Promise<SongWithTags | null> {
   const db = getDb()
@@ -82,6 +100,38 @@ export async function getSongById(id: string): Promise<SongWithTags | null> {
     ...song,
     tags: associatedTags
   }
+}
+
+/**
+ * FTS5 search over title/artist/lyrics. Returns list projection (no lyrics) capped 100–200.
+ */
+export async function searchSongs(query: string, limit?: number): Promise<SongWithTags[]> {
+  const ids = searchSongIdsViaFts(query, clampSongSearchLimit(limit))
+  if (ids.length === 0) return []
+
+  const db = getDb()
+  const rows = await db.select(songListColumns).from(songs).where(inArray(songs.id, ids)).all()
+
+  const byId = new Map(
+    rows.map((song) => [
+      song.id,
+      {
+        ...song,
+        lyrics: null,
+        verseArrangement: null,
+        tags: [] as SongTagInfo[]
+      }
+    ])
+  )
+
+  const tagMappings = await getTagsForSongs(ids)
+  const ordered: SongWithTags[] = []
+  for (const id of ids) {
+    const song = byId.get(id)
+    if (!song) continue
+    ordered.push({ ...song, tags: tagMappings[id] || [] })
+  }
+  return ordered
 }
 
 /**
@@ -132,6 +182,17 @@ export async function createSong(
         .run()
     }
   })
+
+  try {
+    upsertSongFts({
+      id: songData.id,
+      title: songData.title,
+      artist: songData.artist,
+      lyrics: songData.lyrics
+    })
+  } catch (err) {
+    console.warn('Failed to upsert song FTS row:', err)
+  }
 }
 
 /**
@@ -158,7 +219,6 @@ export async function updateSong(
     }
 
     if (tagNames !== undefined) {
-      // Remove previous mapping links
       tx.delete(songTags).where(eq(songTags.songId, id)).run()
 
       for (const tagName of tagNames) {
@@ -183,6 +243,20 @@ export async function updateSong(
       }
     }
   })
+
+  try {
+    const full = await db.select().from(songs).where(eq(songs.id, id)).get()
+    if (full) {
+      upsertSongFts({
+        id: full.id,
+        title: full.title,
+        artist: full.artist,
+        lyrics: full.lyrics
+      })
+    }
+  } catch (err) {
+    console.warn('Failed to upsert song FTS row after update:', err)
+  }
 }
 
 /**
@@ -191,6 +265,11 @@ export async function updateSong(
 export async function deleteSong(id: string): Promise<void> {
   const db = getDb()
   await db.delete(songs).where(eq(songs.id, id)).run()
+  try {
+    deleteSongFromFts(id)
+  } catch (err) {
+    console.warn('Failed to delete song FTS row:', err)
+  }
 }
 
 /**
@@ -231,29 +310,33 @@ async function getTagsForSongs(songIds: string[]): Promise<Record<string, SongTa
     })
     .from(songTags)
     .innerJoin(tags, eq(songTags.tagId, tags.id))
+    .where(inArray(songTags.songId, songIds))
     .all()
 
   return allMappings.reduce<Record<string, SongTagInfo[]>>((acc, mapping) => {
-    if (songIds.includes(mapping.songId)) {
-      if (!acc[mapping.songId]) {
-        acc[mapping.songId] = []
-      }
-      acc[mapping.songId].push(mapping.tag)
+    if (!acc[mapping.songId]) {
+      acc[mapping.songId] = []
     }
+    acc[mapping.songId].push(mapping.tag)
     return acc
   }, {})
 }
 
 /**
- * Get recently used songs.
+ * Get recently used songs (list projection — no lyrics).
  */
 export async function getRecentSongs(limit = 10): Promise<SongWithTags[]> {
   const db = getDb()
 
-  // Find unique songs ordered by latest opened_at in recent_items
   const recentRows = await db
     .select({
-      song: songs,
+      id: songs.id,
+      title: songs.title,
+      artist: songs.artist,
+      composer: songs.composer,
+      isFavorite: songs.isFavorite,
+      createdAt: songs.createdAt,
+      updatedAt: songs.updatedAt,
       latestOpened: sql<number>`MAX(${recentItems.openedAt})`
     })
     .from(recentItems)
@@ -264,24 +347,38 @@ export async function getRecentSongs(limit = 10): Promise<SongWithTags[]> {
     .limit(limit)
     .all()
 
-  const songIds = recentRows.map((r) => r.song.id)
+  const songIds = recentRows.map((r) => r.id)
   const tagMappings = await getTagsForSongs(songIds)
 
   return recentRows.map((r) => ({
-    ...r.song,
-    tags: tagMappings[r.song.id] || []
+    id: r.id,
+    title: r.title,
+    artist: r.artist,
+    composer: r.composer,
+    lyrics: null,
+    verseArrangement: null,
+    isFavorite: r.isFavorite,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    tags: tagMappings[r.id] || []
   }))
 }
 
 /**
- * Get most frequently used songs.
+ * Get most frequently used songs (list projection — no lyrics).
  */
 export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
   const db = getDb()
 
   const mostUsedRows = await db
     .select({
-      song: songs,
+      id: songs.id,
+      title: songs.title,
+      artist: songs.artist,
+      composer: songs.composer,
+      isFavorite: songs.isFavorite,
+      createdAt: songs.createdAt,
+      updatedAt: songs.updatedAt,
       useCount: count()
     })
     .from(recentItems)
@@ -292,11 +389,19 @@ export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
     .limit(limit)
     .all()
 
-  const songIds = mostUsedRows.map((r) => r.song.id)
+  const songIds = mostUsedRows.map((r) => r.id)
   const tagMappings = await getTagsForSongs(songIds)
 
   return mostUsedRows.map((r) => ({
-    ...r.song,
-    tags: tagMappings[r.song.id] || []
+    id: r.id,
+    title: r.title,
+    artist: r.artist,
+    composer: r.composer,
+    lyrics: null,
+    verseArrangement: null,
+    isFavorite: r.isFavorite,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+    tags: tagMappings[r.id] || []
   }))
 }

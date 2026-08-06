@@ -64,6 +64,13 @@
       "when": 1786032000000,
       "tag": "0008_favorites_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1786300000000,
+      "tag": "0009_songs_fts",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,8 @@ export interface GlobalSearchContext {
 
 export interface GlobalSearchFetchers {
   searchMedia?: (query: string, limit: number) => Promise<MediaInfo[]>
+  /** FTS-backed song search — preferred over scanning ctx.songs lyrics. */
+  searchSongs?: (query: string, limit: number) => Promise<SongWithTags[]>
 }
 
 const PREFIX_MAP: Record<string, SearchTypeFilter> = {
@@ -199,25 +201,42 @@ export async function runGlobalSearch(
     return results.slice(0, limit)
   }
 
-  // Songs
-  for (const song of ctx.songs) {
-    const base = scoreMatch(
-      query,
-      song.title,
-      song.artist,
-      song.lyrics,
-      ...song.tags.map((t) => t.name)
+  const asyncJobs: Promise<void>[] = []
+
+  // Songs — prefer FTS IPC; fall back to title/artist/tags only (never lyrics in-memory)
+  if (fetchers.searchSongs && (filter === 'all' || filter === 'song')) {
+    asyncJobs.push(
+      fetchers.searchSongs(query, limit).then((items) => {
+        for (const song of items.slice(0, limit)) {
+          const base = scoreMatch(query, song.title, song.artist, ...song.tags.map((t) => t.name))
+          // FTS already matched (incl. lyrics); give a floor score if title/artist miss
+          const floored = base > 0 ? base : 45
+          const score = applyUsageBoost(floored, `song:${song.id}`, usage)
+          pushIfAllowed({
+            id: `song-${song.id}`,
+            type: 'song',
+            title: song.title,
+            subtitle: song.artist ? `Song · ${song.artist}` : 'Song',
+            score,
+            songId: song.id
+          })
+        }
+      })
     )
-    if (base <= 0) continue
-    const score = applyUsageBoost(base, `song:${song.id}`, usage)
-    pushIfAllowed({
-      id: `song-${song.id}`,
-      type: 'song',
-      title: song.title,
-      subtitle: song.artist ? `Song · ${song.artist}` : 'Song',
-      score,
-      songId: song.id
-    })
+  } else {
+    for (const song of ctx.songs) {
+      const base = scoreMatch(query, song.title, song.artist, ...song.tags.map((t) => t.name))
+      if (base <= 0) continue
+      const score = applyUsageBoost(base, `song:${song.id}`, usage)
+      pushIfAllowed({
+        id: `song-${song.id}`,
+        type: 'song',
+        title: song.title,
+        subtitle: song.artist ? `Song · ${song.artist}` : 'Song',
+        score,
+        songId: song.id
+      })
+    }
   }
 
   // Slide decks
@@ -300,8 +319,6 @@ export async function runGlobalSearch(
   }
 
   // Async: full media library
-  const asyncJobs: Promise<void>[] = []
-
   if (fetchers.searchMedia && (filter === 'all' || filter === 'media')) {
     asyncJobs.push(
       fetchers.searchMedia(query, limit).then((items) => {

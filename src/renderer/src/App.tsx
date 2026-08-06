@@ -902,35 +902,50 @@ function App(): React.JSX.Element {
     ]
   )
 
+  const loadFullSong = useCallback(async (song: SongWithTags): Promise<SongWithTags> => {
+    // List payloads omit lyrics; always hydrate via getById when lyrics are missing.
+    if (song.lyrics != null) return song
+    try {
+      const res = await window.api.songs.getById(song.id)
+      if (res.success && res.data) return res.data
+    } catch (err) {
+      console.error('Failed to load song lyrics:', err)
+    }
+    return song
+  }, [])
+
   const handlePreviewLibrarySong = useCallback(
     (song: SongWithTags): void => {
-      setActiveLibraryTab('songs')
-      if (editingSong !== null || isNewSong) {
-        setCenterPaneTab('slides')
-      } else {
-        setEditingSong(null)
-        setIsNewSong(false)
-        setCenterPaneTab('slides')
-      }
+      void (async () => {
+        const full = await loadFullSong(song)
+        setActiveLibraryTab('songs')
+        if (editingSong !== null || isNewSong) {
+          setCenterPaneTab('slides')
+        } else {
+          setEditingSong(null)
+          setIsNewSong(false)
+          setCenterPaneTab('slides')
+        }
 
-      // Drop foreground file media so Slide Viewer replaces Media Preview; keep BG (Neat/files/solids)
-      clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
-      setPreviewSong(song)
-      setPreviewSlideDeck(null)
-      setPreviewTitle('')
-      void window.api.songs.logRecentUsage(song.id)
-      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
-      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-      const parsedSlides = verses.map((verse, index) => ({
-        id: `${song.id}-preview-${index + 1}`,
-        text: verse.trim()
-      }))
+        clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+        setPreviewSong(full)
+        setPreviewSlideDeck(null)
+        setPreviewTitle('')
+        void window.api.songs.logRecentUsage(full.id)
+        const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
+        const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+        const parsedSlides = verses.map((verse, index) => ({
+          id: `${full.id}-preview-${index + 1}`,
+          text: verse.trim()
+        }))
 
-      setSlides(parsedSlides)
-      setActiveSlideId(parsedSlides[0]?.id || '')
-      setActiveServiceId('')
+        setSlides(parsedSlides)
+        setActiveSlideId(parsedSlides[0]?.id || '')
+        setActiveServiceId('')
+      })()
     },
     [
+      loadFullSong,
       editingSong,
       isNewSong,
       setSlides,
@@ -1018,37 +1033,40 @@ function App(): React.JSX.Element {
 
   const handleAddSongToFlow = useCallback(
     (song: SongWithTags): void => {
-      const newItemId = `song-${song.id}-${Date.now()}`
-      const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
-      const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-      const initialSlides = verses.map((verse, index) => ({
-        id: `${newItemId}-${index + 1}`,
-        text: verse.trim()
-      }))
+      void (async () => {
+        const full = await loadFullSong(song)
+        const newItemId = `song-${full.id}-${Date.now()}`
+        const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
+        const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+        const initialSlides = verses.map((verse, index) => ({
+          id: `${newItemId}-${index + 1}`,
+          text: verse.trim()
+        }))
 
-      const newItem: ServiceItem = {
-        id: newItemId,
-        title: song.title,
-        type: 'song'
-      }
-
-      setSlidesForItem(newItemId, initialSlides)
-      setItems(insertAfterActive(items, activeServiceId, newItem))
-      setHasUnsavedChanges(true)
-
-      window.api.songs.logRecentUsage(song.id).then((res) => {
-        if (!res.success) {
-          console.error('Failed to log song usage:', res.error)
+        const newItem: ServiceItem = {
+          id: newItemId,
+          title: full.title,
+          type: 'song'
         }
-      })
 
-      toast(`Added "${song.title}" to service flow`, 'success')
+        setSlidesForItem(newItemId, initialSlides)
+        setItems(insertAfterActive(items, activeServiceId, newItem))
+        setHasUnsavedChanges(true)
 
-      if (items.length === 0) {
-        handleSelectService(newItemId)
-      }
+        window.api.songs.logRecentUsage(full.id).then((res) => {
+          if (!res.success) {
+            console.error('Failed to log song usage:', res.error)
+          }
+        })
+
+        toast(`Added "${full.title}" to service flow`, 'success')
+
+        if (items.length === 0) {
+          handleSelectService(newItemId)
+        }
+      })()
     },
-    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
+    [loadFullSong, items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
 
   const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
@@ -1455,7 +1473,7 @@ function App(): React.JSX.Element {
           setCenterPaneTab('editor')
           toast(`Loaded imported song "${tempSong.title}" for review.`, 'success')
         } else {
-          const { createSong } = useSongStore.getState()
+          const { createSong, fetchSongs } = useSongStore.getState()
           let successCount = 0
           for (const imported of parsedSongs) {
             const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
@@ -1471,12 +1489,15 @@ function App(): React.JSX.Element {
                 createdAt: new Date(),
                 updatedAt: new Date()
               },
-              imported.tagNames
+              imported.tagNames,
+              { skipRefresh: true }
             )
             if (success) {
               successCount++
             }
           }
+          await fetchSongs()
+          void window.api.songs.rebuildFts()
           toast(`Successfully bulk imported ${successCount} songs to library.`, 'success')
         }
       } catch (err: unknown) {
@@ -1488,6 +1509,8 @@ function App(): React.JSX.Element {
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
+      const full =
+        song.lyrics != null ? song : (await window.api.songs.getById(song.id)).data || song
       const filters = [
         { name: 'JSON Song File', extensions: ['json'] },
         { name: 'Text Lyrics File', extensions: ['txt'] }
@@ -1495,7 +1518,7 @@ function App(): React.JSX.Element {
 
       const selectRes = await window.api.fs.selectSavePath({
         title: 'Export Song',
-        defaultPath: `${song.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`,
+        defaultPath: `${full.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`,
         filters
       })
 
@@ -1505,7 +1528,7 @@ function App(): React.JSX.Element {
 
       const savePath = selectRes.data
       const isJson = savePath.endsWith('.json')
-      const content = isJson ? serializeSongToJson(song) : serializeSongToTxt(song)
+      const content = isJson ? serializeSongToJson(full) : serializeSongToTxt(full)
 
       const writeRes = await window.api.fs.writeFile(savePath, content)
       if (writeRes.success) {
@@ -1538,6 +1561,24 @@ function App(): React.JSX.Element {
     const { createSong, fetchSongs } = useSongStore.getState()
     let successCount = 0
     let failedCount = 0
+    const CHUNK = 20
+
+    type PendingSong = {
+      data: {
+        id: string
+        title: string
+        artist: string | null
+        composer: string | null
+        lyrics: string | null
+        verseArrangement: string | null
+        isFavorite: boolean
+        createdAt: Date
+        updatedAt: Date
+      }
+      tags: string[]
+    }
+
+    const pending: PendingSong[] = []
 
     for (const filePath of filePaths) {
       try {
@@ -1552,10 +1593,9 @@ function App(): React.JSX.Element {
         const parsedSongs = parseImportedSong(readRes.data, fileName)
 
         for (const imported of parsedSongs) {
-          const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-          const success = await createSong(
-            {
-              id: newId,
+          pending.push({
+            data: {
+              id: `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
               title: imported.title,
               artist: imported.artist,
               composer: imported.composer,
@@ -1565,26 +1605,56 @@ function App(): React.JSX.Element {
               createdAt: new Date(),
               updatedAt: new Date()
             },
-            imported.tagNames
-          )
-          if (success) {
-            successCount++
-          } else {
-            failedCount++
-          }
+            tags: imported.tagNames || []
+          })
         }
       } catch {
         failedCount++
       }
     }
 
-    await fetchSongs()
-    if (failedCount === 0) {
-      toast(`Successfully imported ${successCount} songs to library.`, 'success')
-    } else {
-      toast(`Imported ${successCount} songs. ${failedCount} files failed to import.`, 'warning')
+    const total = pending.length
+    if (total === 0) {
+      toast('No songs found to import.', 'warning')
+      return
     }
-  }, [toast])
+
+    const toastId = toast(`Importing songs (0/${total})…`, 'info', 0)
+
+    for (let i = 0; i < pending.length; i += CHUNK) {
+      const chunk = pending.slice(i, i + CHUNK)
+      for (const item of chunk) {
+        const success = await createSong(item.data, item.tags, { skipRefresh: true })
+        if (success) successCount++
+        else failedCount++
+      }
+      const done = Math.min(i + CHUNK, total)
+      updateToast(toastId, {
+        message: `Importing songs (${done}/${total})…`,
+        progress: Math.round((done / total) * 100)
+      })
+      await new Promise((r) => setTimeout(r, 0))
+    }
+
+    await fetchSongs()
+    void window.api.songs.rebuildFts()
+
+    if (failedCount === 0) {
+      updateToast(toastId, {
+        message: `Successfully imported ${successCount} songs to library.`,
+        type: 'success',
+        progress: 100,
+        duration: 3500
+      })
+    } else {
+      updateToast(toastId, {
+        message: `Imported ${successCount} songs. ${failedCount} failed.`,
+        type: 'warning',
+        progress: 100,
+        duration: 4500
+      })
+    }
+  }, [toast, updateToast])
 
   const handleExportLibrary = useCallback(async (): Promise<void> => {
     const { songs } = useSongStore.getState()
@@ -2193,6 +2263,10 @@ function App(): React.JSX.Element {
           searchMedia: async (q, limit) => {
             const res = await window.api.media.search(q, limit)
             return res.success && res.data ? res.data : []
+          },
+          searchSongs: async (q, limit) => {
+            const res = await window.api.songs.search(q, limit)
+            return res.success && res.data ? res.data : []
           }
         }
       )
@@ -2357,22 +2431,25 @@ function App(): React.JSX.Element {
             return
           }
           checkUnsavedChanges(() => {
-            setEditingSong(song)
-            setIsNewSong(false)
-            setIsImportingSong(false)
-            setCenterPaneTab('editor')
-            clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
-            setPreviewSong(song)
-            setPreviewTitle('')
-            const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
-            const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-            const parsedSlides = verses.map((verse, index) => ({
-              id: `${song.id}-preview-${index + 1}`,
-              text: verse.trim()
-            }))
-            setSlides(parsedSlides)
-            setActiveSlideId(parsedSlides[0]?.id || '')
-            setActiveServiceId('')
+            void (async () => {
+              const full = await loadFullSong(song)
+              setEditingSong(full)
+              setIsNewSong(false)
+              setIsImportingSong(false)
+              setCenterPaneTab('editor')
+              clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+              setPreviewSong(full)
+              setPreviewTitle('')
+              const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
+              const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+              const parsedSlides = verses.map((verse, index) => ({
+                id: `${full.id}-preview-${index + 1}`,
+                text: verse.trim()
+              }))
+              setSlides(parsedSlides)
+              setActiveSlideId(parsedSlides[0]?.id || '')
+              setActiveServiceId('')
+            })()
           })
           return
         }
@@ -2444,6 +2521,7 @@ function App(): React.JSX.Element {
       handleAddSongToFlow,
       handleAddMediaToFlow,
       handleAddSlideDeckToFlow,
+      loadFullSong,
       setActiveSlideId,
       setSlides,
       setActiveServiceId,
@@ -3539,24 +3617,26 @@ function App(): React.JSX.Element {
                           return
                         }
                         checkUnsavedChanges(() => {
-                          setEditingSong(song)
-                          setIsNewSong(false)
-                          setIsImportingSong(false)
-                          setCenterPaneTab('editor')
-                          clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+                          void (async () => {
+                            const full = await loadFullSong(song)
+                            setEditingSong(full)
+                            setIsNewSong(false)
+                            setIsImportingSong(false)
+                            setCenterPaneTab('editor')
+                            clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
-                          // Preview song slides in background
-                          setPreviewSong(song)
-                          setPreviewTitle('')
-                          const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
-                          const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-                          const parsedSlides = verses.map((verse, index) => ({
-                            id: `${song.id}-preview-${index + 1}`,
-                            text: verse.trim()
-                          }))
-                          setSlides(parsedSlides)
-                          setActiveSlideId(parsedSlides[0]?.id || '')
-                          setActiveServiceId('')
+                            setPreviewSong(full)
+                            setPreviewTitle('')
+                            const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
+                            const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+                            const parsedSlides = verses.map((verse, index) => ({
+                              id: `${full.id}-preview-${index + 1}`,
+                              text: verse.trim()
+                            }))
+                            setSlides(parsedSlides)
+                            setActiveSlideId(parsedSlides[0]?.id || '')
+                            setActiveServiceId('')
+                          })()
                         })
                       }}
                       onExportSong={handleExportSong}

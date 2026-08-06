@@ -23,12 +23,14 @@ module.exports = {
           module: 'commonjs',
           moduleResolution: 'node',
           target: 'ES2022',
-          types: ['jest', 'node']
+          types: ['jest', 'node'],
+          isolatedModules: true
         },
         diagnostics: {
           ignoreCodes: [1343]
         }
       }
     ]
-  }
+  },
+  setupFiles: ['<rootDir>/tests/unit/jest.setup.ts']
 }
