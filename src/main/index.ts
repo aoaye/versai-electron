@@ -6,6 +6,7 @@ import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
+import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -66,6 +67,13 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+// Graceful quit: mark clean exit. Quitting flag prevents a late autosave flush
+// from re-dirtying the crash-recovery index after beforeunload.
+app.on('before-quit', () => {
+  setAppQuitting(true)
+  markCleanExitSync()
 })
 
 // In this file you can include the rest of your app's specific main process

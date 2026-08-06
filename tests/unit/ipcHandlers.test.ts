@@ -40,7 +40,9 @@ describe('IPC Handlers Registration', () => {
       'app:installUpdate',
       'db:query',
       'project:open',
-      'project:autosave'
+      'project:autosave',
+      'project:autosave:probe',
+      'project:autosave:discard'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])

@@ -11,3 +11,9 @@ export type {
   AutosaveStatusListener,
   AutosaveEngineOptions
 } from './engine'
+export {
+  buildSessionRestorePlan,
+  applySessionRestore,
+  formatAutosaveSavedAt
+} from './restoreSession'
+export type { SessionRestorePlan, ApplySessionRestoreDeps } from './restoreSession'

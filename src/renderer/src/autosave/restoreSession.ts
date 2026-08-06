@@ -1,0 +1,130 @@
+import type {
+  AutosaveSnapshot,
+  PanelStates,
+  ProjectItem,
+  ProjectMetadata,
+  ProjectSlide
+} from '../../../shared/types'
+
+/** Pure mapping from autosave snapshot → values applied during crash restore. */
+export interface SessionRestorePlan {
+  project: ProjectMetadata | null
+  items: ProjectItem[]
+  slidesByItemId: Record<string, ProjectSlide[]>
+  activeId: string
+  liveId: string
+  previewSlides: ProjectSlide[]
+  activeSlideId: string
+  liveSlides: ProjectSlide[]
+  liveSlideId: string
+  liveOutputText: string
+  selectedTab?: string
+  panelStates?: PanelStates
+  hasUnsavedChanges: true
+}
+
+function resolveSlideId(slides: ProjectSlide[], preferredId: string): string {
+  if (!slides.length) return ''
+  if (preferredId && slides.some((s) => s.id === preferredId)) return preferredId
+  return slides[0].id
+}
+
+/**
+ * Build a restore plan from an autosave snapshot (no store side effects).
+ * Preview/live slide lists come from session activeId / liveId in slidesByItemId.
+ */
+export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRestorePlan {
+  const slidesByItemId = { ...snapshot.slidesByItemId }
+  const items = [...snapshot.items]
+  const activeId = snapshot.session.activeId || items[0]?.id || ''
+  const liveId = snapshot.session.liveId || ''
+
+  const previewSlides = activeId ? [...(slidesByItemId[activeId] || [])] : []
+  const liveSlides = liveId ? [...(slidesByItemId[liveId] || [])] : []
+
+  const activeSlideId = resolveSlideId(previewSlides, snapshot.session.activeSlideId)
+  const liveSlideId = resolveSlideId(liveSlides, snapshot.session.liveSlideId)
+  const liveOutputText = liveSlides.find((s) => s.id === liveSlideId)?.text || ''
+
+  return {
+    project: snapshot.project,
+    items,
+    slidesByItemId,
+    activeId,
+    liveId,
+    previewSlides,
+    activeSlideId,
+    liveSlides,
+    liveSlideId,
+    liveOutputText,
+    selectedTab: snapshot.session.selectedTab,
+    panelStates: snapshot.session.panelStates ? { ...snapshot.session.panelStates } : undefined,
+    hasUnsavedChanges: true
+  }
+}
+
+export function formatAutosaveSavedAt(savedAt?: number): string {
+  if (!savedAt) return 'Unknown time'
+  try {
+    return new Date(savedAt).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    })
+  } catch {
+    return 'Unknown time'
+  }
+}
+
+export interface ApplySessionRestoreDeps {
+  setActiveProject: (project: ProjectMetadata | null) => void
+  addRecentProject: (project: ProjectMetadata) => void | Promise<void>
+  clearHistory: () => void
+  replaceAllSlides: (record: Record<string, ProjectSlide[]>) => void
+  setItems: (items: ProjectItem[], skipHistory?: boolean) => void
+  setActiveId: (id: string) => void
+  setLiveId: (id: string) => void
+  setSlides: (slides: ProjectSlide[]) => void
+  setActiveSlideId: (id: string) => void
+  setLiveSlides: (slides: ProjectSlide[]) => void
+  setLiveSlideId: (id: string) => void
+  setLiveOutputText: (text: string) => void
+  updateSettings: (partial: {
+    selectedTab?: string
+    panelStates?: PanelStates
+  }) => void | Promise<void>
+  setHasUnsavedChanges: (dirty: boolean) => void
+}
+
+/** Apply restore plan into app stores / local state. */
+export async function applySessionRestore(
+  snapshot: AutosaveSnapshot,
+  deps: ApplySessionRestoreDeps
+): Promise<SessionRestorePlan> {
+  const plan = buildSessionRestorePlan(snapshot)
+
+  deps.clearHistory()
+  deps.replaceAllSlides(plan.slidesByItemId)
+  deps.setItems(plan.items, true)
+  deps.setActiveId(plan.activeId)
+  deps.setLiveId(plan.liveId)
+  deps.setSlides(plan.previewSlides)
+  deps.setActiveSlideId(plan.activeSlideId)
+  deps.setLiveSlides(plan.liveSlides)
+  deps.setLiveSlideId(plan.liveSlideId)
+  deps.setLiveOutputText(plan.liveOutputText)
+
+  deps.setActiveProject(plan.project)
+  if (plan.project?.path) {
+    await deps.addRecentProject(plan.project)
+  }
+
+  const settingsPatch: { selectedTab?: string; panelStates?: PanelStates } = {}
+  if (plan.selectedTab) settingsPatch.selectedTab = plan.selectedTab
+  if (plan.panelStates) settingsPatch.panelStates = plan.panelStates
+  if (Object.keys(settingsPatch).length > 0) {
+    await deps.updateSettings(settingsPatch)
+  }
+
+  deps.setHasUnsavedChanges(true)
+  return plan
+}
