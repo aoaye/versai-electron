@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   MagnifyingGlass,
   Star,
@@ -232,9 +232,43 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       ? !!selectedSongId
       : !!activeBook && !!activeChapter && loadedVerses.length > 0
 
-  useEffect(() => {
-    fetchSongs()
+  // VRS-067: do not warm the full song library on mount — load when the library
+  // is focused / searched (global search also warms on demand).
+  const songsFetchRequested = useRef(false)
+  const ensureSongsLoaded = useCallback((): void => {
+    if (songsFetchRequested.current) return
+    songsFetchRequested.current = true
+    void fetchSongs()
   }, [fetchSongs])
+
+  useEffect(() => {
+    if (activeTab !== 'songs') return
+    const onFocusOrSearch = (): void => ensureSongsLoaded()
+    // Soft warm after the panel is visible without competing with operator-ready.
+    let idleId: number | undefined
+    let timeoutId: ReturnType<typeof setTimeout> | undefined
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(onFocusOrSearch, { timeout: 4000 })
+    } else {
+      timeoutId = setTimeout(onFocusOrSearch, 2000)
+    }
+    return () => {
+      if (idleId !== undefined) win.cancelIdleCallback?.(idleId)
+      if (timeoutId !== undefined) clearTimeout(timeoutId)
+    }
+  }, [activeTab, ensureSongsLoaded])
+
+  const handleSearchChange = useCallback(
+    (value: string): void => {
+      ensureSongsLoaded()
+      setSearchQuery(value)
+    },
+    [ensureSongsLoaded, setSearchQuery]
+  )
 
   const filteredSongs = getFilteredSongs()
   const tagsList = getAllTags()
@@ -282,7 +316,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   )
 
   return (
-    <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden">
+    <div
+      className="flex flex-col h-full bg-background-elevated select-none overflow-hidden"
+      onFocusCapture={ensureSongsLoaded}
+      onPointerDownCapture={ensureSongsLoaded}
+    >
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">
           {dragHandle}
@@ -358,7 +396,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search title, lyrics, or artist..."
                 className="w-full text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors"
               />

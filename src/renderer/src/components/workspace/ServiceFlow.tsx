@@ -33,7 +33,8 @@ import {
   ArrowDown,
   FileText,
   Trash,
-  Video
+  Video,
+  Spinner
 } from '@phosphor-icons/react'
 import { Dropdown, DropdownItem } from '../ui'
 
@@ -84,6 +85,8 @@ export interface ServiceFlowProps {
   /** VRS-061: frequently used songs when the flow is empty */
   suggestedSongs?: { id: string; title: string }[]
   onAddSuggestedSong?: (id: string) => void
+  /** VRS-067: last-project (or other) open in progress — chrome stays usable */
+  isOpeningProject?: boolean
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
@@ -407,7 +410,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onSaveTemplate,
   dragHandle,
   suggestedSongs = [],
-  onAddSuggestedSong
+  onAddSuggestedSong,
+  isOpeningProject = false
 }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -439,6 +443,14 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
           <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">
             Service Flow
           </span>
+          {isOpeningProject && (
+            <span
+              className="text-[9px] font-semibold text-action-primary animate-pulse"
+              data-testid="opening-project-indicator"
+            >
+              Opening project…
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-xs">
           {onUndo && (
@@ -565,7 +577,17 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
           </SortableContext>
         </DndContext>
 
-        {items.length === 0 && (
+        {isOpeningProject && items.length === 0 && (
+          <div
+            className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center"
+            data-testid="opening-project-empty"
+          >
+            <Spinner size={22} className="text-action-primary animate-spin" />
+            <span className="text-[10px] text-text-muted font-medium">Opening project…</span>
+          </div>
+        )}
+
+        {!isOpeningProject && items.length === 0 && (
           <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center">
             <Presentation size={28} weight="thin" className="text-text-muted opacity-50" />
             <span className="text-[10px] text-text-muted font-medium opacity-70">

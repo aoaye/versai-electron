@@ -165,7 +165,8 @@ export interface OutputProfile {
   /**
    * When true, this output window should be open.
    * Audience defaults to true; stage/stream default false.
-   * Go Live never opens windows — only these toggles do.
+   * Go Live never opens windows — Outputs panel toggles and deferred
+   * post-operator-ready idle restore do (VRS-067; not at settings hydrate).
    */
   enabled?: boolean
   displayId?: number
