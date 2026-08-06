@@ -302,6 +302,20 @@ Manage downloads and CPU-friendly model options.
 
 ---
 
+## EPIC 22: PRESENTATION TAKE BEHAVIOURS (POST-MVP)
+
+> After MVP + VRS-073. Extends the Preview/Live engine (VRS-029) without removing Manual take.
+> Default stays Manual for sermons/announcements/media; songs can opt into faster behaviours.
+> Existing shortcuts (arrows = live, Shift+arrows = preview, double-click / Space = take) remain valid until these land.
+
+### VRS-088 — Add Auto Live Take Behaviour for Songs
+While a song is live, Next / verse click publishes immediately (no Go Live per verse). Do not auto-publish when switching service items.
+
+### VRS-089 — Add Follow Preview Take Behaviour
+After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
+
+---
+
 ## EPIC 19: PACKAGING + RELEASE
 
 ### VRS-076 — Configure Production Builds
@@ -362,7 +376,7 @@ Ship MVP after:
 
 # POST-MVP
 
-VRS-072 onward (AI features), then closed beta ops (VRS-078–081) once hardening + outputs + reliability are green.
+VRS-072 onward (AI features), **Epic 22 take behaviours (VRS-088–089)** after VRS-073, then closed beta ops (VRS-078–081) once hardening + outputs + reliability are green.
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 
@@ -374,6 +388,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 |---------|--------|
 | Real audience / stage / stream windows, display routing | Epic 13 (VRS-054–058) |
 | Global search / quick insert / recents, virtualization | Epic 14 / 16 (VRS-059–061, VRS-066) |
+| Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073 |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065) — depends on VRS-083 first |
 | Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
 | IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |

@@ -314,6 +314,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           {/* Song List Content */}
           <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[2px]">
             <QuickAccessStrip
+              storageKey="versai.quickAccess.songs.collapsed"
               pinned={songs
                 .filter((s) => s.isFavorite)
                 .slice(0, 8)
