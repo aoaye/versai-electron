@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { StagePayload } from '../../shared/types'
 import { Clock } from '@phosphor-icons/react'
 import versaiLogoWhite from './assets/logos/versai-white.png'
+import { PanelErrorBoundary } from './components/ui'
 
 export default function StageApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StagePayload | null>(null)
@@ -150,9 +151,15 @@ export default function StageApp(): React.JSX.Element {
   }
 
   return (
-    <div className="w-screen h-screen bg-black overflow-hidden relative font-sans">
-      {renderTopBar()}
-      <div className="absolute inset-0 pt-32 pb-8">{renderMainContent()}</div>
-    </div>
+    <PanelErrorBoundary
+      area="displays"
+      variant="output"
+      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${isLogoOnly}|${countdownTimeLeft ?? ''}`}
+    >
+      <div className="w-screen h-screen bg-black overflow-hidden relative font-sans">
+        {renderTopBar()}
+        <div className="absolute inset-0 pt-32 pb-8">{renderMainContent()}</div>
+      </div>
+    </PanelErrorBoundary>
   )
 }

@@ -332,10 +332,10 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       if (!res.success) {
         removeListener()
         toastApi.updateToast(toastId, {
-          message: res.error?.message || 'Import failed',
+          message: `${res.error?.message || 'Import failed'}. Retry Import File or check the path.`,
           type: 'danger',
           progress: undefined,
-          duration: 4000
+          duration: 4500
         })
       } else if (res.data && res.data.length === 0) {
         // User cancelled the dialog
@@ -351,10 +351,10 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       removeListener()
       const message = e instanceof Error ? e.message : String(e)
       toastApi.updateToast(toastId, {
-        message: `Import error: ${message}`,
+        message: `Import error: ${message}. Retry Import File or check the path.`,
         type: 'danger',
         progress: undefined,
-        duration: 4000
+        duration: 4500
       })
       console.error('Failed to import files:', e)
     }
@@ -399,20 +399,20 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       if (!res.success) {
         removeListener()
         toastApi.updateToast(toastId, {
-          message: res.error?.message || 'Import failed',
+          message: `${res.error?.message || 'Import failed'}. Retry drop/import or check the path.`,
           type: 'danger',
           progress: undefined,
-          duration: 4000
+          duration: 4500
         })
       }
     } catch (e) {
       removeListener()
       const message = e instanceof Error ? e.message : String(e)
       toastApi.updateToast(toastId, {
-        message: `Import error: ${message}`,
+        message: `Import error: ${message}. Retry drop/import or check the path.`,
         type: 'danger',
         progress: undefined,
-        duration: 4000
+        duration: 4500
       })
       console.error('Failed to import dropped files:', e)
     }

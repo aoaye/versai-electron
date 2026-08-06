@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import type { AudiencePayload } from '../../shared/types'
 import { LiveRenderer } from './components/workspace/LiveRenderer'
+import { PanelErrorBoundary } from './components/ui'
 
 export default function AudienceApp(): React.JSX.Element {
   const [payload, setPayload] = useState<AudiencePayload | null>(null)
@@ -29,12 +30,18 @@ export default function AudienceApp(): React.JSX.Element {
 
   return (
     <div className="w-screen h-screen bg-black overflow-hidden m-0 p-0">
-      <LiveRenderer
-        payload={payload}
-        liveVideoRef={liveVideoRef}
-        liveAudioRef={liveAudioRef}
-        className="w-full h-full"
-      />
+      <PanelErrorBoundary
+        area="displays"
+        variant="output"
+        resetKey={`${payload.activeLiveSlide?.id ?? ''}|${payload.liveOutputText ?? ''}|${payload.isBlackout}|${payload.isClear}|${payload.isLogoOnly}`}
+      >
+        <LiveRenderer
+          payload={payload}
+          liveVideoRef={liveVideoRef}
+          liveAudioRef={liveAudioRef}
+          className="w-full h-full"
+        />
+      </PanelErrorBoundary>
     </div>
   )
 }
