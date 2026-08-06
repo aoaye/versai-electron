@@ -109,7 +109,7 @@ describe('PanelErrorBoundary', () => {
     })
 
     expect(container.querySelector('[data-testid="output-error-fallback"]')).not.toBeNull()
-    expect(container.textContent).toContain('Output error — waiting for next update')
+    expect(container.textContent).toContain('Output error - waiting for next update')
   })
 
   it('clears error when resetKey changes', () => {
