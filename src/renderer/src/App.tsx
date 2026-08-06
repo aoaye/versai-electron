@@ -35,7 +35,9 @@ import {
   SlideElement
 } from '../../shared/types'
 import type { DiagnosticStatus, DiagnosticCheckLevel } from '../../shared/diagnostics'
-import { logPanelError, exportDiagnostics, openLogsFolder } from './diagnostics/log'
+import { diagLog, logPanelError, exportDiagnostics, openLogsFolder } from './diagnostics/log'
+import { createStartupTiming } from './boot/startupTiming'
+import { mergeAudienceDisplayId, openEnabledOutputWindows } from './outputs/openEnabledOutputs'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
@@ -76,6 +78,39 @@ import {
   formatAutosaveSavedAt
 } from './autosave'
 import type { AutosaveStatus, AutosaveProbeSummary, AutosaveSnapshot } from '../../shared/types'
+
+/** Shared boot clock for VRS-067 timing diagnostics (signalReady vs last-project). */
+const startupTiming = createStartupTiming()
+
+let deferredOutputsScheduled = false
+
+/** Open enabled output windows once after operator-ready (idle), not on settings hydrate. */
+function scheduleDeferredEnabledOutputs(): void {
+  if (deferredOutputsScheduled) return
+  deferredOutputsScheduled = true
+
+  const run = (): void => {
+    const current = useSettingsStore.getState()
+    void openEnabledOutputWindows(current.outputs, {
+      updateAudienceDisplayId: async (displayId) => {
+        const outs = useSettingsStore.getState().outputs
+        if (!outs) return
+        await useSettingsStore.getState().updateSettings({
+          outputs: mergeAudienceDisplayId(outs, displayId)
+        })
+      }
+    })
+  }
+
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(run, { timeout: 5000 })
+  } else {
+    setTimeout(run, 2500)
+  }
+}
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -404,6 +439,8 @@ function App(): React.JSX.Element {
     onRestore?: () => void
     onDiscard?: () => void
   }>({ isOpen: false })
+  /** VRS-067: last-project open in flight — shell stays interactive */
+  const [isOpeningProject, setIsOpeningProject] = useState(false)
 
   const checkUnsavedChanges = useCallback(
     (action: () => void | Promise<void>) => {
@@ -570,6 +607,8 @@ function App(): React.JSX.Element {
   useEffect(() => {
     fetchInstalled()
     const timer = setTimeout(() => {
+      const signalReadyMs = startupTiming.mark('signal_ready_ms')
+      diagLog.info('system', 'signal_ready_ms', { signal_ready_ms: signalReadyMs })
       window.api.app.signalReady()
     }, 500)
     return () => clearTimeout(timer)
@@ -2772,6 +2811,15 @@ function App(): React.JSX.Element {
       // 1. Fetch configurations from backend
       await useSettingsStore.getState().loadSettings()
       const currentSettings = useSettingsStore.getState()
+      const settingsMs = startupTiming.mark('boot_settings_ms')
+      const operatorReadyMs = startupTiming.mark('operator_ready_ms')
+      diagLog.info('system', 'operator_ready_ms', {
+        operator_ready_ms: operatorReadyMs,
+        boot_settings_ms: settingsMs
+      })
+
+      // Defer enabled output windows until after operator-ready (idle) — not on critical path.
+      scheduleDeferredEnabledOutputs()
 
       // 2. Crash recovery gate (VRS-063) — before last-project / dashboard / new-project
       const probeRes = await window.api.project.probeAutosave()
@@ -2816,13 +2864,26 @@ function App(): React.JSX.Element {
       if (currentSettings.startupBehavior === 'last-project') {
         const lastProject = currentSettings.recentProjects?.[0]
         if (lastProject) {
-          const res = await window.api.project.open(lastProject.path)
-          if (res.success && res.data) {
-            handleProjectOpenSuccess(res.data)
-            toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
-          } else {
-            toast(res.error?.message || 'Failed to auto-load last project', 'danger')
-            setIsLaunchModalOpen(true)
+          setIsOpeningProject(true)
+          toast('Opening project…', 'info')
+          // Yield so chrome / Opening state can paint before heavy project.open
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          })
+          const openStarted = performance.now()
+          try {
+            const res = await window.api.project.open(lastProject.path)
+            const lastProjectMs = Math.round(performance.now() - openStarted)
+            diagLog.info('system', 'last_project_ms', { last_project_ms: lastProjectMs })
+            if (res.success && res.data) {
+              handleProjectOpenSuccess(res.data)
+              toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
+            } else {
+              toast(res.error?.message || 'Failed to auto-load last project', 'danger')
+              setIsLaunchModalOpen(true)
+            }
+          } finally {
+            setIsOpeningProject(false)
           }
         } else {
           toast('No recent project found. Showing Launch Dashboard.', 'info')
@@ -2977,52 +3038,6 @@ function App(): React.JSX.Element {
       unsubFlow()
     }
   }, [])
-
-  // Restore previously enabled outputs after settings load (does not open on Go Live)
-  useEffect(() => {
-    if (!outputs) return
-
-    const openEnabled = async (): Promise<void> => {
-      if (outputs.audience?.enabled) {
-        let audienceDisplayId = outputs.audience.displayId
-        // Fresh / unassigned Audience: prefer first external if present
-        if (audienceDisplayId === undefined) {
-          const res = await window.api.display?.getScreens()
-          const displays = res?.success && res.data ? res.data : []
-          const external = displays.find((d) => !d.isPrimary)
-          if (external) {
-            audienceDisplayId = external.id
-            await updateSettings({
-              outputs: {
-                ...outputs,
-                audience: { ...outputs.audience, displayId: external.id }
-              }
-            })
-          }
-        }
-        await window.api.audience.openWindow(audienceDisplayId)
-      }
-      if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
-        await window.api.stage?.openWindow(outputs.stage.displayId)
-      }
-      if (outputs.stream?.enabled) {
-        await window.api.stream?.openWindow(outputs.stream.displayId, {
-          transparent: outputs.stream.backgroundMode === 'transparent'
-        })
-      }
-    }
-
-    void openEnabled()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    outputs?.audience?.enabled,
-    outputs?.stage?.enabled,
-    outputs?.stream?.enabled,
-    outputs?.audience?.displayId,
-    outputs?.stage?.displayId,
-    outputs?.stream?.displayId,
-    outputs?.stream?.backgroundMode
-  ])
 
   // Audience auto-external on newly connected monitors; stage/stream clear dead assignments
   useEffect(() => {
@@ -3596,6 +3611,7 @@ function App(): React.JSX.Element {
                         const song = useSongStore.getState().songs.find((s) => s.id === id)
                         if (song) handleAddSongToFlow(song)
                       }}
+                      isOpeningProject={isOpeningProject}
                     />
                   </PanelErrorBoundary>
                 )}
@@ -4190,8 +4206,9 @@ function App(): React.JSX.Element {
           <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md mt-md">
             <label className="text-xs font-semibold text-text-secondary">Display Routing</label>
             <p className="text-[10px] text-text-muted mb-2xs">
-              Assign physical displays to each output. Enable only the outputs you need from the
-              Outputs panel — Go Live never opens windows automatically.
+              Assign physical displays to each output. Enable outputs from the Outputs panel — Go
+              Live never opens windows. Enabled windows reopen after the workspace is ready, not
+              during cold start.
             </p>
             {(
               [
