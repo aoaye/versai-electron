@@ -30,6 +30,98 @@ export interface SlideEditorProps {
   onConvertToNative?: () => void
 }
 
+function renderThumbnailVisual(slide: Slide): React.ReactNode {
+  if (slide.elements && slide.elements.length > 0) {
+    return (
+      <div className="absolute inset-0 z-0 bg-black">
+        {slide.elements.map((el, i) => {
+          const style: React.CSSProperties = {
+            position: 'absolute',
+            left: `${el.x}%`,
+            top: `${el.y}%`,
+            width: `${el.w}%`,
+            height: `${el.h}%`
+          }
+          if (el.type === 'image' && el.imagePath) {
+            return (
+              <div
+                key={i}
+                style={{
+                  ...style,
+                  backgroundImage: `url(${toLocalFileUrl(el.imagePath)})`,
+                  backgroundSize: 'contain',
+                  backgroundPosition: 'center',
+                  backgroundRepeat: 'no-repeat'
+                }}
+              />
+            )
+          }
+          if (el.type === 'text' && el.text) {
+            return (
+              <div
+                key={i}
+                className="overflow-hidden leading-tight"
+                style={{
+                  ...style,
+                  color: el.color || '#ffffff',
+                  fontSize: Math.max(5, (el.fontSize || 18) * 0.2),
+                  fontFamily: el.fontFamily || 'sans-serif',
+                  textAlign: el.align || 'center',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent:
+                    el.align === 'left'
+                      ? 'flex-start'
+                      : el.align === 'right'
+                        ? 'flex-end'
+                        : 'center',
+                  whiteSpace: 'pre-wrap',
+                  textShadow: '0 1px 2px rgba(0,0,0,0.8)'
+                }}
+              >
+                {el.text}
+              </div>
+            )
+          }
+          return null
+        })}
+      </div>
+    )
+  }
+
+  if (slide.layout === 'image-only' && slide.imagePath) {
+    return (
+      <div
+        className="absolute inset-0 z-0 bg-contain bg-center bg-no-repeat bg-black"
+        style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+      />
+    )
+  }
+
+  if (
+    slide.imagePath &&
+    (slide.layout === 'split-vertical' || slide.layout === 'split-horizontal')
+  ) {
+    return (
+      <div className="absolute inset-0 z-0 flex flex-col bg-black">
+        <div
+          className="flex-1 bg-cover bg-center"
+          style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+        />
+        {slide.text ? (
+          <div className="flex-1 flex items-center justify-center p-xs bg-black/50">
+            <span className="text-[8px] font-semibold text-white text-center line-clamp-2">
+              {slide.text}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  return null
+}
+
 export const SlideEditor: React.FC<SlideEditorProps> = ({
   slides,
   activeSlideId,
@@ -92,8 +184,13 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
           const isLive = slide.id === liveSlideId
 
           const hasCustomBg = slide.backgroundType && slide.backgroundType !== 'none'
+          const importedVisual = renderThumbnailVisual(slide)
+          const showPlainText = !importedVisual
 
           const getThumbnailStyle = (): React.CSSProperties => {
+            if (importedVisual) {
+              return { backgroundColor: '#000000' }
+            }
             if (slide.backgroundType === 'color') {
               return { backgroundColor: slide.backgroundColor || '#000000' }
             }
@@ -131,8 +228,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                     : 'border-border-subtle bg-background-elevated hover:border-border-strong'
               }`}
             >
+              {importedVisual}
+
               {/* If video background, render subtle background video element */}
-              {(slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
+              {!importedVisual &&
+                (slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
                 slide.backgroundImage &&
                 /\.(mp4|webm|mov|ogg)$/i.test(slide.backgroundImage) && (
                   <video
@@ -145,22 +245,24 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                   />
                 )}
 
-              {/* Slide text */}
-              <div
-                className={`relative z-10 text-[9px] font-semibold text-center break-words line-clamp-3 ${
-                  hasCustomBg
-                    ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
-                    : 'text-text-primary'
-                }`}
-              >
-                {slide.text}
-              </div>
+              {/* Slide text (native / lyric slides) */}
+              {showPlainText && (
+                <div
+                  className={`relative z-10 text-[9px] font-semibold text-center break-words line-clamp-3 ${
+                    hasCustomBg
+                      ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                      : 'text-text-primary'
+                  }`}
+                >
+                  {slide.text || (slide.imagePath ? '' : 'Empty slide')}
+                </div>
+              )}
 
               {/* Slide label */}
-              <div className="relative z-10 flex justify-between items-center mt-xs">
+              <div className="relative z-10 flex justify-between items-center mt-auto">
                 <span
                   className={`text-[8px] font-mono ${
-                    hasCustomBg
+                    hasCustomBg || importedVisual
                       ? 'text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
                       : 'text-text-muted'
                   }`}

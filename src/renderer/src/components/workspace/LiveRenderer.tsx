@@ -1,115 +1,10 @@
 import React, { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AudiencePayload, ProjectSlide } from '../../../../shared/types'
+import { AudiencePayload, ProjectSlide, SlideElement } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
+import { isNeatConfigName } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
-
-const NEAT_CONFIGS = {
-  'Ambient Purple Motion': {
-    colors: [
-      { color: '#55048F', enabled: true },
-      { color: '#970359', enabled: true },
-      { color: '#000000', enabled: true },
-      { color: '#000000', enabled: true },
-      { color: '#440474', enabled: true },
-      { color: '#D9007E', enabled: true }
-    ],
-    speed: 2.5,
-    horizontalPressure: 3,
-    verticalPressure: 4,
-    waveFrequencyX: 2,
-    waveFrequencyY: 3,
-    waveAmplitude: 5,
-    shadows: 1,
-    highlights: 5,
-    colorBrightness: 1,
-    colorSaturation: 7,
-    wireframe: false,
-    colorBlending: 9,
-    backgroundColor: '#003FFF',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 1,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Ethereal Cloud Slow': {
-    colors: [
-      { color: '#1E293B', enabled: true },
-      { color: '#0F172A', enabled: true },
-      { color: '#1E1B4B', enabled: true },
-      { color: '#312E81', enabled: true },
-      { color: '#38BDF8', enabled: true }
-    ],
-    speed: 1,
-    horizontalPressure: 2,
-    verticalPressure: 3,
-    waveFrequencyX: 1,
-    waveFrequencyY: 2,
-    waveAmplitude: 3,
-    shadows: 1,
-    highlights: 3,
-    colorBrightness: 0.8,
-    colorSaturation: 5,
-    wireframe: false,
-    colorBlending: 7,
-    backgroundColor: '#020617',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 0.5,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Golden Hour Flow': {
-    colors: [
-      { color: '#7C2D12', enabled: true },
-      { color: '#451A03', enabled: true },
-      { color: '#9A3412', enabled: true },
-      { color: '#B45309', enabled: true },
-      { color: '#F59E0B', enabled: true }
-    ],
-    speed: 1.5,
-    horizontalPressure: 2.5,
-    verticalPressure: 3.5,
-    waveFrequencyX: 1.5,
-    waveFrequencyY: 2.5,
-    waveAmplitude: 3.5,
-    shadows: 1,
-    highlights: 3.5,
-    colorBrightness: 0.9,
-    colorSaturation: 6,
-    wireframe: false,
-    colorBlending: 7,
-    backgroundColor: '#451A03',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 1,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  }
-}
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
@@ -272,10 +167,8 @@ export function LiveRenderer({
     }
 
     if (neatBg) {
-      if (NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]) {
-        return (
-          <NeatGradientBg config={NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]} type="live" />
-        )
+      if (isNeatConfigName(neatBg)) {
+        return <NeatGradientBg name={neatBg} type="live" />
       }
 
       const normalizedPath = neatBg.replace(/\\/g, '/')
@@ -323,6 +216,61 @@ export function LiveRenderer({
     return <div className="absolute inset-0 z-0 bg-black" />
   }
 
+  const renderElements = (elements: SlideElement[]): React.ReactNode => (
+    <div className="absolute inset-0 z-10">
+      {elements.map((el, i) => {
+        const style: React.CSSProperties = {
+          position: 'absolute',
+          left: `${el.x}%`,
+          top: `${el.y}%`,
+          width: `${el.w}%`,
+          height: `${el.h}%`
+        }
+        if (el.type === 'image' && el.imagePath) {
+          return (
+            <div
+              key={i}
+              style={{
+                ...style,
+                backgroundImage: `url(${toLocalFileUrl(el.imagePath)})`,
+                backgroundSize: 'contain',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat'
+              }}
+            />
+          )
+        }
+        if (el.type === 'text' && el.text) {
+          return (
+            <div
+              key={i}
+              style={{
+                ...style,
+                color: el.color || '#ffffff',
+                fontSize: compact
+                  ? Math.max(6, (el.fontSize || 18) * 0.25)
+                  : `${el.fontSize || 24}pt`,
+                fontFamily: el.fontFamily || 'sans-serif',
+                textAlign: el.align || 'center',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent:
+                  el.align === 'left' ? 'flex-start' : el.align === 'right' ? 'flex-end' : 'center',
+                overflow: 'hidden',
+                lineHeight: 1.2,
+                textShadow: '0 1px 3px rgba(0,0,0,0.8)',
+                whiteSpace: 'pre-wrap'
+              }}
+            >
+              {el.text}
+            </div>
+          )
+        }
+        return null
+      })}
+    </div>
+  )
+
   const renderSlideContent = (
     slide?: ProjectSlide,
     textOverride?: string,
@@ -336,6 +284,11 @@ export function LiveRenderer({
         : slide?.layout || 'text-only'
     const fontClass = isScriptureOverride ? getFontClass(scriptureFont) : 'font-sans'
     const hasImage = !!slide?.imagePath
+    const elements = slide?.elements
+
+    if (elements && elements.length > 0 && !isScriptureOverride) {
+      return renderElements(elements)
+    }
 
     if (!text && !hasImage) return null
 
@@ -451,28 +404,37 @@ export function LiveRenderer({
     }
   }
 
+  const hasSlideVisual =
+    !!liveOutputText ||
+    !!(
+      activeLiveSlide &&
+      (activeLiveSlide.text ||
+        activeLiveSlide.imagePath ||
+        (activeLiveSlide.elements && activeLiveSlide.elements.length > 0))
+    )
+
   return (
     <div
       className={`relative w-full h-full bg-black overflow-hidden flex items-center justify-center ${className}`}
     >
       {!isBlackout && renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture)}
 
-      {/* Output text */}
+      {/* Output text / imported slide visuals */}
       <AnimatePresence mode={animMode}>
         {!isBlackout &&
           !isLogoOnly &&
           !isClear &&
-          liveOutputText &&
+          hasSlideVisual &&
           !getIsForegroundMedia(liveBackgroundMedia) && (
             <motion.div
-              key={liveOutputText}
+              key={activeLiveSlide?.id || liveOutputText || 'slide'}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: durationSec, ease: 'easeInOut' }}
               className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
             >
-              {renderSlideContent(activeLiveSlide, liveOutputText, isLiveScripture)}
+              {renderSlideContent(activeLiveSlide, liveOutputText || undefined, isLiveScripture)}
             </motion.div>
           )}
       </AnimatePresence>

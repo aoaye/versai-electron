@@ -33,6 +33,7 @@ import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
+import { isNeatConfigName, isPlayableMediaPath } from './components/workspace/neatConfigs'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -478,8 +479,7 @@ function App(): React.JSX.Element {
     setOutputMode,
     setLiveOutputText
   } = useOutputStore()
-  const { previewBackgroundMedia, setPreviewBackgroundMedia, setLiveBackgroundMedia } =
-    useMediaStore()
+  const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
   const {
     panelStates,
     recentProjects,
@@ -548,6 +548,10 @@ function App(): React.JSX.Element {
       const item = items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
+          setActiveLibraryTab('songs')
+          setPreviewSong(null)
+          setPreviewSlideDeck(null)
+          setPreviewTitle('')
           setPreviewBackgroundMedia(item.filePath)
           setActiveServiceId(id)
           setSlides([{ id: `${id}-slide`, text: item.title }])
@@ -562,6 +566,12 @@ function App(): React.JSX.Element {
           setIsNewSong(false)
           setActiveLibraryTab('scriptures')
           setCenterPaneTab('scriptures')
+          {
+            const current = useMediaStore.getState().previewBackgroundMedia
+            if (isPlayableMediaPath(current)) {
+              setPreviewBackgroundMedia('')
+            }
+          }
 
           if (item.scriptureRef) {
             const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
@@ -597,6 +607,12 @@ function App(): React.JSX.Element {
           setCenterPaneTab('slides')
         }
 
+        {
+          const current = useMediaStore.getState().previewBackgroundMedia
+          if (isPlayableMediaPath(current)) {
+            setPreviewBackgroundMedia('')
+          }
+        }
         setPreviewSong(null)
         setPreviewSlideDeck(null)
         setPreviewTitle('')
@@ -644,7 +660,8 @@ function App(): React.JSX.Element {
       const item = items.find((it) => it.id === itemId)
       if (item && item.type === 'media') {
         if (item.filePath) {
-          setLiveBackgroundMedia(item.filePath)
+          setPreviewBackgroundMedia(item.filePath)
+          useMediaStore.getState().goLiveBackgroundMedia()
           setLiveId(itemId)
           toast(`Presenting media "${item.title}" live`, 'success')
         }
@@ -696,7 +713,10 @@ function App(): React.JSX.Element {
           setLoop(
             item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
           )
-          useMediaStore.getState().goLiveBackgroundMedia()
+          if (useMediaStore.getState().previewBackgroundMedia) {
+            useMediaStore.getState().goLiveBackgroundMedia()
+          }
+          setPreviewBackgroundMedia('')
           toast('Sent item live instantly!', 'success')
         })
       } else {
@@ -732,7 +752,10 @@ function App(): React.JSX.Element {
           setLiveOutputText('')
         }
         setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
-        useMediaStore.getState().goLiveBackgroundMedia()
+        if (useMediaStore.getState().previewBackgroundMedia) {
+          useMediaStore.getState().goLiveBackgroundMedia()
+        }
+        setPreviewBackgroundMedia('')
         toast('Sent item live instantly!', 'success')
       }
     },
@@ -751,13 +774,14 @@ function App(): React.JSX.Element {
       setLiveSlideId,
       setLiveOutputText,
       setLoop,
-      setLiveBackgroundMedia,
+      setPreviewBackgroundMedia,
       toast
     ]
   )
 
   const handlePreviewLibrarySong = useCallback(
     (song: SongWithTags): void => {
+      setActiveLibraryTab('songs')
       if (editingSong !== null || isNewSong) {
         setCenterPaneTab('slides')
       } else {
@@ -766,6 +790,13 @@ function App(): React.JSX.Element {
         setCenterPaneTab('slides')
       }
 
+      // Drop foreground file media so Slide Viewer replaces Media Preview; keep Neat/theme BGs
+      {
+        const current = useMediaStore.getState().previewBackgroundMedia
+        if (isPlayableMediaPath(current)) {
+          setPreviewBackgroundMedia('')
+        }
+      }
       setPreviewSong(song)
       setPreviewSlideDeck(null)
       setPreviewTitle('')
@@ -780,11 +811,27 @@ function App(): React.JSX.Element {
       setActiveSlideId(parsedSlides[0]?.id || '')
       setActiveServiceId('')
     },
-    [editingSong, isNewSong, setSlides, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
+    [
+      editingSong,
+      isNewSong,
+      setSlides,
+      setActiveSlideId,
+      setActiveServiceId,
+      setCenterPaneTab,
+      setPreviewBackgroundMedia,
+      setActiveLibraryTab
+    ]
   )
 
   const handlePreviewScripture = useCallback(
     (title: string, scriptureSlides: { id: string; text: string }[]): void => {
+      // Scripture viewer owns the center pane — clear foreground media overlay
+      {
+        const current = useMediaStore.getState().previewBackgroundMedia
+        if (isPlayableMediaPath(current)) {
+          setPreviewBackgroundMedia('')
+        }
+      }
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
@@ -817,7 +864,8 @@ function App(): React.JSX.Element {
       activeTranslationId,
       setSlides,
       setActiveSlideId,
-      setActiveServiceId
+      setActiveServiceId,
+      setPreviewBackgroundMedia
     ]
   )
 
@@ -911,6 +959,12 @@ function App(): React.JSX.Element {
 
   const handlePreviewSlideDeck = useCallback(
     (deck: SlideInfo): void => {
+      {
+        const current = useMediaStore.getState().previewBackgroundMedia
+        if (isPlayableMediaPath(current)) {
+          setPreviewBackgroundMedia('')
+        }
+      }
       setPreviewSong(null)
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
@@ -939,9 +993,18 @@ function App(): React.JSX.Element {
       setLoop(loopVal)
       setActiveSlideId(parsedSlides[0]?.id || '')
       setActiveServiceId('')
+      setActiveLibraryTab('songs')
       setCenterPaneTab('slides')
     },
-    [setSlides, setLoop, setActiveSlideId, setActiveServiceId, setCenterPaneTab]
+    [
+      setSlides,
+      setLoop,
+      setActiveSlideId,
+      setActiveServiceId,
+      setCenterPaneTab,
+      setPreviewBackgroundMedia,
+      setActiveLibraryTab
+    ]
   )
 
   const handleAddSlideDeckToFlow = useCallback(
@@ -986,10 +1049,15 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickMedia = useCallback(
     (filePath: string): void => {
-      setLiveBackgroundMedia(filePath)
+      // Align preview + live so one shared clock drives program (no dual playback)
+      setActiveLibraryTab('songs')
+      setPreviewSong(null)
+      setPreviewSlideDeck(null)
+      setPreviewBackgroundMedia(filePath)
+      useMediaStore.getState().goLiveBackgroundMedia()
       toast(`Presenting media live`, 'success')
     },
-    [setLiveBackgroundMedia, toast]
+    [setPreviewBackgroundMedia, setActiveLibraryTab, toast]
   )
 
   const handleAddMediaToFlow = useCallback(
@@ -3074,6 +3142,12 @@ function App(): React.JSX.Element {
                         setIsNewSong(false)
                         setIsImportingSong(false)
                         setCenterPaneTab('editor')
+                        {
+                          const current = useMediaStore.getState().previewBackgroundMedia
+                          if (isPlayableMediaPath(current)) {
+                            setPreviewBackgroundMedia('')
+                          }
+                        }
 
                         // Preview song slides in background
                         setPreviewSong(song)
@@ -3212,7 +3286,9 @@ function App(): React.JSX.Element {
                   onAddScriptureToFlow={handleAddScriptureToFlow}
                   projectId={activeProject?.id}
                 />
-              ) : previewBackgroundMedia !== '' ? (
+              ) : isPlayableMediaPath(previewBackgroundMedia) &&
+                !previewSong &&
+                !previewSlideDeck ? (
                 <MediaPreview
                   mediaPath={previewBackgroundMedia}
                   slideText={slides.find((s) => s.id === activeSlideId)?.text || ''}
@@ -3240,7 +3316,7 @@ function App(): React.JSX.Element {
                       .shift() || 'Media File'
                   }
                 />
-              ) : isSongActive ? (
+              ) : isSongActive || previewSong || previewSlideDeck ? (
                 <SlideEditor
                   slides={slides}
                   activeSlideId={activeSlideId}
@@ -3282,10 +3358,30 @@ function App(): React.JSX.Element {
             }
             bottom={
               <MediaBrowser
-                onSelectMedia={(filePath) => {
-                  setPreviewBackgroundMedia(filePath)
+                onSelectMedia={(selection) => {
+                  // Motion loops / theme labels — background only, never open Media Preview
+                  if (isNeatConfigName(selection) || !isPlayableMediaPath(selection)) {
+                    const current = useMediaStore.getState().previewBackgroundMedia
+                    if (isPlayableMediaPath(current)) {
+                      toast(
+                        'Close media preview (or Exit Preview) before changing the motion background.',
+                        'warning'
+                      )
+                      return
+                    }
+                    setPreviewBackgroundMedia(selection)
+                    toast(`Background set to "${selection}"`, 'success')
+                    return
+                  }
+
+                  // File media — leave scripture tab so Media Preview can show, replace center pane
+                  setActiveLibraryTab('songs')
+                  setPreviewSong(null)
+                  setPreviewSlideDeck(null)
+                  setPreviewTitle('')
+                  setPreviewBackgroundMedia(selection)
                   const baseName =
-                    filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                    selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
                     'Media File'
                   setSlides([{ id: 'preview-media-slide', text: baseName }])
                   setActiveSlideId('preview-media-slide')

@@ -8,151 +8,12 @@ import {
 } from '../../stores'
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
+import { isNeatConfigName } from './neatConfigs'
 import { Slide } from './SlideEditor'
 import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { OutputManager } from './OutputManager'
-
-const NEAT_CONFIGS = {
-  'Ambient Purple Motion': {
-    colors: [
-      { color: '#55048F', enabled: true },
-      { color: '#970359', enabled: true },
-      { color: '#000000', enabled: true },
-      { color: '#000000', enabled: true },
-      { color: '#440474', enabled: true },
-      { color: '#D9007E', enabled: true }
-    ],
-    speed: 2.5,
-    horizontalPressure: 3,
-    verticalPressure: 4,
-    waveFrequencyX: 2,
-    waveFrequencyY: 3,
-    waveAmplitude: 5,
-    shadows: 1,
-    highlights: 5,
-    colorBrightness: 1,
-    colorSaturation: 7,
-    wireframe: false,
-    colorBlending: 9,
-    backgroundColor: '#003FFF',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 1,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Ethereal Cloud Slow': {
-    colors: [
-      { color: '#1E293B', enabled: true },
-      { color: '#0F172A', enabled: true },
-      { color: '#1E1B4B', enabled: true },
-      { color: '#312E81', enabled: true },
-      { color: '#38BDF8', enabled: true }
-    ],
-    speed: 1,
-    horizontalPressure: 2,
-    verticalPressure: 3,
-    waveFrequencyX: 1,
-    waveFrequencyY: 2,
-    waveAmplitude: 3,
-    shadows: 1,
-    highlights: 3,
-    colorBrightness: 0.8,
-    colorSaturation: 5,
-    wireframe: false,
-    colorBlending: 7,
-    backgroundColor: '#020617',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 0.5,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Golden Hour Flow': {
-    colors: [
-      { color: '#7C2D12', enabled: true },
-      { color: '#451A03', enabled: true },
-      { color: '#9A3412', enabled: true },
-      { color: '#B45309', enabled: true },
-      { color: '#F59E0B', enabled: true }
-    ],
-    speed: 1.5,
-    horizontalPressure: 2.5,
-    verticalPressure: 3.5,
-    waveFrequencyX: 1.5,
-    waveFrequencyY: 2.5,
-    waveAmplitude: 4,
-    shadows: 1,
-    highlights: 4,
-    colorBrightness: 0.9,
-    colorSaturation: 6,
-    wireframe: false,
-    colorBlending: 8,
-    backgroundColor: '#0c0a09',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 0.7,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  },
-  'Deep Forest Aurora': {
-    colors: [
-      { color: '#064E3B', enabled: true },
-      { color: '#022C22', enabled: true },
-      { color: '#0F766E', enabled: true },
-      { color: '#115E59', enabled: true },
-      { color: '#34D399', enabled: true }
-    ],
-    speed: 1.2,
-    horizontalPressure: 2.2,
-    verticalPressure: 3.2,
-    waveFrequencyX: 1.2,
-    waveFrequencyY: 2.2,
-    waveAmplitude: 3.5,
-    shadows: 1,
-    highlights: 3.5,
-    colorBrightness: 0.85,
-    colorSaturation: 5.5,
-    wireframe: false,
-    colorBlending: 7.5,
-    backgroundColor: '#022c22',
-    backgroundAlpha: 1,
-    grainScale: 0,
-    grainSparsity: 0,
-    grainIntensity: 0,
-    grainSpeed: 0.6,
-    resolution: 1,
-    flowDistortionA: 0,
-    flowDistortionB: 0,
-    flowScale: 1,
-    flowEase: 0,
-    flowEnabled: true,
-    enableProceduralTexture: false
-  }
-}
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -320,16 +181,29 @@ export const OutputPreview: React.FC = () => {
     playback.isLooping
   ])
 
-  // Live output follows the same clock (shared mute/loop) and resumes mid-stream
+  // Live follows the shared clock only when preview and live are the same media.
+  // Otherwise live runs independently so previewing another clip does not hijack program.
   React.useEffect(() => {
-    syncFollower(getLiveActiveMediaElement(), {
-      forceMuted: false,
-      forceSeek: true
-    })
+    const previewNorm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+    const liveNorm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+    const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
+    const el = getLiveActiveMediaElement()
+
+    if (synced) {
+      syncFollower(el, { forceMuted: false, forceSeek: true })
+      return
+    }
+
+    if (!el) return
+    el.loop = true
+    if (el.paused) {
+      el.play().catch(() => {})
+    }
   }, [
     syncFollower,
     getLiveActiveMediaElement,
     liveBackgroundMedia,
+    previewBackgroundMedia,
     playback.seekEpoch,
     playback.isPlaying,
     playback.isLooping,
@@ -341,6 +215,18 @@ export const OutputPreview: React.FC = () => {
     role: 'preview' | 'live'
   ): void => {
     const el = e.currentTarget
+    const previewNorm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+    const liveNorm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+    const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
+
+    if (role === 'live' && !synced) {
+      // Independent program media — do not bind to the preview clock
+      el.loop = true
+      el.muted = playback.isMuted
+      el.play().catch(() => {})
+      return
+    }
+
     el.loop = playback.isLooping
     el.muted = role === 'preview' ? true : playback.isMuted
 
@@ -501,10 +387,8 @@ export const OutputPreview: React.FC = () => {
     }
 
     if (neatBg) {
-      if (NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]) {
-        return (
-          <NeatGradientBg config={NEAT_CONFIGS[neatBg as keyof typeof NEAT_CONFIGS]} type={type} />
-        )
+      if (isNeatConfigName(neatBg)) {
+        return <NeatGradientBg name={neatBg} type={type} />
       }
 
       const normalizedPath = neatBg.replace(/\\/g, '/')
