@@ -1,3 +1,5 @@
+import type { DiagnosticStatus, LogArea, LogLevel } from './diagnostics'
+
 export interface WindowState {
   x?: number
   y?: number
@@ -398,6 +400,17 @@ export interface VersaiAPI {
     installUpdate: () => Promise<IpcResponse<void>>
     exportBackup: () => Promise<IpcResponse<void>>
     importBackup: () => Promise<IpcResponse<void>>
+  }
+  diagnostics: {
+    log: (payload: {
+      level: LogLevel
+      area: LogArea
+      message: string
+      meta?: Record<string, unknown>
+    }) => Promise<IpcResponse<void>>
+    openLogs: () => Promise<IpcResponse<string>>
+    export: () => Promise<IpcResponse<{ filePath: string }>>
+    status: () => Promise<IpcResponse<DiagnosticStatus>>
   }
   window: {
     minimize: () => Promise<void>

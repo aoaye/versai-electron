@@ -20,6 +20,8 @@ import {
   probeAutosaveRecovery,
   discardAutosaveRecovery
 } from './autosaveService'
+import { registerDiagnosticsHandlers } from './diagnostics'
+import { log } from './diagnostics/logger'
 import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
@@ -135,6 +137,8 @@ function ensureDate(val: unknown): Date {
 }
 
 export function registerIpcHandlers(): void {
+  registerDiagnosticsHandlers()
+
   // Config handler (existing)
   ipcMain.handle('get-config', async () => {
     return loadAppConfig()
@@ -908,6 +912,7 @@ export function registerIpcHandlers(): void {
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
+        void log.error('files', 'Autosave write failed', { message })
         return { success: false, error: { message } }
       }
     }
@@ -1492,6 +1497,7 @@ export function registerIpcHandlers(): void {
         return { success: true, data: importedItems }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
+        void log.error('media', 'Media importFiles failed', { message, mediaType })
         return { success: false, error: { message } }
       }
     }
@@ -1612,6 +1618,7 @@ export function registerIpcHandlers(): void {
         return { success: true, data: importedItems }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
+        void log.error('media', 'Media importFromPaths failed', { message })
         return { success: false, error: { message } }
       }
     }

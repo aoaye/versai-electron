@@ -3,6 +3,7 @@ import React, { Component, type ErrorInfo, type ReactNode } from 'react'
 import { ArrowsClockwise, Trash, FileText, Warning } from '@phosphor-icons/react'
 import { useToast } from './Toast'
 import { Button } from './Button'
+import { logPanelError, openLogsFolder } from '../../diagnostics/log'
 
 export type PanelErrorArea =
   | 'media'
@@ -18,7 +19,7 @@ export interface PanelErrorBoundaryProps {
   children: ReactNode
   /** Optional recovery: remove the offending item / close editor. */
   onRemoveItem?: () => void
-  /** Optional hook for future structured logging (VRS-065). */
+  /** Optional hook after the default structured log (VRS-065). */
   onError?: (error: Error, info: ErrorInfo, area: PanelErrorArea) => void
   /** Compact panel fallback (default) vs minimal output-window fallback. */
   variant?: 'panel' | 'output'
@@ -108,13 +109,13 @@ function PanelErrorFallback({
           variant="ghost"
           size="sm"
           leftIcon={<FileText size={12} weight="bold" />}
-          onClick={() =>
-            toast(
-              'Diagnostic export and structured logs come in VRS-065. Check the console for now.',
-              'info',
-              4500
-            )
-          }
+          onClick={() => {
+            void openLogsFolder().then((ok) => {
+              if (!ok) {
+                toast('Could not open logs folder', 'danger', 3500)
+              }
+            })
+          }}
           data-testid="panel-error-open-logs"
         >
           Open logs
@@ -163,7 +164,11 @@ export class PanelErrorBoundary extends Component<
   componentDidCatch(error: Error, info: ErrorInfo): void {
     const { area, onError } = this.props
     console.error(`[PanelErrorBoundary:${area}]`, error, info.componentStack)
-    onError?.(error, info, area)
+    if (onError) {
+      onError(error, info, area)
+    } else {
+      logPanelError(error, info, area)
+    }
   }
 
   componentDidUpdate(prevProps: PanelErrorBoundaryProps): void {
