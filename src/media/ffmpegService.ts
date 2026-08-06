@@ -18,6 +18,11 @@ const cjsRequire =
 const ffmpegPath: string = cjsRequire('ffmpeg-static') as string
 const ffprobePath: string = (cjsRequire('ffprobe-static') as { path: string }).path
 
+/** Resolved static binary paths (for diagnostics / status checks). */
+export function getFfmpegBinaryPaths(): { ffmpeg: string; ffprobe: string } {
+  return { ffmpeg: ffmpegPath, ffprobe: ffprobePath }
+}
+
 const execFileAsync = promisify(execFile)
 
 export interface MediaMetadata {

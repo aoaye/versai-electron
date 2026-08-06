@@ -34,6 +34,8 @@ import {
   OutputProfile,
   SlideElement
 } from '../../shared/types'
+import type { DiagnosticStatus, DiagnosticCheckLevel } from '../../shared/diagnostics'
+import { logPanelError, exportDiagnostics, openLogsFolder } from './diagnostics/log'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
@@ -311,6 +313,22 @@ function App(): React.JSX.Element {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
   const [screens, setScreens] = useState<DisplayInfo[]>([])
   const knownDisplayIdsRef = useRef<Set<number> | null>(null)
+  const [diagnosticStatus, setDiagnosticStatus] = useState<DiagnosticStatus | null>(null)
+  const [diagnosticsBusy, setDiagnosticsBusy] = useState(false)
+
+  const refreshDiagnostics = useCallback(async () => {
+    setDiagnosticsBusy(true)
+    try {
+      const res = await window.api.diagnostics.status()
+      if (res.success && res.data) {
+        setDiagnosticStatus(res.data)
+      } else if (res.error?.message) {
+        toast(`Status check failed: ${res.error.message}`, 'danger')
+      }
+    } finally {
+      setDiagnosticsBusy(false)
+    }
+  }, [toast])
 
   useEffect(() => {
     window.api.display?.getScreens().then((res) => {
@@ -330,8 +348,10 @@ function App(): React.JSX.Element {
           setScreens(res.data)
         }
       })
+      // Defer so refreshDiagnostics setState is not synchronous in the effect body
+      void Promise.resolve().then(() => refreshDiagnostics())
     }
-  }, [isSettingsModalOpen])
+  }, [isSettingsModalOpen, refreshDiagnostics])
 
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
@@ -3458,6 +3478,7 @@ function App(): React.JSX.Element {
                 renderServiceFlow={(dragHandle) => (
                   <PanelErrorBoundary
                     area="service"
+                    onError={logPanelError}
                     onRemoveItem={
                       activeServiceId
                         ? () => {
@@ -3503,6 +3524,7 @@ function App(): React.JSX.Element {
                 renderLibraryBrowser={(dragHandle) => (
                   <PanelErrorBoundary
                     area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
+                    onError={logPanelError}
                   >
                     <SongLibraryBrowser
                       dragHandle={dragHandle}
@@ -3566,7 +3588,7 @@ function App(): React.JSX.Element {
             leftCollapsed={panelStates?.leftCollapsed}
             onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
             topCenter={
-              <PanelErrorBoundary area="displays">
+              <PanelErrorBoundary area="displays" onError={logPanelError}>
                 <OutputPreview />
               </PanelErrorBoundary>
             }
@@ -3577,6 +3599,7 @@ function App(): React.JSX.Element {
             bottomCenter={
               <PanelErrorBoundary
                 area="editors"
+                onError={logPanelError}
                 onRemoveItem={
                   editingSlideDeck !== null || editingSong !== null || isNewSong
                     ? () => {
@@ -3764,7 +3787,7 @@ function App(): React.JSX.Element {
               </PanelErrorBoundary>
             }
             bottom={
-              <PanelErrorBoundary area="media">
+              <PanelErrorBoundary area="media" onError={logPanelError}>
                 <MediaBrowser
                   onSelectMedia={(selection, options) => {
                     const asBackground =
@@ -4482,6 +4505,103 @@ function App(): React.JSX.Element {
                 }}
               >
                 📤 Import Backup
+              </Button>
+            </div>
+          </div>
+
+          {/* System status & diagnostics (VRS-065) */}
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">
+              System status & diagnostics
+            </span>
+            <p className="text-[10px] text-text-muted">
+              Pre-service checks for displays, database, media folders, FFmpeg, and logs. Export a
+              zip for support without including your full library or media files.
+            </p>
+            <div className="flex flex-col gap-2xs mt-2xs" data-testid="diagnostics-status-list">
+              {(diagnosticStatus?.checks ?? []).map((check) => {
+                const levelStyles: Record<DiagnosticCheckLevel, string> = {
+                  ok: 'text-status-success',
+                  warn: 'text-status-warning',
+                  fail: 'text-status-danger'
+                }
+                const levelLabel: Record<DiagnosticCheckLevel, string> = {
+                  ok: 'OK',
+                  warn: 'WARN',
+                  fail: 'FAIL'
+                }
+                return (
+                  <div
+                    key={check.id}
+                    className="flex items-start gap-xs text-[10px] border border-border-subtle rounded-md px-sm py-2xs bg-background-elevated/40"
+                    data-testid={`diagnostics-check-${check.id}`}
+                    data-level={check.level}
+                  >
+                    <span
+                      className={`font-bold uppercase tracking-wide w-10 shrink-0 ${levelStyles[check.level]}`}
+                    >
+                      {levelLabel[check.level]}
+                    </span>
+                    <div className="flex flex-col gap-3xs min-w-0">
+                      <span className="font-semibold text-text-primary">{check.label}</span>
+                      {check.detail ? (
+                        <span className="text-text-muted font-mono truncate" title={check.detail}>
+                          {check.detail}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                )
+              })}
+              {!diagnosticStatus && (
+                <span className="text-[10px] text-text-muted">
+                  {diagnosticsBusy ? 'Checking system status…' : 'No status yet — click Refresh.'}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-sm mt-2xs">
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={diagnosticsBusy}
+                onClick={() => {
+                  void refreshDiagnostics()
+                }}
+                data-testid="diagnostics-refresh"
+              >
+                Refresh
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={diagnosticsBusy}
+                onClick={async () => {
+                  setDiagnosticsBusy(true)
+                  try {
+                    const result = await exportDiagnostics()
+                    if (result.success) {
+                      toast('Diagnostics exported', 'success')
+                    } else if (!result.canceled) {
+                      toast(`Export failed: ${result.error ?? 'Unknown error'}`, 'danger')
+                    }
+                  } finally {
+                    setDiagnosticsBusy(false)
+                  }
+                }}
+                data-testid="diagnostics-export"
+              >
+                Export diagnostics
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={async () => {
+                  const ok = await openLogsFolder()
+                  if (!ok) toast('Could not open logs folder', 'danger')
+                }}
+                data-testid="diagnostics-open-logs"
+              >
+                Open logs folder
               </Button>
             </div>
           </div>

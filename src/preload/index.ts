@@ -70,6 +70,12 @@ const api: VersaiAPI = {
     exportBackup: () => ipcRenderer.invoke('app:exportBackup'),
     importBackup: () => ipcRenderer.invoke('app:importBackup')
   },
+  diagnostics: {
+    log: (payload) => ipcRenderer.invoke('diagnostics:log', payload),
+    openLogs: () => ipcRenderer.invoke('diagnostics:open-logs'),
+    export: () => ipcRenderer.invoke('diagnostics:export'),
+    status: () => ipcRenderer.invoke('diagnostics:status')
+  },
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),
     maximize: () => ipcRenderer.invoke('window:maximize'),

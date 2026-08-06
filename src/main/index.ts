@@ -7,6 +7,7 @@ import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
+import { writeLogSync } from './diagnostics/logger'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -32,7 +33,13 @@ function createWindow(): void {
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   // Initialize SQLite database and run migrations
-  initDatabase()
+  try {
+    initDatabase()
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error('[database] init failed:', message)
+    writeLogSync('error', 'database', 'Database init failed', { message })
+  }
 
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')

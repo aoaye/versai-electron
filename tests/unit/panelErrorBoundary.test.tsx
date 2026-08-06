@@ -15,8 +15,21 @@ jest.mock('@phosphor-icons/react', () => {
   }
 })
 
+jest.mock('../../src/renderer/src/diagnostics/log', () => ({
+  logPanelError: jest.fn(),
+  openLogsFolder: jest.fn(async () => true),
+  exportDiagnostics: jest.fn(),
+  diagLog: {
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn()
+  }
+}))
+
 import { PanelErrorBoundary } from '../../src/renderer/src/components/ui/PanelErrorBoundary'
 import { ToastProvider } from '../../src/renderer/src/components/ui/Toast'
+import { logPanelError, openLogsFolder } from '../../src/renderer/src/diagnostics/log'
 
 function Boom({ shouldThrow }: { shouldThrow: boolean }): React.JSX.Element {
   if (shouldThrow) {
@@ -110,6 +123,31 @@ describe('PanelErrorBoundary', () => {
 
     expect(container.querySelector('[data-testid="output-error-fallback"]')).not.toBeNull()
     expect(container.textContent).toContain('Output error - waiting for next update')
+  })
+
+  it('logs structured errors by default and Open logs calls diagnostics', () => {
+    ;(logPanelError as jest.Mock).mockClear()
+    ;(openLogsFolder as jest.Mock).mockClear()
+
+    act(() => {
+      root.render(
+        <ToastProvider>
+          <PanelErrorBoundary area="media">
+            <Boom shouldThrow />
+          </PanelErrorBoundary>
+        </ToastProvider>
+      )
+    })
+
+    expect(logPanelError).toHaveBeenCalled()
+    const openBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="panel-error-open-logs"]'
+    )
+    expect(openBtn).not.toBeNull()
+    act(() => {
+      openBtn?.click()
+    })
+    expect(openLogsFolder).toHaveBeenCalled()
   })
 
   it('clears error when resetKey changes', () => {
