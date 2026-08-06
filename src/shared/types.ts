@@ -81,6 +81,36 @@ export interface ProjectData {
   slidesData: Record<string, ProjectSlide[]>
 }
 
+/** Autosave history slots (newest → oldest). VRS-062 / consumed by VRS-063. */
+export type AutosaveSlotName = 'current' | 'previous' | 'backup1' | 'backup2'
+
+export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+
+/** Minimal session state persisted with autosave for crash recovery (VRS-063). */
+export interface AutosaveSession {
+  activeId: string
+  liveId: string
+  activeSlideId: string
+  liveSlideId: string
+  selectedTab?: string
+  panelStates?: PanelStates
+}
+
+export interface AutosaveSnapshot {
+  version: 1
+  savedAt: number
+  project: ProjectMetadata | null
+  items: ProjectItem[]
+  slidesByItemId: Record<string, ProjectSlide[]>
+  session: AutosaveSession
+}
+
+export interface AutosaveWriteResult {
+  dir: string
+  currentPath: string
+  savedAt: number
+}
+
 export interface PanelStates {
   leftCollapsed: boolean
   topCenterCollapsed: boolean
@@ -305,6 +335,7 @@ export interface VersaiAPI {
       items: ProjectItem[],
       slidesData: Record<string, ProjectSlide[]>
     ) => Promise<IpcResponse<ProjectMetadata>>
+    autosave: (snapshot: AutosaveSnapshot) => Promise<IpcResponse<AutosaveWriteResult>>
   }
   songs: {
     getAll: () => Promise<IpcResponse<SongWithTags[]>>

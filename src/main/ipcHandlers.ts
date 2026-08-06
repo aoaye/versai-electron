@@ -9,9 +9,12 @@ import {
   ProjectData,
   ProjectItem,
   ProjectSlide,
+  AutosaveSnapshot,
+  AutosaveWriteResult,
   UpdateStatus,
   SlideInfo
 } from '../shared/types'
+import { writeAutosaveSnapshot } from './autosaveService'
 import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
@@ -879,6 +882,25 @@ export function registerIpcHandlers(): void {
         await fs.writeFile(savePath, JSON.stringify(data, null, 2), 'utf-8')
         console.log(`Saved plan to ${savePath}`)
         return { success: true, data: updatedMetadata }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'project:autosave',
+    async (_event, snapshot: AutosaveSnapshot): Promise<IpcResponse<AutosaveWriteResult>> => {
+      try {
+        if (!snapshot || snapshot.version !== 1) {
+          return { success: false, error: { message: 'Invalid autosave snapshot' } }
+        }
+        const data = await writeAutosaveSnapshot({
+          ...snapshot,
+          savedAt: snapshot.savedAt || Date.now()
+        })
+        return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }
