@@ -412,6 +412,18 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       return
     }
 
+    // Clearing the center media overlay — stop the shared clock so Live (if different) is untouched
+    if (!previewBackgroundMedia) {
+      set({
+        previewBackgroundMedia: '',
+        playback: {
+          ...get().playback,
+          isPlaying: false
+        }
+      })
+      return
+    }
+
     // Resolve default loop from library metadata when available
     const norm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
     const item = [...get().mediaList, ...get().recentUploads].find(

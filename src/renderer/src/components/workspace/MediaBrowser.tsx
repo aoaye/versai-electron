@@ -657,11 +657,23 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     return `${m}:${String(s).padStart(2, '0')}`
   }
 
-  const getResolutionBadge = (width?: number | null, height?: number | null): string | null => {
+  const getResolutionBadge = (
+    mediaType: MediaInfo['mediaType'],
+    width?: number | null,
+    height?: number | null
+  ): string | null => {
+    // Audio has no spatial resolution; skip for non-visual media
+    if (mediaType === 'audio') return null
     if (!width || !height || width <= 0 || height <= 0) return null
-    if (width >= 3840 || height >= 2160) return '4K'
+    if (width === 3840 && height === 2160) return '4K'
     if (width === 1920 && height === 1080) return '1080p'
-    return `${width}x${height}`
+    if (width === 1280 && height === 720) return '720p'
+    return `${width}×${height}`
+  }
+
+  const shouldShowDuration = (item: MediaInfo): boolean => {
+    if (item.mediaType === 'image') return false
+    return item.duration != null && item.duration > 0
   }
 
   const handleDragOver = (e: React.DragEvent): void => {
@@ -1079,7 +1091,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             {/* List of Media Items */}
             {mediaList.map((item, index) => {
               const isSelected = selectedIds.includes(item.id)
-              const resTag = getResolutionBadge(item.width, item.height)
+              const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
               return (
                 <div
                   key={item.id}
@@ -1110,9 +1122,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                         {resTag}
                       </span>
                     )}
-                    {item.duration != null && (
+                    {shouldShowDuration(item) && (
                       <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                        {formatDuration(item.duration)}
+                        {formatDuration(item.duration!)}
                       </span>
                     )}
                   </div>
@@ -1138,7 +1150,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             {recentUploads.map((item, index) => {
               const isMissing = missingIds.includes(item.id)
               const isSelected = selectedIds.includes(item.id)
-              const resTag = getResolutionBadge(item.width, item.height)
+              const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
               return (
                 <div
                   key={item.id}
@@ -1188,9 +1200,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                         {resTag}
                       </span>
                     )}
-                    {item.duration != null && (
+                    {shouldShowDuration(item) && (
                       <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                        {formatDuration(item.duration)}
+                        {formatDuration(item.duration!)}
                       </span>
                     )}
                   </div>
