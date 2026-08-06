@@ -262,14 +262,16 @@ Structured area logs, diagnostic export, and basic pre-service system status.
 
 ## EPIC 16: PERFORMANCE HARDENING
 
+> Can VersAI feel fast and responsive regardless of library size or how long the app has been running?
+
 ### VRS-066 — Optimize Large Libraries
-Virtualized lists and efficient search for thousands of songs/media files.
+Scale collections: virtualized browsing, fast keyword search, non-blocking imports, smart thumbnails, background index rebuilds.
 
 ### VRS-067 — Optimize Startup Time
-Lazy-load non-critical modules and minimize boot path.
+Reach operator-ready quickly: workspace first, fast last-session chrome, defer non-essential work.
 
 ### VRS-068 — Optimize Memory Usage
-Prevent leaks from media previews, windows, listeners, and caches.
+Long-session stability: leak prevention, release on close, bounded caches, and dev performance measurements.
 
 ---
 
@@ -387,7 +389,10 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Concern | Owner |
 |---------|--------|
 | Real audience / stage / stream windows, display routing | Epic 13 (VRS-054–058) |
-| Global search / quick insert / recents, virtualization | Epic 14 / 16 (VRS-059–061, VRS-066) |
+| Global search / quick insert / recents | Epic 14 (VRS-059–061) |
+| Large-library virt / search / import / thumbs | Epic 16 (VRS-066); measurements in VRS-068 |
+| Startup time-to-usable / defer non-essential boot work | Epic 16 (VRS-067) |
+| Long-session memory, leaks, cache bounds | Epic 16 (VRS-068) |
 | Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073 |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
 | Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
