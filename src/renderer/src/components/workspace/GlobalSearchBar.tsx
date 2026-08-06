@@ -5,6 +5,7 @@ import {
   GlobalSearchResultType,
   globalSearchTypeLabel
 } from '../../search/globalSearch'
+import { SearchResultAction, searchActionFromEnterKey } from '../../search/insertServiceItem'
 
 export interface GlobalSearchBarProps {
   inputRef?: React.RefObject<HTMLInputElement | null>
@@ -13,7 +14,10 @@ export interface GlobalSearchBarProps {
   placeholder?: string
   /** Debounced search — return typed results */
   onSearch: (query: string) => Promise<GlobalSearchResult[]>
+  /** Default / click = preview */
   onSelectResult: (result: GlobalSearchResult) => void
+  /** Palette-scoped Enter chords (VRS-060) */
+  onResultAction?: (result: GlobalSearchResult, action: SearchResultAction) => void
   onFocusChange?: (focused: boolean) => void
   debounceMs?: number
 }
@@ -35,6 +39,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   placeholder = 'Search… (Ctrl+F / Ctrl+K) · song: media: slide:',
   onSearch,
   onSelectResult,
+  onResultAction,
   onFocusChange,
   debounceMs = 180
 }) => {
@@ -86,25 +91,34 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
     onFocusChange?.(next)
   }
 
+  const dismissAndBlur = useCallback((): void => {
+    onQueryChange('')
+    setAsyncResults([])
+    setFocusedState(false)
+    inputRef.current?.blur()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- blur/focus side effects
+  }, [onQueryChange, inputRef])
+
+  const runAction = useCallback(
+    (result: GlobalSearchResult, action: SearchResultAction) => {
+      if (onResultAction) onResultAction(result, action)
+      else onSelectResult(result)
+      dismissAndBlur()
+    },
+    [onResultAction, onSelectResult, dismissAndBlur]
+  )
+
   const openResult = useCallback(
     (result: GlobalSearchResult) => {
-      onSelectResult(result)
-      onQueryChange('')
-      setAsyncResults([])
-      setFocusedState(false)
-      inputRef.current?.blur()
+      runAction(result, 'preview')
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- blur/focus side effects
-    [onSelectResult, onQueryChange, inputRef]
+    [runAction]
   )
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Escape') {
       e.preventDefault()
-      onQueryChange('')
-      setAsyncResults([])
-      setFocusedState(false)
-      inputRef.current?.blur()
+      dismissAndBlur()
       return
     }
 
@@ -119,7 +133,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const target = results[activeIndex]
-      if (target) openResult(target)
+      if (target) runAction(target, searchActionFromEnterKey(e))
     }
   }
 
@@ -162,7 +176,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
       </div>
 
       {showPopover && (
-        <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[280px] overflow-y-auto flex flex-col gap-3xs">
+        <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[300px] overflow-y-auto flex flex-col gap-3xs">
           {loading && (
             <div className="flex items-center gap-xs px-2xs py-xs text-[9px] text-text-muted">
               <Spinner size={12} className="animate-spin" />
@@ -200,6 +214,11 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
               </p>
             </div>
           ))}
+          {!loading && results.length > 0 && (
+            <div className="px-2xs pt-2xs mt-3xs border-t border-border-subtle text-[7px] text-text-muted font-mono leading-relaxed">
+              Enter preview · ⇧Enter live · ⌃Enter add · ⌥Enter edit
+            </div>
+          )}
         </div>
       )}
     </div>

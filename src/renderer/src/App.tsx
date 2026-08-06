@@ -38,6 +38,7 @@ import {
 } from './components/workspace/neatConfigs'
 import { GlobalSearchBar } from './components/workspace/GlobalSearchBar'
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
+import { insertAfterActive, SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -913,13 +914,13 @@ function App(): React.JSX.Element {
       }
 
       slidesData[newItemId] = scriptureSlides
-      setItems([...items, newItem])
+      setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${title}" to service flow`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, handleSelectService, toast]
   )
 
   const handleAddSongToFlow = useCallback(
@@ -939,7 +940,7 @@ function App(): React.JSX.Element {
       }
 
       slidesData[newItemId] = initialSlides
-      setItems([...items, newItem])
+      setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
 
       window.api.songs.logRecentUsage(song.id).then((res) => {
@@ -954,7 +955,7 @@ function App(): React.JSX.Element {
         handleSelectService(newItemId)
       }
     },
-    [items, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, handleSelectService, toast]
   )
 
   const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
@@ -1053,13 +1054,13 @@ function App(): React.JSX.Element {
       }
 
       slidesData[newItemId] = parsedSlides
-      setItems([...items, newItem])
+      setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${deck.title}" to service flow`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, handleSelectService, toast]
   )
 
   const handleDoubleClickMedia = useCallback(
@@ -1089,13 +1090,13 @@ function App(): React.JSX.Element {
       }
 
       slidesData[newItemId] = []
-      setItems([...items, newItem])
+      setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${media.title}" to Agenda`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, handleSelectService, toast]
   )
 
   const handleEditSlideDeck = useCallback(
@@ -2162,41 +2163,169 @@ function App(): React.JSX.Element {
     ]
   )
 
-  const handleGlobalSearchSelect = useCallback(
-    (result: GlobalSearchResult) => {
-      const openRecentOr = (kind: 'song' | 'media' | undefined): void => {
-        if (kind === 'song' && result.songId) openSongFromSearch(result.songId)
-        else if (kind === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
+  const handleGlobalSearchAction = useCallback(
+    (result: GlobalSearchResult, action: SearchResultAction) => {
+      const resolveSong = (): SongWithTags | null => {
+        const id = result.songId
+        if (!id) return null
+        return useSongStore.getState().songs.find((s) => s.id === id) || null
       }
 
-      switch (result.type) {
-        case 'song':
-          if (result.songId) openSongFromSearch(result.songId)
-          break
-        case 'media':
-          if (result.mediaPath) openMediaFromSearch(result.mediaPath)
-          break
-        case 'slideDeck': {
-          const deck = useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId)
+      const resolveMedia = (): MediaInfo | null => {
+        if (result.mediaId) {
+          const { mediaList, recentUploads } = useMediaStore.getState()
+          return [...mediaList, ...recentUploads].find((m) => m.id === result.mediaId) || null
+        }
+        if (result.mediaPath) {
+          const { mediaList, recentUploads } = useMediaStore.getState()
+          const norm = result.mediaPath.replace(/\\/g, '/').toLowerCase()
+          return (
+            [...mediaList, ...recentUploads].find(
+              (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+            ) || null
+          )
+        }
+        return null
+      }
+
+      const resolveDeck = (): SlideInfo | null => {
+        if (!result.slideDeckId) return null
+        return useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId) || null
+      }
+
+      const previewContent = (): void => {
+        if (result.type === 'song' && result.songId) openSongFromSearch(result.songId)
+        else if (result.type === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
+        else if (result.type === 'slideDeck') {
+          const deck = resolveDeck()
           if (deck) handlePreviewSlideDeck(deck)
           else toast('Slide deck not found', 'warning')
-          break
-        }
-        case 'agenda':
-        case 'agendaSlide':
+        } else if (result.type === 'agenda' || result.type === 'agendaSlide') {
           if (result.itemId) {
             handleSelectService(result.itemId)
             if (result.slideId) setActiveSlideId(result.slideId)
           }
+        } else if (result.type === 'recent') {
+          if (result.recentKind === 'song' && result.songId) openSongFromSearch(result.songId)
+          else if (result.recentKind === 'media' && result.mediaPath)
+            openMediaFromSearch(result.mediaPath)
+        }
+      }
+
+      const addContent = (): void => {
+        if (result.type === 'song' || (result.type === 'recent' && result.recentKind === 'song')) {
+          const song = resolveSong()
+          if (song) handleAddSongToFlow(song)
+          else toast('Song not found in library', 'warning')
+          return
+        }
+        if (
+          result.type === 'media' ||
+          (result.type === 'recent' && result.recentKind === 'media')
+        ) {
+          const media = resolveMedia()
+          if (media) handleAddMediaToFlow(media)
+          else toast('Media not found in library', 'warning')
+          return
+        }
+        if (result.type === 'slideDeck') {
+          const deck = resolveDeck()
+          if (deck) handleAddSlideDeckToFlow(deck)
+          else toast('Slide deck not found', 'warning')
+          return
+        }
+        if (result.type === 'agenda' || result.type === 'agendaSlide') {
+          toast('That item is already in the service flow', 'info')
+          return
+        }
+        toast('Cannot add this result to the service flow', 'warning')
+      }
+
+      const editContent = (): void => {
+        if (result.type === 'song' || (result.type === 'recent' && result.recentKind === 'song')) {
+          const song = resolveSong()
+          if (!song) {
+            toast('Song not found in library', 'warning')
+            return
+          }
+          checkUnsavedChanges(() => {
+            setEditingSong(song)
+            setIsNewSong(false)
+            setIsImportingSong(false)
+            setCenterPaneTab('editor')
+            clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+            setPreviewSong(song)
+            setPreviewTitle('')
+            const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
+            const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
+            const parsedSlides = verses.map((verse, index) => ({
+              id: `${song.id}-preview-${index + 1}`,
+              text: verse.trim()
+            }))
+            setSlides(parsedSlides)
+            setActiveSlideId(parsedSlides[0]?.id || '')
+            setActiveServiceId('')
+          })
+          return
+        }
+        if (result.type === 'agenda' || result.type === 'agendaSlide') {
+          if (result.itemId) {
+            handleSelectService(result.itemId)
+            if (result.slideId) setActiveSlideId(result.slideId)
+          }
+          return
+        }
+        if (result.type === 'slideDeck') {
+          toast('Presentation decks are import-only — edit outside VersAI, then re-import.', 'info')
+          return
+        }
+        toast('Nothing to edit for this result', 'info')
+      }
+
+      const goLiveNow = (): void => {
+        usePresentationStore.getState().goLive()
+        toast('Went live with current preview!', 'success')
+      }
+
+      // Standalone action: rows from `action:` prefix
+      if (result.type === 'action') {
+        const id = result.actionId
+        if (id === 'preview' || action === 'preview') {
+          toast('Select a content result to preview', 'info')
+          return
+        }
+        if (id === 'go-live' || action === 'goLive') {
+          goLiveNow()
+          return
+        }
+        if (id === 'add-to-flow' || action === 'add') {
+          toast('Select a song, media, or slide result to add', 'info')
+          return
+        }
+        if (id === 'edit' || action === 'edit') {
+          toast('Select a song result to edit', 'info')
+          return
+        }
+        return
+      }
+
+      switch (action) {
+        case 'preview':
+          previewContent()
           break
-        case 'recent':
-          openRecentOr(result.recentKind)
+        case 'goLive':
+          previewContent()
+          // Zustand preview updates are sync — go live immediately after
+          goLiveNow()
           break
-        case 'action':
-          toast(`Action “${result.title}” will run from search in VRS-060 (Quick Insert).`, 'info')
+        case 'add':
+          addContent()
+          break
+        case 'edit':
+          editContent()
           break
         default:
-          break
+          previewContent()
       }
     },
     [
@@ -2204,9 +2333,24 @@ function App(): React.JSX.Element {
       openMediaFromSearch,
       handlePreviewSlideDeck,
       handleSelectService,
+      handleAddSongToFlow,
+      handleAddMediaToFlow,
+      handleAddSlideDeckToFlow,
       setActiveSlideId,
+      setSlides,
+      setActiveServiceId,
+      setPreviewBackgroundMedia,
+      checkUnsavedChanges,
       toast
     ]
+  )
+
+  // Keep click path as preview without circular dep issues
+  const onSearchSelect = useCallback(
+    (result: GlobalSearchResult) => {
+      handleGlobalSearchAction(result, 'preview')
+    },
+    [handleGlobalSearchAction]
   )
 
   // Shortcut recording hook
@@ -2816,7 +2960,8 @@ function App(): React.JSX.Element {
               onQueryChange={setSearchQuery}
               onFocusChange={setIsSearchFocused}
               onSearch={runWorkspaceSearch}
-              onSelectResult={handleGlobalSearchSelect}
+              onSelectResult={onSearchSelect}
+              onResultAction={handleGlobalSearchAction}
             />
           </div>
 
