@@ -1,10 +1,12 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
 const api: VersaiAPI = {
   fs: {
+    getPathForFile: (file: File) => webUtils.getPathForFile(file),
     selectDirectory: () => ipcRenderer.invoke('fs:selectDirectory'),
     selectFile: (filters) => ipcRenderer.invoke('fs:selectFile', filters),
     selectFiles: (filters) => ipcRenderer.invoke('fs:selectFiles', filters),
@@ -18,7 +20,14 @@ const api: VersaiAPI = {
   },
   display: {
     getScreens: () => ipcRenderer.invoke('display:getScreens'),
-    getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen')
+    getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen'),
+    onDisplaysChanged: (callback) => {
+      const handler = (_event: unknown, displays: DisplayInfo[]): void => callback(displays)
+      ipcRenderer.on('display:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('display:changed', handler)
+      }
+    }
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
@@ -68,6 +77,42 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('window-state-changed', handler)
       }
     }
+  },
+  audience: {
+    sendSyncPayload: (payload) => ipcRenderer.send('audience:sync-payload', payload),
+    onSyncPayload: (callback: (payload: AudiencePayload) => void): (() => void) => {
+      const handler = (_event: unknown, payload: AudiencePayload): void => callback(payload)
+      ipcRenderer.on('audience:sync-payload', handler)
+      return () => {
+        ipcRenderer.removeListener('audience:sync-payload', handler)
+      }
+    },
+    openWindow: (displayId, options) => ipcRenderer.invoke('audience:open', displayId, options),
+    closeWindow: () => ipcRenderer.invoke('audience:close')
+  },
+  stage: {
+    sendSyncPayload: (payload) => ipcRenderer.send('stage:sync-payload', payload),
+    onSyncPayload: (callback): (() => void) => {
+      const subscription = (_event: unknown, payload: StagePayload): void => callback(payload)
+      ipcRenderer.on('stage:sync-payload', subscription)
+      return () => {
+        ipcRenderer.removeListener('stage:sync-payload', subscription)
+      }
+    },
+    openWindow: (displayId) => ipcRenderer.invoke('stage:open', displayId),
+    closeWindow: () => ipcRenderer.invoke('stage:close')
+  },
+  stream: {
+    sendSyncPayload: (payload) => ipcRenderer.send('stream:sync-payload', payload),
+    onSyncPayload: (callback): (() => void) => {
+      const subscription = (_event: unknown, payload: StreamPayload): void => callback(payload)
+      ipcRenderer.on('stream:sync-payload', subscription)
+      return () => {
+        ipcRenderer.removeListener('stream:sync-payload', subscription)
+      }
+    },
+    openWindow: (displayId, options) => ipcRenderer.invoke('stream:open', displayId, options),
+    closeWindow: () => ipcRenderer.invoke('stream:close')
   },
   bible: {
     install: (taskId: string) => ipcRenderer.invoke('bible:install', taskId),
@@ -130,7 +175,43 @@ const api: VersaiAPI = {
     getById: (id) => ipcRenderer.invoke('slides:getById', id),
     create: (slideData) => ipcRenderer.invoke('slides:create', slideData),
     update: (id, slideData) => ipcRenderer.invoke('slides:update', id, slideData),
-    delete: (id) => ipcRenderer.invoke('slides:delete', id)
+    delete: (id) => ipcRenderer.invoke('slides:delete', id),
+    clone: (id) => ipcRenderer.invoke('slides:clone', id),
+    importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath)
+  },
+  media: {
+    getCategoryContents: (mediaType, folderId) =>
+      ipcRenderer.invoke('media:getCategoryContents', mediaType, folderId),
+    createFolder: (name, mediaType, parentId) =>
+      ipcRenderer.invoke('media:createFolder', name, mediaType, parentId),
+    deleteFolder: (id) => ipcRenderer.invoke('media:deleteFolder', id),
+    renameFolder: (id, name) => ipcRenderer.invoke('media:renameFolder', id, name),
+    importFiles: (mediaType, folderId) =>
+      ipcRenderer.invoke('media:importFiles', mediaType, folderId),
+    importFromPaths: (filePaths, mediaType, folderId) =>
+      ipcRenderer.invoke('media:importFromPaths', filePaths, mediaType, folderId),
+    deleteItem: (id) => ipcRenderer.invoke('media:deleteItem', id),
+    renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
+    getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit),
+    reprocessMetadata: (id) => ipcRenderer.invoke('media:reprocessMetadata', id),
+    reprocessMissingThumbnails: () => ipcRenderer.invoke('media:reprocessMissingThumbnails'),
+    updateOptions: (id, loop, preload) =>
+      ipcRenderer.invoke('media:updateOptions', id, loop, preload),
+    checkMissing: () => ipcRenderer.invoke('media:checkMissing'),
+    relinkItem: (id, newPath) => ipcRenderer.invoke('media:relinkFile', id, newPath),
+    autoRelinkFolder: (folderPath) => ipcRenderer.invoke('media:autoRelinkFolder', folderPath),
+    onImportProgress: (
+      callback: (data: {
+        current: number
+        total: number
+        fileName: string
+        phase: string
+        progress: number
+      }) => void
+    ) => {
+      ipcRenderer.on('media:importProgress', (_event, data) => callback(data))
+      return () => ipcRenderer.removeAllListeners('media:importProgress')
+    }
   }
 }
 

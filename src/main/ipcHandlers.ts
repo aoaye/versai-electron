@@ -16,7 +16,15 @@ import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 import { getSqlite, closeDatabase, initDatabase } from '../db'
-import { getMainWindow } from './windowManager'
+import {
+  createAudienceWindow,
+  getAudienceWindow,
+  createStageWindow,
+  getStageWindow,
+  createStreamWindow,
+  getStreamWindow,
+  getMainWindow
+} from './windowManager'
 import {
   getAllSongs,
   getSongById,
@@ -33,8 +41,27 @@ import {
   getSlideById,
   createSlide,
   updateSlide,
-  deleteSlide
+  deleteSlide,
+  cloneSlide
 } from '../db/repositories/slideRepository'
+import { importPptxPresentation } from './services/pptxService'
+import {
+  getAllMedia,
+  getFolderContents,
+  createFolder,
+  renameFolder,
+  deleteFolder,
+  getSubfolders,
+  getItemsInFolder,
+  getRecentMedia,
+  createMedia,
+  deleteMedia,
+  getMediaById,
+  updateMedia,
+  MediaFolderInfo,
+  MediaInfo
+} from '../db/repositories/mediaRepository'
+import { processMediaFile } from '../media/ffmpegService'
 
 import { parseBibleFile } from './bibleIO'
 import {
@@ -229,6 +256,24 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  const emitDisplaysChanged = (): void => {
+    const displays = screen.getAllDisplays().map((d) => ({
+      id: d.id,
+      label: d.label || `Display ${d.id}`,
+      bounds: d.bounds,
+      isPrimary: d.id === screen.getPrimaryDisplay().id
+    }))
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('display:changed', displays)
+      }
+    })
+  }
+
+  screen.on('display-added', emitDisplaysChanged)
+  screen.on('display-removed', emitDisplaysChanged)
+  screen.on('display-metrics-changed', emitDisplaysChanged)
 
   // --- Settings ---
   ipcMain.handle('settings:get', async (): Promise<IpcResponse<AppSettings>> => {
@@ -506,6 +551,43 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  ipcMain.handle('slides:clone', async (_event, id: string): Promise<IpcResponse<SlideInfo>> => {
+    try {
+      const cloned = await cloneSlide(id)
+      if (!cloned) return { success: false, error: { message: 'Slide deck not found' } }
+      return { success: true, data: cloned }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'slides:importPptx',
+    async (_event, filePath?: string): Promise<IpcResponse<SlideInfo>> => {
+      try {
+        let selectedPath = filePath
+        if (!selectedPath) {
+          const result = await dialog.showOpenDialog({
+            title: 'Import PowerPoint Presentation',
+            filters: [{ name: 'PowerPoint Presentation', extensions: ['pptx', 'ppt'] }],
+            properties: ['openFile']
+          })
+          if (result.canceled || result.filePaths.length === 0) {
+            return { success: false, error: { message: 'Import canceled' } }
+          }
+          selectedPath = result.filePaths[0]
+        }
+
+        const importedDeck = await importPptxPresentation(selectedPath)
+        return { success: true, data: importedDeck }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   // --- Project Save & Load ---
   ipcMain.handle(
@@ -1034,4 +1116,703 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  // ==========================================
+  // MEDIA LIBRARY IPC HANDLERS
+  // ==========================================
+
+  ipcMain.handle(
+    'media:getCategoryContents',
+    async (
+      _event,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ): Promise<IpcResponse<{ folders: MediaFolderInfo[]; items: MediaInfo[] }>> => {
+      try {
+        const data = await getFolderContents(mediaType, folderId)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:createFolder',
+    async (
+      _event,
+      name: string,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      parentId: string | null
+    ): Promise<IpcResponse<MediaFolderInfo>> => {
+      try {
+        const id = `folder-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+        const folderData: MediaFolderInfo = {
+          id,
+          name,
+          parentId,
+          mediaType,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        }
+        await createFolder(folderData)
+        return { success: true, data: folderData }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:deleteFolder', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await deleteFolderRecursive(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:renameFolder',
+    async (_event, id: string, name: string): Promise<IpcResponse<void>> => {
+      try {
+        await renameFolder(id, name)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:importFiles',
+    async (
+      _event,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const filters: { name: string; extensions: string[] }[] = []
+        if (mediaType === 'image') {
+          filters.push({ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'] })
+        } else if (mediaType === 'video') {
+          filters.push({ name: 'Videos', extensions: ['mp4', 'webm', 'mkv', 'avi', 'mov'] })
+        } else if (mediaType === 'audio') {
+          filters.push({ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'm4a'] })
+        } else if (mediaType === 'background') {
+          filters.push({
+            name: 'Motion Backgrounds',
+            extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg']
+          })
+        }
+
+        const mainWin = getMainWindow()
+        const result = await dialog.showOpenDialog(mainWin!, {
+          properties: ['openFile', 'multiSelections'],
+          filters
+        })
+
+        if (result.canceled || result.filePaths.length === 0) {
+          return { success: true, data: [] }
+        }
+
+        const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(outputDir, { recursive: true })
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        const total = result.filePaths.length
+        const importedItems: MediaInfo[] = []
+
+        for (let i = 0; i < total; i++) {
+          const filePath = result.filePaths[i]
+          const ext = path.extname(filePath)
+          const baseName = path.basename(filePath, ext)
+          const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+          const localFileName = `${id}${ext}`
+          const localFilePath = path.join(outputDir, localFileName)
+
+          // Emit progress: copying
+          const progressPct = Math.round(((i + 0.3) / total) * 100)
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'copying',
+            progress: progressPct
+          })
+
+          await fs.copyFile(filePath, localFilePath)
+
+          // Emit progress: processing metadata
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'processing',
+            progress: Math.round(((i + 0.7) / total) * 100)
+          })
+
+          // Run FFmpeg probe + thumbnail generation (gracefully degrades on failure)
+          const { metadata, thumbnailPath } = await processMediaFile(
+            localFilePath,
+            mediaType,
+            thumbnailDir,
+            id
+          )
+
+          const mediaData: MediaInfo = {
+            id,
+            title: baseName,
+            filePath: localFilePath,
+            mediaType,
+            folderId,
+            thumbnailPath: thumbnailPath ?? null,
+            duration: metadata.duration,
+            width: metadata.width,
+            height: metadata.height,
+            loop: mediaType === 'background' ? 1 : 0,
+            preload: 'auto',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+
+          await createMedia(mediaData)
+          importedItems.push(mediaData)
+
+          // Emit progress: done this file
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'done',
+            progress: Math.round(((i + 1) / total) * 100)
+          })
+        }
+
+        // Signal completion
+        mainWin?.webContents.send('media:importProgress', {
+          current: total,
+          total,
+          fileName: '',
+          phase: 'complete',
+          progress: 100
+        })
+
+        return { success: true, data: importedItems }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:importFromPaths',
+    async (
+      _event,
+      filePaths: string[],
+      targetMediaType?: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null = null
+    ): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        if (!filePaths || filePaths.length === 0) {
+          return { success: true, data: [] }
+        }
+
+        const outputDir = path.join(app.getPath('userData'), 'media', 'uploads')
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(outputDir, { recursive: true })
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        const total = filePaths.length
+        const importedItems: MediaInfo[] = []
+        const mainWin = getMainWindow()
+
+        for (let i = 0; i < total; i++) {
+          const filePath = filePaths[i]
+          try {
+            const stat = await fs.stat(filePath)
+            if (!stat.isFile()) continue
+          } catch {
+            continue
+          }
+
+          const ext = path.extname(filePath).toLowerCase()
+          const baseName = path.basename(filePath, ext)
+
+          let mediaType: 'image' | 'video' | 'audio' | 'background'
+          if (targetMediaType) {
+            mediaType = targetMediaType
+          } else {
+            if (['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'].includes(ext)) {
+              mediaType = 'image'
+            } else if (['.mp3', '.wav', '.ogg', '.m4a'].includes(ext)) {
+              mediaType = 'audio'
+            } else {
+              mediaType = 'video'
+            }
+          }
+
+          const id = `media-${mediaType}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+          const localFileName = `${id}${ext}`
+          const localFilePath = path.join(outputDir, localFileName)
+
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'copying',
+            progress: Math.round(((i + 0.3) / total) * 100)
+          })
+
+          await fs.copyFile(filePath, localFilePath)
+
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'processing',
+            progress: Math.round(((i + 0.7) / total) * 100)
+          })
+
+          const { metadata, thumbnailPath } = await processMediaFile(
+            localFilePath,
+            mediaType,
+            thumbnailDir,
+            id
+          )
+
+          const mediaData: MediaInfo = {
+            id,
+            title: baseName,
+            filePath: localFilePath,
+            mediaType,
+            folderId: folderId ?? null,
+            thumbnailPath: thumbnailPath ?? null,
+            duration: metadata.duration,
+            width: metadata.width,
+            height: metadata.height,
+            loop: mediaType === 'background' ? 1 : 0,
+            preload: 'auto',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+
+          await createMedia(mediaData)
+          importedItems.push(mediaData)
+
+          mainWin?.webContents.send('media:importProgress', {
+            current: i + 1,
+            total,
+            fileName: baseName,
+            phase: 'done',
+            progress: Math.round(((i + 1) / total) * 100)
+          })
+        }
+
+        mainWin?.webContents.send('media:importProgress', {
+          current: total,
+          total,
+          fileName: '',
+          phase: 'complete',
+          progress: 100
+        })
+
+        return { success: true, data: importedItems }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:deleteItem', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      const mediaItem = await getMediaById(id)
+      if (mediaItem) {
+        // Delete primary file
+        try {
+          await fs.unlink(mediaItem.filePath)
+        } catch (e) {
+          console.warn(`Failed to delete physical file ${mediaItem.filePath}:`, e)
+        }
+        // Delete thumbnail if it exists
+        if (mediaItem.thumbnailPath) {
+          try {
+            await fs.unlink(mediaItem.thumbnailPath)
+          } catch (e) {
+            console.warn(`Failed to delete thumbnail ${mediaItem.thumbnailPath}:`, e)
+          }
+        }
+        await deleteMedia(id)
+      }
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:renameItem',
+    async (_event, id: string, title: string): Promise<IpcResponse<void>> => {
+      try {
+        await updateMedia(id, { title })
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:updateOptions',
+    async (
+      _event,
+      id: string,
+      loop: boolean,
+      preload: 'auto' | 'metadata' | 'none'
+    ): Promise<IpcResponse<void>> => {
+      try {
+        await updateMedia(id, {
+          loop: loop ? 1 : 0,
+          preload
+        })
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:getRecent',
+    async (_event, limit: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await getRecentMedia(limit)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  // Reprocess metadata + thumbnail for an existing media item (e.g. imported before vrs-050)
+  ipcMain.handle(
+    'media:reprocessMetadata',
+    async (_event, id: string): Promise<IpcResponse<MediaInfo>> => {
+      try {
+        const mediaItem = await getMediaById(id)
+        if (!mediaItem) {
+          return { success: false, error: { message: 'Media item not found' } }
+        }
+
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        const { metadata, thumbnailPath } = await processMediaFile(
+          mediaItem.filePath,
+          mediaItem.mediaType as 'image' | 'video' | 'audio' | 'background',
+          thumbnailDir,
+          id
+        )
+
+        await updateMedia(id, {
+          thumbnailPath: thumbnailPath ?? mediaItem.thumbnailPath,
+          duration: metadata.duration,
+          width: metadata.width,
+          height: metadata.height,
+          updatedAt: new Date()
+        })
+
+        const updated = await getMediaById(id)
+        return { success: true, data: updated as MediaInfo }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:reprocessMissingThumbnails',
+    async (): Promise<IpcResponse<{ reprocessedCount: number }>> => {
+      try {
+        const allMedia = await getAllMedia()
+        const itemsToProcess = allMedia.filter(
+          (m) =>
+            (m.mediaType === 'video' || m.mediaType === 'background' || m.mediaType === 'image') &&
+            (!m.thumbnailPath || m.duration === null || m.width === null)
+        )
+
+        if (itemsToProcess.length === 0) {
+          return { success: true, data: { reprocessedCount: 0 } }
+        }
+
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        let reprocessedCount = 0
+        for (const item of itemsToProcess) {
+          try {
+            await fs.access(item.filePath)
+            const { metadata, thumbnailPath } = await processMediaFile(
+              item.filePath,
+              item.mediaType as 'image' | 'video' | 'audio' | 'background',
+              thumbnailDir,
+              item.id
+            )
+
+            await updateMedia(item.id, {
+              thumbnailPath: thumbnailPath ?? item.thumbnailPath,
+              duration: metadata.duration ?? item.duration,
+              width: metadata.width ?? item.width,
+              height: metadata.height ?? item.height,
+              updatedAt: new Date()
+            })
+            reprocessedCount++
+          } catch (e) {
+            console.warn(`Failed to reprocess metadata for media item ${item.id}:`, e)
+          }
+        }
+
+        return { success: true, data: { reprocessedCount } }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:checkMissing', async (): Promise<IpcResponse<{ missingIds: string[] }>> => {
+    try {
+      const allMedia = await getAllMedia()
+      const missingIds: string[] = []
+      for (const item of allMedia) {
+        try {
+          await fs.access(item.filePath)
+        } catch {
+          missingIds.push(item.id)
+        }
+      }
+      return { success: true, data: { missingIds } }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:relinkFile',
+    async (_event, id: string, newPath: string): Promise<IpcResponse<MediaInfo>> => {
+      try {
+        const mediaItem = await getMediaById(id)
+        if (!mediaItem) {
+          return { success: false, error: { message: 'Media item not found' } }
+        }
+        try {
+          await fs.access(newPath)
+        } catch {
+          return { success: false, error: { message: 'Selected file does not exist on disk' } }
+        }
+
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        const { metadata, thumbnailPath } = await processMediaFile(
+          newPath,
+          mediaItem.mediaType as 'image' | 'video' | 'audio' | 'background',
+          thumbnailDir,
+          id
+        )
+
+        await updateMedia(id, {
+          filePath: newPath,
+          thumbnailPath: thumbnailPath ?? mediaItem.thumbnailPath,
+          duration: metadata.duration,
+          width: metadata.width,
+          height: metadata.height,
+          updatedAt: new Date()
+        })
+
+        const updated = await getMediaById(id)
+        return { success: true, data: updated as MediaInfo }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:autoRelinkFolder',
+    async (_event, folderPath?: string): Promise<IpcResponse<{ relinkedCount: number }>> => {
+      try {
+        let targetDir = folderPath
+        if (!targetDir) {
+          const result = await dialog.showOpenDialog({
+            properties: ['openDirectory'],
+            title: 'Select Directory to Search for Missing Media'
+          })
+          if (result.canceled || result.filePaths.length === 0) {
+            return { success: true, data: { relinkedCount: 0 } }
+          }
+          targetDir = result.filePaths[0]
+        }
+
+        const allMedia = await getAllMedia()
+        const missingItems: MediaInfo[] = []
+        for (const item of allMedia) {
+          try {
+            await fs.access(item.filePath)
+          } catch {
+            missingItems.push(item)
+          }
+        }
+
+        if (missingItems.length === 0) {
+          return { success: true, data: { relinkedCount: 0 } }
+        }
+
+        const fileMap = new Map<string, string>()
+        async function scanDir(dir: string): Promise<void> {
+          try {
+            const entries = await fs.readdir(dir, { withFileTypes: true })
+            for (const entry of entries) {
+              const fullPath = path.join(dir, entry.name)
+              if (entry.isDirectory()) {
+                await scanDir(fullPath)
+              } else if (entry.isFile()) {
+                fileMap.set(entry.name.toLowerCase(), fullPath)
+              }
+            }
+          } catch (e) {
+            console.warn(`Failed to read directory ${dir}:`, e)
+          }
+        }
+
+        await scanDir(targetDir)
+
+        let relinkedCount = 0
+        const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
+        await fs.mkdir(thumbnailDir, { recursive: true })
+
+        for (const item of missingItems) {
+          const baseName = path.basename(item.filePath).toLowerCase()
+          const matchedPath = fileMap.get(baseName)
+          if (matchedPath) {
+            const { metadata, thumbnailPath } = await processMediaFile(
+              matchedPath,
+              item.mediaType as 'image' | 'video' | 'audio' | 'background',
+              thumbnailDir,
+              item.id
+            )
+            await updateMedia(item.id, {
+              filePath: matchedPath,
+              thumbnailPath: thumbnailPath ?? item.thumbnailPath,
+              duration: metadata.duration,
+              width: metadata.width,
+              height: metadata.height,
+              updatedAt: new Date()
+            })
+            relinkedCount++
+          }
+        }
+
+        return { success: true, data: { relinkedCount } }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.on('audience:sync-payload', (_event, payload) => {
+    const audienceWindow = getAudienceWindow()
+    if (audienceWindow && !audienceWindow.isDestroyed()) {
+      audienceWindow.webContents.send('audience:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle(
+    'audience:open',
+    async (_event, displayId?: number, options?: { fullscreen?: boolean }) => {
+      createAudienceWindow(displayId, options)
+    }
+  )
+
+  ipcMain.handle('audience:close', async () => {
+    const audienceWindow = getAudienceWindow()
+    if (audienceWindow && !audienceWindow.isDestroyed()) {
+      audienceWindow.close()
+    }
+  })
+
+  // --- Stage Window ---
+  ipcMain.on('stage:sync-payload', (_event, payload) => {
+    const stageWindow = getStageWindow()
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      stageWindow.webContents.send('stage:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle('stage:open', async (_event, displayId?: number) => {
+    createStageWindow(displayId)
+  })
+
+  ipcMain.handle('stage:close', async () => {
+    const stageWindow = getStageWindow()
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      stageWindow.close()
+    }
+  })
+
+  // --- Stream Window ---
+  ipcMain.on('stream:sync-payload', (_event, payload) => {
+    const streamWindow = getStreamWindow()
+    if (streamWindow && !streamWindow.isDestroyed()) {
+      streamWindow.webContents.send('stream:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle(
+    'stream:open',
+    async (_event, displayId?: number, options?: { transparent?: boolean }) => {
+      createStreamWindow(displayId, options)
+    }
+  )
+
+  ipcMain.handle('stream:close', async () => {
+    const streamWindow = getStreamWindow()
+    if (streamWindow && !streamWindow.isDestroyed()) {
+      streamWindow.close()
+    }
+  })
+}
+
+async function deleteFolderRecursive(folderId: string): Promise<void> {
+  const items = await getItemsInFolder(folderId)
+  for (const item of items) {
+    try {
+      await fs.unlink(item.filePath)
+    } catch (e) {
+      console.warn(`Failed to delete file ${item.filePath} in recursive folder deletion:`, e)
+    }
+    await deleteMedia(item.id)
+  }
+
+  const subfolders = await getSubfolders(folderId)
+  for (const sub of subfolders) {
+    await deleteFolderRecursive(sub.id)
+  }
+
+  await deleteFolder(folderId)
 }

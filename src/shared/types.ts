@@ -37,9 +37,13 @@ export interface ProjectMetadata {
 export interface ProjectItem {
   id: string
   title: string
-  type: 'song' | 'scripture' | 'presentation' | 'other'
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   isActive?: boolean
   notes?: string
+  filePath?: string
+  mediaType?: 'image' | 'video' | 'audio' | 'background'
+  loop?: boolean
+  preload?: 'auto' | 'metadata' | 'none'
 }
 
 export interface ProjectSlide {
@@ -47,10 +51,11 @@ export interface ProjectSlide {
   text: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
-  backgroundType?: 'color' | 'image' | 'none'
+  backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
   backgroundImage?: string
   transition?: 'cut' | 'fade'
+  transitionDuration?: number
   duration?: number
 }
 
@@ -81,7 +86,7 @@ export interface KeyboardShortcuts {
 
 export interface TemplateItemSpec {
   title: string
-  type: 'song' | 'scripture' | 'presentation' | 'other'
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   slides: string[]
 }
 
@@ -91,6 +96,21 @@ export interface ServiceTemplate {
   description: string
   items: TemplateItemSpec[]
   isCustom?: boolean
+}
+
+export interface OutputProfile {
+  id: 'audience' | 'stage' | 'stream'
+  /**
+   * When true, this output window should be open.
+   * Audience defaults to true; stage/stream default false.
+   * Go Live never opens windows — only these toggles do.
+   */
+  enabled?: boolean
+  displayId?: number
+  layout: 'full' | 'lower-third' | 'upper-third' | 'confidence' | 'custom'
+  backgroundMode: 'transparent' | 'chroma' | 'black' | 'theme' | 'custom'
+  customBackgroundColor?: string
+  margins?: number
 }
 
 export interface AppSettings {
@@ -113,6 +133,34 @@ export interface AppSettings {
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+}
+
+export interface AudiencePayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide?: ProjectSlide
+  liveOutputText: string
+  isLiveScripture: boolean
+  liveBackgroundMedia?: string
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  defaultTransition: 'cut' | 'dissolve' | 'fade'
+  defaultTransitionDuration: number
+  scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
+  scriptureBackgroundCustomColor?: string
+  scriptureFont?: string
+  scriptureLayout?: 'fullscreen' | 'lower-third'
+  scriptureVerseLayout?: 'per-verse' | 'continuous'
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
 }
 
 export interface UpdateStatus {
@@ -152,8 +200,55 @@ export interface SongWithTags {
   tags: SongTagInfo[]
 }
 
+export interface StagePayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide: ProjectSlide | undefined
+  liveOutputText: string
+  isLiveScripture: boolean
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  currentTime: Date
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
+}
+
+export interface StreamPayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide: ProjectSlide | undefined
+  liveOutputText: string
+  isLiveScripture: boolean
+  liveBackgroundMedia?: string
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
+}
+
 export interface VersaiAPI {
+  stream: {
+    openWindow: (displayId?: number, options?: { transparent?: boolean }) => Promise<void>
+    closeWindow: () => Promise<void>
+    onSyncPayload: (callback: (payload: StreamPayload) => void) => () => void
+    sendSyncPayload: (payload: StreamPayload) => void
+  }
   fs: {
+    getPathForFile: (file: File) => string
     selectDirectory: () => Promise<IpcResponse<string>>
     selectFile: (filters?: { name: string; extensions: string[] }[]) => Promise<IpcResponse<string>>
     selectFiles: (
@@ -174,6 +269,7 @@ export interface VersaiAPI {
   display: {
     getScreens: () => Promise<IpcResponse<DisplayInfo[]>>
     getPrimaryScreen: () => Promise<IpcResponse<DisplayInfo>>
+    onDisplaysChanged: (callback: (displays: DisplayInfo[]) => void) => () => void
   }
   settings: {
     get: () => Promise<IpcResponse<AppSettings>>
@@ -245,6 +341,18 @@ export interface VersaiAPI {
     isMaximized: () => Promise<boolean>
     onStateChange: (callback: (isMaximized: boolean) => void) => () => void
   }
+  audience: {
+    sendSyncPayload: (payload: AudiencePayload) => void
+    onSyncPayload: (callback: (payload: AudiencePayload) => void) => () => void
+    openWindow: (displayId?: number, options?: { fullscreen?: boolean }) => Promise<void>
+    closeWindow: () => Promise<void>
+  }
+  stage: {
+    sendSyncPayload: (payload: StagePayload) => void
+    onSyncPayload: (callback: (payload: StagePayload) => void) => () => void
+    openWindow: (displayId?: number) => Promise<void>
+    closeWindow: () => Promise<void>
+  }
   bible: {
     install: (
       taskId: string
@@ -309,12 +417,59 @@ export interface VersaiAPI {
       slideData: Partial<Omit<SlideInfo, 'id' | 'createdAt'>>
     ) => Promise<IpcResponse<void>>
     delete: (id: string) => Promise<IpcResponse<void>>
+    clone: (id: string) => Promise<IpcResponse<SlideInfo>>
+    importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
+  }
+  media: {
+    getCategoryContents: (
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ) => Promise<IpcResponse<{ folders: MediaFolder[]; items: MediaInfo[] }>>
+    createFolder: (
+      name: string,
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      parentId: string | null
+    ) => Promise<IpcResponse<MediaFolder>>
+    deleteFolder: (id: string) => Promise<IpcResponse<void>>
+    renameFolder: (id: string, name: string) => Promise<IpcResponse<void>>
+    importFiles: (
+      mediaType: 'image' | 'video' | 'audio' | 'background',
+      folderId: string | null
+    ) => Promise<IpcResponse<MediaInfo[]>>
+    importFromPaths: (
+      filePaths: string[],
+      mediaType?: 'image' | 'video' | 'audio' | 'background',
+      folderId?: string | null
+    ) => Promise<IpcResponse<MediaInfo[]>>
+    deleteItem: (id: string) => Promise<IpcResponse<void>>
+    renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
+    getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
+    reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
+    reprocessMissingThumbnails: () => Promise<IpcResponse<{ reprocessedCount: number }>>
+    updateOptions: (
+      id: string,
+      loop: boolean,
+      preload: 'auto' | 'metadata' | 'none'
+    ) => Promise<IpcResponse<void>>
+    checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
+    relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
+    autoRelinkFolder: (folderPath?: string) => Promise<IpcResponse<{ relinkedCount: number }>>
+    onImportProgress: (
+      callback: (data: {
+        current: number
+        total: number
+        fileName: string
+        phase: string
+        progress: number
+      }) => void
+    ) => () => void
   }
 }
 
 export interface SlideInfo {
   id: string
   title: string
+  category?: string
   content: string | null
   createdAt: Date
   updatedAt: Date
@@ -345,4 +500,30 @@ export interface FavoriteScriptureInfo {
   verseStart: number
   verseEnd: number
   createdAt: Date
+}
+
+export interface MediaFolder {
+  id: string
+  name: string
+  parentId: string | null
+  mediaType: 'image' | 'video' | 'audio' | 'background'
+  createdAt: Date
+  updatedAt: Date
+}
+
+export interface MediaInfo {
+  id: string
+  title: string
+  filePath: string
+  mediaType: 'image' | 'video' | 'audio' | 'background'
+  folderId: string | null
+  // FFmpeg-extracted metadata (nullable — populated after import processing)
+  thumbnailPath?: string | null
+  duration?: number | null // seconds
+  width?: number | null
+  height?: number | null
+  loop?: boolean | null
+  preload?: 'auto' | 'metadata' | 'none' | null
+  createdAt: Date
+  updatedAt: Date
 }

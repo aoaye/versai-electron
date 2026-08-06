@@ -1,0 +1,382 @@
+/* eslint-disable react-hooks/preserve-manual-memoization */
+import React, { useRef, useEffect, useCallback } from 'react'
+import {
+  Play,
+  Pause,
+  SkipBack,
+  SkipForward,
+  X,
+  Repeat,
+  SpeakerSimpleHigh,
+  SpeakerSimpleSlash
+} from '@phosphor-icons/react'
+import { Slide } from './SlideEditor'
+import { toLocalFileUrl } from '../../../../shared/utils'
+import { useMediaStore } from '../../stores'
+
+export interface MediaPreviewProps {
+  mediaPath: string
+  slideText: string
+  activeSlide?: Slide
+  isScripture?: boolean
+  onGoLive: () => void
+  onClose: () => void
+  mediaTitle: string
+}
+
+/**
+ * Master media controller. Playback state is shared via mediaStore so the
+ * Output Preview (visual mirror) and Live output stay in sync.
+ */
+export const MediaPreview: React.FC<MediaPreviewProps> = ({
+  mediaPath,
+  slideText,
+  activeSlide,
+  isScripture,
+  onGoLive,
+  onClose,
+  mediaTitle
+}) => {
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const audioRef = useRef<HTMLAudioElement>(null)
+
+  const playback = useMediaStore((s) => s.playback)
+  const liveBackgroundMedia = useMediaStore((s) => s.liveBackgroundMedia)
+  const setPlayback = useMediaStore((s) => s.setPlayback)
+  const seekPlayback = useMediaStore((s) => s.seekPlayback)
+  const togglePlaybackPlaying = useMediaStore((s) => s.togglePlaybackPlaying)
+  const togglePlaybackMuted = useMediaStore((s) => s.togglePlaybackMuted)
+  const togglePlaybackLooping = useMediaStore((s) => s.togglePlaybackLooping)
+
+  const normalizedPath = mediaPath.replace(/\\/g, '/')
+  const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(normalizedPath)
+  const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(normalizedPath)
+  const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
+
+  const sameMediaIsLive =
+    !!liveBackgroundMedia &&
+    liveBackgroundMedia.replace(/\\/g, '/').toLowerCase() === normalizedPath.toLowerCase()
+
+  // Avoid double-audio: when this clip is already Live, keep the workspace player silent
+  const elementMuted = sameMediaIsLive ? true : playback.isMuted
+
+  const getActiveElement = useCallback((): HTMLVideoElement | HTMLAudioElement | null => {
+    if (isVideo) return videoRef.current
+    if (isAudio) return audioRef.current
+    return null
+  }, [isVideo, isAudio])
+
+  // Apply play/pause, loop, and mute to the master element (not currentTime every tick)
+  useEffect(() => {
+    const el = getActiveElement()
+    if (!el) return
+
+    el.loop = playback.isLooping
+    el.muted = elementMuted
+
+    if (playback.isPlaying && el.paused) {
+      el.play().catch((err) => {
+        console.warn('Autoplay blocked: forcing muted fallback.', err)
+        el.muted = true
+        setPlayback({ isMuted: true })
+        el.play().catch(console.error)
+      })
+    } else if (!playback.isPlaying && !el.paused) {
+      el.pause()
+    }
+  }, [
+    playback.isPlaying,
+    playback.isLooping,
+    elementMuted,
+    getActiveElement,
+    setPlayback,
+    mediaPath
+  ])
+
+  // Explicit seeks (scrub / skip / go-live resume) via seekEpoch
+  useEffect(() => {
+    const el = getActiveElement()
+    if (!el) return
+    try {
+      if (Math.abs(el.currentTime - playback.currentTime) > 0.05) {
+        el.currentTime = playback.currentTime
+      }
+    } catch {
+      /* metadata may not be ready yet */
+    }
+  }, [playback.seekEpoch, getActiveElement, playback.currentTime])
+
+  // Publish time/duration from the master element
+  const handleTimeUpdate = (): void => {
+    const el = getActiveElement()
+    if (!el) return
+    setPlayback({
+      currentTime: el.currentTime,
+      duration: el.duration && !Number.isNaN(el.duration) ? el.duration : playback.duration,
+      isPlaying: !el.paused
+    })
+  }
+
+  const handleDurationChange = (): void => {
+    const el = getActiveElement()
+    if (el && el.duration && !Number.isNaN(el.duration)) {
+      setPlayback({ duration: el.duration })
+    }
+  }
+
+  const handlePlayPause = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    togglePlaybackPlaying()
+  }
+
+  const handleSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
+    const val = parseFloat(e.target.value)
+    seekPlayback(val)
+    const el = getActiveElement()
+    if (el) {
+      el.currentTime = val
+    }
+  }
+
+  const handleSkipBack = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    const next = Math.max(0, playback.currentTime - 10)
+    seekPlayback(next)
+    const el = getActiveElement()
+    if (el) el.currentTime = next
+  }
+
+  const handleSkipForward = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    const next = Math.min(playback.duration || playback.currentTime + 10, playback.currentTime + 10)
+    seekPlayback(next)
+    const el = getActiveElement()
+    if (el) el.currentTime = next
+  }
+
+  const handleMuteToggle = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    togglePlaybackMuted()
+  }
+
+  const handleLoopToggle = (e: React.MouseEvent): void => {
+    e.stopPropagation()
+    togglePlaybackLooping()
+  }
+
+  const formatTime = (secs: number): string => {
+    const mins = Math.floor(secs / 60)
+    const s = Math.floor(secs % 60)
+    return `${mins}:${String(s).padStart(2, '0')}`
+  }
+
+  const renderTextContent = (): React.ReactNode => {
+    if (!slideText) return null
+
+    if (isScripture) {
+      const parts = slideText.split('\n\n')
+      const ref = parts[0] || ''
+      const body = parts.slice(1).join('\n\n') || ''
+      return (
+        <div className="absolute bottom-sm left-sm right-sm z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center font-sans">
+          <span className="text-[8px] tracking-wider uppercase text-action-primary font-bold leading-none">
+            {ref}
+          </span>
+          <span className="text-[11px] text-white font-semibold leading-normal mt-[2px] max-w-[90%]">
+            {body}
+          </span>
+        </div>
+      )
+    }
+
+    if (activeSlide && activeSlide.layout === 'lower-third') {
+      return (
+        <div className="absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center font-sans">
+          <span className="text-white text-[10px] font-semibold leading-normal max-w-[90%]">
+            {slideText}
+          </span>
+        </div>
+      )
+    }
+
+    return (
+      <span className="relative z-10 text-white text-[13px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-sm break-words max-w-[90%] font-sans">
+        {slideText}
+      </span>
+    )
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-background select-none">
+      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
+        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+          Media Preview: {mediaTitle}
+          {sameMediaIsLive && (
+            <span className="ml-xs text-status-live text-[9px] font-bold">● LIVE</span>
+          )}
+        </span>
+        <div className="flex items-center gap-xs">
+          <button
+            onClick={onGoLive}
+            className="text-[9px] font-bold uppercase tracking-wider bg-status-live hover:bg-status-live-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+          >
+            <Play size={10} weight="fill" />
+            <span>Go Live</span>
+          </button>
+          <button
+            onClick={onClose}
+            className="text-[9px] font-bold uppercase tracking-wider bg-transparent hover:bg-background-secondary text-text-muted hover:text-text-primary px-sm py-[2px] rounded-md cursor-pointer border border-border-subtle flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+          >
+            <X size={10} />
+            <span>Exit Preview</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center p-md bg-background-secondary/10 overflow-y-auto">
+        <div className="w-full max-w-[420px] flex flex-col gap-xs">
+          <div className="w-full aspect-video bg-black border border-border rounded-lg relative flex items-center justify-center p-sm shadow-md overflow-hidden shrink-0">
+            {isVideo && (
+              <video
+                ref={videoRef}
+                src={toLocalFileUrl(normalizedPath)}
+                loop={playback.isLooping}
+                muted={elementMuted}
+                playsInline
+                preload="auto"
+                className="absolute inset-0 z-0 w-full h-full object-cover"
+                onTimeUpdate={handleTimeUpdate}
+                onDurationChange={handleDurationChange}
+                onLoadedMetadata={handleDurationChange}
+              />
+            )}
+
+            {isAudio && (
+              <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-background-secondary/40 gap-2xs">
+                <span className="text-2xl">🎵</span>
+                <span className="text-[10px] text-text-muted font-mono">{mediaTitle}</span>
+                <audio
+                  ref={audioRef}
+                  src={toLocalFileUrl(normalizedPath)}
+                  loop={playback.isLooping}
+                  muted={elementMuted}
+                  preload="auto"
+                  onTimeUpdate={handleTimeUpdate}
+                  onDurationChange={handleDurationChange}
+                  onLoadedMetadata={handleDurationChange}
+                />
+              </div>
+            )}
+
+            {isImage && (
+              <div
+                className="absolute inset-0 z-0 bg-center bg-cover"
+                style={{
+                  backgroundImage: `url(${toLocalFileUrl(normalizedPath)})`
+                }}
+              />
+            )}
+
+            {renderTextContent()}
+          </div>
+
+          {(isVideo || isAudio) && (
+            <div className="flex flex-col gap-2xs mt-2xs">
+              <div className="flex items-center gap-xs">
+                <span className="text-[8px] font-mono text-text-muted select-none w-8 text-right">
+                  {formatTime(playback.currentTime)}
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={playback.duration || 100}
+                  value={playback.currentTime}
+                  onChange={handleSeek}
+                  className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/10 accent-action-primary focus:outline-none"
+                  style={{
+                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.1) 100%)`
+                  }}
+                />
+                <span className="text-[8px] font-mono text-text-muted select-none w-8">
+                  {formatTime(playback.duration)}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-center gap-sm mt-3xs">
+                <button
+                  type="button"
+                  onClick={handleLoopToggle}
+                  title={playback.isLooping ? 'Disable Loop' : 'Enable Loop'}
+                  className={`bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90 ${
+                    playback.isLooping
+                      ? 'text-action-primary font-bold'
+                      : 'text-text-muted hover:text-text-primary'
+                  }`}
+                >
+                  <Repeat size={12} weight="bold" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSkipBack}
+                  title="Skip back 10s"
+                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                >
+                  <SkipBack size={14} weight="fill" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePlayPause}
+                  title={playback.isPlaying ? 'Pause' : 'Play'}
+                  className="w-7 h-7 rounded-full bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white flex items-center justify-center shadow cursor-pointer border-0 active:scale-90 transition-all"
+                >
+                  {playback.isPlaying ? (
+                    <Pause size={12} weight="fill" />
+                  ) : (
+                    <Play size={12} weight="fill" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSkipForward}
+                  title="Skip forward 10s"
+                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                >
+                  <SkipForward size={14} weight="fill" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleMuteToggle}
+                  title={
+                    sameMediaIsLive
+                      ? playback.isMuted
+                        ? 'Unmute Live'
+                        : 'Mute Live'
+                      : playback.isMuted
+                        ? 'Unmute'
+                        : 'Mute'
+                  }
+                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                >
+                  {playback.isMuted ? (
+                    <SpeakerSimpleSlash size={12} weight="bold" />
+                  ) : (
+                    <SpeakerSimpleHigh size={12} weight="bold" />
+                  )}
+                </button>
+              </div>
+              {sameMediaIsLive && (
+                <p className="text-[8px] text-text-muted text-center mt-3xs">
+                  Controls apply to Live output · workspace preview is silent while live
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

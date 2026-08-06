@@ -5,6 +5,12 @@ import { registerIpcHandlers } from './ipcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'
+import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
+
+// Must be registered before app ready
+registerLocalFileScheme()
+app.commandLine.appendSwitch('enable-transparent-visuals')
+app.commandLine.appendSwitch('disable-gpu')
 
 function createWindow(): void {
   const splash = createSplashWindow()
@@ -32,10 +38,12 @@ app.whenReady().then(() => {
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
-  // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
   })
+
+  // Serve local media with Windows-safe path resolution + HTTP Range support
+  registerLocalFileProtocolHandler()
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))

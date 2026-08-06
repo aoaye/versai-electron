@@ -32,17 +32,21 @@ import {
   ArrowUp,
   ArrowDown,
   FileText,
-  Trash
+  Trash,
+  Video
 } from '@phosphor-icons/react'
 import { Dropdown, DropdownItem } from '../ui'
 
 export interface ServiceItem {
   id: string
   title: string
-  type: 'song' | 'scripture' | 'presentation' | 'other'
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
   isActive?: boolean
   notes?: string
   loop?: boolean
+  filePath?: string
+  mediaType?: 'image' | 'video' | 'audio' | 'background'
+  preload?: 'auto' | 'metadata' | 'none'
   scriptureRef?: {
     bookNumber: number
     bookName: string
@@ -64,7 +68,9 @@ export interface ServiceFlowProps {
   onRedo?: () => void
   canUndo?: boolean
   canRedo?: boolean
-  onAddItem?: (type: ServiceItem['type']) => void
+  onAddItem?: (
+    action: 'song' | 'scripture' | 'presentation' | 'other' | 'media-file' | 'document-file'
+  ) => void
   onRemoveItem?: (id: string) => void
   onDuplicateItem?: (id: string) => void
   onRenameItem?: (id: string, newTitle: string) => void
@@ -99,6 +105,12 @@ const TYPE_META: Record<
     label: 'Slides',
     color: 'text-sky-400',
     bg: 'bg-sky-400/10'
+  },
+  media: {
+    Icon: Video,
+    label: 'Media',
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-400/10'
   },
   other: {
     Icon: Gear,
@@ -457,28 +469,16 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               }
               items={[
                 {
-                  id: 'add-song',
-                  label: 'Add Worship Song',
-                  icon: <MusicNote size={12} weight="bold" className="text-violet-400" />,
-                  onClick: () => onAddItem('song')
+                  id: 'add-media-file',
+                  label: 'Add Media File...',
+                  icon: <Video size={12} weight="bold" className="text-emerald-400" />,
+                  onClick: () => onAddItem('media-file')
                 },
                 {
-                  id: 'add-scripture',
-                  label: 'Add Scripture Reference',
-                  icon: <BookOpen size={12} weight="bold" className="text-amber-400" />,
-                  onClick: () => onAddItem('scripture')
-                },
-                {
-                  id: 'add-presentation',
-                  label: 'Add Presentation Slides',
-                  icon: <Presentation size={12} weight="bold" className="text-sky-400" />,
-                  onClick: () => onAddItem('presentation')
-                },
-                {
-                  id: 'add-other',
-                  label: 'Add Other Item',
-                  icon: <Gear size={12} weight="bold" className="text-text-muted" />,
-                  onClick: () => onAddItem('other')
+                  id: 'add-document-file',
+                  label: 'Add Document File...',
+                  icon: <FileText size={12} weight="bold" className="text-sky-400" />,
+                  onClick: () => onAddItem('document-file')
                 }
               ]}
             />

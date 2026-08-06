@@ -1,5 +1,29 @@
-import React, { useEffect, useState } from 'react'
-import { Plus, Play, Trash, BookOpen, Pencil } from '@phosphor-icons/react'
+import React, { useEffect, useState, useCallback } from 'react'
+import {
+  Plus,
+  Play,
+  Trash,
+  BookOpen,
+  Pencil,
+  Folder,
+  FolderPlus,
+  Video,
+  MusicNotes,
+  ArrowLeft,
+  UploadSimple,
+  ClockCounterClockwise,
+  VideoCamera,
+  Image,
+  SpeakerSimpleHigh,
+  Repeat,
+  Swatches,
+  SquaresFour,
+  Check,
+  Warning,
+  Link,
+  MagnifyingGlass,
+  Copy
+} from '@phosphor-icons/react'
 import {
   useMediaStore,
   useSlideStore,
@@ -7,11 +31,15 @@ import {
   useOutputStore,
   useServiceFlowStore
 } from '../../stores'
-import { SlideInfo } from '../../../../shared/types'
+import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
+import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
+import { MediaRecoveryModal } from './MediaRecoveryModal'
 
 export interface MediaBrowserProps {
   onSelectMedia: (name: string) => void
+  onDoubleClickMedia?: (name: string) => void
+  onAddMediaToFlow?: (media: MediaInfo) => void
   onPreviewSlideDeck?: (deck: SlideInfo) => void
   onAddSlideDeckToFlow?: (deck: SlideInfo) => void
   onEditSlideDeck?: (deck: SlideInfo) => void
@@ -19,29 +47,148 @@ export interface MediaBrowserProps {
 
 export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   onSelectMedia,
+  onDoubleClickMedia,
+  onAddMediaToFlow,
   onPreviewSlideDeck,
   onAddSlideDeckToFlow,
   onEditSlideDeck
 }) => {
-  const { activeCategory, setActiveCategory } = useMediaStore()
-  const { slidesList, fetchSlides, createSlideDeck, deleteSlideDeck } = useSlideStore()
-  const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
-  const { toast } = useToast()
+  const {
+    activeCategory,
+    setActiveCategory,
+    currentFolderId,
+    folders,
+    mediaList,
+    recentUploads,
+    breadcrumbs,
+    loading,
+    selectedIds,
+    setSelectedIds,
+    clearSelection,
+    navigateToFolder,
+    navigateUp,
+    createFolder,
+    deleteFolder,
+    renameFolder,
+    importFiles,
+    importFromPaths,
+    deleteItem,
+    renameItem,
+    setLiveBackgroundMedia,
+    goLiveBackgroundMedia,
+    reprocessMetadata
+  } = useMediaStore()
 
-  // Load slides when 'slides' category is selected
-  useEffect(() => {
-    if (activeCategory === 'slides') {
-      fetchSlides()
-    }
-  }, [activeCategory, fetchSlides])
+  const {
+    slidesList,
+    categoryFilter,
+    searchQuery,
+    setCategoryFilter,
+    setSearchQuery,
+    cloneSlideDeck,
+    importPptxDeck,
+    fetchSlides,
+    createSlideDeck,
+    deleteSlideDeck
+  } = useSlideStore()
+  const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
+  const { toast, updateToast } = useToast()
+
+  // Drag and drop state
+  const [isDraggingOver, setIsDraggingOver] = useState(false)
+
+  // Modals / Dialogs overlay state
+  const [modalState, setModalState] = useState<{
+    type: 'createFolder' | 'renameFolder' | 'renameItem' | null
+    id?: string // folder or item ID for renaming
+    defaultValue?: string
+    value: string
+  }>({ type: null, value: '' })
 
   // Context Menu State
   const [contextMenu, setContextMenu] = useState<{
     x: number
     y: number
     visible: boolean
-    deck: SlideInfo
+    type: 'deck' | 'folder' | 'media'
+    deck?: SlideInfo
+    folder?: MediaFolder
+    media?: MediaInfo
   } | null>(null)
+
+  // Missing media file recovery state
+  const [missingIds, setMissingIds] = useState<string[]>([])
+  const [isRecoveryOpen, setIsRecoveryOpen] = useState(false)
+
+  const checkMissingFiles = useCallback(async () => {
+    try {
+      const res = await window.api.media.checkMissing()
+      if (res.success && res.data) {
+        setMissingIds(res.data.missingIds)
+      }
+    } catch (e) {
+      console.error('Failed to check missing files:', e)
+    }
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+    window.api.media.checkMissing().then((res) => {
+      if (isMounted && res.success && res.data) {
+        setMissingIds(res.data.missingIds)
+      }
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [mediaList, recentUploads])
+
+  // Automated background reprocessing trigger for items missing metadata/thumbnails
+  useEffect(() => {
+    let active = true
+    window.api.media.reprocessMissingThumbnails().then((res) => {
+      if (active && res.success && res.data && res.data.reprocessedCount > 0) {
+        useMediaStore.getState().fetchCategoryContents()
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleRelinkItem = async (id: string, newPath: string): Promise<void> => {
+    const res = await window.api.media.relinkItem(id, newPath)
+    if (res.success) {
+      toast('Successfully relinked media file', 'success')
+      await checkMissingFiles()
+      const { activeCategory: cat, fetchCategoryContents } = useMediaStore.getState()
+      if (cat !== 'slides' && cat !== 'recent' && cat !== 'themes') {
+        fetchCategoryContents()
+      }
+    } else {
+      toast(res.error?.message || 'Failed to relink file', 'danger')
+    }
+  }
+
+  const handleAutoRelinkFolder = async (): Promise<number> => {
+    const res = await window.api.media.autoRelinkFolder()
+    if (res.success && res.data) {
+      await checkMissingFiles()
+      const { activeCategory: cat, fetchCategoryContents } = useMediaStore.getState()
+      if (cat !== 'slides' && cat !== 'recent' && cat !== 'themes') {
+        fetchCategoryContents()
+      }
+      return res.data.relinkedCount
+    }
+    return 0
+  }
+
+  // Load slides or contents when category changes
+  useEffect(() => {
+    if (activeCategory === 'slides') {
+      fetchSlides()
+    }
+  }, [activeCategory, fetchSlides])
 
   useEffect(() => {
     const handleCloseMenu = (): void => {
@@ -51,13 +198,38 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     return () => window.removeEventListener('click', handleCloseMenu)
   }, [contextMenu])
 
-  const handleContextMenu = (e: React.MouseEvent, deck: SlideInfo): void => {
+  const handleContextMenu = (
+    e: React.MouseEvent,
+    type: 'deck' | 'folder' | 'media',
+    target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
+  ): void => {
     e.preventDefault()
+
+    // Estimate menu heights to calculate safe viewport offsets
+    let menuHeight = 160
+    if (type === 'folder') menuHeight = 80
+    if (type === 'media') menuHeight = 130
+    const menuWidth = 180
+
+    let x = e.clientX
+    let y = e.clientY
+
+    // Open upwards if near bottom of screen
+    if (y + menuHeight > window.innerHeight) {
+      y = Math.max(10, e.clientY - menuHeight)
+    }
+
+    // Open leftwards if near right side of screen
+    if (x + menuWidth > window.innerWidth) {
+      x = Math.max(10, e.clientX - menuWidth)
+    }
+
     setContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       visible: true,
-      deck
+      type,
+      ...target
     })
   }
 
@@ -65,7 +237,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     const title = window.prompt('Enter slide deck title:')
     if (!title || !title.trim()) return
 
-    // Create a new slide deck with 3 placeholder slides
     const placeholderSlides = [
       { id: `slide-1`, text: `${title.trim()}\n\nSlide 1 text content` },
       { id: `slide-2`, text: `Key teachings and details` },
@@ -74,6 +245,30 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
     await createSlideDeck(title.trim(), JSON.stringify(placeholderSlides))
     toast(`Created slide deck "${title.trim()}"`, 'success')
+  }
+
+  const handleImportPowerPoint = async (): Promise<void> => {
+    const toastId = toast('Importing PowerPoint presentation...', 'info')
+    try {
+      const imported = await importPptxDeck()
+      if (imported) {
+        updateToast(toastId, {
+          message: `Successfully imported PowerPoint deck "${imported.title}"`,
+          type: 'success'
+        })
+      } else {
+        updateToast(toastId, {
+          message: 'PowerPoint import canceled or failed',
+          type: 'info'
+        })
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      updateToast(toastId, {
+        message: `Import failed: ${message}`,
+        type: 'danger'
+      })
+    }
   }
 
   const isImportedDeck = (deck: SlideInfo): boolean => {
@@ -87,105 +282,485 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleContextAction = async (
-    action: 'add' | 'present' | 'preview' | 'delete' | 'edit',
-    deck: SlideInfo
+    action:
+      | 'add'
+      | 'present'
+      | 'preview'
+      | 'delete'
+      | 'edit'
+      | 'clone'
+      | 'rename'
+      | 'reprocess'
+      | 'relink'
+      | 'toggle-loop'
+      | 'toggle-preload',
+    target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
   ): Promise<void> => {
-    if (action === 'delete') {
-      if (window.confirm(`Are you sure you want to delete "${deck.title}"?`)) {
-        await deleteSlideDeck(deck.id)
-        toast(`Deleted slide deck "${deck.title}"`, 'success')
-      }
-      return
-    }
-
-    let parsedSlides: { id: string; text: string }[] = []
-    if (deck.content) {
-      try {
-        const data = JSON.parse(deck.content)
-        if (data && typeof data === 'object' && !Array.isArray(data)) {
-          parsedSlides = data.slides || []
-        } else if (Array.isArray(data)) {
-          parsedSlides = data
+    if (contextMenu?.type === 'deck' && target.deck) {
+      const deck = target.deck
+      if (action === 'delete') {
+        if (window.confirm(`Are you sure you want to delete "${deck.title}"?`)) {
+          await deleteSlideDeck(deck.id)
+          toast(`Deleted slide deck "${deck.title}"`, 'success')
         }
-      } catch (e) {
-        console.error('Failed to parse deck content:', e)
+        return
       }
-    }
 
-    if (parsedSlides.length === 0) {
-      parsedSlides = [{ id: `${deck.id}-1`, text: deck.title }]
-    }
-
-    if (action === 'preview') {
-      onPreviewSlideDeck?.(deck)
-    } else if (action === 'edit') {
-      onEditSlideDeck?.(deck)
-    } else if (action === 'add') {
-      onAddSlideDeckToFlow?.(deck)
-    } else if (action === 'present') {
-      if (onPreviewSlideDeck) {
-        onPreviewSlideDeck(deck)
-      } else {
-        setSlides(parsedSlides)
-        setActiveSlideId(parsedSlides[0].id)
+      if (action === 'clone') {
+        await cloneSlideDeck(deck.id)
+        toast(`Cloned slide deck "${deck.title}"`, 'success')
+        return
       }
-      setLiveSlides(parsedSlides)
-      setLiveSlideId(parsedSlides[0].id)
-      useOutputStore.getState().setLiveOutputText(parsedSlides[0].text)
 
-      const activeServiceId = useServiceFlowStore.getState().activeId
-      if (activeServiceId) {
-        useServiceFlowStore.getState().setLiveId(activeServiceId)
+      let parsedSlides: { id: string; text: string }[] = []
+      if (deck.content) {
+        try {
+          const data = JSON.parse(deck.content)
+          if (data && typeof data === 'object' && !Array.isArray(data)) {
+            parsedSlides = data.slides || []
+          } else if (Array.isArray(data)) {
+            parsedSlides = data
+          }
+        } catch (e) {
+          console.error('Failed to parse deck content:', e)
+        }
       }
-      useMediaStore.getState().goLiveBackgroundMedia()
-      toast(`Presenting ${deck.title} live`, 'success')
+
+      if (parsedSlides.length === 0) {
+        parsedSlides = [{ id: `${deck.id}-1`, text: deck.title }]
+      }
+
+      if (action === 'preview') {
+        onPreviewSlideDeck?.(deck)
+      } else if (action === 'edit') {
+        onEditSlideDeck?.(deck)
+      } else if (action === 'add') {
+        onAddSlideDeckToFlow?.(deck)
+      } else if (action === 'present') {
+        if (onPreviewSlideDeck) {
+          onPreviewSlideDeck(deck)
+        } else {
+          setSlides(parsedSlides)
+          setActiveSlideId(parsedSlides[0].id)
+        }
+        setLiveSlides(parsedSlides)
+        setLiveSlideId(parsedSlides[0].id)
+        useOutputStore.getState().setLiveOutputText(parsedSlides[0].text)
+
+        const activeServiceId = useServiceFlowStore.getState().activeId
+        if (activeServiceId) {
+          useServiceFlowStore.getState().setLiveId(activeServiceId)
+        }
+        goLiveBackgroundMedia()
+        toast(`Presenting ${deck.title} live`, 'success')
+      }
+    } else if (contextMenu?.type === 'folder' && target.folder) {
+      const folder = target.folder
+      if (action === 'delete') {
+        if (
+          window.confirm(
+            `Are you sure you want to delete "${folder.name}" and all its contents recursively?`
+          )
+        ) {
+          await deleteFolder(folder.id)
+          toast(`Deleted folder "${folder.name}"`, 'success')
+        }
+      } else if (action === 'rename') {
+        setModalState({
+          type: 'renameFolder',
+          id: folder.id,
+          defaultValue: folder.name,
+          value: folder.name
+        })
+      }
+    } else if (contextMenu?.type === 'media' && target.media) {
+      const media = target.media
+      if (action === 'delete') {
+        if (window.confirm(`Are you sure you want to delete "${media.title}"?`)) {
+          await deleteItem(media.id)
+          toast(`Deleted media file "${media.title}"`, 'success')
+        }
+      } else if (action === 'rename') {
+        setModalState({
+          type: 'renameItem',
+          id: media.id,
+          defaultValue: media.title,
+          value: media.title
+        })
+      } else if (action === 'present') {
+        setLiveBackgroundMedia(media.filePath)
+        toast(`Presenting ${media.title} live`, 'success')
+      } else if (action === 'add') {
+        onAddMediaToFlow?.(media)
+        toast(`Added "${media.title}" to Agenda`, 'success')
+      } else if (action === 'reprocess') {
+        toast(`Reprocessing metadata for "${media.title}"…`, 'info')
+        await reprocessMetadata(media.id)
+        toast(`Metadata updated for "${media.title}"`, 'success')
+      } else if (action === 'relink') {
+        const ext = media.filePath.split('.').pop() || '*'
+        const res = await window.api.fs.selectFile([
+          {
+            name: `${media.mediaType.toUpperCase()} File`,
+            extensions: [ext, 'png', 'jpg', 'mp4', 'mov', 'mp3', 'wav']
+          }
+        ])
+        if (res.success && res.data) {
+          await handleRelinkItem(media.id, res.data)
+        }
+      } else if (action === 'toggle-loop') {
+        const currentLoop = media.loop !== null ? !!media.loop : true
+        const nextLoop = !currentLoop
+        const preloadVal = media.preload || 'auto'
+        await useMediaStore.getState().updateOptions(media.id, nextLoop, preloadVal)
+        toast(`Loop ${nextLoop ? 'enabled' : 'disabled'} for "${media.title}"`, 'success')
+      } else if (action === 'toggle-preload') {
+        const currentPreload = media.preload !== 'none'
+        const nextPreload = currentPreload ? 'none' : 'auto'
+        const loopVal = media.loop !== null ? !!media.loop : true
+        await useMediaStore.getState().updateOptions(media.id, loopVal, nextPreload)
+        toast(
+          `Preloading ${nextPreload === 'auto' ? 'enabled' : 'disabled'} for "${media.mediaType === 'audio' ? 'audio' : 'video'}"`,
+          'success'
+        )
+      }
     }
   }
 
+  const handleModalSubmit = async (e: React.FormEvent): Promise<void> => {
+    e.preventDefault()
+    if (!modalState.value.trim()) return
+
+    if (modalState.type === 'createFolder') {
+      await createFolder(modalState.value.trim())
+      toast(`Created folder "${modalState.value.trim()}"`, 'success')
+    } else if (modalState.type === 'renameFolder' && modalState.id) {
+      await renameFolder(modalState.id, modalState.value.trim())
+      toast(`Renamed folder to "${modalState.value.trim()}"`, 'success')
+    } else if (modalState.type === 'renameItem' && modalState.id) {
+      await renameItem(modalState.id, modalState.value.trim())
+      toast(`Renamed file to "${modalState.value.trim()}"`, 'success')
+    }
+
+    setModalState({ type: null, value: '' })
+  }
+
+  const handleImportTrigger = async (): Promise<void> => {
+    await importFiles({ toast, updateToast })
+  }
+
+  // System background loops
+  const systemLoops = [
+    { id: 'loop1', name: 'Ambient Purple Motion', thumbnail: '🟣' },
+    { id: 'loop2', name: 'Ethereal Cloud Slow', thumbnail: '☁️' },
+    { id: 'loop3', name: 'Golden Particle Spark', thumbnail: '✨' },
+    { id: 'loop4', name: 'Midnight Deep Blue Wave', thumbnail: '🌊' }
+  ]
+
   const mediaItems = {
-    loops: [
-      { id: 'loop1', name: 'Ambient Purple Motion', thumbnail: '🟣' },
-      { id: 'loop2', name: 'Ethereal Cloud Slow', thumbnail: '☁️' },
-      { id: 'loop3', name: 'Golden Particle Spark', thumbnail: '✨' },
-      { id: 'loop4', name: 'Midnight Deep Blue Wave', thumbnail: '🌊' }
-    ],
     themes: [
       { id: 'theme1', name: 'Modern Minimal Sans', thumbnail: '🔤' },
       { id: 'theme2', name: 'Bold Worship Drop', thumbnail: '📰' },
       { id: 'theme3', name: 'Classic Serif Bordered', thumbnail: '📖' }
-    ],
-    scriptures: [
-      { id: 'scrip1', name: 'Genesis 1:1 (KJV)', thumbnail: '📜' },
-      { id: 'scrip2', name: 'John 3:16 (ESV)', thumbnail: '📜' },
-      { id: 'scrip3', name: 'Psalm 23:1 (NIV)', thumbnail: '📜' }
     ]
   }
 
+  const getMediaThumbnail = (item: MediaInfo): React.ReactNode => {
+    const isImagePath = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(item.filePath)
+
+    if (isImagePath) {
+      return (
+        <img
+          src={toLocalFileUrl(item.filePath)}
+          alt={item.title}
+          className="h-full w-full object-cover rounded-sm pointer-events-none"
+        />
+      )
+    }
+
+    // Video/background: use extracted thumbnail if available, else icon
+    if (item.mediaType === 'video' || item.mediaType === 'background') {
+      if (item.thumbnailPath) {
+        return (
+          <img
+            src={toLocalFileUrl(item.thumbnailPath)}
+            alt={item.title}
+            className="h-full w-full object-cover rounded-sm pointer-events-none"
+          />
+        )
+      }
+      return <Video size={20} className="text-action-primary" />
+    }
+    if (item.mediaType === 'image') {
+      return (
+        <img
+          src={toLocalFileUrl(item.filePath)}
+          alt={item.title}
+          className="h-full w-full object-cover rounded-sm pointer-events-none"
+        />
+      )
+    }
+    if (item.mediaType === 'audio') return <MusicNotes size={20} className="text-[#3b82f6]" />
+    return <span>🎥</span>
+  }
+
+  /** Format seconds into m:ss */
+  const formatDuration = (seconds: number): string => {
+    const m = Math.floor(seconds / 60)
+    const s = Math.floor(seconds % 60)
+    return `${m}:${String(s).padStart(2, '0')}`
+  }
+
+  const getResolutionBadge = (width?: number | null, height?: number | null): string | null => {
+    if (!width || !height || width <= 0 || height <= 0) return null
+    if (width >= 3840 || height >= 2160) return '4K'
+    if (width === 1920 && height === 1080) return '1080p'
+    return `${width}x${height}`
+  }
+
+  const handleDragOver = (e: React.DragEvent): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingOver) setIsDraggingOver(true)
+  }
+
+  const handleDragLeave = (e: React.DragEvent): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDraggingOver(false)
+    }
+  }
+
+  const handleDrop = async (e: React.DragEvent): Promise<void> => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(false)
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const filePaths = Array.from(e.dataTransfer.files)
+        .map((f: File) => window.api.fs.getPathForFile(f))
+        .filter(Boolean) as string[]
+      if (filePaths.length > 0) {
+        await importFromPaths(filePaths, { toast, updateToast })
+      } else {
+        toast('Could not resolve dropped file paths. Try Import File instead.', 'warning')
+      }
+    }
+  }
+
+  const handleItemClick = (
+    e: React.MouseEvent,
+    item: MediaInfo,
+    index: number,
+    itemsList: MediaInfo[]
+  ): void => {
+    if (e.ctrlKey || e.metaKey) {
+      if (selectedIds.includes(item.id)) {
+        setSelectedIds(selectedIds.filter((id) => id !== item.id))
+      } else {
+        setSelectedIds([...selectedIds, item.id])
+      }
+    } else if (e.shiftKey && selectedIds.length > 0) {
+      const lastSelectedId = selectedIds[selectedIds.length - 1]
+      const lastIdx = itemsList.findIndex((i) => i.id === lastSelectedId)
+      const start = Math.min(lastIdx !== -1 ? lastIdx : 0, index)
+      const end = Math.max(lastIdx !== -1 ? lastIdx : 0, index)
+      const rangeIds = itemsList.slice(start, end + 1).map((i) => i.id)
+      setSelectedIds(Array.from(new Set([...selectedIds, ...rangeIds])))
+    } else {
+      setSelectedIds([item.id])
+      onSelectMedia(item.filePath)
+    }
+  }
+
+  const isMediaCategory =
+    activeCategory === 'loops' ||
+    activeCategory === 'videos' ||
+    activeCategory === 'images' ||
+    activeCategory === 'audio'
+
+  const TABS: {
+    id: 'recent' | 'loops' | 'videos' | 'images' | 'audio' | 'themes' | 'slides'
+    label: string
+    Icon: React.ElementType
+  }[] = [
+    { id: 'recent', label: 'Recent', Icon: ClockCounterClockwise },
+    { id: 'loops', label: 'Background Media', Icon: Repeat },
+    { id: 'videos', label: 'Videos', Icon: VideoCamera },
+    { id: 'images', label: 'Images', Icon: Image },
+    { id: 'audio', label: 'Audio', Icon: SpeakerSimpleHigh },
+    { id: 'themes', label: 'Themes', Icon: Swatches },
+    { id: 'slides', label: 'Slides', Icon: SquaresFour }
+  ]
+
   return (
-    <div className="flex flex-col h-full bg-background-elevated select-none">
-      {/* Categories header */}
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
-        <div className="flex gap-sm">
-          {(['loops', 'themes', 'scriptures', 'slides'] as const).map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`text-xs font-semibold capitalize transition-all duration-fast cursor-pointer border-0 bg-transparent ${
-                activeCategory === cat
-                  ? 'text-action-primary'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="flex flex-col h-full bg-background-elevated select-none relative"
+    >
+      {/* Drag & Drop Visual Overlay */}
+      {isDraggingOver && (
+        <div className="absolute inset-0 z-40 bg-action-primary/20 backdrop-blur-xs border-2 border-dashed border-action-primary rounded-lg flex flex-col items-center justify-center text-action-primary pointer-events-none animate-fadeIn">
+          <UploadSimple size={48} weight="bold" className="animate-bounce" />
+          <span className="text-sm font-bold mt-sm">Drop Media Files Here</span>
+          <span className="text-xs text-text-secondary mt-1">
+            Import directly into VersAI Media Library
+          </span>
         </div>
-        <span className="text-[10px] text-text-muted font-mono">Media Assets Browser</span>
+      )}
+
+      {/* Multi-Selection Action Toolbar */}
+      {selectedIds.length > 1 && (
+        <div className="px-md py-xs bg-action-primary/10 border-b border-action-primary/20 flex items-center justify-between text-xs font-semibold text-action-primary select-none z-10">
+          <span>{selectedIds.length} items selected</span>
+          <div className="flex items-center gap-xs">
+            <button
+              onClick={async () => {
+                const idsToDelete = [...selectedIds]
+                clearSelection()
+                for (const id of idsToDelete) {
+                  await deleteItem(id)
+                }
+                toast(`Deleted ${idsToDelete.length} items`, 'info')
+              }}
+              className="px-xs py-[2px] bg-status-danger/20 hover:bg-status-danger/30 text-status-danger rounded border border-status-danger/40 text-[10px] flex items-center gap-1 cursor-pointer"
+            >
+              <Trash size={11} weight="bold" />
+              <span>Delete Selected</span>
+            </button>
+            <button
+              onClick={clearSelection}
+              className="px-xs py-[2px] bg-background hover:bg-background-secondary text-text-muted rounded border border-border-subtle text-[10px] cursor-pointer"
+            >
+              Clear Selection
+            </button>
+          </div>
+        </div>
+      )}
+      {/* Categories tab bar */}
+      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
+        {TABS.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            onClick={() => setActiveCategory(id)}
+            className={`flex items-center gap-[5px] px-[10px] py-[7px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
+              activeCategory === id
+                ? 'text-action-primary'
+                : 'text-text-muted hover:text-text-secondary'
+            }`}
+          >
+            <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
+            {label}
+            {activeCategory === id && (
+              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
+            )}
+          </button>
+        ))}
       </div>
 
+      {/* Slide Category & Search Filter Toolbar */}
+      {activeCategory === 'slides' && (
+        <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/10 flex flex-wrap items-center justify-between gap-xs">
+          <div className="relative flex-1 min-w-[140px] max-w-xs">
+            <MagnifyingGlass
+              size={12}
+              className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search slide decks..."
+              className="w-full pl-[24px] pr-xs py-[3px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
+            />
+          </div>
+          <div className="flex items-center gap-[4px] overflow-x-auto scrollbar-none">
+            {['All', 'Sermon', 'Announcement', 'Notice', 'Timer', 'General'].map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`px-2xs py-[2px] rounded text-[10px] font-semibold cursor-pointer border transition-colors ${
+                  categoryFilter === cat
+                    ? 'bg-action-primary text-white border-action-primary'
+                    : 'bg-background hover:bg-background-secondary text-text-muted border-border-subtle'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Directory Folder Navigation Header (for media types) */}
+      {isMediaCategory && (
+        <div className="px-md py-2xs border-b border-border-subtle bg-background-secondary/10 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-xs">
+            {breadcrumbs.length > 1 && (
+              <button
+                onClick={navigateUp}
+                className="p-1 rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center justify-center"
+                title="Go up one folder"
+              >
+                <ArrowLeft size={10} weight="bold" />
+              </button>
+            )}
+            <div className="flex items-center gap-1 font-mono text-[10px] text-text-secondary">
+              {breadcrumbs.map((b, idx) => (
+                <React.Fragment key={idx}>
+                  {idx > 0 && <span className="text-text-muted">/</span>}
+                  <span
+                    onClick={() => navigateToFolder(b.id, b.name)}
+                    className="hover:underline hover:text-text-primary cursor-pointer font-bold"
+                  >
+                    {b.name}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex gap-xs">
+            {missingIds.length > 0 && (
+              <button
+                onClick={() => setIsRecoveryOpen(true)}
+                className="px-sm py-[2px] rounded bg-status-warning/15 hover:bg-status-warning/25 text-status-warning border border-status-warning/40 cursor-pointer flex items-center gap-1 text-[10px] font-bold transition-colors select-none"
+                title="Recover missing media files"
+              >
+                <Warning size={12} weight="fill" />
+                <span>Missing ({missingIds.length})</span>
+              </button>
+            )}
+            <button
+              onClick={() => setModalState({ type: 'createFolder', value: '' })}
+              className="px-sm py-[2px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
+            >
+              <FolderPlus size={12} />
+              New Folder
+            </button>
+            <button
+              onClick={handleImportTrigger}
+              className="px-sm py-[2px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
+            >
+              <UploadSimple size={12} weight="bold" />
+              Import File
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Grid of items */}
-      <div className="flex-1 overflow-x-auto p-md flex gap-md items-center min-w-0 scrollbar-thin">
-        {activeCategory === 'slides' ? (
+      <div className="flex-1 overflow-y-auto p-md flex flex-wrap gap-md items-start content-start min-w-0 scrollbar-thin">
+        {loading && (
+          <div className="text-[10px] text-text-muted font-mono animate-pulse w-full text-center">
+            Loading folder contents...
+          </div>
+        )}
+
+        {!loading && activeCategory === 'slides' && (
           <>
             {/* New Deck Card */}
             <div
@@ -199,55 +774,259 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               <div className="text-[10px] font-bold text-action-primary">New Deck</div>
             </div>
 
+            {/* Import PowerPoint Card */}
+            <div
+              onClick={handleImportPowerPoint}
+              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-[#d24726]/60 hover:border-[#d24726] rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+              title="Import PowerPoint presentation (.pptx / .ppt)"
+            >
+              <div className="text-xl flex items-center justify-center h-10 w-10 bg-[#d24726]/10 text-[#d24726] rounded-full">
+                <UploadSimple size={16} weight="bold" />
+              </div>
+              <div className="text-[10px] font-bold text-[#d24726]">Import PPTX</div>
+            </div>
+
             {/* List of Decks */}
-            {slidesList.map((deck) => {
-              let count = 0
-              const isImported = isImportedDeck(deck)
-              if (deck.content) {
-                try {
-                  const data = JSON.parse(deck.content)
-                  if (data && typeof data === 'object' && !Array.isArray(data)) {
-                    count = (data.slides || []).length
-                  } else if (Array.isArray(data)) {
-                    count = data.length
+            {slidesList
+              .filter((deck) => {
+                const matchesCategory =
+                  categoryFilter === 'All' ||
+                  (deck.category || 'General').toLowerCase() === categoryFilter.toLowerCase()
+                const matchesSearch =
+                  !searchQuery.trim() ||
+                  deck.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (deck.content && deck.content.toLowerCase().includes(searchQuery.toLowerCase()))
+                return matchesCategory && matchesSearch
+              })
+              .map((deck) => {
+                let count = 0
+                const isImported = isImportedDeck(deck)
+                if (deck.content) {
+                  try {
+                    const data = JSON.parse(deck.content)
+                    if (data && typeof data === 'object' && !Array.isArray(data)) {
+                      count = (data.slides || []).length
+                    } else if (Array.isArray(data)) {
+                      count = data.length
+                    }
+                  } catch {
+                    // ignore JSON parse error
                   }
-                } catch {
-                  // ignore JSON parse error
                 }
-              }
+                return (
+                  <div
+                    key={deck.id}
+                    onClick={() => onPreviewSlideDeck?.(deck)}
+                    onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
+                    onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
+                    className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                    title="Right-click for options. Double-click to add to agenda."
+                  >
+                    <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
+                      🔲
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                        {deck.title}
+                      </div>
+                      <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
+                        <span>
+                          {count} {count === 1 ? 'Slide' : 'Slides'}
+                        </span>
+                        {deck.category && deck.category !== 'General' && (
+                          <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                            {deck.category}
+                          </span>
+                        )}
+                        {isImported && (
+                          <span className="text-[7px] bg-[#d24726] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                            PPTX
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+          </>
+        )}
+
+        {!loading && isMediaCategory && (
+          <>
+            {/* System/Mock Loops shown at the Root of loops category */}
+            {activeCategory === 'loops' && currentFolderId === null && (
+              <>
+                {systemLoops.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => onSelectMedia(item.name)}
+                    className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm"
+                  >
+                    <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm">
+                      {item.thumbnail}
+                    </div>
+                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                      {item.name}
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {/* List of Logical Folders */}
+            {folders.map((folder) => (
+              <div
+                key={folder.id}
+                onDoubleClick={() => navigateToFolder(folder.id, folder.name)}
+                onContextMenu={(e) => handleContextMenu(e, 'folder', { folder })}
+                className="flex-shrink-0 w-[168px] h-[130px] bg-background/60 border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                title="Double click to open. Right click to manage."
+              >
+                <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
+                  <Folder size={28} weight="fill" className="text-[#facc15]" />
+                </div>
+                <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                  {folder.name}
+                </div>
+              </div>
+            ))}
+
+            {/* List of Media Items */}
+            {mediaList.map((item, index) => {
+              const isSelected = selectedIds.includes(item.id)
+              const resTag = getResolutionBadge(item.width, item.height)
               return (
                 <div
-                  key={deck.id}
-                  onClick={() => onPreviewSlideDeck?.(deck)}
-                  onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
-                  onContextMenu={(e) => handleContextMenu(e, deck)}
-                  className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
-                  title="Right-click for options. Double-click to add to agenda."
+                  key={item.id}
+                  onClick={(e) => handleItemClick(e, item, index, mediaList)}
+                  onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+                  onContextMenu={(e) => {
+                    if (!selectedIds.includes(item.id)) {
+                      setSelectedIds([item.id])
+                    }
+                    handleContextMenu(e, 'media', { media: item })
+                  }}
+                  className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
+                    isSelected
+                      ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                      : 'border-border-subtle hover:border-action-primary'
+                  }`}
+                  title="Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options."
                 >
-                  <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                    🔲
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
-                      {deck.title}
-                    </div>
-                    <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
-                      <span>
-                        {count} {count === 1 ? 'Slide' : 'Slides'}
+                  <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                    {getMediaThumbnail(item)}
+                    {isSelected && (
+                      <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                        <Check size={10} weight="bold" />
+                      </div>
+                    )}
+                    {resTag && (
+                      <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
+                        {resTag}
                       </span>
-                      {isImported && (
-                        <span className="text-[7px] bg-[#d24726] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
-                          PPTX
-                        </span>
-                      )}
-                    </div>
+                    )}
+                    {item.duration != null && (
+                      <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
+                        {formatDuration(item.duration)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                    {item.title}
                   </div>
                 </div>
               )
             })}
+
+            {folders.length === 0 &&
+              mediaList.length === 0 &&
+              (activeCategory !== 'loops' || currentFolderId !== null) && (
+                <div className="text-[10px] text-text-muted font-mono w-full text-center">
+                  This folder is empty. Click Import to add files.
+                </div>
+              )}
           </>
-        ) : (
-          mediaItems[activeCategory].map((item) => (
+        )}
+
+        {!loading && activeCategory === 'recent' && (
+          <>
+            {recentUploads.map((item, index) => {
+              const isMissing = missingIds.includes(item.id)
+              const isSelected = selectedIds.includes(item.id)
+              const resTag = getResolutionBadge(item.width, item.height)
+              return (
+                <div
+                  key={item.id}
+                  onClick={(e) => handleItemClick(e, item, index, recentUploads)}
+                  onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+                  onContextMenu={(e) => {
+                    if (!selectedIds.includes(item.id)) {
+                      setSelectedIds([item.id])
+                    }
+                    handleContextMenu(e, 'media', { media: item })
+                  }}
+                  className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
+                    isSelected
+                      ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                      : isMissing
+                        ? 'border-status-warning/60 bg-status-warning/5 hover:border-status-warning'
+                        : 'border-border-subtle hover:border-action-primary'
+                  }`}
+                  title={
+                    isMissing
+                      ? 'File missing from disk. Right click or click badge to relink.'
+                      : 'Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options.'
+                  }
+                >
+                  <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                    {getMediaThumbnail(item)}
+                    {isSelected && (
+                      <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                        <Check size={10} weight="bold" />
+                      </div>
+                    )}
+                    {isMissing && !isSelected && (
+                      <div
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setIsRecoveryOpen(true)
+                        }}
+                        className="absolute top-[4px] left-[4px] bg-status-warning text-black font-bold text-[8px] px-xs py-[1px] rounded flex items-center gap-3xs shadow-md z-10 hover:scale-105 transition-transform"
+                        title="File missing from disk. Click to recover."
+                      >
+                        <Warning size={10} weight="fill" />
+                        <span>Missing</span>
+                      </div>
+                    )}
+                    {resTag && (
+                      <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
+                        {resTag}
+                      </span>
+                    )}
+                    {item.duration != null && (
+                      <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
+                        {formatDuration(item.duration)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                    {item.title}
+                  </div>
+                </div>
+              )
+            })}
+
+            {recentUploads.length === 0 && (
+              <div className="text-[10px] text-text-muted font-mono w-full text-center">
+                No recent uploads found.
+              </div>
+            )}
+          </>
+        )}
+
+        {!loading &&
+          activeCategory === 'themes' &&
+          mediaItems.themes.map((item) => (
             <div
               key={item.id}
               onClick={() => onSelectMedia(item.name)}
@@ -260,60 +1039,240 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 {item.name}
               </div>
             </div>
-          ))
-        )}
+          ))}
       </div>
 
-      {/* Context Menu for Slides */}
+      {/* Inline Overlay Modal for Creating/Renaming Folders and Items */}
+      {modalState.type && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 animate-fade-in">
+          <form
+            onSubmit={handleModalSubmit}
+            className="bg-background-elevated border border-border-subtle rounded-lg shadow-xl p-lg w-80 flex flex-col gap-md"
+          >
+            <div className="text-xs font-bold text-text-primary">
+              {modalState.type === 'createFolder' && 'Create New Folder'}
+              {modalState.type === 'renameFolder' && 'Rename Folder'}
+              {modalState.type === 'renameItem' && 'Rename File'}
+            </div>
+            <input
+              autoFocus
+              type="text"
+              value={modalState.value}
+              onChange={(e) => setModalState({ ...modalState, value: e.target.value })}
+              className="px-sm py-xs bg-background border border-border rounded text-xs text-text-primary focus:outline-none focus:border-action-primary w-full"
+              placeholder={modalState.type === 'createFolder' ? 'Folder Name' : 'New name'}
+            />
+            <div className="flex justify-end gap-sm">
+              <button
+                type="button"
+                onClick={() => setModalState({ type: null, value: '' })}
+                className="px-md py-xs rounded bg-background hover:bg-background-secondary border border-border-subtle text-xs font-bold text-text-secondary cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={!modalState.value.trim()}
+                className="px-md py-xs rounded bg-action-primary hover:bg-action-primary-hover border-0 text-xs font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Save
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Context Menu for Slides/Folders/Media */}
       {contextMenu?.visible && (
         <div
           style={{ top: contextMenu.y, left: contextMenu.x }}
           className="fixed w-44 rounded-md bg-background-elevated border border-border-subtle shadow-lg z-50 overflow-hidden py-2xs"
         >
-          <button
-            type="button"
-            onClick={() => handleContextAction('preview', contextMenu.deck)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-          >
-            <BookOpen size={11} weight="bold" />
-            Preview Deck
-          </button>
-          {!isImportedDeck(contextMenu.deck) && (
-            <button
-              type="button"
-              onClick={() => handleContextAction('edit', contextMenu.deck)}
-              className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
-            >
-              <Pencil size={11} weight="bold" />
-              Edit Slide Deck
-            </button>
+          {contextMenu.type === 'deck' && contextMenu.deck && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleContextAction('preview', { deck: contextMenu.deck })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+              >
+                <BookOpen size={11} weight="bold" />
+                Preview Deck
+              </button>
+              {!isImportedDeck(contextMenu.deck) && (
+                <button
+                  type="button"
+                  onClick={() => handleContextAction('edit', { deck: contextMenu.deck })}
+                  className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                >
+                  <Pencil size={11} weight="bold" />
+                  Edit Slide Deck
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleContextAction('clone', { deck: contextMenu.deck })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+              >
+                <Copy size={11} weight="bold" />
+                Clone Slide Deck
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('add', { deck: contextMenu.deck })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Plus size={11} weight="bold" />
+                Add to Service Flow
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('present', { deck: contextMenu.deck })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Play size={11} weight="fill" />
+                Present Live
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('delete', { deck: contextMenu.deck })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Trash size={11} weight="bold" />
+                Delete Slide Deck
+              </button>
+            </>
           )}
-          <button
-            type="button"
-            onClick={() => handleContextAction('add', contextMenu.deck)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-          >
-            <Plus size={11} weight="bold" />
-            Add to Service Flow
-          </button>
-          <button
-            type="button"
-            onClick={() => handleContextAction('present', contextMenu.deck)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-          >
-            <Play size={11} weight="fill" />
-            Present Live
-          </button>
-          <button
-            type="button"
-            onClick={() => handleContextAction('delete', contextMenu.deck)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
-          >
-            <Trash size={11} weight="bold" />
-            Delete Slide Deck
-          </button>
+
+          {contextMenu.type === 'folder' && contextMenu.folder && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleContextAction('rename', { folder: contextMenu.folder })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+              >
+                <Pencil size={11} weight="bold" />
+                Rename Folder
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('delete', { folder: contextMenu.folder })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Trash size={11} weight="bold" />
+                Delete Folder
+              </button>
+            </>
+          )}
+
+          {contextMenu.type === 'media' && contextMenu.media && (
+            <>
+              <button
+                type="button"
+                onClick={() => handleContextAction('present', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent"
+              >
+                <Play size={11} weight="fill" />
+                Present Live
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('add', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Plus size={11} weight="bold" />
+                Add to Agenda
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleContextAction('rename', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Pencil size={11} weight="bold" />
+                Rename File
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('reprocess', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <ArrowLeft size={11} weight="bold" />
+                Reprocess Metadata
+              </button>
+              {(contextMenu.media.mediaType === 'video' ||
+                contextMenu.media.mediaType === 'background' ||
+                contextMenu.media.mediaType === 'audio') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleContextAction('toggle-loop', { media: contextMenu.media })}
+                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                  >
+                    <div className="flex items-center gap-xs">
+                      <Repeat size={11} weight="bold" />
+                      <span>Loop Playback</span>
+                    </div>
+                    {(contextMenu.media.loop !== null ? !!contextMenu.media.loop : true) && (
+                      <Check size={11} weight="bold" className="text-action-primary" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleContextAction('toggle-preload', { media: contextMenu.media })
+                    }
+                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                  >
+                    <div className="flex items-center gap-xs">
+                      <ClockCounterClockwise size={11} weight="bold" />
+                      <span>Preload File</span>
+                    </div>
+                    {contextMenu.media.preload !== 'none' && (
+                      <Check size={11} weight="bold" className="text-action-primary" />
+                    )}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => handleContextAction('relink', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-warning hover:bg-status-warning/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Link size={11} weight="bold" />
+                Relink File...
+              </button>
+              <button
+                type="button"
+                onClick={() => handleContextAction('delete', { media: contextMenu.media })}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+              >
+                <Trash size={11} weight="bold" />
+                Delete File
+              </button>
+            </>
+          )}
         </div>
       )}
+
+      {/* Missing Media File Recovery Modal */}
+      <MediaRecoveryModal
+        isOpen={isRecoveryOpen}
+        onClose={() => setIsRecoveryOpen(false)}
+        missingItems={mediaList
+          .concat(recentUploads)
+          .filter(
+            (item, idx, arr) =>
+              arr.findIndex((t) => t.id === item.id) === idx && missingIds.includes(item.id)
+          )}
+        onRelinkItem={handleRelinkItem}
+        onDeleteItem={async (id) => {
+          await deleteItem(id)
+          await checkMissingFiles()
+          toast('Removed media item reference', 'success')
+        }}
+        onAutoRelinkFolder={handleAutoRelinkFolder}
+        onRefreshMissing={checkMissingFiles}
+      />
     </div>
   )
 }

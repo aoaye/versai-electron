@@ -12,6 +12,7 @@ import {
   FileImage
 } from '@phosphor-icons/react'
 import { SlideInfo } from '../../../../shared/types'
+import { toLocalFileUrl } from '../../../../shared/utils'
 import { Slide } from './SlideEditor'
 import { useToast } from '../ui/Toast'
 
@@ -192,13 +193,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const handleBrowseBackground = async (): Promise<void> => {
     try {
       const res = await window.api.fs.selectFile([
-        { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'svg'] }
+        {
+          name: 'Media Backgrounds (Images & Videos)',
+          extensions: ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'mp4', 'webm', 'mov', 'avi']
+        }
       ])
       if (res.success && res.data) {
-        updateActiveSlide({ backgroundImage: res.data })
+        const isVideo = /\.(mp4|webm|mov|avi)$/i.test(res.data)
+        updateActiveSlide({
+          backgroundImage: res.data,
+          backgroundType: isVideo ? 'video' : 'image'
+        })
       }
     } catch (err) {
-      console.error('Failed to browse background image:', err)
+      console.error('Failed to browse background media:', err)
       toast('Failed to select file', 'danger')
     }
   }
@@ -369,18 +377,35 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       ? activeSlide.backgroundColor || '#000000'
                       : '#000000',
                   backgroundImage:
-                    activeSlide.backgroundType === 'image' && activeSlide.backgroundImage
-                      ? `url(file:///${activeSlide.backgroundImage.replace(/\\/g, '/')})`
+                    (activeSlide.backgroundType === 'image' ||
+                      activeSlide.backgroundType === 'video') &&
+                    activeSlide.backgroundImage &&
+                    !/\.(mp4|webm|mov|avi)$/i.test(activeSlide.backgroundImage)
+                      ? `url(${toLocalFileUrl(activeSlide.backgroundImage)})`
                       : 'none',
                   backgroundSize: 'cover',
                   backgroundPosition: 'center'
                 }}
               >
+                {/* Video Loop Background Preview */}
+                {(activeSlide.backgroundType === 'image' ||
+                  activeSlide.backgroundType === 'video') &&
+                  activeSlide.backgroundImage &&
+                  /\.(mp4|webm|mov|avi)$/i.test(activeSlide.backgroundImage) && (
+                    <video
+                      src={toLocalFileUrl(activeSlide.backgroundImage)}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="absolute inset-0 z-0 w-full h-full object-cover pointer-events-none"
+                    />
+                  )}
                 {/* Layout Preset Preview Renders */}
                 {activeSlide.layout === 'image-only' ? (
                   activeSlide.imagePath ? (
                     <img
-                      src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                      src={toLocalFileUrl(activeSlide.imagePath)}
                       alt="Slide graphic"
                       className="max-h-full max-w-full object-contain pointer-events-none"
                     />
@@ -398,7 +423,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     <div className="w-[45%] h-full flex items-center justify-center">
                       {activeSlide.imagePath ? (
                         <img
-                          src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                          src={toLocalFileUrl(activeSlide.imagePath)}
                           alt="Slide graphic"
                           className="max-h-[90%] max-w-full object-contain pointer-events-none"
                         />
@@ -418,7 +443,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
                       {activeSlide.imagePath ? (
                         <img
-                          src={`file:///${activeSlide.imagePath.replace(/\\/g, '/')}`}
+                          src={toLocalFileUrl(activeSlide.imagePath)}
                           alt="Slide graphic"
                           className="max-h-full max-w-[90%] object-contain pointer-events-none"
                         />
@@ -585,7 +610,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   value={activeSlide.backgroundType || 'none'}
                   onChange={(e) =>
                     updateActiveSlide({
-                      backgroundType: e.target.value as 'color' | 'image' | 'none'
+                      backgroundType: e.target.value as 'color' | 'image' | 'video' | 'none'
                     })
                   }
                   className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
@@ -593,6 +618,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <option value="none">No custom background</option>
                   <option value="color">Solid color</option>
                   <option value="image">Custom image</option>
+                  <option value="video">Motion / Video loop</option>
                 </select>
 
                 {activeSlide.backgroundType === 'color' && (
@@ -623,13 +649,14 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   </div>
                 )}
 
-                {activeSlide.backgroundType === 'image' && (
+                {(activeSlide.backgroundType === 'image' ||
+                  activeSlide.backgroundType === 'video') && (
                   <div className="flex flex-col gap-2xs mt-2xs">
                     <input
                       type="text"
                       value={activeSlide.backgroundImage || ''}
                       readOnly
-                      placeholder="No image path"
+                      placeholder="No media file selected"
                       className="w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[9px] text-text-muted focus:outline-none truncate"
                     />
                     <div className="flex justify-between items-center gap-xs mt-3xs">
@@ -693,6 +720,42 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <option value="fade">Fade (Dissolve)</option>
                   <option value="cut">Cut (Instant)</option>
                 </select>
+
+                {activeSlide.transition !== 'cut' && (
+                  <div className="flex flex-col gap-3xs mt-2xs">
+                    <div className="flex justify-between items-center text-[9px] text-text-secondary font-semibold">
+                      <span>Transition Speed (ms)</span>
+                      <span className="font-mono text-text-muted">
+                        {activeSlide.transitionDuration ?? 300}ms
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="100"
+                      max="3000"
+                      step="50"
+                      value={activeSlide.transitionDuration ?? 300}
+                      onChange={(e) =>
+                        updateActiveSlide({ transitionDuration: parseInt(e.target.value) || 300 })
+                      }
+                      className="w-full h-1 bg-border rounded-lg appearance-none cursor-pointer accent-action-primary"
+                    />
+                    <input
+                      type="number"
+                      min="100"
+                      max="3000"
+                      step="50"
+                      value={activeSlide.transitionDuration ?? 300}
+                      onChange={(e) =>
+                        updateActiveSlide({
+                          transitionDuration: Math.max(0, parseInt(e.target.value) || 0)
+                        })
+                      }
+                      className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
+                      placeholder="300 ms"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           ) : (

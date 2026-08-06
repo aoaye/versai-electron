@@ -326,15 +326,56 @@ Deploy to selected churches and gather structured feedback.
 
 ---
 
+## EPIC 21: PLATFORM HARDENING (UNPLANNED DEBT FROM VRS-001–053)
+
+> These tickets cover gaps found in completed work that are **not** already owned by Epics 13–20.
+> Epic 13 (Outputs) still owns real projector/stream windows and display routing.
+> Do **not** treat missing NDI/audience windows as Epic 21 work — that remains VRS-054–058.
+
+### VRS-082 — Harden Electron IPC and Local Media Serving
+Re-enable sensible Chromium security defaults, remove or gate raw SQL/FS IPC, and allowlist `local-file://` to known media/export roots.
+
+### VRS-083 — Consolidate Persistence and Move slidesData into Store
+Pick one source of truth for service plans and settings; migrate module-level `slidesData` into Zustand so UI, undo, and future autosave share one model.
+
+### VRS-084 — Show Honest Output Connection Status
+Stop advertising NDI/live output as active until Epic 13 windows exist; wire status to real display/output state when VRS-054–057 land.
+
+### VRS-085 — Extend Undo / Redo to Slide Payloads
+Include per-agenda-item slide content in undo snapshots so agenda undo cannot desync lyrics/scripture/media slides.
+
+### VRS-086 — Harden Backup and Restore Validation
+Validate `.versai` schema/version and settings shape before overwrite; refuse corrupt payloads without bricking `database.db`.
+
+### VRS-087 — Cascade Cleanup for Recent Items and Orphans
+Add FK/cascade or explicit cleanup so deleting songs (and similar entities) does not leave orphan `recent_items` rows.
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
-VRS-001 through VRS-071 (excluding optional AI tickets)
+- VRS-001 through VRS-071 (excluding optional AI tickets VRS-072–075)
+- **plus** Epic 21 hardening: VRS-082 through VRS-087
 
 # POST-MVP
 
-VRS-072 onward
+VRS-072 onward (AI features), then closed beta ops (VRS-078–081) once hardening + outputs + reliability are green.
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 
-Foundation → Workspace → Service Flow → Songs → Scripture → Renderer → Outputs → Reliability
+Foundation → Workspace → Service Flow → Songs → Scripture → Renderer → Media → **Outputs (Epic 13)** → Reliability (Epic 15) → **Hardening (Epic 21)** → Packaging
+
+# DEBT VS BACKLOG NOTES
+
+| Concern | Owner |
+|---------|--------|
+| Real audience / stage / stream windows, display routing | Epic 13 (VRS-054–058) |
+| Global search, virtualization, large libraries | Epic 14 / 16 (VRS-059, VRS-066) |
+| Autosave, crash restore, logging | Epic 15 (VRS-062–065) — depends on VRS-083 first |
+| Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
+| IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |
+| Dual JSON vs DB services, slidesData module state | **Epic 21 (VRS-083, VRS-085)** |
+| Fake “NDI Active” footer | **Epic 21 (VRS-084)** then Epic 13 |
+| Unsafe backup restore | **Epic 21 (VRS-086)** |
+| Orphan recent_items | **Epic 21 (VRS-087)** |

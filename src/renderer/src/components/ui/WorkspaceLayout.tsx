@@ -135,7 +135,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
           <div
             className={`border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
-              isBottomCollapsed ? 'h-0 border-t-0' : 'h-[180px]'
+              isBottomCollapsed ? 'h-0 border-t-0' : 'h-[260px]'
             }`}
           >
             {!isBottomCollapsed && <div className="flex-1 h-full overflow-auto">{bottom}</div>}

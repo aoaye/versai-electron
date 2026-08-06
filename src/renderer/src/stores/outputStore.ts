@@ -26,7 +26,7 @@ export const useOutputStore = create<OutputState>((set) => ({
   isLogoOnly: false,
   isClear: false,
   liveOutputText: '',
-  isNdiConnected: true,
+  isNdiConnected: false,
 
   // Canonical setter — syncs all derived booleans
   setOutputMode: (mode) =>
