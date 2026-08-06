@@ -146,10 +146,10 @@ function allows(filter: SearchTypeFilter, type: GlobalSearchResultType): boolean
  * 059 only surfaces matching action titles so the result model is ready.
  */
 const BUILTIN_ACTIONS: { id: string; title: string; subtitle: string }[] = [
-  { id: 'preview', title: 'Preview selection', subtitle: 'Action · Enter (VRS-060)' },
-  { id: 'go-live', title: 'Go Live', subtitle: 'Action · Shift+Enter (VRS-060)' },
-  { id: 'add-to-flow', title: 'Add to Service Flow', subtitle: 'Action · Ctrl+Enter (VRS-060)' },
-  { id: 'edit', title: 'Edit', subtitle: 'Action · Alt+Enter (VRS-060)' }
+  { id: 'preview', title: 'Preview selection', subtitle: 'Action · Enter' },
+  { id: 'go-live', title: 'Go Live', subtitle: 'Action · Shift+Enter' },
+  { id: 'add-to-flow', title: 'Add to Service Flow', subtitle: 'Action · Ctrl+Enter' },
+  { id: 'edit', title: 'Edit', subtitle: 'Action · Alt+Enter' }
 ]
 
 /**
