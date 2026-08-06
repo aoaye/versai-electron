@@ -5,6 +5,7 @@ import { drizzle, BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { count } from 'drizzle-orm'
 import * as schema from './schema'
+import { ensureSongsFtsReady } from './songFts'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
 let sqliteInstance: Database.Database | null = null
@@ -110,6 +111,13 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
 
   // Seed default data if database is empty
   seedDatabaseIfEmpty(dbInstance)
+
+  // Ensure FTS5 song index exists and is populated (VRS-066)
+  try {
+    ensureSongsFtsReady()
+  } catch (err) {
+    console.warn('Failed to initialize songs_fts:', err)
+  }
 
   return dbInstance
 }

@@ -44,7 +44,8 @@ import {
   getMostUsedSongs,
   createSong,
   updateSong,
-  deleteSong
+  deleteSong,
+  searchSongs
 } from '../db/repositories/songRepository'
 import {
   getAllSlides,
@@ -397,6 +398,30 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('songs:getAll', async (): Promise<IpcResponse<unknown>> => {
     try {
       const data = await getAllSongs()
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'songs:search',
+    async (_event, query: string, limit?: number): Promise<IpcResponse<unknown>> => {
+      try {
+        const data = await searchSongs(query, limit)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('songs:rebuildFts', async (): Promise<IpcResponse<{ indexed: number }>> => {
+    try {
+      const { rebuildSongsFts } = await import('../db/songFts')
+      const data = rebuildSongsFts()
       return { success: true, data }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error)

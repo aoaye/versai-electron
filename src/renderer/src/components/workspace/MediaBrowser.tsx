@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import {
   Plus,
   Play,
@@ -39,6 +39,8 @@ import {
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
+import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
+import { createThumbnailQueue } from '../../utils/thumbnailQueue'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
 import { QuickAccessStrip } from './QuickAccessStrip'
 import {
@@ -51,6 +53,205 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
   import.meta.url
 ).toString()
+
+const MEDIA_CARD_W = 168
+const MEDIA_CARD_H = 130
+const MEDIA_CARD_GAP = 12
+
+function formatMediaDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  const s = Math.floor(seconds % 60)
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+function mediaResolutionBadge(
+  mediaType: MediaInfo['mediaType'],
+  width?: number | null,
+  height?: number | null
+): string | null {
+  if (mediaType === 'audio') return null
+  if (!width || !height || width <= 0 || height <= 0) return null
+  if (width === 3840 && height === 2160) return '4K'
+  if (width === 1920 && height === 1080) return '1080p'
+  if (width === 1280 && height === 720) return '720p'
+  return `${width}×${height}`
+}
+
+interface MediaItemsVirtualGridProps {
+  items: MediaInfo[]
+  width: number
+  selectedIds: string[]
+  missingIds: string[]
+  getMediaThumbnail: (item: MediaInfo) => React.ReactNode
+  onItemClick: (e: React.MouseEvent, item: MediaInfo, index: number, list: MediaInfo[]) => void
+  onDoubleClickMedia?: (name: string) => void
+  setSelectedIds: (ids: string[]) => void
+  handleContextMenu: (
+    e: React.MouseEvent,
+    type: 'deck' | 'folder' | 'media',
+    target: { deck?: SlideInfo; folder?: MediaFolder; media?: MediaInfo }
+  ) => void
+  setIsRecoveryOpen: (open: boolean) => void
+}
+
+interface MediaCellData {
+  items: MediaInfo[]
+  columnCount: number
+  selectedIds: string[]
+  missingIds: string[]
+  getMediaThumbnail: (item: MediaInfo) => React.ReactNode
+  onItemClick: MediaItemsVirtualGridProps['onItemClick']
+  onDoubleClickMedia?: (name: string) => void
+  setSelectedIds: (ids: string[]) => void
+  handleContextMenu: MediaItemsVirtualGridProps['handleContextMenu']
+  setIsRecoveryOpen: (open: boolean) => void
+}
+
+const MediaVirtualCell = function MediaVirtualCell({
+  columnIndex,
+  rowIndex,
+  style,
+  items,
+  columnCount,
+  selectedIds,
+  missingIds,
+  getMediaThumbnail,
+  onItemClick,
+  onDoubleClickMedia,
+  setSelectedIds,
+  handleContextMenu,
+  setIsRecoveryOpen
+}: CellComponentProps<MediaCellData>): React.ReactElement | null {
+  const index = rowIndex * columnCount + columnIndex
+  const item = items[index]
+  if (!item) return null
+
+  const isMissing = missingIds.includes(item.id)
+  const isSelected = selectedIds.includes(item.id)
+  const resTag = mediaResolutionBadge(item.mediaType, item.width, item.height)
+  const showDuration = item.mediaType !== 'image' && item.duration != null && item.duration > 0
+
+  return (
+    <div style={style} className="p-[6px] box-border">
+      <div
+        onClick={(e) => onItemClick(e, item, index, items)}
+        onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+        onContextMenu={(e) => {
+          if (!selectedIds.includes(item.id)) {
+            setSelectedIds([item.id])
+          }
+          handleContextMenu(e, 'media', { media: item })
+        }}
+        className={`w-full h-full bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
+          isSelected
+            ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+            : isMissing
+              ? 'border-status-warning/60 bg-status-warning/5 hover:border-status-warning'
+              : 'border-border-subtle hover:border-action-primary'
+        }`}
+        title={
+          isMissing
+            ? 'File missing from disk. Right click or click badge to relink.'
+            : 'Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options.'
+        }
+      >
+        <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+          {getMediaThumbnail(item)}
+          {isSelected && (
+            <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+              <Check size={10} weight="bold" />
+            </div>
+          )}
+          {isMissing && !isSelected && (
+            <div
+              onClick={(e) => {
+                e.stopPropagation()
+                setIsRecoveryOpen(true)
+              }}
+              className="absolute top-[4px] left-[4px] bg-status-warning text-black font-bold text-[8px] px-xs py-[1px] rounded flex items-center gap-3xs shadow-md z-10 hover:scale-105 transition-transform"
+              title="File missing from disk. Click to recover."
+            >
+              <Warning size={10} weight="fill" />
+              <span>Missing</span>
+            </div>
+          )}
+          {resTag && (
+            <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
+              {resTag}
+            </span>
+          )}
+          {showDuration && (
+            <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
+              {formatMediaDuration(item.duration!)}
+            </span>
+          )}
+        </div>
+        <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+          {item.title}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const MediaItemsVirtualGrid: React.FC<MediaItemsVirtualGridProps> = ({
+  items,
+  width,
+  selectedIds,
+  missingIds,
+  getMediaThumbnail,
+  onItemClick,
+  onDoubleClickMedia,
+  setSelectedIds,
+  handleContextMenu,
+  setIsRecoveryOpen
+}) => {
+  const { columnCount, rowCount, cellStride } = getVirtualGridLayout(
+    items.length,
+    width,
+    MEDIA_CARD_W,
+    MEDIA_CARD_GAP
+  )
+
+  const cellProps = useMemo<MediaCellData>(
+    () => ({
+      items,
+      columnCount,
+      selectedIds,
+      missingIds,
+      getMediaThumbnail,
+      onItemClick,
+      onDoubleClickMedia,
+      setSelectedIds,
+      handleContextMenu,
+      setIsRecoveryOpen
+    }),
+    [
+      items,
+      columnCount,
+      selectedIds,
+      missingIds,
+      getMediaThumbnail,
+      onItemClick,
+      onDoubleClickMedia,
+      setSelectedIds,
+      handleContextMenu,
+      setIsRecoveryOpen
+    ]
+  )
+
+  return (
+    <VirtualGrid
+      columnCount={columnCount}
+      rowCount={rowCount}
+      columnWidth={cellStride}
+      rowHeight={MEDIA_CARD_H + MEDIA_CARD_GAP}
+      cellProps={cellProps}
+      cellComponent={MediaVirtualCell}
+      defaultWidth={width || 400}
+    />
+  )
+}
 
 export interface MediaSelectOptions {
   /** Background Media / loops should only replace Output Preview BG */
@@ -163,6 +364,47 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const [missingIds, setMissingIds] = useState<string[]>([])
   const [isRecoveryOpen, setIsRecoveryOpen] = useState(false)
 
+  // VRS-066: capped concurrent on-demand thumbnail generation for visible rows
+  const thumbRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const ensureThumbnailQueueRef = useRef<ReturnType<typeof createThumbnailQueue> | null>(null)
+
+  useEffect(() => {
+    const queue = createThumbnailQueue({
+      concurrency: 2,
+      process: async (id: string) => {
+        await reprocessMetadata(id)
+        if (thumbRefreshTimer.current) clearTimeout(thumbRefreshTimer.current)
+        thumbRefreshTimer.current = setTimeout(() => {
+          const { activeCategory: cat, fetchCategoryContents } = useMediaStore.getState()
+          if (cat !== 'slides' && cat !== 'recent' && cat !== 'themes') {
+            void fetchCategoryContents()
+          }
+        }, 400)
+      }
+    })
+    ensureThumbnailQueueRef.current = queue
+    return () => {
+      queue.clear()
+      ensureThumbnailQueueRef.current = null
+      if (thumbRefreshTimer.current) clearTimeout(thumbRefreshTimer.current)
+    }
+  }, [reprocessMetadata])
+
+  const [mediaGridWidth, setMediaGridWidth] = useState(0)
+  const mediaGridHostRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    const el = mediaGridHostRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width ?? 0
+      setMediaGridWidth(w)
+    })
+    ro.observe(el)
+    setMediaGridWidth(el.clientWidth)
+    return () => ro.disconnect()
+  }, [activeCategory, loading])
+
   const checkMissingFiles = useCallback(async () => {
     try {
       const res = await window.api.media.checkMissing()
@@ -190,18 +432,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     void fetchUsageLists()
   }, [fetchUsageLists])
 
-  // Automated background reprocessing trigger for items missing metadata/thumbnails
-  useEffect(() => {
-    let active = true
-    window.api.media.reprocessMissingThumbnails().then((res) => {
-      if (active && res.success && res.data && res.data.reprocessedCount > 0) {
-        useMediaStore.getState().fetchCategoryContents()
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [])
+  // VRS-066: do NOT storm reprocessMissingThumbnails on mount — on-demand below.
 
   const handleRelinkItem = async (id: string, newPath: string): Promise<void> => {
     const res = await window.api.media.relinkItem(id, newPath)
@@ -725,6 +956,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           />
         )
       }
+      // On-demand thumb generation when a visible row lacks a thumbnail (capped queue)
+      queueMicrotask(() => ensureThumbnailQueueRef.current?.enqueue(item.id))
       return <Video size={20} className="text-action-primary" />
     }
     if (item.mediaType === 'image') {
@@ -738,32 +971,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     }
     if (item.mediaType === 'audio') return <MusicNotes size={20} className="text-[#3b82f6]" />
     return <span>🎥</span>
-  }
-
-  /** Format seconds into m:ss */
-  const formatDuration = (seconds: number): string => {
-    const m = Math.floor(seconds / 60)
-    const s = Math.floor(seconds % 60)
-    return `${m}:${String(s).padStart(2, '0')}`
-  }
-
-  const getResolutionBadge = (
-    mediaType: MediaInfo['mediaType'],
-    width?: number | null,
-    height?: number | null
-  ): string | null => {
-    // Audio has no spatial resolution; skip for non-visual media
-    if (mediaType === 'audio') return null
-    if (!width || !height || width <= 0 || height <= 0) return null
-    if (width === 3840 && height === 2160) return '4K'
-    if (width === 1920 && height === 1080) return '1080p'
-    if (width === 1280 && height === 720) return '720p'
-    return `${width}×${height}`
-  }
-
-  const shouldShowDuration = (item: MediaInfo): boolean => {
-    if (item.mediaType === 'image') return false
-    return item.duration != null && item.duration > 0
   }
 
   const handleDragOver = (e: React.DragEvent): void => {
@@ -1275,52 +1482,26 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 </div>
               ))}
 
-              {/* List of Media Items */}
-              {mediaList.map((item, index) => {
-                const isSelected = selectedIds.includes(item.id)
-                const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
-                return (
-                  <div
-                    key={item.id}
-                    onClick={(e) => handleItemClick(e, item, index, mediaList)}
-                    onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
-                    onContextMenu={(e) => {
-                      if (!selectedIds.includes(item.id)) {
-                        setSelectedIds([item.id])
-                      }
-                      handleContextMenu(e, 'media', { media: item })
-                    }}
-                    className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
-                      isSelected
-                        ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
-                        : 'border-border-subtle hover:border-action-primary'
-                    }`}
-                    title="Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options."
-                  >
-                    <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
-                      {getMediaThumbnail(item)}
-                      {isSelected && (
-                        <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
-                          <Check size={10} weight="bold" />
-                        </div>
-                      )}
-                      {resTag && (
-                        <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
-                          {resTag}
-                        </span>
-                      )}
-                      {shouldShowDuration(item) && (
-                        <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                          {formatDuration(item.duration!)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                      {item.title}
-                    </div>
-                  </div>
-                )
-              })}
+              {/* Virtualized media cards */}
+              {mediaList.length > 0 && (
+                <div
+                  ref={mediaGridHostRef}
+                  className="w-full basis-full h-[min(60vh,520px)] min-h-[200px]"
+                >
+                  <MediaItemsVirtualGrid
+                    items={mediaList}
+                    width={mediaGridWidth}
+                    selectedIds={selectedIds}
+                    missingIds={[]}
+                    getMediaThumbnail={getMediaThumbnail}
+                    onItemClick={handleItemClick}
+                    onDoubleClickMedia={onDoubleClickMedia}
+                    setSelectedIds={setSelectedIds}
+                    handleContextMenu={handleContextMenu}
+                    setIsRecoveryOpen={setIsRecoveryOpen}
+                  />
+                </div>
+              )}
 
               {folders.length === 0 &&
                 mediaList.length === 0 &&
@@ -1334,73 +1515,25 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
           {!loading && activeCategory === 'recent' && (
             <>
-              {recentUploads.map((item, index) => {
-                const isMissing = missingIds.includes(item.id)
-                const isSelected = selectedIds.includes(item.id)
-                const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
-                return (
-                  <div
-                    key={item.id}
-                    onClick={(e) => handleItemClick(e, item, index, recentUploads)}
-                    onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
-                    onContextMenu={(e) => {
-                      if (!selectedIds.includes(item.id)) {
-                        setSelectedIds([item.id])
-                      }
-                      handleContextMenu(e, 'media', { media: item })
-                    }}
-                    className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
-                      isSelected
-                        ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
-                        : isMissing
-                          ? 'border-status-warning/60 bg-status-warning/5 hover:border-status-warning'
-                          : 'border-border-subtle hover:border-action-primary'
-                    }`}
-                    title={
-                      isMissing
-                        ? 'File missing from disk. Right click or click badge to relink.'
-                        : 'Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options.'
-                    }
-                  >
-                    <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
-                      {getMediaThumbnail(item)}
-                      {isSelected && (
-                        <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
-                          <Check size={10} weight="bold" />
-                        </div>
-                      )}
-                      {isMissing && !isSelected && (
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setIsRecoveryOpen(true)
-                          }}
-                          className="absolute top-[4px] left-[4px] bg-status-warning text-black font-bold text-[8px] px-xs py-[1px] rounded flex items-center gap-3xs shadow-md z-10 hover:scale-105 transition-transform"
-                          title="File missing from disk. Click to recover."
-                        >
-                          <Warning size={10} weight="fill" />
-                          <span>Missing</span>
-                        </div>
-                      )}
-                      {resTag && (
-                        <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
-                          {resTag}
-                        </span>
-                      )}
-                      {shouldShowDuration(item) && (
-                        <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                          {formatDuration(item.duration!)}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                      {item.title}
-                    </div>
-                  </div>
-                )
-              })}
-
-              {recentUploads.length === 0 && (
+              {recentUploads.length > 0 ? (
+                <div
+                  ref={mediaGridHostRef}
+                  className="w-full basis-full h-[min(60vh,520px)] min-h-[200px]"
+                >
+                  <MediaItemsVirtualGrid
+                    items={recentUploads}
+                    width={mediaGridWidth}
+                    selectedIds={selectedIds}
+                    missingIds={missingIds}
+                    getMediaThumbnail={getMediaThumbnail}
+                    onItemClick={handleItemClick}
+                    onDoubleClickMedia={onDoubleClickMedia}
+                    setSelectedIds={setSelectedIds}
+                    handleContextMenu={handleContextMenu}
+                    setIsRecoveryOpen={setIsRecoveryOpen}
+                  />
+                </div>
+              ) : (
                 <div className="text-[10px] text-text-muted font-mono w-full text-center">
                   No recent uploads found.
                 </div>

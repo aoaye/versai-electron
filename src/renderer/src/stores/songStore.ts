@@ -1,10 +1,20 @@
 import { create } from 'zustand'
 import { SongWithTags, SongTagInfo } from '../../../shared/types'
 
+const SEARCH_DEBOUNCE_MS = 175
+
+export interface SongCreateOptions {
+  /** When true, skip fetchSongs after create (bulk import). Default false. */
+  skipRefresh?: boolean
+}
+
 export interface SongState {
   songs: SongWithTags[]
   recentSongs: SongWithTags[]
   mostUsedSongs: SongWithTags[]
+  /** FTS search hits; used when searchQuery is non-empty. */
+  searchResults: SongWithTags[]
+  searchLoading: boolean
   loading: boolean
   searchQuery: string
   selectedTagId: string | null
@@ -12,6 +22,8 @@ export interface SongState {
   sortBy: 'title' | 'artist' | 'recent' | 'popular'
 
   fetchSongs: () => Promise<void>
+  /** Debounced FTS search via IPC (limit 100–200). */
+  runLibrarySearch: (query: string) => void
   toggleFavorite: (id: string) => Promise<void>
   createSong: (
     songData: {
@@ -25,7 +37,8 @@ export interface SongState {
       createdAt: Date
       updatedAt: Date
     },
-    tagNames: string[]
+    tagNames: string[],
+    options?: SongCreateOptions
   ) => Promise<boolean>
   updateSong: (
     id: string,
@@ -49,10 +62,15 @@ export interface SongState {
   getFilteredSongs: () => SongWithTags[]
 }
 
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
+let searchRequestId = 0
+
 export const useSongStore = create<SongState>((set, get) => ({
   songs: [],
   recentSongs: [],
   mostUsedSongs: [],
+  searchResults: [],
+  searchLoading: false,
   loading: false,
   searchQuery: '',
   selectedTagId: null,
@@ -78,17 +96,58 @@ export const useSongStore = create<SongState>((set, get) => ({
     }
   },
 
+  runLibrarySearch: (query: string) => {
+    if (searchDebounceTimer) {
+      clearTimeout(searchDebounceTimer)
+      searchDebounceTimer = null
+    }
+
+    const trimmed = query.trim()
+    if (!trimmed) {
+      searchRequestId++
+      set({ searchResults: [], searchLoading: false })
+      return
+    }
+
+    set({ searchLoading: true })
+    const requestId = ++searchRequestId
+
+    searchDebounceTimer = setTimeout(() => {
+      searchDebounceTimer = null
+      void (async () => {
+        try {
+          const res = await window.api.songs.search(trimmed)
+          if (requestId !== searchRequestId) return
+          set({
+            searchResults: res.success && res.data ? res.data : [],
+            searchLoading: false
+          })
+        } catch (err) {
+          console.error('Song FTS search failed:', err)
+          if (requestId !== searchRequestId) return
+          set({ searchResults: [], searchLoading: false })
+        }
+      })()
+    }, SEARCH_DEBOUNCE_MS)
+    // Avoid keeping Jest workers alive on pending debounce
+    if (typeof searchDebounceTimer === 'object' && 'unref' in searchDebounceTimer) {
+      searchDebounceTimer.unref()
+    }
+  },
+
   toggleFavorite: async (id: string) => {
     try {
       const res = await window.api.songs.toggleFavorite(id)
       if (res.success) {
-        // Update local state instantly for snappy UI response
         set((state) => ({
           songs: state.songs.map((s) => (s.id === id ? { ...s, isFavorite: !s.isFavorite } : s)),
           recentSongs: state.recentSongs.map((s) =>
             s.id === id ? { ...s, isFavorite: !s.isFavorite } : s
           ),
           mostUsedSongs: state.mostUsedSongs.map((s) =>
+            s.id === id ? { ...s, isFavorite: !s.isFavorite } : s
+          ),
+          searchResults: state.searchResults.map((s) =>
             s.id === id ? { ...s, isFavorite: !s.isFavorite } : s
           )
         }))
@@ -98,11 +157,13 @@ export const useSongStore = create<SongState>((set, get) => ({
     }
   },
 
-  createSong: async (songData, tagNames) => {
+  createSong: async (songData, tagNames, options) => {
     try {
       const res = await window.api.songs.create(songData, tagNames)
       if (res.success) {
-        await get().fetchSongs()
+        if (!options?.skipRefresh) {
+          await get().fetchSongs()
+        }
         return true
       }
       return false
@@ -117,6 +178,8 @@ export const useSongStore = create<SongState>((set, get) => ({
       const res = await window.api.songs.update(id, songData, tagNames)
       if (res.success) {
         await get().fetchSongs()
+        const q = get().searchQuery.trim()
+        if (q) get().runLibrarySearch(q)
         return true
       }
       return false
@@ -131,6 +194,8 @@ export const useSongStore = create<SongState>((set, get) => ({
       const res = await window.api.songs.delete(id)
       if (res.success) {
         await get().fetchSongs()
+        const q = get().searchQuery.trim()
+        if (q) get().runLibrarySearch(q)
         return true
       }
       return false
@@ -140,7 +205,11 @@ export const useSongStore = create<SongState>((set, get) => ({
     }
   },
 
-  setSearchQuery: (searchQuery) => set({ searchQuery }),
+  setSearchQuery: (searchQuery) => {
+    set({ searchQuery })
+    get().runLibrarySearch(searchQuery)
+  },
+
   setSelectedTagId: (selectedTagId) => set({ selectedTagId }),
   setFavoritesOnly: (favoritesOnly) => set({ favoritesOnly }),
   setSortBy: (sortBy) => set({ sortBy }),
@@ -156,11 +225,19 @@ export const useSongStore = create<SongState>((set, get) => ({
   },
 
   getFilteredSongs: () => {
-    const { songs, recentSongs, mostUsedSongs, searchQuery, selectedTagId, favoritesOnly, sortBy } =
-      get()
+    const {
+      songs,
+      recentSongs,
+      mostUsedSongs,
+      searchQuery,
+      searchResults,
+      selectedTagId,
+      favoritesOnly,
+      sortBy
+    } = get()
 
-    // 1. Filter
-    let filtered = [...songs]
+    // When searching, start from FTS hits (title/artist/lyrics) — never scan in-memory lyrics.
+    let filtered = searchQuery.trim() ? [...searchResults] : [...songs]
 
     if (favoritesOnly) {
       filtered = filtered.filter((s) => s.isFavorite)
@@ -170,18 +247,20 @@ export const useSongStore = create<SongState>((set, get) => ({
       filtered = filtered.filter((s) => s.tags.some((t) => t.id === selectedTagId))
     }
 
+    // Client-side title/artist/tag refine for tag-name matches when not using FTS-only path...
+    // Tag names are not in FTS; if query looks like a tag, also include tag matches from full list.
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase().trim()
-      filtered = filtered.filter(
+      const tagMatches = songs.filter(
         (s) =>
-          s.title.toLowerCase().includes(query) ||
-          (s.artist && s.artist.toLowerCase().includes(query)) ||
-          (s.lyrics && s.lyrics.toLowerCase().includes(query)) ||
-          s.tags.some((t) => t.name.toLowerCase().includes(query))
+          s.tags.some((t) => t.name.toLowerCase().includes(query)) &&
+          !filtered.some((f) => f.id === s.id)
       )
+      if (tagMatches.length > 0) {
+        filtered = [...filtered, ...tagMatches]
+      }
     }
 
-    // 2. Sort
     if (sortBy === 'title') {
       filtered.sort((a, b) => a.title.localeCompare(b.title))
     } else if (sortBy === 'artist') {
@@ -194,7 +273,6 @@ export const useSongStore = create<SongState>((set, get) => ({
         return artistA.localeCompare(artistB)
       })
     } else if (sortBy === 'recent') {
-      // Sort by order in recentSongs, fallback to alphabetical
       filtered.sort((a, b) => {
         const indexA = recentSongs.findIndex((s) => s.id === a.id)
         const indexB = recentSongs.findIndex((s) => s.id === b.id)
@@ -205,7 +283,6 @@ export const useSongStore = create<SongState>((set, get) => ({
         return a.title.localeCompare(b.title)
       })
     } else if (sortBy === 'popular') {
-      // Sort by order in mostUsedSongs, fallback to alphabetical
       filtered.sort((a, b) => {
         const indexA = mostUsedSongs.findIndex((s) => s.id === a.id)
         const indexB = mostUsedSongs.findIndex((s) => s.id === b.id)

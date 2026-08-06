@@ -358,6 +358,8 @@ export interface VersaiAPI {
   songs: {
     getAll: () => Promise<IpcResponse<SongWithTags[]>>
     getById: (id: string) => Promise<IpcResponse<SongWithTags | null>>
+    search: (query: string, limit?: number) => Promise<IpcResponse<SongWithTags[]>>
+    rebuildFts: () => Promise<IpcResponse<{ indexed: number }>>
     toggleFavorite: (id: string) => Promise<IpcResponse<void>>
     logRecentUsage: (id: string) => Promise<IpcResponse<void>>
     getRecent: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>

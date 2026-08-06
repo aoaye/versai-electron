@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useCallback, useEffect, useMemo } from 'react'
 import {
   MagnifyingGlass,
   Star,
@@ -15,10 +15,12 @@ import {
   DownloadSimple
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
-import { Dropdown } from '../ui'
+import { Dropdown, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags } from '../../../../shared/types'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
+
+const SONG_ROW_HEIGHT = 40
 
 interface SongLibraryBrowserProps {
   onSelectSong: (song: SongWithTags) => void
@@ -35,6 +37,135 @@ interface SongLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
   onAddScriptureToFlow?: (title: string, slides: { id: string; text: string }[]) => void
   projectId?: string
+}
+
+interface SongRowData {
+  songs: SongWithTags[]
+  selectedSongId?: string
+  onSelectSong: (song: SongWithTags) => void
+  onDoubleClickSong: (song: SongWithTags) => void
+  onAddSongToFlow: (song: SongWithTags) => void
+  onEditSong: (song: SongWithTags) => void
+  onExportSong: (song: SongWithTags) => void
+  onDeleteSong: (song: SongWithTags) => void
+  toggleFavorite: (id: string) => void
+}
+
+const SongRow = function SongRow({
+  index,
+  style,
+  songs,
+  selectedSongId,
+  onSelectSong,
+  onDoubleClickSong,
+  onAddSongToFlow,
+  onEditSong,
+  onExportSong,
+  onDeleteSong,
+  toggleFavorite
+}: RowComponentProps<SongRowData>): React.ReactElement | null {
+  const song = songs[index]
+  if (!song) return null
+
+  const isSelected = selectedSongId === song.id
+  const dropdownItems = [
+    {
+      id: 'add-flow',
+      label: 'Add to Service Flow',
+      onClick: () => onAddSongToFlow(song),
+      icon: <Plus size={11} weight="bold" />
+    },
+    {
+      id: 'edit-song',
+      label: 'Edit Song',
+      onClick: () => onEditSong(song),
+      icon: <Pencil size={11} weight="bold" />
+    },
+    {
+      id: 'export-song',
+      label: 'Export Song',
+      onClick: () => onExportSong(song),
+      icon: <DownloadSimple size={11} weight="bold" />
+    },
+    {
+      id: 'delete-song',
+      label: 'Delete Song',
+      onClick: () => onDeleteSong(song),
+      icon: <Trash size={11} weight="bold" />,
+      variant: 'danger' as const
+    }
+  ]
+
+  return (
+    <div style={style}>
+      <div
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelectSong(song)
+        }}
+        onDoubleClick={(e) => {
+          e.stopPropagation()
+          e.preventDefault()
+          onDoubleClickSong(song)
+        }}
+        className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer h-full ${
+          isSelected ? 'bg-background-secondary' : 'bg-transparent hover:bg-background-secondary/35'
+        }`}
+        title="Click to preview, Double click to add to service flow"
+      >
+        <div className="flex flex-col min-w-0 flex-1 pr-xs">
+          <span className="text-[11px] font-semibold truncate text-text-primary">{song.title}</span>
+          <span className="text-[9px] text-text-muted truncate">
+            {song.artist || 'Unknown Artist'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-[3px] shrink-0" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onEditSong(song)
+            }}
+            className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
+            title="Edit song"
+          >
+            <Pencil size={11} weight="bold" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleFavorite(song.id)
+            }}
+            className={`p-[3px] rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
+              song.isFavorite
+                ? 'text-amber-400 opacity-100'
+                : 'text-text-muted/30 hover:text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100'
+            }`}
+            title={song.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
+          >
+            <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
+          </button>
+
+          <Dropdown
+            align="right"
+            trigger={
+              <button
+                type="button"
+                className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
+                title="More options"
+              >
+                <DotsThreeVertical size={11} weight="bold" />
+              </button>
+            }
+            items={dropdownItems}
+          />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
@@ -55,6 +186,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 }) => {
   const {
     loading,
+    searchLoading,
     searchQuery,
     selectedTagId,
     favoritesOnly,
@@ -77,7 +209,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   const { activeTranslationId, installedBibles } = useBibleStore()
   const { bibleVersionDisplay } = useSettingsStore()
 
-  // Format scripture reference title
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
     if (selectedVerseStart) {
@@ -101,7 +232,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       ? !!selectedSongId
       : !!activeBook && !!activeChapter && loadedVerses.length > 0
 
-  // Fetch songs on mount
   useEffect(() => {
     fetchSongs()
   }, [fetchSongs])
@@ -110,7 +240,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   const tagsList = getAllTags()
   const selectedTag = tagsList.find((t) => t.id === selectedTagId)
 
-  // Map sort keys to human names
   const sortLabels = {
     title: 'Sort: Title',
     artist: 'Sort: Artist',
@@ -118,15 +247,42 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     popular: 'Sort: Popular'
   }
 
-  const handleDeleteClick = (song: SongWithTags): void => {
-    if (window.confirm(`Are you sure you want to delete "${song.title}"?`)) {
-      onDeleteSong(song.id)
-    }
-  }
+  const handleDeleteClick = useCallback(
+    (song: SongWithTags): void => {
+      if (window.confirm(`Are you sure you want to delete "${song.title}"?`)) {
+        onDeleteSong(song.id)
+      }
+    },
+    [onDeleteSong]
+  )
+
+  const rowProps = useMemo<SongRowData>(
+    () => ({
+      songs: filteredSongs,
+      selectedSongId,
+      onSelectSong,
+      onDoubleClickSong,
+      onAddSongToFlow,
+      onEditSong,
+      onExportSong,
+      onDeleteSong: handleDeleteClick,
+      toggleFavorite
+    }),
+    [
+      filteredSongs,
+      selectedSongId,
+      onSelectSong,
+      onDoubleClickSong,
+      onAddSongToFlow,
+      onEditSong,
+      onExportSong,
+      handleDeleteClick,
+      toggleFavorite
+    ]
+  )
 
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden">
-      {/* Header Tabs */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">
           {dragHandle}
@@ -158,7 +314,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
           </div>
         </div>
 
-        {/* Add to Flow Button on the far right */}
         <button
           type="button"
           disabled={!isAddEnabled}
@@ -194,9 +349,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
       {activeTab === 'songs' ? (
         <>
-          {/* Search & Filter Toolbar */}
           <div className="p-xs border-b border-border-subtle bg-background-elevated flex flex-col gap-xs shrink-0">
-            {/* Search Input */}
             <div className="relative flex items-center">
               <MagnifyingGlass
                 size={12}
@@ -220,10 +373,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               )}
             </div>
 
-            {/* Toolbar Buttons */}
             <div className="flex items-center gap-xs justify-between">
               <div className="flex items-center gap-2xs">
-                {/* Favorites Star Filter Toggle */}
                 <button
                   type="button"
                   onClick={() => setFavoritesOnly(!favoritesOnly)}
@@ -237,7 +388,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
                 </button>
 
-                {/* Tag Filter Dropdown */}
                 <Dropdown
                   align="left"
                   trigger={
@@ -272,7 +422,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               </div>
 
               <div className="flex items-center gap-2xs">
-                {/* Sort Dropdown */}
                 <Dropdown
                   align="right"
                   trigger={
@@ -311,8 +460,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             </div>
           </div>
 
-          {/* Song List Content */}
-          <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[2px]">
+          <div className="flex-1 min-h-0 overflow-hidden p-xs flex flex-col gap-[2px]">
             <QuickAccessStrip
               storageKey="versai.quickAccess.songs.collapsed"
               pinned={songs
@@ -336,122 +484,26 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 <span className="text-[10px] font-medium">Loading song library...</span>
               </div>
             ) : filteredSongs.length > 0 ? (
-              filteredSongs.map((song) => {
-                const isSelected = selectedSongId === song.id
-                const dropdownItems = [
-                  {
-                    id: 'add-flow',
-                    label: 'Add to Service Flow',
-                    onClick: () => onAddSongToFlow(song),
-                    icon: <Plus size={11} weight="bold" />
-                  },
-                  {
-                    id: 'edit-song',
-                    label: 'Edit Song',
-                    onClick: () => onEditSong(song),
-                    icon: <Pencil size={11} weight="bold" />
-                  },
-                  {
-                    id: 'export-song',
-                    label: 'Export Song',
-                    onClick: () => onExportSong(song),
-                    icon: <DownloadSimple size={11} weight="bold" />
-                  },
-                  {
-                    id: 'delete-song',
-                    label: 'Delete Song',
-                    onClick: () => handleDeleteClick(song),
-                    icon: <Trash size={11} weight="bold" />,
-                    variant: 'danger' as const
-                  }
-                ]
-
-                return (
-                  <div
-                    key={song.id}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onSelectSong(song)
-                    }}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation()
-                      e.preventDefault()
-                      onDoubleClickSong(song)
-                    }}
-                    className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-background-secondary'
-                        : 'bg-transparent hover:bg-background-secondary/35'
-                    }`}
-                    title="Click to preview, Double click to add to service flow"
-                  >
-                    {/* Song details */}
-                    <div className="flex flex-col min-w-0 flex-1 pr-xs">
-                      <span className={`text-[11px] font-semibold truncate text-text-primary`}>
-                        {song.title}
-                      </span>
-                      <span className="text-[9px] text-text-muted truncate">
-                        {song.artist || 'Unknown Artist'}
-                      </span>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div
-                      className="flex items-center gap-[3px] shrink-0"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {/* Pencil (Edit) Icon */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onEditSong(song)
-                        }}
-                        className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
-                        title="Edit song"
-                      >
-                        <Pencil size={11} weight="bold" />
-                      </button>
-
-                      {/* Favorite Star Icon (Far Right) */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          toggleFavorite(song.id)
-                        }}
-                        className={`p-[3px] rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
-                          song.isFavorite
-                            ? 'text-amber-400 opacity-100'
-                            : 'text-text-muted/30 hover:text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100'
-                        }`}
-                        title={song.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
-                      >
-                        <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
-                      </button>
-
-                      {/* Options Dropdown */}
-                      <Dropdown
-                        align="right"
-                        trigger={
-                          <button
-                            type="button"
-                            className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
-                            title="More options"
-                          >
-                            <DotsThreeVertical size={11} weight="bold" />
-                          </button>
-                        }
-                        items={dropdownItems}
-                      />
-                    </div>
+              <div className="flex-1 min-h-0 relative">
+                {searchLoading && searchQuery.trim() && (
+                  <div className="absolute top-0 right-0 z-10 p-1">
+                    <Spinner size={12} className="animate-spin text-action-primary" />
                   </div>
-                )
-              })
+                )}
+                <VirtualList
+                  rowCount={filteredSongs.length}
+                  rowHeight={SONG_ROW_HEIGHT}
+                  rowProps={rowProps}
+                  rowComponent={SongRow}
+                  className="scrollbar-thin"
+                />
+              </div>
             ) : (
               <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
                 <MusicNote size={24} weight="thin" className="text-text-muted" />
-                <span className="text-[10px] text-text-muted font-medium">No songs found</span>
+                <span className="text-[10px] text-text-muted font-medium">
+                  {searchLoading ? 'Searching…' : 'No songs found'}
+                </span>
                 <span className="text-[9px] text-text-muted/70">
                   Try adjusting your filters or search
                 </span>

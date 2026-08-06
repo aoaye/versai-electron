@@ -8,6 +8,7 @@ const mockDelete = jest.fn()
 const mockGetAll = jest.fn()
 const mockGetRecent = jest.fn()
 const mockGetMostUsed = jest.fn()
+const mockSearch = jest.fn()
 
 beforeAll(() => {
   global.window = {
@@ -18,7 +19,8 @@ beforeAll(() => {
         delete: mockDelete,
         getAll: mockGetAll,
         getRecent: mockGetRecent,
-        getMostUsed: mockGetMostUsed
+        getMostUsed: mockGetMostUsed,
+        search: mockSearch
       }
     }
   } as unknown as Window & typeof globalThis
@@ -70,11 +72,15 @@ const mockSongs: SongWithTags[] = [
 ]
 
 beforeEach(() => {
+  jest.clearAllMocks()
+  mockSearch.mockResolvedValue({ success: true, data: [] })
   act(() => {
     useSongStore.setState({
       songs: mockSongs,
       recentSongs: [],
       mostUsedSongs: [],
+      searchResults: [],
+      searchLoading: false,
       loading: false,
       searchQuery: '',
       selectedTagId: null,
@@ -82,6 +88,10 @@ beforeEach(() => {
       sortBy: 'title'
     })
   })
+})
+
+afterEach(() => {
+  jest.useRealTimers()
 })
 
 describe('songStore', () => {
@@ -95,8 +105,12 @@ describe('songStore', () => {
 
   describe('setters', () => {
     it('updates search query', () => {
+      jest.useFakeTimers()
       act(() => useSongStore.getState().setSearchQuery('Grace'))
       expect(useSongStore.getState().searchQuery).toBe('Grace')
+      act(() => {
+        jest.runOnlyPendingTimers()
+      })
     })
 
     it('updates selected tag id', () => {
@@ -149,29 +163,49 @@ describe('songStore', () => {
       expect(filtered[1].title).toBe('Be Thou My Vision')
     })
 
-    it('filters by search query matching title', () => {
-      act(() => useSongStore.getState().setSearchQuery('Great'))
+    it('filters by search query matching title via searchResults (FTS)', () => {
+      act(() => {
+        useSongStore.setState({
+          searchQuery: 'Great',
+          searchResults: [mockSongs[1]]
+        })
+      })
       const filtered = useSongStore.getState().getFilteredSongs()
       expect(filtered).toHaveLength(1)
       expect(filtered[0].title).toBe('How Great Thou Art')
     })
 
-    it('filters by search query matching lyrics case-insensitively', () => {
-      act(() => useSongStore.getState().setSearchQuery('sweet'))
+    it('uses FTS searchResults instead of scanning in-memory lyrics', () => {
+      act(() => {
+        useSongStore.setState({
+          searchQuery: 'sweet',
+          searchResults: [mockSongs[0]]
+        })
+      })
       const filtered = useSongStore.getState().getFilteredSongs()
       expect(filtered).toHaveLength(1)
       expect(filtered[0].title).toBe('Amazing Grace')
     })
 
-    it('filters by search query matching artist', () => {
-      act(() => useSongStore.getState().setSearchQuery('Newton'))
+    it('filters by search query matching artist via searchResults', () => {
+      act(() => {
+        useSongStore.setState({
+          searchQuery: 'Newton',
+          searchResults: [mockSongs[0]]
+        })
+      })
       const filtered = useSongStore.getState().getFilteredSongs()
       expect(filtered).toHaveLength(1)
       expect(filtered[0].title).toBe('Amazing Grace')
     })
 
-    it('filters by search query matching tag names case-insensitively', () => {
-      act(() => useSongStore.getState().setSearchQuery('worship'))
+    it('merges tag-name matches from the full library when searching', () => {
+      act(() => {
+        useSongStore.setState({
+          searchQuery: 'worship',
+          searchResults: []
+        })
+      })
       const filtered = useSongStore.getState().getFilteredSongs()
       expect(filtered).toHaveLength(1)
       expect(filtered[0].title).toBe('How Great Thou Art')
@@ -245,6 +279,28 @@ describe('songStore', () => {
       expect(result).toBe(true)
       expect(mockCreate).toHaveBeenCalledWith(songData, tags)
       expect(mockGetAll).toHaveBeenCalled()
+    })
+
+    it('createSong with skipRefresh does not fetch songs', async () => {
+      mockCreate.mockResolvedValue({ success: true })
+
+      const songData = {
+        id: 'new-id',
+        title: 'New Song',
+        artist: 'New Artist',
+        composer: null,
+        lyrics: 'Lyrics',
+        verseArrangement: null,
+        isFavorite: false,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }
+
+      const result = await useSongStore.getState().createSong(songData, [], { skipRefresh: true })
+
+      expect(result).toBe(true)
+      expect(mockCreate).toHaveBeenCalled()
+      expect(mockGetAll).not.toHaveBeenCalled()
     })
 
     it('createSong returns false and does not fetch songs on failure', async () => {
