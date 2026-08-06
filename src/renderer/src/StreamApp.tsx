@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { StreamPayload } from '../../shared/types'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toLocalFileUrl } from '../../shared/utils'
+import { PanelErrorBoundary } from './components/ui'
 
 export default function StreamApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StreamPayload | null>(null)
@@ -145,21 +146,27 @@ export default function StreamApp(): React.JSX.Element {
   }
 
   return (
-    <div className="w-screen h-screen overflow-hidden relative font-sans" style={bgStyle}>
-      {renderBackgroundMedia()}
+    <PanelErrorBoundary
+      area="displays"
+      variant="output"
+      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${liveBackgroundMedia ?? ''}|${layout}`}
+    >
+      <div className="w-screen h-screen overflow-hidden relative font-sans" style={bgStyle}>
+        {renderBackgroundMedia()}
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activeLiveSlide?.id || liveOutputText}
-          initial={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
-          transition={{ duration: 0.3 }}
-          className="absolute inset-0"
-        >
-          {renderContent()}
-        </motion.div>
-      </AnimatePresence>
-    </div>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeLiveSlide?.id || liveOutputText}
+            initial={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
+            transition={{ duration: 0.3 }}
+            className="absolute inset-0"
+          >
+            {renderContent()}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </PanelErrorBoundary>
   )
 }

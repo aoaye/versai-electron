@@ -213,7 +213,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         fetchCategoryContents()
       }
     } else {
-      toast(res.error?.message || 'Failed to relink file', 'danger')
+      toast(
+        res.error?.message || 'Failed to relink file. Use Recover Missing to browse again.',
+        'danger'
+      )
     }
   }
 
@@ -309,14 +312,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       updateToast(toastId, {
         message:
           res.error?.message && res.error.message !== 'Selection canceled'
-            ? `Import failed: ${res.error.message}`
+            ? `Import failed: ${res.error.message}. Retry Import PowerPoint or check the file.`
             : 'PowerPoint import canceled',
         type: res.error?.message && res.error.message !== 'Selection canceled' ? 'danger' : 'info'
       })
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       updateToast(toastId, {
-        message: `Import failed: ${message}`,
+        message: `Import failed: ${message}. Retry Import PowerPoint or check the file.`,
         type: 'danger'
       })
     }
@@ -329,11 +332,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         toast(`Imported presentation "${res.data.title}"`, 'success')
         fetchSlides()
       } else if (res.error && res.error.message !== 'Selection canceled') {
-        toast(`Import failed: ${res.error.message}`, 'danger')
+        toast(
+          `Import failed: ${res.error.message}. Retry import or try a different file.`,
+          'danger'
+        )
       }
     } catch (e: unknown) {
       console.error(e)
-      toast(`Import failed: ${e instanceof Error ? e.message : String(e)}`, 'danger')
+      toast(
+        `Import failed: ${e instanceof Error ? e.message : String(e)}. Retry import or try a different file.`,
+        'danger'
+      )
     }
   }
 
@@ -357,7 +366,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       const bufferRes = await window.api.fs.readFileBuffer(filePath)
       if (!bufferRes.success || !bufferRes.data) {
-        toast('Failed to read PDF file buffer', 'danger')
+        toast('Failed to read PDF file buffer. Retry import or pick another PDF.', 'danger')
         return
       }
 
@@ -399,11 +408,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         toast(`Imported PDF "${title}" with ${pdf.numPages} pages`, 'success')
         fetchSlides()
       } else {
-        toast(`Failed to save PDF slides: ${saveRes.error?.message}`, 'danger')
+        toast(
+          `Failed to save PDF slides: ${saveRes.error?.message}. Retry import or free disk space.`,
+          'danger'
+        )
       }
     } catch (e: unknown) {
       console.error(e)
-      toast(`PDF Import failed: ${e instanceof Error ? e.message : String(e)}`, 'danger')
+      toast(
+        `PDF Import failed: ${e instanceof Error ? e.message : String(e)}. Retry import or try another file.`,
+        'danger'
+      )
     }
   }
 
