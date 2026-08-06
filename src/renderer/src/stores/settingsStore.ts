@@ -4,7 +4,8 @@ import {
   ProjectMetadata,
   AppSettings,
   KeyboardShortcuts,
-  ServiceTemplate
+  ServiceTemplate,
+  OutputProfile
 } from '../../../shared/types'
 
 export interface SettingsState {
@@ -27,6 +28,7 @@ export interface SettingsState {
   scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
+  outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -36,6 +38,25 @@ export interface SettingsState {
   updatePanelStates: (states: Partial<PanelStates>) => Promise<void>
   addRecentProject: (project: ProjectMetadata) => Promise<void>
   clearRecentProjects: () => Promise<void>
+}
+
+function normalizeOutputs(
+  loaded: AppSettings['outputs'] | undefined,
+  fallback: Record<'audience' | 'stage' | 'stream', OutputProfile>
+): Record<'audience' | 'stage' | 'stream', OutputProfile> {
+  const merge = (id: 'audience' | 'stage' | 'stream', profile?: OutputProfile): OutputProfile => ({
+    ...fallback[id],
+    ...profile,
+    id,
+    // Audience defaults on for VideoSAM-like first-run; stage/stream stay opt-in
+    enabled: profile?.enabled ?? id === 'audience'
+  })
+
+  return {
+    audience: merge('audience', loaded?.audience),
+    stage: merge('stage', loaded?.stage),
+    stream: merge('stream', loaded?.stream)
+  }
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -61,7 +82,26 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureBackground: 'theme',
   scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
-
+  outputs: {
+    audience: {
+      id: 'audience',
+      enabled: true,
+      layout: 'full',
+      backgroundMode: 'theme'
+    },
+    stage: {
+      id: 'stage',
+      enabled: false,
+      layout: 'confidence',
+      backgroundMode: 'black'
+    },
+    stream: {
+      id: 'stream',
+      enabled: false,
+      layout: 'lower-third',
+      backgroundMode: 'black'
+    }
+  },
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -95,6 +135,29 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureBackground: res.data.scriptureBackground || 'theme',
         scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
+        outputs: normalizeOutputs(
+          res.data.outputs,
+          get().outputs || {
+            audience: {
+              id: 'audience',
+              enabled: true,
+              layout: 'full',
+              backgroundMode: 'theme'
+            },
+            stage: {
+              id: 'stage',
+              enabled: false,
+              layout: 'confidence',
+              backgroundMode: 'black'
+            },
+            stream: {
+              id: 'stream',
+              enabled: false,
+              layout: 'lower-third',
+              backgroundMode: 'black'
+            }
+          }
+        ),
         shortcuts: res.data.shortcuts || {
           nextSlide: 'ArrowRight',
           prevSlide: 'ArrowLeft',

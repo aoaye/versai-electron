@@ -9,6 +9,8 @@ import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './loc
 
 // Must be registered before app ready
 registerLocalFileScheme()
+app.commandLine.appendSwitch('enable-transparent-visuals')
+app.commandLine.appendSwitch('disable-gpu')
 
 function createWindow(): void {
   const splash = createSplashWindow()

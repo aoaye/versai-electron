@@ -23,7 +23,9 @@ import {
   SongWithTags,
   SlideInfo,
   ProjectSlide,
-  MediaInfo
+  MediaInfo,
+  DisplayInfo,
+  OutputProfile
 } from '../../shared/types'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
@@ -296,6 +298,30 @@ function App(): React.JSX.Element {
 
   // --- UI Preferences Modal States ---
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
+  const [screens, setScreens] = useState<DisplayInfo[]>([])
+  const knownDisplayIdsRef = useRef<Set<number> | null>(null)
+
+  useEffect(() => {
+    window.api.display?.getScreens().then((res) => {
+      if (res.success && res.data) {
+        setScreens(res.data)
+        if (knownDisplayIdsRef.current === null) {
+          knownDisplayIdsRef.current = new Set(res.data.map((d) => d.id))
+        }
+      }
+    })
+  }, [])
+
+  useEffect(() => {
+    if (isSettingsModalOpen) {
+      window.api.display.getScreens().then((res) => {
+        if (res.success && res.data) {
+          setScreens(res.data)
+        }
+      })
+    }
+  }, [isSettingsModalOpen])
+
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
   const [isScriptureStyleModalOpen, setIsScriptureStyleModalOpen] = useState(false)
@@ -449,8 +475,7 @@ function App(): React.JSX.Element {
     setLogoOnly,
     setClear,
     setOutputMode,
-    setLiveOutputText,
-    isNdiConnected
+    setLiveOutputText
   } = useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia, setLiveBackgroundMedia } =
     useMediaStore()
@@ -475,7 +500,8 @@ function App(): React.JSX.Element {
     scriptureLayout,
     scriptureBackground,
     scriptureBackgroundCustomColor,
-    scriptureVerseLayout
+    scriptureVerseLayout,
+    outputs
   } = useSettingsStore()
 
   // Scripture viewer reactive hooks
@@ -2238,11 +2264,232 @@ function App(): React.JSX.Element {
     }
   }, [activeServiceId, setSlides, setActiveSlideId])
 
+  // Synchronize Audience / Stage / Stream windows via Zustand subscriptions
+  useEffect(() => {
+    const syncAudience = (): void => {
+      const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
+
+      const { liveBackgroundMedia, playback } = useMediaStore.getState()
+      const { liveSlideId, liveSlides, isTimerActive, countdownTimeLeft } =
+        usePresentationStore.getState()
+      const activeLiveSlide = liveSlides.find((s) => s.id === liveSlideId)
+      const isLiveScripture = !!liveSlideId?.startsWith('scripture-')
+
+      const {
+        defaultTransition,
+        defaultTransitionDuration,
+        scriptureBackground,
+        scriptureBackgroundCustomColor,
+        scriptureFont,
+        scriptureLayout,
+        scriptureVerseLayout,
+        outputs
+      } = useSettingsStore.getState()
+
+      window.api.audience.sendSyncPayload({
+        isBlackout,
+        isLogoOnly,
+        isClear,
+        activeLiveSlide,
+        liveOutputText,
+        isLiveScripture,
+        liveBackgroundMedia,
+        isTimerActive,
+        countdownTimeLeft,
+        defaultTransition,
+        defaultTransitionDuration,
+        scriptureBackground,
+        scriptureBackgroundCustomColor,
+        scriptureFont,
+        scriptureLayout,
+        scriptureVerseLayout,
+        profile: outputs?.audience || { id: 'audience', layout: 'full', backgroundMode: 'theme' },
+        playback
+      })
+
+      window.api.stage?.sendSyncPayload({
+        isBlackout,
+        isLogoOnly,
+        isClear,
+        activeLiveSlide,
+        liveOutputText,
+        isLiveScripture,
+        isTimerActive,
+        countdownTimeLeft,
+        currentTime: new Date(),
+        profile: outputs?.stage || { id: 'stage', layout: 'confidence', backgroundMode: 'black' },
+        playback
+      })
+
+      window.api.stream?.sendSyncPayload({
+        isBlackout,
+        isLogoOnly,
+        isClear,
+        activeLiveSlide,
+        liveOutputText,
+        isLiveScripture,
+        liveBackgroundMedia,
+        isTimerActive,
+        countdownTimeLeft,
+        profile: outputs?.stream || {
+          id: 'stream',
+          layout: 'lower-third',
+          backgroundMode: 'black'
+        },
+        playback
+      })
+    }
+
+    const unsubOutput = useOutputStore.subscribe(syncAudience)
+    const unsubMedia = useMediaStore.subscribe(syncAudience)
+    const unsubPres = usePresentationStore.subscribe(syncAudience)
+    const unsubSettings = useSettingsStore.subscribe(syncAudience)
+    const unsubFlow = useServiceFlowStore.subscribe(syncAudience)
+
+    // Initial sync
+    syncAudience()
+
+    return () => {
+      unsubOutput()
+      unsubMedia()
+      unsubPres()
+      unsubSettings()
+      unsubFlow()
+    }
+  }, [])
+
+  // Restore previously enabled outputs after settings load (does not open on Go Live)
+  useEffect(() => {
+    if (!outputs) return
+
+    const openEnabled = async (): Promise<void> => {
+      if (outputs.audience?.enabled) {
+        let audienceDisplayId = outputs.audience.displayId
+        // Fresh / unassigned Audience: prefer first external if present
+        if (audienceDisplayId === undefined) {
+          const res = await window.api.display?.getScreens()
+          const displays = res?.success && res.data ? res.data : []
+          const external = displays.find((d) => !d.isPrimary)
+          if (external) {
+            audienceDisplayId = external.id
+            await updateSettings({
+              outputs: {
+                ...outputs,
+                audience: { ...outputs.audience, displayId: external.id }
+              }
+            })
+          }
+        }
+        await window.api.audience.openWindow(audienceDisplayId)
+      }
+      if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
+        await window.api.stage?.openWindow(outputs.stage.displayId)
+      }
+      if (outputs.stream?.enabled) {
+        await window.api.stream?.openWindow(outputs.stream.displayId, {
+          transparent: outputs.stream.backgroundMode === 'transparent'
+        })
+      }
+    }
+
+    void openEnabled()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    outputs?.audience?.enabled,
+    outputs?.stage?.enabled,
+    outputs?.stream?.enabled,
+    outputs?.audience?.displayId,
+    outputs?.stage?.displayId,
+    outputs?.stream?.displayId,
+    outputs?.stream?.backgroundMode
+  ])
+
+  // Audience auto-external on newly connected monitors; stage/stream clear dead assignments
+  useEffect(() => {
+    if (!window.api.display?.onDisplaysChanged) return
+
+    return window.api.display.onDisplaysChanged((displays) => {
+      setScreens(displays)
+      const ids = new Set(displays.map((d) => d.id))
+      const primary = displays.find((d) => d.isPrimary)
+      const externals = displays.filter((d) => !d.isPrimary)
+      const prev = knownDisplayIdsRef.current
+      const newlyAddedExternals = prev === null ? [] : externals.filter((d) => !prev.has(d.id))
+      knownDisplayIdsRef.current = ids
+
+      const current = useSettingsStore.getState().outputs
+      if (!current) return
+
+      let next = { ...current }
+      let changed = false
+      let audienceReopen: number | undefined | 'primary-windowed' | null = null
+
+      ;(['stage', 'stream'] as const).forEach((role) => {
+        const profile = next[role]
+        if (profile?.displayId !== undefined && !ids.has(profile.displayId)) {
+          next = {
+            ...next,
+            [role]: { ...profile, displayId: undefined, enabled: false }
+          }
+          changed = true
+          if (role === 'stage') void window.api.stage?.closeWindow()
+          if (role === 'stream') void window.api.stream?.closeWindow()
+        }
+      })
+
+      const audience = next.audience
+      if (audience) {
+        const lostAssignment = audience.displayId !== undefined && !ids.has(audience.displayId)
+        const onPrimaryOrUnset =
+          audience.displayId === undefined || audience.displayId === primary?.id
+        const alreadyOnExternal =
+          audience.displayId !== undefined && externals.some((e) => e.id === audience.displayId)
+
+        if (
+          audience.enabled &&
+          newlyAddedExternals.length > 0 &&
+          !alreadyOnExternal &&
+          (onPrimaryOrUnset || lostAssignment)
+        ) {
+          const target = newlyAddedExternals[0]
+          next = {
+            ...next,
+            audience: { ...audience, displayId: target.id, enabled: true }
+          }
+          changed = true
+          audienceReopen = target.id
+          toast(`Audience moved to ${target.label}`, 'success')
+        } else if (lostAssignment) {
+          next = {
+            ...next,
+            audience: { ...audience, displayId: undefined }
+          }
+          changed = true
+          if (audience.enabled) {
+            audienceReopen = 'primary-windowed'
+            toast('External display disconnected — Audience is windowed on this screen', 'warning')
+          }
+        }
+      }
+
+      if (changed) {
+        void updateSettings({ outputs: next }).then(() => {
+          if (audienceReopen === 'primary-windowed') {
+            void window.api.audience.openWindow(undefined)
+          } else if (typeof audienceReopen === 'number') {
+            void window.api.audience.openWindow(audienceReopen)
+          }
+        })
+      }
+    })
+  }, [toast, updateSettings])
+
   const projectName = activeProject?.name || 'No Active Plan'
 
   const isOutputVisible = !panelStates?.topCenterCollapsed
   const handleToggleOutput = (): void => {
-    updatePanelStates({ topCenterCollapsed: !panelStates?.topCenterCollapsed })
+    // Panel collapse only — never opens/closes external output windows
+    updatePanelStates({ topCenterCollapsed: isOutputVisible })
   }
 
   const isEditorFocused = panelStates?.leftCollapsed && panelStates?.bottomCollapsed
@@ -2984,12 +3231,27 @@ function App(): React.JSX.Element {
 
         {/* 3. Quick Controls Footer */}
         <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
-          {/* Left: NDI Output Status */}
-          <div className="flex items-center gap-xs text-[10px] font-semibold text-text-secondary">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${isNdiConnected ? 'bg-status-streaming animate-pulse' : 'bg-status-disconnected'}`}
-            />
-            <span>NDI Output: {isNdiConnected ? 'Active (1920x1080)' : 'Disconnected'}</span>
+          {/* Left: Output status */}
+          <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary">
+            {(
+              [
+                { id: 'audience' as const, label: 'Audience' },
+                { id: 'stage' as const, label: 'Stage' },
+                { id: 'stream' as const, label: 'Stream' }
+              ] as const
+            ).map((role) => {
+              const on = !!outputs?.[role.id]?.enabled
+              return (
+                <div key={role.id} className="flex items-center gap-xs">
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-status-streaming' : 'bg-status-disconnected'}`}
+                  />
+                  <span>
+                    {role.label}: {on ? 'On' : 'Off'}
+                  </span>
+                </div>
+              )
+            })}
           </div>
 
           {/* Center: Key Reference Guide */}
@@ -3234,6 +3496,105 @@ function App(): React.JSX.Element {
             </div>
           </div>
 
+          {/* Display Routing Section */}
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md mt-md">
+            <label className="text-xs font-semibold text-text-secondary">Display Routing</label>
+            <p className="text-[10px] text-text-muted mb-2xs">
+              Assign physical displays to each output. Enable only the outputs you need from the
+              Outputs panel — Go Live never opens windows automatically.
+            </p>
+            {(
+              [
+                { id: 'audience' as const, label: 'Audience display' },
+                { id: 'stage' as const, label: 'Stage confidence' },
+                { id: 'stream' as const, label: 'Stream capture' }
+              ] as const
+            ).map((role) => (
+              <div
+                key={role.id}
+                className="flex items-center justify-between bg-background-elevated p-2xs rounded-md border border-border-subtle"
+              >
+                <span className="text-xs text-text-primary">{role.label}</span>
+                <select
+                  value={outputs?.[role.id]?.displayId || 0}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10)
+                    const nextId = val === 0 ? undefined : val
+                    const currentOutputs: Record<'audience' | 'stage' | 'stream', OutputProfile> = {
+                      audience: outputs?.audience || {
+                        id: 'audience',
+                        enabled: true,
+                        layout: 'full',
+                        backgroundMode: 'theme'
+                      },
+                      stage: outputs?.stage || {
+                        id: 'stage',
+                        enabled: false,
+                        layout: 'confidence',
+                        backgroundMode: 'black'
+                      },
+                      stream: outputs?.stream || {
+                        id: 'stream',
+                        enabled: false,
+                        layout: 'lower-third',
+                        backgroundMode: 'black'
+                      }
+                    }
+                    if (nextId !== undefined) {
+                      const conflict = (['audience', 'stage', 'stream'] as const).find(
+                        (r) => r !== role.id && currentOutputs[r].displayId === nextId
+                      )
+                      if (conflict) {
+                        toast(`That display is already assigned to ${conflict}`, 'warning')
+                        return
+                      }
+                    }
+                    const updated: OutputProfile = {
+                      ...currentOutputs[role.id],
+                      displayId: nextId
+                    }
+                    if (role.id === 'stage' && nextId === undefined && updated.enabled) {
+                      updated.enabled = false
+                      void window.api.stage?.closeWindow()
+                    }
+                    void updateSettings({
+                      outputs: {
+                        ...currentOutputs,
+                        [role.id]: updated
+                      }
+                    })
+                    if (updated.enabled) {
+                      if (role.id === 'audience') {
+                        void window.api.audience.openWindow(nextId)
+                      } else if (role.id === 'stage' && nextId !== undefined) {
+                        void window.api.stage?.openWindow(nextId)
+                      } else if (role.id === 'stream') {
+                        void window.api.stream?.openWindow(nextId, {
+                          transparent: updated.backgroundMode === 'transparent'
+                        })
+                      }
+                    }
+                  }}
+                  className="bg-background border border-border-subtle rounded-md px-2xs py-3xs text-xs text-text-primary focus:outline-none focus:border-border-strong w-[220px]"
+                >
+                  <option value={0}>
+                    {role.id === 'stream'
+                      ? 'Operator capture window'
+                      : role.id === 'audience'
+                        ? 'This screen (windowed)'
+                        : 'Not Assigned'}
+                  </option>
+                  {screens.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label} ({s.bounds.width}×{s.bounds.height})
+                      {s.isPrimary ? ' (Primary)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+          </div>
+
           {/* Default Project Location Section */}
           <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
             <label className="text-xs font-semibold text-text-secondary">
@@ -3363,8 +3724,102 @@ function App(): React.JSX.Element {
             </p>
           </div>
 
+          {/* Outputs & Displays Section */}
+          <div className="flex flex-col gap-2xs border-t border-border-subtle pt-md">
+            <span className="text-xs font-semibold text-text-secondary">Outputs & Displays</span>
+            <p className="text-[10px] text-text-muted">
+              Same assignments as Display Routing above. Audience/Stage require a display before
+              enable; Stream can use an operator capture window.
+            </p>
+            <div className="flex flex-col gap-sm mt-2xs bg-background-secondary border border-border-subtle rounded-md p-sm">
+              {(
+                [
+                  { id: 'audience' as const, label: 'Audience display' },
+                  { id: 'stage' as const, label: 'Stage confidence' },
+                  { id: 'stream' as const, label: 'Stream capture' }
+                ] as const
+              ).map((outputType) => (
+                <div key={outputType.id} className="flex flex-col gap-1">
+                  <label className="text-[11px] font-medium text-text-secondary">
+                    {outputType.label}
+                    {outputs?.[outputType.id]?.enabled ? ' · On' : ' · Off'}
+                  </label>
+                  <select
+                    className="bg-background-elevated border border-border-subtle rounded text-xs p-1 text-text-primary focus:outline-none"
+                    value={outputs?.[outputType.id]?.displayId ?? 'unassigned'}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      const nextId = val === 'unassigned' ? undefined : Number(val)
+                      const currentOutputs: Record<'audience' | 'stage' | 'stream', OutputProfile> =
+                        {
+                          audience: outputs?.audience || {
+                            id: 'audience',
+                            enabled: true,
+                            layout: 'full',
+                            backgroundMode: 'theme'
+                          },
+                          stage: outputs?.stage || {
+                            id: 'stage',
+                            enabled: false,
+                            layout: 'confidence',
+                            backgroundMode: 'black'
+                          },
+                          stream: outputs?.stream || {
+                            id: 'stream',
+                            enabled: false,
+                            layout: 'lower-third',
+                            backgroundMode: 'black'
+                          }
+                        }
+                      if (nextId !== undefined) {
+                        const conflict = (['audience', 'stage', 'stream'] as const).find(
+                          (r) => r !== outputType.id && currentOutputs[r].displayId === nextId
+                        )
+                        if (conflict) {
+                          toast(`That display is already assigned to ${conflict}`, 'warning')
+                          return
+                        }
+                      }
+                      const updated: OutputProfile = {
+                        ...currentOutputs[outputType.id],
+                        displayId: nextId
+                      }
+                      if (outputType.id === 'stage' && nextId === undefined && updated.enabled) {
+                        updated.enabled = false
+                        void window.api.stage?.closeWindow()
+                      }
+                      void updateSettings({
+                        outputs: {
+                          ...currentOutputs,
+                          [outputType.id]: updated
+                        }
+                      })
+                      if (updated.enabled && outputType.id === 'audience') {
+                        void window.api.audience.openWindow(nextId)
+                      }
+                    }}
+                  >
+                    <option value="unassigned">
+                      {outputType.id === 'stream'
+                        ? 'Operator capture window'
+                        : outputType.id === 'audience'
+                          ? 'This screen (windowed)'
+                          : 'Not Assigned'}
+                    </option>
+                    {screens.map((screen) => (
+                      <option key={screen.id} value={screen.id}>
+                        {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                        {screen.isPrimary ? ' (Primary)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Custom Keyboard Shortcuts Section */}
-          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
+          <div className="flex flex-col gap-xs border-t border-border-subtle pt-md mt-md">
             <span className="text-xs font-semibold text-text-secondary">
               Custom Keyboard Shortcuts
             </span>

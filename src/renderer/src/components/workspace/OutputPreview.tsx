@@ -9,11 +9,10 @@ import {
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
 import { Slide } from './SlideEditor'
-import { motion, AnimatePresence } from 'framer-motion'
+import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-
-import versaiLogoWhite from '../../assets/logos/versai-white.png'
+import { OutputManager } from './OutputManager'
 
 const NEAT_CONFIGS = {
   'Ambient Purple Motion': {
@@ -388,8 +387,10 @@ export const OutputPreview: React.FC = () => {
     defaultTransitionDuration,
     scriptureFont,
     scriptureLayout,
+    scriptureVerseLayout,
     scriptureBackground,
-    scriptureBackgroundCustomColor
+    scriptureBackgroundCustomColor,
+    outputs
   } = useSettingsStore()
 
   const isPreviewScripture = activeSlideId?.startsWith('scripture-')
@@ -431,13 +432,6 @@ export const OutputPreview: React.FC = () => {
   const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
   const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
   const activePreviewText = activePreviewSlide?.text || ''
-
-  const activeLiveTransition = activeLiveSlide?.transition || defaultTransition
-  const rawDurationMs = activeLiveSlide?.transitionDuration ?? defaultTransitionDuration
-  const transitionSec = rawDurationMs > 10 ? rawDurationMs / 1000 : rawDurationMs
-  const durationSec = activeLiveTransition === 'cut' ? 0 : transitionSec
-  const animMode =
-    activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
 
   const handleGoLive = (): void => {
     goLive()
@@ -743,80 +737,43 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div
-            className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
+            className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
-            {!isBlackout &&
-              renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture, 'live')}
+            <LiveRenderer
+              payload={{
+                isBlackout,
+                isLogoOnly,
+                isClear,
+                activeLiveSlide,
+                liveOutputText,
+                isLiveScripture,
+                liveBackgroundMedia,
+                isTimerActive,
+                countdownTimeLeft,
+                defaultTransition,
+                defaultTransitionDuration,
+                scriptureBackground,
+                scriptureBackgroundCustomColor,
+                scriptureFont,
+                scriptureLayout,
+                scriptureVerseLayout,
+                profile: outputs?.audience || {
+                  id: 'audience',
+                  layout: 'full',
+                  backgroundMode: 'theme'
+                },
+                playback
+              }}
+              liveVideoRef={liveVideoRef}
+              liveAudioRef={liveAudioRef}
+              compact
+            />
 
-            {/* Output text */}
-            <AnimatePresence mode={animMode}>
-              {!isBlackout &&
-                !isLogoOnly &&
-                liveOutputText &&
-                !getIsForegroundMedia(liveBackgroundMedia) && (
-                  <motion.div
-                    key={liveOutputText}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: durationSec, ease: 'easeInOut' }}
-                    className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
-                  >
-                    {renderSlideContent(activeLiveSlide, liveOutputText, isLiveScripture)}
-                  </motion.div>
-                )}
-            </AnimatePresence>
-
-            {/* Logo overlay — real VersAI wordmark */}
-            <AnimatePresence>
-              {isLogoOnly && !isBlackout && (
-                <motion.div
-                  key="logo-overlay"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, ease: 'easeInOut' }}
-                  className="absolute inset-0 z-10 flex items-center justify-center bg-black"
-                >
-                  <img
-                    src={versaiLogoWhite}
-                    alt="VersAI Logo"
-                    className="max-w-[70%] max-h-[60%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
-                    draggable={false}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Blackout overlay */}
-            <AnimatePresence>
-              {isBlackout && (
-                <motion.div
-                  key="blackout-overlay"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2, ease: 'easeInOut' }}
-                  className="absolute inset-0 z-20 bg-black flex items-center justify-center"
-                >
-                  <span className="text-[9px] text-text-muted/40 font-semibold uppercase tracking-wider">
-                    Blackout Active
-                  </span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Clear mode — blank live area indicator */}
+            {/* Clear mode — blank live area indicator (local only, not on audience display) */}
             {isClear && !isBlackout && !isLogoOnly && (
-              <span className="relative z-10 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
+              <span className="absolute z-40 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
                 Output Cleared
               </span>
-            )}
-
-            {!isBlackout && isTimerActive && (
-              <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
-                {formatTime(countdownTimeLeft)}
-              </div>
             )}
 
             {isLiveMediaActive && (
@@ -876,11 +833,12 @@ export const OutputPreview: React.FC = () => {
 
             {/* Resolution tag */}
             <div className="absolute bottom-[2px] right-[4px] text-[7px] text-text-muted/40 font-mono z-20">
-              1920x1080 (NDI)
+              LIVE
             </div>
           </div>
         </div>
       </div>
+      <OutputManager />
     </div>
   )
 }

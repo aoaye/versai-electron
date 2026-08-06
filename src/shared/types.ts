@@ -98,6 +98,21 @@ export interface ServiceTemplate {
   isCustom?: boolean
 }
 
+export interface OutputProfile {
+  id: 'audience' | 'stage' | 'stream'
+  /**
+   * When true, this output window should be open.
+   * Audience defaults to true; stage/stream default false.
+   * Go Live never opens windows — only these toggles do.
+   */
+  enabled?: boolean
+  displayId?: number
+  layout: 'full' | 'lower-third' | 'upper-third' | 'confidence' | 'custom'
+  backgroundMode: 'transparent' | 'chroma' | 'black' | 'theme' | 'custom'
+  customBackgroundColor?: string
+  margins?: number
+}
+
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system'
   language: string
@@ -118,6 +133,34 @@ export interface AppSettings {
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+}
+
+export interface AudiencePayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide?: ProjectSlide
+  liveOutputText: string
+  isLiveScripture: boolean
+  liveBackgroundMedia?: string
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  defaultTransition: 'cut' | 'dissolve' | 'fade'
+  defaultTransitionDuration: number
+  scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
+  scriptureBackgroundCustomColor?: string
+  scriptureFont?: string
+  scriptureLayout?: 'fullscreen' | 'lower-third'
+  scriptureVerseLayout?: 'per-verse' | 'continuous'
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
 }
 
 export interface UpdateStatus {
@@ -157,7 +200,53 @@ export interface SongWithTags {
   tags: SongTagInfo[]
 }
 
+export interface StagePayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide: ProjectSlide | undefined
+  liveOutputText: string
+  isLiveScripture: boolean
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  currentTime: Date
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
+}
+
+export interface StreamPayload {
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  activeLiveSlide: ProjectSlide | undefined
+  liveOutputText: string
+  isLiveScripture: boolean
+  liveBackgroundMedia?: string
+  isTimerActive: boolean
+  countdownTimeLeft: number
+  profile: OutputProfile
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    duration: number
+    isMuted: boolean
+    isLooping: boolean
+  }
+}
+
 export interface VersaiAPI {
+  stream: {
+    openWindow: (displayId?: number, options?: { transparent?: boolean }) => Promise<void>
+    closeWindow: () => Promise<void>
+    onSyncPayload: (callback: (payload: StreamPayload) => void) => () => void
+    sendSyncPayload: (payload: StreamPayload) => void
+  }
   fs: {
     getPathForFile: (file: File) => string
     selectDirectory: () => Promise<IpcResponse<string>>
@@ -180,6 +269,7 @@ export interface VersaiAPI {
   display: {
     getScreens: () => Promise<IpcResponse<DisplayInfo[]>>
     getPrimaryScreen: () => Promise<IpcResponse<DisplayInfo>>
+    onDisplaysChanged: (callback: (displays: DisplayInfo[]) => void) => () => void
   }
   settings: {
     get: () => Promise<IpcResponse<AppSettings>>
@@ -250,6 +340,18 @@ export interface VersaiAPI {
     close: () => Promise<void>
     isMaximized: () => Promise<boolean>
     onStateChange: (callback: (isMaximized: boolean) => void) => () => void
+  }
+  audience: {
+    sendSyncPayload: (payload: AudiencePayload) => void
+    onSyncPayload: (callback: (payload: AudiencePayload) => void) => () => void
+    openWindow: (displayId?: number, options?: { fullscreen?: boolean }) => Promise<void>
+    closeWindow: () => Promise<void>
+  }
+  stage: {
+    sendSyncPayload: (payload: StagePayload) => void
+    onSyncPayload: (callback: (payload: StagePayload) => void) => () => void
+    openWindow: (displayId?: number) => Promise<void>
+    closeWindow: () => Promise<void>
   }
   bible: {
     install: (

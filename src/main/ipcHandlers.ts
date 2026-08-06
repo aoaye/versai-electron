@@ -16,7 +16,15 @@ import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
 import { getSqlite, closeDatabase, initDatabase } from '../db'
-import { getMainWindow } from './windowManager'
+import {
+  createAudienceWindow,
+  getAudienceWindow,
+  createStageWindow,
+  getStageWindow,
+  createStreamWindow,
+  getStreamWindow,
+  getMainWindow
+} from './windowManager'
 import {
   getAllSongs,
   getSongById,
@@ -248,6 +256,24 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  const emitDisplaysChanged = (): void => {
+    const displays = screen.getAllDisplays().map((d) => ({
+      id: d.id,
+      label: d.label || `Display ${d.id}`,
+      bounds: d.bounds,
+      isPrimary: d.id === screen.getPrimaryDisplay().id
+    }))
+    BrowserWindow.getAllWindows().forEach((win) => {
+      if (!win.isDestroyed()) {
+        win.webContents.send('display:changed', displays)
+      }
+    })
+  }
+
+  screen.on('display-added', emitDisplaysChanged)
+  screen.on('display-removed', emitDisplaysChanged)
+  screen.on('display-metrics-changed', emitDisplaysChanged)
 
   // --- Settings ---
   ipcMain.handle('settings:get', async (): Promise<IpcResponse<AppSettings>> => {
@@ -1708,6 +1734,68 @@ export function registerIpcHandlers(): void {
       }
     }
   )
+
+  ipcMain.on('audience:sync-payload', (_event, payload) => {
+    const audienceWindow = getAudienceWindow()
+    if (audienceWindow && !audienceWindow.isDestroyed()) {
+      audienceWindow.webContents.send('audience:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle(
+    'audience:open',
+    async (_event, displayId?: number, options?: { fullscreen?: boolean }) => {
+      createAudienceWindow(displayId, options)
+    }
+  )
+
+  ipcMain.handle('audience:close', async () => {
+    const audienceWindow = getAudienceWindow()
+    if (audienceWindow && !audienceWindow.isDestroyed()) {
+      audienceWindow.close()
+    }
+  })
+
+  // --- Stage Window ---
+  ipcMain.on('stage:sync-payload', (_event, payload) => {
+    const stageWindow = getStageWindow()
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      stageWindow.webContents.send('stage:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle('stage:open', async (_event, displayId?: number) => {
+    createStageWindow(displayId)
+  })
+
+  ipcMain.handle('stage:close', async () => {
+    const stageWindow = getStageWindow()
+    if (stageWindow && !stageWindow.isDestroyed()) {
+      stageWindow.close()
+    }
+  })
+
+  // --- Stream Window ---
+  ipcMain.on('stream:sync-payload', (_event, payload) => {
+    const streamWindow = getStreamWindow()
+    if (streamWindow && !streamWindow.isDestroyed()) {
+      streamWindow.webContents.send('stream:sync-payload', payload)
+    }
+  })
+
+  ipcMain.handle(
+    'stream:open',
+    async (_event, displayId?: number, options?: { transparent?: boolean }) => {
+      createStreamWindow(displayId, options)
+    }
+  )
+
+  ipcMain.handle('stream:close', async () => {
+    const streamWindow = getStreamWindow()
+    if (streamWindow && !streamWindow.isDestroyed()) {
+      streamWindow.close()
+    }
+  })
 }
 
 async function deleteFolderRecursive(folderId: string): Promise<void> {

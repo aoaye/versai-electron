@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
+import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
@@ -19,7 +20,14 @@ const api: VersaiAPI = {
   },
   display: {
     getScreens: () => ipcRenderer.invoke('display:getScreens'),
-    getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen')
+    getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen'),
+    onDisplaysChanged: (callback) => {
+      const handler = (_event: unknown, displays: DisplayInfo[]): void => callback(displays)
+      ipcRenderer.on('display:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('display:changed', handler)
+      }
+    }
   },
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
@@ -69,6 +77,42 @@ const api: VersaiAPI = {
         ipcRenderer.removeListener('window-state-changed', handler)
       }
     }
+  },
+  audience: {
+    sendSyncPayload: (payload) => ipcRenderer.send('audience:sync-payload', payload),
+    onSyncPayload: (callback: (payload: AudiencePayload) => void): (() => void) => {
+      const handler = (_event: unknown, payload: AudiencePayload): void => callback(payload)
+      ipcRenderer.on('audience:sync-payload', handler)
+      return () => {
+        ipcRenderer.removeListener('audience:sync-payload', handler)
+      }
+    },
+    openWindow: (displayId, options) => ipcRenderer.invoke('audience:open', displayId, options),
+    closeWindow: () => ipcRenderer.invoke('audience:close')
+  },
+  stage: {
+    sendSyncPayload: (payload) => ipcRenderer.send('stage:sync-payload', payload),
+    onSyncPayload: (callback): (() => void) => {
+      const subscription = (_event: unknown, payload: StagePayload): void => callback(payload)
+      ipcRenderer.on('stage:sync-payload', subscription)
+      return () => {
+        ipcRenderer.removeListener('stage:sync-payload', subscription)
+      }
+    },
+    openWindow: (displayId) => ipcRenderer.invoke('stage:open', displayId),
+    closeWindow: () => ipcRenderer.invoke('stage:close')
+  },
+  stream: {
+    sendSyncPayload: (payload) => ipcRenderer.send('stream:sync-payload', payload),
+    onSyncPayload: (callback): (() => void) => {
+      const subscription = (_event: unknown, payload: StreamPayload): void => callback(payload)
+      ipcRenderer.on('stream:sync-payload', subscription)
+      return () => {
+        ipcRenderer.removeListener('stream:sync-payload', subscription)
+      }
+    },
+    openWindow: (displayId, options) => ipcRenderer.invoke('stream:open', displayId, options),
+    closeWindow: () => ipcRenderer.invoke('stream:close')
   },
   bible: {
     install: (taskId: string) => ipcRenderer.invoke('bible:install', taskId),
