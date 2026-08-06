@@ -7,6 +7,7 @@ import { toLocalFileUrl } from '../../../../shared/utils'
 import versaiLogoWhite from '../../assets/logos/versai-white.png'
 import { useMediaStore } from '../../stores/mediaStore'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
+import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
@@ -97,6 +98,16 @@ export function LiveRenderer({
       }
     }
   }, [playback, liveAudioRef])
+
+  // Release live follower decoders on path clear/change / unmount (covers output windows) (VRS-068)
+  useEffect(() => {
+    const video = liveVideoRef?.current ?? null
+    const audio = liveAudioRef?.current ?? null
+    return () => {
+      releaseMediaElement(video)
+      releaseMediaElement(audio)
+    }
+  }, [liveBackgroundMedia, liveVideoRef, liveAudioRef])
 
   const getFontClass = (font?: string): string => {
     switch (font) {

@@ -76,7 +76,8 @@ const api: VersaiAPI = {
     log: (payload) => ipcRenderer.invoke('diagnostics:log', payload),
     openLogs: () => ipcRenderer.invoke('diagnostics:open-logs'),
     export: () => ipcRenderer.invoke('diagnostics:export'),
-    status: () => ipcRenderer.invoke('diagnostics:status')
+    status: () => ipcRenderer.invoke('diagnostics:status'),
+    memory: () => ipcRenderer.invoke('diagnostics:memory')
   },
   window: {
     minimize: () => ipcRenderer.invoke('window:minimize'),

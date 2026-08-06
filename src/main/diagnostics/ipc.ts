@@ -92,6 +92,36 @@ export function registerDiagnosticsHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  ipcMain.handle(
+    'diagnostics:memory',
+    async (): Promise<
+      IpcResponse<{
+        rss: number
+        heapTotal: number
+        heapUsed: number
+        external: number
+        arrayBuffers: number
+      }>
+    > => {
+      try {
+        const mem = process.memoryUsage()
+        return {
+          success: true,
+          data: {
+            rss: mem.rss,
+            heapTotal: mem.heapTotal,
+            heapUsed: mem.heapUsed,
+            external: mem.external,
+            arrayBuffers: mem.arrayBuffers
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 }
 
 /** Helper for main-process panel-area logging from IPC error paths. */

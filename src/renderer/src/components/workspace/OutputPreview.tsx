@@ -14,6 +14,7 @@ import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { OutputManager } from './OutputManager'
+import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -110,6 +111,16 @@ export const OutputPreview: React.FC = () => {
     if (isVideo) return previewVideoRef.current
     if (isAudio) return previewAudioRef.current
     return null
+  }, [previewBackgroundMedia])
+
+  // Release preview follower decoders on path clear/change / unmount (VRS-068)
+  React.useEffect(() => {
+    const video = previewVideoRef.current
+    const audio = previewAudioRef.current
+    return () => {
+      releaseMediaElement(video)
+      releaseMediaElement(audio)
+    }
   }, [previewBackgroundMedia])
 
   const getIsForegroundMedia = (path: string | null): boolean => {

@@ -35,8 +35,16 @@ import {
   SlideElement
 } from '../../shared/types'
 import type { DiagnosticStatus, DiagnosticCheckLevel } from '../../shared/diagnostics'
-import { diagLog, logPanelError, exportDiagnostics, openLogsFolder } from './diagnostics/log'
+import {
+  diagLog,
+  logPanelError,
+  exportDiagnostics,
+  openLogsFolder,
+  logPerfMs,
+  sampleMemoryUsage
+} from './diagnostics/log'
 import { createStartupTiming } from './boot/startupTiming'
+import { startPerfTimer, formatMemorySample, readJsHeapMemory } from './boot/perfMetrics'
 import { mergeAudienceDisplayId, openEnabledOutputWindows } from './outputs/openEnabledOutputs'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
@@ -2277,7 +2285,8 @@ function App(): React.JSX.Element {
       if (slideState.slidesList.length === 0) void slideState.fetchSlides()
       if (mediaState.recentUploads.length === 0) void mediaState.fetchRecentUploads(20)
 
-      return runGlobalSearch(
+      const timer = startPerfTimer()
+      const results = await runGlobalSearch(
         {
           query,
           songs: songState.songs,
@@ -2309,6 +2318,11 @@ function App(): React.JSX.Element {
           }
         }
       )
+      logPerfMs('search_ms', timer.end(), {
+        queryLength: query.length,
+        resultCount: results.length
+      })
+      return results
     },
     [items]
   )
@@ -2813,9 +2827,11 @@ function App(): React.JSX.Element {
       const currentSettings = useSettingsStore.getState()
       const settingsMs = startupTiming.mark('boot_settings_ms')
       const operatorReadyMs = startupTiming.mark('operator_ready_ms')
+      const mem = await sampleMemoryUsage()
       diagLog.info('system', 'operator_ready_ms', {
         operator_ready_ms: operatorReadyMs,
-        boot_settings_ms: settingsMs
+        boot_settings_ms: settingsMs,
+        ...(mem ? formatMemorySample({ ...mem, ...readJsHeapMemory() }) : {})
       })
 
       // Defer enabled output windows until after operator-ready (idle) — not on critical path.

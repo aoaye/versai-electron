@@ -414,6 +414,15 @@ export interface VersaiAPI {
     openLogs: () => Promise<IpcResponse<string>>
     export: () => Promise<IpcResponse<{ filePath: string }>>
     status: () => Promise<IpcResponse<DiagnosticStatus>>
+    memory: () => Promise<
+      IpcResponse<{
+        rss: number
+        heapTotal: number
+        heapUsed: number
+        external: number
+        arrayBuffers: number
+      }>
+    >
   }
   window: {
     minimize: () => Promise<void>

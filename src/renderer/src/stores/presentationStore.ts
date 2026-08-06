@@ -3,6 +3,8 @@ import { Slide } from '../components/workspace/SlideEditor'
 import { useOutputStore } from './outputStore'
 import { useServiceFlowStore } from './serviceFlowStore'
 import { useMediaStore } from './mediaStore'
+import { startPerfTimer } from '../boot/perfMetrics'
+import { logPerfMs } from '../diagnostics/log'
 
 export interface PresentationState {
   slides: Slide[] // preview slides
@@ -65,6 +67,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   },
   setLoop: (loop) => set({ loop }),
   goLive: () => {
+    const timer = startPerfTimer()
     const { slides, activeSlideId } = get()
     const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
     set({
@@ -78,6 +81,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     }
     useMediaStore.getState().goLiveBackgroundMedia()
     get().setupAutoAdvance()
+    logPerfMs('slide_transition_ms', timer.end(), { action: 'goLive', slideId: activeSlideId })
   },
   nextSlide: () => {
     const { liveSlides, liveSlideId, loop } = get()
@@ -93,11 +97,13 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
         }
         return
       }
+      const timer = startPerfTimer()
       const nextIndex = (currentIndex + 1) % liveSlides.length
       const nextSlide = liveSlides[nextIndex]
       set({ liveSlideId: nextSlide.id })
       useOutputStore.getState().setLiveOutputText(nextSlide.text)
       get().setupAutoAdvance()
+      logPerfMs('slide_transition_ms', timer.end(), { action: 'nextSlide', slideId: nextSlide.id })
     }
   },
   prevSlide: () => {
