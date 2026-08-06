@@ -246,17 +246,17 @@ Usage tracking, recent vs frequent, pins, recent services, often-used-together s
 
 ## EPIC 15: RELIABILITY + RECOVERY
 
-### VRS-062 — Implement Autosave Engine
-Regularly save workspace state, service data, and editors.
+### VRS-062 — Implement Autosave
+Move plan slides into the store; tiered safe autosave with status UI and short history.
 
 ### VRS-063 — Add Crash Recovery Session Restore
-Restore the last session after unexpected closure.
+Detect unexpected exit; restore session from autosave with Restore / Discard.
 
-### VRS-064 — Build Error Boundary UX
-Graceful UI fallback with logs instead of blank crashes.
+### VRS-064 — Build Error Handling
+Isolate area failures with recovery actions; keep live output up when non-critical panels fail.
 
 ### VRS-065 — Add Logging + Diagnostics
-Structured logs for playback, outputs, database, and crashes.
+Structured area logs, diagnostic export, and basic pre-service system status.
 
 ---
 
@@ -351,8 +351,8 @@ Deploy to selected churches and gather structured feedback.
 ### VRS-082 — Harden Electron IPC and Local Media Serving
 Re-enable sensible Chromium security defaults, remove or gate raw SQL/FS IPC, and allowlist `local-file://` to known media/export roots.
 
-### VRS-083 — Consolidate Persistence and Move slidesData into Store
-Pick one source of truth for service plans and settings; migrate module-level `slidesData` into Zustand so UI, undo, and future autosave share one model.
+### VRS-083 — Consolidate Persistence and Settings Sources
+Unify settings and file-vs-DB service-plan ownership. (Plan slides→store for autosave was absorbed by VRS-062.)
 
 ### VRS-084 — Show Honest Output Connection Status
 Stop advertising NDI/live output as active until Epic 13 windows exist; wire status to real display/output state when VRS-054–057 land.
@@ -389,10 +389,10 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Real audience / stage / stream windows, display routing | Epic 13 (VRS-054–058) |
 | Global search / quick insert / recents, virtualization | Epic 14 / 16 (VRS-059–061, VRS-066) |
 | Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073 |
-| Autosave, crash restore, logging | Epic 15 (VRS-062–065) — depends on VRS-083 first |
+| Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
 | Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
 | IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |
-| Dual JSON vs DB services, slidesData module state | **Epic 21 (VRS-083, VRS-085)** |
+| Dual JSON vs DB services, settings persistence | **Epic 21 (VRS-083)** — slides-in-store owned by VRS-062 |
 | Fake “NDI Active” footer | **Epic 21 (VRS-084)** then Epic 13 |
 | Unsafe backup restore | **Epic 21 (VRS-086)** |
 | Orphan recent_items | **Epic 21 (VRS-087)** |

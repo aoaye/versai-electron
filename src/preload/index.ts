@@ -38,7 +38,8 @@ const api: VersaiAPI = {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),
     open: (path) => ipcRenderer.invoke('project:open', path),
     save: (metadata, items, slidesData) =>
-      ipcRenderer.invoke('project:save', metadata, items, slidesData)
+      ipcRenderer.invoke('project:save', metadata, items, slidesData),
+    autosave: (snapshot) => ipcRenderer.invoke('project:autosave', snapshot)
   },
   songs: {
     getAll: () => ipcRenderer.invoke('songs:getAll'),

@@ -48,6 +48,7 @@ import versaiLogoWhite from './assets/logos/versai-white.png'
 import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
   useServiceFlowStore,
+  getSlidesForItem,
   usePresentationStore,
   useOutputStore,
   useMediaStore,
@@ -57,6 +58,8 @@ import {
   useScriptureStore,
   useSlideStore
 } from './stores'
+import { AutosaveEngine, buildAutosaveSnapshot, classifyItemsChange } from './autosave'
+import type { AutosaveStatus } from '../../shared/types'
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -233,44 +236,6 @@ const PRESET_TEMPLATES: ServiceTemplate[] = [
     ]
   }
 ]
-
-const slidesData: Record<string, Slide[]> = {
-  opening: [
-    {
-      id: 'opening-1',
-      text: 'Welcome to our Worship Service!\nLet us open our hearts in prayer.'
-    }
-  ],
-  song1: [
-    {
-      id: 'song1-1',
-      text: 'O Lord my God, when I in awesome wonder\nConsider all the worlds Thy hands have made'
-    },
-    {
-      id: 'song1-2',
-      text: 'I see the stars, I hear the rolling thunder\nThy power throughout the universe displayed'
-    },
-    {
-      id: 'song1-3',
-      text: 'Then sings my soul, my Savior God, to Thee\nHow great Thou art, how great Thou art!'
-    }
-  ],
-  song2: [
-    { id: 'song2-1', text: 'Amazing grace! How sweet the sound\nThat saved a wretch like me!' },
-    { id: 'song2-2', text: 'I once was lost, but now am found\nWas blind, but now I see.' }
-  ],
-  scripture: [
-    {
-      id: 'scripture-1',
-      text: 'John 3:16 (ESV)\nFor God so loved the world, that he gave his only Son,\nthat whoever believes in him should not perish but have eternal life.'
-    }
-  ],
-  sermon: [
-    { id: 'sermon-1', text: 'The Power of Grace\nSermon Key Points' },
-    { id: 'sermon-2', text: '1. Grace is Unmerited Favor' },
-    { id: 'sermon-3', text: '2. Grace Restores Fellowship' }
-  ]
-}
 
 const defaultShortcuts = {
   nextSlide: 'ArrowRight',
@@ -455,9 +420,12 @@ function App(): React.JSX.Element {
 
   // Save State and Search States
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle')
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const activeProjectRef = useRef<ProjectMetadata | null>(null)
+  const autosaveEngineRef = useRef<AutosaveEngine | null>(null)
 
   // Shortcut Recording State
   const [activeRecordingShortcut, setActiveRecordingShortcut] = useState<string | null>(null)
@@ -467,9 +435,13 @@ function App(): React.JSX.Element {
     items,
     activeId: activeServiceId,
     liveId,
+    slidesByItemId,
     setActiveId: setActiveServiceId,
     setLiveId,
     setItems,
+    setSlidesForItem,
+    replaceAllSlides,
+    clearAllSlides,
     undo,
     redo,
     canUndo,
@@ -571,6 +543,85 @@ function App(): React.JSX.Element {
     }
   }, [activeProject?.id])
 
+  useEffect(() => {
+    activeProjectRef.current = activeProject
+  }, [activeProject])
+  // Tiered autosave (VRS-062): structure/selection → immediate; editor text → debounced
+  useEffect(() => {
+    const engine = new AutosaveEngine({
+      getSnapshot: () => {
+        const flow = useServiceFlowStore.getState()
+        const presentation = usePresentationStore.getState()
+        const settings = useSettingsStore.getState()
+        return buildAutosaveSnapshot({
+          project: activeProjectRef.current,
+          items: flow.items,
+          slidesByItemId: flow.slidesByItemId,
+          session: {
+            activeId: flow.activeId,
+            liveId: flow.liveId,
+            activeSlideId: presentation.activeSlideId,
+            liveSlideId: presentation.liveSlideId,
+            selectedTab: settings.selectedTab,
+            panelStates: settings.panelStates
+          }
+        })
+      },
+      write: (snapshot) => window.api.project.autosave(snapshot),
+      onStatus: (status) => setAutosaveStatus(status),
+      isEnabled: () => true
+    })
+    autosaveEngineRef.current = engine
+
+    let prevFlow = useServiceFlowStore.getState()
+    const unsubFlow = useServiceFlowStore.subscribe((state) => {
+      if (state.items !== prevFlow.items) {
+        engine.schedule(classifyItemsChange(prevFlow.items, state.items))
+      } else if (state.slidesByItemId !== prevFlow.slidesByItemId) {
+        engine.schedule('debounced')
+      } else if (state.activeId !== prevFlow.activeId || state.liveId !== prevFlow.liveId) {
+        engine.schedule('immediate')
+      }
+      prevFlow = state
+    })
+
+    let prevPresentation = usePresentationStore.getState()
+    const unsubPresentation = usePresentationStore.subscribe((state) => {
+      if (
+        state.activeSlideId !== prevPresentation.activeSlideId ||
+        state.liveSlideId !== prevPresentation.liveSlideId
+      ) {
+        engine.schedule('immediate')
+      }
+      prevPresentation = state
+    })
+
+    let prevSettings = useSettingsStore.getState()
+    const unsubSettings = useSettingsStore.subscribe((state) => {
+      if (
+        state.panelStates !== prevSettings.panelStates ||
+        state.selectedTab !== prevSettings.selectedTab
+      ) {
+        engine.schedule('debounced')
+      }
+      prevSettings = state
+    })
+
+    const flushOnHide = (): void => {
+      void autosaveEngineRef.current?.flush()
+    }
+    window.addEventListener('beforeunload', flushOnHide)
+
+    return () => {
+      window.removeEventListener('beforeunload', flushOnHide)
+      unsubFlow()
+      unsubPresentation()
+      unsubSettings()
+      engine.dispose()
+      autosaveEngineRef.current = null
+    }
+  }, [])
+
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
     items[0] || { title: '' }
 
@@ -626,7 +677,7 @@ function App(): React.JSX.Element {
           setPreviewSlideDeck(null)
           setPreviewTitle('')
           setActiveServiceId(id)
-          const firstSlideId = slidesData[id]?.[0]?.id || ''
+          const firstSlideId = getSlidesForItem(id)[0]?.id || ''
           setActiveSlideId(firstSlideId)
           setLoop(
             item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
@@ -649,7 +700,7 @@ function App(): React.JSX.Element {
         setPreviewSlideDeck(null)
         setPreviewTitle('')
         setActiveServiceId(id)
-        const firstSlideId = slidesData[id]?.[0]?.id || ''
+        const firstSlideId = getSlidesForItem(id)[0]?.id || ''
         setActiveSlideId(firstSlideId)
         setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
       }
@@ -722,7 +773,7 @@ function App(): React.JSX.Element {
 
           setPreviewSong(null)
           setPreviewTitle('')
-          const itemSlides = slidesData[itemId] || []
+          const itemSlides = getSlidesForItem(itemId)
           const firstSlide = itemSlides[0]
 
           // Set preview state
@@ -763,7 +814,7 @@ function App(): React.JSX.Element {
 
         setPreviewSong(null)
         setPreviewTitle('')
-        const itemSlides = slidesData[itemId] || []
+        const itemSlides = getSlidesForItem(itemId)
         const firstSlide = itemSlides[0]
 
         // Set preview state
@@ -915,14 +966,14 @@ function App(): React.JSX.Element {
             : undefined
       }
 
-      slidesData[newItemId] = scriptureSlides
+      setSlidesForItem(newItemId, scriptureSlides)
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${title}" to service flow`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, activeServiceId, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
 
   const handleAddSongToFlow = useCallback(
@@ -941,7 +992,7 @@ function App(): React.JSX.Element {
         type: 'song'
       }
 
-      slidesData[newItemId] = initialSlides
+      setSlidesForItem(newItemId, initialSlides)
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
 
@@ -957,7 +1008,7 @@ function App(): React.JSX.Element {
         handleSelectService(newItemId)
       }
     },
-    [items, activeServiceId, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
 
   const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
@@ -1055,14 +1106,14 @@ function App(): React.JSX.Element {
         loop: loopVal
       }
 
-      slidesData[newItemId] = parsedSlides
+      setSlidesForItem(newItemId, parsedSlides)
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${deck.title}" to service flow`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, activeServiceId, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
 
   const handleDoubleClickMedia = useCallback(
@@ -1091,14 +1142,14 @@ function App(): React.JSX.Element {
         preload: media.preload || 'auto'
       }
 
-      slidesData[newItemId] = []
+      setSlidesForItem(newItemId, [])
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
       toast(`Added "${media.title}" to Agenda`, 'success')
 
       handleSelectService(newItemId)
     },
-    [items, activeServiceId, setItems, handleSelectService, toast]
+    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
 
   const handleEditSlideDeck = useCallback(
@@ -1571,7 +1622,7 @@ function App(): React.JSX.Element {
             preload: 'auto'
           }
 
-          slidesData[newItemId] = []
+          setSlidesForItem(newItemId, [])
 
           setItems([...items, newItem])
           setHasUnsavedChanges(true)
@@ -1712,7 +1763,7 @@ function App(): React.JSX.Element {
             type: docType
           }
 
-          slidesData[newItemId] = initialSlides
+          setSlidesForItem(newItemId, initialSlides)
           setItems([...items, newItem])
           setHasUnsavedChanges(true)
           toast(
@@ -1763,7 +1814,7 @@ function App(): React.JSX.Element {
       type
     }
 
-    slidesData[newItemId] = initialSlides
+    setSlidesForItem(newItemId, initialSlides)
     setItems([...items, newItem])
     setHasUnsavedChanges(true)
     toast(`Added new ${type} item to service flow`, 'success')
@@ -1806,11 +1857,14 @@ function App(): React.JSX.Element {
       isActive: false
     }
 
-    const targetSlides = slidesData[id] || []
-    slidesData[newId] = targetSlides.map((slide, index) => ({
-      id: `${newId}-${index + 1}`,
-      text: slide.text
-    }))
+    const targetSlides = getSlidesForItem(id)
+    setSlidesForItem(
+      newId,
+      targetSlides.map((slide, index) => ({
+        id: `${newId}-${index + 1}`,
+        text: slide.text
+      }))
+    )
 
     const index = items.findIndex((item) => item.id === id)
     const newItems = [...items]
@@ -1892,10 +1946,7 @@ function App(): React.JSX.Element {
       addRecentProject(projectData.metadata)
       clearHistory()
 
-      for (const key in slidesData) {
-        delete slidesData[key]
-      }
-      Object.assign(slidesData, projectData.slidesData)
+      replaceAllSlides(projectData.slidesData)
 
       setItems(projectData.items, true)
 
@@ -1915,7 +1966,15 @@ function App(): React.JSX.Element {
 
       setHasUnsavedChanges(false)
     },
-    [addRecentProject, clearHistory, setItems, setActiveServiceId, setSlides, setActiveSlideId]
+    [
+      addRecentProject,
+      clearHistory,
+      replaceAllSlides,
+      setItems,
+      setActiveServiceId,
+      setSlides,
+      setActiveSlideId
+    ]
   )
 
   const handleOpenPlan = useCallback((): void => {
@@ -1935,7 +1994,8 @@ function App(): React.JSX.Element {
   }, [handleProjectOpenSuccess, toast])
 
   const handleSavePlan = useCallback((): void => {
-    window.api.project.save(activeProject, items, slidesData).then((res) => {
+    const currentSlides = useServiceFlowStore.getState().slidesByItemId
+    window.api.project.save(activeProject, items, currentSlides).then((res) => {
       if (res.success && res.data) {
         setActiveProject(res.data)
         addRecentProject(res.data)
@@ -1955,12 +2015,11 @@ function App(): React.JSX.Element {
       if (!selectedTemplate) return
 
       // 1. Wipe existing timeline items and slide contents
-      for (const key in slidesData) {
-        delete slidesData[key]
-      }
+      clearAllSlides()
 
       // 2. Generate template items and slides
       const newItems: ServiceItem[] = []
+      const newSlidesByItemId: Record<string, ProjectSlide[]> = {}
       selectedTemplate.items.forEach((itemSpec, idx) => {
         const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
         newItems.push({
@@ -1968,11 +2027,12 @@ function App(): React.JSX.Element {
           title: itemSpec.title,
           type: itemSpec.type
         })
-        slidesData[itemId] = itemSpec.slides.map((text, sIdx) => ({
+        newSlidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => ({
           id: `${itemId}-${sIdx + 1}`,
           text
         }))
       })
+      replaceAllSlides(newSlidesByItemId)
 
       // 3. Update store timeline
       setItems(newItems, true)
@@ -1982,7 +2042,7 @@ function App(): React.JSX.Element {
       if (newItems.length > 0) {
         const firstItemId = newItems[0].id
         setActiveServiceId(firstItemId)
-        const firstItemSlides = slidesData[firstItemId] || []
+        const firstItemSlides = newSlidesByItemId[firstItemId] || []
         setSlides(firstItemSlides)
         setActiveSlideId(firstItemSlides[0]?.id || '')
       } else {
@@ -1997,6 +2057,8 @@ function App(): React.JSX.Element {
     },
     [
       customTemplates,
+      clearAllSlides,
+      replaceAllSlides,
       setItems,
       clearHistory,
       setActiveServiceId,
@@ -2015,7 +2077,7 @@ function App(): React.JSX.Element {
     }
 
     const itemsSpec = items.map((item) => {
-      const itemSlides = slidesData[item.id] || []
+      const itemSlides = getSlidesForItem(item.id)
       return {
         title: item.title,
         type: item.type,
@@ -2072,7 +2134,7 @@ function App(): React.JSX.Element {
           songs: songState.songs,
           slideDecks: slideState.slidesList,
           agendaItems: items.map((it) => ({ id: it.id, title: it.title, type: it.type })),
-          agendaSlides: slidesData,
+          agendaSlides: useServiceFlowStore.getState().slidesByItemId,
           recentSongs: songState.recentSongs,
           recentMedia: mediaState.recentUploads,
           usage: buildUsageSignals({
@@ -2638,10 +2700,10 @@ function App(): React.JSX.Element {
     }
   }, [handleProjectOpenSuccess, handleSavePlan, toast])
 
-  // Synchronize slides whenever activeServiceId changes
+  // Synchronize slides whenever activeServiceId or stored slides for that item change
   useEffect(() => {
     if (activeServiceId) {
-      const currentSlidesForActive = slidesData[activeServiceId] || []
+      const currentSlidesForActive = slidesByItemId[activeServiceId] || []
       setSlides(currentSlidesForActive)
 
       const currentActiveId = usePresentationStore.getState().activeSlideId
@@ -2650,7 +2712,7 @@ function App(): React.JSX.Element {
         setActiveSlideId(firstSlideId)
       }
     }
-  }, [activeServiceId, setSlides, setActiveSlideId])
+  }, [activeServiceId, slidesByItemId, setSlides, setActiveSlideId])
 
   // Synchronize Audience / Stage / Stream windows via Zustand subscriptions
   useEffect(() => {
@@ -2943,15 +3005,27 @@ function App(): React.JSX.Element {
             {activeProject ? (
               <span
                 className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
-                  hasUnsavedChanges
-                    ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                    : 'bg-action-success/10 text-action-success border-action-success/20'
+                  autosaveStatus === 'saving'
+                    ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
+                    : hasUnsavedChanges || autosaveStatus === 'error'
+                      ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                      : 'bg-action-success/10 text-action-success border-action-success/20'
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${hasUnsavedChanges ? 'bg-action-warning animate-pulse' : 'bg-action-success'}`}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    autosaveStatus === 'saving'
+                      ? 'bg-action-primary animate-pulse'
+                      : hasUnsavedChanges || autosaveStatus === 'error'
+                        ? 'bg-action-warning animate-pulse'
+                        : 'bg-action-success'
+                  }`}
                 />
-                {hasUnsavedChanges ? 'Unsaved Changes' : 'Saved'}
+                {autosaveStatus === 'saving'
+                  ? 'Saving'
+                  : hasUnsavedChanges || autosaveStatus === 'error'
+                    ? 'Unsaved Changes'
+                    : 'Saved'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">

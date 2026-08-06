@@ -11,7 +11,8 @@ jest.mock('electron', () => ({
   },
   screen: {
     getAllDisplays: jest.fn(),
-    getPrimaryDisplay: jest.fn()
+    getPrimaryDisplay: jest.fn(),
+    on: jest.fn()
   },
   app: {
     getPath: jest.fn(),
@@ -38,7 +39,8 @@ describe('IPC Handlers Registration', () => {
       'app:downloadUpdate',
       'app:installUpdate',
       'db:query',
-      'project:open'
+      'project:open',
+      'project:autosave'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])
