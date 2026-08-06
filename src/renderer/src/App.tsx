@@ -58,8 +58,14 @@ import {
   useScriptureStore,
   useSlideStore
 } from './stores'
-import { AutosaveEngine, buildAutosaveSnapshot, classifyItemsChange } from './autosave'
-import type { AutosaveStatus } from '../../shared/types'
+import {
+  AutosaveEngine,
+  buildAutosaveSnapshot,
+  classifyItemsChange,
+  applySessionRestore,
+  formatAutosaveSavedAt
+} from './autosave'
+import type { AutosaveStatus, AutosaveProbeSummary, AutosaveSnapshot } from '../../shared/types'
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -363,6 +369,12 @@ function App(): React.JSX.Element {
     title?: string
     onConfirm?: () => void
     onSaveAndConfirm?: () => Promise<void>
+  }>({ isOpen: false })
+  const [crashRecoveryDialog, setCrashRecoveryDialog] = useState<{
+    isOpen: boolean
+    summary?: AutosaveProbeSummary
+    onRestore?: () => void
+    onDiscard?: () => void
   }>({ isOpen: false })
 
   const checkUnsavedChanges = useCallback(
@@ -2634,12 +2646,64 @@ function App(): React.JSX.Element {
     if (hasInitialized.current) return
     hasInitialized.current = true
 
+    const promptCrashRecovery = (summary?: AutosaveProbeSummary): Promise<'restore' | 'discard'> =>
+      new Promise((resolve) => {
+        setCrashRecoveryDialog({
+          isOpen: true,
+          summary,
+          onRestore: () => {
+            setCrashRecoveryDialog({ isOpen: false })
+            resolve('restore')
+          },
+          onDiscard: () => {
+            setCrashRecoveryDialog({ isOpen: false })
+            resolve('discard')
+          }
+        })
+      })
+
     const initializeApp = async (): Promise<void> => {
       // 1. Fetch configurations from backend
       await useSettingsStore.getState().loadSettings()
       const currentSettings = useSettingsStore.getState()
 
-      // 2. Initialize timeline service list to empty
+      // 2. Crash recovery gate (VRS-063) — before last-project / dashboard / new-project
+      const probeRes = await window.api.project.probeAutosave()
+      if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
+        const snapshot: AutosaveSnapshot = probeRes.data.snapshot
+        const choice = await promptCrashRecovery(probeRes.data.summary)
+        if (choice === 'restore') {
+          setItems([], true)
+          await applySessionRestore(snapshot, {
+            setActiveProject,
+            addRecentProject: (project) => {
+              void useSettingsStore.getState().addRecentProject(project)
+            },
+            clearHistory: () => useServiceFlowStore.getState().clearHistory(),
+            replaceAllSlides: (record) => useServiceFlowStore.getState().replaceAllSlides(record),
+            setItems: (nextItems, skipHistory) =>
+              useServiceFlowStore.getState().setItems(nextItems as ServiceItem[], skipHistory),
+            setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
+            setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
+            setSlides: (next) => usePresentationStore.getState().setSlides(next),
+            setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
+            setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
+            setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
+            setLiveOutputText: (text) => useOutputStore.getState().setLiveOutputText(text),
+            updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
+            setHasUnsavedChanges
+          })
+          await window.api.project.discardAutosave()
+          toast(
+            `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,
+            'success'
+          )
+          return
+        }
+        await window.api.project.discardAutosave()
+      }
+
+      // 3. Initialize timeline service list to empty
       setItems([], true)
 
       // 4. Handle preferred startup behavior
@@ -4908,6 +4972,62 @@ function App(): React.JSX.Element {
             You have unsaved changes in the Song Editor. Would you like to save them before
             proceeding?
           </p>
+        </div>
+      </Dialog>
+
+      {/* Crash Recovery Dialog (VRS-063) */}
+      <Dialog
+        isOpen={crashRecoveryDialog.isOpen}
+        onClose={() => {
+          if (crashRecoveryDialog.onDiscard) {
+            crashRecoveryDialog.onDiscard()
+          } else {
+            setCrashRecoveryDialog({ isOpen: false })
+          }
+        }}
+        title="Restore Previous Session?"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                crashRecoveryDialog.onDiscard?.()
+              }}
+            >
+              Discard
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                crashRecoveryDialog.onRestore?.()
+              }}
+            >
+              Restore
+            </Button>
+          </>
+        }
+      >
+        <div className="py-sm flex flex-col gap-sm">
+          <p className="text-xs text-text-secondary leading-relaxed">
+            VersAI closed unexpectedly. You can restore your last autosaved session, or discard it
+            and continue normally.
+          </p>
+          <div className="text-xs text-text-muted space-y-xs">
+            <p>
+              <span className="text-text-secondary font-medium">Project:</span>{' '}
+              {crashRecoveryDialog.summary?.projectName || 'Untitled session'}
+            </p>
+            <p>
+              <span className="text-text-secondary font-medium">Last saved:</span>{' '}
+              {formatAutosaveSavedAt(crashRecoveryDialog.summary?.savedAt)}
+            </p>
+            {typeof crashRecoveryDialog.summary?.itemCount === 'number' && (
+              <p>
+                <span className="text-text-secondary font-medium">Items:</span>{' '}
+                {crashRecoveryDialog.summary.itemCount}
+              </p>
+            )}
+          </div>
         </div>
       </Dialog>
 

@@ -11,10 +11,15 @@ import {
   ProjectSlide,
   AutosaveSnapshot,
   AutosaveWriteResult,
+  AutosaveProbeResult,
   UpdateStatus,
   SlideInfo
 } from '../shared/types'
-import { writeAutosaveSnapshot } from './autosaveService'
+import {
+  writeAutosaveSnapshot,
+  probeAutosaveRecovery,
+  discardAutosaveRecovery
+} from './autosaveService'
 import { loadAppConfig } from './config'
 import { getAppSettings, updateAppSettings, restoreAppSettings } from './store'
 import { checkForUpdates, downloadUpdate, installUpdate } from './updateManager'
@@ -907,6 +912,26 @@ export function registerIpcHandlers(): void {
       }
     }
   )
+
+  ipcMain.handle('project:autosave:probe', async (): Promise<IpcResponse<AutosaveProbeResult>> => {
+    try {
+      const data = await probeAutosaveRecovery()
+      return { success: true, data }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('project:autosave:discard', async (): Promise<IpcResponse<void>> => {
+    try {
+      await discardAutosaveRecovery()
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
 
   // --- Filesystem Helpers ---
   ipcMain.handle('fs:readFile', async (_event, path: string): Promise<IpcResponse<string>> => {

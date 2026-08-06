@@ -111,6 +111,20 @@ export interface AutosaveWriteResult {
   savedAt: number
 }
 
+export interface AutosaveProbeSummary {
+  projectName?: string
+  savedAt?: number
+  itemCount: number
+  projectId?: string
+}
+
+export interface AutosaveProbeResult {
+  needsRecovery: boolean
+  snapshot?: AutosaveSnapshot
+  summary?: AutosaveProbeSummary
+  autosaveDir: string | null
+}
+
 export interface PanelStates {
   leftCollapsed: boolean
   topCenterCollapsed: boolean
@@ -336,6 +350,8 @@ export interface VersaiAPI {
       slidesData: Record<string, ProjectSlide[]>
     ) => Promise<IpcResponse<ProjectMetadata>>
     autosave: (snapshot: AutosaveSnapshot) => Promise<IpcResponse<AutosaveWriteResult>>
+    probeAutosave: () => Promise<IpcResponse<AutosaveProbeResult>>
+    discardAutosave: () => Promise<IpcResponse<void>>
   }
   songs: {
     getAll: () => Promise<IpcResponse<SongWithTags[]>>
