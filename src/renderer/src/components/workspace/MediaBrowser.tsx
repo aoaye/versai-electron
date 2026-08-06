@@ -995,6 +995,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       <div className="flex-1 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
         {activeCategory === 'slides' ? (
           <QuickAccessStrip
+            storageKey="versai.quickAccess.slides.collapsed"
             pinned={favoriteSlides.map((d) => ({ id: d.id, title: d.title }))}
             recent={recentDecks.map((d) => ({ id: d.id, title: d.title }))}
             frequent={mostUsedDecks.map((d) => ({ id: d.id, title: d.title }))}
@@ -1009,6 +1010,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           />
         ) : (
           <QuickAccessStrip
+            storageKey="versai.quickAccess.media.collapsed"
             pinned={favoriteMedia.map((m) => ({ id: m.id, title: m.title }))}
             recent={recentUsed.map((m) => ({ id: m.id, title: m.title }))}
             frequent={mostUsed.map((m) => ({ id: m.id, title: m.title }))}

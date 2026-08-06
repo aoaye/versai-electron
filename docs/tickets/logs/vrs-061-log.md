@@ -27,6 +27,10 @@ Productivity hub for Epic 14: usage tracking for media and slide decks (songs al
 - True pairwise co-occurrence across saved services is deferred; starters use most-used / favorites (ticket phase 5 lite).
 - Multi-select insert / drag remain VRS-060 phase 2.
 
+## Polish (follow-up)
+
+- Quick Access strip is **collapsed by default** (expand header to show Pinned / Recent / Frequent); collapse state remembered per panel via `localStorage`.
+
 ## Epic 14
 
 Closes the Search + Productivity epic with VRS-059 / VRS-060 / VRS-061.
