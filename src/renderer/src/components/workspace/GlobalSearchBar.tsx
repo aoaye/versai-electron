@@ -1,0 +1,207 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MagnifyingGlass, X, Spinner } from '@phosphor-icons/react'
+import {
+  GlobalSearchResult,
+  GlobalSearchResultType,
+  globalSearchTypeLabel
+} from '../../search/globalSearch'
+
+export interface GlobalSearchBarProps {
+  inputRef?: React.RefObject<HTMLInputElement | null>
+  query: string
+  onQueryChange: (query: string) => void
+  placeholder?: string
+  /** Debounced search — return typed results */
+  onSearch: (query: string) => Promise<GlobalSearchResult[]>
+  onSelectResult: (result: GlobalSearchResult) => void
+  onFocusChange?: (focused: boolean) => void
+  debounceMs?: number
+}
+
+const TYPE_PILL_CLASS: Record<GlobalSearchResultType, string> = {
+  song: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+  scripture: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+  media: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+  slideDeck: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
+  agenda: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
+  agendaSlide: 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20',
+  recent: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20'
+}
+
+export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
+  inputRef: externalRef,
+  query,
+  onQueryChange,
+  placeholder = 'Search songs, scripture, media… (Ctrl+F)',
+  onSearch,
+  onSelectResult,
+  onFocusChange,
+  debounceMs = 180
+}) => {
+  const internalRef = useRef<HTMLInputElement>(null)
+  const inputRef = externalRef || internalRef
+
+  const [focused, setFocused] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [asyncResults, setAsyncResults] = useState<GlobalSearchResult[]>([])
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+  const requestIdRef = useRef(0)
+
+  const trimmed = query.trim()
+  const results = useMemo(() => (trimmed ? asyncResults : []), [trimmed, asyncResults])
+
+  useEffect(() => {
+    if (!trimmed) {
+      return
+    }
+
+    const reqId = ++requestIdRef.current
+    const timer = setTimeout(() => {
+      setLoading(true)
+      setError(null)
+      void (async () => {
+        try {
+          const next = await onSearch(query)
+          if (requestIdRef.current !== reqId) return
+          setAsyncResults(next)
+          setActiveIndex(0)
+        } catch (e) {
+          if (requestIdRef.current !== reqId) return
+          setAsyncResults([])
+          setError(e instanceof Error ? e.message : 'Search failed')
+        } finally {
+          if (requestIdRef.current === reqId) setLoading(false)
+        }
+      })()
+    }, debounceMs)
+
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [query, trimmed, onSearch, debounceMs])
+
+  const setFocusedState = (next: boolean): void => {
+    setFocused(next)
+    onFocusChange?.(next)
+  }
+
+  const openResult = useCallback(
+    (result: GlobalSearchResult) => {
+      onSelectResult(result)
+      onQueryChange('')
+      setAsyncResults([])
+      setFocusedState(false)
+      inputRef.current?.blur()
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- blur/focus side effects
+    [onSelectResult, onQueryChange, inputRef]
+  )
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      onQueryChange('')
+      setAsyncResults([])
+      setFocusedState(false)
+      inputRef.current?.blur()
+      return
+    }
+
+    if (!results.length) return
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setActiveIndex((i) => Math.min(i + 1, results.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActiveIndex((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const target = results[activeIndex]
+      if (target) openResult(target)
+    }
+  }
+
+  const showPopover = focused && (loading || !!error || trimmed.length > 0)
+
+  return (
+    <div className="relative w-[280px]">
+      <div className="relative w-full">
+        <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
+          <MagnifyingGlass size={11} weight="bold" />
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          placeholder={placeholder}
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          onFocus={() => setFocusedState(true)}
+          onBlur={() => {
+            setTimeout(() => setFocusedState(false), 180)
+          }}
+          onKeyDown={handleKeyDown}
+          className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+          aria-autocomplete="list"
+          aria-expanded={showPopover}
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => {
+              onQueryChange('')
+              setAsyncResults([])
+              inputRef.current?.focus()
+            }}
+            className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
+          >
+            <X size={10} weight="bold" />
+          </button>
+        )}
+      </div>
+
+      {showPopover && (
+        <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[280px] overflow-y-auto flex flex-col gap-3xs">
+          {loading && (
+            <div className="flex items-center gap-xs px-2xs py-xs text-[9px] text-text-muted">
+              <Spinner size={12} className="animate-spin" />
+              Searching…
+            </div>
+          )}
+          {error && <div className="px-2xs py-xs text-[9px] text-status-danger">{error}</div>}
+          {!loading && !error && trimmed && results.length === 0 && (
+            <div className="px-2xs py-xs text-[9px] text-text-muted italic">No results</div>
+          )}
+          {results.map((result, index) => (
+            <div
+              key={result.id}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                openResult(result)
+              }}
+              onMouseEnter={() => setActiveIndex(index)}
+              className={`flex flex-col p-2xs rounded-sm cursor-pointer transition-all text-[9px] select-none text-left ${
+                index === activeIndex
+                  ? 'bg-background-secondary'
+                  : 'hover:bg-background-secondary/70'
+              }`}
+            >
+              <div className="flex justify-between items-center gap-xs">
+                <span className="font-semibold text-text-primary truncate">{result.title}</span>
+                <span
+                  className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${TYPE_PILL_CLASS[result.type]}`}
+                >
+                  {globalSearchTypeLabel(result.type)}
+                </span>
+              </div>
+              <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
+                {result.subtitle}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

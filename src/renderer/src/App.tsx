@@ -4,8 +4,6 @@ import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './ut
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
 import {
-  MagnifyingGlass,
-  X,
   Monitor,
   TextT,
   Gear,
@@ -34,6 +32,8 @@ import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
 import { isNeatConfigName, isPlayableMediaPath } from './components/workspace/neatConfigs'
+import { GlobalSearchBar } from './components/workspace/GlobalSearchBar'
+import { GlobalSearchResult, runGlobalSearch } from './search/globalSearch'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -2036,69 +2036,172 @@ function App(): React.JSX.Element {
     toast
   ])
 
-  // Global search parser
-  const getSearchResults = (): Array<{
-    type: 'agenda' | 'slide'
-    itemId: string
-    itemTitle: string
-    slideId?: string
-    slideIndex?: number
-    text: string
-  }> => {
-    if (!searchQuery.trim()) return []
-    const query = searchQuery.toLowerCase()
-    const results: Array<{
-      type: 'agenda' | 'slide'
-      itemId: string
-      itemTitle: string
-      slideId?: string
-      slideIndex?: number
-      text: string
-    }> = []
+  // Global search parser — songs, scripture, media, decks, agenda, recents
+  const runWorkspaceSearch = useCallback(
+    async (query: string): Promise<GlobalSearchResult[]> => {
+      const songState = useSongStore.getState()
+      const slideState = useSlideStore.getState()
+      const mediaState = useMediaStore.getState()
+      const scriptureState = useScriptureStore.getState()
+      const translationId = useBibleStore.getState().activeTranslationId
 
-    // 1. Search agenda items
-    items.forEach((item) => {
-      if (item.title.toLowerCase().includes(query)) {
-        results.push({
-          type: 'agenda',
-          itemId: item.id,
-          itemTitle: item.title,
-          text: `Agenda Item (${item.type})`
-        })
-      }
-    })
+      // Warm caches if empty (non-blocking best-effort)
+      if (songState.songs.length === 0) void songState.fetchSongs()
+      if (slideState.slidesList.length === 0) void slideState.fetchSlides()
+      if (mediaState.recentUploads.length === 0) void mediaState.fetchRecentUploads(20)
 
-    // 2. Search slides
-    Object.entries(slidesData).forEach(([itemId, slides]) => {
-      const item = items.find((i) => i.id === itemId)
-      const itemTitle = item ? item.title : 'Unknown Item'
-      slides.forEach((slide, index) => {
-        if (slide.text.toLowerCase().includes(query)) {
-          results.push({
-            type: 'slide',
-            itemId,
-            itemTitle,
-            slideId: slide.id,
-            slideIndex: index,
-            text: slide.text.replace(/\n/g, ' ')
-          })
+      return runGlobalSearch(
+        {
+          query,
+          songs: songState.songs,
+          slideDecks: slideState.slidesList,
+          agendaItems: items.map((it) => ({ id: it.id, title: it.title, type: it.type })),
+          agendaSlides: slidesData,
+          recentSongs: songState.recentSongs,
+          recentScriptures: scriptureState.recents,
+          recentMedia: mediaState.recentUploads,
+          perSourceLimit: 5
+        },
+        {
+          searchBible: async (q, limit) => {
+            if (!translationId) return []
+            const res = await window.api.bible.search(translationId, q, limit)
+            return res.success && res.data ? res.data : []
+          },
+          searchMedia: async (q, limit) => {
+            const res = await window.api.media.search(q, limit)
+            return res.success && res.data ? res.data : []
+          }
         }
-      })
-    })
+      )
+    },
+    [items]
+  )
 
-    return results.slice(0, 8)
-  }
+  const openSongFromSearch = useCallback(
+    (songId: string) => {
+      const song = useSongStore.getState().songs.find((s) => s.id === songId)
+      if (!song) {
+        toast('Song not found in library', 'warning')
+        return
+      }
+      handlePreviewLibrarySong(song)
+    },
+    [handlePreviewLibrarySong, toast]
+  )
 
-  const searchResults = getSearchResults()
+  const openScriptureFromSearch = useCallback(
+    async (payload: {
+      bookNumber: number
+      bookName: string
+      chapter: number
+      verse: number
+      text?: string
+    }) => {
+      const translationId = useBibleStore.getState().activeTranslationId
+      if (!translationId) {
+        toast('Install a Bible translation to open scripture results', 'warning')
+        return
+      }
 
-  const handleSearchResultClick = (result: { itemId: string; slideId?: string }): void => {
-    handleSelectService(result.itemId)
-    if (result.slideId) {
-      setActiveSlideId(result.slideId)
-    }
-    setSearchQuery('')
-    setIsSearchFocused(false)
-  }
+      setActiveLibraryTab('scriptures')
+      setCenterPaneTab('scriptures')
+
+      const book = {
+        bookNumber: payload.bookNumber,
+        bookName: payload.bookName,
+        bookAbbreviation: payload.bookName.substring(0, 3)
+      }
+      const { selectBook, selectChapter, setVerseRange } = useScriptureStore.getState()
+      await selectBook(translationId, book)
+      await selectChapter(translationId, payload.chapter)
+      setVerseRange(payload.verse, payload.verse)
+
+      const title = `${payload.bookName} ${payload.chapter}:${payload.verse}`
+      const body = payload.text || ''
+      handlePreviewScripture(title, [
+        {
+          id: `search-scripture-${payload.bookNumber}-${payload.chapter}-${payload.verse}`,
+          text: body ? `${title}\n\n${body}` : title
+        }
+      ])
+    },
+    [handlePreviewScripture, setActiveLibraryTab, setCenterPaneTab, toast]
+  )
+
+  const openMediaFromSearch = useCallback(
+    (filePath: string) => {
+      setActiveLibraryTab('songs')
+      setPreviewSong(null)
+      setPreviewSlideDeck(null)
+      setPreviewTitle('')
+      setPreviewBackgroundMedia(filePath)
+      const baseName =
+        filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() || 'Media File'
+      setSlides([{ id: 'preview-media-slide', text: baseName }])
+      setActiveSlideId('preview-media-slide')
+      setActiveServiceId('')
+      setCenterPaneTab('slides')
+    },
+    [
+      setActiveLibraryTab,
+      setPreviewBackgroundMedia,
+      setSlides,
+      setActiveSlideId,
+      setActiveServiceId,
+      setCenterPaneTab
+    ]
+  )
+
+  const handleGlobalSearchSelect = useCallback(
+    (result: GlobalSearchResult) => {
+      const openRecentOr = (kind: 'song' | 'scripture' | 'media' | undefined): void => {
+        if (kind === 'song' && result.songId) openSongFromSearch(result.songId)
+        else if (kind === 'scripture' && result.scripture)
+          void openScriptureFromSearch(result.scripture)
+        else if (kind === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
+      }
+
+      switch (result.type) {
+        case 'song':
+          if (result.songId) openSongFromSearch(result.songId)
+          break
+        case 'scripture':
+          if (result.scripture) void openScriptureFromSearch(result.scripture)
+          break
+        case 'media':
+          if (result.mediaPath) openMediaFromSearch(result.mediaPath)
+          break
+        case 'slideDeck': {
+          const deck = useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId)
+          if (deck) handlePreviewSlideDeck(deck)
+          else toast('Slide deck not found', 'warning')
+          break
+        }
+        case 'agenda':
+        case 'agendaSlide':
+          if (result.itemId) {
+            handleSelectService(result.itemId)
+            if (result.slideId) setActiveSlideId(result.slideId)
+          }
+          break
+        case 'recent':
+          openRecentOr(result.recentKind)
+          break
+        default:
+          break
+      }
+    },
+    [
+      openSongFromSearch,
+      openScriptureFromSearch,
+      openMediaFromSearch,
+      handlePreviewSlideDeck,
+      handleSelectService,
+      setActiveSlideId,
+      toast
+    ]
+  )
 
   // Shortcut recording hook
   useEffect(() => {
@@ -2699,65 +2802,15 @@ function App(): React.JSX.Element {
               </span>
             )}
 
-            {/* Search Bar */}
-            <div className="relative w-[220px]">
-              <div className="relative w-full">
-                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
-                  <MagnifyingGlass size={11} weight="bold" />
-                </span>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search items & slides... (Ctrl+F)"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                  onBlur={() => {
-                    setTimeout(() => setIsSearchFocused(false), 200)
-                  }}
-                  className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
-                  >
-                    <X size={10} weight="bold" />
-                  </button>
-                )}
-              </div>
-
-              {/* Search Results Popover */}
-              {isSearchFocused && searchResults.length > 0 && (
-                <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
-                  {searchResults.map((result) => (
-                    <div
-                      key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
-                      onMouseDown={() => handleSearchResultClick(result)}
-                      className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
-                    >
-                      <div className="flex justify-between items-center gap-xs">
-                        <span className="font-semibold text-text-primary truncate">
-                          {result.itemTitle}
-                        </span>
-                        <span
-                          className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
-                            result.type === 'agenda'
-                              ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                              : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
-                          }`}
-                        >
-                          {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
-                        </span>
-                      </div>
-                      <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
-                        {result.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Global Search */}
+            <GlobalSearchBar
+              inputRef={searchInputRef}
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              onFocusChange={setIsSearchFocused}
+              onSearch={runWorkspaceSearch}
+              onSelectResult={handleGlobalSearchSelect}
+            />
           </div>
 
           {/* Center: Contextual Action Tabs for Songs Library */}

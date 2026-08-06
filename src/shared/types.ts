@@ -467,6 +467,7 @@ export interface VersaiAPI {
     deleteItem: (id: string) => Promise<IpcResponse<void>>
     renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
     getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
+    search: (query: string, limit?: number) => Promise<IpcResponse<MediaInfo[]>>
     reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
     reprocessMissingThumbnails: () => Promise<IpcResponse<{ reprocessedCount: number }>>
     updateOptions: (

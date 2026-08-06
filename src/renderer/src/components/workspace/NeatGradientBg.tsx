@@ -42,9 +42,11 @@ export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'pr
 
     let gradient: NeatGradient
     try {
+      // Spread into a mutable plain object — Neat mutates color entries at runtime
       gradient = new NeatGradient({
         ref: canvas,
         ...config,
+        colors: config.colors.map((c) => ({ ...c })),
         resolution: resolutionScale
       })
     } catch (e) {
@@ -83,7 +85,7 @@ export const NeatGradientBg: React.FC<NeatGradientBgProps> = ({ name, type = 'pr
     window.addEventListener('blur', handleWindowBlur)
     window.addEventListener('focus', handleWindowFocus)
 
-    const speed = config.speed !== undefined ? config.speed : 4
+    const speed = Number(config.speed ?? 4)
     let staticPauseTimeout: ReturnType<typeof setTimeout> | null = null
 
     const pauseStaticLoop = (): void => {

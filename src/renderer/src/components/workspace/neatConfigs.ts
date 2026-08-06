@@ -138,7 +138,7 @@ export const NEAT_CONFIGS = {
     flowEnabled: true,
     enableProceduralTexture: false
   }
-} as const
+}
 
 export type NeatConfigName = keyof typeof NEAT_CONFIGS
 
