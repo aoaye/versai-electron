@@ -59,6 +59,7 @@ import {
   deleteMedia,
   getMediaById,
   updateMedia,
+  searchMedia,
   MediaFolderInfo,
   MediaInfo
 } from '../db/repositories/mediaRepository'
@@ -1548,6 +1549,19 @@ export function registerIpcHandlers(): void {
     async (_event, limit: number): Promise<IpcResponse<MediaInfo[]>> => {
       try {
         const data = await getRecentMedia(limit)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:search',
+    async (_event, query: string, limit?: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await searchMedia(query, limit ?? 20)
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)

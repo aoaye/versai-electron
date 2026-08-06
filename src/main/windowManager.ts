@@ -87,6 +87,11 @@ export function createMainWindow(): BrowserWindow {
   mainWindow.on('close', saveState)
   mainWindow.on('maximize', () => mainWindow?.webContents.send('window-state-changed', true))
   mainWindow.on('unmaximize', () => mainWindow?.webContents.send('window-state-changed', false))
+  // Use `closed` (not `close`) so a canceled beforeunload confirm leaves outputs open.
+  mainWindow.on('closed', () => {
+    mainWindow = null
+    closeSecondaryWindows()
+  })
 
   // HMR for renderer base on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
@@ -371,4 +376,13 @@ export function createStreamWindow(
   })
 
   return streamWindow
+}
+
+/** Destroy every remaining window (stage / audience / stream / splash). Safe if already gone. */
+export function closeSecondaryWindows(): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.destroy()
+    }
+  }
 }

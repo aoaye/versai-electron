@@ -178,16 +178,16 @@ Fast operator workflow for live use.
 ## EPIC 11: SLIDES MODULE
 
 ### VRS-045 — Build Slides Library
-Manage sermon decks, announcements, notices, timers, and reusable decks.
+Browse and manage imported reusable presentation decks (not in-app deck authoring).
 
-### VRS-046 — Build Slide Editor
-Separate editor for thumbnails, canvas, text blocks, images, and slide properties.
+### VRS-046 — Build Slide Editor — PRODUCT RETRACTED
+Native deck authoring dropped; create songs in-app, import presentations (VRS-048), present (VRS-047).
 
 ### VRS-047 — Add Slide Deck Presentation Support
 Present full decks or single slides into preview/live outputs.
 
 ### VRS-048 — Implement PowerPoint Import Pipeline
-Allow PPTX import with best-effort layout conversion.
+Allow PPTX import with best-effort layout conversion (primary path for new presentation decks).
 
 ---
 
@@ -231,14 +231,14 @@ Assign content types to displays with easy visual mapping.
 
 ## EPIC 14: SEARCH + PRODUCTIVITY
 
-### VRS-059 — Build Global Search Engine
-One search bar for songs, scriptures, media, slides, and recent items.
+### VRS-059 — Build Universal Search Engine
+Palette-ready search across songs, media, slides, agenda, and recents; ranking hooks; type prefixes (`song:`, `media:`, …). Scripture stays in its own bar. Not semantic (VRS-073).
 
 ### VRS-060 — Add Quick Insert Commands
-Keyboard-first add actions to push content into agenda fast.
+Palette-scoped keyboard actions (preview / go live / add / edit), context-aware flow insert, multi-select and drag-to-flow.
 
 ### VRS-061 — Implement Recents / Favorites System
-Track common content for volunteer speed.
+Usage tracking, recent vs frequent, pins, recent services, often-used-together suggestions; feeds VRS-059 ranking.
 
 ---
 
@@ -371,7 +371,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Concern | Owner |
 |---------|--------|
 | Real audience / stage / stream windows, display routing | Epic 13 (VRS-054–058) |
-| Global search, virtualization, large libraries | Epic 14 / 16 (VRS-059, VRS-066) |
+| Global search / quick insert / recents, virtualization | Epic 14 / 16 (VRS-059–061, VRS-066) |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065) — depends on VRS-083 first |
 | Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
 | IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |

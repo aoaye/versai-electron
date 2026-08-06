@@ -39,14 +39,26 @@ import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
+import {
+  makeSolidColorBackground,
+  parseSolidColorBackground,
+  SOLID_BLACK_BACKGROUND
+} from './neatConfigs'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   'pdfjs-dist/build/pdf.worker.min.mjs',
   import.meta.url
 ).toString()
 
+export interface MediaSelectOptions {
+  /** Background Media / loops should only replace Output Preview BG */
+  asBackground?: boolean
+  mediaType?: MediaInfo['mediaType']
+  title?: string
+}
+
 export interface MediaBrowserProps {
-  onSelectMedia: (name: string) => void
+  onSelectMedia: (selection: string, options?: MediaSelectOptions) => void
   onDoubleClickMedia?: (name: string) => void
   onAddMediaToFlow?: (media: MediaInfo) => void
   onPreviewSlideDeck?: (deck: SlideInfo) => void
@@ -87,8 +99,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     renameItem,
     setLiveBackgroundMedia,
     goLiveBackgroundMedia,
-    reprocessMetadata
+    reprocessMetadata,
+    previewBackgroundMedia
   } = useMediaStore()
+
+  const [customSolidColor, setCustomSolidColor] = useState(() => {
+    const fromPreview = parseSolidColorBackground(previewBackgroundMedia)
+    return fromPreview && previewBackgroundMedia !== SOLID_BLACK_BACKGROUND
+      ? fromPreview
+      : '#1e293b'
+  })
 
   const {
     slidesList,
@@ -595,13 +615,48 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     await importFiles({ toast, updateToast })
   }
 
-  // System background loops
+  // System background loops + solid built-ins (Background Media root)
   const systemLoops = [
-    { id: 'loop1', name: 'Ambient Purple Motion', thumbnail: '🟣' },
-    { id: 'loop2', name: 'Ethereal Cloud Slow', thumbnail: '☁️' },
-    { id: 'loop3', name: 'Golden Particle Spark', thumbnail: '✨' },
-    { id: 'loop4', name: 'Midnight Deep Blue Wave', thumbnail: '🌊' }
+    { id: 'builtin-black', name: SOLID_BLACK_BACKGROUND, thumbnail: '⬛', kind: 'black' as const },
+    { id: 'builtin-color', name: 'Custom Color', thumbnail: '🎨', kind: 'color' as const },
+    { id: 'loop1', name: 'Ambient Purple Motion', thumbnail: '🟣', kind: 'neat' as const },
+    { id: 'loop2', name: 'Ethereal Cloud Slow', thumbnail: '☁️', kind: 'neat' as const },
+    { id: 'loop3', name: 'Golden Particle Spark', thumbnail: '✨', kind: 'neat' as const },
+    { id: 'loop4', name: 'Midnight Deep Blue Wave', thumbnail: '🌊', kind: 'neat' as const }
   ]
+
+  const isBuiltInSelected = (item: (typeof systemLoops)[number]): boolean => {
+    if (selectedIds.includes(item.id)) return true
+    if (item.kind === 'black') return previewBackgroundMedia === SOLID_BLACK_BACKGROUND
+    if (item.kind === 'color') {
+      return (
+        previewBackgroundMedia.startsWith('color:') &&
+        parseSolidColorBackground(previewBackgroundMedia) !== null
+      )
+    }
+    return previewBackgroundMedia === item.name
+  }
+
+  const selectBuiltInBackground = (item: (typeof systemLoops)[number], color?: string): void => {
+    setSelectedIds([item.id])
+    if (item.kind === 'black') {
+      onSelectMedia(SOLID_BLACK_BACKGROUND, {
+        asBackground: true,
+        title: SOLID_BLACK_BACKGROUND
+      })
+      return
+    }
+    if (item.kind === 'color') {
+      const hex = color || customSolidColor
+      setCustomSolidColor(hex)
+      onSelectMedia(makeSolidColorBackground(hex), {
+        asBackground: true,
+        title: 'Custom Color'
+      })
+      return
+    }
+    onSelectMedia(item.name, { asBackground: true, title: item.name })
+  }
 
   const mediaItems = {
     themes: [
@@ -727,7 +782,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       setSelectedIds(Array.from(new Set([...selectedIds, ...rangeIds])))
     } else {
       setSelectedIds([item.id])
-      onSelectMedia(item.filePath)
+      const asBackground = activeCategory === 'loops' || item.mediaType === 'background'
+      onSelectMedia(item.filePath, {
+        asBackground,
+        mediaType: item.mediaType,
+        title: item.title
+      })
     }
   }
 
@@ -1053,20 +1113,72 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             {/* System/Mock Loops shown at the Root of loops category */}
             {activeCategory === 'loops' && currentFolderId === null && (
               <>
-                {systemLoops.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => onSelectMedia(item.name)}
-                    className="flex-shrink-0 w-[168px] h-[130px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm"
-                  >
-                    <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm">
-                      {item.thumbnail}
+                {systemLoops.map((item) => {
+                  const isSelected = isBuiltInSelected(item)
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => selectBuiltInBackground(item)}
+                      onDoubleClick={() => {
+                        if (item.kind === 'black') {
+                          onDoubleClickMedia?.(SOLID_BLACK_BACKGROUND)
+                        } else if (item.kind === 'color') {
+                          onDoubleClickMedia?.(makeSolidColorBackground(customSolidColor))
+                        } else {
+                          onDoubleClickMedia?.(item.name)
+                        }
+                      }}
+                      className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm relative ${
+                        isSelected
+                          ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                          : 'border-border-subtle hover:border-action-primary'
+                      }`}
+                      title={
+                        item.kind === 'color'
+                          ? 'Click to pick a solid color background. Double click to go live.'
+                          : 'Click to preview background. Double click to go live.'
+                      }
+                    >
+                      <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                        {item.kind === 'black' ? (
+                          <div className="absolute inset-0 bg-black rounded-sm" />
+                        ) : item.kind === 'color' ? (
+                          <>
+                            <div
+                              className="absolute inset-0 rounded-sm"
+                              style={{ backgroundColor: customSolidColor }}
+                            />
+                            <input
+                              type="color"
+                              value={customSolidColor}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                selectBuiltInBackground(item)
+                              }}
+                              onChange={(e) => {
+                                const hex = e.target.value
+                                setCustomSolidColor(hex)
+                                selectBuiltInBackground(item, hex)
+                              }}
+                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+                              aria-label="Pick custom background color"
+                            />
+                          </>
+                        ) : (
+                          item.thumbnail
+                        )}
+                        {isSelected && (
+                          <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                            <Check size={10} weight="bold" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                        {item.name}
+                      </div>
                     </div>
-                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                      {item.name}
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </>
             )}
 

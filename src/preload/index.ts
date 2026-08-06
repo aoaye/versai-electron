@@ -197,6 +197,7 @@ const api: VersaiAPI = {
     deleteItem: (id) => ipcRenderer.invoke('media:deleteItem', id),
     renameItem: (id, title) => ipcRenderer.invoke('media:renameItem', id, title),
     getRecent: (limit) => ipcRenderer.invoke('media:getRecent', limit),
+    search: (query, limit) => ipcRenderer.invoke('media:search', query, limit),
     reprocessMetadata: (id) => ipcRenderer.invoke('media:reprocessMetadata', id),
     reprocessMissingThumbnails: () => ipcRenderer.invoke('media:reprocessMissingThumbnails'),
     updateOptions: (id, loop, preload) =>

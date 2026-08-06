@@ -1,4 +1,4 @@
-import { eq, and, isNull, desc } from 'drizzle-orm'
+import { eq, and, isNull, desc, or, like } from 'drizzle-orm'
 import { getDb } from '../db'
 import { media, mediaFolders } from '../schema'
 
@@ -123,4 +123,20 @@ export async function getItemsInFolder(folderId: string): Promise<MediaInfo[]> {
 export async function getRecentMedia(limit: number): Promise<MediaInfo[]> {
   const db = getDb()
   return db.select().from(media).orderBy(desc(media.createdAt)).limit(limit).all() as MediaInfo[]
+}
+
+/** Title / path substring search across the whole media library */
+export async function searchMedia(query: string, limit = 20): Promise<MediaInfo[]> {
+  const db = getDb()
+  const trimmed = query.trim()
+  if (!trimmed) return []
+
+  const pattern = `%${trimmed}%`
+  return db
+    .select()
+    .from(media)
+    .where(or(like(media.title, pattern), like(media.filePath, pattern)))
+    .orderBy(desc(media.updatedAt))
+    .limit(limit)
+    .all() as MediaInfo[]
 }

@@ -4,8 +4,6 @@ import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './ut
 import { useTheme } from './hooks/useTheme'
 import { Button, Input, useToast, Dialog, WorkspaceLayout, Tabs } from './components/ui'
 import {
-  MagnifyingGlass,
-  X,
   Monitor,
   TextT,
   Gear,
@@ -33,7 +31,13 @@ import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor, Slide } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
-import { isNeatConfigName, isPlayableMediaPath } from './components/workspace/neatConfigs'
+import {
+  isForegroundMediaPath,
+  isNeatConfigName,
+  isPlayableMediaPath
+} from './components/workspace/neatConfigs'
+import { GlobalSearchBar } from './components/workspace/GlobalSearchBar'
+import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -52,6 +56,31 @@ import {
   useScriptureStore,
   useSlideStore
 } from './stores'
+
+/** Resolve library/service mediaType for a path (used when deciding BG persistence). */
+function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
+  if (!filePath) return null
+  const norm = filePath.replace(/\\/g, '/').toLowerCase()
+  const { mediaList, recentUploads } = useMediaStore.getState()
+  const fromLibrary = [...mediaList, ...recentUploads].find(
+    (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+  )
+  if (fromLibrary) return fromLibrary.mediaType
+  const fromService = useServiceFlowStore
+    .getState()
+    .items.find((it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm)
+  return fromService?.mediaType || null
+}
+
+/** Clear Media Preview overlays only — keep Background Media / Neat / solid BGs. */
+function clearForegroundPreviewBackgroundIfNeeded(
+  setPreviewBackgroundMedia: (media: string) => void
+): void {
+  const current = useMediaStore.getState().previewBackgroundMedia
+  if (isForegroundMediaPath(current, resolveMediaTypeForBackgroundPath(current))) {
+    setPreviewBackgroundMedia('')
+  }
+}
 
 // Mock Workspace Data
 
@@ -548,14 +577,23 @@ function App(): React.JSX.Element {
       const item = items.find((it) => it.id === id)
       if (item && item.type === 'media') {
         if (item.filePath) {
+          setPreviewBackgroundMedia(item.filePath)
+          setActiveServiceId(id)
+          // Media is visual-only — never invent overlay text from the title/filename
+          setSlides([])
+          setActiveSlideId('')
+
+          const asBackground =
+            item.mediaType === 'background' ||
+            isNeatConfigName(item.filePath) ||
+            !isPlayableMediaPath(item.filePath)
+
+          if (asBackground) return
+
           setActiveLibraryTab('songs')
           setPreviewSong(null)
           setPreviewSlideDeck(null)
           setPreviewTitle('')
-          setPreviewBackgroundMedia(item.filePath)
-          setActiveServiceId(id)
-          setSlides([{ id: `${id}-slide`, text: item.title }])
-          setActiveSlideId(`${id}-slide`)
           setCenterPaneTab('slides')
         }
         return
@@ -566,12 +604,7 @@ function App(): React.JSX.Element {
           setIsNewSong(false)
           setActiveLibraryTab('scriptures')
           setCenterPaneTab('scriptures')
-          {
-            const current = useMediaStore.getState().previewBackgroundMedia
-            if (isPlayableMediaPath(current)) {
-              setPreviewBackgroundMedia('')
-            }
-          }
+          clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
           if (item.scriptureRef) {
             const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
@@ -608,10 +641,7 @@ function App(): React.JSX.Element {
         }
 
         {
-          const current = useMediaStore.getState().previewBackgroundMedia
-          if (isPlayableMediaPath(current)) {
-            setPreviewBackgroundMedia('')
-          }
+          clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
         }
         setPreviewSong(null)
         setPreviewSlideDeck(null)
@@ -790,13 +820,8 @@ function App(): React.JSX.Element {
         setCenterPaneTab('slides')
       }
 
-      // Drop foreground file media so Slide Viewer replaces Media Preview; keep Neat/theme BGs
-      {
-        const current = useMediaStore.getState().previewBackgroundMedia
-        if (isPlayableMediaPath(current)) {
-          setPreviewBackgroundMedia('')
-        }
-      }
+      // Drop foreground file media so Slide Viewer replaces Media Preview; keep BG (Neat/files/solids)
+      clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(song)
       setPreviewSlideDeck(null)
       setPreviewTitle('')
@@ -826,12 +851,7 @@ function App(): React.JSX.Element {
   const handlePreviewScripture = useCallback(
     (title: string, scriptureSlides: { id: string; text: string }[]): void => {
       // Scripture viewer owns the center pane — clear foreground media overlay
-      {
-        const current = useMediaStore.getState().previewBackgroundMedia
-        if (isPlayableMediaPath(current)) {
-          setPreviewBackgroundMedia('')
-        }
-      }
+      clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
@@ -959,12 +979,7 @@ function App(): React.JSX.Element {
 
   const handlePreviewSlideDeck = useCallback(
     (deck: SlideInfo): void => {
-      {
-        const current = useMediaStore.getState().previewBackgroundMedia
-        if (isPlayableMediaPath(current)) {
-          setPreviewBackgroundMedia('')
-        }
-      }
+      clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(null)
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
@@ -1073,7 +1088,7 @@ function App(): React.JSX.Element {
         preload: media.preload || 'auto'
       }
 
-      slidesData[newItemId] = [{ id: `${newItemId}-slide`, text: media.title }]
+      slidesData[newItemId] = []
       setItems([...items, newItem])
       setHasUnsavedChanges(true)
       toast(`Added "${media.title}" to Agenda`, 'success')
@@ -1553,7 +1568,7 @@ function App(): React.JSX.Element {
             preload: 'auto'
           }
 
-          slidesData[newItemId] = [{ id: `${newItemId}-slide`, text: baseName }]
+          slidesData[newItemId] = []
 
           setItems([...items, newItem])
           setHasUnsavedChanges(true)
@@ -2036,69 +2051,163 @@ function App(): React.JSX.Element {
     toast
   ])
 
-  // Global search parser
-  const getSearchResults = (): Array<{
-    type: 'agenda' | 'slide'
-    itemId: string
-    itemTitle: string
-    slideId?: string
-    slideIndex?: number
-    text: string
-  }> => {
-    if (!searchQuery.trim()) return []
-    const query = searchQuery.toLowerCase()
-    const results: Array<{
-      type: 'agenda' | 'slide'
-      itemId: string
-      itemTitle: string
-      slideId?: string
-      slideIndex?: number
-      text: string
-    }> = []
+  // Global search — songs, media, decks, agenda, recents (scripture has its own bar)
+  const runWorkspaceSearch = useCallback(
+    async (query: string): Promise<GlobalSearchResult[]> => {
+      const songState = useSongStore.getState()
+      const slideState = useSlideStore.getState()
+      const mediaState = useMediaStore.getState()
 
-    // 1. Search agenda items
-    items.forEach((item) => {
-      if (item.title.toLowerCase().includes(query)) {
-        results.push({
-          type: 'agenda',
-          itemId: item.id,
-          itemTitle: item.title,
-          text: `Agenda Item (${item.type})`
-        })
-      }
-    })
+      // Warm caches if empty (non-blocking best-effort)
+      if (songState.songs.length === 0) void songState.fetchSongs()
+      if (slideState.slidesList.length === 0) void slideState.fetchSlides()
+      if (mediaState.recentUploads.length === 0) void mediaState.fetchRecentUploads(20)
 
-    // 2. Search slides
-    Object.entries(slidesData).forEach(([itemId, slides]) => {
-      const item = items.find((i) => i.id === itemId)
-      const itemTitle = item ? item.title : 'Unknown Item'
-      slides.forEach((slide, index) => {
-        if (slide.text.toLowerCase().includes(query)) {
-          results.push({
-            type: 'slide',
-            itemId,
-            itemTitle,
-            slideId: slide.id,
-            slideIndex: index,
-            text: slide.text.replace(/\n/g, ' ')
-          })
+      return runGlobalSearch(
+        {
+          query,
+          songs: songState.songs,
+          slideDecks: slideState.slidesList,
+          agendaItems: items.map((it) => ({ id: it.id, title: it.title, type: it.type })),
+          agendaSlides: slidesData,
+          recentSongs: songState.recentSongs,
+          recentMedia: mediaState.recentUploads,
+          usage: buildUsageSignals({
+            songs: songState.songs,
+            recentSongs: songState.recentSongs,
+            mostUsedSongs: songState.mostUsedSongs,
+            recentMedia: mediaState.recentUploads
+          }),
+          perSourceLimit: 5
+        },
+        {
+          searchMedia: async (q, limit) => {
+            const res = await window.api.media.search(q, limit)
+            return res.success && res.data ? res.data : []
+          }
         }
-      })
-    })
+      )
+    },
+    [items]
+  )
 
-    return results.slice(0, 8)
-  }
+  const openSongFromSearch = useCallback(
+    (songId: string) => {
+      const song = useSongStore.getState().songs.find((s) => s.id === songId)
+      if (!song) {
+        toast('Song not found in library', 'warning')
+        return
+      }
+      handlePreviewLibrarySong(song)
+    },
+    [handlePreviewLibrarySong, toast]
+  )
 
-  const searchResults = getSearchResults()
+  const resolveMediaTypeForPath = useCallback(
+    (filePath: string): string | null => {
+      const norm = filePath.replace(/\\/g, '/').toLowerCase()
+      const { mediaList, recentUploads } = useMediaStore.getState()
+      const fromLibrary = [...mediaList, ...recentUploads].find(
+        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+      )
+      if (fromLibrary) return fromLibrary.mediaType
+      const fromService = items.find(
+        (it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm
+      )
+      return fromService?.mediaType || null
+    },
+    [items]
+  )
 
-  const handleSearchResultClick = (result: { itemId: string; slideId?: string }): void => {
-    handleSelectService(result.itemId)
-    if (result.slideId) {
-      setActiveSlideId(result.slideId)
-    }
-    setSearchQuery('')
-    setIsSearchFocused(false)
-  }
+  const openMediaFromSearch = useCallback(
+    (filePath: string) => {
+      const mediaType = resolveMediaTypeForPath(filePath)
+      const asBackground =
+        mediaType === 'background' || isNeatConfigName(filePath) || !isPlayableMediaPath(filePath)
+
+      setPreviewBackgroundMedia(filePath)
+
+      if (asBackground) {
+        const label =
+          [...useMediaStore.getState().mediaList, ...useMediaStore.getState().recentUploads].find(
+            (m) =>
+              m.filePath.replace(/\\/g, '/').toLowerCase() ===
+              filePath.replace(/\\/g, '/').toLowerCase()
+          )?.title ||
+          filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+          filePath
+        toast(`Background set to "${label}"`, 'success')
+        return
+      }
+
+      // Foreground media — Media Preview without inventing overlay text
+      setActiveLibraryTab('songs')
+      setPreviewSong(null)
+      setPreviewSlideDeck(null)
+      setPreviewTitle('')
+      setSlides([])
+      setActiveSlideId('')
+      setActiveServiceId('')
+      setCenterPaneTab('slides')
+    },
+    [
+      resolveMediaTypeForPath,
+      setActiveLibraryTab,
+      setPreviewBackgroundMedia,
+      setSlides,
+      setActiveSlideId,
+      setActiveServiceId,
+      setCenterPaneTab,
+      toast
+    ]
+  )
+
+  const handleGlobalSearchSelect = useCallback(
+    (result: GlobalSearchResult) => {
+      const openRecentOr = (kind: 'song' | 'media' | undefined): void => {
+        if (kind === 'song' && result.songId) openSongFromSearch(result.songId)
+        else if (kind === 'media' && result.mediaPath) openMediaFromSearch(result.mediaPath)
+      }
+
+      switch (result.type) {
+        case 'song':
+          if (result.songId) openSongFromSearch(result.songId)
+          break
+        case 'media':
+          if (result.mediaPath) openMediaFromSearch(result.mediaPath)
+          break
+        case 'slideDeck': {
+          const deck = useSlideStore.getState().slidesList.find((d) => d.id === result.slideDeckId)
+          if (deck) handlePreviewSlideDeck(deck)
+          else toast('Slide deck not found', 'warning')
+          break
+        }
+        case 'agenda':
+        case 'agendaSlide':
+          if (result.itemId) {
+            handleSelectService(result.itemId)
+            if (result.slideId) setActiveSlideId(result.slideId)
+          }
+          break
+        case 'recent':
+          openRecentOr(result.recentKind)
+          break
+        case 'action':
+          toast(`Action “${result.title}” will run from search in VRS-060 (Quick Insert).`, 'info')
+          break
+        default:
+          break
+      }
+    },
+    [
+      openSongFromSearch,
+      openMediaFromSearch,
+      handlePreviewSlideDeck,
+      handleSelectService,
+      setActiveSlideId,
+      toast
+    ]
+  )
 
   // Shortcut recording hook
   useEffect(() => {
@@ -2172,8 +2281,9 @@ function App(): React.JSX.Element {
         return
       }
 
-      // 2. Focus Search
-      if (matchShortcut(e, activeShortcuts.search)) {
+      // 2. Focus Search (Ctrl+F binding + Ctrl+K palette alias)
+      const focusSearch = matchShortcut(e, activeShortcuts.search) || matchShortcut(e, 'Ctrl+K')
+      if (focusSearch) {
         e.preventDefault()
         if (searchInputRef.current) {
           searchInputRef.current.focus()
@@ -2699,65 +2809,15 @@ function App(): React.JSX.Element {
               </span>
             )}
 
-            {/* Search Bar */}
-            <div className="relative w-[220px]">
-              <div className="relative w-full">
-                <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
-                  <MagnifyingGlass size={11} weight="bold" />
-                </span>
-                <input
-                  ref={searchInputRef}
-                  type="text"
-                  placeholder="Search items & slides... (Ctrl+F)"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={() => setIsSearchFocused(true)}
-                  onBlur={() => {
-                    setTimeout(() => setIsSearchFocused(false), 200)
-                  }}
-                  className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
-                  >
-                    <X size={10} weight="bold" />
-                  </button>
-                )}
-              </div>
-
-              {/* Search Results Popover */}
-              {isSearchFocused && searchResults.length > 0 && (
-                <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[220px] overflow-y-auto flex flex-col gap-3xs">
-                  {searchResults.map((result) => (
-                    <div
-                      key={`${result.type}-${result.itemId}-${result.slideId || ''}`}
-                      onMouseDown={() => handleSearchResultClick(result)}
-                      className="flex flex-col p-2xs hover:bg-background-secondary rounded-sm cursor-pointer transition-all text-[9px] select-none text-left"
-                    >
-                      <div className="flex justify-between items-center gap-xs">
-                        <span className="font-semibold text-text-primary truncate">
-                          {result.itemTitle}
-                        </span>
-                        <span
-                          className={`px-2xs py-[1px] rounded-pill text-[7px] font-bold select-none border shrink-0 ${
-                            result.type === 'agenda'
-                              ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                              : 'bg-violet-500/10 text-violet-400 border-violet-500/20'
-                          }`}
-                        >
-                          {result.type === 'agenda' ? 'Agenda' : `Slide ${result.slideIndex! + 1}`}
-                        </span>
-                      </div>
-                      <p className="text-[8px] text-text-muted truncate mt-[2px] font-mono">
-                        {result.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Global Search */}
+            <GlobalSearchBar
+              inputRef={searchInputRef}
+              query={searchQuery}
+              onQueryChange={setSearchQuery}
+              onFocusChange={setIsSearchFocused}
+              onSearch={runWorkspaceSearch}
+              onSelectResult={handleGlobalSearchSelect}
+            />
           </div>
 
           {/* Center: Contextual Action Tabs for Songs Library */}
@@ -3142,12 +3202,7 @@ function App(): React.JSX.Element {
                         setIsNewSong(false)
                         setIsImportingSong(false)
                         setCenterPaneTab('editor')
-                        {
-                          const current = useMediaStore.getState().previewBackgroundMedia
-                          if (isPlayableMediaPath(current)) {
-                            setPreviewBackgroundMedia('')
-                          }
-                        }
+                        clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
                         // Preview song slides in background
                         setPreviewSong(song)
@@ -3287,6 +3342,10 @@ function App(): React.JSX.Element {
                   projectId={activeProject?.id}
                 />
               ) : isPlayableMediaPath(previewBackgroundMedia) &&
+                isForegroundMediaPath(
+                  previewBackgroundMedia,
+                  resolveMediaTypeForPath(previewBackgroundMedia)
+                ) &&
                 !previewSong &&
                 !previewSlideDeck ? (
                 <MediaPreview
@@ -3358,36 +3417,39 @@ function App(): React.JSX.Element {
             }
             bottom={
               <MediaBrowser
-                onSelectMedia={(selection) => {
-                  // Motion loops / theme labels — background only, never open Media Preview
-                  if (isNeatConfigName(selection) || !isPlayableMediaPath(selection)) {
-                    const current = useMediaStore.getState().previewBackgroundMedia
-                    if (isPlayableMediaPath(current)) {
-                      toast(
-                        'Close media preview (or Exit Preview) before changing the motion background.',
-                        'warning'
-                      )
-                      return
-                    }
+                onSelectMedia={(selection, options) => {
+                  const asBackground =
+                    !!options?.asBackground ||
+                    options?.mediaType === 'background' ||
+                    isNeatConfigName(selection) ||
+                    !isPlayableMediaPath(selection)
+
+                  // Motion loops + Background Media tab — Output Preview BG only
+                  if (asBackground) {
                     setPreviewBackgroundMedia(selection)
-                    toast(`Background set to "${selection}"`, 'success')
+                    const label =
+                      options?.title ||
+                      selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                      selection
+                    toast(`Background set to "${label}"`, 'success')
                     return
                   }
 
-                  // File media — leave scripture tab so Media Preview can show, replace center pane
+                  // Foreground file media — Media Preview without inventing overlay text
                   setActiveLibraryTab('songs')
                   setPreviewSong(null)
                   setPreviewSlideDeck(null)
                   setPreviewTitle('')
                   setPreviewBackgroundMedia(selection)
-                  const baseName =
-                    selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                    'Media File'
-                  setSlides([{ id: 'preview-media-slide', text: baseName }])
-                  setActiveSlideId('preview-media-slide')
+                  setSlides([])
+                  setActiveSlideId('')
                   setActiveServiceId('')
                   setCenterPaneTab('slides')
-                  toast(`Previewing media "${baseName}"`, 'success')
+                  const label =
+                    options?.title ||
+                    selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                    'Media File'
+                  toast(`Previewing media "${label}"`, 'success')
                 }}
                 onDoubleClickMedia={handleDoubleClickMedia}
                 onAddMediaToFlow={handleAddMediaToFlow}

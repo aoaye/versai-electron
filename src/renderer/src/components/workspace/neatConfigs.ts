@@ -138,21 +138,71 @@ export const NEAT_CONFIGS = {
     flowEnabled: true,
     enableProceduralTexture: false
   }
-} as const
+}
 
 export type NeatConfigName = keyof typeof NEAT_CONFIGS
+
+/** Built-in solid black background (Background Media / loops). */
+export const SOLID_BLACK_BACKGROUND = 'Black'
+
+/** Prefix for custom solid color backgrounds, e.g. `color:#1e293b`. */
+export const SOLID_COLOR_PREFIX = 'color:'
 
 export function isNeatConfigName(name: string): name is NeatConfigName {
   return Object.prototype.hasOwnProperty.call(NEAT_CONFIGS, name)
 }
 
-/** True for real video/image/audio files — not Neat loop names or theme labels. */
+/** Parse a solid-color built-in id (`Black` or `color:#rrggbb`) → CSS hex, else null. */
+export function parseSolidColorBackground(name: string): string | null {
+  if (!name) return null
+  if (name === SOLID_BLACK_BACKGROUND) return '#000000'
+  if (name.startsWith(SOLID_COLOR_PREFIX)) {
+    const hex = name.slice(SOLID_COLOR_PREFIX.length)
+    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex
+  }
+  return null
+}
+
+export function makeSolidColorBackground(hex: string): string {
+  const normalized = hex.startsWith('#') ? hex : `#${hex}`
+  return `${SOLID_COLOR_PREFIX}${normalized.toLowerCase()}`
+}
+
+export function isSolidColorBackground(name: string): boolean {
+  return parseSolidColorBackground(name) !== null
+}
+
+/** Neat loops + solid color/black built-ins (not file paths). */
+export function isBuiltInBackground(name: string): boolean {
+  return isNeatConfigName(name) || isSolidColorBackground(name)
+}
+
+/** True for real video/image/audio files — not Neat loop names, solids, or theme labels. */
 export function isPlayableMediaPath(path: string): boolean {
   if (!path) return false
-  if (isNeatConfigName(path)) return false
+  if (isBuiltInBackground(path)) return false
   const norm = path.replace(/\\/g, '/')
   if (/^[a-zA-Z]:\//.test(norm) || norm.startsWith('/') || norm.includes('/')) {
     return true
   }
   return /\.(mp4|webm|mov|ogg|avi|mp3|wav|m4a|aac|flac|png|jpg|jpeg|gif|webp|bmp)$/i.test(norm)
+}
+
+/**
+ * True when a media path should open Media Preview / hide lyric overlay.
+ * Background Media, Neat loops, solids, and path heuristics for loops stay Output Preview BG only.
+ */
+export function isForegroundMediaPath(
+  path: string | null | undefined,
+  mediaType?: string | null
+): boolean {
+  if (!path) return false
+  if (isBuiltInBackground(path)) return false
+  if (mediaType === 'background') return false
+  const norm = path.replace(/\\/g, '/').toLowerCase()
+  if (norm.includes('loop') || norm.includes('background')) return false
+  const isAudio = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(norm)
+  const isVideo = /\.(mp4|webm|mov|avi)$/i.test(norm)
+  const isImage = /\.(png|jpg|jpeg|gif|webp)$/i.test(norm)
+  return isAudio || isVideo || isImage
 }

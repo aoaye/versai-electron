@@ -8,7 +8,7 @@ import {
 } from '../../stores'
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
 import { NeatGradientBg } from './NeatGradientBg'
-import { isNeatConfigName } from './neatConfigs'
+import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { Slide } from './SlideEditor'
 import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
@@ -115,17 +115,7 @@ export const OutputPreview: React.FC = () => {
   const getIsForegroundMedia = (path: string | null): boolean => {
     if (!path) return false
     const mediaItem = getMediaInfoByPath(path)
-    if (mediaItem) {
-      return mediaItem.mediaType !== 'background'
-    }
-    const norm = path.replace(/\\/g, '/').toLowerCase()
-    if (norm.includes('loop') || norm.includes('background')) {
-      return false
-    }
-    const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(norm)
-    const isVideo = /\.(mp4|webm|mov|avi)$/i.test(norm)
-    const isImage = /\.(png|jpg|jpeg|gif|webp)$/i.test(norm)
-    return isAudio || isVideo || isImage
+    return isForegroundMediaPath(path, mediaItem?.mediaType)
   }
 
   /** Keep a follower <video>/<audio> aligned with the shared playback clock */
@@ -387,6 +377,11 @@ export const OutputPreview: React.FC = () => {
     }
 
     if (neatBg) {
+      const solidColor = parseSolidColorBackground(neatBg)
+      if (solidColor) {
+        return <div className="absolute inset-0 z-0" style={{ backgroundColor: solidColor }} />
+      }
+
       if (isNeatConfigName(neatBg)) {
         return <NeatGradientBg name={neatBg} type={type} />
       }
