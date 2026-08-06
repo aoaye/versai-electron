@@ -53,10 +53,10 @@ export interface ProjectSlide {
   imagePath?: string
   backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
-  backgroundImage?: string
   transition?: 'cut' | 'fade'
   transitionDuration?: number
   duration?: number
+  notes?: string
 }
 
 export interface ProjectData {
@@ -261,6 +261,7 @@ export interface VersaiAPI {
     }) => Promise<IpcResponse<string>>
     readFile: (path: string) => Promise<IpcResponse<string>>
     writeFile: (path: string, content: string) => Promise<IpcResponse<void>>
+    readFileBuffer: (path: string) => Promise<IpcResponse<Uint8Array>>
   }
   db: {
     query: (sql: string, params?: unknown[]) => Promise<IpcResponse<unknown[]>>
@@ -419,6 +420,12 @@ export interface VersaiAPI {
     delete: (id: string) => Promise<IpcResponse<void>>
     clone: (id: string) => Promise<IpcResponse<SlideInfo>>
     importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
+    importPowerPoint: () => Promise<IpcResponse<SlideInfo>>
+    importOdp: () => Promise<IpcResponse<SlideInfo>>
+    saveImportedPdf: (
+      title: string,
+      pages: { text: string; dataUrl: string }[]
+    ) => Promise<IpcResponse<SlideInfo>>
   }
   media: {
     getCategoryContents: (

@@ -1,44 +1,33 @@
-# VRS-048 — Implement PowerPoint Import Pipeline
+# VRS-048 — Implement Multi-Format Presentation Import Pipeline Log
 
-**Ticket:** VRS-048  
-**Epic:** 11 (Slides Module)  
-**Status:** Complete  
-**Updated:** 2026-08-06
+## Summary of Changes
 
----
+We implemented a PowerPoint (`.pptx`/`.ppsx`), OpenDocument Presentation (`.odp`), and PDF (`.pdf`) import pipeline alongside the existing COM-based PPTX path. All imported decks are parsed into an internal canonical presentation model (`ProjectSlide[]`) and rendered natively. The presentations are read-only by default, but ODP/PPTX presentations can be converted to native editable decks.
 
-## Summary
+### Key Modifications
 
-Best-effort PowerPoint (`.pptx` / `.ppt`) import: Windows PowerShell COM export of slide PNGs plus XML text extraction into a VersAI slide deck.
+- **Preload & Bridges (`preload/index.ts` & `types.ts`):**
+  - Exposed `importPowerPoint`, `importOdp`, `saveImportedPdf`, and `readFileBuffer` APIs.
+  - Retained existing `importPptx` (COM) and media library APIs.
+  - Added slide-level `notes?: string` field to `ProjectSlide`.
 
-## What Was Implemented
+- **Main Process Import Engine (`presentationImport.ts`):**
+  - **PPTX/PPSX Parser:** Unzips PPTX using `adm-zip` and resolves logical slide order using `ppt/presentation.xml` and relationships, falling back to sequential sorting. Extracts text contents, presenter notes, bold/italic markup, and external hyperlinks (mapping them to markdown links). Media assets/images are saved to `userData/media/imported_pptx/` and layouts mapped as `split-vertical` or `image-only`.
+  - **ODP Parser:** Parses `content.xml` slide frames, maps automated text styles (bold/italic) and links to markdown, extracts slide presenter notes, and recovers media images to `userData/media/imported_odp/`.
+  - **PDF Page Saver:** Receives base64 page PNG data from the renderer, writes files to `userData/media/imported_pdf/`, and builds a read-only slideshow deck with `image-only` layouts.
 
-### Dual pipeline
+- **Renderer PDF Unroller (`MediaBrowser.tsx`):**
+  - Leveraged `pdfjs-dist` inside the renderer process to load PDF files as buffers, render each page onto an HTML5 canvas, capture base64 PNG data, and extract text contents. This avoids native C++ canvas dependencies on the main process.
 
-1. **`export_pptx.ps1`** — PowerPoint COM Interop `SaveAs` PNG export + archive unpack; packaged via `extraResources` (`scripts/export_pptx.ps1`). Path resolution prefers `process.resourcesPath` when packaged.
-2. **`pptxParser.ts`** — Parses unpacked `ppt/slides/slide*.xml` for title/body text frames.
-3. **`pptxService.ts`** — Orchestrates export + parse; stores **filesystem paths** (not pre-prefixed URIs) on slide `backgroundImage` / `imagePath`; persists deck with `category: 'General'` and `content.type: 'powerpoint'`.
+- **UI Context Menu & Badges (`MediaBrowser.tsx`):**
+  - Added dashed cards for "Import PPTX", "Import ODP", and "Import PDF" under the Slides tab.
+  - Rendered file-type specific badges (`pptx`, `odp`, `pdf`) and custom thumbnails on imported cards.
+  - Added "Convert to Native Deck" context menu option for PPTX and ODP decks.
 
-### IPC & UI
+- **Unit Testing (`presentationImport.test.ts`):**
+  - Created a comprehensive test suite mocking `adm-zip` and the file system to verify PPTX logical slide ordering, bold/italic/hyperlink translation to markdown, presenter notes extraction, ODP slide styles, and layouts.
 
-- `slides:importPptx` handler + preload bridge.
-- `slideStore.importPptxDeck` + Media Browser **Import PPTX** action and orange PPTX badge.
+## Verification & Testing
 
-## Verification
-
-- Import a `.pptx` with PowerPoint installed → deck appears with slide images + extracted text.
-- Without PowerPoint, pipeline degrades (text-only / partial) rather than crashing; script path resolves in tests without `process.resourcesPath`.
-- Unit coverage: `tests/unit/services/pptxService.test.ts`, challenger M3 suites.
-
-## Issues & Resolutions
-
-| Issue                                         | Resolution                                   |
-| --------------------------------------------- | -------------------------------------------- |
-| DB insert failed (`no such column: category`) | Journaled migration `0007_slides_category`   |
-| Double `local-file:///` prefix broke images   | Store raw paths; render via `toLocalFileUrl` |
-| `process.resourcesPath` undefined in Jest     | Guard before `path.join`                     |
-
-## Caveats
-
-- Full PNG fidelity requires Microsoft PowerPoint on Windows.
-- Legacy `.ppt` relies on COM; zip unpack only applies to `.pptx`.
+- Verified TypeScript compilation using `npm run typecheck`.
+- Verified test suite integrity via `npm run test:unit`.

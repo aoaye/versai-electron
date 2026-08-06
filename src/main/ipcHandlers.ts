@@ -45,6 +45,7 @@ import {
   cloneSlide
 } from '../db/repositories/slideRepository'
 import { importPptxPresentation } from './services/pptxService'
+import { importPowerPoint, importOdp, saveImportedPdf } from './presentationImport'
 import {
   getAllMedia,
   getFolderContents,
@@ -589,6 +590,25 @@ export function registerIpcHandlers(): void {
     }
   )
 
+  ipcMain.handle('slides:importPowerPoint', async (): Promise<IpcResponse<SlideInfo>> => {
+    return importPowerPoint()
+  })
+
+  ipcMain.handle('slides:importOdp', async (): Promise<IpcResponse<SlideInfo>> => {
+    return importOdp()
+  })
+
+  ipcMain.handle(
+    'slides:saveImportedPdf',
+    async (
+      _event,
+      title: string,
+      pages: { text: string; dataUrl: string }[]
+    ): Promise<IpcResponse<SlideInfo>> => {
+      return saveImportedPdf(title, pages)
+    }
+  )
+
   // --- Project Save & Load ---
   ipcMain.handle(
     'project:open',
@@ -777,6 +797,19 @@ export function registerIpcHandlers(): void {
       try {
         await fs.writeFile(path, content, 'utf-8')
         return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'fs:readFileBuffer',
+    async (_event, path: string): Promise<IpcResponse<Uint8Array>> => {
+      try {
+        const buffer = await fs.readFile(path)
+        return { success: true, data: new Uint8Array(buffer) }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }
