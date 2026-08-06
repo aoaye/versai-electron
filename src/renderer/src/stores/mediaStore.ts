@@ -28,6 +28,9 @@ export interface MediaState {
   folders: MediaFolder[]
   mediaList: MediaInfo[]
   recentUploads: MediaInfo[]
+  recentUsed: MediaInfo[]
+  mostUsed: MediaInfo[]
+  favoriteMedia: MediaInfo[]
   breadcrumbs: { id: string | null; name: string }[]
   loading: boolean
   selectedIds: string[]
@@ -43,6 +46,9 @@ export interface MediaState {
   navigateUp: () => void
   fetchCategoryContents: () => Promise<void>
   fetchRecentUploads: (limit?: number) => Promise<void>
+  fetchUsageLists: (limit?: number) => Promise<void>
+  toggleFavorite: (id: string) => Promise<void>
+  logUsage: (id: string) => Promise<void>
   createFolder: (name: string) => Promise<void>
   deleteFolder: (id: string) => Promise<void>
   renameFolder: (id: string, name: string) => Promise<void>
@@ -81,6 +87,9 @@ export const useMediaStore = create<MediaState>((set, get) => ({
   folders: [],
   mediaList: [],
   recentUploads: [],
+  recentUsed: [],
+  mostUsed: [],
+  favoriteMedia: [],
   breadcrumbs: [{ id: null, name: 'Root' }],
   loading: false,
   selectedIds: [],
@@ -192,6 +201,50 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       console.error('Failed to fetch recent uploads:', e)
     } finally {
       set({ loading: false })
+    }
+  },
+
+  fetchUsageLists: async (limit = 12) => {
+    try {
+      const [recentRes, mostRes, favRes] = await Promise.all([
+        window.api.media.getRecentUsed(limit),
+        window.api.media.getMostUsed(limit),
+        window.api.media.getFavorites(50)
+      ])
+      set({
+        recentUsed: recentRes.success && recentRes.data ? recentRes.data : [],
+        mostUsed: mostRes.success && mostRes.data ? mostRes.data : [],
+        favoriteMedia: favRes.success && favRes.data ? favRes.data : []
+      })
+    } catch (e) {
+      console.error('Failed to fetch media usage lists:', e)
+    }
+  },
+
+  toggleFavorite: async (id) => {
+    try {
+      const res = await window.api.media.toggleFavorite(id)
+      if (!res.success) return
+      const flip = (list: MediaInfo[]): MediaInfo[] =>
+        list.map((m) => (m.id === id ? { ...m, isFavorite: !m.isFavorite } : m))
+      set((state) => ({
+        mediaList: flip(state.mediaList),
+        recentUploads: flip(state.recentUploads),
+        recentUsed: flip(state.recentUsed),
+        mostUsed: flip(state.mostUsed)
+      }))
+      await get().fetchUsageLists()
+    } catch (e) {
+      console.error('Failed to toggle media favorite:', e)
+    }
+  },
+
+  logUsage: async (id) => {
+    try {
+      await window.api.media.logUsage(id)
+      void get().fetchUsageLists()
+    } catch (e) {
+      console.error('Failed to log media usage:', e)
     }
   },
 

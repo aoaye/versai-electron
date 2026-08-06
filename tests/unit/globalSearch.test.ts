@@ -226,7 +226,7 @@ describe('runGlobalSearch', () => {
     expect(signals.recentIds?.has('media:m1')).toBe(true)
   })
 
-  it('buildUsageSignals includes favorites and most-used ranks', () => {
+  it('buildUsageSignals includes song favorites and most-used ranks', () => {
     const signals = buildUsageSignals({
       songs: [
         { id: 'fav', title: 'F', isFavorite: true, tags: [] },
@@ -241,6 +241,22 @@ describe('runGlobalSearch', () => {
     expect(signals.favoriteIds?.has('song:plain')).toBe(false)
     expect(signals.usageCounts?.get('song:hot')).toBeGreaterThan(
       signals.usageCounts?.get('song:warm') ?? 0
+    )
+  })
+
+  it('buildUsageSignals includes media favorites and most-used', () => {
+    const signals = buildUsageSignals({
+      songs: [{ id: 'fav', title: 'F', isFavorite: true, tags: [] }] as SongWithTags[],
+      mostUsedMedia: [
+        { id: 'hot', title: 'H' } as MediaInfo,
+        { id: 'warm', title: 'W' } as MediaInfo
+      ],
+      favoriteMediaIds: ['pin']
+    })
+    expect(signals.favoriteIds?.has('song:fav')).toBe(true)
+    expect(signals.favoriteIds?.has('media:pin')).toBe(true)
+    expect(signals.usageCounts?.get('media:hot')).toBeGreaterThan(
+      signals.usageCounts?.get('media:warm') ?? 0
     )
   })
 })

@@ -240,6 +240,8 @@ Palette-scoped keyboard actions (preview / go live / add / edit), context-aware 
 ### VRS-061 — Implement Recents / Favorites System
 Usage tracking, recent vs frequent, pins, recent services, often-used-together suggestions; feeds VRS-059 ranking.
 
+*(Epic 14 complete when VRS-059–061 are merged.)*
+
 ---
 
 ## EPIC 15: RELIABILITY + RECOVERY

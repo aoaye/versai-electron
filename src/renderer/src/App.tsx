@@ -476,6 +476,7 @@ function App(): React.JSX.Element {
     canRedo,
     clearHistory
   } = useServiceFlowStore()
+  const mostUsedSongs = useSongStore((s) => s.mostUsedSongs)
   const {
     slides,
     activeSlideId,
@@ -826,6 +827,7 @@ function App(): React.JSX.Element {
       setPreviewSong(song)
       setPreviewSlideDeck(null)
       setPreviewTitle('')
+      void window.api.songs.logRecentUsage(song.id)
       const cleanLyrics = song.lyrics ? stripSectionMarkers(song.lyrics) : ''
       const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
       const parsedSlides = verses.map((verse, index) => ({
@@ -2077,7 +2079,11 @@ function App(): React.JSX.Element {
             songs: songState.songs,
             recentSongs: songState.recentSongs,
             mostUsedSongs: songState.mostUsedSongs,
-            recentMedia: mediaState.recentUploads
+            recentMedia: mediaState.recentUsed.length
+              ? mediaState.recentUsed
+              : mediaState.recentUploads,
+            mostUsedMedia: mediaState.mostUsed,
+            favoriteMediaIds: mediaState.favoriteMedia.map((m) => m.id)
           }),
           perSourceLimit: 5
         },
@@ -3327,6 +3333,11 @@ function App(): React.JSX.Element {
                       setNewTemplateDesc('')
                       setIsSaveTemplateModalOpen(true)
                     }}
+                    suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
+                    onAddSuggestedSong={(id) => {
+                      const song = useSongStore.getState().songs.find((s) => s.id === id)
+                      if (song) handleAddSongToFlow(song)
+                    }}
                   />
                 )}
                 renderLibraryBrowser={(dragHandle) => (
@@ -4398,12 +4409,12 @@ function App(): React.JSX.Element {
           {/* Recent Projects Section */}
           <div className="flex flex-col gap-xs border-t border-border-subtle pt-md">
             <div className="flex justify-between items-center">
-              <span className="text-xs font-semibold text-text-secondary">Recent Projects</span>
+              <span className="text-xs font-semibold text-text-secondary">Recent Services</span>
               {recentProjects && recentProjects.length > 0 && (
                 <button
                   onClick={() => {
                     clearRecentProjects()
-                    toast('Recent projects history cleared', 'info')
+                    toast('Recent services history cleared', 'info')
                   }}
                   className="text-[10px] text-status-danger hover:underline cursor-pointer bg-transparent border-0 p-0 font-semibold"
                 >
@@ -4450,7 +4461,7 @@ function App(): React.JSX.Element {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-text-muted italic">No recent projects history.</p>
+              <p className="text-xs text-text-muted italic">No recent services yet.</p>
             )}
           </div>
 
@@ -4647,7 +4658,7 @@ function App(): React.JSX.Element {
                 ))
               ) : (
                 <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-secondary/10">
-                  <span className="text-xs text-text-muted font-medium">No recent projects</span>
+                  <span className="text-xs text-text-muted font-medium">No recent services</span>
                   <p className="text-[10px] text-text-muted/75 mt-xs">
                     Your worship plans will list here.
                   </p>

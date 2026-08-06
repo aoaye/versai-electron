@@ -63,6 +63,18 @@ import {
   MediaFolderInfo,
   MediaInfo
 } from '../db/repositories/mediaRepository'
+import {
+  logItemUsage,
+  getRecentlyUsedMedia,
+  getMostUsedMedia,
+  getFavoriteMedia,
+  toggleMediaFavorite,
+  getRecentlyUsedSlides,
+  getMostUsedSlides,
+  getFavoriteSlides,
+  toggleSlideFavorite,
+  getSuggestedStarterSongIds
+} from '../db/repositories/usageRepository'
 import { processMediaFile } from '../media/ffmpegService'
 
 import { parseBibleFile } from './bibleIO'
@@ -437,6 +449,19 @@ export function registerIpcHandlers(): void {
   )
 
   ipcMain.handle(
+    'songs:getSuggestedStarters',
+    async (_event, limit?: number): Promise<IpcResponse<string[]>> => {
+      try {
+        const data = await getSuggestedStarterSongIds(limit ?? 5)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
     'songs:create',
     async (
       _event,
@@ -582,6 +607,68 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  ipcMain.handle(
+    'slides:toggleFavorite',
+    async (_event, id: string): Promise<IpcResponse<void>> => {
+      try {
+        await toggleSlideFavorite(id)
+        return { success: true }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('slides:logUsage', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await logItemUsage('slide', id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'slides:getRecentUsed',
+    async (_event, limit?: number): Promise<IpcResponse<SlideInfo[]>> => {
+      try {
+        const data = await getRecentlyUsedSlides(limit ?? 12)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'slides:getMostUsed',
+    async (_event, limit?: number): Promise<IpcResponse<SlideInfo[]>> => {
+      try {
+        const data = await getMostUsedSlides(limit ?? 12)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'slides:getFavorites',
+    async (_event, limit?: number): Promise<IpcResponse<SlideInfo[]>> => {
+      try {
+        const data = await getFavoriteSlides(limit ?? 50)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   ipcMain.handle(
     'slides:importPptx',
@@ -1562,6 +1649,65 @@ export function registerIpcHandlers(): void {
     async (_event, query: string, limit?: number): Promise<IpcResponse<MediaInfo[]>> => {
       try {
         const data = await searchMedia(query, limit ?? 20)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle('media:toggleFavorite', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await toggleMediaFavorite(id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle('media:logUsage', async (_event, id: string): Promise<IpcResponse<void>> => {
+    try {
+      await logItemUsage('media', id)
+      return { success: true }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { success: false, error: { message } }
+    }
+  })
+
+  ipcMain.handle(
+    'media:getRecentUsed',
+    async (_event, limit?: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await getRecentlyUsedMedia(limit ?? 12)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:getMostUsed',
+    async (_event, limit?: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await getMostUsedMedia(limit ?? 12)
+        return { success: true, data }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'media:getFavorites',
+    async (_event, limit?: number): Promise<IpcResponse<MediaInfo[]>> => {
+      try {
+        const data = await getFavoriteMedia(limit ?? 50)
         return { success: true, data }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)

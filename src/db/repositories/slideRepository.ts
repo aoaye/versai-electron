@@ -7,6 +7,7 @@ export interface SlideInfo {
   title: string
   category?: string
   content: string | null
+  isFavorite?: boolean
   createdAt: Date
   updatedAt: Date
 }

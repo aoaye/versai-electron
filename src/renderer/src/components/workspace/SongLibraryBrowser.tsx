@@ -18,6 +18,7 @@ import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from
 import { Dropdown } from '../ui'
 import { SongWithTags } from '../../../../shared/types'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
+import { QuickAccessStrip } from './QuickAccessStrip'
 
 interface SongLibraryBrowserProps {
   onSelectSong: (song: SongWithTags) => void
@@ -58,6 +59,9 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     selectedTagId,
     favoritesOnly,
     sortBy,
+    songs,
+    recentSongs,
+    mostUsedSongs,
     fetchSongs,
     toggleFavorite,
     setSearchQuery,
@@ -309,6 +313,22 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
           {/* Song List Content */}
           <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[2px]">
+            <QuickAccessStrip
+              pinned={songs
+                .filter((s) => s.isFavorite)
+                .slice(0, 8)
+                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+              recent={recentSongs
+                .slice(0, 8)
+                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+              frequent={mostUsedSongs
+                .slice(0, 8)
+                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+              onSelect={(id) => {
+                const song = songs.find((s) => s.id === id) || recentSongs.find((s) => s.id === id)
+                if (song) onSelectSong(song)
+              }}
+            />
             {loading ? (
               <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center text-text-muted">
                 <Spinner size={20} className="animate-spin text-action-primary" />

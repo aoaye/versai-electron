@@ -66,6 +66,7 @@ export const slides = sqliteTable('slides', {
   title: text('title').notNull(),
   category: text('category').notNull().default('General'),
   content: text('content'),
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
@@ -94,6 +95,7 @@ export const media = sqliteTable('media', {
   height: integer('height'), // pixel height
   loop: integer('loop').default(1), // boolean flag (1 = loop, 0 = play once)
   preload: text('preload').default('auto'), // HTML5 preload option ('auto' | 'metadata' | 'none')
+  isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

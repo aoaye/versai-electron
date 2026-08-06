@@ -3,12 +3,18 @@ import { SlideInfo } from '../../../shared/types'
 
 export interface SlideState {
   slidesList: SlideInfo[]
+  recentUsed: SlideInfo[]
+  mostUsed: SlideInfo[]
+  favoriteSlides: SlideInfo[]
   loading: boolean
   categoryFilter: string
   searchQuery: string
   setCategoryFilter: (category: string) => void
   setSearchQuery: (query: string) => void
   fetchSlides: () => Promise<void>
+  fetchUsageLists: (limit?: number) => Promise<void>
+  toggleFavorite: (id: string) => Promise<void>
+  logUsage: (id: string) => Promise<void>
   createSlideDeck: (title: string, content: string, category?: string) => Promise<void>
   updateSlideDeck: (id: string, title: string, content: string, category?: string) => Promise<void>
   cloneSlideDeck: (id: string) => Promise<void>
@@ -18,6 +24,9 @@ export interface SlideState {
 
 export const useSlideStore = create<SlideState>((set, get) => ({
   slidesList: [],
+  recentUsed: [],
+  mostUsed: [],
+  favoriteSlides: [],
   loading: false,
   categoryFilter: 'All',
   searchQuery: '',
@@ -34,9 +43,51 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       } else {
         set({ loading: false })
       }
+      void get().fetchUsageLists()
     } catch (err) {
       console.error('Failed to fetch slide decks:', err)
       set({ loading: false })
+    }
+  },
+
+  fetchUsageLists: async (limit = 12) => {
+    try {
+      const [recentRes, mostRes, favRes] = await Promise.all([
+        window.api.slides.getRecentUsed(limit),
+        window.api.slides.getMostUsed(limit),
+        window.api.slides.getFavorites(50)
+      ])
+      set({
+        recentUsed: recentRes.success && recentRes.data ? recentRes.data : [],
+        mostUsed: mostRes.success && mostRes.data ? mostRes.data : [],
+        favoriteSlides: favRes.success && favRes.data ? favRes.data : []
+      })
+    } catch (err) {
+      console.error('Failed to fetch slide usage lists:', err)
+    }
+  },
+
+  toggleFavorite: async (id: string) => {
+    try {
+      const res = await window.api.slides.toggleFavorite(id)
+      if (!res.success) return
+      set((state) => ({
+        slidesList: state.slidesList.map((d) =>
+          d.id === id ? { ...d, isFavorite: !d.isFavorite } : d
+        )
+      }))
+      await get().fetchUsageLists()
+    } catch (err) {
+      console.error('Failed to toggle slide favorite:', err)
+    }
+  },
+
+  logUsage: async (id: string) => {
+    try {
+      await window.api.slides.logUsage(id)
+      void get().fetchUsageLists()
+    } catch (err) {
+      console.error('Failed to log slide usage:', err)
     }
   },
 
