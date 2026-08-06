@@ -25,7 +25,8 @@ import {
   Copy,
   ArrowsClockwise,
   FilePdf,
-  Presentation
+  Presentation,
+  Star
 } from '@phosphor-icons/react'
 import * as pdfjsLib from 'pdfjs-dist'
 import {
@@ -39,6 +40,7 @@ import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
+import { QuickAccessStrip } from './QuickAccessStrip'
 import {
   makeSolidColorBackground,
   parseSolidColorBackground,
@@ -100,7 +102,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     setLiveBackgroundMedia,
     goLiveBackgroundMedia,
     reprocessMetadata,
-    previewBackgroundMedia
+    previewBackgroundMedia,
+    recentUsed,
+    mostUsed,
+    favoriteMedia,
+    fetchUsageLists,
+    toggleFavorite,
+    logUsage
   } = useMediaStore()
 
   const [customSolidColor, setCustomSolidColor] = useState(() => {
@@ -119,7 +127,12 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     cloneSlideDeck,
     fetchSlides,
     createSlideDeck,
-    deleteSlideDeck
+    deleteSlideDeck,
+    recentUsed: recentDecks,
+    mostUsed: mostUsedDecks,
+    favoriteSlides,
+    toggleFavorite: toggleSlideFavorite,
+    logUsage: logSlideUsage
   } = useSlideStore()
   const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
   const { toast, updateToast } = useToast()
@@ -172,6 +185,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       isMounted = false
     }
   }, [mediaList, recentUploads])
+
+  useEffect(() => {
+    void fetchUsageLists()
+  }, [fetchUsageLists])
 
   // Automated background reprocessing trigger for items missing metadata/thumbnails
   useEffect(() => {
@@ -497,12 +514,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       }
 
       if (action === 'preview') {
+        void logSlideUsage(deck.id)
         onPreviewSlideDeck?.(deck)
       } else if (action === 'edit') {
         onEditSlideDeck?.(deck)
       } else if (action === 'add') {
+        void logSlideUsage(deck.id)
         onAddSlideDeckToFlow?.(deck)
       } else if (action === 'present') {
+        void logSlideUsage(deck.id)
         if (onPreviewSlideDeck) {
           onPreviewSlideDeck(deck)
         } else {
@@ -782,6 +802,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       setSelectedIds(Array.from(new Set([...selectedIds, ...rangeIds])))
     } else {
       setSelectedIds([item.id])
+      void logUsage(item.id)
       const asBackground = activeCategory === 'loops' || item.mediaType === 'background'
       onSelectMedia(item.filePath, {
         asBackground,
@@ -971,384 +992,422 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Grid of items */}
-      <div className="flex-1 overflow-y-auto p-md flex flex-wrap gap-md items-start content-start min-w-0 scrollbar-thin">
-        {loading && (
-          <div className="text-[10px] text-text-muted font-mono animate-pulse w-full text-center">
-            Loading folder contents...
-          </div>
+      <div className="flex-1 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
+        {activeCategory === 'slides' ? (
+          <QuickAccessStrip
+            pinned={favoriteSlides.map((d) => ({ id: d.id, title: d.title }))}
+            recent={recentDecks.map((d) => ({ id: d.id, title: d.title }))}
+            frequent={mostUsedDecks.map((d) => ({ id: d.id, title: d.title }))}
+            onSelect={(id) => {
+              const deck =
+                slidesList.find((d) => d.id === id) || recentDecks.find((d) => d.id === id)
+              if (deck) {
+                void logSlideUsage(deck.id)
+                onPreviewSlideDeck?.(deck)
+              }
+            }}
+          />
+        ) : (
+          <QuickAccessStrip
+            pinned={favoriteMedia.map((m) => ({ id: m.id, title: m.title }))}
+            recent={recentUsed.map((m) => ({ id: m.id, title: m.title }))}
+            frequent={mostUsed.map((m) => ({ id: m.id, title: m.title }))}
+            onSelect={(id) => {
+              const item =
+                mediaList.find((m) => m.id === id) ||
+                recentUsed.find((m) => m.id === id) ||
+                recentUploads.find((m) => m.id === id)
+              if (item) {
+                void logUsage(item.id)
+                const asBackground = activeCategory === 'loops' || item.mediaType === 'background'
+                onSelectMedia(item.filePath, {
+                  asBackground,
+                  mediaType: item.mediaType,
+                  title: item.title
+                })
+              }
+            }}
+          />
         )}
-
-        {!loading && activeCategory === 'slides' && (
-          <>
-            {/* New Deck Card */}
-            <div
-              onClick={handleCreateNewDeck}
-              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-              title="Create a new slide deck"
-            >
-              <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                <Plus size={16} weight="bold" />
-              </div>
-              <div className="text-[10px] font-bold text-action-primary">New Deck</div>
+        <div className="flex flex-wrap gap-md items-start content-start">
+          {loading && (
+            <div className="text-[10px] text-text-muted font-mono animate-pulse w-full text-center">
+              Loading folder contents...
             </div>
+          )}
 
-            {/* Import PowerPoint Card */}
-            <div
-              onClick={handleImportPowerPoint}
-              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-[#d24726]/60 hover:border-[#d24726] rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-              title="Import PowerPoint presentation (.pptx / .ppsx / .ppt)"
-            >
-              <div className="text-xl flex items-center justify-center h-10 w-10 bg-[#d24726]/10 text-[#d24726] rounded-full">
-                <Presentation size={16} weight="bold" />
+          {!loading && activeCategory === 'slides' && (
+            <>
+              {/* New Deck Card */}
+              <div
+                onClick={handleCreateNewDeck}
+                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+                title="Create a new slide deck"
+              >
+                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
+                  <Plus size={16} weight="bold" />
+                </div>
+                <div className="text-[10px] font-bold text-action-primary">New Deck</div>
               </div>
-              <div className="text-[10px] font-bold text-[#d24726]">Import PPTX</div>
-            </div>
 
-            {/* Import ODP Card */}
-            <div
-              onClick={handleImportOdp}
-              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-              title="Import an OpenDocument Presentation (.odp)"
-            >
-              <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                <BookOpen size={16} weight="bold" />
+              {/* Import PowerPoint Card */}
+              <div
+                onClick={handleImportPowerPoint}
+                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-[#d24726]/60 hover:border-[#d24726] rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+                title="Import PowerPoint presentation (.pptx / .ppsx / .ppt)"
+              >
+                <div className="text-xl flex items-center justify-center h-10 w-10 bg-[#d24726]/10 text-[#d24726] rounded-full">
+                  <Presentation size={16} weight="bold" />
+                </div>
+                <div className="text-[10px] font-bold text-[#d24726]">Import PPTX</div>
               </div>
-              <div className="text-[10px] font-bold text-action-primary">Import ODP</div>
-            </div>
 
-            {/* Import PDF Card */}
-            <div
-              onClick={handleImportPdf}
-              className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
-              title="Import a PDF document"
-            >
-              <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
-                <FilePdf size={16} weight="bold" />
+              {/* Import ODP Card */}
+              <div
+                onClick={handleImportOdp}
+                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+                title="Import an OpenDocument Presentation (.odp)"
+              >
+                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
+                  <BookOpen size={16} weight="bold" />
+                </div>
+                <div className="text-[10px] font-bold text-action-primary">Import ODP</div>
               </div>
-              <div className="text-[10px] font-bold text-action-primary">Import PDF</div>
-            </div>
 
-            {/* List of Decks */}
-            {slidesList
-              .filter((deck) => {
-                const matchesCategory =
-                  categoryFilter === 'All' ||
-                  (deck.category || 'General').toLowerCase() === categoryFilter.toLowerCase()
-                const matchesSearch =
-                  !searchQuery.trim() ||
-                  deck.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (deck.content && deck.content.toLowerCase().includes(searchQuery.toLowerCase()))
-                return matchesCategory && matchesSearch
-              })
-              .map((deck) => {
-                let count = 0
-                const isImported = isImportedDeck(deck)
-                const importType = getImportType(deck)
-                if (deck.content) {
-                  try {
-                    const data = JSON.parse(deck.content)
-                    if (data && typeof data === 'object' && !Array.isArray(data)) {
-                      count = (data.slides || []).length
-                    } else if (Array.isArray(data)) {
-                      count = data.length
+              {/* Import PDF Card */}
+              <div
+                onClick={handleImportPdf}
+                className="flex-shrink-0 w-32 h-[100px] bg-background-elevated/40 border border-dashed border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-center items-center gap-xs cursor-pointer transition-all duration-fast hover:shadow-sm"
+                title="Import a PDF document"
+              >
+                <div className="text-xl flex items-center justify-center h-10 w-10 bg-action-primary/10 text-action-primary rounded-full">
+                  <FilePdf size={16} weight="bold" />
+                </div>
+                <div className="text-[10px] font-bold text-action-primary">Import PDF</div>
+              </div>
+
+              {/* List of Decks */}
+              {slidesList
+                .filter((deck) => {
+                  const matchesCategory =
+                    categoryFilter === 'All' ||
+                    (deck.category || 'General').toLowerCase() === categoryFilter.toLowerCase()
+                  const matchesSearch =
+                    !searchQuery.trim() ||
+                    deck.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    (deck.content && deck.content.toLowerCase().includes(searchQuery.toLowerCase()))
+                  return matchesCategory && matchesSearch
+                })
+                .map((deck) => {
+                  let count = 0
+                  const isImported = isImportedDeck(deck)
+                  const importType = getImportType(deck)
+                  if (deck.content) {
+                    try {
+                      const data = JSON.parse(deck.content)
+                      if (data && typeof data === 'object' && !Array.isArray(data)) {
+                        count = (data.slides || []).length
+                      } else if (Array.isArray(data)) {
+                        count = data.length
+                      }
+                    } catch {
+                      // ignore JSON parse error
                     }
-                  } catch {
-                    // ignore JSON parse error
                   }
-                }
-                return (
-                  <div
-                    key={deck.id}
-                    onClick={() => onPreviewSlideDeck?.(deck)}
-                    onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
-                    onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
-                    className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
-                    title="Right-click for options. Double-click to add to agenda."
-                  >
-                    <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                      {isImported
-                        ? importType === 'pdf'
-                          ? '📄'
-                          : importType === 'odp'
-                            ? '📊'
-                            : '📈'
-                        : '🔲'}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
-                        {deck.title}
-                      </div>
-                      <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
-                        <span>
-                          {count} {count === 1 ? 'Slide' : 'Slides'}
-                        </span>
-                        {deck.category && deck.category !== 'General' && (
-                          <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
-                            {deck.category}
-                          </span>
-                        )}
-                        {isImported && (
-                          <span
-                            className={`text-[7px] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none uppercase ${
-                              importType === 'pdf'
-                                ? 'bg-status-danger'
-                                : importType === 'odp'
-                                  ? 'bg-action-primary'
-                                  : 'bg-[#d24726]'
-                            }`}
-                          >
-                            {importType || 'PPTX'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-          </>
-        )}
-
-        {!loading && isMediaCategory && (
-          <>
-            {/* System/Mock Loops shown at the Root of loops category */}
-            {activeCategory === 'loops' && currentFolderId === null && (
-              <>
-                {systemLoops.map((item) => {
-                  const isSelected = isBuiltInSelected(item)
                   return (
                     <div
-                      key={item.id}
-                      onClick={() => selectBuiltInBackground(item)}
-                      onDoubleClick={() => {
-                        if (item.kind === 'black') {
-                          onDoubleClickMedia?.(SOLID_BLACK_BACKGROUND)
-                        } else if (item.kind === 'color') {
-                          onDoubleClickMedia?.(makeSolidColorBackground(customSolidColor))
-                        } else {
-                          onDoubleClickMedia?.(item.name)
-                        }
-                      }}
-                      className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm relative ${
-                        isSelected
-                          ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
-                          : 'border-border-subtle hover:border-action-primary'
-                      }`}
-                      title={
-                        item.kind === 'color'
-                          ? 'Click to pick a solid color background. Double click to go live.'
-                          : 'Click to preview background. Double click to go live.'
-                      }
+                      key={deck.id}
+                      onClick={() => onPreviewSlideDeck?.(deck)}
+                      onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
+                      onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
+                      className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                      title="Right-click for options. Double-click to add to agenda."
                     >
-                      <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
-                        {item.kind === 'black' ? (
-                          <div className="absolute inset-0 bg-black rounded-sm" />
-                        ) : item.kind === 'color' ? (
-                          <>
-                            <div
-                              className="absolute inset-0 rounded-sm"
-                              style={{ backgroundColor: customSolidColor }}
-                            />
-                            <input
-                              type="color"
-                              value={customSolidColor}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                selectBuiltInBackground(item)
-                              }}
-                              onChange={(e) => {
-                                const hex = e.target.value
-                                setCustomSolidColor(hex)
-                                selectBuiltInBackground(item, hex)
-                              }}
-                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
-                              aria-label="Pick custom background color"
-                            />
-                          </>
-                        ) : (
-                          item.thumbnail
-                        )}
-                        {isSelected && (
-                          <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
-                            <Check size={10} weight="bold" />
-                          </div>
-                        )}
+                      <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
+                        {isImported
+                          ? importType === 'pdf'
+                            ? '📄'
+                            : importType === 'odp'
+                              ? '📊'
+                              : '📈'
+                          : '🔲'}
                       </div>
-                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                        {item.name}
+                      <div className="flex flex-col min-w-0">
+                        <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                          {deck.title}
+                        </div>
+                        <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
+                          <span>
+                            {count} {count === 1 ? 'Slide' : 'Slides'}
+                          </span>
+                          {deck.category && deck.category !== 'General' && (
+                            <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                              {deck.category}
+                            </span>
+                          )}
+                          {isImported && (
+                            <span
+                              className={`text-[7px] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none uppercase ${
+                                importType === 'pdf'
+                                  ? 'bg-status-danger'
+                                  : importType === 'odp'
+                                    ? 'bg-action-primary'
+                                    : 'bg-[#d24726]'
+                              }`}
+                            >
+                              {importType || 'PPTX'}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )
                 })}
-              </>
-            )}
+            </>
+          )}
 
-            {/* List of Logical Folders */}
-            {folders.map((folder) => (
-              <div
-                key={folder.id}
-                onDoubleClick={() => navigateToFolder(folder.id, folder.name)}
-                onContextMenu={(e) => handleContextMenu(e, 'folder', { folder })}
-                className="flex-shrink-0 w-[168px] h-[130px] bg-background/60 border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
-                title="Double click to open. Right click to manage."
-              >
-                <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
-                  <Folder size={28} weight="fill" className="text-[#facc15]" />
+          {!loading && isMediaCategory && (
+            <>
+              {/* System/Mock Loops shown at the Root of loops category */}
+              {activeCategory === 'loops' && currentFolderId === null && (
+                <>
+                  {systemLoops.map((item) => {
+                    const isSelected = isBuiltInSelected(item)
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => selectBuiltInBackground(item)}
+                        onDoubleClick={() => {
+                          if (item.kind === 'black') {
+                            onDoubleClickMedia?.(SOLID_BLACK_BACKGROUND)
+                          } else if (item.kind === 'color') {
+                            onDoubleClickMedia?.(makeSolidColorBackground(customSolidColor))
+                          } else {
+                            onDoubleClickMedia?.(item.name)
+                          }
+                        }}
+                        className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm relative ${
+                          isSelected
+                            ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                            : 'border-border-subtle hover:border-action-primary'
+                        }`}
+                        title={
+                          item.kind === 'color'
+                            ? 'Click to pick a solid color background. Double click to go live.'
+                            : 'Click to preview background. Double click to go live.'
+                        }
+                      >
+                        <div className="text-2xl flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                          {item.kind === 'black' ? (
+                            <div className="absolute inset-0 bg-black rounded-sm" />
+                          ) : item.kind === 'color' ? (
+                            <>
+                              <div
+                                className="absolute inset-0 rounded-sm"
+                                style={{ backgroundColor: customSolidColor }}
+                              />
+                              <input
+                                type="color"
+                                value={customSolidColor}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  selectBuiltInBackground(item)
+                                }}
+                                onChange={(e) => {
+                                  const hex = e.target.value
+                                  setCustomSolidColor(hex)
+                                  selectBuiltInBackground(item, hex)
+                                }}
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
+                                aria-label="Pick custom background color"
+                              />
+                            </>
+                          ) : (
+                            item.thumbnail
+                          )}
+                          {isSelected && (
+                            <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                              <Check size={10} weight="bold" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                          {item.name}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </>
+              )}
+
+              {/* List of Logical Folders */}
+              {folders.map((folder) => (
+                <div
+                  key={folder.id}
+                  onDoubleClick={() => navigateToFolder(folder.id, folder.name)}
+                  onContextMenu={(e) => handleContextMenu(e, 'folder', { folder })}
+                  className="flex-shrink-0 w-[168px] h-[130px] bg-background/60 border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                  title="Double click to open. Right click to manage."
+                >
+                  <div className="flex items-center justify-center flex-1 bg-[#fef08a]/20 border border-[#fde047]/10 rounded-sm">
+                    <Folder size={28} weight="fill" className="text-[#facc15]" />
+                  </div>
+                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                    {folder.name}
+                  </div>
                 </div>
-                <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                  {folder.name}
+              ))}
+
+              {/* List of Media Items */}
+              {mediaList.map((item, index) => {
+                const isSelected = selectedIds.includes(item.id)
+                const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
+                return (
+                  <div
+                    key={item.id}
+                    onClick={(e) => handleItemClick(e, item, index, mediaList)}
+                    onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+                    onContextMenu={(e) => {
+                      if (!selectedIds.includes(item.id)) {
+                        setSelectedIds([item.id])
+                      }
+                      handleContextMenu(e, 'media', { media: item })
+                    }}
+                    className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
+                      isSelected
+                        ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                        : 'border-border-subtle hover:border-action-primary'
+                    }`}
+                    title="Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options."
+                  >
+                    <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                      {getMediaThumbnail(item)}
+                      {isSelected && (
+                        <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                          <Check size={10} weight="bold" />
+                        </div>
+                      )}
+                      {resTag && (
+                        <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
+                          {resTag}
+                        </span>
+                      )}
+                      {shouldShowDuration(item) && (
+                        <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
+                          {formatDuration(item.duration!)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                      {item.title}
+                    </div>
+                  </div>
+                )
+              })}
+
+              {folders.length === 0 &&
+                mediaList.length === 0 &&
+                (activeCategory !== 'loops' || currentFolderId !== null) && (
+                  <div className="text-[10px] text-text-muted font-mono w-full text-center">
+                    This folder is empty. Click Import to add files.
+                  </div>
+                )}
+            </>
+          )}
+
+          {!loading && activeCategory === 'recent' && (
+            <>
+              {recentUploads.map((item, index) => {
+                const isMissing = missingIds.includes(item.id)
+                const isSelected = selectedIds.includes(item.id)
+                const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
+                return (
+                  <div
+                    key={item.id}
+                    onClick={(e) => handleItemClick(e, item, index, recentUploads)}
+                    onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
+                    onContextMenu={(e) => {
+                      if (!selectedIds.includes(item.id)) {
+                        setSelectedIds([item.id])
+                      }
+                      handleContextMenu(e, 'media', { media: item })
+                    }}
+                    className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
+                      isSelected
+                        ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
+                        : isMissing
+                          ? 'border-status-warning/60 bg-status-warning/5 hover:border-status-warning'
+                          : 'border-border-subtle hover:border-action-primary'
+                    }`}
+                    title={
+                      isMissing
+                        ? 'File missing from disk. Right click or click badge to relink.'
+                        : 'Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options.'
+                    }
+                  >
+                    <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
+                      {getMediaThumbnail(item)}
+                      {isSelected && (
+                        <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
+                          <Check size={10} weight="bold" />
+                        </div>
+                      )}
+                      {isMissing && !isSelected && (
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setIsRecoveryOpen(true)
+                          }}
+                          className="absolute top-[4px] left-[4px] bg-status-warning text-black font-bold text-[8px] px-xs py-[1px] rounded flex items-center gap-3xs shadow-md z-10 hover:scale-105 transition-transform"
+                          title="File missing from disk. Click to recover."
+                        >
+                          <Warning size={10} weight="fill" />
+                          <span>Missing</span>
+                        </div>
+                      )}
+                      {resTag && (
+                        <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
+                          {resTag}
+                        </span>
+                      )}
+                      {shouldShowDuration(item) && (
+                        <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
+                          {formatDuration(item.duration!)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
+                      {item.title}
+                    </div>
+                  </div>
+                )
+              })}
+
+              {recentUploads.length === 0 && (
+                <div className="text-[10px] text-text-muted font-mono w-full text-center">
+                  No recent uploads found.
+                </div>
+              )}
+            </>
+          )}
+
+          {!loading &&
+            activeCategory === 'themes' &&
+            mediaItems.themes.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => onSelectMedia(item.name)}
+                className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm"
+              >
+                <div className="text-xl flex items-center justify-center h-12 bg-background-secondary rounded-sm">
+                  {item.thumbnail}
+                </div>
+                <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                  {item.name}
                 </div>
               </div>
             ))}
-
-            {/* List of Media Items */}
-            {mediaList.map((item, index) => {
-              const isSelected = selectedIds.includes(item.id)
-              const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
-              return (
-                <div
-                  key={item.id}
-                  onClick={(e) => handleItemClick(e, item, index, mediaList)}
-                  onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
-                  onContextMenu={(e) => {
-                    if (!selectedIds.includes(item.id)) {
-                      setSelectedIds([item.id])
-                    }
-                    handleContextMenu(e, 'media', { media: item })
-                  }}
-                  className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
-                    isSelected
-                      ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
-                      : 'border-border-subtle hover:border-action-primary'
-                  }`}
-                  title="Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options."
-                >
-                  <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
-                    {getMediaThumbnail(item)}
-                    {isSelected && (
-                      <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
-                        <Check size={10} weight="bold" />
-                      </div>
-                    )}
-                    {resTag && (
-                      <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
-                        {resTag}
-                      </span>
-                    )}
-                    {shouldShowDuration(item) && (
-                      <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                        {formatDuration(item.duration!)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                    {item.title}
-                  </div>
-                </div>
-              )
-            })}
-
-            {folders.length === 0 &&
-              mediaList.length === 0 &&
-              (activeCategory !== 'loops' || currentFolderId !== null) && (
-                <div className="text-[10px] text-text-muted font-mono w-full text-center">
-                  This folder is empty. Click Import to add files.
-                </div>
-              )}
-          </>
-        )}
-
-        {!loading && activeCategory === 'recent' && (
-          <>
-            {recentUploads.map((item, index) => {
-              const isMissing = missingIds.includes(item.id)
-              const isSelected = selectedIds.includes(item.id)
-              const resTag = getResolutionBadge(item.mediaType, item.width, item.height)
-              return (
-                <div
-                  key={item.id}
-                  onClick={(e) => handleItemClick(e, item, index, recentUploads)}
-                  onDoubleClick={() => onDoubleClickMedia?.(item.filePath)}
-                  onContextMenu={(e) => {
-                    if (!selectedIds.includes(item.id)) {
-                      setSelectedIds([item.id])
-                    }
-                    handleContextMenu(e, 'media', { media: item })
-                  }}
-                  className={`flex-shrink-0 w-[168px] h-[130px] bg-background border rounded-md p-xs flex flex-col gap-[5px] cursor-pointer transition-all duration-fast hover:shadow-sm group relative ${
-                    isSelected
-                      ? 'border-action-primary ring-2 ring-action-primary/50 bg-action-primary/5'
-                      : isMissing
-                        ? 'border-status-warning/60 bg-status-warning/5 hover:border-status-warning'
-                        : 'border-border-subtle hover:border-action-primary'
-                  }`}
-                  title={
-                    isMissing
-                      ? 'File missing from disk. Right click or click badge to relink.'
-                      : 'Click to preview background. Double click to go live. Shift/Ctrl+Click to multi-select. Right click for options.'
-                  }
-                >
-                  <div className="flex items-center justify-center flex-1 bg-background-secondary rounded-sm overflow-hidden relative">
-                    {getMediaThumbnail(item)}
-                    {isSelected && (
-                      <div className="absolute top-[4px] left-[4px] bg-action-primary text-white p-[2px] rounded-full z-10 shadow-sm">
-                        <Check size={10} weight="bold" />
-                      </div>
-                    )}
-                    {isMissing && !isSelected && (
-                      <div
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setIsRecoveryOpen(true)
-                        }}
-                        className="absolute top-[4px] left-[4px] bg-status-warning text-black font-bold text-[8px] px-xs py-[1px] rounded flex items-center gap-3xs shadow-md z-10 hover:scale-105 transition-transform"
-                        title="File missing from disk. Click to recover."
-                      >
-                        <Warning size={10} weight="fill" />
-                        <span>Missing</span>
-                      </div>
-                    )}
-                    {resTag && (
-                      <span className="absolute top-[4px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none z-10">
-                        {resTag}
-                      </span>
-                    )}
-                    {shouldShowDuration(item) && (
-                      <span className="absolute bottom-[3px] right-[4px] bg-black/75 text-white text-[9px] font-mono px-[4px] py-[1px] rounded-sm leading-none">
-                        {formatDuration(item.duration!)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[10px] font-semibold text-text-secondary truncate text-center leading-tight py-[2px]">
-                    {item.title}
-                  </div>
-                </div>
-              )
-            })}
-
-            {recentUploads.length === 0 && (
-              <div className="text-[10px] text-text-muted font-mono w-full text-center">
-                No recent uploads found.
-              </div>
-            )}
-          </>
-        )}
-
-        {!loading &&
-          activeCategory === 'themes' &&
-          mediaItems.themes.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => onSelectMedia(item.name)}
-              className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm"
-            >
-              <div className="text-xl flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                {item.thumbnail}
-              </div>
-              <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
-                {item.name}
-              </div>
-            </div>
-          ))}
+        </div>
       </div>
 
       {/* Inline Overlay Modal for Creating/Renaming Folders and Items */}
@@ -1429,6 +1488,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               )}
               <button
                 type="button"
+                onClick={() => {
+                  void toggleSlideFavorite(contextMenu.deck!.id)
+                  setContextMenu(null)
+                }}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+              >
+                <Star size={11} weight={contextMenu.deck?.isFavorite ? 'fill' : 'bold'} />
+                {contextMenu.deck?.isFavorite ? 'Unpin' : 'Pin'} Slide Deck
+              </button>
+              <button
+                type="button"
                 onClick={() => handleContextAction('clone', { deck: contextMenu.deck })}
                 className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
@@ -1485,6 +1555,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
           {contextMenu.type === 'media' && contextMenu.media && (
             <>
+              <button
+                type="button"
+                onClick={() => {
+                  void toggleFavorite(contextMenu.media!.id)
+                  setContextMenu(null)
+                }}
+                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+              >
+                <Star size={11} weight={contextMenu.media.isFavorite ? 'fill' : 'bold'} />
+                {contextMenu.media.isFavorite ? 'Unpin' : 'Pin'} Media
+              </button>
               <button
                 type="button"
                 onClick={() => handleContextAction('present', { media: contextMenu.media })}

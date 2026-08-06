@@ -23,6 +23,7 @@ export interface MediaInfo {
   height?: number | null
   loop?: number | null
   preload?: string | null
+  isFavorite?: boolean
   createdAt: Date
   updatedAt: Date
 }

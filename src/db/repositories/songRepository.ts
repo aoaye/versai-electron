@@ -1,6 +1,7 @@
 import { eq, desc, sql, count } from 'drizzle-orm'
 import { getDb } from '../db'
 import { songs, tags, songTags, recentItems } from '../schema'
+import { logItemUsage } from './usageRepository'
 
 export interface SongTagInfo {
   id: string
@@ -210,17 +211,7 @@ export async function toggleSongFavorite(id: string): Promise<void> {
  * Log when a song is used (e.g. presented or opened).
  */
 export async function logSongUsage(songId: string): Promise<void> {
-  const db = getDb()
-  const id = `recent-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
-  await db
-    .insert(recentItems)
-    .values({
-      id,
-      itemType: 'song',
-      itemId: songId,
-      openedAt: new Date()
-    })
-    .run()
+  await logItemUsage('song', songId)
 }
 
 /**

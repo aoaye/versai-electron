@@ -81,6 +81,9 @@ export interface ServiceFlowProps {
   onApplyTemplate?: () => void
   onSaveTemplate?: () => void
   dragHandle?: React.ReactNode
+  /** VRS-061: frequently used songs when the flow is empty */
+  suggestedSongs?: { id: string; title: string }[]
+  onAddSuggestedSong?: (id: string) => void
 }
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
@@ -402,7 +405,9 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onClearAll,
   onApplyTemplate,
   onSaveTemplate,
-  dragHandle
+  dragHandle,
+  suggestedSongs = [],
+  onAddSuggestedSong
 }) => {
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -561,10 +566,29 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         </DndContext>
 
         {items.length === 0 && (
-          <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
-            <Presentation size={28} weight="thin" className="text-text-muted" />
-            <span className="text-[10px] text-text-muted font-medium">No items in service</span>
+          <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center">
+            <Presentation size={28} weight="thin" className="text-text-muted opacity-50" />
+            <span className="text-[10px] text-text-muted font-medium opacity-70">
+              No items in service
+            </span>
             <span className="text-[9px] text-text-muted/70">Click + to add agenda items</span>
+            {suggestedSongs.length > 0 && onAddSuggestedSong && (
+              <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
+                <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">
+                  Frequently used
+                </span>
+                {suggestedSongs.slice(0, 5).map((song) => (
+                  <button
+                    key={song.id}
+                    type="button"
+                    onClick={() => onAddSuggestedSong(song.id)}
+                    className="w-full truncate text-left px-2xs py-[3px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated hover:border-action-primary/40 cursor-pointer text-text-primary"
+                  >
+                    {song.title}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

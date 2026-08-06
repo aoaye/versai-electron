@@ -313,6 +313,7 @@ export interface VersaiAPI {
     logRecentUsage: (id: string) => Promise<IpcResponse<void>>
     getRecent: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
     getMostUsed: (limit?: number) => Promise<IpcResponse<SongWithTags[]>>
+    getSuggestedStarters: (limit?: number) => Promise<IpcResponse<string[]>>
     create: (
       songData: {
         id: string
@@ -435,6 +436,11 @@ export interface VersaiAPI {
     ) => Promise<IpcResponse<void>>
     delete: (id: string) => Promise<IpcResponse<void>>
     clone: (id: string) => Promise<IpcResponse<SlideInfo>>
+    toggleFavorite: (id: string) => Promise<IpcResponse<void>>
+    logUsage: (id: string) => Promise<IpcResponse<void>>
+    getRecentUsed: (limit?: number) => Promise<IpcResponse<SlideInfo[]>>
+    getMostUsed: (limit?: number) => Promise<IpcResponse<SlideInfo[]>>
+    getFavorites: (limit?: number) => Promise<IpcResponse<SlideInfo[]>>
     importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
     importPowerPoint: () => Promise<IpcResponse<SlideInfo>>
     importOdp: () => Promise<IpcResponse<SlideInfo>>
@@ -468,6 +474,11 @@ export interface VersaiAPI {
     renameItem: (id: string, title: string) => Promise<IpcResponse<void>>
     getRecent: (limit: number) => Promise<IpcResponse<MediaInfo[]>>
     search: (query: string, limit?: number) => Promise<IpcResponse<MediaInfo[]>>
+    toggleFavorite: (id: string) => Promise<IpcResponse<void>>
+    logUsage: (id: string) => Promise<IpcResponse<void>>
+    getRecentUsed: (limit?: number) => Promise<IpcResponse<MediaInfo[]>>
+    getMostUsed: (limit?: number) => Promise<IpcResponse<MediaInfo[]>>
+    getFavorites: (limit?: number) => Promise<IpcResponse<MediaInfo[]>>
     reprocessMetadata: (id: string) => Promise<IpcResponse<MediaInfo>>
     reprocessMissingThumbnails: () => Promise<IpcResponse<{ reprocessedCount: number }>>
     updateOptions: (
@@ -495,6 +506,7 @@ export interface SlideInfo {
   title: string
   category?: string
   content: string | null
+  isFavorite?: boolean
   createdAt: Date
   updatedAt: Date
 }
@@ -548,6 +560,7 @@ export interface MediaInfo {
   height?: number | null
   loop?: boolean | null
   preload?: 'auto' | 'metadata' | 'none' | null
+  isFavorite?: boolean
   createdAt: Date
   updatedAt: Date
 }

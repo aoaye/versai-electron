@@ -344,12 +344,14 @@ export async function runGlobalSearch(
   return capped.slice(0, limit * 5)
 }
 
-/** Build usage signals from current library state (VRS-061 will own persistence). */
+/** Build usage signals from current library state (VRS-061). */
 export function buildUsageSignals(input: {
   songs?: SongWithTags[]
   recentSongs?: SongWithTags[]
   mostUsedSongs?: SongWithTags[]
   recentMedia?: MediaInfo[]
+  mostUsedMedia?: MediaInfo[]
+  favoriteMediaIds?: string[]
 }): SearchUsageSignals {
   const recentIds = new Set<string>()
   for (const s of input.recentSongs || []) recentIds.add(`song:${s.id}`)
@@ -359,12 +361,17 @@ export function buildUsageSignals(input: {
   for (const s of input.songs || []) {
     if (s.isFavorite) favoriteIds.add(`song:${s.id}`)
   }
+  for (const id of input.favoriteMediaIds || []) favoriteIds.add(`media:${id}`)
 
-  // mostUsedSongs is ordered by frequency desc; synthesize relative counts
+  // mostUsed* lists are ordered by frequency desc; synthesize relative counts
   const usageCounts = new Map<string, number>()
-  const mostUsed = input.mostUsedSongs || []
-  mostUsed.forEach((s, index) => {
-    usageCounts.set(`song:${s.id}`, mostUsed.length - index)
+  const mostUsedSongs = input.mostUsedSongs || []
+  mostUsedSongs.forEach((s, index) => {
+    usageCounts.set(`song:${s.id}`, mostUsedSongs.length - index)
+  })
+  const mostUsedMedia = input.mostUsedMedia || []
+  mostUsedMedia.forEach((m, index) => {
+    usageCounts.set(`media:${m.id}`, mostUsedMedia.length - index)
   })
 
   return { recentIds, favoriteIds, usageCounts }
