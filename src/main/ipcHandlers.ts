@@ -55,7 +55,7 @@ import {
   deleteSlide,
   cloneSlide
 } from '../db/repositories/slideRepository'
-import { importPptxPresentation } from './services/pptxService'
+import { importPptxPresentation, parsePptxVisualSlides } from './services/pptxService'
 import {
   importPowerPoint,
   importOdp,
@@ -741,7 +741,20 @@ export function registerIpcHandlers(): void {
   )
 
   ipcMain.handle('slides:importPowerPoint', async (): Promise<IpcResponse<SlideInfo>> => {
-    return importPowerPoint()
+    try {
+      const result = await dialog.showOpenDialog({
+        properties: ['openFile'],
+        filters: [{ name: 'PowerPoint Presentations', extensions: ['pptx', 'ppsx', 'ppt'] }]
+      })
+      if (result.canceled || result.filePaths.length === 0) {
+        return { success: false, error: { message: 'Selection canceled' } }
+      }
+      const importedDeck = await importPptxPresentation(result.filePaths[0])
+      return { success: true, data: importedDeck }
+    } catch (comError: unknown) {
+      console.warn('COM PPTX import failed, falling back to OOXML parse:', comError)
+      return importPowerPoint()
+    }
   })
 
   ipcMain.handle('slides:importOdp', async (): Promise<IpcResponse<SlideInfo>> => {
@@ -776,16 +789,33 @@ export function registerIpcHandlers(): void {
         const ext = path.extname(filePath).toLowerCase()
         const agendaAssetsDir = path.join(app.getPath('userData'), 'media', 'agenda_temp')
         if (ext === '.pptx' || ext === '.ppsx' || ext === '.ppt') {
-          const parsed = await parsePowerPointFromPath(filePath, {
-            persistAssetsDir: agendaAssetsDir,
-            deckId: `agenda-pptx-${Date.now()}`
-          })
-          return {
-            success: true,
-            data: {
-              title: parsed.title,
-              slides: parsed.slides,
-              importType: parsed.importType
+          const deckId = `agenda-pptx-${Date.now()}`
+          try {
+            const visual = await parsePptxVisualSlides(filePath, {
+              deckId,
+              outputDir: path.join(agendaAssetsDir, deckId)
+            })
+            return {
+              success: true,
+              data: {
+                title: visual.title,
+                slides: visual.slides,
+                importType: visual.importType
+              }
+            }
+          } catch (comError: unknown) {
+            console.warn('Agenda COM PPTX import failed, falling back to OOXML parse:', comError)
+            const parsed = await parsePowerPointFromPath(filePath, {
+              persistAssetsDir: agendaAssetsDir,
+              deckId
+            })
+            return {
+              success: true,
+              data: {
+                title: parsed.title,
+                slides: parsed.slides,
+                importType: parsed.importType
+              }
             }
           }
         }

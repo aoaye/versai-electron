@@ -1210,7 +1210,7 @@ function App(): React.JSX.Element {
     async (deck: SlideInfo): Promise<void> => {
       if (
         window.confirm(
-          `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`
+          `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
         )
       ) {
         try {
@@ -1220,22 +1220,35 @@ function App(): React.JSX.Element {
           if (parsed.slides) {
             nativeSlides = parsed.slides.map((s: ProjectSlide) => {
               const { elements, ...rest } = s
+              const textFromElements = elements
+                ? elements
+                    .map((e: SlideElement) => e.text || '')
+                    .filter(Boolean)
+                    .join('\n')
+                : ''
+              const visualPath = s.backgroundImage || s.imagePath
               return {
                 ...rest,
-                text: elements
-                  ? elements
-                      .map((e: SlideElement) => e.text || '')
-                      .filter(Boolean)
-                      .join('\n')
-                  : s.text || '',
-                layout: s.layout || 'text-only'
+                text: textFromElements || s.text || '',
+                // Keep designed slide as background; editable text sits on top
+                layout: 'text-only' as const,
+                backgroundType: visualPath ? ('image' as const) : rest.backgroundType || 'color',
+                backgroundImage: visualPath || rest.backgroundImage,
+                backgroundColor: rest.backgroundColor || '#000000',
+                imagePath: undefined,
+                textColor: rest.textColor || '#ffffff',
+                elements: undefined
               }
             })
           } else if (Array.isArray(parsed)) {
             nativeSlides = parsed
           }
 
-          const payload = JSON.stringify(nativeSlides)
+          const payload = JSON.stringify({
+            type: 'native',
+            loop: parsed.loop !== undefined ? parsed.loop : true,
+            slides: nativeSlides
+          })
           await window.api.slides.update(deck.id, { content: payload })
           toast(`Converted "${deck.title}" to a native editable deck`, 'success')
 
@@ -1606,7 +1619,7 @@ function App(): React.JSX.Element {
 
         // Temporary agenda presentations (not added to permanent slides library)
         if (['pptx', 'ppsx', 'ppt', 'odp'].includes(ext)) {
-          const toastId = toast(`Importing "${baseName}" into Agenda…`, 'info')
+          const toastId = toast(`Importing "${baseName}" into Agenda…`, 'info', 0)
           const parsed = await window.api.slides.parseForAgenda(filePath)
           if (!parsed.success || !parsed.data) {
             updateToast(toastId, {
@@ -1627,14 +1640,15 @@ function App(): React.JSX.Element {
           setHasUnsavedChanges(true)
           updateToast(toastId, {
             message: `Added "${newItem.title}" to Agenda (${parsed.data.slides.length} slides)`,
-            type: 'success'
+            type: 'success',
+            duration: 4000
           })
           if (items.length === 0) handleSelectService(newItemId)
           return
         }
 
         if (ext === 'pdf') {
-          const toastId = toast(`Importing PDF "${baseName}" into Agenda…`, 'info')
+          const toastId = toast(`Importing PDF "${baseName}" into Agenda…`, 'info', 0)
           try {
             const bufferRes = await window.api.fs.readFileBuffer(filePath)
             if (!bufferRes.success || !bufferRes.data) {
@@ -1644,33 +1658,8 @@ function App(): React.JSX.Element {
               })
               return
             }
-            const pdfjsLib = await import('pdfjs-dist')
-            pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-              'pdfjs-dist/build/pdf.worker.min.mjs',
-              import.meta.url
-            ).toString()
-            const rawData = bufferRes.data
-            const pdfData = new Uint8Array(
-              rawData.buffer
-                ? (rawData.buffer as ArrayBuffer)
-                : (rawData as unknown as ArrayLike<number>)
-            )
-            const pdf = await pdfjsLib.getDocument({ data: pdfData }).promise
-            const pagesData: { text: string; dataUrl: string }[] = []
-            for (let i = 1; i <= pdf.numPages; i++) {
-              const page = await pdf.getPage(i)
-              const viewport = page.getViewport({ scale: 1.5 })
-              const canvas = document.createElement('canvas')
-              const context = canvas.getContext('2d')
-              canvas.height = viewport.height
-              canvas.width = viewport.width
-              await page.render({ canvasContext: context!, viewport, canvas }).promise
-              const textContent = await page.getTextContent()
-              const pageText = textContent.items
-                .map((item) => (item as { str: string }).str)
-                .join(' ')
-              pagesData.push({ text: pageText, dataUrl: canvas.toDataURL('image/png') })
-            }
+            const { rasterizePdfBuffer } = await import('./utils/pdfImport')
+            const pagesData = await rasterizePdfBuffer(bufferRes.data)
             const materialize = await window.api.slides.materializePdfForAgenda(baseName, pagesData)
             if (!materialize.success || !materialize.data) {
               updateToast(toastId, {
@@ -1691,7 +1680,8 @@ function App(): React.JSX.Element {
             setHasUnsavedChanges(true)
             updateToast(toastId, {
               message: `Added PDF "${newItem.title}" to Agenda (${materialize.data.slides.length} pages)`,
-              type: 'success'
+              type: 'success',
+              duration: 4000
             })
             if (items.length === 0) handleSelectService(newItemId)
           } catch (e: unknown) {

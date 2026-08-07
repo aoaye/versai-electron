@@ -65,6 +65,8 @@ export interface SlideElement {
 export interface ProjectSlide {
   id: string
   text: string
+  /** Solid color for slide text (native decks). Defaults to white in renderers. */
+  textColor?: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
   backgroundType?: 'color' | 'image' | 'video' | 'none'

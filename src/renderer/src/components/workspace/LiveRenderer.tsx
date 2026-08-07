@@ -333,6 +333,8 @@ export function LiveRenderer({
       )
     }
 
+    const textColor = slide?.textColor || '#ffffff'
+
     switch (layout) {
       case 'text-only':
         return (
@@ -340,7 +342,8 @@ export function LiveRenderer({
             className={`flex-1 flex items-center justify-center z-10 ${compact ? 'p-xs' : 'p-[5vw]'}`}
           >
             <h1
-              className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
+              className={`font-bold text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
+              style={{ color: textColor }}
             >
               {text}
             </h1>
@@ -360,7 +363,8 @@ export function LiveRenderer({
               className={`flex-1 flex items-center justify-center ${compact ? 'p-xs' : 'p-[4vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                style={{ color: textColor }}
               >
                 {text}
               </h1>
@@ -386,7 +390,8 @@ export function LiveRenderer({
               className={`flex-1 flex items-center justify-center bg-black/40 backdrop-blur-sm ${compact ? 'p-xs' : 'p-[4vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                style={{ color: textColor }}
               >
                 {text}
               </h1>
@@ -406,7 +411,8 @@ export function LiveRenderer({
               className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
             >
               <h1
-                className={`font-bold text-white leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+                style={{ color: textColor }}
               >
                 {text}
               </h1>
@@ -424,6 +430,7 @@ export function LiveRenderer({
       activeLiveSlide &&
       (activeLiveSlide.text ||
         activeLiveSlide.imagePath ||
+        activeLiveSlide.backgroundImage ||
         (activeLiveSlide.elements && activeLiveSlide.elements.length > 0))
     )
 

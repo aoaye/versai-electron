@@ -5,7 +5,7 @@ import { existsSync } from 'fs'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { createSlide } from '../../db/repositories/slideRepository'
-import { SlideInfo } from '../../shared/types'
+import { ProjectSlide, SlideInfo } from '../../shared/types'
 import { parseUnpackedPptxFolder, ParsedSlideText } from './pptxParser'
 
 export interface PptxExportScriptResult {
@@ -14,6 +14,14 @@ export interface PptxExportScriptResult {
   images: string[]
   unpackedDir: string
   error?: string
+}
+
+export interface ParsedPptxVisualDeck {
+  title: string
+  slides: ProjectSlide[]
+  sourcePath: string
+  importType: 'pptx'
+  usedComExport: boolean
 }
 
 /**
@@ -63,7 +71,7 @@ export async function runPowerShellPptxExport(
         '-OutputDir',
         outputDir
       ],
-      { timeout: 60000 }
+      { timeout: 120000 }
     )
 
     const jsonStart = stdout.indexOf('{')
@@ -83,7 +91,7 @@ export async function runPowerShellPptxExport(
     slideCount: 0,
     images: [],
     unpackedDir,
-    error: 'PowerShell execution unvailable or failed'
+    error: 'PowerShell execution unavailable or failed'
   }
 }
 
@@ -99,45 +107,42 @@ export interface PptxSlideObject {
   imagePath: string
   transition: string
   transitionDuration: number
-}
-
-export const pptxService = {
-  getExportScriptPath,
-  runPowerShellPptxExport,
-  importPptxPresentation
+  textColor?: string
 }
 
 /**
- * Pipeline to import a PowerPoint (.pptx) file into a VersAI slide deck.
- * Combines PowerShell COM PNG slide export and JSZip/unzipped XML text parsing.
+ * Parse a PowerPoint file into image-backed slides via COM PNG export + XML text.
+ * Does not persist to the slides library (safe for Agenda temporary adds).
  */
-export async function importPptxPresentation(filePath: string): Promise<SlideInfo> {
+export async function parsePptxVisualSlides(
+  filePath: string,
+  options?: { deckId?: string; outputDir?: string }
+): Promise<ParsedPptxVisualDeck> {
   if (!filePath) {
     throw new Error('File path required')
   }
 
   const ext = path.extname(filePath).toLowerCase()
-  if (ext !== '.pptx' && ext !== '.ppt') {
-    throw new Error(`Unsupported file extension: ${ext}. Expected .pptx or .ppt`)
+  if (ext !== '.pptx' && ext !== '.ppt' && ext !== '.ppsx') {
+    throw new Error(`Unsupported file extension: ${ext}. Expected .pptx, .ppsx, or .ppt`)
   }
 
   if (!existsSync(filePath)) {
     throw new Error(`File not found: ${filePath}`)
   }
 
-  const deckTitle = path.basename(filePath, ext)
-  const deckId = `slides-pptx-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
+  const title = path.basename(filePath, ext)
+  const deckId =
+    options?.deckId || `slides-pptx-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
   const baseOutputDir = app
     ? app.getPath('userData')
     : path.join(process.cwd(), 'temp_pptx_imports')
-  const outputDir = path.join(baseOutputDir, 'pptx_exports', deckId)
+  const outputDir = options?.outputDir || path.join(baseOutputDir, 'pptx_exports', deckId)
 
   await fs.mkdir(outputDir, { recursive: true })
 
-  // 1. Run PowerShell COM Export & Archive Extractor
   const exportResult = await pptxService.runPowerShellPptxExport(filePath, outputDir)
 
-  // 2. Locate exported slide PNG images
   let pngImagePaths: string[] = []
   try {
     const files = await fs.readdir(outputDir)
@@ -152,52 +157,94 @@ export async function importPptxPresentation(filePath: string): Promise<SlideInf
     console.warn('Could not read export directory PNGs:', e)
   }
 
-  // 3. Extract text frames from XML
-  const unpackedDir = exportResult.unpackedDir || path.join(outputDir, 'unpacked')
-  const parsedTexts: ParsedSlideText[] = await parseUnpackedPptxFolder(unpackedDir)
+  // Prefer script-reported image paths when present
+  if (pngImagePaths.length === 0 && exportResult.images?.length) {
+    pngImagePaths = exportResult.images
+      .map((p) => (path.isAbsolute(p) ? p : path.join(outputDir, p)))
+      .filter((p) => existsSync(p) || /\.png$/i.test(p))
+  }
 
-  // 4. Combine into unified slide structures
+  const unpackedDir = exportResult.unpackedDir || path.join(outputDir, 'unpacked')
+  let parsedTexts: ParsedSlideText[] = []
+  try {
+    parsedTexts = await parseUnpackedPptxFolder(unpackedDir)
+  } catch (e) {
+    console.warn('Failed to parse unpacked PPTX text:', e)
+  }
+
+  const usedComExport = pngImagePaths.length > 0
+  if (!usedComExport) {
+    console.warn(
+      'PowerPoint COM PNG export produced no images; using text-only fallback slides.',
+      exportResult.error || ''
+    )
+  }
+
   const maxSlides = Math.max(pngImagePaths.length, parsedTexts.length, 1)
-  const slideObjects: PptxSlideObject[] = []
+  const slides: ProjectSlide[] = []
 
   for (let i = 0; i < maxSlides; i++) {
     const textData = parsedTexts[i]
     const pngPath = pngImagePaths[i]
-
     const slideTitle = textData?.title || `Slide ${i + 1}`
-    const slideBody = textData?.body || ''
     const fullText = textData?.text || slideTitle
 
-    let imageUri = ''
-    if (pngPath) {
-      imageUri = pngPath
-    }
-
-    slideObjects.push({
-      id: `slide-${i + 1}`,
+    slides.push({
+      id: `${deckId}-slide-${i + 1}`,
       text: fullText,
-      title: slideTitle,
-      body: slideBody,
-      layout: imageUri ? 'split-vertical' : 'text-only',
-      backgroundType: imageUri ? 'image' : 'color',
-      backgroundColor: '#1e1e2e',
-      backgroundImage: imageUri,
-      imagePath: imageUri,
+      // Faithful imported visual: full-slide PNG; text kept for convert/search
+      layout: pngPath ? 'image-only' : 'text-only',
+      imagePath: pngPath || undefined,
+      backgroundType: pngPath ? 'image' : 'color',
+      backgroundImage: pngPath || undefined,
+      backgroundColor: '#000000',
       transition: 'fade',
-      transitionDuration: 500
+      transitionDuration: 500,
+      textColor: '#ffffff',
+      // Metadata retained for convert/search tooling (not part of ProjectSlide contract)
+      ...({
+        title: slideTitle,
+        body: textData?.body || ''
+      } as Partial<ProjectSlide>)
     })
   }
+
+  return {
+    title,
+    slides,
+    sourcePath: filePath,
+    importType: 'pptx',
+    usedComExport
+  }
+}
+
+export const pptxService = {
+  getExportScriptPath,
+  runPowerShellPptxExport,
+  parsePptxVisualSlides,
+  importPptxPresentation
+}
+
+/**
+ * Pipeline to import a PowerPoint file into a VersAI slide deck (library).
+ * Combines PowerShell COM PNG slide export and XML text parsing.
+ */
+export async function importPptxPresentation(filePath: string): Promise<SlideInfo> {
+  const deckId = `slides-pptx-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
+  const parsed = await parsePptxVisualSlides(filePath, { deckId })
 
   const now = new Date()
   const slideDeck: SlideInfo = {
     id: deckId,
-    title: deckTitle,
+    title: parsed.title,
     category: 'General',
     content: JSON.stringify({
       type: 'powerpoint',
+      importType: 'pptx',
       sourceFile: filePath,
       importedAt: now.toISOString(),
-      slides: slideObjects
+      loop: true,
+      slides: parsed.slides
     }),
     createdAt: now,
     updatedAt: now

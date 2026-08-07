@@ -608,7 +608,8 @@ export const OutputPreview: React.FC = () => {
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-row items-center gap-xs">
             <div
-              className={`flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text ${fontClass}`}
+              className={`flex-1 text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text ${fontClass}`}
+              style={{ color: slide.textColor || '#ffffff' }}
             >
               {renderStyledText(text)}
             </div>
@@ -632,7 +633,8 @@ export const OutputPreview: React.FC = () => {
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-col items-center gap-2xs">
             <div
-              className={`flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs ${fontClass}`}
+              className={`flex-1 text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs ${fontClass}`}
+              style={{ color: slide.textColor || '#ffffff' }}
             >
               {renderStyledText(text)}
             </div>
@@ -657,7 +659,10 @@ export const OutputPreview: React.FC = () => {
           <div
             className={`absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center ${fontClass}`}
           >
-            <span className="text-white text-[8px] font-semibold leading-normal max-w-[90%] select-text">
+            <span
+              className="text-[8px] font-semibold leading-normal max-w-[90%] select-text"
+              style={{ color: slide.textColor || '#ffffff' }}
+            >
               {renderStyledText(text)}
             </span>
           </div>
@@ -667,7 +672,8 @@ export const OutputPreview: React.FC = () => {
       default:
         return (
           <span
-            className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all ${fontClass}`}
+            className={`relative z-10 text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all ${fontClass}`}
+            style={{ color: slide.textColor || '#ffffff' }}
           >
             {renderStyledText(text)}
           </span>

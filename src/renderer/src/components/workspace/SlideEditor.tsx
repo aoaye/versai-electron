@@ -5,6 +5,7 @@ import { SlideElement } from '../../../../shared/types'
 export interface Slide {
   id: string
   text: string
+  textColor?: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
   backgroundType?: 'color' | 'image' | 'video' | 'none'

@@ -119,7 +119,7 @@ describe('PowerPoint Dual Import Pipeline — VRS-048', () => {
 
     it('rejects unsupported file extensions', async () => {
       await expect(importPptxPresentation('invalid.txt')).rejects.toThrow(
-        /Unsupported file extension/
+        /Unsupported file extension.*Expected \.pptx/
       )
     })
 
