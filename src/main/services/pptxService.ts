@@ -157,9 +157,10 @@ export async function parsePptxVisualSlides(
     console.warn('Could not read export directory PNGs:', e)
   }
 
-  // Prefer script-reported image paths when present
+  // Prefer script-reported image paths when present (PowerShell may emit null slots)
   if (pngImagePaths.length === 0 && exportResult.images?.length) {
     pngImagePaths = exportResult.images
+      .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
       .map((p) => (path.isAbsolute(p) ? p : path.join(outputDir, p)))
       .filter((p) => existsSync(p) || /\.png$/i.test(p))
   }

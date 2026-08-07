@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { AudiencePayload, ProjectSlide, SlideElement } from '../../../../shared/types'
+import { AudiencePayload, ProjectSlide } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
@@ -8,6 +8,7 @@ import { getPresentationFontClass, resolveOutputLogoSrc } from '../../utils/outp
 import { useMediaStore } from '../../stores/mediaStore'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
+import { SlideStageContent } from './SlideStageContent'
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
@@ -39,7 +40,8 @@ export function LiveRenderer({
   className = '',
   liveVideoRef,
   liveAudioRef,
-  compact = false
+  compact = false,
+  onMediaLoadedMetadata
 }: {
   payload: AudiencePayload
   className?: string
@@ -47,6 +49,7 @@ export function LiveRenderer({
   liveAudioRef?: React.RefObject<HTMLAudioElement | null>
   /** In-app miniature: size like Output Preview, not viewport-fullscreen vw units */
   compact?: boolean
+  onMediaLoadedMetadata?: (e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>) => void
 }): React.JSX.Element {
   const {
     isBlackout,
@@ -198,6 +201,7 @@ export function LiveRenderer({
             loop={playback?.isLooping ?? true}
             muted={playback?.isMuted ?? false}
             playsInline
+            onLoadedMetadata={onMediaLoadedMetadata}
           />
         )
       }
@@ -210,6 +214,7 @@ export function LiveRenderer({
             src={toLocalFileUrl(normalizedPath)}
             loop={playback?.isLooping ?? true}
             muted={playback?.isMuted ?? false}
+            onLoadedMetadata={onMediaLoadedMetadata}
           />
         )
       }
@@ -228,200 +233,26 @@ export function LiveRenderer({
     return <div className="absolute inset-0 z-0 bg-black" />
   }
 
-  const renderElements = (elements: SlideElement[]): React.ReactNode => (
-    <div className="absolute inset-0 z-10">
-      {elements.map((el, i) => {
-        const style: React.CSSProperties = {
-          position: 'absolute',
-          left: `${el.x}%`,
-          top: `${el.y}%`,
-          width: `${el.w}%`,
-          height: `${el.h}%`
-        }
-        if (el.type === 'image' && el.imagePath) {
-          return (
-            <div
-              key={i}
-              style={{
-                ...style,
-                backgroundImage: `url(${toLocalFileUrl(el.imagePath)})`,
-                backgroundSize: 'contain',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat'
-              }}
-            />
-          )
-        }
-        if (el.type === 'text' && el.text) {
-          return (
-            <div
-              key={i}
-              style={{
-                ...style,
-                color: el.color || '#ffffff',
-                fontSize: compact
-                  ? Math.max(6, (el.fontSize || 18) * 0.25)
-                  : `${el.fontSize || 24}pt`,
-                fontFamily: el.fontFamily || 'sans-serif',
-                textAlign: el.align || 'center',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent:
-                  el.align === 'left' ? 'flex-start' : el.align === 'right' ? 'flex-end' : 'center',
-                overflow: 'hidden',
-                lineHeight: 1.2,
-                textShadow: '0 1px 3px rgba(0,0,0,0.8)',
-                whiteSpace: 'pre-wrap'
-              }}
-            >
-              {el.text}
-            </div>
-          )
-        }
-        return null
-      })}
-    </div>
-  )
-
   const renderSlideContent = (
     slide?: ProjectSlide,
     textOverride?: string,
     isScriptureOverride?: boolean
   ): React.ReactNode => {
-    const text = textOverride ?? slide?.text ?? ''
-    const layout = isScriptureOverride
-      ? scriptureLayout
-      : profile?.layout === 'lower-third'
-        ? 'lower-third'
-        : slide?.layout || 'text-only'
     const fontClass = isScriptureOverride
       ? getPresentationFontClass(scriptureFont)
       : getPresentationFontClass(defaultPresentationFont)
-    const hasImage = !!slide?.imagePath
-    const elements = slide?.elements
 
-    if (elements && elements.length > 0 && !isScriptureOverride) {
-      return renderElements(elements)
-    }
-
-    if (!text && !hasImage) return null
-
-    if (isScriptureOverride) {
-      if (layout === 'lower-third') {
-        return (
-          <div
-            className={`absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-black/90 via-black/60 to-transparent flex flex-col justify-end z-10 ${compact ? 'p-xs' : 'p-[5vw]'}`}
-          >
-            <h1
-              className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
-            >
-              {text}
-            </h1>
-          </div>
-        )
-      }
-      return (
-        <div
-          className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${compact ? 'p-xs' : 'p-[5vw]'}`}
-        >
-          <h1
-            className={`font-bold text-white text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
-          >
-            {text}
-          </h1>
-        </div>
-      )
-    }
-
-    const textColor = slide?.textColor || '#ffffff'
-
-    switch (layout) {
-      case 'text-only':
-        return (
-          <div
-            className={`flex-1 flex items-center justify-center z-10 ${compact ? 'p-xs' : 'p-[5vw]'}`}
-          >
-            <h1
-              className={`font-bold text-center leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[10px]' : 'text-[5vw]'}`}
-              style={{ color: textColor }}
-            >
-              {text}
-            </h1>
-          </div>
-        )
-      case 'image-only':
-        return slide?.imagePath ? (
-          <div
-            className="absolute inset-0 z-10 bg-contain bg-center bg-no-repeat"
-            style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
-          />
-        ) : null
-      case 'split-horizontal':
-        return (
-          <div className="flex flex-row w-full h-full z-10">
-            <div
-              className={`flex-1 flex items-center justify-center ${compact ? 'p-xs' : 'p-[4vw]'}`}
-            >
-              <h1
-                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
-                style={{ color: textColor }}
-              >
-                {text}
-              </h1>
-            </div>
-            {slide?.imagePath && (
-              <div
-                className="flex-1 bg-cover bg-center"
-                style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
-              />
-            )}
-          </div>
-        )
-      case 'split-vertical':
-        return (
-          <div className="flex flex-col w-full h-full z-10">
-            {slide?.imagePath && (
-              <div
-                className="flex-1 bg-cover bg-center"
-                style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
-              />
-            )}
-            <div
-              className={`flex-1 flex items-center justify-center bg-black/40 backdrop-blur-sm ${compact ? 'p-xs' : 'p-[4vw]'}`}
-            >
-              <h1
-                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
-                style={{ color: textColor }}
-              >
-                {text}
-              </h1>
-            </div>
-          </div>
-        )
-      case 'lower-third':
-        return (
-          <div className="absolute inset-0 z-10 flex flex-col justify-end">
-            {slide?.imagePath && (
-              <div
-                className="absolute inset-0 bg-cover bg-center -z-10"
-                style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
-              />
-            )}
-            <div
-              className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
-            >
-              <h1
-                className={`font-bold leading-tight drop-shadow-md whitespace-pre-line ${fontClass} ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
-                style={{ color: textColor }}
-              >
-                {text}
-              </h1>
-            </div>
-          </div>
-        )
-      default:
-        return null
-    }
+    return (
+      <SlideStageContent
+        slide={slide}
+        text={textOverride}
+        isScripture={isScriptureOverride}
+        scriptureLayout={scriptureLayout}
+        fontClass={fontClass}
+        compact={compact}
+        profileLayout={profile?.layout}
+      />
+    )
   }
 
   const hasSlideVisual =

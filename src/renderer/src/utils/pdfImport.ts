@@ -1,8 +1,9 @@
-import * as pdfjsLib from 'pdfjs-dist'
+import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { toPdfUint8Array } from '../../../shared/pdfBuffer'
 
+// Electron's Chromium may lag browser APIs that modern pdf.js assumes.
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
+  'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
   import.meta.url
 ).toString()
 
@@ -13,6 +14,7 @@ export interface PdfPageImport {
 
 /**
  * Rasterize a PDF file buffer into page images + extracted text for import.
+ * Uses the pdf.js legacy build for Electron compatibility.
  */
 export async function rasterizePdfBuffer(raw: unknown): Promise<PdfPageImport[]> {
   const pdfData = toPdfUint8Array(raw)
@@ -30,13 +32,11 @@ export async function rasterizePdfBuffer(raw: unknown): Promise<PdfPageImport[]>
     canvas.height = viewport.height
     canvas.width = viewport.width
 
-    const renderParams = {
+    const renderResult = page.render({
       canvasContext: context,
       viewport,
       canvas
-    }
-    // pdf.js versions differ slightly; await whichever shape is returned
-    const renderResult = page.render(renderParams as Parameters<typeof page.render>[0])
+    } as Parameters<typeof page.render>[0])
     await (renderResult.promise ?? renderResult)
 
     const textContent = await page.getTextContent()

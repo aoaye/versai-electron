@@ -1,19 +1,7 @@
 import React from 'react'
-import {
-  useOutputStore,
-  usePresentationStore,
-  useMediaStore,
-  useSettingsStore,
-  useServiceFlowStore
-} from '../../stores'
+import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore } from '../../stores'
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
-import { NeatGradientBg } from './NeatGradientBg'
-import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
-import { Slide } from './SlideEditor'
 import { LiveRenderer } from './LiveRenderer'
-import { MediaInfo } from '../../../../shared/types'
-import { toLocalFileUrl } from '../../../../shared/utils'
-import { getPresentationFontClass } from '../../utils/outputBranding'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
@@ -37,8 +25,6 @@ export const OutputPreview: React.FC = () => {
   const {
     previewBackgroundMedia,
     liveBackgroundMedia,
-    mediaList,
-    recentUploads,
     playback,
     setPlayback,
     seekPlayback,
@@ -51,42 +37,6 @@ export const OutputPreview: React.FC = () => {
   const liveAudioRef = React.useRef<HTMLAudioElement>(null)
   const previewVideoRef = React.useRef<HTMLVideoElement>(null)
   const previewAudioRef = React.useRef<HTMLAudioElement>(null)
-
-  const getMediaInfoByPath = (path: string): MediaInfo | null => {
-    if (!path) return null
-    const norm = path.replace(/\\/g, '/').toLowerCase()
-
-    // Check DB uploads
-    const dbItem = [...mediaList, ...recentUploads].find(
-      (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
-    )
-    if (dbItem) return dbItem
-
-    // Check service flow
-    const serviceItems = useServiceFlowStore.getState().items
-    const serviceItem = serviceItems.find(
-      (it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm
-    )
-    if (serviceItem) {
-      return {
-        id: serviceItem.id,
-        title: serviceItem.title,
-        filePath: serviceItem.filePath || '',
-        mediaType: serviceItem.mediaType || 'video',
-        folderId: null,
-        thumbnailPath: null,
-        duration: null,
-        width: null,
-        height: null,
-        loop: serviceItem.loop ? true : false,
-        preload: serviceItem.preload || 'auto',
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }
-    }
-
-    return null
-  }
 
   const getLiveActiveMediaElement = React.useCallback(():
     | HTMLVideoElement
@@ -123,12 +73,6 @@ export const OutputPreview: React.FC = () => {
       releaseMediaElement(audio)
     }
   }, [previewBackgroundMedia])
-
-  const getIsForegroundMedia = (path: string | null): boolean => {
-    if (!path) return false
-    const mediaItem = getMediaInfoByPath(path)
-    return isForegroundMediaPath(path, mediaItem?.mediaType)
-  }
 
   /** Keep a follower <video>/<audio> aligned with the shared playback clock */
   const syncFollower = React.useCallback(
@@ -311,374 +255,10 @@ export const OutputPreview: React.FC = () => {
     goLive()
   }
 
-  // Helper to render backgrounds (custom color/image, scripture, or neat loops)
-  const renderBackground = (
-    slide?: Slide,
-    neatBg?: string,
-    isScripture?: boolean,
-    type: 'preview' | 'live' = 'preview'
-  ): React.ReactNode => {
-    if (slide) {
-      if (slide.backgroundType === 'color') {
-        return (
-          <div
-            className="absolute inset-0 z-0"
-            style={{ backgroundColor: slide.backgroundColor || '#000000' }}
-          />
-        )
-      }
-      if (
-        (slide.backgroundType === 'image' || slide.backgroundType === 'video') &&
-        slide.backgroundImage
-      ) {
-        const bgPath = slide.backgroundImage.replace(/\\/g, '/')
-        const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(bgPath)
-        if (isVideo) {
-          return (
-            <video
-              key={bgPath}
-              className="absolute inset-0 z-0 w-full h-full object-cover"
-              src={toLocalFileUrl(bgPath)}
-              autoPlay
-              loop
-              muted
-              playsInline
-            />
-          )
-        }
-        return (
-          <div
-            className="absolute inset-0 z-0 bg-center bg-cover"
-            style={{
-              backgroundImage: `url(${toLocalFileUrl(bgPath)})`
-            }}
-          />
-        )
-      }
-    }
-
-    if (isScripture) {
-      if (scriptureBackground === 'green') {
-        return <div className="absolute inset-0 z-0 bg-[#00ff00]" />
-      }
-      if (scriptureBackground === 'black') {
-        return <div className="absolute inset-0 z-0 bg-black" />
-      }
-      if (scriptureBackground === 'custom') {
-        return (
-          <div
-            className="absolute inset-0 z-0"
-            style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
-          />
-        )
-      }
-    }
-
-    if (neatBg) {
-      const solidColor = parseSolidColorBackground(neatBg)
-      if (solidColor) {
-        return <div className="absolute inset-0 z-0" style={{ backgroundColor: solidColor }} />
-      }
-
-      if (isNeatConfigName(neatBg)) {
-        return <NeatGradientBg name={neatBg} type={type} />
-      }
-
-      const normalizedPath = neatBg.replace(/\\/g, '/')
-      const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(normalizedPath)
-      const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
-      const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(normalizedPath)
-
-      if (isVideo) {
-        const mediaItem = getMediaInfoByPath(normalizedPath)
-        const preloadVal = mediaItem?.preload || 'auto'
-        // Preview mirror is always silent; Live respects shared mute
-        const muted = type === 'preview' ? true : playback.isMuted
-
-        return (
-          <video
-            key={`${type}-${normalizedPath}`}
-            ref={type === 'live' ? liveVideoRef : previewVideoRef}
-            className="absolute inset-0 z-0 w-full h-full object-cover"
-            src={toLocalFileUrl(normalizedPath)}
-            loop={playback.isLooping}
-            muted={muted}
-            preload={preloadVal}
-            playsInline
-            onLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, type)}
-          />
-        )
-      }
-
-      if (isAudio) {
-        const muted = type === 'preview' ? true : playback.isMuted
-        return (
-          <audio
-            key={`${type}-${normalizedPath}`}
-            ref={type === 'live' ? liveAudioRef : previewAudioRef}
-            src={toLocalFileUrl(normalizedPath)}
-            loop={playback.isLooping}
-            muted={muted}
-            onLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, type)}
-          />
-        )
-      }
-
-      if (isImage) {
-        return (
-          <div
-            className="absolute inset-0 z-0 bg-center bg-cover"
-            style={{
-              backgroundImage: `url(${toLocalFileUrl(normalizedPath)})`
-            }}
-          />
-        )
-      }
-    }
-
-    return null
-  }
-
-  const renderStyledText = (text: string): React.ReactNode => {
-    const tokens = text.split(/(\*\*\*.*?\*\*\*|\*\*.*?\*\*|\*.*?\*|\[.*?\]\(.*?\))/g)
-    return tokens.map((token, idx) => {
-      if (token.startsWith('***') && token.endsWith('***')) {
-        return (
-          <strong key={idx} className="font-bold italic">
-            {token.slice(3, -3)}
-          </strong>
-        )
-      }
-      if (token.startsWith('**') && token.endsWith('**')) {
-        return (
-          <strong key={idx} className="font-bold">
-            {token.slice(2, -2)}
-          </strong>
-        )
-      }
-      if (token.startsWith('*') && token.endsWith('*')) {
-        return (
-          <em key={idx} className="italic">
-            {token.slice(1, -1)}
-          </em>
-        )
-      }
-      if (token.startsWith('[') && token.includes('](')) {
-        const match = /\[(.*?)\]\((.*?)\)/.exec(token)
-        if (match) {
-          const linkText = match[1]
-          const linkUrl = match[2]
-          return (
-            <a
-              key={idx}
-              href={linkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:opacity-85"
-              style={{ color: 'inherit' }}
-              onClick={(e) => {
-                e.stopPropagation()
-              }}
-            >
-              {linkText}
-            </a>
-          )
-        }
-      }
-      return token
-    })
-  }
-
-  // Helper to render layout content (split, lower third, full image, centered text)
-  const renderSlideContent = (
-    slide?: Slide,
-    fallbackText?: string,
-    isScripture?: boolean
-  ): React.ReactNode => {
-    const text = slide ? slide.text : fallbackText || ''
-    const fontClass = isScripture
-      ? getPresentationFontClass(scriptureFont)
-      : getPresentationFontClass(defaultPresentationFont)
-
-    if (isScripture && scriptureLayout === 'lower-third') {
-      const parts = text.split('\n\n')
-      const ref = parts[0] || ''
-      const body = parts.slice(1).join('\n\n') || ''
-      return (
-        <div
-          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${fontClass}`}
-        >
-          <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold leading-none">
-            {ref}
-          </span>
-          <span className="text-[9px] text-white font-semibold leading-normal mt-[1px] max-w-[90%]">
-            {body}
-          </span>
-        </div>
-      )
-    }
-
-    if (!slide) {
-      return (
-        <span
-          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${fontClass}`}
-        >
-          {text || 'No Slide Selected'}
-        </span>
-      )
-    }
-
-    // Check if the slide has absolute positioning elements
-    if (slide.elements && Array.isArray(slide.elements)) {
-      return (
-        <div
-          className="absolute inset-0 z-10 w-full h-full overflow-hidden"
-          style={{ containerType: 'size' }}
-        >
-          {slide.elements.map((el, elIdx) => {
-            if (el.type === 'image' && el.imagePath) {
-              return (
-                <img
-                  key={elIdx}
-                  src={`file:///${el.imagePath.replace(/\\/g, '/')}`}
-                  style={{
-                    position: 'absolute',
-                    left: `${el.x}%`,
-                    top: `${el.y}%`,
-                    width: `${el.w}%`,
-                    height: `${el.h}%`,
-                    objectFit: 'contain'
-                  }}
-                  className="pointer-events-none"
-                  alt="Slide asset"
-                />
-              )
-            }
-            if (el.type === 'text') {
-              const ptSize = el.fontSize || 18
-              const fontSizeCqw = (ptSize / 960) * 100
-              const usesSlideFont = Boolean(el.fontFamily?.trim())
-
-              return (
-                <div
-                  key={elIdx}
-                  style={{
-                    position: 'absolute',
-                    left: `${el.x}%`,
-                    top: `${el.y}%`,
-                    width: `${el.w}%`,
-                    height: `${el.h}%`,
-                    color: el.color || '#ffffff',
-                    fontSize: `${fontSizeCqw}cqw`,
-                    ...(usesSlideFont ? { fontFamily: el.fontFamily } : {}),
-                    textAlign: el.align || 'left',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word'
-                  }}
-                  className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
-                >
-                  <div>{renderStyledText(el.text || '')}</div>
-                </div>
-              )
-            }
-            return null
-          })}
-        </div>
-      )
-    }
-
-    switch (slide.layout) {
-      case 'image-only':
-        return slide.imagePath ? (
-          <img
-            src={toLocalFileUrl(slide.imagePath)}
-            alt="Slide graphic"
-            className="absolute inset-0 z-10 h-full w-full object-contain p-xs pointer-events-none"
-          />
-        ) : (
-          <span className="relative z-10 text-white/50 text-[8px] font-semibold">
-            No Image Selected
-          </span>
-        )
-
-      case 'split-horizontal':
-        return (
-          <div className="absolute inset-0 z-10 p-xs flex flex-row items-center gap-xs">
-            <div
-              className={`flex-1 text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text ${fontClass}`}
-              style={{ color: slide.textColor || '#ffffff' }}
-            >
-              {renderStyledText(text)}
-            </div>
-            <div className="w-[45%] h-full flex items-center justify-center">
-              {slide.imagePath ? (
-                <img
-                  src={toLocalFileUrl(slide.imagePath)}
-                  alt="Slide graphic"
-                  className="max-h-[90%] max-w-full object-contain pointer-events-none"
-                />
-              ) : (
-                <div className="h-full w-full border border-dashed border-white/15 rounded flex items-center justify-center text-[7px] text-white/20">
-                  No Image
-                </div>
-              )}
-            </div>
-          </div>
-        )
-
-      case 'split-vertical':
-        return (
-          <div className="absolute inset-0 z-10 p-xs flex flex-col items-center gap-2xs">
-            <div
-              className={`flex-1 text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs ${fontClass}`}
-              style={{ color: slide.textColor || '#ffffff' }}
-            >
-              {renderStyledText(text)}
-            </div>
-            <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
-              {slide.imagePath ? (
-                <img
-                  src={toLocalFileUrl(slide.imagePath)}
-                  alt="Slide graphic"
-                  className="max-h-full max-w-[95%] object-contain pointer-events-none"
-                />
-              ) : (
-                <div className="h-full w-[90%] border border-dashed border-white/15 rounded flex items-center justify-center text-[7px] text-white/20">
-                  No Image
-                </div>
-              )}
-            </div>
-          </div>
-        )
-
-      case 'lower-third':
-        return (
-          <div
-            className={`absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center ${fontClass}`}
-          >
-            <span
-              className="text-[8px] font-semibold leading-normal max-w-[90%] select-text"
-              style={{ color: slide.textColor || '#ffffff' }}
-            >
-              {renderStyledText(text)}
-            </span>
-          </div>
-        )
-
-      case 'text-only':
-      default:
-        return (
-          <span
-            className={`relative z-10 text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all ${fontClass}`}
-            style={{ color: slide.textColor || '#ffffff' }}
-          >
-            {renderStyledText(text)}
-          </span>
-        )
-    }
+  const audienceProfile = outputs?.audience || {
+    id: 'audience',
+    layout: 'full' as const,
+    backgroundMode: 'theme' as const
   }
 
   const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''
@@ -701,26 +281,37 @@ export const OutputPreview: React.FC = () => {
               Preview
             </span>
           </div>
-          <div
-            style={{ containerType: 'size' }}
-            className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center p-xs shadow-inner text-center overflow-hidden"
-          >
-            {renderBackground(
-              activePreviewSlide,
-              previewBackgroundMedia,
-              isPreviewScripture,
-              'preview'
-            )}
-            {!getIsForegroundMedia(previewBackgroundMedia) &&
-              renderSlideContent(activePreviewSlide, activePreviewText, isPreviewScripture)}
-
-            {isTimerActive && (
-              <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white text-[7px] font-mono font-bold px-xs py-[2px] rounded-md border border-white/10 select-none">
-                {formatTime(countdownTimeLeft)}
-              </div>
-            )}
-            {/* Tag — media controls live in Media Preview; this is a silent mirror */}
-            <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20">
+          <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden">
+            {/* Same compositor as Live / Audience — only the cue bus differs */}
+            <LiveRenderer
+              payload={{
+                isBlackout: false,
+                isLogoOnly: false,
+                isClear: false,
+                activeLiveSlide: activePreviewSlide,
+                liveOutputText: activePreviewText,
+                isLiveScripture: isPreviewScripture,
+                liveBackgroundMedia: previewBackgroundMedia,
+                isTimerActive,
+                countdownTimeLeft,
+                defaultTransition,
+                defaultTransitionDuration,
+                scriptureBackground,
+                scriptureBackgroundCustomColor,
+                scriptureFont,
+                scriptureLayout,
+                scriptureVerseLayout,
+                churchLogoPath,
+                defaultPresentationFont,
+                profile: audienceProfile,
+                playback: { ...playback, isMuted: true }
+              }}
+              liveVideoRef={previewVideoRef}
+              liveAudioRef={previewAudioRef}
+              compact
+              onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'preview')}
+            />
+            <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20 pointer-events-none">
               {isPreviewMediaActive ? 'MIRROR · CONTROLS IN MEDIA PREVIEW' : 'PREVIEW ONLY'}
             </div>
           </div>
@@ -768,16 +359,13 @@ export const OutputPreview: React.FC = () => {
                 scriptureVerseLayout,
                 churchLogoPath,
                 defaultPresentationFont,
-                profile: outputs?.audience || {
-                  id: 'audience',
-                  layout: 'full',
-                  backgroundMode: 'theme'
-                },
+                profile: audienceProfile,
                 playback
               }}
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}
               compact
+              onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'live')}
             />
 
             {/* Clear mode — blank live area indicator (local only, not on audience display) */}
