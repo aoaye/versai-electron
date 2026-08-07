@@ -1628,19 +1628,75 @@ function App(): React.JSX.Element {
             })
             return
           }
-          const newItemId = `agenda-${parsed.data.importType}-${Date.now()}`
+
+          let slides = parsed.data.slides as Slide[]
+          let title = parsed.data.title || baseName
+          let visualSource = parsed.data.visualSource
+          let importType = parsed.data.importType
+
+          if (parsed.data.pendingPdfPath) {
+            updateToast(toastId, {
+              message: `Rasterizing "${baseName}" via LibreOffice PDF…`,
+              type: 'info',
+              duration: 0
+            })
+            try {
+              const bufferRes = await window.api.fs.readFileBuffer(parsed.data.pendingPdfPath)
+              if (!bufferRes.success || !bufferRes.data) {
+                updateToast(toastId, {
+                  message: 'Failed to read LibreOffice PDF',
+                  type: 'danger'
+                })
+                return
+              }
+              const { rasterizePdfBuffer } = await import('./utils/pdfImport')
+              const { mergePdfPagesWithTextHints } = await import('@shared/pptxImportLabels')
+              const pagesData = mergePdfPagesWithTextHints(
+                await rasterizePdfBuffer(bufferRes.data),
+                parsed.data.slides
+              )
+              const materialize = await window.api.slides.materializePdfForAgenda(
+                title,
+                pagesData,
+                { importType: 'pptx', visualSource: 'libreoffice' }
+              )
+              if (!materialize.success || !materialize.data) {
+                updateToast(toastId, {
+                  message: materialize.error?.message || 'Failed to prepare LibreOffice slides',
+                  type: 'danger'
+                })
+                return
+              }
+              slides = materialize.data.slides as Slide[]
+              title = materialize.data.title || title
+              visualSource = 'libreoffice'
+              importType = materialize.data.importType
+            } catch (e: unknown) {
+              updateToast(toastId, {
+                message: e instanceof Error ? e.message : 'LibreOffice PDF raster failed',
+                type: 'danger'
+              })
+              return
+            }
+          }
+
+          const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
+          const newItemId = `agenda-${importType}-${Date.now()}`
           const newItem: ServiceItem = {
             id: newItemId,
-            title: parsed.data.title || baseName,
+            title,
             type: 'presentation',
             loop: true
           }
-          setSlidesForItem(newItemId, parsed.data.slides as Slide[])
+          setSlidesForItem(newItemId, slides)
           setItems([...items, newItem])
           setHasUnsavedChanges(true)
+          const via = describePptxVisualSource(visualSource)
+          const textOnlyNote =
+            visualSource === 'text-only' ? ' — visuals unavailable, text only' : ''
           updateToast(toastId, {
-            message: `Added "${newItem.title}" to Agenda (${parsed.data.slides.length} slides)`,
-            type: 'success',
+            message: `Added "${newItem.title}" to Agenda via ${via} (${slides.length} slides)${textOnlyNote}`,
+            type: visualSource === 'text-only' ? 'info' : 'success',
             duration: 4000
           })
           if (items.length === 0) handleSelectService(newItemId)

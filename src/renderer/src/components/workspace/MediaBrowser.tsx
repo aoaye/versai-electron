@@ -535,22 +535,77 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     const toastId = toast('Importing PowerPoint presentation…', 'info', 0)
     try {
       const res = await window.api.slides.importPowerPoint()
-      if (res.success && res.data) {
+      if (!res.success || !res.data) {
+        const canceled = !res.error?.message || res.error.message === 'Selection canceled'
         updateToast(toastId, {
-          message: `Successfully imported PowerPoint deck "${res.data.title}"`,
+          message: canceled
+            ? 'PowerPoint import canceled'
+            : `Import failed: ${res.error?.message}. Retry Import PowerPoint or check the file.`,
+          type: canceled ? 'info' : 'danger',
+          duration: canceled ? 2500 : undefined
+        })
+        return
+      }
+
+      const { describePptxVisualSource, mergePdfPagesWithTextHints } =
+        await import('@shared/pptxImportLabels')
+
+      if (res.data.pendingPdfPath) {
+        updateToast(toastId, {
+          message: 'Rasterizing LibreOffice PDF…',
+          type: 'info',
+          duration: 0
+        })
+        const bufferRes = await window.api.fs.readFileBuffer(res.data.pendingPdfPath)
+        if (!bufferRes.success || !bufferRes.data) {
+          updateToast(toastId, {
+            message: 'Failed to read LibreOffice PDF for rasterization',
+            type: 'danger'
+          })
+          return
+        }
+        const { rasterizePdfBuffer } = await import('../../utils/pdfImport')
+        const pagesData = mergePdfPagesWithTextHints(
+          await rasterizePdfBuffer(bufferRes.data),
+          res.data.slides
+        )
+        const complete = await window.api.slides.completePptxFromPdfPages(
+          res.data.title,
+          pagesData,
+          'libreoffice'
+        )
+        if (!complete.success || !complete.data) {
+          updateToast(toastId, {
+            message: complete.error?.message || 'Failed to finish LibreOffice PPTX import',
+            type: 'danger'
+          })
+          return
+        }
+        updateToast(toastId, {
+          message: `Imported "${complete.data.title}" via LibreOffice (${pagesData.length} slides)`,
           type: 'success',
           duration: 4000
         })
         fetchSlides()
         return
       }
-      const canceled = !res.error?.message || res.error.message === 'Selection canceled'
+
+      if (res.data.deck) {
+        const via = describePptxVisualSource(res.data.visualSource)
+        const textOnlyNote =
+          res.data.visualSource === 'text-only' ? ' — visuals unavailable, text only' : ''
+        updateToast(toastId, {
+          message: `Imported "${res.data.deck.title}" via ${via}${textOnlyNote}`,
+          type: res.data.visualSource === 'text-only' ? 'info' : 'success',
+          duration: 4000
+        })
+        fetchSlides()
+        return
+      }
+
       updateToast(toastId, {
-        message: canceled
-          ? 'PowerPoint import canceled'
-          : `Import failed: ${res.error?.message}. Retry Import PowerPoint or check the file.`,
-        type: canceled ? 'info' : 'danger',
-        duration: canceled ? 2500 : undefined
+        message: 'Import produced no slide deck',
+        type: 'danger'
       })
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)

@@ -203,7 +203,8 @@ export interface ParsedPresentationFile {
   title: string
   slides: ProjectSlide[]
   sourcePath: string
-  importType: 'pptx' | 'odp' | 'pdf'
+  importType: 'pptx' | 'odp' | 'pdf' | string
+  visualSource?: string
 }
 
 /**
@@ -510,9 +511,11 @@ export async function importPowerPoint(): Promise<IpcResponse<SlideInfo>> {
 /** Persist PDF page rasters for Agenda-only use (not added to slides library). */
 export async function materializePdfPagesForAgenda(
   title: string,
-  pages: { text: string; dataUrl: string }[]
-): Promise<ParsedPresentationFile> {
-  const deckId = `agenda-pdf-${Date.now()}`
+  pages: { text: string; dataUrl: string }[],
+  options?: { importType?: string; visualSource?: string }
+): Promise<ParsedPresentationFile & { visualSource?: string }> {
+  const importType = options?.importType || 'pdf'
+  const deckId = `agenda-${importType}-${Date.now()}`
   const outputDir = path.join(app.getPath('userData'), 'media', 'agenda_temp', deckId)
   await fs.mkdir(outputDir, { recursive: true })
 
@@ -530,7 +533,8 @@ export async function materializePdfPagesForAgenda(
       text: page.text || '',
       layout: 'image-only',
       imagePath: localFilePath,
-      backgroundType: 'none',
+      backgroundType: 'image',
+      backgroundImage: localFilePath,
       backgroundColor: '#000000',
       transition: 'fade',
       duration: 0
@@ -541,8 +545,62 @@ export async function materializePdfPagesForAgenda(
     title,
     slides: parsedSlides,
     sourcePath: '',
-    importType: 'pdf'
+    importType,
+    visualSource: options?.visualSource
   }
+}
+
+/** Persist LibreOffice/PDF rasters into the permanent slides library as a PPTX-origin deck. */
+export async function completePptxFromPdfPages(
+  title: string,
+  pages: { text: string; dataUrl: string }[],
+  visualSource: 'libreoffice' = 'libreoffice'
+): Promise<SlideInfo> {
+  const deckId = `slides-pptx-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
+  const outputDir = path.join(app.getPath('userData'), 'media', 'imported_pptx', deckId)
+  await fs.mkdir(outputDir, { recursive: true })
+
+  const parsedSlides: ProjectSlide[] = []
+  for (let idx = 0; idx < pages.length; idx++) {
+    const page = pages[idx]
+    const base64Data = page.dataUrl.replace(/^data:image\/png;base64,/, '')
+    const buffer = Buffer.from(base64Data, 'base64')
+    const localFilePath = path.join(outputDir, `Slide${idx + 1}.png`)
+    await fs.writeFile(localFilePath, buffer)
+
+    parsedSlides.push({
+      id: `${deckId}-slide-${idx + 1}`,
+      text: page.text || '',
+      layout: 'image-only',
+      imagePath: localFilePath,
+      backgroundType: 'image',
+      backgroundImage: localFilePath,
+      backgroundColor: '#000000',
+      transition: 'fade',
+      transitionDuration: 500,
+      textColor: '#ffffff'
+    })
+  }
+
+  const now = new Date()
+  const slideDeck: SlideInfo = {
+    id: deckId,
+    title,
+    category: 'General',
+    content: JSON.stringify({
+      type: 'powerpoint',
+      importType: 'pptx',
+      visualSource,
+      importedAt: now.toISOString(),
+      loop: true,
+      slides: parsedSlides
+    }),
+    createdAt: now,
+    updatedAt: now
+  }
+
+  await createSlide(slideDeck)
+  return slideDeck
 }
 
 // Helper to parse dimensions from ODP svg attributes

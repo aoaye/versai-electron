@@ -60,9 +60,9 @@ import {
   importPowerPoint,
   importOdp,
   saveImportedPdf,
-  parsePowerPointFromPath,
   parseOdpFromPath,
-  materializePdfPagesForAgenda
+  materializePdfPagesForAgenda,
+  completePptxFromPdfPages
 } from './presentationImport'
 import {
   getAllMedia,
@@ -731,8 +731,20 @@ export function registerIpcHandlers(): void {
           selectedPath = result.filePaths[0]
         }
 
-        const importedDeck = await importPptxPresentation(selectedPath)
-        return { success: true, data: importedDeck }
+        const imported = await importPptxPresentation(selectedPath)
+        if (imported.pendingPdfPath) {
+          return {
+            success: false,
+            error: {
+              message:
+                'PowerPoint visuals need LibreOffice PDF rasterization — use Import PowerPoint from the Media library.'
+            }
+          }
+        }
+        if (!imported.deck) {
+          return { success: false, error: { message: 'PPTX import produced no slide deck' } }
+        }
+        return { success: true, data: imported.deck }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error)
         return { success: false, error: { message } }
@@ -740,7 +752,7 @@ export function registerIpcHandlers(): void {
     }
   )
 
-  ipcMain.handle('slides:importPowerPoint', async (): Promise<IpcResponse<SlideInfo>> => {
+  ipcMain.handle('slides:importPowerPoint', async () => {
     try {
       const result = await dialog.showOpenDialog({
         properties: ['openFile'],
@@ -749,13 +761,50 @@ export function registerIpcHandlers(): void {
       if (result.canceled || result.filePaths.length === 0) {
         return { success: false, error: { message: 'Selection canceled' } }
       }
-      const importedDeck = await importPptxPresentation(result.filePaths[0])
-      return { success: true, data: importedDeck }
+      const imported = await importPptxPresentation(result.filePaths[0])
+      return {
+        success: true,
+        data: {
+          deck: imported.deck,
+          title: imported.title,
+          slides: imported.slides,
+          visualSource: imported.visualSource,
+          pendingPdfPath: imported.pendingPdfPath
+        }
+      }
     } catch (comError: unknown) {
-      console.warn('COM PPTX import failed, falling back to OOXML parse:', comError)
-      return importPowerPoint()
+      console.warn('PPTX import cascade failed, falling back to OOXML parse:', comError)
+      const fallback = await importPowerPoint()
+      if (!fallback.success || !fallback.data) return fallback
+      return {
+        success: true,
+        data: {
+          deck: fallback.data,
+          title: fallback.data.title,
+          slides: [],
+          visualSource: 'text-only' as const
+        }
+      }
     }
   })
+
+  ipcMain.handle(
+    'slides:completePptxFromPdfPages',
+    async (
+      _event,
+      title: string,
+      pages: { text: string; dataUrl: string }[],
+      visualSource: 'libreoffice' = 'libreoffice'
+    ) => {
+      try {
+        const deck = await completePptxFromPdfPages(title, pages, visualSource)
+        return { success: true, data: deck }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   ipcMain.handle('slides:importOdp', async (): Promise<IpcResponse<SlideInfo>> => {
     return importOdp()
@@ -783,6 +832,8 @@ export function registerIpcHandlers(): void {
         title: string
         slides: import('../shared/types').ProjectSlide[]
         importType: string
+        visualSource?: 'powerpoint' | 'libreoffice' | 'pptx-glimpse' | 'text-only'
+        pendingPdfPath?: string
       }>
     > => {
       try {
@@ -790,32 +841,18 @@ export function registerIpcHandlers(): void {
         const agendaAssetsDir = path.join(app.getPath('userData'), 'media', 'agenda_temp')
         if (ext === '.pptx' || ext === '.ppsx' || ext === '.ppt') {
           const deckId = `agenda-pptx-${Date.now()}`
-          try {
-            const visual = await parsePptxVisualSlides(filePath, {
-              deckId,
-              outputDir: path.join(agendaAssetsDir, deckId)
-            })
-            return {
-              success: true,
-              data: {
-                title: visual.title,
-                slides: visual.slides,
-                importType: visual.importType
-              }
-            }
-          } catch (comError: unknown) {
-            console.warn('Agenda COM PPTX import failed, falling back to OOXML parse:', comError)
-            const parsed = await parsePowerPointFromPath(filePath, {
-              persistAssetsDir: agendaAssetsDir,
-              deckId
-            })
-            return {
-              success: true,
-              data: {
-                title: parsed.title,
-                slides: parsed.slides,
-                importType: parsed.importType
-              }
+          const visual = await parsePptxVisualSlides(filePath, {
+            deckId,
+            outputDir: path.join(agendaAssetsDir, deckId)
+          })
+          return {
+            success: true,
+            data: {
+              title: visual.title,
+              slides: visual.slides,
+              importType: visual.importType,
+              visualSource: visual.visualSource,
+              pendingPdfPath: visual.pendingPdfPath
             }
           }
         }
@@ -849,22 +886,25 @@ export function registerIpcHandlers(): void {
     async (
       _event,
       title: string,
-      pages: { text: string; dataUrl: string }[]
+      pages: { text: string; dataUrl: string }[],
+      options?: { importType?: string; visualSource?: string }
     ): Promise<
       IpcResponse<{
         title: string
         slides: import('../shared/types').ProjectSlide[]
         importType: string
+        visualSource?: string
       }>
     > => {
       try {
-        const parsed = await materializePdfPagesForAgenda(title, pages)
+        const parsed = await materializePdfPagesForAgenda(title, pages, options)
         return {
           success: true,
           data: {
             title: parsed.title,
             slides: parsed.slides,
-            importType: parsed.importType
+            importType: parsed.importType,
+            visualSource: parsed.visualSource
           }
         }
       } catch (error: unknown) {

@@ -18,6 +18,17 @@ export default defineConfig({
         '@ai': resolve('src/ai'),
         '@media': resolve('src/media')
       }
+    },
+    build: {
+      rollupOptions: {
+        // Keep WASM / CJS toolkit outside the main bundle
+        external: [
+          'pptx-glimpse',
+          '@resvg/resvg-wasm',
+          '@pptx-glimpse/document',
+          '@pptx-glimpse/editor'
+        ]
+      }
     }
   },
   preload: {

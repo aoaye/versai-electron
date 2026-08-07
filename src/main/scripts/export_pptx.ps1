@@ -12,6 +12,7 @@ $result = @{
     images = @()
     unpackedDir = ""
     error = ""
+    format = ""
 }
 
 function Append-Error([string]$msg) {
@@ -22,8 +23,22 @@ function Append-Error([string]$msg) {
     }
 }
 
+function Collect-SlideImages([string]$rootDir, [string]$ext) {
+    $filter = "*.$ext"
+    return @(Get-ChildItem -Path $rootDir -Recurse -File -Filter $filter |
+        Where-Object { $_.FullName -notmatch '[\\/]unpacked[\\/]' } |
+        Sort-Object {
+            if ($_.BaseName -match '(\d+)$') { [int]$Matches[1] } else { 0 }
+        }, Name)
+}
+
+function Clear-SlideImages([string]$rootDir) {
+    Get-ChildItem -Path $rootDir -Recurse -File -Include *.png,*.jpg,*.jpeg |
+        Where-Object { $_.FullName -notmatch '[\\/]unpacked[\\/]' } |
+        Remove-Item -Force -ErrorAction SilentlyContinue
+}
+
 try {
-    # Resolve absolute paths
     $PptxPath = (Resolve-Path -Path $PptxPath).Path
     if (-not (Test-Path -Path $OutputDir)) {
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
@@ -52,7 +67,8 @@ try {
         Append-Error ("Unzip: " + $_.Exception.Message)
     }
 
-    # 2. PowerShell COM Interop for pixel-perfect slide PNG export
+    # 2. PowerPoint COM — prefer per-slide Export (true PNG), then JPEG fallback.
+    # Note: SaveAs(..., 17) is ppSaveAsJPG, not PNG. Prefer Slide.Export / format 18.
     $ppt = $null
     $presentation = $null
     try {
@@ -60,22 +76,80 @@ try {
         # Open(FileName, ReadOnly, Untitled, WithWindow)
         $presentation = $ppt.Presentations.Open($PptxPath, 1, 0, 0)
 
-        # SaveAs format 17 is ppSaveAsPNG (often writes into OutputDir or a subfolder)
-        $presentation.SaveAs($OutputDir, 17)
+        $slidesDir = Join-Path -Path $OutputDir -ChildPath "com_slides"
+        if (-not (Test-Path -Path $slidesDir)) {
+            New-Item -ItemType Directory -Path $slidesDir -Force | Out-Null
+        }
 
-        # Collect PNGs recursively (PowerPoint may nest under a deck-named folder)
-        $pngFiles = @(Get-ChildItem -Path $OutputDir -Recurse -File -Filter *.png |
-            Where-Object { $_.FullName -notmatch '[\\/]unpacked[\\/]' } |
-            Sort-Object {
-                if ($_.BaseName -match '(\d+)$') { [int]$Matches[1] } else { 0 }
-            }, Name)
+        $exportedPng = 0
+        $slideIndex = 0
+        foreach ($slide in $presentation.Slides) {
+            $slideIndex++
+            $outPath = Join-Path -Path $slidesDir -ChildPath ("Slide{0}.png" -f $slideIndex)
+            try {
+                # Export(FileName, FilterName, [ScaleWidth], [ScaleHeight])
+                $slide.Export($outPath, "PNG")
+                if (Test-Path -Path $outPath) { $exportedPng++ }
+            } catch {
+                Append-Error ("Slide.Export PNG #$slideIndex: " + $_.Exception.Message)
+            }
+        }
 
-        $result.slideCount = $pngFiles.Count
-        $result.images = @($pngFiles | ForEach-Object { $_.FullName })
+        $pngFiles = @(Collect-SlideImages $OutputDir "png")
+        if ($pngFiles.Count -eq 0 -and $exportedPng -eq 0) {
+            # Fallback: SaveAs as PNG (ppSaveAsPNG = 18)
+            try {
+                Clear-SlideImages $OutputDir
+                $presentation.SaveAs($OutputDir, 18)
+                $pngFiles = @(Collect-SlideImages $OutputDir "png")
+            } catch {
+                Append-Error ("SaveAs PNG(18): " + $_.Exception.Message)
+            }
+        } else {
+            $pngFiles = @(Collect-SlideImages $OutputDir "png")
+        }
+
         if ($pngFiles.Count -gt 0) {
+            $result.slideCount = $pngFiles.Count
+            $result.images = @($pngFiles | ForEach-Object { $_.FullName })
+            $result.format = "png"
             $result.success = $true
         } else {
-            Append-Error "PowerPoint COM SaveAsPNG produced no PNG files under output dir"
+            # JPEG fallback via per-slide Export, then SaveAs JPG (ppSaveAsJPG = 17)
+            Append-Error "PowerPoint COM produced no PNG files; trying JPEG"
+            Clear-SlideImages $OutputDir
+
+            $slideIndex = 0
+            foreach ($slide in $presentation.Slides) {
+                $slideIndex++
+                $outPath = Join-Path -Path $slidesDir -ChildPath ("Slide{0}.jpg" -f $slideIndex)
+                try {
+                    $slide.Export($outPath, "JPG")
+                } catch {
+                    try { $slide.Export($outPath, "JPEG") } catch {
+                        Append-Error ("Slide.Export JPG #$slideIndex: " + $_.Exception.Message)
+                    }
+                }
+            }
+
+            $jpgFiles = @((Collect-SlideImages $OutputDir "jpg") + (Collect-SlideImages $OutputDir "jpeg"))
+            if ($jpgFiles.Count -eq 0) {
+                try {
+                    $presentation.SaveAs($OutputDir, 17)
+                    $jpgFiles = @((Collect-SlideImages $OutputDir "jpg") + (Collect-SlideImages $OutputDir "jpeg"))
+                } catch {
+                    Append-Error ("SaveAs JPG(17): " + $_.Exception.Message)
+                }
+            }
+
+            if ($jpgFiles.Count -gt 0) {
+                $result.slideCount = $jpgFiles.Count
+                $result.images = @($jpgFiles | ForEach-Object { $_.FullName })
+                $result.format = "jpg"
+                $result.success = $true
+            } else {
+                Append-Error "PowerPoint COM produced no PNG or JPEG slide images"
+            }
         }
     } catch {
         Append-Error ("PowerPoint COM Error: " + $_.Exception.Message)

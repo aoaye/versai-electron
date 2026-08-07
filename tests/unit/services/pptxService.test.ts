@@ -130,26 +130,33 @@ describe('PowerPoint Dual Import Pipeline — VRS-048', () => {
     })
 
     it('imports PPTX presentation, constructs powerpoint slide deck, and calls createSlide', async () => {
+      const outBase = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-out-'))
+      const pngPath = path.join(outBase, 'Slide1.png')
+      await fs.writeFile(pngPath, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+
       const mockResult = {
         success: true,
         slideCount: 1,
-        images: ['Slide1.PNG'],
-        unpackedDir: path.join(os.tmpdir(), 'unpacked')
+        images: [pngPath],
+        unpackedDir: path.join(outBase, 'unpacked'),
+        format: 'png'
       }
       jest.spyOn(pptxService.pptxService, 'runPowerShellPptxExport').mockResolvedValue(mockResult)
       jest.spyOn(pptxService, 'runPowerShellPptxExport').mockResolvedValue(mockResult)
 
-      const slideDeck = await importPptxPresentation(samplePptxPath)
+      const result = await importPptxPresentation(samplePptxPath)
 
-      expect(slideDeck).toBeDefined()
-      expect(slideDeck.category).toBe('General')
-      expect(slideDeck.content).toBeDefined()
+      expect(result.deck).toBeDefined()
+      expect(result.visualSource).toBe('powerpoint')
+      expect(result.deck!.category).toBe('General')
+      expect(result.deck!.content).toBeDefined()
 
-      const parsedContent = JSON.parse(slideDeck.content!)
+      const parsedContent = JSON.parse(result.deck!.content!)
       expect(parsedContent.type).toBe('powerpoint')
       expect(Array.isArray(parsedContent.slides)).toBe(true)
+      expect(parsedContent.visualSource).toBe('powerpoint')
 
-      expect(slideRepo.createSlide).toHaveBeenCalledWith(slideDeck)
+      expect(slideRepo.createSlide).toHaveBeenCalledWith(result.deck)
     })
   })
 })

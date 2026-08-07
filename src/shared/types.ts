@@ -537,20 +537,53 @@ export interface VersaiAPI {
     getMostUsed: (limit?: number) => Promise<IpcResponse<SlideInfo[]>>
     getFavorites: (limit?: number) => Promise<IpcResponse<SlideInfo[]>>
     importPptx: (filePath?: string) => Promise<IpcResponse<SlideInfo>>
-    importPowerPoint: () => Promise<IpcResponse<SlideInfo>>
+    /**
+     * Import PowerPoint into the slides library.
+     * When LibreOffice produced a PDF, `pendingPdfPath` is set and the renderer
+     * must rasterize then call `completePptxFromPdfPages`.
+     */
+    importPowerPoint: () => Promise<
+      IpcResponse<{
+        deck?: SlideInfo
+        title: string
+        slides: ProjectSlide[]
+        visualSource: 'powerpoint' | 'libreoffice' | 'pptx-glimpse' | 'text-only'
+        pendingPdfPath?: string
+      }>
+    >
+    /** Persist library deck after LibreOffice PDF was rasterized in the renderer. */
+    completePptxFromPdfPages: (
+      title: string,
+      pages: { text: string; dataUrl: string }[],
+      visualSource?: 'libreoffice'
+    ) => Promise<IpcResponse<SlideInfo>>
     importOdp: () => Promise<IpcResponse<SlideInfo>>
     saveImportedPdf: (
       title: string,
       pages: { text: string; dataUrl: string }[]
     ) => Promise<IpcResponse<SlideInfo>>
     /** Parse presentation file into slides for temporary Agenda use (not library). */
-    parseForAgenda: (
-      filePath: string
-    ) => Promise<IpcResponse<{ title: string; slides: ProjectSlide[]; importType: string }>>
+    parseForAgenda: (filePath: string) => Promise<
+      IpcResponse<{
+        title: string
+        slides: ProjectSlide[]
+        importType: string
+        visualSource?: 'powerpoint' | 'libreoffice' | 'pptx-glimpse' | 'text-only'
+        pendingPdfPath?: string
+      }>
+    >
     materializePdfForAgenda: (
       title: string,
-      pages: { text: string; dataUrl: string }[]
-    ) => Promise<IpcResponse<{ title: string; slides: ProjectSlide[]; importType: string }>>
+      pages: { text: string; dataUrl: string }[],
+      options?: { importType?: string; visualSource?: string }
+    ) => Promise<
+      IpcResponse<{
+        title: string
+        slides: ProjectSlide[]
+        importType: string
+        visualSource?: string
+      }>
+    >
   }
   media: {
     getCategoryContents: (

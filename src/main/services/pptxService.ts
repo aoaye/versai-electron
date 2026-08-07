@@ -7,6 +7,10 @@ import { promisify } from 'util'
 import { createSlide } from '../../db/repositories/slideRepository'
 import { ProjectSlide, SlideInfo } from '../../shared/types'
 import { parseUnpackedPptxFolder, ParsedSlideText } from './pptxParser'
+import { convertPresentationToPdf } from './libreOfficeConvert'
+import { parsePowerPointFromPath } from '../presentationImport'
+
+export type PptxVisualSource = 'powerpoint' | 'libreoffice' | 'pptx-glimpse' | 'text-only'
 
 export interface PptxExportScriptResult {
   success: boolean
@@ -14,6 +18,7 @@ export interface PptxExportScriptResult {
   images: string[]
   unpackedDir: string
   error?: string
+  format?: string
 }
 
 export interface ParsedPptxVisualDeck {
@@ -21,7 +26,16 @@ export interface ParsedPptxVisualDeck {
   slides: ProjectSlide[]
   sourcePath: string
   importType: 'pptx'
+  /** Which raster stage produced slide images (or text-only). */
+  visualSource: PptxVisualSource
+  /** @deprecated Use visualSource === 'powerpoint' */
   usedComExport: boolean
+  /**
+   * When set, COM failed and LibreOffice produced a PDF.
+   * Renderer should rasterize with pdf.js, then materialize slides.
+   */
+  pendingPdfPath?: string
+  stageNotes: string[]
 }
 
 /**
@@ -71,7 +85,7 @@ export async function runPowerShellPptxExport(
         '-OutputDir',
         outputDir
       ],
-      { timeout: 120000 }
+      { timeout: 180000 }
     )
 
     const jsonStart = stdout.indexOf('{')
@@ -95,24 +109,140 @@ export async function runPowerShellPptxExport(
   }
 }
 
-export interface PptxSlideObject {
-  id: string
-  text: string
-  title: string
-  body: string
-  layout: string
-  backgroundType: string
-  backgroundColor: string
-  backgroundImage: string
-  imagePath: string
-  transition: string
-  transitionDuration: number
-  textColor?: string
+async function collectRasterImages(dir: string): Promise<string[]> {
+  const collect = async (current: string): Promise<string[]> => {
+    const entries = await fs.readdir(current, { withFileTypes: true })
+    const found: string[] = []
+    for (const entry of entries) {
+      const full = path.join(current, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name.toLowerCase() === 'unpacked') continue
+        found.push(...(await collect(full)))
+      } else if (/\.(png|jpe?g)$/i.test(entry.name)) {
+        found.push(full)
+      }
+    }
+    return found
+  }
+
+  try {
+    const images = await collect(dir)
+    images.sort((a, b) => {
+      const numA = parseInt(path.basename(a).replace(/\D/g, ''), 10) || 0
+      const numB = parseInt(path.basename(b).replace(/\D/g, ''), 10) || 0
+      return numA - numB
+    })
+    return images
+  } catch {
+    return []
+  }
+}
+
+async function ensureUnpackedText(
+  filePath: string,
+  unpackedDir: string
+): Promise<ParsedSlideText[]> {
+  try {
+    if (!existsSync(unpackedDir)) {
+      const AdmZip = (await import('adm-zip')).default
+      const zip = new AdmZip(filePath)
+      zip.extractAllTo(unpackedDir, true)
+    }
+    return await parseUnpackedPptxFolder(unpackedDir)
+  } catch (e) {
+    console.warn('Failed to parse unpacked PPTX text:', e)
+    return []
+  }
+}
+
+function buildSlidesFromImagesAndText(
+  deckId: string,
+  imagePaths: string[],
+  parsedTexts: ParsedSlideText[]
+): ProjectSlide[] {
+  const maxSlides = Math.max(imagePaths.length, parsedTexts.length, imagePaths.length > 0 ? 0 : 1)
+  const slides: ProjectSlide[] = []
+
+  for (let i = 0; i < maxSlides; i++) {
+    const textData = parsedTexts[i]
+    const imagePath = imagePaths[i]
+    const slideTitle = textData?.title || `Slide ${i + 1}`
+    const fullText = textData?.text || slideTitle
+
+    slides.push({
+      id: `${deckId}-slide-${i + 1}`,
+      text: fullText,
+      layout: imagePath ? 'image-only' : 'text-only',
+      imagePath: imagePath || undefined,
+      backgroundType: imagePath ? 'image' : 'color',
+      backgroundImage: imagePath || undefined,
+      backgroundColor: '#000000',
+      transition: 'fade',
+      transitionDuration: 500,
+      textColor: '#ffffff',
+      ...({
+        title: slideTitle,
+        body: textData?.body || ''
+      } as Partial<ProjectSlide>)
+    })
+  }
+
+  return slides
+}
+
+async function tryPptxGlimpse(
+  filePath: string,
+  outputDir: string
+): Promise<{ images: string[] } | { error: string }> {
+  try {
+    const { convertPptxToPng, initResvgWasm } = await import('pptx-glimpse')
+    await initResvgWasm()
+    const pptxBytes = await fs.readFile(filePath)
+    const report = await convertPptxToPng(pptxBytes, { width: 1920, logLevel: 'off' })
+
+    const slidesDir = path.join(outputDir, 'glimpse')
+    await fs.mkdir(slidesDir, { recursive: true })
+
+    const images: string[] = []
+    const slideResults =
+      (
+        report as unknown as {
+          slides?: ReadonlyArray<{ slideNumber?: number; png?: Uint8Array | Buffer }>
+        }
+      ).slides || []
+
+    for (let i = 0; i < slideResults.length; i++) {
+      const slide = slideResults[i]
+      const png = slide?.png
+      if (!png || png.byteLength === 0) continue
+      const n = slide.slideNumber ?? i + 1
+      const outPath = path.join(slidesDir, `Slide${n}.png`)
+      await fs.writeFile(outPath, Buffer.from(png))
+      images.push(outPath)
+    }
+
+    images.sort((a, b) => {
+      const numA = parseInt(path.basename(a).replace(/\D/g, ''), 10) || 0
+      const numB = parseInt(path.basename(b).replace(/\D/g, ''), 10) || 0
+      return numA - numB
+    })
+
+    if (images.length === 0) {
+      return { error: 'pptx-glimpse produced no PNG slides' }
+    }
+    return { images }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+    return { error: `pptx-glimpse failed: ${message}` }
+  }
 }
 
 /**
- * Parse a PowerPoint file into image-backed slides via COM PNG export + XML text.
- * Does not persist to the slides library (safe for Agenda temporary adds).
+ * Parse a PowerPoint file into image-backed slides via staged cascade:
+ * 1) PowerPoint COM PNG/JPEG
+ * 2) LibreOffice → PDF (pending renderer pdf.js raster)
+ * 3) pptx-glimpse
+ * 4) OOXML text-only
  */
 export async function parsePptxVisualSlides(
   filePath: string,
@@ -138,98 +268,127 @@ export async function parsePptxVisualSlides(
     ? app.getPath('userData')
     : path.join(process.cwd(), 'temp_pptx_imports')
   const outputDir = options?.outputDir || path.join(baseOutputDir, 'pptx_exports', deckId)
+  const stageNotes: string[] = []
 
   await fs.mkdir(outputDir, { recursive: true })
 
-  const exportResult = await pptxService.runPowerShellPptxExport(filePath, outputDir)
-
-  let pngImagePaths: string[] = []
-  try {
-    const collectPngs = async (dir: string): Promise<string[]> => {
-      const entries = await fs.readdir(dir, { withFileTypes: true })
-      const found: string[] = []
-      for (const entry of entries) {
-        const full = path.join(dir, entry.name)
-        if (entry.isDirectory()) {
-          // Skip OOXML unpack tree — only want COM-exported slide rasters
-          if (entry.name.toLowerCase() === 'unpacked') continue
-          found.push(...(await collectPngs(full)))
-        } else if (/\.png$/i.test(entry.name)) {
-          found.push(full)
-        }
-      }
-      return found
-    }
-
-    pngImagePaths = await collectPngs(outputDir)
-    pngImagePaths.sort((a, b) => {
-      const numA = parseInt(path.basename(a).replace(/\D/g, ''), 10) || 0
-      const numB = parseInt(path.basename(b).replace(/\D/g, ''), 10) || 0
-      return numA - numB
-    })
-  } catch (e) {
-    console.warn('Could not read export directory PNGs:', e)
+  // --- Stage 1: PowerPoint COM PNG, then JPEG ---
+  let exportResult: PptxExportScriptResult = {
+    success: false,
+    slideCount: 0,
+    images: [],
+    unpackedDir: path.join(outputDir, 'unpacked'),
+    error: 'COM skipped'
   }
 
-  // Prefer script-reported image paths when present (PowerShell may emit null slots)
-  if (pngImagePaths.length === 0 && exportResult.images?.length) {
-    pngImagePaths = exportResult.images
+  if (process.platform === 'win32') {
+    exportResult = await pptxService.runPowerShellPptxExport(filePath, outputDir)
+  } else {
+    stageNotes.push('PowerPoint COM skipped (not Windows)')
+  }
+
+  let imagePaths = await collectRasterImages(outputDir)
+  if (imagePaths.length === 0 && exportResult.images?.length) {
+    imagePaths = exportResult.images
       .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
       .map((p) => (path.isAbsolute(p) ? p : path.join(outputDir, p)))
       .filter((p) => existsSync(p))
   }
 
   const unpackedDir = exportResult.unpackedDir || path.join(outputDir, 'unpacked')
-  let parsedTexts: ParsedSlideText[] = []
+  let parsedTexts = await ensureUnpackedText(filePath, unpackedDir)
+
+  if (imagePaths.length > 0) {
+    const formatNote = exportResult.format ? ` (${exportResult.format})` : ''
+    stageNotes.push(`PowerPoint COM export succeeded${formatNote}`)
+    return {
+      title,
+      slides: buildSlidesFromImagesAndText(deckId, imagePaths, parsedTexts),
+      sourcePath: filePath,
+      importType: 'pptx',
+      visualSource: 'powerpoint',
+      usedComExport: true,
+      stageNotes
+    }
+  }
+
+  stageNotes.push(
+    `PowerPoint COM produced no images${exportResult.error ? `: ${exportResult.error}` : ''}`
+  )
+
+  // --- Stage 2: LibreOffice → PDF (renderer completes with pdf.js) ---
+  const loDir = path.join(outputDir, 'libreoffice')
+  const loResult = await convertPresentationToPdf(filePath, loDir)
+  if ('pdfPath' in loResult) {
+    stageNotes.push('LibreOffice converted to PDF; awaiting pdf.js raster')
+    if (parsedTexts.length === 0) {
+      parsedTexts = await ensureUnpackedText(filePath, unpackedDir)
+    }
+    const textSlides = buildSlidesFromImagesAndText(deckId, [], parsedTexts)
+    return {
+      title,
+      slides: textSlides,
+      sourcePath: filePath,
+      importType: 'pptx',
+      visualSource: 'libreoffice',
+      usedComExport: false,
+      pendingPdfPath: loResult.pdfPath,
+      stageNotes
+    }
+  }
+  stageNotes.push(loResult.error)
+
+  // --- Stage 3: pptx-glimpse (pure Node/WASM) ---
+  const glimpse = await tryPptxGlimpse(filePath, outputDir)
+  if ('images' in glimpse) {
+    stageNotes.push(`pptx-glimpse rendered ${glimpse.images.length} slides`)
+    if (parsedTexts.length === 0) {
+      parsedTexts = await ensureUnpackedText(filePath, unpackedDir)
+    }
+    return {
+      title,
+      slides: buildSlidesFromImagesAndText(deckId, glimpse.images, parsedTexts),
+      sourcePath: filePath,
+      importType: 'pptx',
+      visualSource: 'pptx-glimpse',
+      usedComExport: false,
+      stageNotes
+    }
+  }
+  stageNotes.push(glimpse.error)
+
+  // --- Stage 4: OOXML text-only ---
+  stageNotes.push('Falling back to OOXML text-only slides')
   try {
-    parsedTexts = await parseUnpackedPptxFolder(unpackedDir)
-  } catch (e) {
-    console.warn('Failed to parse unpacked PPTX text:', e)
-  }
-
-  const usedComExport = pngImagePaths.length > 0
-  if (!usedComExport) {
-    console.warn(
-      'PowerPoint COM PNG export produced no images; using text-only fallback slides.',
-      exportResult.error || ''
-    )
-  }
-
-  const maxSlides = Math.max(pngImagePaths.length, parsedTexts.length, 1)
-  const slides: ProjectSlide[] = []
-
-  for (let i = 0; i < maxSlides; i++) {
-    const textData = parsedTexts[i]
-    const pngPath = pngImagePaths[i]
-    const slideTitle = textData?.title || `Slide ${i + 1}`
-    const fullText = textData?.text || slideTitle
-
-    slides.push({
-      id: `${deckId}-slide-${i + 1}`,
-      text: fullText,
-      // Faithful imported visual: full-slide PNG; text kept for convert/search
-      layout: pngPath ? 'image-only' : 'text-only',
-      imagePath: pngPath || undefined,
-      backgroundType: pngPath ? 'image' : 'color',
-      backgroundImage: pngPath || undefined,
-      backgroundColor: '#000000',
-      transition: 'fade',
-      transitionDuration: 500,
-      textColor: '#ffffff',
-      // Metadata retained for convert/search tooling (not part of ProjectSlide contract)
-      ...({
-        title: slideTitle,
-        body: textData?.body || ''
-      } as Partial<ProjectSlide>)
+    const ooxml = await parsePowerPointFromPath(filePath, {
+      persistAssetsDir: outputDir,
+      deckId
     })
+    return {
+      title: ooxml.title || title,
+      slides: ooxml.slides,
+      sourcePath: filePath,
+      importType: 'pptx',
+      visualSource: 'text-only',
+      usedComExport: false,
+      stageNotes
+    }
+  } catch (e) {
+    console.warn('OOXML fallback failed:', e)
+  }
+
+  if (parsedTexts.length === 0) {
+    parsedTexts = await ensureUnpackedText(filePath, unpackedDir)
   }
 
   return {
     title,
-    slides,
+    slides: buildSlidesFromImagesAndText(deckId, [], parsedTexts),
     sourcePath: filePath,
     importType: 'pptx',
-    usedComExport
+    visualSource: 'text-only',
+    usedComExport: false,
+    stageNotes
   }
 }
 
@@ -242,11 +401,17 @@ export const pptxService = {
 
 /**
  * Pipeline to import a PowerPoint file into a VersAI slide deck (library).
- * Combines PowerShell COM PNG slide export and XML text parsing.
+ * When LibreOffice PDF is pending, returns without persisting (caller rasters first).
  */
-export async function importPptxPresentation(filePath: string): Promise<SlideInfo> {
+export async function importPptxPresentation(
+  filePath: string
+): Promise<ParsedPptxVisualDeck & { deck?: SlideInfo }> {
   const deckId = `slides-pptx-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
   const parsed = await parsePptxVisualSlides(filePath, { deckId })
+
+  if (parsed.pendingPdfPath) {
+    return parsed
+  }
 
   const now = new Date()
   const slideDeck: SlideInfo = {
@@ -256,6 +421,7 @@ export async function importPptxPresentation(filePath: string): Promise<SlideInf
     content: JSON.stringify({
       type: 'powerpoint',
       importType: 'pptx',
+      visualSource: parsed.visualSource,
       sourceFile: filePath,
       importedAt: now.toISOString(),
       loop: true,
@@ -266,5 +432,5 @@ export async function importPptxPresentation(filePath: string): Promise<SlideInf
   }
 
   await createSlide(slideDeck)
-  return slideDeck
+  return { ...parsed, deck: slideDeck }
 }
