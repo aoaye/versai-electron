@@ -34,7 +34,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ matchingIds }) => {
       description="Application version and runtime build information."
     >
       <SettingsRow id="about-app" visible={show('about-app')}>
-        <div className="flex flex-col gap-sm bg-background-secondary border border-border-subtle rounded-md p-md">
+        <div className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md">
           <div className="flex flex-col gap-2xs">
             <span className="text-sm font-bold text-text-primary">VersAI</span>
             <span className="text-[11px] text-text-muted">

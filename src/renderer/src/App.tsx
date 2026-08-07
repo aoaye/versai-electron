@@ -3952,6 +3952,7 @@ function App(): React.JSX.Element {
         onClose={() => setIsLaunchModalOpen(false)}
         title="Welcome to VersAI"
         size="xl"
+        bodyClassName="p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated"
         footer={
           <div className="flex justify-between items-center w-full">
             <label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none">
@@ -3987,7 +3988,7 @@ function App(): React.JSX.Element {
                   setIsLaunchModalOpen(false)
                   setIsNewProjectModalOpen(true)
                 }}
-                className="w-full text-left p-md border border-border-subtle bg-background-secondary/50 hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
+                className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
               >
                 <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
                   <svg
@@ -4013,7 +4014,7 @@ function App(): React.JSX.Element {
               {/* Open Existing Button */}
               <button
                 onClick={handleOpenPlan}
-                className="w-full text-left p-md border border-border-subtle bg-background-secondary/50 hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
+                className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
               >
                 <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
                   <svg
@@ -4066,7 +4067,7 @@ function App(): React.JSX.Element {
                         updateSettings({ recentProjects: updated })
                       }
                     }}
-                    className="w-full text-left p-sm border border-border-subtle bg-background-secondary/30 hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"
+                    className="w-full text-left p-sm border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"
                   >
                     <div className="flex flex-col truncate flex-1 pr-sm">
                       <div className="flex items-center gap-2xs">
@@ -4089,7 +4090,7 @@ function App(): React.JSX.Element {
                   </div>
                 ))
               ) : (
-                <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-secondary/10">
+                <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-field/50">
                   <span className="text-xs text-text-muted font-medium">No recent services</span>
                   <p className="text-[10px] text-text-muted/75 mt-xs">
                     Your worship plans will list here.

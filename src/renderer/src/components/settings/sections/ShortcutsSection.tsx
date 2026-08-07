@@ -83,7 +83,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
         <p className="text-[10px] text-text-muted">
           Configure keyboard shortcut bindings for active workspace controls.
         </p>
-        <div className="grid grid-cols-2 gap-xs mt-2xs bg-background-secondary border border-border-subtle rounded-md p-sm">
+        <div className="grid grid-cols-2 gap-xs mt-2xs bg-background-field border border-border-subtle rounded-md p-sm">
           {Object.entries(shortcuts || DEFAULT_SHORTCUTS).map(([key, binding]) => {
             const label = key.replace(/([A-Z])/g, ' $1').replace(/^./, (str) => str.toUpperCase())
             const isRecording = activeRecordingShortcut === key

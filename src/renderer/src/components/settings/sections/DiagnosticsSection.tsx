@@ -67,7 +67,7 @@ export const DiagnosticsSection: React.FC<DiagnosticsSectionProps> = ({
             return (
               <div
                 key={check.id}
-                className="flex items-start gap-xs text-[10px] border border-border-subtle rounded-md px-sm py-2xs bg-background-elevated/40"
+                className="flex items-start gap-xs text-[10px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field"
                 data-testid={`diagnostics-check-${check.id}`}
                 data-level={check.level}
               >

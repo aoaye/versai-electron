@@ -120,7 +120,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         ).map((role) => (
           <div
             key={role.id}
-            className="flex items-center justify-between bg-background-elevated p-2xs rounded-md border border-border-subtle"
+            className="flex items-center justify-between bg-background-field p-2xs rounded-md border border-border-subtle"
           >
             <span className="text-xs text-text-primary">{role.label}</span>
             <select
@@ -156,7 +156,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
           Stream can use an operator capture window (OBS / chroma green-screen friendly when
           transparent).
         </p>
-        <div className="flex flex-col gap-sm mt-2xs bg-background-secondary border border-border-subtle rounded-md p-sm">
+        <div className="flex flex-col gap-sm mt-2xs bg-background-field border border-border-subtle rounded-md p-sm">
           {(
             [
               { id: 'audience' as const, label: 'Audience display' },
@@ -170,7 +170,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 {outputs?.[outputType.id]?.enabled ? ' · On' : ' · Off'}
               </label>
               <select
-                className="bg-background-elevated border border-border-subtle rounded text-xs p-1 text-text-primary focus:outline-none"
+                className="bg-background border border-border-subtle rounded text-xs p-1 text-text-primary focus:outline-none"
                 value={outputs?.[outputType.id]?.displayId ?? 'unassigned'}
                 onChange={(e) => {
                   const val = e.target.value

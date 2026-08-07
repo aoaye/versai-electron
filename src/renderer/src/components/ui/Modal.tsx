@@ -43,12 +43,12 @@ export const Modal: React.FC<ModalProps> = ({
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
 
-      {/* Modal Content */}
+      {/* Modal Content — white body with grey chrome header/footer */}
       <div
         className={`relative w-full bg-background-elevated border border-border-subtle rounded-xl shadow-xl z-10 flex flex-col max-h-[85vh] ${sizeClasses[size]}`}
       >
-        {/* Header */}
-        <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0">
+        {/* Header — lighter grey chrome */}
+        <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0 bg-background rounded-t-xl">
           <h2 className="text-lg font-bold text-text-primary shrink-0">{title}</h2>
           {headerExtra ? <div className="flex-1 min-w-0">{headerExtra}</div> : null}
           <button
@@ -60,22 +60,23 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body — white elevated surface */}
         <div
           className={
-            bodyClassName ?? 'p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed'
+            bodyClassName ??
+            'p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated'
           }
         >
           {children}
         </div>
 
-        {/* Footer */}
+        {/* Footer — grey chrome, matches header */}
         {footer === null ? null : footer !== undefined ? (
-          <div className="flex items-center justify-between gap-sm p-lg border-t border-border-subtle bg-background-secondary/50 rounded-b-xl w-full shrink-0">
+          <div className="flex items-center justify-between gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl w-full shrink-0">
             {footer}
           </div>
         ) : (
-          <div className="flex justify-end gap-sm p-lg border-t border-border-subtle bg-background-secondary/50 rounded-b-xl shrink-0">
+          <div className="flex justify-end gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl shrink-0">
             <Button onClick={onClose} variant="secondary" size="sm">
               Close
             </Button>

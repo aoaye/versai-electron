@@ -82,15 +82,15 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search settings..."
-            className="w-full bg-background border border-border-subtle rounded-md pl-xl pr-sm py-2xs text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary"
+            className="w-full bg-background-elevated border border-border-subtle rounded-md pl-3xl pr-sm py-2xs text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary"
             data-testid="settings-hub-search"
           />
         </div>
       }
     >
-      <div className="flex min-h-[min(70vh,560px)] max-h-[min(75vh,640px)]">
+      <div className="flex h-[min(70vh,560px)] overflow-hidden bg-background-elevated">
         <nav
-          className="w-[200px] shrink-0 border-r border-border-subtle bg-background-secondary/40 p-sm overflow-y-auto"
+          className="w-[200px] shrink-0 border-r border-border-subtle bg-background-secondary p-sm overflow-y-auto min-h-0"
           data-testid="settings-hub-sidebar"
         >
           <ul className="flex flex-col gap-3xs">
@@ -107,7 +107,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                     className={`w-full text-left px-sm py-2xs rounded-md text-[11px] font-semibold transition-colors cursor-pointer border-0 ${
                       isActive
                         ? 'bg-action-primary text-white'
-                        : 'bg-transparent text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                        : 'bg-transparent text-text-secondary hover:bg-background-tertiary/70 hover:text-text-primary'
                     }`}
                     data-testid={`settings-nav-${section.id}`}
                   >
@@ -119,7 +119,10 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
           </ul>
         </nav>
 
-        <div className="flex-1 min-w-0 overflow-y-auto p-lg" data-testid="settings-hub-content">
+        <div
+          className="flex-1 min-w-0 min-h-0 overflow-y-auto p-lg bg-background-elevated"
+          data-testid="settings-hub-content"
+        >
           {noMatches ? (
             <div className="flex flex-col items-center justify-center py-xl text-center gap-2xs">
               <p className="text-sm font-semibold text-text-primary">No settings matched</p>

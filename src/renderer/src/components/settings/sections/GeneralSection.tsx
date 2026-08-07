@@ -76,7 +76,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             readOnly
             placeholder="No default location selected"
             value={defaultLocation || ''}
-            className="flex-1 bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
+            className="flex-1 bg-background-field border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
           />
           <Button
             variant="secondary"
@@ -128,6 +128,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           value={language}
           onChange={(e) => updateSettings({ language: e.target.value })}
           placeholder="e.g. en, es, fr"
+          className="!bg-background-field"
         />
       </SettingsRow>
 
@@ -177,11 +178,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         </div>
 
         {recentProjects && recentProjects.length > 0 ? (
-          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs">
+          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs">
             {recentProjects.map((project: ProjectMetadata) => (
               <div
                 key={project.id}
-                className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
               >
                 <div className="flex flex-col truncate flex-1 pr-sm">
                   <span className="font-semibold text-text-primary truncate">{project.name}</span>
@@ -222,11 +223,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           Manage your saved custom order of service templates.
         </p>
         {customTemplates && customTemplates.length > 0 ? (
-          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs">
+          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs">
             {customTemplates.map((template) => (
               <div
                 key={template.id}
-                className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
               >
                 <div className="flex flex-col truncate flex-1 pr-sm">
                   <span className="font-semibold text-text-primary truncate">{template.name}</span>

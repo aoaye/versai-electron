@@ -183,7 +183,7 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
             Bulk import songs from multiple files (JSON, TXT, ChordPro, OpenLyrics/OpenSong XML) or
             export your entire song library.
           </p>
-          <p className="text-[9px] text-text-muted/80 bg-background-elevated border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text">
+          <p className="text-[9px] text-text-muted/80 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text">
             <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
             <br />
             Single song or array of objects with fields:
@@ -236,11 +236,11 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         </p>
 
         {installedBibles && installedBibles.length > 0 ? (
-          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-elevated p-2xs mt-2xs">
+          <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs mt-2xs">
             {installedBibles.map((bible) => (
               <div
                 key={bible.id}
-                className="flex justify-between items-center p-2xs hover:bg-background-secondary rounded-sm transition-all text-xs"
+                className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
               >
                 <div className="flex flex-col truncate flex-1 pr-sm">
                   <span className="font-semibold text-text-primary truncate">{bible.name}</span>
@@ -264,7 +264,7 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
             ))}
           </div>
         ) : (
-          <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-elevated/20 mt-2xs">
+          <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-field/60 mt-2xs">
             No Bible translations installed. Click below to install.
           </div>
         )}

@@ -17,6 +17,8 @@
   /* Default: Dark Theme variables */
   --background: #0b0d10;
   --background-elevated: #11151a;
+  /* Soft control wells — between elevated and secondary (not as heavy as chrome). */
+  --background-field: #141a22;
   --background-secondary: #161b22;
   --background-tertiary: #1c2330;
 
@@ -44,6 +46,8 @@
   /* Overrides for Light Theme variables */
   --background: #f0f2f5;
   --background-elevated: #ffffff;
+  /* Soft control wells — barely below white; lighter than secondary chrome. */
+  --background-field: #f6f8fb;
   --background-secondary: #e0e5eb;
   --background-tertiary: #cfd6e3;
 

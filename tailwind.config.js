@@ -60,6 +60,7 @@ module.exports = {
         background: {
           DEFAULT: 'var(--background)',
           elevated: 'var(--background-elevated)',
+          field: 'var(--background-field)',
           secondary: 'var(--background-secondary)',
           tertiary: 'var(--background-tertiary)'
         },
