@@ -277,14 +277,16 @@ Long-session stability: leak prevention, release on close, bounded caches, and d
 
 ## EPIC 17: SETTINGS + ADMIN
 
+> Can an operator find and change preferences (including branding and shortcuts) without a messy single-scroll dialog?
+
 ### VRS-069 — Build Settings Center
-General, appearance, outputs, media, shortcuts, backups, AI, plugins.
+Two-pane Settings Hub modal (sidebar + search); rehome existing settings; host Appearance and Shortcuts.
 
 ### VRS-070 — Add Theme / Branding Controls
-Fonts, logo screen, church branding defaults.
+Church logo for logo mode + default presentation font (output branding, not full app theme).
 
 ### VRS-071 — Add Hotkey Customization
-Allow user-defined keyboard shortcuts.
+Remap keyboard shortcuts, add useful keys (e.g. 1–9 slide jump), conflicts, reserved keys, restore defaults.
 
 ---
 
@@ -395,7 +397,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Long-session memory, leaks, cache bounds | Epic 16 (VRS-068) |
 | Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073 |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
-| Settings center UX | Epic 17 (VRS-069–071) — depends on VRS-083 settings unification |
+| Settings Hub UX, output branding, hotkeys | Epic 17 (VRS-069–071); dual settings SoT cleanup remains VRS-083 |
 | IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |
 | Dual JSON vs DB services, settings persistence | **Epic 21 (VRS-083)** — slides-in-store owned by VRS-062 |
 | Fake “NDI Active” footer | **Epic 21 (VRS-084)** then Epic 13 |
