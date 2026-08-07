@@ -50,6 +50,18 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('bible-translations')).toBe(true)
   })
 
+  it('matches church logo branding keywords', () => {
+    const result = resolveSettingsSearch('church logo')
+    expect(result.section).toBe('appearance')
+    expect(result.matchingIds?.has('church-logo')).toBe(true)
+  })
+
+  it('matches presentation font keywords', () => {
+    const result = resolveSettingsSearch('presentation font')
+    expect(result.section).toBe('appearance')
+    expect(result.matchingIds?.has('default-presentation-font')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react'
 import { StreamPayload } from '../../shared/types'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toLocalFileUrl } from '../../shared/utils'
+import { getPresentationFontClass, resolveOutputLogoSrc } from './utils/outputBranding'
 import { PanelErrorBoundary } from './components/ui'
 import { releaseMediaElement } from './utils/releaseMediaElement'
 
@@ -63,14 +64,19 @@ export default function StreamApp(): React.JSX.Element {
   const {
     isBlackout,
     isClear,
+    isLogoOnly,
     liveOutputText,
     isLiveScripture,
     activeLiveSlide,
     liveBackgroundMedia,
-    profile
+    profile,
+    churchLogoPath,
+    defaultPresentationFont
   } = payload
 
   const { layout, backgroundMode, customBackgroundColor } = profile
+  const logoSrc = resolveOutputLogoSrc(churchLogoPath)
+  const presentationFontClass = getPresentationFontClass(defaultPresentationFont)
 
   // Determine Background Render
   const bgStyle: React.CSSProperties = { backgroundColor: 'transparent' }
@@ -111,6 +117,19 @@ export default function StreamApp(): React.JSX.Element {
       return <div className="absolute inset-0 z-50 bg-black" />
     }
 
+    if (isLogoOnly) {
+      return (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black">
+          <img
+            src={logoSrc}
+            alt="Logo"
+            className="max-w-[70%] max-h-[60%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
+            draggable={false}
+          />
+        </div>
+      )
+    }
+
     if (isClear || (!liveOutputText && !activeLiveSlide?.text)) {
       return null
     }
@@ -135,7 +154,9 @@ export default function StreamApp(): React.JSX.Element {
                 {subtitle}
               </span>
             )}
-            <span className="block text-white font-semibold text-5xl leading-snug drop-shadow-md">
+            <span
+              className={`block text-white font-semibold text-5xl leading-snug drop-shadow-md ${presentationFontClass}`}
+            >
               {mainText}
             </span>
           </div>
@@ -146,7 +167,9 @@ export default function StreamApp(): React.JSX.Element {
     // Default Full Screen Layout
     return (
       <div className="absolute inset-0 z-20 flex flex-col items-center justify-center p-16">
-        <div className="text-white font-bold text-6xl leading-tight text-center whitespace-pre-line drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+        <div
+          className={`text-white font-bold text-6xl leading-tight text-center whitespace-pre-line drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] ${presentationFontClass}`}
+        >
           {textToShow}
         </div>
       </div>
@@ -157,7 +180,7 @@ export default function StreamApp(): React.JSX.Element {
     <PanelErrorBoundary
       area="displays"
       variant="output"
-      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${liveBackgroundMedia ?? ''}|${layout}`}
+      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${isLogoOnly}|${liveBackgroundMedia ?? ''}|${layout}|${churchLogoPath ?? ''}`}
     >
       <div className="w-screen h-screen overflow-hidden relative font-sans" style={bgStyle}>
         {renderBackgroundMedia()}

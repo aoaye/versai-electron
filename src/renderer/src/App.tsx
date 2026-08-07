@@ -2740,6 +2740,8 @@ function App(): React.JSX.Element {
         scriptureFont,
         scriptureLayout,
         scriptureVerseLayout,
+        churchLogoPath,
+        defaultPresentationFont,
         outputs
       } = useSettingsStore.getState()
 
@@ -2760,6 +2762,8 @@ function App(): React.JSX.Element {
         scriptureFont,
         scriptureLayout,
         scriptureVerseLayout,
+        churchLogoPath,
+        defaultPresentationFont,
         profile: outputs?.audience || { id: 'audience', layout: 'full', backgroundMode: 'theme' },
         playback
       })
@@ -2774,6 +2778,8 @@ function App(): React.JSX.Element {
         isTimerActive,
         countdownTimeLeft,
         currentTime: new Date(),
+        churchLogoPath,
+        defaultPresentationFont,
         profile: outputs?.stage || { id: 'stage', layout: 'confidence', backgroundMode: 'black' },
         playback
       })
@@ -2788,6 +2794,8 @@ function App(): React.JSX.Element {
         liveBackgroundMedia,
         isTimerActive,
         countdownTimeLeft,
+        churchLogoPath,
+        defaultPresentationFont,
         profile: outputs?.stream || {
           id: 'stream',
           layout: 'lower-third',

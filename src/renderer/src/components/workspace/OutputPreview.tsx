@@ -13,6 +13,7 @@ import { Slide } from './SlideEditor'
 import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { getPresentationFontClass } from '../../utils/outputBranding'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
@@ -277,27 +278,13 @@ export const OutputPreview: React.FC = () => {
     scriptureVerseLayout,
     scriptureBackground,
     scriptureBackgroundCustomColor,
+    churchLogoPath,
+    defaultPresentationFont,
     outputs
   } = useSettingsStore()
 
   const isPreviewScripture = activeSlideId?.startsWith('scripture-')
   const isLiveScripture = liveSlideId?.startsWith('scripture-')
-
-  const getFontClass = (font: string): string => {
-    switch (font) {
-      case 'serif':
-        return 'font-serif'
-      case 'mono':
-        return 'font-mono'
-      case 'outfit':
-        return 'font-outfit'
-      case 'playfair':
-        return 'font-playfair'
-      case 'sans':
-      default:
-        return 'font-sans'
-    }
-  }
 
   // Derive border/ring class based on active output mode
   const liveRingClass = isBlackout
@@ -516,7 +503,7 @@ export const OutputPreview: React.FC = () => {
       const body = parts.slice(1).join('\n\n') || ''
       return (
         <div
-          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${getFontClass(scriptureFont)}`}
+          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${getPresentationFontClass(scriptureFont)}`}
         >
           <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold leading-none">
             {ref}
@@ -531,7 +518,7 @@ export const OutputPreview: React.FC = () => {
     if (!slide) {
       return (
         <span
-          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${isScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
+          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${isScripture ? getPresentationFontClass(scriptureFont) : getPresentationFontClass(defaultPresentationFont)}`}
         >
           {text || 'No Slide Selected'}
         </span>
@@ -761,6 +748,8 @@ export const OutputPreview: React.FC = () => {
                 scriptureFont,
                 scriptureLayout,
                 scriptureVerseLayout,
+                churchLogoPath,
+                defaultPresentationFont,
                 profile: outputs?.audience || {
                   id: 'audience',
                   layout: 'full',

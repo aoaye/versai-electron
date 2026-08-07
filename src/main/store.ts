@@ -26,6 +26,8 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           recentProjects: [],
           startupBehavior: 'dashboard',
           performanceMode: 'balanced',
+          churchLogoPath: '',
+          defaultPresentationFont: 'sans',
           shortcuts: {
             nextSlide: 'ArrowRight',
             prevSlide: 'ArrowLeft',
