@@ -13,6 +13,7 @@ import { Slide } from './SlideEditor'
 import { LiveRenderer } from './LiveRenderer'
 import { MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { getPresentationFontClass } from '../../utils/outputBranding'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
@@ -277,27 +278,13 @@ export const OutputPreview: React.FC = () => {
     scriptureVerseLayout,
     scriptureBackground,
     scriptureBackgroundCustomColor,
+    churchLogoPath,
+    defaultPresentationFont,
     outputs
   } = useSettingsStore()
 
   const isPreviewScripture = activeSlideId?.startsWith('scripture-')
   const isLiveScripture = liveSlideId?.startsWith('scripture-')
-
-  const getFontClass = (font: string): string => {
-    switch (font) {
-      case 'serif':
-        return 'font-serif'
-      case 'mono':
-        return 'font-mono'
-      case 'outfit':
-        return 'font-outfit'
-      case 'playfair':
-        return 'font-playfair'
-      case 'sans':
-      default:
-        return 'font-sans'
-    }
-  }
 
   // Derive border/ring class based on active output mode
   const liveRingClass = isBlackout
@@ -509,6 +496,9 @@ export const OutputPreview: React.FC = () => {
     isScripture?: boolean
   ): React.ReactNode => {
     const text = slide ? slide.text : fallbackText || ''
+    const fontClass = isScripture
+      ? getPresentationFontClass(scriptureFont)
+      : getPresentationFontClass(defaultPresentationFont)
 
     if (isScripture && scriptureLayout === 'lower-third') {
       const parts = text.split('\n\n')
@@ -516,7 +506,7 @@ export const OutputPreview: React.FC = () => {
       const body = parts.slice(1).join('\n\n') || ''
       return (
         <div
-          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${getFontClass(scriptureFont)}`}
+          className={`absolute bottom-xs left-xs right-xs z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center ${fontClass}`}
         >
           <span className="text-[6px] tracking-wider uppercase text-action-primary font-bold leading-none">
             {ref}
@@ -531,7 +521,7 @@ export const OutputPreview: React.FC = () => {
     if (!slide) {
       return (
         <span
-          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${isScripture ? getFontClass(scriptureFont) : 'font-sans'}`}
+          className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line px-xs text-center ${fontClass}`}
         >
           {text || 'No Slide Selected'}
         </span>
@@ -567,6 +557,7 @@ export const OutputPreview: React.FC = () => {
             if (el.type === 'text') {
               const ptSize = el.fontSize || 18
               const fontSizeCqw = (ptSize / 960) * 100
+              const usesSlideFont = Boolean(el.fontFamily?.trim())
 
               return (
                 <div
@@ -579,7 +570,7 @@ export const OutputPreview: React.FC = () => {
                     height: `${el.h}%`,
                     color: el.color || '#ffffff',
                     fontSize: `${fontSizeCqw}cqw`,
-                    fontFamily: el.fontFamily || 'sans-serif',
+                    ...(usesSlideFont ? { fontFamily: el.fontFamily } : {}),
                     textAlign: el.align || 'left',
                     display: 'flex',
                     flexDirection: 'column',
@@ -587,7 +578,7 @@ export const OutputPreview: React.FC = () => {
                     whiteSpace: 'pre-wrap',
                     wordBreak: 'break-word'
                   }}
-                  className="leading-normal select-text font-semibold"
+                  className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
                 >
                   <div>{renderStyledText(el.text || '')}</div>
                 </div>
@@ -616,7 +607,9 @@ export const OutputPreview: React.FC = () => {
       case 'split-horizontal':
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-row items-center gap-xs">
-            <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text">
+            <div
+              className={`flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-left break-all select-text ${fontClass}`}
+            >
               {renderStyledText(text)}
             </div>
             <div className="w-[45%] h-full flex items-center justify-center">
@@ -638,7 +631,9 @@ export const OutputPreview: React.FC = () => {
       case 'split-vertical':
         return (
           <div className="absolute inset-0 z-10 p-xs flex flex-col items-center gap-2xs">
-            <div className="flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs">
+            <div
+              className={`flex-1 text-white text-[9px] font-semibold leading-tight whitespace-pre-line text-center break-all select-text pt-xs ${fontClass}`}
+            >
               {renderStyledText(text)}
             </div>
             <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
@@ -659,7 +654,9 @@ export const OutputPreview: React.FC = () => {
 
       case 'lower-third':
         return (
-          <div className="absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center">
+          <div
+            className={`absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center ${fontClass}`}
+          >
             <span className="text-white text-[8px] font-semibold leading-normal max-w-[90%] select-text">
               {renderStyledText(text)}
             </span>
@@ -669,7 +666,9 @@ export const OutputPreview: React.FC = () => {
       case 'text-only':
       default:
         return (
-          <span className="relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all">
+          <span
+            className={`relative z-10 text-white text-[10px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-xs select-text break-all ${fontClass}`}
+          >
             {renderStyledText(text)}
           </span>
         )
@@ -761,6 +760,8 @@ export const OutputPreview: React.FC = () => {
                 scriptureFont,
                 scriptureLayout,
                 scriptureVerseLayout,
+                churchLogoPath,
+                defaultPresentationFont,
                 profile: outputs?.audience || {
                   id: 'audience',
                   layout: 'full',

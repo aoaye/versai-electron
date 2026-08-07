@@ -78,6 +78,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['theme', 'dark', 'light', 'system', 'appearance']
   },
   {
+    id: 'church-logo',
+    section: 'appearance',
+    label: 'Church Logo',
+    keywords: ['logo', 'branding', 'church logo', 'logo mode', 'upload logo']
+  },
+  {
+    id: 'default-presentation-font',
+    section: 'appearance',
+    label: 'Default Presentation Font',
+    keywords: ['font', 'typography', 'presentation font', 'default font', 'outfit', 'playfair']
+  },
+  {
     id: 'display-routing',
     section: 'outputs',
     label: 'Display Routing',

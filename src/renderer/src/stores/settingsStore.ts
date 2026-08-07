@@ -28,6 +28,8 @@ export interface SettingsState {
   scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
+  churchLogoPath: string
+  defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
@@ -82,6 +84,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureBackground: 'theme',
   scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
+  churchLogoPath: '',
+  defaultPresentationFont: 'sans',
   outputs: {
     audience: {
       id: 'audience',
@@ -135,6 +139,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureBackground: res.data.scriptureBackground || 'theme',
         scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
+        churchLogoPath: res.data.churchLogoPath || '',
+        defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {

@@ -196,6 +196,10 @@ export interface AppSettings {
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  /** Absolute path to church logo for logo output mode; empty/unset = VersAI fallback. */
+  churchLogoPath?: string
+  /** Default font for non-scripture presentation / slide text on outputs. */
+  defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
 }
 
@@ -216,6 +220,8 @@ export interface AudiencePayload {
   scriptureFont?: string
   scriptureLayout?: 'fullscreen' | 'lower-third'
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  churchLogoPath?: string
+  defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -273,6 +279,8 @@ export interface StagePayload {
   isTimerActive: boolean
   countdownTimeLeft: number
   currentTime: Date
+  churchLogoPath?: string
+  defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -293,6 +301,8 @@ export interface StreamPayload {
   liveBackgroundMedia?: string
   isTimerActive: boolean
   countdownTimeLeft: number
+  churchLogoPath?: string
+  defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   profile: OutputProfile
   playback?: {
     isPlaying: boolean

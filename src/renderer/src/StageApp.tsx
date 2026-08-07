@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { StagePayload } from '../../shared/types'
 import { Clock } from '@phosphor-icons/react'
-import versaiLogoWhite from './assets/logos/versai-white.png'
+import { getPresentationFontClass, resolveOutputLogoSrc } from './utils/outputBranding'
 import { PanelErrorBoundary } from './components/ui'
 
 export default function StageApp(): React.JSX.Element {
@@ -46,8 +46,13 @@ export default function StageApp(): React.JSX.Element {
     activeLiveSlide,
     isTimerActive,
     countdownTimeLeft,
-    playback
+    playback,
+    churchLogoPath,
+    defaultPresentationFont
   } = payload
+
+  const logoSrc = resolveOutputLogoSrc(churchLogoPath)
+  const presentationFontClass = getPresentationFontClass(defaultPresentationFont)
 
   // Top Bar: Clock + Timer (if active)
   const renderTopBar = (): React.JSX.Element => {
@@ -97,8 +102,8 @@ export default function StageApp(): React.JSX.Element {
       return (
         <div className="w-full h-full flex flex-col items-center justify-center bg-black">
           <img
-            src={versaiLogoWhite}
-            alt="VersAI Logo"
+            src={logoSrc}
+            alt="Logo"
             className="max-w-[50%] max-h-[40%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
             draggable={false}
           />
@@ -143,7 +148,9 @@ export default function StageApp(): React.JSX.Element {
 
     return (
       <div className="w-full h-full flex flex-col items-center justify-center p-16">
-        <div className="text-white font-bold text-6xl leading-tight text-center whitespace-pre-line drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)]">
+        <div
+          className={`text-white font-bold text-6xl leading-tight text-center whitespace-pre-line drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] ${presentationFontClass}`}
+        >
           {textToShow}
         </div>
       </div>

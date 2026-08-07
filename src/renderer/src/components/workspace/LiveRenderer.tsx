@@ -4,7 +4,7 @@ import { AudiencePayload, ProjectSlide, SlideElement } from '../../../../shared/
 import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import versaiLogoWhite from '../../assets/logos/versai-white.png'
+import { getPresentationFontClass, resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { useMediaStore } from '../../stores/mediaStore'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
@@ -64,6 +64,8 @@ export function LiveRenderer({
     scriptureBackgroundCustomColor,
     scriptureFont,
     scriptureLayout,
+    churchLogoPath,
+    defaultPresentationFont,
     playback,
     profile
   } = payload
@@ -74,6 +76,7 @@ export function LiveRenderer({
   const durationSec = activeLiveTransition === 'cut' ? 0 : transitionSec
   const animMode =
     activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
+  const logoSrc = resolveOutputLogoSrc(churchLogoPath)
 
   // Apply playback state via effects when the video/audio refs exist
   useEffect(() => {
@@ -108,22 +111,6 @@ export function LiveRenderer({
       releaseMediaElement(audio)
     }
   }, [liveBackgroundMedia, liveVideoRef, liveAudioRef])
-
-  const getFontClass = (font?: string): string => {
-    switch (font) {
-      case 'serif':
-        return 'font-serif'
-      case 'mono':
-        return 'font-mono'
-      case 'outfit':
-        return 'font-outfit'
-      case 'playfair':
-        return 'font-playfair'
-      case 'sans':
-      default:
-        return 'font-sans'
-    }
-  }
 
   const renderBackground = (
     slide?: ProjectSlide,
@@ -307,7 +294,9 @@ export function LiveRenderer({
       : profile?.layout === 'lower-third'
         ? 'lower-third'
         : slide?.layout || 'text-only'
-    const fontClass = isScriptureOverride ? getFontClass(scriptureFont) : 'font-sans'
+    const fontClass = isScriptureOverride
+      ? getPresentationFontClass(scriptureFont)
+      : getPresentationFontClass(defaultPresentationFont)
     const hasImage = !!slide?.imagePath
     const elements = slide?.elements
 
@@ -476,8 +465,8 @@ export function LiveRenderer({
             className="absolute inset-0 z-10 flex items-center justify-center bg-black"
           >
             <img
-              src={versaiLogoWhite}
-              alt="VersAI Logo"
+              src={logoSrc}
+              alt="Logo"
               className="max-w-[70%] max-h-[60%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
               draggable={false}
             />
