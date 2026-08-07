@@ -306,21 +306,6 @@ Manage downloads and CPU-friendly model options.
 
 ---
 
-## EPIC 22: PRESENTATION TAKE BEHAVIOURS (POST-MVP)
-
-> After MVP + VRS-073. Extends the Preview/Live engine (VRS-029) without removing Manual take.
-> **Principles (VRS-088):** Preview leads; Live follows on take; Preview never forced to follow Live.
-> Default stays Manual for sermons/announcements/media; songs can opt into Auto Live.
-> Until VRS-088 lands, today’s shortcuts remain (arrows = live, Shift+arrows = preview, Space / double-click = take). Target defaults: arrows = preview, Shift+arrows = hot take (preview + live), Space = Go Live.
-
-### VRS-088 — Preview/Live Take Model + Auto Live for Songs
-Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items.
-
-### VRS-089 — Add Follow Preview Take Behaviour
-After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
-
----
-
 ## EPIC 19: PACKAGING + RELEASE
 
 ### VRS-076 — Configure Production Builds
@@ -370,6 +355,21 @@ Validate `.versai` schema/version and settings shape before overwrite; refuse co
 
 ### VRS-087 — Cascade Cleanup for Recent Items and Orphans
 Add FK/cascade or explicit cleanup so deleting songs (and similar entities) does not leave orphan `recent_items` rows.
+
+---
+
+## EPIC 22: PRESENTATION TAKE BEHAVIOURS (POST-MVP)
+
+> After MVP + VRS-073. Extends the Preview/Live engine (VRS-029) without removing Manual take.
+> **Principles (VRS-088):** Preview leads; Live follows on take; Preview never forced to follow Live.
+> Default stays Manual for sermons/announcements/media; songs can opt into Auto Live.
+> Until VRS-088 lands, today’s shortcuts remain (arrows = live, Shift+arrows = preview, Space / double-click = take). Target defaults: arrows = preview, Shift+arrows = hot take (preview + live), Space = Go Live.
+
+### VRS-088 — Preview/Live Take Model + Auto Live for Songs
+Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items.
+
+### VRS-089 — Add Follow Preview Take Behaviour
+After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
 
 ---
 
