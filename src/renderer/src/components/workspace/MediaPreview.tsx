@@ -13,6 +13,7 @@ import {
 import { Slide } from './SlideEditor'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useMediaStore } from '../../stores'
+import { releaseMediaElement } from '../../utils/releaseMediaElement'
 
 export interface MediaPreviewProps {
   mediaPath: string
@@ -65,6 +66,16 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     if (isAudio) return audioRef.current
     return null
   }, [isVideo, isAudio])
+
+  // Release decoder buffers on path change / unmount (VRS-068)
+  useEffect(() => {
+    const video = videoRef.current
+    const audio = audioRef.current
+    return () => {
+      releaseMediaElement(video)
+      releaseMediaElement(audio)
+    }
+  }, [mediaPath])
 
   // Apply play/pause, loop, and mute to the master element (not currentTime every tick)
   useEffect(() => {
@@ -238,6 +249,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
           <div className="w-full aspect-video bg-black border border-border rounded-lg relative flex items-center justify-center p-sm shadow-md overflow-hidden shrink-0">
             {isVideo && (
               <video
+                key={normalizedPath}
                 ref={videoRef}
                 src={toLocalFileUrl(normalizedPath)}
                 loop={playback.isLooping}
@@ -256,6 +268,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
                 <span className="text-2xl">🎵</span>
                 <span className="text-[10px] text-text-muted font-mono">{mediaTitle}</span>
                 <audio
+                  key={normalizedPath}
                   ref={audioRef}
                   src={toLocalFileUrl(normalizedPath)}
                   loop={playback.isLooping}

@@ -371,6 +371,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   useEffect(() => {
     const queue = createThumbnailQueue({
       concurrency: 2,
+      maxQueueDepth: 64,
       process: async (id: string) => {
         await reprocessMetadata(id)
         if (thumbRefreshTimer.current) clearTimeout(thumbRefreshTimer.current)
@@ -389,6 +390,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       if (thumbRefreshTimer.current) clearTimeout(thumbRefreshTimer.current)
     }
   }, [reprocessMetadata])
+
+  const deleteMediaAndClearQueue = useCallback(
+    async (id: string) => {
+      ensureThumbnailQueueRef.current?.cancel(id)
+      await deleteItem(id)
+    },
+    [deleteItem]
+  )
 
   const [mediaGridWidth, setMediaGridWidth] = useState(0)
   const mediaGridHostRef = useRef<HTMLDivElement | null>(null)
@@ -809,7 +818,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       const media = target.media
       if (action === 'delete') {
         if (window.confirm(`Are you sure you want to delete "${media.title}"?`)) {
-          await deleteItem(media.id)
+          await deleteMediaAndClearQueue(media.id)
           toast(`Deleted media file "${media.title}"`, 'success')
         }
       } else if (action === 'rename') {
@@ -1082,7 +1091,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 const idsToDelete = [...selectedIds]
                 clearSelection()
                 for (const id of idsToDelete) {
-                  await deleteItem(id)
+                  await deleteMediaAndClearQueue(id)
                 }
                 toast(`Deleted ${idsToDelete.length} items`, 'info')
               }}
@@ -1816,7 +1825,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           )}
         onRelinkItem={handleRelinkItem}
         onDeleteItem={async (id) => {
-          await deleteItem(id)
+          await deleteMediaAndClearQueue(id)
           await checkMissingFiles()
           toast('Removed media item reference', 'success')
         }}

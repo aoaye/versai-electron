@@ -3,6 +3,7 @@ import { StreamPayload } from '../../shared/types'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toLocalFileUrl } from '../../shared/utils'
 import { PanelErrorBoundary } from './components/ui'
+import { releaseMediaElement } from './utils/releaseMediaElement'
 
 export default function StreamApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StreamPayload | null>(null)
@@ -43,6 +44,12 @@ export default function StreamApp(): React.JSX.Element {
     }
   }, [payload?.playback, payload?.liveBackgroundMedia])
 
+  // Release stream video decoder on path clear/change / unmount (VRS-068)
+  useEffect(() => {
+    const el = videoRef.current
+    return () => releaseMediaElement(el)
+  }, [payload?.liveBackgroundMedia])
+
   if (!payload) {
     return (
       <div className="w-screen h-screen bg-transparent flex flex-col items-center justify-center p-8">
@@ -82,6 +89,7 @@ export default function StreamApp(): React.JSX.Element {
     if (isVideo) {
       return (
         <video
+          key={liveBackgroundMedia}
           ref={videoRef}
           src={toLocalFileUrl(liveBackgroundMedia)}
           className="absolute inset-0 z-0 w-full h-full object-cover"
