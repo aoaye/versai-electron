@@ -91,7 +91,7 @@ try {
                 $slide.Export($outPath, "PNG")
                 if (Test-Path -Path $outPath) { $exportedPng++ }
             } catch {
-                Append-Error ("Slide.Export PNG #$slideIndex: " + $_.Exception.Message)
+                Append-Error ("Slide.Export PNG #${slideIndex}: " + $_.Exception.Message)
             }
         }
 
@@ -127,7 +127,7 @@ try {
                     $slide.Export($outPath, "JPG")
                 } catch {
                     try { $slide.Export($outPath, "JPEG") } catch {
-                        Append-Error ("Slide.Export JPG #$slideIndex: " + $_.Exception.Message)
+                        Append-Error ("Slide.Export JPG #${slideIndex}: " + $_.Exception.Message)
                     }
                 }
             }
