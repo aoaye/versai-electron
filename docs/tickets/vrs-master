@@ -309,11 +309,12 @@ Manage downloads and CPU-friendly model options.
 ## EPIC 22: PRESENTATION TAKE BEHAVIOURS (POST-MVP)
 
 > After MVP + VRS-073. Extends the Preview/Live engine (VRS-029) without removing Manual take.
-> Default stays Manual for sermons/announcements/media; songs can opt into faster behaviours.
-> Existing shortcuts (arrows = live, Shift+arrows = preview, double-click / Space = take) remain valid until these land.
+> **Principles (VRS-088):** Preview leads; Live follows on take; Preview never forced to follow Live.
+> Default stays Manual for sermons/announcements/media; songs can opt into Auto Live.
+> Until VRS-088 lands, today’s shortcuts remain (arrows = live, Shift+arrows = preview, Space / double-click = take). Target defaults: arrows = preview, Shift+arrows = hot take (preview + live), Space = Go Live.
 
-### VRS-088 — Add Auto Live Take Behaviour for Songs
-While a song is live, Next / verse click publishes immediately (no Go Live per verse). Do not auto-publish when switching service items.
+### VRS-088 — Preview/Live Take Model + Auto Live for Songs
+Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items.
 
 ### VRS-089 — Add Follow Preview Take Behaviour
 After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
@@ -395,7 +396,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Large-library virt / search / import / thumbs | Epic 16 (VRS-066); measurements in VRS-068 |
 | Startup time-to-usable / defer non-essential boot work | Epic 16 (VRS-067) |
 | Long-session memory, leaks, cache bounds | Epic 16 (VRS-068) |
-| Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073 |
+| Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073; VRS-088 also owns Preview-leads keyboard defaults (arrows = Preview, Shift+arrows = hot take) |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
 | Settings Hub UX, output branding, hotkeys | Epic 17 (VRS-069–071); dual settings SoT cleanup remains VRS-083 |
 | Agenda rename + temp PPTX/PDF import + visual cascade | Post–Epic 17 hardening on VRS-024/025/029/045–048 (2026-08-07, PR #20) |
