@@ -1,0 +1,202 @@
+export type SettingsSectionId =
+  | 'general'
+  | 'appearance'
+  | 'outputs'
+  | 'media'
+  | 'shortcuts'
+  | 'backup'
+  | 'diagnostics'
+  | 'about'
+
+export interface SettingsSearchEntry {
+  id: string
+  section: SettingsSectionId
+  label: string
+  /** Extra keywords / aliases (e.g. OBS, chroma). */
+  keywords?: string[]
+}
+
+export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'appearance', label: 'Appearance' },
+  { id: 'outputs', label: 'Outputs & Displays' },
+  { id: 'media', label: 'Media / Library / Import' },
+  { id: 'shortcuts', label: 'Shortcuts' },
+  { id: 'backup', label: 'Backup' },
+  { id: 'diagnostics', label: 'Diagnostics' },
+  { id: 'about', label: 'About' }
+]
+
+/** Catalog of searchable settings rows and section aliases. */
+export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
+  {
+    id: 'startup',
+    section: 'general',
+    label: 'Preferred Startup Behavior',
+    keywords: ['startup', 'dashboard', 'last project', 'new project']
+  },
+  {
+    id: 'default-location',
+    section: 'general',
+    label: 'Default Project Location',
+    keywords: ['folder', 'directory', 'path', 'default location']
+  },
+  {
+    id: 'auto-update',
+    section: 'general',
+    label: 'Auto Updates',
+    keywords: ['update', 'auto update', 'releases']
+  },
+  {
+    id: 'language',
+    section: 'general',
+    label: 'Application Language',
+    keywords: ['language', 'locale', 'i18n']
+  },
+  {
+    id: 'performance',
+    section: 'general',
+    label: 'Render Performance Mode',
+    keywords: ['performance', 'quality', 'low power', 'balanced', 'resolution']
+  },
+  {
+    id: 'recent-projects',
+    section: 'general',
+    label: 'Recent Services',
+    keywords: ['recent', 'projects', 'history', 'services']
+  },
+  {
+    id: 'custom-templates',
+    section: 'general',
+    label: 'Custom Service Templates',
+    keywords: ['templates', 'order of service']
+  },
+  {
+    id: 'operator-theme',
+    section: 'appearance',
+    label: 'Operator Theme',
+    keywords: ['theme', 'dark', 'light', 'system', 'appearance']
+  },
+  {
+    id: 'display-routing',
+    section: 'outputs',
+    label: 'Display Routing',
+    keywords: ['monitor', 'screen', 'audience', 'stage', 'stream', 'display']
+  },
+  {
+    id: 'outputs-displays',
+    section: 'outputs',
+    label: 'Outputs & Displays',
+    keywords: [
+      'OBS',
+      'chroma',
+      'green screen',
+      'transparent',
+      'capture',
+      'stream overlay',
+      'output'
+    ]
+  },
+  {
+    id: 'song-library',
+    section: 'media',
+    label: 'Song Library Data',
+    keywords: ['songs', 'import', 'export', 'library', 'chordpro', 'openlyrics']
+  },
+  {
+    id: 'bible-translations',
+    section: 'media',
+    label: 'Bible Translations',
+    keywords: ['bible', 'translation', 'scripture', 'osis', 'usfm', 'zefania']
+  },
+  {
+    id: 'scripture-version-display',
+    section: 'media',
+    label: 'Scripture Version Display Format',
+    keywords: ['version', 'abbreviation', 'kjv', 'bible display']
+  },
+  {
+    id: 'keyboard-shortcuts',
+    section: 'shortcuts',
+    label: 'Custom Keyboard Shortcuts',
+    keywords: ['hotkey', 'binding', 'keyboard', 'shortcut', 'key']
+  },
+  {
+    id: 'backup-restore',
+    section: 'backup',
+    label: 'Backup & Restore',
+    keywords: ['backup', 'restore', 'export backup', 'import backup']
+  },
+  {
+    id: 'system-diagnostics',
+    section: 'diagnostics',
+    label: 'System status & diagnostics',
+    keywords: ['diagnostics', 'status', 'ffmpeg', 'logs', 'support']
+  },
+  {
+    id: 'about-app',
+    section: 'about',
+    label: 'About VersAI',
+    keywords: ['version', 'build', 'electron', 'about']
+  }
+]
+
+export interface SettingsSearchResult {
+  /** Section to switch to when the query matches; null when query is empty. */
+  section: SettingsSectionId | null
+  /** Row ids to show; null means show all rows (empty query). Empty set = no matches. */
+  matchingIds: Set<string> | null
+}
+
+function entryMatches(entry: SettingsSearchEntry, query: string): boolean {
+  if (entry.label.toLowerCase().includes(query)) return true
+  if (entry.section.toLowerCase().includes(query)) return true
+  const sectionLabel = SETTINGS_SECTIONS.find((s) => s.id === entry.section)?.label
+  if (sectionLabel?.toLowerCase().includes(query)) return true
+  return (entry.keywords ?? []).some((kw) => kw.toLowerCase().includes(query))
+}
+
+/**
+ * Resolve a settings search query into a target section and filtered row ids.
+ * Empty / whitespace query clears filtering (matchingIds null, section null).
+ */
+export function resolveSettingsSearch(
+  query: string,
+  index: SettingsSearchEntry[] = SETTINGS_SEARCH_INDEX
+): SettingsSearchResult {
+  const trimmed = query.trim().toLowerCase()
+  if (!trimmed) {
+    return { section: null, matchingIds: null }
+  }
+
+  const matches = index.filter((entry) => entryMatches(entry, trimmed))
+  if (matches.length === 0) {
+    return { section: null, matchingIds: new Set() }
+  }
+
+  const counts = new Map<SettingsSectionId, number>()
+  for (const match of matches) {
+    counts.set(match.section, (counts.get(match.section) ?? 0) + 1)
+  }
+
+  let bestSection = matches[0].section
+  let bestCount = 0
+  for (const section of SETTINGS_SECTIONS.map((s) => s.id)) {
+    const count = counts.get(section) ?? 0
+    if (count > bestCount) {
+      bestCount = count
+      bestSection = section
+    }
+  }
+
+  return {
+    section: bestSection,
+    matchingIds: new Set(matches.map((m) => m.id))
+  }
+}
+
+/** Whether a settings row should render given the current search filter. */
+export function isSettingsRowVisible(rowId: string, matchingIds: Set<string> | null): boolean {
+  if (matchingIds === null) return true
+  return matchingIds.has(rowId)
+}
