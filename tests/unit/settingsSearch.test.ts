@@ -1,0 +1,72 @@
+import {
+  resolveSettingsSearch,
+  isSettingsRowVisible,
+  SETTINGS_SEARCH_INDEX
+} from '../../src/renderer/src/components/settings/settingsSearch'
+
+describe('resolveSettingsSearch', () => {
+  it('clears filter for empty query', () => {
+    expect(resolveSettingsSearch('')).toEqual({ section: null, matchingIds: null })
+    expect(resolveSettingsSearch('   ')).toEqual({ section: null, matchingIds: null })
+  })
+
+  it('matches by label', () => {
+    const result = resolveSettingsSearch('startup')
+    expect(result.section).toBe('general')
+    expect(result.matchingIds?.has('startup')).toBe(true)
+  })
+
+  it('matches OBS alias to outputs', () => {
+    const result = resolveSettingsSearch('OBS')
+    expect(result.section).toBe('outputs')
+    expect(result.matchingIds?.has('outputs-displays')).toBe(true)
+  })
+
+  it('matches chroma / green screen aliases', () => {
+    const chroma = resolveSettingsSearch('chroma')
+    expect(chroma.section).toBe('outputs')
+    expect(chroma.matchingIds?.has('outputs-displays')).toBe(true)
+
+    const green = resolveSettingsSearch('green screen')
+    expect(green.section).toBe('outputs')
+    expect(green.matchingIds?.has('outputs-displays')).toBe(true)
+  })
+
+  it('matches diagnostics keywords', () => {
+    const result = resolveSettingsSearch('ffmpeg')
+    expect(result.section).toBe('diagnostics')
+    expect(result.matchingIds?.has('system-diagnostics')).toBe(true)
+  })
+
+  it('returns empty matching set when nothing matches', () => {
+    const result = resolveSettingsSearch('zzzz-no-such-setting')
+    expect(result.section).toBeNull()
+    expect(result.matchingIds).toEqual(new Set())
+  })
+
+  it('prefers the section with the most matches', () => {
+    const result = resolveSettingsSearch('bible')
+    expect(result.section).toBe('media')
+    expect(result.matchingIds?.has('bible-translations')).toBe(true)
+  })
+
+  it('indexes every catalog entry with an id and section', () => {
+    for (const entry of SETTINGS_SEARCH_INDEX) {
+      expect(entry.id).toBeTruthy()
+      expect(entry.section).toBeTruthy()
+      expect(entry.label).toBeTruthy()
+    }
+  })
+})
+
+describe('isSettingsRowVisible', () => {
+  it('shows all rows when filter is null', () => {
+    expect(isSettingsRowVisible('startup', null)).toBe(true)
+  })
+
+  it('filters to matching ids', () => {
+    const ids = new Set(['startup', 'language'])
+    expect(isSettingsRowVisible('startup', ids)).toBe(true)
+    expect(isSettingsRowVisible('auto-update', ids)).toBe(false)
+  })
+})
