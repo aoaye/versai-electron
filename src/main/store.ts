@@ -1,5 +1,6 @@
 import Store from 'electron-store'
 import { AppSettings, WindowState } from '../shared/types'
+import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 
 let _store: Store<{ windowState: WindowState; appSettings: AppSettings }> | null = null
 
@@ -28,16 +29,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           performanceMode: 'balanced',
           churchLogoPath: '',
           defaultPresentationFont: 'sans',
-          shortcuts: {
-            nextSlide: 'ArrowRight',
-            prevSlide: 'ArrowLeft',
-            goLive: 'Space',
-            blackout: 'Ctrl+B',
-            logo: 'Ctrl+L',
-            clear: 'Escape',
-            save: 'Ctrl+S',
-            search: 'Ctrl+F'
-          }
+          shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }
     })

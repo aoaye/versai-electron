@@ -78,6 +78,13 @@ import {
   formatAutosaveSavedAt
 } from './autosave'
 import type { AutosaveStatus, AutosaveProbeSummary, AutosaveSnapshot } from '../../shared/types'
+import {
+  JUMP_SLIDE_ACTIONS,
+  matchShortcut,
+  mergeWithDefaults,
+  resolveJumpSlideIndex,
+  jumpSlideIndex
+} from '../../shared/keyboardShortcuts'
 
 /** Shared boot clock for VRS-067 timing diagnostics (signalReady vs last-project). */
 const startupTiming = createStartupTiming()
@@ -288,41 +295,7 @@ const PRESET_TEMPLATES: ServiceTemplate[] = [
   }
 ]
 
-const defaultShortcuts = {
-  nextSlide: 'ArrowRight',
-  prevSlide: 'ArrowLeft',
-  goLive: 'Space',
-  blackout: 'Ctrl+B',
-  logo: 'Ctrl+L',
-  clear: 'Escape',
-  save: 'Ctrl+S',
-  search: 'Ctrl+F'
-}
-
-const matchShortcut = (e: KeyboardEvent, binding: string): boolean => {
-  const parts = binding.split('+')
-  const baseKey = parts[parts.length - 1]
-
-  const needCtrl = parts.includes('Ctrl')
-  const needAlt = parts.includes('Alt')
-  const needShift = parts.includes('Shift')
-
-  const hasCtrl = e.ctrlKey || e.metaKey
-  const hasAlt = e.altKey
-  const hasShift = e.shiftKey
-
-  if (needCtrl !== hasCtrl) return false
-  if (needAlt !== hasAlt) return false
-  if (needShift !== hasShift) return false
-
-  let eventKey = e.key
-  if (eventKey === ' ') eventKey = 'Space'
-
-  if (eventKey.toLowerCase() === baseKey.toLowerCase()) return true
-  if (e.code.toLowerCase() === baseKey.toLowerCase()) return true
-
-  return false
-}
+// Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -2404,7 +2377,7 @@ function App(): React.JSX.Element {
   // Handle global keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent): void => {
-      const activeShortcuts = shortcuts || defaultShortcuts
+      const activeShortcuts = mergeWithDefaults(shortcuts)
 
       // Helper to check if typing
       const isTyping = (): boolean => {
@@ -2424,7 +2397,7 @@ function App(): React.JSX.Element {
         return
       }
 
-      // 2. Focus Search (Ctrl+F binding + Ctrl+K palette alias)
+      // 2. Focus Search (binding + reserved Ctrl+K alias)
       const focusSearch = matchShortcut(e, activeShortcuts.search) || matchShortcut(e, 'Ctrl+K')
       if (focusSearch) {
         e.preventDefault()
@@ -2480,16 +2453,28 @@ function App(): React.JSX.Element {
       // Typing check for single-key / arrow navigation shortcuts
       if (isTyping()) return
 
-      // Preview Slide Navigation (Shift + ArrowRight / Shift + ArrowLeft)
-      if (e.shiftKey && (e.key === 'ArrowRight' || e.code === 'ArrowRight')) {
+      // Preview slide navigation (remappable)
+      if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
         e.preventDefault()
         nextPreviewSlide()
         return
       }
 
-      if (e.shiftKey && (e.key === 'ArrowLeft' || e.code === 'ArrowLeft')) {
+      if (matchShortcut(e, activeShortcuts.previewPrevSlide)) {
         e.preventDefault()
         prevPreviewSlide()
+        return
+      }
+
+      // Digit jump 1–9 in current preview deck
+      for (const jumpAction of JUMP_SLIDE_ACTIONS) {
+        if (!matchShortcut(e, activeShortcuts[jumpAction])) continue
+        const oneBased = jumpSlideIndex(jumpAction)
+        if (oneBased === null) continue
+        const idx = resolveJumpSlideIndex(oneBased, slides.length)
+        e.preventDefault()
+        if (idx === null) return
+        setActiveSlideId(slides[idx]?.id || '')
         return
       }
 
@@ -2556,7 +2541,9 @@ function App(): React.JSX.Element {
     handleSavePlan,
     goLive,
     nextPreviewSlide,
-    prevPreviewSlide
+    prevPreviewSlide,
+    slides,
+    setActiveSlideId
   ])
 
   // Load and apply startup settings exactly once on mount
@@ -3746,9 +3733,10 @@ function App(): React.JSX.Element {
 
           {/* Center: Key Reference Guide */}
           <div className="text-[10px] text-text-muted font-medium">
-            Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: {(shortcuts || defaultShortcuts).goLive} |
-            Blackout: {(shortcuts || defaultShortcuts).blackout} | Logo:{' '}
-            {(shortcuts || defaultShortcuts).logo} | Clear: {(shortcuts || defaultShortcuts).clear}
+            {(() => {
+              const s = mergeWithDefaults(shortcuts)
+              return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
+            })()}
           </div>
 
           {/* Right: Quick Output Mode Toggles (exclusive group) */}

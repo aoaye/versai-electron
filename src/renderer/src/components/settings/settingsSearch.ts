@@ -131,7 +131,17 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'keyboard-shortcuts',
     section: 'shortcuts',
     label: 'Custom Keyboard Shortcuts',
-    keywords: ['hotkey', 'binding', 'keyboard', 'shortcut', 'key']
+    keywords: [
+      'hotkey',
+      'binding',
+      'keyboard',
+      'shortcut',
+      'key',
+      'jump',
+      '1-9',
+      'remap',
+      'restore defaults'
+    ]
   },
   {
     id: 'backup-restore',
