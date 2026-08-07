@@ -178,8 +178,8 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
         </div>
       </div>
 
-      {/* Grid of slides */}
-      <div className="flex-1 p-lg overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-md content-start">
+      {/* Grid of slides — auto-rows-max so many slides scroll instead of stacking */}
+      <div className="flex-1 min-h-0 p-lg overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-md content-start auto-rows-max">
         {slides.map((slide, index) => {
           const isActive = slide.id === activeSlideId
           const isLive = slide.id === liveSlideId

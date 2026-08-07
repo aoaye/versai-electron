@@ -145,14 +145,28 @@ export async function parsePptxVisualSlides(
 
   let pngImagePaths: string[] = []
   try {
-    const files = await fs.readdir(outputDir)
-    const pngs = files.filter((f) => /\.png$/i.test(f))
-    pngs.sort((a, b) => {
-      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0
-      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0
+    const collectPngs = async (dir: string): Promise<string[]> => {
+      const entries = await fs.readdir(dir, { withFileTypes: true })
+      const found: string[] = []
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          // Skip OOXML unpack tree — only want COM-exported slide rasters
+          if (entry.name.toLowerCase() === 'unpacked') continue
+          found.push(...(await collectPngs(full)))
+        } else if (/\.png$/i.test(entry.name)) {
+          found.push(full)
+        }
+      }
+      return found
+    }
+
+    pngImagePaths = await collectPngs(outputDir)
+    pngImagePaths.sort((a, b) => {
+      const numA = parseInt(path.basename(a).replace(/\D/g, ''), 10) || 0
+      const numB = parseInt(path.basename(b).replace(/\D/g, ''), 10) || 0
       return numA - numB
     })
-    pngImagePaths = pngs.map((f) => path.join(outputDir, f))
   } catch (e) {
     console.warn('Could not read export directory PNGs:', e)
   }
@@ -162,7 +176,7 @@ export async function parsePptxVisualSlides(
     pngImagePaths = exportResult.images
       .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
       .map((p) => (path.isAbsolute(p) ? p : path.join(outputDir, p)))
-      .filter((p) => existsSync(p) || /\.png$/i.test(p))
+      .filter((p) => existsSync(p))
   }
 
   const unpackedDir = exportResult.unpackedDir || path.join(outputDir, 'unpacked')

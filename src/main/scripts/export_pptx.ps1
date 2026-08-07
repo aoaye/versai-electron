@@ -4,6 +4,7 @@ param (
 )
 
 $ErrorActionPreference = "Continue"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $result = @{
     success = $false
@@ -11,6 +12,14 @@ $result = @{
     images = @()
     unpackedDir = ""
     error = ""
+}
+
+function Append-Error([string]$msg) {
+    if ([string]::IsNullOrEmpty($result.error)) {
+        $result.error = $msg
+    } else {
+        $result.error = $result.error + " | " + $msg
+    }
 }
 
 try {
@@ -24,14 +33,23 @@ try {
     $unpackedDir = Join-Path -Path $OutputDir -ChildPath "unpacked"
     $result.unpackedDir = $unpackedDir
 
-    # 1. Unzip .pptx archive for XML extraction
+    # 1. Unzip .pptx for XML text extraction.
+    # Expand-Archive rejects .pptx on modern Windows — copy to .zip first, then extract.
     try {
-        if (-not (Test-Path -Path $unpackedDir)) {
-            New-Item -ItemType Directory -Path $unpackedDir -Force | Out-Null
+        if (Test-Path -Path $unpackedDir) {
+            Remove-Item -Path $unpackedDir -Recurse -Force -ErrorAction SilentlyContinue
         }
-        Expand-Archive -Path $PptxPath -DestinationPath $unpackedDir -Force
+        New-Item -ItemType Directory -Path $unpackedDir -Force | Out-Null
+
+        $tempZip = Join-Path -Path $OutputDir -ChildPath ("_pptx_extract_" + [Guid]::NewGuid().ToString("N") + ".zip")
+        Copy-Item -Path $PptxPath -Destination $tempZip -Force
+        try {
+            [System.IO.Compression.ZipFile]::ExtractToDirectory($tempZip, $unpackedDir)
+        } finally {
+            Remove-Item -Path $tempZip -Force -ErrorAction SilentlyContinue
+        }
     } catch {
-        $result.error = "Expand-Archive: " + $_.Exception.Message
+        Append-Error ("Unzip: " + $_.Exception.Message)
     }
 
     # 2. PowerShell COM Interop for pixel-perfect slide PNG export
@@ -41,23 +59,26 @@ try {
         $ppt = New-Object -ComObject PowerPoint.Application -ErrorAction Stop
         # Open(FileName, ReadOnly, Untitled, WithWindow)
         $presentation = $ppt.Presentations.Open($PptxPath, 1, 0, 0)
-        
-        # SaveAs format 17 is ppSaveAsPNG
+
+        # SaveAs format 17 is ppSaveAsPNG (often writes into OutputDir or a subfolder)
         $presentation.SaveAs($OutputDir, 17)
 
-        # Retrieve generated PNG files
-        $pngFiles = Get-ChildItem -Path $OutputDir -File -Filter "*.PNG" | Sort-Object Name
-        if ($pngFiles.Count -eq 0) {
-            $pngFiles = Get-ChildItem -Path $OutputDir -File -Filter "*.png" | Sort-Object Name
-        }
+        # Collect PNGs recursively (PowerPoint may nest under a deck-named folder)
+        $pngFiles = @(Get-ChildItem -Path $OutputDir -Recurse -File -Filter *.png |
+            Where-Object { $_.FullName -notmatch '[\\/]unpacked[\\/]' } |
+            Sort-Object {
+                if ($_.BaseName -match '(\d+)$') { [int]$Matches[1] } else { 0 }
+            }, Name)
 
         $result.slideCount = $pngFiles.Count
-        $result.images = @($pngFiles.FullName)
-        $result.success = $true
-    } catch {
-        if ([string]::IsNullOrEmpty($result.error)) {
-            $result.error = "PowerPoint COM Error: " + $_.Exception.Message
+        $result.images = @($pngFiles | ForEach-Object { $_.FullName })
+        if ($pngFiles.Count -gt 0) {
+            $result.success = $true
+        } else {
+            Append-Error "PowerPoint COM SaveAsPNG produced no PNG files under output dir"
         }
+    } catch {
+        Append-Error ("PowerPoint COM Error: " + $_.Exception.Message)
     } finally {
         if ($presentation -ne $null) {
             try { $presentation.Close() } catch {}
@@ -70,7 +91,7 @@ try {
         [System.GC]::WaitForPendingFinalizers()
     }
 } catch {
-    $result.error = $_.Exception.Message
+    Append-Error $_.Exception.Message
 }
 
 $result | ConvertTo-Json -Depth 5
