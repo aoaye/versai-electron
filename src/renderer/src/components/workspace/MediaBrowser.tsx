@@ -1670,7 +1670,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Plus size={11} weight="bold" />
-                Add to Service Flow
+                Add to Agenda
               </button>
               <button
                 type="button"

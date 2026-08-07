@@ -541,6 +541,14 @@ export interface VersaiAPI {
       title: string,
       pages: { text: string; dataUrl: string }[]
     ) => Promise<IpcResponse<SlideInfo>>
+    /** Parse presentation file into slides for temporary Agenda use (not library). */
+    parseForAgenda: (
+      filePath: string
+    ) => Promise<IpcResponse<{ title: string; slides: ProjectSlide[]; importType: string }>>
+    materializePdfForAgenda: (
+      title: string,
+      pages: { text: string; dataUrl: string }[]
+    ) => Promise<IpcResponse<{ title: string; slides: ProjectSlide[]; importType: string }>>
   }
   media: {
     getCategoryContents: (

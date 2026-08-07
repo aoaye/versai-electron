@@ -441,7 +441,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         <div className="flex items-center gap-xs">
           {dragHandle}
           <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">
-            Service Flow
+            Agenda
           </span>
           {isOpeningProject && (
             <span
@@ -487,13 +487,13 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               items={[
                 {
                   id: 'add-media-file',
-                  label: 'Add Media File...',
+                  label: 'Add Media File…',
                   icon: <Video size={12} weight="bold" className="text-emerald-400" />,
                   onClick: () => onAddItem('media-file')
                 },
                 {
                   id: 'add-document-file',
-                  label: 'Add Document File...',
+                  label: 'Add Presentation / Document…',
                   icon: <FileText size={12} weight="bold" className="text-sky-400" />,
                   onClick: () => onAddItem('document-file')
                 }

@@ -56,7 +56,14 @@ import {
   cloneSlide
 } from '../db/repositories/slideRepository'
 import { importPptxPresentation } from './services/pptxService'
-import { importPowerPoint, importOdp, saveImportedPdf } from './presentationImport'
+import {
+  importPowerPoint,
+  importOdp,
+  saveImportedPdf,
+  parsePowerPointFromPath,
+  parseOdpFromPath,
+  materializePdfPagesForAgenda
+} from './presentationImport'
 import {
   getAllMedia,
   getFolderContents,
@@ -749,6 +756,91 @@ export function registerIpcHandlers(): void {
       pages: { text: string; dataUrl: string }[]
     ): Promise<IpcResponse<SlideInfo>> => {
       return saveImportedPdf(title, pages)
+    }
+  )
+
+  /** Parse PPTX/PDF pages into slides for temporary Agenda items (not slides library). */
+  ipcMain.handle(
+    'slides:parseForAgenda',
+    async (
+      _event,
+      filePath: string
+    ): Promise<
+      IpcResponse<{
+        title: string
+        slides: import('../shared/types').ProjectSlide[]
+        importType: string
+      }>
+    > => {
+      try {
+        const ext = path.extname(filePath).toLowerCase()
+        const agendaAssetsDir = path.join(app.getPath('userData'), 'media', 'agenda_temp')
+        if (ext === '.pptx' || ext === '.ppsx' || ext === '.ppt') {
+          const parsed = await parsePowerPointFromPath(filePath, {
+            persistAssetsDir: agendaAssetsDir,
+            deckId: `agenda-pptx-${Date.now()}`
+          })
+          return {
+            success: true,
+            data: {
+              title: parsed.title,
+              slides: parsed.slides,
+              importType: parsed.importType
+            }
+          }
+        }
+        if (ext === '.odp') {
+          const parsed = await parseOdpFromPath(filePath, {
+            persistAssetsDir: agendaAssetsDir,
+            deckId: `agenda-odp-${Date.now()}`
+          })
+          return {
+            success: true,
+            data: {
+              title: parsed.title,
+              slides: parsed.slides,
+              importType: parsed.importType
+            }
+          }
+        }
+        return {
+          success: false,
+          error: { message: `Unsupported agenda presentation type: ${ext}` }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    'slides:materializePdfForAgenda',
+    async (
+      _event,
+      title: string,
+      pages: { text: string; dataUrl: string }[]
+    ): Promise<
+      IpcResponse<{
+        title: string
+        slides: import('../shared/types').ProjectSlide[]
+        importType: string
+      }>
+    > => {
+      try {
+        const parsed = await materializePdfPagesForAgenda(title, pages)
+        return {
+          success: true,
+          data: {
+            title: parsed.title,
+            slides: parsed.slides,
+            importType: parsed.importType
+          }
+        }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
     }
   )
 

@@ -199,7 +199,10 @@ const api: VersaiAPI = {
     importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath),
     importPowerPoint: () => ipcRenderer.invoke('slides:importPowerPoint'),
     importOdp: () => ipcRenderer.invoke('slides:importOdp'),
-    saveImportedPdf: (title, pages) => ipcRenderer.invoke('slides:saveImportedPdf', title, pages)
+    saveImportedPdf: (title, pages) => ipcRenderer.invoke('slides:saveImportedPdf', title, pages),
+    parseForAgenda: (filePath) => ipcRenderer.invoke('slides:parseForAgenda', filePath),
+    materializePdfForAgenda: (title, pages) =>
+      ipcRenderer.invoke('slides:materializePdfForAgenda', title, pages)
   },
   media: {
     getCategoryContents: (mediaType, folderId) =>

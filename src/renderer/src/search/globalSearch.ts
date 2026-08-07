@@ -150,7 +150,7 @@ function allows(filter: SearchTypeFilter, type: GlobalSearchResultType): boolean
 const BUILTIN_ACTIONS: { id: string; title: string; subtitle: string }[] = [
   { id: 'preview', title: 'Preview selection', subtitle: 'Action · Enter' },
   { id: 'go-live', title: 'Go Live', subtitle: 'Action · Shift+Enter' },
-  { id: 'add-to-flow', title: 'Add to Service Flow', subtitle: 'Action · Ctrl+Enter' },
+  { id: 'add-to-flow', title: 'Add to Agenda', subtitle: 'Action · Ctrl+Enter' },
   { id: 'edit', title: 'Edit', subtitle: 'Action · Alt+Enter' }
 ]
 
