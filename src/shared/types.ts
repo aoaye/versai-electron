@@ -138,6 +138,17 @@ export type OutputMode = 'live' | 'blackout' | 'logo' | 'clear'
 export interface KeyboardShortcuts {
   nextSlide: string
   prevSlide: string
+  previewNextSlide: string
+  previewPrevSlide: string
+  jumpSlide1: string
+  jumpSlide2: string
+  jumpSlide3: string
+  jumpSlide4: string
+  jumpSlide5: string
+  jumpSlide6: string
+  jumpSlide7: string
+  jumpSlide8: string
+  jumpSlide9: string
   goLive: string
   blackout: string
   logo: string

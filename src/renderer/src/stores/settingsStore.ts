@@ -7,6 +7,7 @@ import {
   ServiceTemplate,
   OutputProfile
 } from '../../../shared/types'
+import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
@@ -164,21 +165,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             }
           }
         ),
-        shortcuts: res.data.shortcuts || {
-          nextSlide: 'ArrowRight',
-          prevSlide: 'ArrowLeft',
-          goLive: 'Space',
-          blackout: 'Ctrl+B',
-          logo: 'Ctrl+L',
-          clear: 'Escape',
-          save: 'Ctrl+S',
-          search: 'Ctrl+F'
-        }
+        shortcuts: mergeWithDefaults(res.data.shortcuts)
       })
     }
   },
 
   updateSettings: async (settings) => {
+    if (settings.shortcuts) {
+      const merged = mergeWithDefaults({ ...get().shortcuts, ...settings.shortcuts })
+      set({ ...settings, shortcuts: merged })
+      await window.api.settings.update({ ...settings, shortcuts: merged })
+      return
+    }
     set(settings)
     await window.api.settings.update(settings)
   },
