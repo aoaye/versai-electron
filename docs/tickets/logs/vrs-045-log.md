@@ -3,7 +3,8 @@
 **Ticket:** VRS-045  
 **Epic:** 11 (Slides Module)  
 **Status:** Complete  
-**Updated:** 2026-08-06
+**Opened:** (Epic 11 — slides library)  
+**Updated:** 2026-08-07
 
 ---
 
@@ -16,29 +17,30 @@ Slides library for managing reusable decks (Sermon, Announcement, Notice, Timer,
 ### Database
 
 - `slides.category` column (`Sermon` | `Announcement` | `Notice` | `Timer` | `General`, default `General`).
-- Migration `0007_slides_category.sql` registered in `meta/_journal.json` so existing databases receive the column on startup.
+- Migration `0007_slides_category.sql` registered in `meta/_journal.json`.
 
 ### Backend
 
-- `slideRepository`: create / update / clone with category; clone appends `(Copy)` to the title.
-- IPC: `slides:getAll`, `slides:getById`, `slides:create`, `slides:update`, `slides:delete`, `slides:clone`.
-- Preload + `SlideInfo` types include `category`.
+- `slideRepository`: create / update / clone with category.
+- IPC: getAll / getById / create / update / delete / clone (+ import paths via VRS-048).
 
 ### Frontend
 
-- `slideStore`: `categoryFilter`, `searchQuery`, `cloneSlideDeck`, category-aware create/update.
-- `MediaBrowser` Slides tab: category chips, title search, category badges, context-menu **Clone Slide Deck**, PPTX badge for imported decks.
+- `slideStore`: category filter, search, clone.
+- `MediaBrowser` Slides tab: chips, search, badges, **Clone Slide Deck**, PPTX badge for imported decks.
+- Import actions: PowerPoint, ODP, PDF (permanent library decks) — cascade details in VRS-048.
+
+## Library vs Agenda (2026-08-07)
+
+- **Library import** → permanent `SlideInfo` row + media under userData.
+- **Agenda attach** → temporary order-of-service item only (`parseForAgenda` / materialize); does not add a library deck.
+- Keeps the library from filling with one-off Sunday files.
 
 ## Verification
 
-- Create / clone / filter / search decks in the Slides tab.
-- Confirm category persists across app restart (migration applied).
-- `npm run typecheck` / `npm run lint` clean for related changes.
+- Create / clone / filter / search; category survives restart.
+- Library Import PPTX creates a deck; Agenda Add Presentation does not.
 
-## Notes
+## Product notes
 
-Earlier work added category to the TypeScript schema without journaling the migration; that caused silent `no such column: category` failures. Journaling `0007` fixed library create/list/import for real databases.
-
-## Product decision (2026-08-06)
-
-Library remains for **imported** reusable decks. In-app native deck authoring is retracted (see VRS-046). Prefer import (VRS-048) over create-from-scratch UI going forward.
+- Prefer import (VRS-048) for presentation decks. Native New Deck UI still present; restore vs remove is an open product decision (see VRS-046 log 2026-08-07).

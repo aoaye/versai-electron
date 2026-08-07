@@ -1,5 +1,11 @@
 # VRS-071 - Hotkey Customization Log
 
+**Ticket:** VRS-071  
+**Epic:** 17 (Settings Hub)  
+**Status:** Complete  
+**Opened:** Epic 17 hotkeys  
+**Updated:** 2026-08-07 (docs pass; shipped in PR #19 — Epic 17 closed)
+
 ## Summary
 
 Make keyboard shortcuts fully remappable from Settings → Shortcuts: shared catalog, 1–9 preview slide jump, remappable preview nav, conflict/reserved checks, Esc-cancel capture, restore defaults, and footer sync.

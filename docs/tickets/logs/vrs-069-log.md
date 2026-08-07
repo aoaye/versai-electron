@@ -1,5 +1,11 @@
 ﻿# VRS-069 - Settings Hub Log
 
+**Ticket:** VRS-069  
+**Epic:** 17 (Settings Hub)  
+**Status:** Complete  
+**Opened:** Epic 17 settings hub  
+**Updated:** 2026-08-07 (docs pass; shipped in PR #19 / merge before Agenda work)
+
 ## Summary
 
 Replace the single-scroll Application Settings modal with a two-pane Settings Hub so operators can find day-to-day preferences without hunting through one long dialog. Existing controls stay on the same `settingsStore` / IPC path; Appearance and Shortcuts sections are ready to host VRS-070 / VRS-071.

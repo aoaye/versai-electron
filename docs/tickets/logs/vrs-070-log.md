@@ -1,5 +1,11 @@
 # VRS-070 - Theme / Branding Controls Log
 
+**Ticket:** VRS-070  
+**Epic:** 17 (Settings Hub)  
+**Status:** Complete  
+**Opened:** Epic 17 branding  
+**Updated:** 2026-08-07 (docs pass; shipped in PR #18 / merge before Agenda work)
+
 ## Summary
 
 Add church logo (logo output mode) and default presentation font under Settings → Appearance. Operator chrome theme stays as-is; scripture typography remains separate.

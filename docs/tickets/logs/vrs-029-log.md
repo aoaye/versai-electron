@@ -1,37 +1,39 @@
 # VRS-029 — Build Preview / Live State Engine
 
+**Ticket:** VRS-029  
+**Epic:** 7 (Preview / Live)  
+**Status:** Complete  
+**Opened:** (original Preview/Live engine)  
+**Updated:** 2026-08-07
+
+---
+
 ## Summary of Changes
 
 Separated preview selection and live output projection state at the slide level.
 
 ### 1. Store Updates
 
-- Added `liveSlides` and `liveSlideId` states to `presentationStore.ts`.
-- Integrated `goLive` transaction, transitioning the active preview selection to live.
-- Updated `nextSlide` and `prevSlide` to navigate the live slide selection.
+- `liveSlides` / `liveSlideId` in `presentationStore.ts`.
+- `goLive` transaction; `nextSlide` / `prevSlide` navigate live selection.
 
 ### 2. View Component Enhancements
 
-- **Slide Editor:** Visual distinction between previewed slides (brand primary border and "PREVIEW" badge) and live slides (green border and "LIVE" badge).
-- **Service Flow:** Added double-click handlers to agenda list items to send them live instantly.
+- Slide Editor: PREVIEW vs LIVE badges.
+- Agenda: double-click list items to send live instantly.
 
 ### 3. Application Integration
 
-- Integrated `liveSlideId` and `goLive` into `App.tsx`.
-- Updated keyboard shortcuts to invoke `goLive()` from the store.
-- Bound double-click agenda item handler (`handleDoubleClickItem`) and double-click slide handler (`handleDoubleClickSlide`) to project layouts live.
+- `goLive` wired from App + shortcuts; double-click item/slide handlers.
 
----
+### 4. Shared stage compositor (2026-08-07)
 
-## Technical Considerations & Issue Resolutions
+- Preview and Live must show the same pixels for the same slide.
+- `SlideStageContent` is the shared render tree used by Preview mirrors and Live/Audience (`LiveRenderer`).
+- Closes operator trust gap: “what I preview is what goes live” for imported PPTX images and scripture layouts.
+- Cross-logged with VRS-047 / VRS-048.
 
-- **Unused Variable Lints:** Removed unused destructured properties (`liveSlides`) in `App.tsx` to satisfy compiler and linter requirements.
+## Verification
 
----
-
-## Verification Results
-
-- **TypeScript Compiler Check:** Success with no warnings.
-- **Linter Check:** Passed linting checks (0 errors).
-- **Unit Tests:** All 18 tests passed.
-- **Production Build:** Successfully compiled and built with Electron-Vite.
+- Select preview slide → Go Live → Live matches Preview.
+- Typecheck / lint / unit tests for stage content.
