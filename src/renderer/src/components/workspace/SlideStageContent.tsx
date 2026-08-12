@@ -1,0 +1,242 @@
+import React from 'react'
+import { ProjectSlide, SlideElement } from '../../../../shared/types'
+import { toLocalFileUrl } from '../../../../shared/utils'
+import { renderStyledText } from '../../utils/slideText'
+
+export interface SlideStageContentProps {
+  slide?: ProjectSlide | null
+  text?: string
+  isScripture?: boolean
+  scriptureLayout?: string
+  fontClass: string
+  /** Operator panes (Preview/Live mirrors) vs fullscreen audience */
+  compact?: boolean
+  /** Optional profile layout override (e.g. audience lower-third) */
+  profileLayout?: string
+}
+
+/**
+ * Single slide compositor used by Preview, in-app Live, and audience LiveRenderer.
+ * Keep visual rules here so Go Live cannot diverge from Preview.
+ */
+export function SlideStageContent({
+  slide,
+  text: textOverride,
+  isScripture,
+  scriptureLayout,
+  fontClass,
+  compact = false,
+  profileLayout
+}: SlideStageContentProps): React.ReactNode {
+  const text = textOverride ?? slide?.text ?? ''
+  const layout = isScripture
+    ? scriptureLayout || 'text-only'
+    : profileLayout === 'lower-third'
+      ? 'lower-third'
+      : slide?.layout || 'text-only'
+  const textColor = slide?.textColor || '#ffffff'
+  const textSize = compact ? 'text-[10px]' : 'text-[5vw]'
+  const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
+  const pad = compact ? 'p-xs' : 'p-[5vw]'
+  const padSm = compact ? 'p-xs' : 'p-[4vw]'
+
+  if (isScripture && layout === 'lower-third') {
+    const parts = text.split('\n\n')
+    const ref = parts[0] || ''
+    const body = parts.slice(1).join('\n\n') || ''
+    return (
+      <div
+        className={`absolute bottom-0 left-0 right-0 z-10 flex flex-col items-center justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center ${fontClass} ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
+      >
+        <span
+          className={`tracking-wider uppercase text-action-primary font-bold leading-none ${compact ? 'text-[6px]' : 'text-[2vw]'}`}
+        >
+          {ref}
+        </span>
+        <span
+          className={`text-white font-semibold leading-normal mt-[1px] max-w-[90%] whitespace-pre-line break-words ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
+        >
+          {body}
+        </span>
+      </div>
+    )
+  }
+
+  if (isScripture) {
+    return (
+      <div
+        className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${pad} ${fontClass}`}
+      >
+        <h1
+          className={`font-bold text-white text-center leading-tight whitespace-pre-line break-words max-w-[95%] ${textSize}`}
+        >
+          {text}
+        </h1>
+      </div>
+    )
+  }
+
+  if (!slide) {
+    if (!text) return null
+    return (
+      <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
+        <span
+          className={`font-bold text-center leading-tight whitespace-pre-line break-words max-w-[95%] ${textSize} ${fontClass}`}
+          style={{ color: textColor }}
+        >
+          {renderStyledText(text)}
+        </span>
+      </div>
+    )
+  }
+
+  if (slide.elements && slide.elements.length > 0) {
+    return renderElements(slide.elements, fontClass, compact)
+  }
+
+  switch (layout) {
+    case 'image-only':
+      return slide.imagePath ? (
+        <div
+          className="absolute inset-0 z-10 bg-contain bg-center bg-no-repeat"
+          style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+        />
+      ) : null
+
+    case 'split-horizontal':
+      return (
+        <div className={`absolute inset-0 z-10 flex flex-row items-center ${padSm}`}>
+          <div
+            className={`flex-1 font-semibold leading-tight whitespace-pre-line text-left break-words select-text ${textSizeSm} ${fontClass}`}
+            style={{ color: textColor }}
+          >
+            {renderStyledText(text)}
+          </div>
+          {slide.imagePath ? (
+            <div
+              className="w-[45%] h-full bg-contain bg-center bg-no-repeat"
+              style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+            />
+          ) : null}
+        </div>
+      )
+
+    case 'split-vertical':
+      return (
+        <div className={`absolute inset-0 z-10 flex flex-col items-center ${padSm}`}>
+          <div
+            className={`flex-1 font-semibold leading-tight whitespace-pre-line text-center break-words select-text pt-xs ${textSizeSm} ${fontClass}`}
+            style={{ color: textColor }}
+          >
+            {renderStyledText(text)}
+          </div>
+          {slide.imagePath ? (
+            <div
+              className="w-full h-[55%] bg-contain bg-center bg-no-repeat"
+              style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+            />
+          ) : null}
+        </div>
+      )
+
+    case 'lower-third':
+      return (
+        <div className="absolute inset-0 z-10 flex flex-col justify-end">
+          {slide.imagePath ? (
+            <div
+              className="absolute inset-0 bg-cover bg-center -z-10"
+              style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
+            />
+          ) : null}
+          <div
+            className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
+          >
+            <div
+              className={`font-bold leading-tight whitespace-pre-line break-words max-w-[95%] mx-auto text-center select-text ${textSizeSm} ${fontClass}`}
+              style={{ color: textColor }}
+            >
+              {renderStyledText(text)}
+            </div>
+          </div>
+        </div>
+      )
+
+    case 'text-only':
+    default:
+      return (
+        <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
+          <div
+            className={`font-bold text-center leading-tight whitespace-pre-line break-words max-w-[95%] select-text ${textSize} ${fontClass}`}
+            style={{ color: textColor }}
+          >
+            {renderStyledText(text)}
+          </div>
+        </div>
+      )
+  }
+}
+
+function renderElements(
+  elements: SlideElement[],
+  fontClass: string,
+  compact: boolean
+): React.ReactNode {
+  return (
+    <div
+      className="absolute inset-0 z-10 w-full h-full overflow-hidden"
+      style={{ containerType: 'size' }}
+    >
+      {elements.map((el, i) => {
+        const style: React.CSSProperties = {
+          position: 'absolute',
+          left: `${el.x}%`,
+          top: `${el.y}%`,
+          width: `${el.w}%`,
+          height: `${el.h}%`
+        }
+        if (el.type === 'image' && el.imagePath) {
+          return (
+            <div
+              key={i}
+              style={{
+                ...style,
+                backgroundImage: `url(${toLocalFileUrl(el.imagePath)})`,
+                backgroundSize: 'contain',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat'
+              }}
+            />
+          )
+        }
+        if (el.type === 'text' && el.text) {
+          const ptSize = el.fontSize || 18
+          const fontSize = compact ? Math.max(6, ptSize * 0.2) : `${(ptSize / 960) * 100}cqw`
+          const usesSlideFont = Boolean(el.fontFamily?.trim())
+          return (
+            <div
+              key={i}
+              style={{
+                ...style,
+                color: el.color || '#ffffff',
+                fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize,
+                ...(usesSlideFont ? { fontFamily: el.fontFamily } : {}),
+                textAlign: el.align || 'left',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                overflow: 'hidden',
+                lineHeight: 1.2
+              }}
+              className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
+            >
+              {renderStyledText(el.text)}
+            </div>
+          )
+        }
+        return null
+      })}
+    </div>
+  )
+}

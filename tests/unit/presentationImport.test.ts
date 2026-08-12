@@ -1,4 +1,8 @@
-import { importPowerPoint, importOdp } from '../../src/main/presentationImport'
+import {
+  importPowerPoint,
+  importOdp,
+  parsePowerPointFromPath
+} from '../../src/main/presentationImport'
 import { dialog } from 'electron'
 import { createSlide } from '../../src/db/repositories/slideRepository'
 
@@ -183,6 +187,56 @@ describe('presentationImport', () => {
     expect(content.slides[1].elements[1].type).toBe('image')
     expect(content.slides[1].elements[1].x).toBeCloseTo(20)
     expect(content.slides[1].elements[1].y).toBeCloseTo(20)
+  })
+
+  it('parses attribute-heavy PPTX shapes and recovers text without xfrm', async () => {
+    const originalSlide1 = mockZipText['ppt/slides/slide1.xml']
+    const originalSlide2 = mockZipText['ppt/slides/slide2.xml']
+    try {
+      mockZipText['ppt/slides/slide1.xml'] = `
+        <p:sp nvDbId="1">
+          <p:txBody>
+            <a:p>
+              <a:r>
+                <a:t xml:space="preserve">NoTransformText</a:t>
+              </a:r>
+            </a:p>
+          </p:txBody>
+        </p:sp>
+      `
+      mockZipText['ppt/slides/slide2.xml'] = `
+        <p:sp nvDbId="2">
+          <p:spPr>
+            <a:xfrm rot="0">
+              <a:off y="685800" x="1219200"/>
+              <a:ext cy="3429000" cx="6096000"/>
+            </a:xfrm>
+          </p:spPr>
+          <p:txBody>
+            <a:p>
+              <a:r>
+                <a:t>Reordered Attrs</a:t>
+              </a:r>
+            </a:p>
+          </p:txBody>
+        </p:sp>
+      `
+
+      const parsed = await parsePowerPointFromPath('/tmp/agenda-deck.pptx', {
+        deckId: 'agenda-test',
+        persistAssetsDir: 'mockUserData/agenda_temp'
+      })
+
+      expect(createSlide).not.toHaveBeenCalled()
+      expect(parsed.slides).toHaveLength(2)
+      expect(parsed.slides[0].text).toContain('NoTransformText')
+      expect(parsed.slides[0].elements?.[0]?.type).toBe('text')
+      expect(parsed.slides[1].text).toContain('Reordered Attrs')
+      expect(parsed.slides[1].elements?.[0]?.x).toBeCloseTo(10)
+    } finally {
+      mockZipText['ppt/slides/slide1.xml'] = originalSlide1
+      mockZipText['ppt/slides/slide2.xml'] = originalSlide2
+    }
   })
 
   it('correctly parses ODP presentations, automatic styles, and presenter notes', async () => {

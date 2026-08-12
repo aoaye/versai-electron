@@ -28,7 +28,6 @@ import {
   Presentation,
   Star
 } from '@phosphor-icons/react'
-import * as pdfjsLib from 'pdfjs-dist'
 import {
   useMediaStore,
   useSlideStore,
@@ -48,11 +47,6 @@ import {
   parseSolidColorBackground,
   SOLID_BLACK_BACKGROUND
 } from './neatConfigs'
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url
-).toString()
 
 const MEDIA_CARD_W = 168
 const MEDIA_CARD_H = 130
@@ -538,23 +532,80 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleImportPowerPoint = async (): Promise<void> => {
-    const toastId = toast('Importing PowerPoint presentation...', 'info')
+    const toastId = toast('Importing PowerPoint presentation…', 'info', 0)
     try {
       const res = await window.api.slides.importPowerPoint()
-      if (res.success && res.data) {
+      if (!res.success || !res.data) {
+        const canceled = !res.error?.message || res.error.message === 'Selection canceled'
         updateToast(toastId, {
-          message: `Successfully imported PowerPoint deck "${res.data.title}"`,
-          type: 'success'
+          message: canceled
+            ? 'PowerPoint import canceled'
+            : `Import failed: ${res.error?.message}. Retry Import PowerPoint or check the file.`,
+          type: canceled ? 'info' : 'danger',
+          duration: canceled ? 2500 : undefined
+        })
+        return
+      }
+
+      const { describePptxVisualSource, mergePdfPagesWithTextHints } =
+        await import('@shared/pptxImportLabels')
+
+      if (res.data.pendingPdfPath) {
+        updateToast(toastId, {
+          message: 'Rasterizing LibreOffice PDF…',
+          type: 'info',
+          duration: 0
+        })
+        const bufferRes = await window.api.fs.readFileBuffer(res.data.pendingPdfPath)
+        if (!bufferRes.success || !bufferRes.data) {
+          updateToast(toastId, {
+            message: 'Failed to read LibreOffice PDF for rasterization',
+            type: 'danger'
+          })
+          return
+        }
+        const { rasterizePdfBuffer } = await import('../../utils/pdfImport')
+        const pagesData = mergePdfPagesWithTextHints(
+          await rasterizePdfBuffer(bufferRes.data),
+          res.data.slides
+        )
+        const complete = await window.api.slides.completePptxFromPdfPages(
+          res.data.title,
+          pagesData,
+          'libreoffice'
+        )
+        if (!complete.success || !complete.data) {
+          updateToast(toastId, {
+            message: complete.error?.message || 'Failed to finish LibreOffice PPTX import',
+            type: 'danger'
+          })
+          return
+        }
+        updateToast(toastId, {
+          message: `Imported "${complete.data.title}" via LibreOffice (${pagesData.length} slides)`,
+          type: 'success',
+          duration: 4000
         })
         fetchSlides()
         return
       }
+
+      if (res.data.deck) {
+        const via = describePptxVisualSource(res.data.visualSource)
+        const textOnlyNote =
+          res.data.visualSource === 'text-only' ? ' — visuals unavailable, text only' : ''
+        updateToast(toastId, {
+          message: `Imported "${res.data.deck.title}" via ${via}${textOnlyNote}`,
+          type: res.data.visualSource === 'text-only' ? 'info' : 'success',
+          duration: 4000
+        })
+        fetchSlides()
+        return
+      }
+
       updateToast(toastId, {
-        message:
-          res.error?.message && res.error.message !== 'Selection canceled'
-            ? `Import failed: ${res.error.message}. Retry Import PowerPoint or check the file.`
-            : 'PowerPoint import canceled',
-        type: res.error?.message && res.error.message !== 'Selection canceled' ? 'danger' : 'info'
+        message: 'Import produced no slide deck',
+        type: 'danger'
       })
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
@@ -587,11 +638,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleImportPdf = async (): Promise<void> => {
+    const toastId = toast('Reading PDF file…', 'info', 0)
     try {
       const selectRes = await window.api.fs.selectFile([
         { name: 'PDF Documents', extensions: ['pdf'] }
       ])
       if (!selectRes.success || !selectRes.data) {
+        updateToast(toastId, { message: 'PDF import canceled', type: 'info', duration: 2500 })
         return
       }
 
@@ -602,63 +655,40 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           .pop()
           ?.replace(/\.pdf$/i, '') || 'Imported PDF'
 
-      toast('Reading PDF file...', 'info')
-
       const bufferRes = await window.api.fs.readFileBuffer(filePath)
       if (!bufferRes.success || !bufferRes.data) {
-        toast('Failed to read PDF file buffer. Retry import or pick another PDF.', 'danger')
+        updateToast(toastId, {
+          message: 'Failed to read PDF file buffer. Retry import or pick another PDF.',
+          type: 'danger'
+        })
         return
       }
 
-      toast('Converting PDF pages to images...', 'info')
+      updateToast(toastId, { message: 'Converting PDF pages to images…', type: 'info' })
+      const { rasterizePdfBuffer } = await import('../../utils/pdfImport')
+      const pagesData = await rasterizePdfBuffer(bufferRes.data)
 
-      const rawData = bufferRes.data
-      const pdfData = new Uint8Array(
-        rawData.buffer ? (rawData.buffer as ArrayBuffer) : (rawData as unknown as ArrayLike<number>)
-      )
-
-      const loadingTask = pdfjsLib.getDocument({ data: pdfData })
-      const pdf = await loadingTask.promise
-
-      const pagesData: { text: string; dataUrl: string }[] = []
-
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i)
-        const viewport = page.getViewport({ scale: 1.5 })
-        const canvas = document.createElement('canvas')
-        const context = canvas.getContext('2d')
-        canvas.height = viewport.height
-        canvas.width = viewport.width
-
-        await page.render({ canvasContext: context!, viewport, canvas }).promise
-
-        const textContent = await page.getTextContent()
-        const pageText = textContent.items.map((item) => (item as { str: string }).str).join(' ')
-
-        pagesData.push({
-          text: pageText,
-          dataUrl: canvas.toDataURL('image/png')
-        })
-      }
-
-      toast('Saving imported pages...', 'info')
-
+      updateToast(toastId, { message: 'Saving imported pages…', type: 'info' })
       const saveRes = await window.api.slides.saveImportedPdf(title, pagesData)
       if (saveRes.success && saveRes.data) {
-        toast(`Imported PDF "${title}" with ${pdf.numPages} pages`, 'success')
+        updateToast(toastId, {
+          message: `Imported PDF "${title}" with ${pagesData.length} pages`,
+          type: 'success',
+          duration: 4000
+        })
         fetchSlides()
       } else {
-        toast(
-          `Failed to save PDF slides: ${saveRes.error?.message}. Retry import or free disk space.`,
-          'danger'
-        )
+        updateToast(toastId, {
+          message: `Failed to save PDF slides: ${saveRes.error?.message || 'Unknown error'}. Retry import or free disk space.`,
+          type: 'danger'
+        })
       }
     } catch (e: unknown) {
       console.error(e)
-      toast(
-        `PDF Import failed: ${e instanceof Error ? e.message : String(e)}. Retry import or try another file.`,
-        'danger'
-      )
+      updateToast(toastId, {
+        message: `PDF Import failed: ${e instanceof Error ? e.message : String(e)}. Retry import or try another file.`,
+        type: 'danger'
+      })
     }
   }
 
@@ -726,14 +756,54 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         }
         if (
           window.confirm(
-            `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`
+            `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
           )
         ) {
           try {
             const parsed = JSON.parse(deck.content || '{}')
-            parsed.type = 'native'
-            delete parsed.importType
-            await window.api.slides.update(deck.id, { content: JSON.stringify(parsed) })
+            const sourceSlides = Array.isArray(parsed.slides)
+              ? parsed.slides
+              : Array.isArray(parsed)
+                ? parsed
+                : []
+            const nativeSlides = sourceSlides.map(
+              (s: {
+                text?: string
+                elements?: { text?: string }[]
+                backgroundImage?: string
+                imagePath?: string
+                backgroundType?: string
+                backgroundColor?: string
+                textColor?: string
+                [key: string]: unknown
+              }) => {
+                const { elements, ...rest } = s
+                const textFromElements = elements
+                  ? elements
+                      .map((e) => e.text || '')
+                      .filter(Boolean)
+                      .join('\n')
+                  : ''
+                const visualPath = s.backgroundImage || s.imagePath
+                return {
+                  ...rest,
+                  text: textFromElements || s.text || '',
+                  layout: 'text-only',
+                  backgroundType: visualPath ? 'image' : s.backgroundType || 'color',
+                  backgroundImage: visualPath,
+                  backgroundColor: s.backgroundColor || '#000000',
+                  imagePath: undefined,
+                  textColor: s.textColor || '#ffffff',
+                  elements: undefined
+                }
+              }
+            )
+            const payload = {
+              type: 'native',
+              loop: parsed.loop !== undefined ? parsed.loop : true,
+              slides: nativeSlides
+            }
+            await window.api.slides.update(deck.id, { content: JSON.stringify(payload) })
             toast(`Converted "${deck.title}" to a native editable deck`, 'success')
             fetchSlides()
           } catch (e) {
@@ -1670,7 +1740,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Plus size={11} weight="bold" />
-                Add to Service Flow
+                Add to Agenda
               </button>
               <button
                 type="button"

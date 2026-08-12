@@ -61,7 +61,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
 
   return (
     <div className="flex w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle relative">
-      {/* Left Panel (Service Flow + Library Browser) */}
+      {/* Left Panel (Agenda + Library Browser) */}
       <div
         className={`flex flex-col border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
           isLeftCollapsed ? 'w-0 border-r-0' : 'w-[320px]'

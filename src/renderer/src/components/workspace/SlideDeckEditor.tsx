@@ -44,6 +44,7 @@ const getInitialSlides = (content?: string): Slide[] => {
 
   return parsed.map((slide) => ({
     layout: 'text-only' as const,
+    textColor: '#ffffff',
     backgroundType: 'color' as const,
     backgroundColor: '#000000',
     transition: 'fade' as const,
@@ -58,6 +59,14 @@ const BG_PRESETS = [
   { name: 'Deep Navy', value: '#1e3a8a' },
   { name: 'Dark Maroon', value: '#7c2d12' },
   { name: 'Forest Green', value: '#14532d' }
+]
+
+const TEXT_COLOR_PRESETS = [
+  { name: 'White', value: '#ffffff' },
+  { name: 'Black', value: '#000000' },
+  { name: 'Soft Gray', value: '#e2e8f0' },
+  { name: 'Gold', value: '#fbbf24' },
+  { name: 'Sky', value: '#7dd3fc' }
 ]
 
 export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
@@ -103,6 +112,12 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     setIsDirty(true)
   }
 
+  const applyFieldsToAllSlides = (fields: Partial<Omit<Slide, 'id' | 'text'>>): void => {
+    setSlides(slides.map((s) => ({ ...s, ...fields })))
+    setIsDirty(true)
+    toast('Applied to all slides', 'success')
+  }
+
   // Slide CRUD Actions
   const handleAddSlide = (): void => {
     const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
@@ -110,6 +125,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       id: newId,
       text: `Slide ${slides.length + 1} Content`,
       layout: 'text-only',
+      textColor: '#ffffff',
       backgroundType: 'color',
       backgroundColor: '#000000',
       transition: 'fade',
@@ -417,7 +433,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   )
                 ) : activeSlide.layout === 'split-horizontal' ? (
                   <div className="w-full h-full flex flex-row items-center gap-md">
-                    <div className="flex-1 text-[11px] font-bold text-white whitespace-pre-line text-left leading-normal break-all">
+                    <div
+                      className="flex-1 text-[11px] font-bold whitespace-pre-line text-left leading-normal break-all"
+                      style={{ color: activeSlide.textColor || '#ffffff' }}
+                    >
                       {activeSlide.text || 'Slide text here...'}
                     </div>
                     <div className="w-[45%] h-full flex items-center justify-center">
@@ -437,7 +456,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   </div>
                 ) : activeSlide.layout === 'split-vertical' ? (
                   <div className="w-full h-full flex flex-col items-center gap-xs">
-                    <div className="flex-1 text-[11px] font-bold text-white whitespace-pre-line text-center leading-normal break-all pt-2xs">
+                    <div
+                      className="flex-1 text-[11px] font-bold whitespace-pre-line text-center leading-normal break-all pt-2xs"
+                      style={{ color: activeSlide.textColor || '#ffffff' }}
+                    >
                       {activeSlide.text || 'Slide text here...'}
                     </div>
                     <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
@@ -457,13 +479,19 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   </div>
                 ) : activeSlide.layout === 'lower-third' ? (
                   <div className="absolute bottom-sm left-sm right-sm bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center">
-                    <span className="text-[10px] text-white font-semibold leading-normal max-w-[90%]">
+                    <span
+                      className="text-[10px] font-semibold leading-normal max-w-[90%]"
+                      style={{ color: activeSlide.textColor || '#ffffff' }}
+                    >
                       {activeSlide.text || 'Slide text here...'}
                     </span>
                   </div>
                 ) : (
                   // text-only (default)
-                  <span className="text-white text-[13px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line max-w-[90%] break-all">
+                  <span
+                    className="text-[13px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line max-w-[90%] break-all"
+                    style={{ color: activeSlide.textColor || '#ffffff' }}
+                  >
                     {activeSlide.text || 'Slide text here...'}
                   </span>
                 )}
@@ -482,6 +510,43 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     className="w-full h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary resize-y"
                     placeholder="Enter slide lyrics, notice, or scriptural text..."
                   />
+                  <div className="flex flex-col gap-2xs mt-2xs">
+                    <label className="text-[10px] font-bold text-text-secondary uppercase">
+                      Text Color
+                    </label>
+                    <div className="flex items-center gap-xs">
+                      <input
+                        type="color"
+                        value={activeSlide.textColor || '#ffffff'}
+                        onChange={(e) => updateActiveSlide({ textColor: e.target.value })}
+                        className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
+                      />
+                      <span className="text-[10px] font-mono text-text-secondary">
+                        {activeSlide.textColor || '#ffffff'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          applyFieldsToAllSlides({ textColor: activeSlide.textColor || '#ffffff' })
+                        }
+                        className="ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                      >
+                        Apply to all
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-5 gap-3xs">
+                      {TEXT_COLOR_PRESETS.map((preset) => (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          onClick={() => updateActiveSlide({ textColor: preset.value })}
+                          className="h-5 rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
+                          style={{ backgroundColor: preset.value }}
+                          title={preset.name}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 {/* 2. Layout Selection */}
@@ -534,9 +599,22 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 {/* 3. Image Link selector */}
                 {activeSlide.layout !== 'text-only' && activeSlide.layout !== 'lower-third' && (
                   <div className="flex flex-col gap-2xs">
-                    <label className="text-[10px] font-bold text-text-secondary uppercase">
-                      Slide Graphic Asset (QR, Flyer)
-                    </label>
+                    <div className="flex items-center justify-between gap-xs">
+                      <label className="text-[10px] font-bold text-text-secondary uppercase">
+                        Slide Graphic Asset (QR, Flyer)
+                      </label>
+                      {activeSlide.imagePath && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            applyFieldsToAllSlides({ imagePath: activeSlide.imagePath })
+                          }
+                          className="px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                        >
+                          Apply to all
+                        </button>
+                      )}
+                    </div>
                     <div className="flex items-center gap-xs">
                       <input
                         type="text"
@@ -603,9 +681,24 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
             <div className="p-md flex flex-col gap-lg">
               {/* Background Color/Image controls */}
               <div className="flex flex-col gap-xs">
-                <span className="text-[10px] font-bold text-text-secondary uppercase">
-                  Background
-                </span>
+                <div className="flex items-center justify-between gap-xs">
+                  <span className="text-[10px] font-bold text-text-secondary uppercase">
+                    Background
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      applyFieldsToAllSlides({
+                        backgroundType: activeSlide.backgroundType,
+                        backgroundColor: activeSlide.backgroundColor,
+                        backgroundImage: activeSlide.backgroundImage
+                      })
+                    }
+                    className="px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                  >
+                    Apply to all
+                  </button>
+                </div>
                 <select
                   value={activeSlide.backgroundType || 'none'}
                   onChange={(e) =>

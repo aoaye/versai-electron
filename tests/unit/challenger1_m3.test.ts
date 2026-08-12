@@ -2,6 +2,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import os from 'os'
 import { parseSlideXml, parseUnpackedPptxFolder } from '../../src/main/services/pptxParser'
+import * as pptxServiceMod from '../../src/main/services/pptxService'
 import { importPptxPresentation, getExportScriptPath } from '../../src/main/services/pptxService'
 import * as slideRepo from '../../src/db/repositories/slideRepository'
 
@@ -112,18 +113,35 @@ describe('Challenger 1 M3 — Adversarial Stress Testing (VRS-048)', () => {
       const pptxPath = path.join(tempDir, 'test_fallback.pptx')
       await fs.writeFile(pptxPath, 'dummy file')
 
+      jest.spyOn(pptxServiceMod.pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+        success: false,
+        slideCount: 0,
+        images: [],
+        unpackedDir: path.join(tempDir, 'unpacked'),
+        error: 'COM unavailable'
+      })
+      jest.spyOn(pptxServiceMod, 'runPowerShellPptxExport').mockResolvedValue({
+        success: false,
+        slideCount: 0,
+        images: [],
+        unpackedDir: path.join(tempDir, 'unpacked'),
+        error: 'COM unavailable'
+      })
+
       const result = await importPptxPresentation(pptxPath)
 
       expect(result).toBeDefined()
       expect(result.title).toBe('test_fallback')
+      expect(result.deck).toBeDefined()
+      expect(result.visualSource).toBe('text-only')
 
-      const content = JSON.parse(result.content!)
+      const content = JSON.parse(result.deck!.content!)
       expect(content.type).toBe('powerpoint')
       expect(content.slides.length).toBe(1)
       expect(content.slides[0].title).toBe('Slide 1')
       expect(content.slides[0].layout).toBe('text-only')
       expect(content.slides[0].backgroundType).toBe('color')
-      expect(slideRepo.createSlide).toHaveBeenCalledWith(result)
+      expect(slideRepo.createSlide).toHaveBeenCalledWith(result.deck)
     }, 15000)
 
     it('correctly resolves PowerPoint export script path', () => {
@@ -140,10 +158,26 @@ describe('Challenger 1 M3 — Adversarial Stress Testing (VRS-048)', () => {
       const spacePptx = path.join(spaceDir, 'Presentation Deck #1 (Final).pptx')
       await fs.writeFile(spacePptx, 'dummy')
 
+      jest.spyOn(pptxServiceMod.pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+        success: false,
+        slideCount: 0,
+        images: [],
+        unpackedDir: path.join(spaceDir, 'unpacked'),
+        error: 'COM unavailable'
+      })
+      jest.spyOn(pptxServiceMod, 'runPowerShellPptxExport').mockResolvedValue({
+        success: false,
+        slideCount: 0,
+        images: [],
+        unpackedDir: path.join(spaceDir, 'unpacked'),
+        error: 'COM unavailable'
+      })
+
       const result = await importPptxPresentation(spacePptx)
       expect(result.title).toBe('Presentation Deck #1 (Final)')
+      expect(result.deck).toBeDefined()
 
-      const content = JSON.parse(result.content!)
+      const content = JSON.parse(result.deck!.content!)
       expect(content.sourceFile).toBe(spacePptx)
     }, 15000)
   })

@@ -198,8 +198,13 @@ const api: VersaiAPI = {
     getFavorites: (limit) => ipcRenderer.invoke('slides:getFavorites', limit),
     importPptx: (filePath?: string) => ipcRenderer.invoke('slides:importPptx', filePath),
     importPowerPoint: () => ipcRenderer.invoke('slides:importPowerPoint'),
+    completePptxFromPdfPages: (title, pages, visualSource) =>
+      ipcRenderer.invoke('slides:completePptxFromPdfPages', title, pages, visualSource),
     importOdp: () => ipcRenderer.invoke('slides:importOdp'),
-    saveImportedPdf: (title, pages) => ipcRenderer.invoke('slides:saveImportedPdf', title, pages)
+    saveImportedPdf: (title, pages) => ipcRenderer.invoke('slides:saveImportedPdf', title, pages),
+    parseForAgenda: (filePath) => ipcRenderer.invoke('slides:parseForAgenda', filePath),
+    materializePdfForAgenda: (title, pages, options) =>
+      ipcRenderer.invoke('slides:materializePdfForAgenda', title, pages, options)
   },
   media: {
     getCategoryContents: (mediaType, folderId) =>

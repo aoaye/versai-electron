@@ -312,7 +312,7 @@ const getPresetLabel = (seconds: number): string => {
 
 function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
-  const { toast } = useToast()
+  const { toast, updateToast } = useToast()
 
   const { fetchInstalled } = useBibleStore()
 
@@ -1009,7 +1009,7 @@ function App(): React.JSX.Element {
       setSlidesForItem(newItemId, scriptureSlides)
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
-      toast(`Added "${title}" to service flow`, 'success')
+      toast(`Added "${title}" to Agenda`, 'success')
 
       handleSelectService(newItemId)
     },
@@ -1044,7 +1044,7 @@ function App(): React.JSX.Element {
           }
         })
 
-        toast(`Added "${full.title}" to service flow`, 'success')
+        toast(`Added "${full.title}" to Agenda`, 'success')
 
         if (items.length === 0) {
           handleSelectService(newItemId)
@@ -1152,7 +1152,7 @@ function App(): React.JSX.Element {
       setSlidesForItem(newItemId, parsedSlides)
       setItems(insertAfterActive(items, activeServiceId, newItem))
       setHasUnsavedChanges(true)
-      toast(`Added "${deck.title}" to service flow`, 'success')
+      toast(`Added "${deck.title}" to Agenda`, 'success')
 
       handleSelectService(newItemId)
     },
@@ -1210,7 +1210,7 @@ function App(): React.JSX.Element {
     async (deck: SlideInfo): Promise<void> => {
       if (
         window.confirm(
-          `This slide deck will be converted into a native VersAI slide deck. Some PowerPoint/ODP-specific formatting may be lost. Continue?`
+          `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
         )
       ) {
         try {
@@ -1220,22 +1220,35 @@ function App(): React.JSX.Element {
           if (parsed.slides) {
             nativeSlides = parsed.slides.map((s: ProjectSlide) => {
               const { elements, ...rest } = s
+              const textFromElements = elements
+                ? elements
+                    .map((e: SlideElement) => e.text || '')
+                    .filter(Boolean)
+                    .join('\n')
+                : ''
+              const visualPath = s.backgroundImage || s.imagePath
               return {
                 ...rest,
-                text: elements
-                  ? elements
-                      .map((e: SlideElement) => e.text || '')
-                      .filter(Boolean)
-                      .join('\n')
-                  : s.text || '',
-                layout: s.layout || 'text-only'
+                text: textFromElements || s.text || '',
+                // Keep designed slide as background; editable text sits on top
+                layout: 'text-only' as const,
+                backgroundType: visualPath ? ('image' as const) : rest.backgroundType || 'color',
+                backgroundImage: visualPath || rest.backgroundImage,
+                backgroundColor: rest.backgroundColor || '#000000',
+                imagePath: undefined,
+                textColor: rest.textColor || '#ffffff',
+                elements: undefined
               }
             })
           } else if (Array.isArray(parsed)) {
             nativeSlides = parsed
           }
 
-          const payload = JSON.stringify(nativeSlides)
+          const payload = JSON.stringify({
+            type: 'native',
+            loop: parsed.loop !== undefined ? parsed.loop : true,
+            slides: nativeSlides
+          })
           await window.api.slides.update(deck.id, { content: payload })
           toast(`Converted "${deck.title}" to a native editable deck`, 'success')
 
@@ -1575,145 +1588,261 @@ function App(): React.JSX.Element {
     }
 
     if (type === 'document-file') {
-      window.api.fs
-        .selectFile([
-          { name: 'Document Files', extensions: ['txt', 'json', 'chordpro', 'cho', 'pro'] }
+      void (async () => {
+        const res = await window.api.fs.selectFile([
+          {
+            name: 'Presentations & documents',
+            extensions: [
+              'pptx',
+              'ppsx',
+              'ppt',
+              'pdf',
+              'odp',
+              'txt',
+              'json',
+              'chordpro',
+              'cho',
+              'pro'
+            ]
+          }
         ])
-        .then(async (res) => {
-          if (!res.success || !res.data) return
-          const filePath = res.data
-          const ext = filePath.split('.').pop()?.toLowerCase() || ''
-          const baseName =
-            filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() || 'Document File'
+        if (!res.success || !res.data) return
 
-          const readRes = await window.api.fs.readFile(filePath)
-          if (!readRes.success || !readRes.data) {
-            toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+        const filePath = res.data
+        const ext = filePath.split('.').pop()?.toLowerCase() || ''
+        const baseName =
+          filePath
+            .replace(/\\/g, '/')
+            .split('/')
+            .pop()
+            ?.replace(/\.[^.]+$/, '') || 'Document'
+
+        // Temporary agenda presentations (not added to permanent slides library)
+        if (['pptx', 'ppsx', 'ppt', 'odp'].includes(ext)) {
+          const toastId = toast(`Importing "${baseName}" into Agenda…`, 'info', 0)
+          const parsed = await window.api.slides.parseForAgenda(filePath)
+          if (!parsed.success || !parsed.data) {
+            updateToast(toastId, {
+              message: parsed.error?.message || 'Failed to import presentation',
+              type: 'danger'
+            })
             return
           }
 
-          const contentStr = readRes.data as string
-          const newItemId = `doc-${Date.now()}`
+          let slides = parsed.data.slides as Slide[]
+          let title = parsed.data.title || baseName
+          let visualSource = parsed.data.visualSource
+          let importType = parsed.data.importType
 
-          let initialSlides: Slide[] = []
-          let docType: 'song' | 'presentation' = 'presentation'
-          let title = baseName
-
-          if (ext === 'json') {
+          if (parsed.data.pendingPdfPath) {
+            updateToast(toastId, {
+              message: `Rasterizing "${baseName}" via LibreOffice PDF…`,
+              type: 'info',
+              duration: 0
+            })
             try {
-              const data = JSON.parse(contentStr) as Record<string, unknown>
-              if (Array.isArray(data)) {
-                initialSlides = (data as unknown[]).map((text: unknown, index: number) => {
-                  const textStr =
-                    typeof text === 'string'
-                      ? text
-                      : text &&
-                          typeof text === 'object' &&
-                          'text' in text &&
-                          typeof (text as Record<string, unknown>).text === 'string'
-                        ? String((text as Record<string, unknown>).text)
-                        : JSON.stringify(text)
-                  return {
-                    id: `${newItemId}-${index}`,
-                    text: textStr
-                  }
+              const bufferRes = await window.api.fs.readFileBuffer(parsed.data.pendingPdfPath)
+              if (!bufferRes.success || !bufferRes.data) {
+                updateToast(toastId, {
+                  message: 'Failed to read LibreOffice PDF',
+                  type: 'danger'
                 })
-              } else if (data && typeof data === 'object') {
-                if (data.type === 'song' || data.verses || data.lyrics) {
-                  docType = 'song'
-                  title = typeof data.title === 'string' ? data.title : baseName
-                  const verses = (data.verses || data.lyrics || []) as unknown[]
-                  initialSlides = verses.map((v: unknown, index: number) => {
-                    if (typeof v === 'string') {
-                      return { id: `${newItemId}-${index}`, text: v }
-                    }
-                    const vObj = v as Record<string, unknown>
-                    const name =
-                      typeof vObj?.name === 'string'
-                        ? vObj.name
-                        : typeof vObj?.label === 'string'
-                          ? vObj.label
-                          : ''
-                    const text = typeof vObj?.text === 'string' ? vObj.text : ''
-                    return {
-                      id: `${newItemId}-${index}`,
-                      text: name ? `${name}\n${text}` : text
-                    }
-                  })
-                } else {
-                  title = typeof data.title === 'string' ? data.title : baseName
-                  const slides = (data.slides || []) as unknown[]
-                  initialSlides = slides.map((s: unknown, index: number) => {
-                    if (typeof s === 'string') {
-                      return { id: `${newItemId}-${index}`, text: s }
-                    }
-                    const sObj = s as Record<string, unknown>
-                    const layoutVal =
-                      typeof sObj?.layout === 'string' &&
-                      [
-                        'text-only',
-                        'image-only',
-                        'split-horizontal',
-                        'split-vertical',
-                        'lower-third'
-                      ].includes(sObj.layout)
-                        ? (sObj.layout as Slide['layout'])
-                        : undefined
-                    return {
-                      id: `${newItemId}-${index}`,
-                      text: typeof sObj?.text === 'string' ? sObj.text : '',
-                      layout: layoutVal,
-                      imagePath: typeof sObj?.imagePath === 'string' ? sObj.imagePath : undefined
-                    }
-                  })
-                }
+                return
               }
-            } catch {
-              initialSlides = [{ id: `${newItemId}-1`, text: contentStr }]
-            }
-          } else {
-            const lines = contentStr.split('\n')
-            const hasChords = lines.some((l) => l.includes('[') && l.includes(']'))
-
-            if (hasChords || ext === 'chordpro' || ext === 'cho' || ext === 'pro') {
-              docType = 'song'
-              const parsedText = contentStr.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\}/g, '')
-              const blocks = parsedText.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
-              initialSlides = blocks.map((block, index) => ({
-                id: `${newItemId}-${index}`,
-                text: block.trim()
-              }))
-            } else {
-              const blocks = contentStr.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
-              initialSlides = blocks.map((block, index) => ({
-                id: `${newItemId}-${index}`,
-                text: block.trim()
-              }))
+              const { rasterizePdfBuffer } = await import('./utils/pdfImport')
+              const { mergePdfPagesWithTextHints } = await import('@shared/pptxImportLabels')
+              const pagesData = mergePdfPagesWithTextHints(
+                await rasterizePdfBuffer(bufferRes.data),
+                parsed.data.slides
+              )
+              const materialize = await window.api.slides.materializePdfForAgenda(
+                title,
+                pagesData,
+                { importType: 'pptx', visualSource: 'libreoffice' }
+              )
+              if (!materialize.success || !materialize.data) {
+                updateToast(toastId, {
+                  message: materialize.error?.message || 'Failed to prepare LibreOffice slides',
+                  type: 'danger'
+                })
+                return
+              }
+              slides = materialize.data.slides as Slide[]
+              title = materialize.data.title || title
+              visualSource = 'libreoffice'
+              importType = materialize.data.importType
+            } catch (e: unknown) {
+              updateToast(toastId, {
+                message: e instanceof Error ? e.message : 'LibreOffice PDF raster failed',
+                type: 'danger'
+              })
+              return
             }
           }
 
-          if (initialSlides.length === 0) {
-            initialSlides = [{ id: `${newItemId}-1`, text: contentStr || 'Empty Document' }]
-          }
-
+          const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
+          const newItemId = `agenda-${importType}-${Date.now()}`
           const newItem: ServiceItem = {
             id: newItemId,
             title,
-            type: docType
+            type: 'presentation',
+            loop: true
           }
-
-          setSlidesForItem(newItemId, initialSlides)
+          setSlidesForItem(newItemId, slides)
           setItems([...items, newItem])
           setHasUnsavedChanges(true)
-          toast(
-            `Imported document "${title}" as ${docType === 'song' ? 'Song' : 'Slides'}`,
-            'success'
-          )
+          const via = describePptxVisualSource(visualSource)
+          const textOnlyNote =
+            visualSource === 'text-only' ? ' — visuals unavailable, text only' : ''
+          updateToast(toastId, {
+            message: `Added "${newItem.title}" to Agenda via ${via} (${slides.length} slides)${textOnlyNote}`,
+            type: visualSource === 'text-only' ? 'info' : 'success',
+            duration: 4000
+          })
+          if (items.length === 0) handleSelectService(newItemId)
+          return
+        }
 
-          if (items.length === 0) {
-            handleSelectService(newItemId)
+        if (ext === 'pdf') {
+          const toastId = toast(`Importing PDF "${baseName}" into Agenda…`, 'info', 0)
+          try {
+            const bufferRes = await window.api.fs.readFileBuffer(filePath)
+            if (!bufferRes.success || !bufferRes.data) {
+              updateToast(toastId, {
+                message: 'Failed to read PDF file',
+                type: 'danger'
+              })
+              return
+            }
+            const { rasterizePdfBuffer } = await import('./utils/pdfImport')
+            const pagesData = await rasterizePdfBuffer(bufferRes.data)
+            const materialize = await window.api.slides.materializePdfForAgenda(baseName, pagesData)
+            if (!materialize.success || !materialize.data) {
+              updateToast(toastId, {
+                message: materialize.error?.message || 'Failed to prepare PDF for Agenda',
+                type: 'danger'
+              })
+              return
+            }
+            const newItemId = `agenda-pdf-${Date.now()}`
+            const newItem: ServiceItem = {
+              id: newItemId,
+              title: materialize.data.title || baseName,
+              type: 'presentation',
+              loop: false
+            }
+            setSlidesForItem(newItemId, materialize.data.slides as Slide[])
+            setItems([...items, newItem])
+            setHasUnsavedChanges(true)
+            updateToast(toastId, {
+              message: `Added PDF "${newItem.title}" to Agenda (${materialize.data.slides.length} pages)`,
+              type: 'success',
+              duration: 4000
+            })
+            if (items.length === 0) handleSelectService(newItemId)
+          } catch (e: unknown) {
+            updateToast(toastId, {
+              message: e instanceof Error ? e.message : 'PDF import failed',
+              type: 'danger'
+            })
           }
-        })
+          return
+        }
+
+        // One-off lyrics / text (still temporary agenda items, not song library)
+        const readRes = await window.api.fs.readFile(filePath)
+        if (!readRes.success || !readRes.data) {
+          toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+          return
+        }
+
+        const contentStr = readRes.data as string
+        const newItemId = `doc-${Date.now()}`
+        let initialSlides: Slide[] = []
+        let docType: 'song' | 'presentation' = 'presentation'
+        let title = baseName
+
+        if (ext === 'json') {
+          try {
+            const data = JSON.parse(contentStr) as Record<string, unknown>
+            if (Array.isArray(data)) {
+              initialSlides = (data as unknown[]).map((text: unknown, index: number) => ({
+                id: `${newItemId}-${index}`,
+                text:
+                  typeof text === 'string'
+                    ? text
+                    : text &&
+                        typeof text === 'object' &&
+                        'text' in text &&
+                        typeof (text as Record<string, unknown>).text === 'string'
+                      ? String((text as Record<string, unknown>).text)
+                      : JSON.stringify(text)
+              }))
+            } else if (data && typeof data === 'object') {
+              if (data.type === 'song' || data.verses || data.lyrics) {
+                docType = 'song'
+                title = typeof data.title === 'string' ? data.title : baseName
+                const verses = (data.verses || data.lyrics || []) as unknown[]
+                initialSlides = verses.map((v: unknown, index: number) => {
+                  if (typeof v === 'string') return { id: `${newItemId}-${index}`, text: v }
+                  const vObj = v as Record<string, unknown>
+                  const name =
+                    typeof vObj?.name === 'string'
+                      ? vObj.name
+                      : typeof vObj?.label === 'string'
+                        ? vObj.label
+                        : ''
+                  const text = typeof vObj?.text === 'string' ? vObj.text : ''
+                  return { id: `${newItemId}-${index}`, text: name ? `${name}\n${text}` : text }
+                })
+              } else {
+                title = typeof data.title === 'string' ? data.title : baseName
+                const slides = (data.slides || []) as unknown[]
+                initialSlides = slides.map((s: unknown, index: number) => {
+                  if (typeof s === 'string') return { id: `${newItemId}-${index}`, text: s }
+                  const sObj = s as Record<string, unknown>
+                  return {
+                    id: `${newItemId}-${index}`,
+                    text: typeof sObj?.text === 'string' ? sObj.text : '',
+                    imagePath: typeof sObj?.imagePath === 'string' ? sObj.imagePath : undefined
+                  }
+                })
+              }
+            }
+          } catch {
+            initialSlides = [{ id: `${newItemId}-1`, text: contentStr }]
+          }
+        } else {
+          const lines = contentStr.split('\n')
+          const hasChords = lines.some((l) => l.includes('[') && l.includes(']'))
+          if (hasChords || ext === 'chordpro' || ext === 'cho' || ext === 'pro') {
+            docType = 'song'
+            const parsedText = contentStr.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\}/g, '')
+            const blocks = parsedText.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
+            initialSlides = blocks.map((block, index) => ({
+              id: `${newItemId}-${index}`,
+              text: block.trim()
+            }))
+          } else {
+            const blocks = contentStr.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
+            initialSlides = blocks.map((block, index) => ({
+              id: `${newItemId}-${index}`,
+              text: block.trim()
+            }))
+          }
+        }
+
+        if (initialSlides.length === 0) {
+          initialSlides = [{ id: `${newItemId}-1`, text: contentStr || 'Empty Document' }]
+        }
+
+        const newItem: ServiceItem = { id: newItemId, title, type: docType }
+        setSlidesForItem(newItemId, initialSlides)
+        setItems([...items, newItem])
+        setHasUnsavedChanges(true)
+        toast(`Added "${title}" to Agenda`, 'success')
+        if (items.length === 0) handleSelectService(newItemId)
+      })()
       return
     }
 
@@ -1756,7 +1885,7 @@ function App(): React.JSX.Element {
     setSlidesForItem(newItemId, initialSlides)
     setItems([...items, newItem])
     setHasUnsavedChanges(true)
-    toast(`Added new ${type} item to service flow`, 'success')
+    toast(`Added new ${type} item to Agenda`, 'success')
 
     if (items.length === 0) {
       handleSelectService(newItemId)
@@ -1769,7 +1898,7 @@ function App(): React.JSX.Element {
     const filtered = items.filter((item) => item.id !== id)
     setItems(filtered)
     setHasUnsavedChanges(true)
-    toast(`Removed "${itemToRemove.title}" from service flow`, 'warning')
+    toast(`Removed "${itemToRemove.title}" from Agenda`, 'warning')
 
     if (activeServiceId === id) {
       if (filtered.length > 0) {
@@ -1876,7 +2005,7 @@ function App(): React.JSX.Element {
     setActiveSlideId('')
     setIsClearAllModalOpen(false)
     setHasUnsavedChanges(true)
-    toast('Cleared all items from service timeline', 'info')
+    toast('Cleared all items from the Agenda', 'info')
   }
 
   const handleProjectOpenSuccess = useCallback(
@@ -2027,7 +2156,7 @@ function App(): React.JSX.Element {
     const newTemplate: ServiceTemplate = {
       id: `template-${Date.now()}`,
       name: newTemplateName.trim(),
-      description: newTemplateDesc.trim() || 'Custom service flow layout template.',
+      description: newTemplateDesc.trim() || 'Custom Agenda layout template.',
       items: itemsSpec,
       isCustom: true
     }
@@ -2252,10 +2381,10 @@ function App(): React.JSX.Element {
           return
         }
         if (result.type === 'agenda' || result.type === 'agendaSlide') {
-          toast('That item is already in the service flow', 'info')
+          toast('That item is already in the Agenda', 'info')
           return
         }
-        toast('Cannot add this result to the service flow', 'warning')
+        toast('Cannot add this result to the Agenda', 'warning')
       }
 
       const editContent = (): void => {
@@ -3646,8 +3775,7 @@ function App(): React.JSX.Element {
                       No Song Selected
                     </span>
                     <span className="text-[10px] text-text-muted max-w-[280px]">
-                      Select a song or slide deck, or an item in the service flow to view its
-                      slides.
+                      Select a song or slide deck, or an item in the Agenda to view its slides.
                     </span>
                   </div>
                 )}
@@ -4131,7 +4259,7 @@ function App(): React.JSX.Element {
       <Dialog
         isOpen={isClearAllModalOpen}
         onClose={() => setIsClearAllModalOpen(false)}
-        title="Clear Service Flow Timeline"
+        title="Clear Agenda Timeline"
         footer={
           <>
             <Button variant="secondary" onClick={() => setIsClearAllModalOpen(false)}>
@@ -4145,8 +4273,8 @@ function App(): React.JSX.Element {
       >
         <div className="py-sm">
           <p className="text-xs text-text-secondary leading-relaxed">
-            Are you sure you want to clear all items in the service timeline? This will empty your
-            timeline. This action can be undone with Ctrl+Z.
+            Are you sure you want to clear all items in the Agenda? This will empty your timeline.
+            This action can be undone with Ctrl+Z.
           </p>
         </div>
       </Dialog>

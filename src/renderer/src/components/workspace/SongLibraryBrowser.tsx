@@ -71,7 +71,7 @@ const SongRow = function SongRow({
   const dropdownItems = [
     {
       id: 'add-flow',
-      label: 'Add to Service Flow',
+      label: 'Add to Agenda',
       onClick: () => onAddSongToFlow(song),
       icon: <Plus size={11} weight="bold" />
     },
@@ -111,7 +111,7 @@ const SongRow = function SongRow({
         className={`group flex items-center justify-between px-sm py-[6px] rounded transition-all cursor-pointer h-full ${
           isSelected ? 'bg-background-secondary' : 'bg-transparent hover:bg-background-secondary/35'
         }`}
-        title="Click to preview, Double click to add to service flow"
+        title="Click to preview, Double click to add to Agenda"
       >
         <div className="flex flex-col min-w-0 flex-1 pr-xs">
           <span className="text-[11px] font-semibold truncate text-text-primary">{song.title}</span>
@@ -372,8 +372,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             isAddEnabled
               ? 'Add to Flow'
               : activeTab === 'songs'
-                ? 'Select a song to add it to service flow'
-                : 'Select a book and chapter to add it to service flow'
+                ? 'Select a song to add it to Agenda'
+                : 'Select a book and chapter to add it to Agenda'
           }
           className={`p-[5px] rounded-md transition-all focus:outline-none border flex items-center justify-center ${
             isAddEnabled
