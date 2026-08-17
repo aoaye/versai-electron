@@ -529,7 +529,7 @@ Max characters, words, or lines per slide; two-line song verse slides; per-templ
 > and the vector extension is `sqlite-vec` (`vec0`), not "vec1".
 
 ### VRS-125 — Build the VersAI Scripture Retrieval Benchmark
-Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting, plus a lexical-only FTS5 arm. **Gating: decides the semantic pivot set, the v1 chunk set, and whether a vector extension is needed at all.** Vector storage must stay O(1) in translation count — a church with 100 translations installed cannot need 100 semantic indexes.
+Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting, plus a lexical-only FTS5 arm. **Gating: decides the semantic pivot set, the v1 chunk set, and whether a vector extension is needed at all.** Vector storage scales with pivots, not translations — a church with 100 translations cannot need 100 semantic indexes. The pivot is designated and shipped by VersAI, not taken from the operator's library, so its vectors can be a precomputed download instead of on-device indexing.
 
 ### VRS-126 — Generate Chunks with Canonical Text Deduplication
 `chunks` + `canonical_texts` separating what text is embedded from where it occurs; chunk set chosen by VRS-125. Dedup makes `SENTENCE` nearly free where a verse is one sentence, since both hash to the same text.
