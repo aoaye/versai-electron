@@ -404,7 +404,7 @@ One `buildScriptureSlides` / `lyricsToSlides` / `parseSlideDeckContent`; replace
 Extract footer, 9 inline dialogs, and `PRESET_TEMPLATES` from App.tsx. Header is already `WorkspaceHeader`.
 
 ### VRS-096 — Decompose App.tsx Part 2: Extract Behavioural Hooks
-`useAppBoot`, `useAutosaveSession`, `useOutputPayloadSync`, `useDisplayHotplug`, `useGlobalKeyboardShortcuts`, and friends.
+Extract seven App effects into colocated hooks. Slide-bridge stays; no dialog union.
 
 ### VRS-097 — Unify All Output Rendering Through One Compositor
 Stage, stream, and media overlay stop reimplementing slide rendering; resolve unimplemented `OutputProfile` layouts and unused `margins`.

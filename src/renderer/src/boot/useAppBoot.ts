@@ -1,0 +1,230 @@
+import { useEffect, useRef } from 'react'
+import type {
+  AutosaveProbeSummary,
+  AutosaveSnapshot,
+  ProjectData,
+  ProjectItem,
+  ProjectMetadata
+} from '../../../shared/types'
+import type { ToastType } from '../components/ui/Toast'
+import { diagLog, sampleMemoryUsage } from '../diagnostics/log'
+import { formatMemorySample, readJsHeapMemory } from './perfMetrics'
+import { createStartupTiming } from './startupTiming'
+import { mergeAudienceDisplayId, openEnabledOutputWindows } from '../outputs/openEnabledOutputs'
+import { applySessionRestore } from '../autosave'
+import {
+  useOutputStore,
+  usePresentationStore,
+  useScriptureStore,
+  useServiceFlowStore,
+  useSettingsStore
+} from '../stores'
+
+/** Shared boot clock for VRS-067 timing diagnostics (signalReady vs last-project). */
+const startupTiming = createStartupTiming()
+
+let deferredOutputsScheduled = false
+
+/** Open enabled output windows once after operator-ready (idle), not on settings hydrate. */
+export function scheduleDeferredEnabledOutputs(): void {
+  if (deferredOutputsScheduled) return
+  deferredOutputsScheduled = true
+
+  const run = (): void => {
+    const current = useSettingsStore.getState()
+    void openEnabledOutputWindows(current.outputs, {
+      updateAudienceDisplayId: async (displayId) => {
+        const outs = useSettingsStore.getState().outputs
+        if (!outs) return
+        await useSettingsStore.getState().updateSettings({
+          outputs: mergeAudienceDisplayId(outs, displayId)
+        })
+      }
+    })
+  }
+
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(run, { timeout: 5000 })
+  } else {
+    setTimeout(run, 2500)
+  }
+}
+
+export function resetDeferredEnabledOutputsForTests(): void {
+  deferredOutputsScheduled = false
+}
+
+export interface CrashRecoveryDialogState {
+  isOpen: boolean
+  summary?: AutosaveProbeSummary
+  onRestore?: () => void
+  onDiscard?: () => void
+}
+
+export function useAppBoot(opts: {
+  fetchInstalled: () => void
+  activeProjectId: string | undefined
+  onProjectOpenSuccess: (data: ProjectData) => void
+  setItems: (items: ProjectItem[], skipHistory?: boolean) => void
+  setHasUnsavedChanges: (dirty: boolean) => void
+  setActiveProject: (project: ProjectMetadata | null) => void
+  setCrashRecoveryDialog: (
+    state: CrashRecoveryDialogState | ((prev: CrashRecoveryDialogState) => CrashRecoveryDialogState)
+  ) => void
+  setIsLaunchModalOpen: (open: boolean) => void
+  setIsNewProjectModalOpen: (open: boolean) => void
+  setIsOpeningProject: (open: boolean) => void
+  toast: (message: string, type?: ToastType) => void
+}): void {
+  const {
+    fetchInstalled,
+    activeProjectId,
+    onProjectOpenSuccess,
+    setItems,
+    setHasUnsavedChanges,
+    setActiveProject,
+    setCrashRecoveryDialog,
+    setIsLaunchModalOpen,
+    setIsNewProjectModalOpen,
+    setIsOpeningProject,
+    toast
+  } = opts
+
+  useEffect(() => {
+    fetchInstalled()
+    const timer = setTimeout(() => {
+      const signalReadyMs = startupTiming.mark('signal_ready_ms')
+      diagLog.info('system', 'signal_ready_ms', { signal_ready_ms: signalReadyMs })
+      window.api.app.signalReady()
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [fetchInstalled])
+
+  useEffect(() => {
+    if (activeProjectId) {
+      useScriptureStore.getState().loadRecentsForProject(activeProjectId)
+    }
+  }, [activeProjectId])
+
+  const hasInitialized = useRef(false)
+  useEffect(() => {
+    if (hasInitialized.current) return
+    hasInitialized.current = true
+
+    const promptCrashRecovery = (summary?: AutosaveProbeSummary): Promise<'restore' | 'discard'> =>
+      new Promise((resolve) => {
+        setCrashRecoveryDialog({
+          isOpen: true,
+          summary,
+          onRestore: () => {
+            setCrashRecoveryDialog({ isOpen: false })
+            resolve('restore')
+          },
+          onDiscard: () => {
+            setCrashRecoveryDialog({ isOpen: false })
+            resolve('discard')
+          }
+        })
+      })
+
+    const initializeApp = async (): Promise<void> => {
+      await useSettingsStore.getState().loadSettings()
+      const currentSettings = useSettingsStore.getState()
+      const settingsMs = startupTiming.mark('boot_settings_ms')
+      const operatorReadyMs = startupTiming.mark('operator_ready_ms')
+      const mem = await sampleMemoryUsage()
+      diagLog.info('system', 'operator_ready_ms', {
+        operator_ready_ms: operatorReadyMs,
+        boot_settings_ms: settingsMs,
+        ...(mem ? formatMemorySample({ ...mem, ...readJsHeapMemory() }) : {})
+      })
+
+      scheduleDeferredEnabledOutputs()
+
+      const probeRes = await window.api.project.probeAutosave()
+      if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
+        const snapshot: AutosaveSnapshot = probeRes.data.snapshot
+        const choice = await promptCrashRecovery(probeRes.data.summary)
+        if (choice === 'restore') {
+          setItems([], true)
+          await applySessionRestore(snapshot, {
+            setActiveProject,
+            addRecentProject: (project) => {
+              void useSettingsStore.getState().addRecentProject(project)
+            },
+            clearHistory: () => useServiceFlowStore.getState().clearHistory(),
+            replaceAllSlides: (record) => useServiceFlowStore.getState().replaceAllSlides(record),
+            setItems: (nextItems, skipHistory) =>
+              useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
+            setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
+            setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
+            setSlides: (next) => usePresentationStore.getState().setSlides(next),
+            setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
+            setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
+            setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
+            setLiveOutputText: (text) => useOutputStore.getState().setLiveOutputText(text),
+            updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
+            setHasUnsavedChanges
+          })
+          await window.api.project.discardAutosave()
+          toast(
+            `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,
+            'success'
+          )
+          return
+        }
+        await window.api.project.discardAutosave()
+      }
+
+      setItems([], true)
+
+      if (currentSettings.startupBehavior === 'last-project') {
+        const lastProject = currentSettings.recentProjects?.[0]
+        if (lastProject) {
+          setIsOpeningProject(true)
+          toast('Opening project…', 'info')
+          await new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          })
+          const openStarted = performance.now()
+          try {
+            const res = await window.api.project.open(lastProject.path)
+            const lastProjectMs = Math.round(performance.now() - openStarted)
+            diagLog.info('system', 'last_project_ms', { last_project_ms: lastProjectMs })
+            if (res.success && res.data) {
+              onProjectOpenSuccess(res.data)
+              toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
+            } else {
+              toast(res.error?.message || 'Failed to auto-load last project', 'danger')
+              setIsLaunchModalOpen(true)
+            }
+          } finally {
+            setIsOpeningProject(false)
+          }
+        } else {
+          toast('No recent project found. Showing Launch Dashboard.', 'info')
+          setIsLaunchModalOpen(true)
+        }
+      } else if (currentSettings.startupBehavior === 'new-project') {
+        setIsNewProjectModalOpen(true)
+      } else {
+        setIsLaunchModalOpen(true)
+      }
+    }
+
+    void initializeApp()
+  }, [
+    onProjectOpenSuccess,
+    setItems,
+    toast,
+    setActiveProject,
+    setHasUnsavedChanges,
+    setCrashRecoveryDialog,
+    setIsLaunchModalOpen,
+    setIsNewProjectModalOpen,
+    setIsOpeningProject
+  ])
+}

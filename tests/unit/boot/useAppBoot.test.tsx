@@ -1,0 +1,145 @@
+import { act, renderHook } from '@testing-library/react'
+import {
+  resetDeferredEnabledOutputsForTests,
+  useAppBoot
+} from '../../../src/renderer/src/boot/useAppBoot'
+
+const project = {
+  metadata: { id: 'p1', name: 'Sunday', path: '/plans/sunday.json', lastModified: 0 },
+  items: [],
+  slidesData: {}
+}
+
+function bootOpts(
+  overrides: Partial<Parameters<typeof useAppBoot>[0]> = {}
+): Parameters<typeof useAppBoot>[0] {
+  return {
+    fetchInstalled: jest.fn(),
+    activeProjectId: undefined as string | undefined,
+    onProjectOpenSuccess: jest.fn(),
+    setItems: jest.fn(),
+    setHasUnsavedChanges: jest.fn(),
+    setActiveProject: jest.fn(),
+    setCrashRecoveryDialog: jest.fn(),
+    setIsLaunchModalOpen: jest.fn(),
+    setIsNewProjectModalOpen: jest.fn(),
+    setIsOpeningProject: jest.fn(),
+    toast: jest.fn(),
+    ...overrides
+  }
+}
+
+describe('useAppBoot', () => {
+  beforeEach(() => {
+    jest.useFakeTimers()
+    resetDeferredEnabledOutputsForTests()
+    window.api = {
+      settings: {
+        get: jest.fn().mockResolvedValue({
+          success: true,
+          data: {
+            theme: 'dark',
+            language: 'en',
+            autoUpdate: false,
+            startupBehavior: 'dashboard'
+          }
+        }),
+        update: jest.fn().mockResolvedValue({ success: true })
+      },
+      project: {
+        probeAutosave: jest.fn().mockResolvedValue({
+          success: true,
+          data: { needsRecovery: false }
+        }),
+        discardAutosave: jest.fn().mockResolvedValue({ success: true }),
+        open: jest.fn().mockResolvedValue({ success: true, data: project })
+      },
+      app: { signalReady: jest.fn() },
+      diagnostics: { log: jest.fn() },
+      audience: { openWindow: jest.fn() },
+      stage: { openWindow: jest.fn() },
+      stream: { openWindow: jest.fn() },
+      display: { getScreens: jest.fn().mockResolvedValue({ success: true, data: [] }) }
+    } as unknown as typeof window.api
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('loads settings, probes autosave, opens the dashboard, and signals ready after 500ms', async () => {
+    const opts = bootOpts()
+    renderHook(() => useAppBoot(opts))
+
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(window.api.settings.get).toHaveBeenCalled()
+    expect(window.api.project.probeAutosave).toHaveBeenCalled()
+    expect(opts.setItems).toHaveBeenCalledWith([], true)
+    expect(opts.setIsLaunchModalOpen).toHaveBeenCalledWith(true)
+    expect(opts.onProjectOpenSuccess).not.toHaveBeenCalled()
+
+    await act(async () => {
+      jest.advanceTimersByTime(500)
+    })
+    expect(opts.fetchInstalled).toHaveBeenCalled()
+    expect(window.api.app.signalReady).toHaveBeenCalled()
+  })
+
+  it('restores a crash snapshot and does not open last-project', async () => {
+    const snapshot = {
+      version: 1,
+      savedAt: 1,
+      project: project.metadata,
+      items: [],
+      slidesByItemId: {},
+      session: {
+        activeId: '',
+        liveId: '',
+        activeSlideId: '',
+        liveSlideId: ''
+      }
+    }
+    ;(window.api.project.probeAutosave as jest.Mock).mockResolvedValue({
+      success: true,
+      data: {
+        needsRecovery: true,
+        snapshot,
+        summary: { projectName: 'Sunday', savedAt: 1, itemCount: 0 }
+      }
+    })
+    ;(window.api.settings.get as jest.Mock).mockResolvedValue({
+      success: true,
+      data: {
+        theme: 'dark',
+        language: 'en',
+        autoUpdate: false,
+        startupBehavior: 'last-project',
+        recentProjects: [project.metadata]
+      }
+    })
+
+    const opts = bootOpts()
+    renderHook(() => useAppBoot(opts))
+
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(opts.setCrashRecoveryDialog).toHaveBeenCalled()
+    const dialog = (opts.setCrashRecoveryDialog as jest.Mock).mock.calls[0][0]
+    await act(async () => {
+      dialog.onRestore()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(window.api.project.discardAutosave).toHaveBeenCalled()
+    expect(window.api.project.open).not.toHaveBeenCalled()
+    expect(opts.setIsLaunchModalOpen).not.toHaveBeenCalled()
+  })
+})
