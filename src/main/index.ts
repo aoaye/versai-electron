@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { createMainWindow, createSplashWindow } from './windowManager'
-import { registerIpcHandlers } from './ipcHandlers'
+import { registerIpcHandlers } from './ipc/registerIpcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'

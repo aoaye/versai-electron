@@ -15,10 +15,6 @@ const api: VersaiAPI = {
     writeFile: (path, content) => ipcRenderer.invoke('fs:writeFile', path, content),
     readFileBuffer: (path) => ipcRenderer.invoke('fs:readFileBuffer', path)
   },
-  db: {
-    query: (sql, params) => ipcRenderer.invoke('db:query', sql, params),
-    execute: (sql, params) => ipcRenderer.invoke('db:execute', sql, params)
-  },
   display: {
     getScreens: () => ipcRenderer.invoke('display:getScreens'),
     getPrimaryScreen: () => ipcRenderer.invoke('display:getPrimaryScreen'),

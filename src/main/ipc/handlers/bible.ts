@@ -1,0 +1,199 @@
+import { ipcMain, dialog } from 'electron'
+import fs from 'fs/promises'
+import path from 'path'
+import { z } from 'zod'
+import { parseBibleFile } from '../../bibleIO'
+import {
+  getInstalledBibles,
+  uninstallBible,
+  installBibleTranslationAsync,
+  type BibleTranslationInfo
+} from '../../../db/repositories/bibleRepository'
+import {
+  getBooksForTranslation,
+  getChaptersCount,
+  getVersesCount,
+  getVersesByRange,
+  searchVerses,
+  getFavoriteScriptures,
+  addFavoriteScripture,
+  deleteFavoriteScripture,
+  type ScriptureVerseInfo,
+  type FavoriteScriptureInfo
+} from '../../../db/repositories/scriptureRepository'
+import { getMainWindow } from '../../windowManager'
+import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
+import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
+import { wrapHandler } from '../wrapHandler'
+import { idSchema } from '../schemas'
+
+export function registerBibleHandlers(): void {
+  ipcMain.handle(
+    'bible:install',
+    wrapHandler(async (taskId: string) => {
+      const result = await dialog.showOpenDialog({
+        title: 'Install Bible Translation',
+        filters: [
+          { name: 'Bible Translations', extensions: ['xml', 'usx', 'osis', 'usfm', 'txt'] }
+        ],
+        properties: ['openFile']
+      })
+
+      if (result.canceled || result.filePaths.length === 0) {
+        return { success: false, error: { message: 'Canceled' } }
+      }
+
+      const filePath = result.filePaths[0]
+      const fileContent = await fs.readFile(filePath, 'utf-8')
+      const fileName = path.basename(filePath)
+
+      const parsed = parseBibleFile(fileContent, fileName)
+      const fileNameWithoutExt = path.basename(filePath, path.extname(filePath))
+      let translationId = parsed.translationAbbreviation
+        ? parsed.translationAbbreviation.replace(/[^a-z0-9]/gi, '').toUpperCase()
+        : ''
+      if (!translationId || translationId.length < 2) {
+        const nameParts = fileNameWithoutExt.split(/[\s_-]+/)
+        translationId = nameParts[0].replace(/[^a-z0-9]/gi, '').toUpperCase()
+        if (!translationId || translationId.length < 2) {
+          translationId = fileNameWithoutExt
+            .replace(/[^a-z0-9]/gi, '')
+            .substring(0, 8)
+            .toUpperCase()
+        }
+      }
+      const name = parsed.translationName
+      const finalTaskId =
+        taskId || `install-task-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
+
+      installBibleTranslationAsync(
+        translationId,
+        name,
+        parsed.language,
+        parsed.languageTag,
+        parsed.verses,
+        (progress) => {
+          const win = getMainWindow()
+          if (win) {
+            win.webContents.send('bible:install-progress', {
+              taskId: finalTaskId,
+              translationId,
+              name,
+              progress,
+              status: progress === 100 ? 'completed' : 'installing'
+            })
+          }
+        }
+      )
+        .then(() => {
+          scheduleCanonicalBackfill()
+          scheduleVerseTextDerivation()
+        })
+        .catch((err) => {
+          const win = getMainWindow()
+          if (win) {
+            win.webContents.send('bible:install-progress', {
+              taskId: finalTaskId,
+              translationId,
+              name,
+              progress: 0,
+              status: 'failed',
+              error: err instanceof Error ? err.message : String(err)
+            })
+          }
+        })
+
+      return { taskId: finalTaskId, translationId, name }
+    })
+  )
+
+  ipcMain.handle(
+    'bible:getInstalled',
+    wrapHandler(async (): Promise<BibleTranslationInfo[]> => getInstalledBibles())
+  )
+
+  ipcMain.handle(
+    'bible:uninstall',
+    wrapHandler(async (translationId: string) => uninstallBible(translationId), z.tuple([idSchema]))
+  )
+
+  ipcMain.handle(
+    'bible:getBooks',
+    wrapHandler(
+      async (translationId: string) => getBooksForTranslation(translationId),
+      z.tuple([idSchema])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getChaptersCount',
+    wrapHandler(
+      async (translationId: string, bookNumber: number) =>
+        getChaptersCount(translationId, bookNumber),
+      z.tuple([idSchema, z.number()])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getVersesCount',
+    wrapHandler(
+      async (translationId: string, bookNumber: number, chapter: number) =>
+        getVersesCount(translationId, bookNumber, chapter),
+      z.tuple([idSchema, z.number(), z.number()])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getVersesByRange',
+    wrapHandler(
+      async (
+        translationId: string,
+        bookNumber: number,
+        chapter: number,
+        start?: number | null,
+        end?: number | null
+      ): Promise<ScriptureVerseInfo[]> =>
+        getVersesByRange(translationId, bookNumber, chapter, start, end),
+      z.tuple([
+        idSchema,
+        z.number(),
+        z.number(),
+        z.number().nullable().optional(),
+        z.number().nullable().optional()
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:search',
+    wrapHandler(
+      async (translationId: string, query: string, limit?: number): Promise<ScriptureVerseInfo[]> =>
+        searchVerses(translationId, query, limit),
+      z.tuple([idSchema, z.string(), z.number().optional()])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getFavorites',
+    wrapHandler(async (): Promise<FavoriteScriptureInfo[]> => getFavoriteScriptures())
+  )
+
+  ipcMain.handle(
+    'bible:addFavorite',
+    wrapHandler(
+      async (
+        bookNumber: number,
+        bookName: string,
+        chapter: number,
+        verseStart: number,
+        verseEnd: number
+      ): Promise<FavoriteScriptureInfo> =>
+        addFavoriteScripture(bookNumber, bookName, chapter, verseStart, verseEnd)
+    )
+  )
+
+  ipcMain.handle(
+    'bible:deleteFavorite',
+    wrapHandler(async (id: string) => deleteFavoriteScripture(id), z.tuple([idSchema]))
+  )
+}
