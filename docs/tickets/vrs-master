@@ -428,7 +428,7 @@ Focus-scoped key handling so lists and grids can claim arrows/Escape without mov
 Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 pill groups; lint against raw `<button>`/`<input>`/`<select>`/`<textarea>`.
 
 ### VRS-104 — Rebuild Scripture Verse Selection as Segment-Based Multi-Select
-File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over normalised `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; one store-owned selection replacing 3 divergent models.
+File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over a single store-owned `ScriptureSelection` with stable book-coded `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; replaces 3 divergent models and supplies the operator-facing contract VRS-112 later resolves canonically.
 
 ### VRS-105 — Make Scripture Browsing Surfaces Adapt to Available Width
 Viewer defaults to one column with reading-order arrow traversal (two columns retained via `scriptureViewerColumns`); picker's fixed 72px chapter/verse rails and `grid-cols-3` book grid become container-driven, and the 8px labels go. **Frees columns for Epic 25 dual translations.**
@@ -449,10 +449,10 @@ Viewer defaults to one column with reading-order arrow traversal (two columns re
 > This epic carries a **data migration** and lands before either consumer.
 
 ### VRS-107 — Introduce Canonical Bible Reference Tables
-`canons`, `books`, `canonical_verses`; verse identity becomes translation-independent (`JOHN 3:16`, not `KJV-43-3-16`).
+`canons`, `books`, `canon_books`, `canonical_verses`; verse identity becomes translation-independent (`JHN.3.16`, not `KJV-43-3-16`). One global reference-spine ordinal serves range arithmetic; canon presentation order remains on `canon_books`.
 
 ### VRS-108 — Migrate Bible Text onto Canonical Verse Identity
-Map existing `bible_verses` rows to `canonical_verse_id`; drop denormalised `book_name` / `book_abbreviation`; migration is resumable and reversible.
+Add and resumably backfill nullable `canonical_verse_id`, quarantining exceptions without blocking startup. Legacy columns remain until VRS-151 so downstream readers and versification mappings can land without a circular completion dependency.
 
 ### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation
 `raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text.
@@ -464,7 +464,10 @@ Merged, split, and omitted verses; verse spans. Defines what "the same verse" me
 `book_aliases` (book, language tag, alias, alias type) replacing hardcoded book names. Data only; the parser is VRS-130.
 
 ### VRS-112 — Express Verse Selections as Canonical References
-`VerseSegment` and `scriptureRef` resolve through canonical ids; favourites gain multi-segment support deferred by VRS-104.
+Extend VRS-104's one `VerseSegment` / `ScriptureSelection` contract with canonical resolution; migrate slides, favourites, and agenda persistence without creating parallel selection types.
+
+### VRS-151 — Finalize the Canonical Scripture Migration
+After VRS-109, VRS-110, and VRS-112, run guarded preflight and remove legacy denormalised columns. Final integrity is “direct canonical id or explicit versification mapping,” preserving merge/split rows without forcing a false one-to-one id.
 
 ---
 
@@ -528,11 +531,11 @@ Max characters, words, or lines per slide; two-line song verse slides; per-templ
 > before live audio adds noise (§72). Terminology normalises to VersAI and "translation" (not `bible_versions`),
 > and the vector extension is `sqlite-vec` (`vec0`), not "vec1".
 
-### VRS-125 — Build the VersAI Scripture Retrieval Benchmark
-Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting, plus a lexical-only FTS5 arm. **Gating: decides the semantic pivot set, the v1 chunk set, and whether a vector extension is needed at all.** Vector storage scales with pivots, not translations — a church with 100 translations cannot need 100 semantic indexes. The pivot is designated and shipped by VersAI, not taken from the operator's library, so its vectors can be a precomputed download instead of on-device indexing.
+### VRS-125 — Build the Retrieval Benchmark and Select the Baseline Architecture
+Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting. **Gating: uses a `FULL_VERSE` baseline to decide the semantic pivot set, model/dimension/prefix/quantization choices, and whether exact in-memory search meets the initial latency gate.** VRS-131 later selects the final chunk and fusion profiles against production modules. Vector storage scales with pivots, not translations.
 
 ### VRS-126 — Generate Chunks with Canonical Text Deduplication
-`chunks` + `canonical_texts` separating what text is embedded from where it occurs. **`PHRASE` and `PHRASE_SPAN` excluded from v1 (2026-08-17)** — short chunks match too much, max-pooling biases toward long verses, and thresholds stop being single-valued. `SENTENCE` is nearly free via dedup and absorbs most of `VERSE_SPAN`, since cross-verse passages like Romans 8:38–39 are single sentences.
+`chunks` + `canonical_texts` separate what text is embedded from where it occurs. All five candidate generators are real production code behind configuration; only the baseline is enabled initially. VRS-131 measures whether `PHRASE` beats FTS5 and whether `VERSE_SPAN` beats dynamic expansion before publishing the v1 profile.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
 Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch, plus the Matryoshka dimension and prefix convention from VRS-125. Tiers stay **size-only**: no second model for question-answering retrieval, since prefixes buy the asymmetry without a second index.
@@ -546,8 +549,8 @@ Storage behind `VectorIndex`; exact in-memory search preferred if it meets laten
 ### VRS-130 — Implement the Reference Parser
 Canonical references from typed and spoken forms ("Romans chapter eight verse twenty-eight") using VRS-111 aliases plus spoken numbers. Deterministic; no LLM.
 
-### VRS-131 — Add Candidate Fusion and Dynamic Range Expansion
-Rank-fuse reference, lexical, and semantic evidence; expand adjacent hits into bounded range candidates rather than precomputing every range.
+### VRS-131 — Add Fusion and Expansion, Then Select the V1 Retrieval Profile
+Rank-fuse reference, lexical, and semantic evidence; expand adjacent hits into bounded range candidates. Rerun the VRS-125 harness over production candidates and record the versioned manual/live chunk, fusion, threshold, and span profiles.
 
 ### VRS-132 — Ship Manual Semantic Scripture Search
 The operator-facing search using the full retrieval stack, with filters and calibrated sensitivity levels rather than raw cosine.
@@ -625,8 +628,8 @@ Development-facing view of audio, VAD, hypotheses, query windows, matches, fusio
 ### VRS-149 — Establish Multilingual Foundations
 BCP 47 throughout, model language metadata and compatibility enforcement, localized number/range parsing, smoothed language state, separate UI / spoken / translation / model languages.
 
-### VRS-150 — Add the Remote Transcription and Suggestion Provider
-Streaming session returning transcript and suggestion events over the same domain contracts, with explicit remote-privacy UX.
+### VRS-150 — Scaffold Remote Intelligence Provider Contracts and Consent UX
+Development/test transport proving transcript and suggestion event parity, reconnect lifecycle, explicit consent, and local/remote switching. A production endpoint, hosting controls, and remote recording storage require separate product/ops work.
 
 ---
 
@@ -649,7 +652,7 @@ Feature wave after Epic 23 (added 2026-08-17):
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
 - **Epic 30** — multilingual and remote, deferred.
 
-Two gating tickets produce decisions rather than features and must complete before their epics are fully ticketed: **VRS-125** (benchmark decides the chunk set and whether a vector extension is needed) and **VRS-134** (spike decides the transcription backend and whether bounded re-decode is viable).
+Two gating tickets produce decisions rather than operator features: **VRS-125** selects the baseline embedding and index architecture before production retrieval modules; **VRS-131** selects the final retrieval profile after those modules exist. **VRS-134** selects the transcription backend and determines whether bounded re-decode is viable.
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 
