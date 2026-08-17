@@ -118,6 +118,7 @@ import {
 } from '../db/repositories/scriptureRepository'
 import { getBackfillStatus } from '../db/migrateCanonicalVerses'
 import { scheduleCanonicalBackfill } from './canonicalBackfillDriver'
+import { scheduleVerseTextDerivation } from './verseTextDerivationDriver'
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
   const mm = String(date.getMonth() + 1).padStart(2, '0')
@@ -1312,6 +1313,7 @@ export function registerIpcHandlers(): void {
           translationId,
           name,
           parsed.language,
+          parsed.languageTag,
           parsed.verses,
           (progress) => {
             const win = getMainWindow()
@@ -1328,6 +1330,7 @@ export function registerIpcHandlers(): void {
         )
           .then(() => {
             scheduleCanonicalBackfill()
+            scheduleVerseTextDerivation()
           })
           .catch((err) => {
             const win = getMainWindow()
