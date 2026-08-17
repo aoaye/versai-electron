@@ -445,7 +445,7 @@ Viewer defaults to one column with reading-order arrow traversal (two columns re
 > `book_name` / `book_abbreviation` on every one of ~31k rows per translation, so two translations cannot be
 > aligned verse-by-verse and there is no place to record versification differences. `favorite_scriptures`
 > already omits `translation_id`, so the codebase half-assumes canonical references without having them.
-> Source: `docs/verseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md` §5.
+> Source: `docs/VerseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md` §5.
 > This epic carries a **data migration** and lands before either consumer.
 
 ### VRS-107 — Introduce Canonical Bible Reference Tables
@@ -523,16 +523,16 @@ Max characters, words, or lines per slide; two-line song verse slides; per-templ
 ## EPIC 27: SCRIPTURE RETRIEVAL PLATFORM
 
 > Added 2026-08-17. Feature 3, phases 1–5 of
-> `docs/verseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md`. **Supersedes VRS-073 and VRS-075.**
+> `docs/VerseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md`. **Supersedes VRS-073 and VRS-075.**
 > Ships manual natural-language scripture search with no microphone involved, deliberately validating retrieval
 > before live audio adds noise (§72). Terminology normalises to VersAI and "translation" (not `bible_versions`),
 > and the vector extension is `sqlite-vec` (`vec0`), not "vec1".
 
 ### VRS-125 — Build the VersAI Scripture Retrieval Benchmark
-Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, and noisy-transcript cases with Recall@k / MRR / false-positive reporting. **Gating: its output decides the v1 chunk set and whether a vector extension is needed at all.**
+Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting, plus a lexical-only FTS5 arm. **Gating: decides the semantic pivot set, the v1 chunk set, and whether a vector extension is needed at all.** Vector storage must stay O(1) in translation count — a church with 100 translations installed cannot need 100 semantic indexes.
 
 ### VRS-126 — Generate Chunks with Canonical Text Deduplication
-`chunks` + `canonical_texts` separating what text is embedded from where it occurs; chunk set chosen by VRS-125.
+`chunks` + `canonical_texts` separating what text is embedded from where it occurs; chunk set chosen by VRS-125. Dedup makes `SENTENCE` nearly free where a verse is one sentence, since both hash to the same text.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
 Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch.
@@ -553,7 +553,7 @@ Rank-fuse reference, lexical, and semantic evidence; expand adjacent hits into b
 The operator-facing search using the full retrieval stack, with filters and calibrated sensitivity levels rather than raw cosine.
 
 ### VRS-133 — Add Multi-Translation Retrieval
-`display_translation` separate from `search_translations`; bounded automatic set; collapse by canonical reference with agreement as evidence.
+`display_translation` separate from `search_translations`; semantic on the VRS-125 pivot set, lexical FTS5 on every installed translation, collapsed by canonical reference with agreement as evidence. Display in any translation without embedding it.
 
 ---
 
@@ -564,7 +564,7 @@ The operator-facing search using the full retrieval stack, with filters and cali
 > suggestion depends on it.
 
 ### VRS-134 — Spike Transcription Backends Against Latency Targets
-Three axes measured separately — model family (Whisper vs Moonshine v2 streaming), decode policy (bounded re-decode with `audio_ctx` trimming vs VAD-gated segments vs native streaming), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** Neither candidate library vends streaming recognition, so policy is largely library-independent; `project-aim.md` says Whisper.cpp, the plan doc says Transformers.js first.
+Three axes measured separately — model family (Whisper vs Moonshine v2 streaming), decode policy (LocalAgreement-2 re-decode vs **AlignAtt** attention-guided decoding vs VAD-gated decode-once, crossed with `audio_ctx` trimming), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** Neither candidate library vends streaming recognition, so policy is largely library-independent. §27's re-decode measures 3.3 s in its reference implementation against §61's ~1 s, while AlignAtt keeps Whisper's 99 languages without re-decoding committed text; `project-aim.md` says Whisper.cpp, the plan doc says Transformers.js first.
 
 ### VRS-135 — Add Audio Capture and Device Selection
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
