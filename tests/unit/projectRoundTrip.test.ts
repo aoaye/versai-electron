@@ -17,7 +17,7 @@ jest.mock('electron', () => ({
   }
 }))
 
-import { isValidProjectData } from '../../src/main/ipcHandlers'
+import { isValidProjectData } from '../../src/main/ipc/handlers/project'
 import { buildAutosaveSnapshot } from '../../src/renderer/src/autosave/engine'
 import type { ProjectData, ProjectItem, ProjectSlide } from '../../src/shared/types'
 

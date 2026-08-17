@@ -3,6 +3,7 @@ import fs from 'fs/promises'
 import type { IpcResponse, LogArea, LogLevel, DiagnosticStatus } from '../../shared'
 import { mapPanelErrorAreaToLogArea, type PanelErrorAreaId } from '../../shared/diagnostics'
 import { getMainWindow } from '../windowManager'
+import { wrapHandler } from '../ipc/wrapHandler'
 import { exportDiagnosticsArchive } from './exportDiagnostics'
 import { getLogsDirectory, getTodayLogPath, log, writeLog } from './logger'
 import { collectDiagnosticStatus } from './status'
@@ -26,16 +27,13 @@ function isLogArea(value: unknown): value is LogArea {
 export function registerDiagnosticsHandlers(): void {
   ipcMain.handle(
     'diagnostics:log',
-    async (
-      _event,
-      payload: {
+    wrapHandler(
+      async (payload: {
         level: LogLevel
         area: LogArea
         message: string
         meta?: Record<string, unknown>
-      }
-    ): Promise<IpcResponse<void>> => {
-      try {
+      }): Promise<void | IpcResponse<void>> => {
         if (!payload || !isLogLevel(payload.level) || !isLogArea(payload.area)) {
           return { success: false, error: { message: 'Invalid log payload' } }
         }
@@ -43,16 +41,13 @@ export function registerDiagnosticsHandlers(): void {
           return { success: false, error: { message: 'Log message required' } }
         }
         await writeLog(payload.level, payload.area, payload.message, payload.meta)
-        return { success: true }
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error)
-        return { success: false, error: { message } }
       }
-    }
+    )
   )
 
-  ipcMain.handle('diagnostics:open-logs', async (): Promise<IpcResponse<string>> => {
-    try {
+  ipcMain.handle(
+    'diagnostics:open-logs',
+    wrapHandler(async (): Promise<string> => {
       const logsDir = getLogsDirectory()
       await fs.mkdir(logsDir, { recursive: true })
       const today = getTodayLogPath()
@@ -62,65 +57,44 @@ export function registerDiagnosticsHandlers(): void {
       } catch {
         shell.showItemInFolder(logsDir)
       }
-      return { success: true, data: logsDir }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      return { success: false, error: { message } }
-    }
-  })
+      return logsDir
+    })
+  )
 
-  ipcMain.handle('diagnostics:export', async (): Promise<IpcResponse<{ filePath: string }>> => {
-    try {
-      const result = await exportDiagnosticsArchive(getMainWindow())
-      if (result.canceled || !result.filePath) {
-        return { success: false, error: { message: 'Canceled' } }
+  ipcMain.handle(
+    'diagnostics:export',
+    wrapHandler(async (): Promise<IpcResponse<{ filePath: string }> | { filePath: string }> => {
+      try {
+        const result = await exportDiagnosticsArchive(getMainWindow())
+        if (result.canceled || !result.filePath) {
+          return { success: false, error: { message: 'Canceled' } }
+        }
+        return { filePath: result.filePath }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        await log.error('system', 'Diagnostics export failed', { message })
+        throw error
       }
-      return { success: true, data: { filePath: result.filePath } }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      await log.error('system', 'Diagnostics export failed', { message })
-      return { success: false, error: { message } }
-    }
-  })
+    })
+  )
 
-  ipcMain.handle('diagnostics:status', async (): Promise<IpcResponse<DiagnosticStatus>> => {
-    try {
-      const data = await collectDiagnosticStatus()
-      return { success: true, data }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error)
-      return { success: false, error: { message } }
-    }
-  })
+  ipcMain.handle(
+    'diagnostics:status',
+    wrapHandler(async (): Promise<DiagnosticStatus> => collectDiagnosticStatus())
+  )
 
   ipcMain.handle(
     'diagnostics:memory',
-    async (): Promise<
-      IpcResponse<{
-        rss: number
-        heapTotal: number
-        heapUsed: number
-        external: number
-        arrayBuffers: number
-      }>
-    > => {
-      try {
-        const mem = process.memoryUsage()
-        return {
-          success: true,
-          data: {
-            rss: mem.rss,
-            heapTotal: mem.heapTotal,
-            heapUsed: mem.heapUsed,
-            external: mem.external,
-            arrayBuffers: mem.arrayBuffers
-          }
-        }
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error)
-        return { success: false, error: { message } }
+    wrapHandler(async () => {
+      const mem = process.memoryUsage()
+      return {
+        rss: mem.rss,
+        heapTotal: mem.heapTotal,
+        heapUsed: mem.heapUsed,
+        external: mem.external,
+        arrayBuffers: mem.arrayBuffers
       }
-    }
+    })
   )
 }
 

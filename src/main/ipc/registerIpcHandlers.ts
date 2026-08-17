@@ -1,0 +1,29 @@
+import { registerDiagnosticsHandlers } from '../diagnostics'
+import { registerConfigHandlers } from './handlers/config'
+import { registerWindowHandlers } from './handlers/window'
+import { registerFsHandlers } from './handlers/fs'
+import { registerDisplayHandlers } from './handlers/display'
+import { registerSettingsHandlers } from './handlers/settings'
+import { registerAppHandlers } from './handlers/app'
+import { registerSongHandlers } from './handlers/songs'
+import { registerSlideHandlers } from './handlers/slides'
+import { registerProjectHandlers } from './handlers/project'
+import { registerBibleHandlers } from './handlers/bible'
+import { registerMediaHandlers } from './handlers/media'
+import { registerOutputHandlers } from './handlers/outputs'
+
+export function registerIpcHandlers(): void {
+  registerDiagnosticsHandlers()
+  registerConfigHandlers()
+  registerWindowHandlers()
+  registerFsHandlers()
+  registerDisplayHandlers()
+  registerSettingsHandlers()
+  registerAppHandlers()
+  registerSongHandlers()
+  registerSlideHandlers()
+  registerProjectHandlers()
+  registerBibleHandlers()
+  registerMediaHandlers()
+  registerOutputHandlers()
+}
