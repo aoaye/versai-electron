@@ -44,7 +44,7 @@ Implement dark mode default theme with tokens for spacing, typography, borders, 
 Build reusable Button, Input, Modal, Panel, Toolbar, Tabs, SplitPane, Toast, Dropdown, and Dialog primitives.
 
 ### VRS-011 — Implement Responsive Panel Layout Engine
-Create resizable/collapsible workspace panels for service flow, output preview, and bottom browser zones.
+Create resizable/collapsible workspace panels for service flow, output preview, and bottom browser zones. **Shipped collapse-only (correction 2026-08-17); real resizing → VRS-101, shrink defects → VRS-090.**
 
 ### VRS-012 — Add Notification / Toast System
 Build lightweight user feedback for saves, imports, errors, warnings, and background tasks.
@@ -373,11 +373,59 @@ After take, preview auto-selects the next slide; Next/Space takes that cue. Sess
 
 ---
 
+## EPIC 23: FOUNDATION REFACTOR + LAYOUT
+
+> Added 2026-08-17 after hands-on testing. Clears structural debt found across VRS-001–071 before new
+> feature epics land. Motivation is arithmetic, not hygiene: scripture slide generation exists in 3
+> copies and output rendering in 4, so upcoming scripture/template features would each have to be
+> written 3–4 times and would drift.
+> Tickets follow `.agents/rules/ticket-standard.md`; all pass the `.agents/rules/agentic-review.md` gate.
+> Sequence is strict — VRS-091 first (safety net), then types → pipeline → hooks → decomposition.
+
+### VRS-090 — Fix Workspace Shrink Behaviour and Set Window Minimums
+Repair missing flex `min-h-0`/`min-w-0` guards, add main-window minimum size, define header degradation order.
+
+### VRS-091 — Establish Test Harness and Characterization Tests
+jsdom component testing, coverage thresholds, Playwright layout + go-live specs; retire `challenger*` snippet tests.
+
+### VRS-092 — Consolidate Shared Domain Types
+Merge `Slide`/`ProjectSlide` and `ServiceItem`/`ProjectItem`; stop stores importing types from components; split `VersaiAPI`.
+
+### VRS-093 — Extract a Single Content-to-Slides Pipeline
+One `buildScriptureSlides` / `lyricsToSlides` / `parseSlideDeckContent`; replaces 11 duplicated call sites and fixes drifted scripture generation in the song library.
+
+### VRS-094 — Unify Go-Live and Add-to-Agenda into Shared Hooks
+`usePresentLive` and `useAddToAgenda` replace 7 go-live and 9 add-to-agenda implementations.
+
+### VRS-095 — Decompose App.tsx Part 1: Chrome, Dialogs, Data
+Extract header, footer, 9 inline dialogs, and `PRESET_TEMPLATES` out of the 4,743-line component.
+
+### VRS-096 — Decompose App.tsx Part 2: Extract Behavioural Hooks
+`useAppBoot`, `useAutosaveSession`, `useOutputPayloadSync`, `useDisplayHotplug`, `useGlobalKeyboardShortcuts`, and friends.
+
+### VRS-097 — Unify All Output Rendering Through One Compositor
+Stage, stream, and media overlay stop reimplementing slide rendering; resolve unimplemented `OutputProfile` layouts and unused `margins`.
+
+### VRS-098 — Split IPC into Domain Modules and Retire Raw SQL Channels
+Per-domain handler modules, `wrapHandler()` envelope + validation, remove `db:query`/`db:execute`. **Takes the raw SQL/FS bullet from VRS-082.**
+
+### VRS-099 — Establish Single Ownership for Slides and Settings State
+One owner for agenda slides, `liveOutputText`, settings, and `localStorage`. **Takes the settings source-of-truth portion of VRS-083.**
+
+### VRS-100 — Complete and Adopt the Shared UI Primitive Library
+Add Select/Textarea/Checkbox/Toggle/Badge/Card/SegmentedControl; adopt in the 6 worst offenders; lint against raw `<button>`/`<input>`.
+
+### VRS-101 — Implement Drag-Resizable Panes with Container-Query Density
+Real resizable panes with persisted sizes and per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.**
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
 - VRS-001 through VRS-071 (excluding optional AI tickets VRS-072–075)
 - **plus** Epic 21 hardening: VRS-082 through VRS-087
+- **plus** Epic 23 foundation refactor: VRS-090 through VRS-101 (2026-08-17)
 
 # POST-MVP
 
@@ -385,7 +433,7 @@ VRS-072 onward (AI features), **Epic 22 take behaviours (VRS-088–089)** after 
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 
-Foundation → Workspace → Service Flow → Songs → Scripture → Renderer → Media → **Outputs (Epic 13)** → Reliability (Epic 15) → **Hardening (Epic 21)** → Packaging
+Foundation → Workspace → Service Flow → Songs → Scripture → Renderer → Media → **Outputs (Epic 13)** → Reliability (Epic 15) → **Hardening (Epic 21)** → **Foundation Refactor (Epic 23)** → Packaging
 
 # DEBT VS BACKLOG NOTES
 
@@ -400,8 +448,12 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
 | Settings Hub UX, output branding, hotkeys | Epic 17 (VRS-069–071); dual settings SoT cleanup remains VRS-083 |
 | Agenda rename + temp PPTX/PDF import + visual cascade | Post–Epic 17 hardening on VRS-024/025/029/045–048 (2026-08-07, PR #20) |
-| IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — not covered elsewhere |
-| Dual JSON vs DB services, settings persistence | **Epic 21 (VRS-083)** — slides-in-store owned by VRS-062 |
+| IPC / webSecurity / local-file allowlist | **Epic 21 (VRS-082)** — webSecurity + `local-file://` allowlist only; raw SQL/FS IPC moved to **VRS-098** (2026-08-17) |
+| Dual JSON vs DB services, settings persistence | **Epic 21 (VRS-083)** — file-vs-DB service plans only; settings source-of-truth moved to **VRS-099** (2026-08-17); slides-in-store owned by VRS-062 |
 | Fake “NDI Active” footer | **Epic 21 (VRS-084)** then Epic 13 |
 | Unsafe backup restore | **Epic 21 (VRS-086)** |
 | Orphan recent_items | **Epic 21 (VRS-087)** |
+| App.tsx monolith, duplicated slide/go-live logic, 4 render paths | **Epic 23 (VRS-092–097)** — found by testing 2026-08-17 |
+| Workspace does not shrink cleanly; panels not actually resizable | **Epic 23 (VRS-090, VRS-101)** — VRS-011 shipped collapse-only despite its log |
+| No component tests; `challenger*` tests assert copied snippets | **Epic 23 (VRS-091)** |
+| Ad-hoc UI markup instead of primitives (~26% Button adoption) | **Epic 23 (VRS-100)** |
