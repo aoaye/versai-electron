@@ -11,9 +11,8 @@ import {
   TextT,
   FileImage
 } from '@phosphor-icons/react'
-import { SlideInfo } from '../../../../shared/types'
+import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { Slide } from './SlideEditor'
 import { useToast } from '../ui/Toast'
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 
@@ -24,8 +23,8 @@ export interface SlideDeckEditorProps {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-const getInitialSlides = (content?: string): Slide[] => {
-  let parsed: Slide[] = []
+const getInitialSlides = (content?: string): ProjectSlide[] => {
+  let parsed: ProjectSlide[] = []
   if (content) {
     try {
       const data = JSON.parse(content)
@@ -79,7 +78,9 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const { toast } = useToast()
 
   // Parsing slides from content
-  const [slides, setSlides] = useState<Slide[]>(() => getInitialSlides(deck.content || undefined))
+  const [slides, setSlides] = useState<ProjectSlide[]>(() =>
+    getInitialSlides(deck.content || undefined)
+  )
   const [title, setTitle] = useState(deck.title)
   const [selectedSlideId, setSelectedSlideId] = useState<string>(() => {
     const initial = getInitialSlides(deck.content || undefined)
@@ -107,13 +108,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
   const activeSlide = slides.find((s) => s.id === selectedSlideId) || slides[0]
 
-  const updateActiveSlide = (fields: Partial<Omit<Slide, 'id'>>): void => {
+  const updateActiveSlide = (fields: Partial<Omit<ProjectSlide, 'id'>>): void => {
     if (!activeSlide) return
     setSlides(slides.map((s) => (s.id === activeSlide.id ? { ...s, ...fields } : s)))
     setIsDirty(true)
   }
 
-  const applyFieldsToAllSlides = (fields: Partial<Omit<Slide, 'id' | 'text'>>): void => {
+  const applyFieldsToAllSlides = (fields: Partial<Omit<ProjectSlide, 'id' | 'text'>>): void => {
     setSlides(slides.map((s) => ({ ...s, ...fields })))
     setIsDirty(true)
     toast('Applied to all slides', 'success')
@@ -122,7 +123,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   // Slide CRUD Actions
   const handleAddSlide = (): void => {
     const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    const newSlide: Slide = {
+    const newSlide: ProjectSlide = {
       id: newId,
       text: `Slide ${slides.length + 1} Content`,
       layout: 'text-only',
@@ -138,7 +139,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     toast('Added new slide', 'success')
   }
 
-  const handleDuplicateSlide = (slide: Slide, e: React.MouseEvent): void => {
+  const handleDuplicateSlide = (slide: ProjectSlide, e: React.MouseEvent): void => {
     e.stopPropagation()
     const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
     const updated = duplicateSlide(slides, slide, newId)

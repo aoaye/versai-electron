@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { Slide } from '../components/workspace/SlideEditor'
+import { ProjectSlide } from '../../../shared/types'
 import { useOutputStore } from './outputStore'
 import { useServiceFlowStore } from './serviceFlowStore'
 import { useMediaStore } from './mediaStore'
@@ -7,9 +7,9 @@ import { startPerfTimer } from '../boot/perfMetrics'
 import { logPerfMs } from '../diagnostics/log'
 
 export interface PresentationState {
-  slides: Slide[] // preview slides
+  slides: ProjectSlide[] // preview slides
   activeSlideId: string // preview slide selection ID
-  liveSlides: Slide[] // live slides
+  liveSlides: ProjectSlide[] // live slides
   liveSlideId: string // live slide selection ID
   countdownDuration: number
   countdownTimeLeft: number
@@ -17,9 +17,9 @@ export interface PresentationState {
   countdownIntervalId?: ReturnType<typeof setInterval> | null
   autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
   loop: boolean
-  setSlides: (slides: Slide[]) => void
+  setSlides: (slides: ProjectSlide[]) => void
   setActiveSlideId: (id: string) => void
-  setLiveSlides: (slides: Slide[]) => void
+  setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
   setLoop: (loop: boolean) => void
   goLive: () => void

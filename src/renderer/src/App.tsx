@@ -34,11 +34,12 @@ import {
   PanelErrorBoundary
 } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
-import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
+import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { TextT } from '@phosphor-icons/react'
 import {
   ProjectData,
+  ProjectItem,
   ProjectMetadata,
   ServiceTemplate,
   SongWithTags,
@@ -54,7 +55,7 @@ import { startPerfTimer, formatMemorySample, readJsHeapMemory } from './boot/per
 import { mergeAudienceDisplayId, openEnabledOutputWindows } from './outputs/openEnabledOutputs'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
-import { SlideEditor, Slide } from './components/workspace/SlideEditor'
+import { SlideEditor } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
 import {
@@ -905,7 +906,7 @@ function App(): React.JSX.Element {
   )
 
   const handlePreviewScripture = useCallback(
-    (title: string, scriptureSlides: { id: string; text: string }[]): void => {
+    (title: string, scriptureSlides: ProjectSlide[]): void => {
       // Scripture viewer owns the center pane — clear foreground media overlay
       clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(null)
@@ -946,7 +947,7 @@ function App(): React.JSX.Element {
   )
 
   const handleAddScriptureToFlow = useCallback(
-    (title: string, scriptureSlides: { id: string; text: string }[]): void => {
+    (title: string, scriptureSlides: ProjectSlide[]): void => {
       const scriptureStore = useScriptureStore.getState()
       const bibleStore = useBibleStore.getState()
       const plan = buildScriptureAgendaItem({
@@ -1490,7 +1491,7 @@ function App(): React.JSX.Element {
             return
           }
 
-          let slides = parsed.data.slides as Slide[]
+          let slides = parsed.data.slides as ProjectSlide[]
           let title = parsed.data.title || baseName
           let visualSource = parsed.data.visualSource
           let importType = parsed.data.importType
@@ -1528,7 +1529,7 @@ function App(): React.JSX.Element {
                 })
                 return
               }
-              slides = materialize.data.slides as Slide[]
+              slides = materialize.data.slides as ProjectSlide[]
               title = materialize.data.title || title
               visualSource = 'libreoffice'
               importType = materialize.data.importType
@@ -1543,7 +1544,7 @@ function App(): React.JSX.Element {
 
           const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
           const newItemId = `agenda-${importType}-${Date.now()}`
-          const newItem: ServiceItem = {
+          const newItem: ProjectItem = {
             id: newItemId,
             title,
             type: 'presentation',
@@ -1586,13 +1587,13 @@ function App(): React.JSX.Element {
               return
             }
             const newItemId = `agenda-pdf-${Date.now()}`
-            const newItem: ServiceItem = {
+            const newItem: ProjectItem = {
               id: newItemId,
               title: materialize.data.title || baseName,
               type: 'presentation',
               loop: false
             }
-            setSlidesForItem(newItemId, materialize.data.slides as Slide[])
+            setSlidesForItem(newItemId, materialize.data.slides as ProjectSlide[])
             setItems([...items, newItem])
             setHasUnsavedChanges(true)
             updateToast(toastId, {
@@ -1621,7 +1622,7 @@ function App(): React.JSX.Element {
         const newItemId = `doc-${Date.now()}`
         const parsedDoc = parseImportedDocumentToSlides(contentStr, ext, newItemId, baseName)
 
-        const newItem: ServiceItem = {
+        const newItem: ProjectItem = {
           id: newItemId,
           title: parsedDoc.title,
           type: parsedDoc.docType
@@ -1678,7 +1679,7 @@ function App(): React.JSX.Element {
     if (!targetItem) return
 
     const newId = `${targetItem.type}-${Date.now()}`
-    const newItem: ServiceItem = {
+    const newItem: ProjectItem = {
       ...targetItem,
       id: newId,
       title: `${targetItem.title} (Copy)`,
@@ -1846,7 +1847,7 @@ function App(): React.JSX.Element {
       clearAllSlides()
 
       // 2. Generate template items and slides
-      const newItems: ServiceItem[] = []
+      const newItems: ProjectItem[] = []
       const newSlidesByItemId: Record<string, ProjectSlide[]> = {}
       selectedTemplate.items.forEach((itemSpec, idx) => {
         const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
@@ -2483,7 +2484,7 @@ function App(): React.JSX.Element {
             clearHistory: () => useServiceFlowStore.getState().clearHistory(),
             replaceAllSlides: (record) => useServiceFlowStore.getState().replaceAllSlides(record),
             setItems: (nextItems, skipHistory) =>
-              useServiceFlowStore.getState().setItems(nextItems as ServiceItem[], skipHistory),
+              useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
             setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
             setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
             setSlides: (next) => usePresentationStore.getState().setSlides(next),
@@ -3350,8 +3351,8 @@ function App(): React.JSX.Element {
                   (t) => t.id === newProjectTemplateId
                 )
 
-                let initialItems: ServiceItem[] | undefined
-                let initialSlidesData: Record<string, Slide[]> | undefined
+                let initialItems: ProjectItem[] | undefined
+                let initialSlidesData: Record<string, ProjectSlide[]> | undefined
 
                 if (selectedTemplate && selectedTemplate.items.length > 0) {
                   initialItems = []

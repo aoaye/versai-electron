@@ -144,3 +144,10 @@ Followed the design review. Floor is **1024×768** (`src/shared/windowBounds.ts`
 All seven dimensions PASS. Reviewer-executed gates: typecheck 0 errors; lint 0 errors (pre-existing `OutputPreview.tsx` warning); Jest 53/348; Playwright viewport + window 4 passed. Independent Electron reproduction: 1920→1024 header `clientWidth` tracks the viewport and `scrollWidth === clientWidth`; `setSize(800,600)` stays 1024×768.
 
 No required fixes. Ready for commit / PR.
+
+## Completion
+
+**Date:** 2026-08-17
+**Merged:** https://github.com/aoaye/versai-electron/pull/22 (`c9f393c`)
+
+Window floor 1024×768, flex shrink chain, and header density from header width landed as designed after three review iterations. Branch `vrs-090` deleted after merge.

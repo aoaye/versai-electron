@@ -16,7 +16,7 @@ import {
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
 import { Dropdown, VirtualList, type RowComponentProps } from '../ui'
-import { SongWithTags } from '../../../../shared/types'
+import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { buildScriptureSlidesFromSongLibrary } from '../../utils/scriptureSlides'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -35,8 +35,8 @@ interface SongLibraryBrowserProps {
   onTabChange: (tab: 'songs' | 'scriptures') => void
   selectedSongId?: string
   dragHandle?: React.ReactNode
-  onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
-  onAddScriptureToFlow?: (title: string, slides: { id: string; text: string }[]) => void
+  onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
 

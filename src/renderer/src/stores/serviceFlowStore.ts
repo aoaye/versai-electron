@@ -1,6 +1,5 @@
 import { create } from 'zustand'
-import { ProjectSlide } from '../../../shared/types'
-import { ServiceItem } from '../components/workspace/ServiceFlow'
+import { ProjectItem, ProjectSlide } from '../../../shared/types'
 
 /** Seed slides for demo item ids (opening, song1, …). Passed into store once on init. */
 export const INITIAL_SLIDES_BY_ITEM_ID: Record<string, ProjectSlide[]> = {
@@ -44,14 +43,14 @@ export const INITIAL_SLIDES_BY_ITEM_ID: Record<string, ProjectSlide[]> = {
 export type SlidesByItemId = Record<string, ProjectSlide[]>
 
 export interface ServiceFlowState {
-  items: ServiceItem[]
+  items: ProjectItem[]
   activeId: string
   liveId: string
-  past: ServiceItem[][]
-  future: ServiceItem[][]
+  past: ProjectItem[][]
+  future: ProjectItem[][]
   /** Per-agenda-item slides — shared model for UI, save, and autosave. Not in undo (VRS-085). */
   slidesByItemId: SlidesByItemId
-  setItems: (items: ServiceItem[], skipHistory?: boolean) => void
+  setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
   setLiveId: (id: string) => void
   setSlidesForItem: (itemId: string, slides: ProjectSlide[]) => void

@@ -2,18 +2,14 @@ import { usePresentationStore } from '../stores/presentationStore'
 import { useOutputStore } from '../stores/outputStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
-
-export interface LiveSlide {
-  id: string
-  text: string
-}
+import type { ProjectSlide } from '../../../shared/types'
 
 /**
  * App.tsx handleDoubleClickSlide (755–761): live = full preview deck at the
  * clicked id, not presentationStore.goLive()'s preview activeSlideId.
  */
 export function applyDoubleClickSlideLive(
-  slides: LiveSlide[],
+  slides: ProjectSlide[],
   slideId: string,
   activeServiceId: string
 ): void {
@@ -34,7 +30,7 @@ export function applyDoubleClickSlideLive(
  * side effects stay in the caller.
  */
 export function applyAgendaItemLive(
-  itemSlides: LiveSlide[],
+  itemSlides: ProjectSlide[],
   itemId: string,
   hasPreviewBackground: boolean
 ): void {
@@ -56,7 +52,7 @@ export function applyAgendaItemLive(
 /**
  * ScriptureLibraryBrowser 240–248 and MediaBrowser deck present 857–865.
  */
-export function applyGeneratedSlidesLive(slides: LiveSlide[]): void {
+export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slides[0].id)
   useOutputStore.getState().setLiveOutputText(slides[0].text)

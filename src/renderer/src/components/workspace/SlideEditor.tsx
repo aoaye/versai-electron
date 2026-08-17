@@ -1,25 +1,9 @@
 import React from 'react'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { SlideElement } from '../../../../shared/types'
-
-export interface Slide {
-  id: string
-  text: string
-  textColor?: string
-  layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
-  imagePath?: string
-  backgroundType?: 'color' | 'image' | 'video' | 'none'
-  backgroundColor?: string
-  backgroundImage?: string
-  transition?: 'cut' | 'fade'
-  transitionDuration?: number
-  duration?: number
-  notes?: string
-  elements?: SlideElement[]
-}
+import { ProjectSlide } from '../../../../shared/types'
 
 export interface SlideEditorProps {
-  slides: Slide[]
+  slides: ProjectSlide[]
   activeSlideId: string
   liveSlideId: string
   onSelectSlide: (id: string) => void
@@ -31,7 +15,7 @@ export interface SlideEditorProps {
   onConvertToNative?: () => void
 }
 
-function renderThumbnailVisual(slide: Slide): React.ReactNode {
+function renderThumbnailVisual(slide: ProjectSlide): React.ReactNode {
   if (slide.elements && slide.elements.length > 0) {
     return (
       <div className="absolute inset-0 z-0 bg-black">

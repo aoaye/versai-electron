@@ -296,13 +296,13 @@ Remap keyboard shortcuts, add useful keys (e.g. 1–9 slide jump), conflicts, re
 Convert pasted raw lyrics into structured sections.
 
 ### VRS-073 — Add Semantic Search
-Search meaning-based queries across songs and scripture.
+Search meaning-based queries across songs and scripture. **Superseded 2026-08-17 for scripture → Epic 27 (VRS-125–133). Song semantic search remains here.**
 
 ### VRS-074 — Add Live Scripture Suggestions
-Speech/transcript driven verse suggestions during preaching.
+Speech/transcript driven verse suggestions during preaching. **Superseded 2026-08-17 → Epics 28 and 29 (VRS-134–148).**
 
 ### VRS-075 — Add Local AI Settings + Model Manager
-Manage downloads and CPU-friendly model options.
+Manage downloads and CPU-friendly model options. **Superseded 2026-08-17 → VRS-127 (model manager) and VRS-134 (backend choice).**
 
 ---
 
@@ -392,7 +392,7 @@ Repair missing flex `min-h-0`/`min-w-0` guards, add main-window minimum size, de
 jsdom component testing, coverage thresholds, Playwright layout + go-live specs; retire `challenger*` snippet tests.
 
 ### VRS-092 — Consolidate Shared Domain Types
-Merge `Slide`/`ProjectSlide` and `ServiceItem`/`ProjectItem`; stop stores importing types from components; split `VersaiAPI`.
+Merge `Slide`/`ProjectSlide` and `ServiceItem`/`ProjectItem`; stop stores importing domain types from components. **`VersaiAPI` split moved to VRS-098 (2026-08-17).**
 
 ### VRS-093 — Extract a Single Content-to-Slides Pipeline
 One `buildScriptureSlides` / `lyricsToSlides` / `parseSlideDeckContent`; replaces 11 duplicated call sites and fixes drifted scripture generation in the song library.
@@ -410,7 +410,7 @@ Extract header, footer, 9 inline dialogs, and `PRESET_TEMPLATES` out of the 4,74
 Stage, stream, and media overlay stop reimplementing slide rendering; resolve unimplemented `OutputProfile` layouts and unused `margins`.
 
 ### VRS-098 — Split IPC into Domain Modules and Retire Raw SQL Channels
-Per-domain handler modules, `wrapHandler()` envelope + validation, remove `db:query`/`db:execute`. **Takes the raw SQL/FS bullet from VRS-082.**
+Per-domain `Versai*Api` interfaces (absorbed from VRS-092), handler modules, `wrapHandler()` envelope + validation, remove `db:query`/`db:execute`. **Takes the raw SQL/FS bullet from VRS-082.**
 
 ### VRS-099 — Establish Single Ownership for Slides and Settings State
 One owner for agenda slides, `liveOutputText`, settings, and `localStorage`. **Takes the settings source-of-truth portion of VRS-083.**
@@ -431,10 +431,202 @@ Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 
 File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over normalised `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; one store-owned selection replacing 3 divergent models.
 
 ### VRS-105 — Make Scripture Browsing Surfaces Adapt to Available Width
-Viewer defaults to one column with reading-order arrow traversal (two columns retained via `scriptureViewerColumns`); picker's fixed 72px chapter/verse rails and `grid-cols-3` book grid become container-driven, and the 8px labels go. **Frees columns for Epic 24 dual translations.**
+Viewer defaults to one column with reading-order arrow traversal (two columns retained via `scriptureViewerColumns`); picker's fixed 72px chapter/verse rails and `grid-cols-3` book grid become container-driven, and the 8px labels go. **Frees columns for Epic 25 dual translations.**
 
 ### VRS-106 — Add Opt-In Continuous Whole-Book Scripture Scrolling
 `getVersesByBook` + virtualised list with sticky chapter headers and cross-chapter pointer selection, **opt-in** behind `scriptureBrowseMode`, default `chapter`, for evaluation before promotion.
+
+---
+
+## EPIC 24: CANONICAL SCRIPTURE MODEL
+
+> Added 2026-08-17. Shared foundation for dual translations (Epic 25) and scripture retrieval (Epic 27).
+> Today `bible_verses` (`src/db/schema.ts` 126–148) makes verse identity translation-scoped and repeats
+> `book_name` / `book_abbreviation` on every one of ~31k rows per translation, so two translations cannot be
+> aligned verse-by-verse and there is no place to record versification differences. `favorite_scriptures`
+> already omits `translation_id`, so the codebase half-assumes canonical references without having them.
+> Source: `docs/verseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md` §5.
+> This epic carries a **data migration** and lands before either consumer.
+
+### VRS-107 — Introduce Canonical Bible Reference Tables
+`canons`, `books`, `canonical_verses`; verse identity becomes translation-independent (`JOHN 3:16`, not `KJV-43-3-16`).
+
+### VRS-108 — Migrate Bible Text onto Canonical Verse Identity
+Map existing `bible_verses` rows to `canonical_verse_id`; drop denormalised `book_name` / `book_abbreviation`; migration is resumable and reversible.
+
+### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation
+`raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text.
+
+### VRS-110 — Model Versification Differences Across Translations
+Merged, split, and omitted verses; verse spans. Defines what "the same verse" means when translations disagree — required by VRS-116.
+
+### VRS-111 — Add Data-Driven Localized Book Aliases
+`book_aliases` (book, language tag, alias, alias type) replacing hardcoded book names. Data only; the parser is VRS-130.
+
+### VRS-112 — Express Verse Selections as Canonical References
+`VerseSegment` and `scriptureRef` resolve through canonical ids; favourites gain multi-segment support deferred by VRS-104.
+
+---
+
+## EPIC 25: DUAL TRANSLATIONS
+
+> Added 2026-08-17. Feature 1. Primary + optional secondary translation, with each output deciding whether it
+> shows A, B, or both. Depends on Epic 24 for canonical alignment and VRS-097 for one compositor.
+
+### VRS-113 — Add Primary and Secondary Translation Selection
+Secondary is optional; single-translation operation stays the default and must not gain new steps.
+
+### VRS-114 — Add Per-Output Translation Display Mode
+Audience, stage, and stream each choose primary, secondary, or both, extending `OutputProfile`.
+
+### VRS-115 — Implement Dual-Translation Slide Layouts
+Stacked, side-by-side, and reference view (primary text, both references). Side-by-side owns the column axis and overrides `scriptureViewerColumns`.
+
+### VRS-116 — Handle Verses Missing or Misaligned in the Secondary Translation
+Graceful behaviour when the secondary omits, merges, or splits the verse — never a blank half-slide. Builds on VRS-110.
+
+### VRS-117 — Resolve Selections and Search Results in Both Translations
+One selection yields text from both translations; the reference stays canonical.
+
+---
+
+## EPIC 26: DISPLAY TEMPLATES, AUTO-FIT & SPILLOVER
+
+> Added 2026-08-17. Feature 2. Replaces the fixed `fullscreen` / `lower-third` presets with a real template
+> model, and splits overflowing content across slides instead of clipping it. Touches no scripture data, so it
+> can run in parallel with Epics 24–25 — but should land before Epic 29, since suggested multi-verse passages
+> immediately exercise pagination. Depends on VRS-093 (one slide pipeline) and VRS-097 (one compositor).
+
+### VRS-118 — Introduce a Full Display Template Model
+Position, margins, borders, background, and type as data, superseding the two hardcoded scripture presets and the unused `margins` field found by VRS-097.
+
+### VRS-119 — Build the Template Editor with Live Preview
+Create, edit, duplicate, and assign templates per content type and per output.
+
+### VRS-120 — Add Measured Auto-Fit and Overflow Detection
+Measure rendered text against the real output box; decide fit by measurement, not estimated character counts.
+
+### VRS-121 — Paginate Overflowing Content into Multiple Slides
+Overflow becomes additional slides through the shared pipeline; splits fall on sensible boundaries.
+
+### VRS-122 — Add Carousel Navigation for Paginated Slides
+Preview navigates pages without polluting the agenda; page position is visible to the operator.
+
+### VRS-123 — Apply Templates and Pagination to Songs, Decks, and Media
+One template and pagination path for every content type, not scripture only.
+
+### VRS-124 — Add Configurable Split Rules
+Max characters, words, or lines per slide; two-line song verse slides; per-template overrides.
+
+---
+
+## EPIC 27: SCRIPTURE RETRIEVAL PLATFORM
+
+> Added 2026-08-17. Feature 3, phases 1–5 of
+> `docs/verseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md`. **Supersedes VRS-073 and VRS-075.**
+> Ships manual natural-language scripture search with no microphone involved, deliberately validating retrieval
+> before live audio adds noise (§72). Terminology normalises to VersAI and "translation" (not `bible_versions`),
+> and the vector extension is `sqlite-vec` (`vec0`), not "vec1".
+
+### VRS-125 — Build the VersAI Scripture Retrieval Benchmark
+Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, and noisy-transcript cases with Recall@k / MRR / false-positive reporting. **Gating: its output decides the v1 chunk set and whether a vector extension is needed at all.**
+
+### VRS-126 — Generate Chunks with Canonical Text Deduplication
+`chunks` + `canonical_texts` separating what text is embedded from where it occurs; chunk set chosen by VRS-125.
+
+### VRS-127 — Add the Model Manager and Embedding Runtime
+Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch.
+
+### VRS-128 — Implement the VectorIndex Interface and First Backend
+Storage behind `VectorIndex`; exact in-memory search preferred if it meets latency, `sqlite-vec` only if VRS-125 requires it.
+
+### VRS-129 — Add FTS5 Lexical Retrieval
+`LexicalSearchEngine` over verse and chunk search text; carries near-verbatim quotation.
+
+### VRS-130 — Implement the Reference Parser
+Canonical references from typed and spoken forms ("Romans chapter eight verse twenty-eight") using VRS-111 aliases plus spoken numbers. Deterministic; no LLM.
+
+### VRS-131 — Add Candidate Fusion and Dynamic Range Expansion
+Rank-fuse reference, lexical, and semantic evidence; expand adjacent hits into bounded range candidates rather than precomputing every range.
+
+### VRS-132 — Ship Manual Semantic Scripture Search
+The operator-facing search using the full retrieval stack, with filters and calibrated sensitivity levels rather than raw cosine.
+
+### VRS-133 — Add Multi-Translation Retrieval
+`display_translation` separate from `search_translations`; bounded automatic set; collapse by canonical reference with agreement as evidence.
+
+---
+
+## EPIC 28: LIVE AUDIO & TRANSCRIPTION
+
+> Added 2026-08-17. Feature 3, phases 6–9. Ships the live transcript as a feature in its own right — microphone
+> diagnostics, transparency into what was heard, and the foundation for captions and archive search — before any
+> suggestion depends on it.
+
+### VRS-134 — Spike Transcription Backends Against Latency Targets
+Three axes measured separately — model family (Whisper vs Moonshine v2 streaming), decode policy (bounded re-decode with `audio_ctx` trimming vs VAD-gated segments vs native streaming), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** Neither candidate library vends streaming recognition, so policy is largely library-independent; `project-aim.md` says Whisper.cpp, the plan doc says Transformers.js first.
+
+### VRS-135 — Add Audio Capture and Device Selection
+Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
+
+### VRS-136 — Add Voice Activity Detection
+Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
+
+### VRS-137 — Implement the Transcription Engine Abstraction
+`TranscriptionEngine` plus the backend chosen by VRS-134; all provider output normalised before entering the app.
+
+### VRS-138 — Add Transcript Normalization and Stabilization
+Committed text plus provisional tail, bounded rolling audio window, correction events.
+
+### VRS-139 — Ship the Live Transcript Panel
+Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription.
+
+### VRS-140 — Add Transcription Context Layers
+Global / session / mode / current / recent vocabulary biasing, mapped onto whatever the active provider supports.
+
+### VRS-141 — Add Optional Local Service Recording
+Explicit opt-in, obvious recording state, retention controls. Needs a consent and retention policy decision, not just UI indication.
+
+---
+
+## EPIC 29: LIVE SCRIPTURE SUGGESTIONS
+
+> Added 2026-08-17. Feature 3, phases 10–12. **Supersedes VRS-074.** Guiding principle from the architecture doc
+> §4.7: *AI anticipates; the operator remains authoritative.* First release ships **Suggestions Only**; auto-select
+> and auto-display are separate tickets gated on thresholds calibrated against real services (decision 2026-08-17).
+
+### VRS-142 — Implement Utterance Assembly and Adaptive Search Triggering
+Adaptive pause estimation replacing fixed thresholds; trigger on new meaningful text, pause, segment finality, or max interval, then throttle.
+
+### VRS-143 — Wire Live Retrieval Through the Shared Engine
+The live transcript becomes another producer of text queries into the Epic 27 engine — not a second search architecture.
+
+### VRS-144 — Add Temporal Ranking, Hysteresis, and Dwell
+Persistent per-reference candidate state, smoothed scores, separate promotion and removal thresholds, minimum dwell, incumbency to stop rank churn.
+
+### VRS-145 — Ship the Suggestion Card Surface
+Cards with freshness/decay bar, interaction protection, recent-suggestions escape hatch, and no key-stealing (respects VRS-102 scoping).
+
+### VRS-146 — Integrate Suggestions with Preview and the Take Model
+Accepting a suggestion produces a `VerseSegment[]` selection through `buildScriptureSlides` into **preview**; reaching Live still requires an explicit take (VRS-088).
+
+### VRS-147 — Scaffold the Automation Level Setting
+Suggestions Only / Auto-select / Auto-display (lyrics and scripture separately) / Fully automatic. Only Suggestions Only ships enabled; manual action always overrides and temporarily re-anchors the tracker.
+
+### VRS-148 — Add a Live Diagnostics Panel
+Development-facing view of audio, VAD, hypotheses, query windows, matches, fusion, promotion, and decay. Production UI stays simple.
+
+---
+
+## EPIC 30: MULTILINGUAL & REMOTE INTELLIGENCE (DEFERRED)
+
+> Added 2026-08-17. Feature 3, phases 13–14. Deferred until the local English path is mature.
+
+### VRS-149 — Establish Multilingual Foundations
+BCP 47 throughout, model language metadata and compatibility enforcement, localized number/range parsing, smoothed language state, separate UI / spoken / translation / model languages.
+
+### VRS-150 — Add the Remote Transcription and Suggestion Provider
+Streaming session returning transcript and suggestion events over the same domain contracts, with explicit remote-privacy UX.
 
 ---
 
@@ -449,6 +641,15 @@ Ship MVP after:
 # POST-MVP
 
 VRS-072 onward (AI features), **Epic 22 take behaviours (VRS-088–089)** after VRS-073, then closed beta ops (VRS-078–081) once hardening + outputs + reliability are green.
+
+Feature wave after Epic 23 (added 2026-08-17):
+
+- **Epic 24 → Epic 25** — canonical scripture model, then dual translations. Epic 24 carries a data migration and blocks Epic 27 as well.
+- **Epic 26** — display templates, auto-fit, and spillover. Independent of scripture data, so it can run in parallel; should precede Epic 29.
+- **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
+- **Epic 30** — multilingual and remote, deferred.
+
+Two gating tickets produce decisions rather than features and must complete before their epics are fully ticketed: **VRS-125** (benchmark decides the chunk set and whether a vector extension is needed) and **VRS-134** (spike decides the transcription backend and whether bounded re-decode is viable).
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 

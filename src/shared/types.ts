@@ -29,11 +29,22 @@ export interface DisplayInfo {
   isPrimary: boolean
 }
 
+// --- Project ---
+
 export interface ProjectMetadata {
   id: string
   name: string
   path: string
   lastModified: number
+}
+
+export interface ScriptureRef {
+  bookNumber: number
+  bookName: string
+  chapter: number
+  verseStart?: number | null
+  verseEnd?: number | null
+  translationId: string
 }
 
 export interface ProjectItem {
@@ -46,7 +57,10 @@ export interface ProjectItem {
   mediaType?: 'image' | 'video' | 'audio' | 'background'
   loop?: boolean
   preload?: 'auto' | 'metadata' | 'none'
+  scriptureRef?: ScriptureRef
 }
+
+// --- Slides ---
 
 export interface SlideElement {
   type: 'text' | 'image'

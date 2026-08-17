@@ -1,18 +1,14 @@
-export interface ParsedDeckSlide {
-  id: string
-  text: string
-  [key: string]: unknown
-}
+import type { ProjectSlide } from '../../../shared/types'
 
 export interface ParseSlideDeckContentOptions {
   /** When slides parse empty, substitute this slide. `null` keeps an empty list (save path). */
-  emptyFallback?: { id: string; text: string } | null
+  emptyFallback?: Pick<ProjectSlide, 'id' | 'text'> | null
   /** When false, ignore a `loop` field on object payloads (MediaBrowser present). Default true. */
   readLoop?: boolean
 }
 
 export interface ParsedSlideDeckContent {
-  slides: ParsedDeckSlide[]
+  slides: ProjectSlide[]
   loop: boolean
 }
 
@@ -26,20 +22,20 @@ export function parseSlideDeckContent(
 ): ParsedSlideDeckContent {
   const readLoop = options?.readLoop !== false
   const emptyFallback = options?.emptyFallback ?? null
-  let slides: ParsedDeckSlide[] = []
+  let slides: ProjectSlide[] = []
   let loop = true
 
   if (content) {
     try {
       const data = JSON.parse(content) as unknown
       if (data && typeof data === 'object' && !Array.isArray(data)) {
-        const obj = data as { slides?: ParsedDeckSlide[]; loop?: boolean }
+        const obj = data as { slides?: ProjectSlide[]; loop?: boolean }
         slides = obj.slides || []
         if (readLoop) {
           loop = obj.loop !== undefined ? obj.loop : true
         }
       } else if (Array.isArray(data)) {
-        slides = data as ParsedDeckSlide[]
+        slides = data as ProjectSlide[]
       }
     } catch (e) {
       console.error('Failed to parse slide deck content:', e)

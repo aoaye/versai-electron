@@ -37,34 +37,15 @@ import {
   Spinner
 } from '@phosphor-icons/react'
 import { Dropdown, DropdownItem } from '../ui'
-
-export interface ServiceItem {
-  id: string
-  title: string
-  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other'
-  isActive?: boolean
-  notes?: string
-  loop?: boolean
-  filePath?: string
-  mediaType?: 'image' | 'video' | 'audio' | 'background'
-  preload?: 'auto' | 'metadata' | 'none'
-  scriptureRef?: {
-    bookNumber: number
-    bookName: string
-    chapter: number
-    verseStart?: number | null
-    verseEnd?: number | null
-    translationId: string
-  }
-}
+import type { ProjectItem } from '../../../../shared/types'
 
 export interface ServiceFlowProps {
-  items: ServiceItem[]
+  items: ProjectItem[]
   activeId: string
   liveId: string
   onSelect: (id: string) => void
   onDoubleClickItem?: (id: string) => void
-  onReorder?: (newItems: ServiceItem[]) => void
+  onReorder?: (newItems: ProjectItem[]) => void
   onUndo?: () => void
   onRedo?: () => void
   canUndo?: boolean
@@ -91,7 +72,7 @@ export interface ServiceFlowProps {
 
 // ─── Per-type metadata ────────────────────────────────────────────────────────
 const TYPE_META: Record<
-  ServiceItem['type'],
+  ProjectItem['type'],
   { Icon: React.ElementType; label: string; color: string; bg: string }
 > = {
   song: {
@@ -128,7 +109,7 @@ const TYPE_META: Record<
 
 // ─── Sortable row ─────────────────────────────────────────────────────────────
 interface SortableItemProps {
-  item: ServiceItem
+  item: ProjectItem
   index: number
   totalItems: number
   isActive: boolean

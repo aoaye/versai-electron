@@ -15,14 +15,14 @@ import {
   usePresentationStore,
   useSettingsStore
 } from '../../stores'
-import { ScriptureBookInfo } from '../../../../shared/types'
+import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
 import { buildScriptureSlides } from '../../utils/scriptureSlides'
 import { applyGeneratedSlidesLive } from '../../live/goLiveSequences'
 
 interface ScriptureLibraryBrowserProps {
-  onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
-  onAddScriptureToFlow?: (title: string, slides: { id: string; text: string }[]) => void
+  onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
 

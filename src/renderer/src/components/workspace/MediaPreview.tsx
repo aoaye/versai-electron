@@ -10,7 +10,7 @@ import {
   SpeakerSimpleHigh,
   SpeakerSimpleSlash
 } from '@phosphor-icons/react'
-import { Slide } from './SlideEditor'
+import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useMediaStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
@@ -18,7 +18,7 @@ import { releaseMediaElement } from '../../utils/releaseMediaElement'
 export interface MediaPreviewProps {
   mediaPath: string
   slideText: string
-  activeSlide?: Slide
+  activeSlide?: ProjectSlide
   isScripture?: boolean
   onGoLive: () => void
   onClose: () => void
