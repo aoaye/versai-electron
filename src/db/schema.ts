@@ -118,6 +118,7 @@ export const bibleTranslations = sqliteTable('bible_translations', {
   id: text('id').primaryKey(), // e.g. 'KJV', 'ESV'
   name: text('name').notNull(), // e.g. 'King James Version'
   language: text('language').notNull().default('English'), // e.g. 'English', 'Spanish'
+  languageTag: text('language_tag'), // BCP 47 tag when known (nullable)
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
@@ -136,6 +137,8 @@ export const bibleVerses = sqliteTable(
     chapter: integer('chapter').notNull(),
     verse: integer('verse').notNull(),
     text: text('text').notNull(),
+    normalizedText: text('normalized_text'),
+    searchText: text('search_text'),
     canonicalVerseId: text('canonical_verse_id').references(() => canonicalVerses.id)
   },
   (table) => ({

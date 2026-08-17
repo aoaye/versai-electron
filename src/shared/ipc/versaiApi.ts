@@ -345,9 +345,7 @@ export interface VersaiMediaApi {
 
 export interface VersaiCanonicalApi {
   getBackfillStatus: () => Promise<IpcResponse<TranslationBackfillStatus[]>>
-  onBackfillProgress: (
-    callback: (payload: CanonicalBackfillProgressEvent) => void
-  ) => () => void
+  onBackfillProgress: (callback: (payload: CanonicalBackfillProgressEvent) => void) => () => void
 }
 
 export interface VersaiAPI {

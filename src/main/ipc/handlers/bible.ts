@@ -23,6 +23,7 @@ import {
 } from '../../../db/repositories/scriptureRepository'
 import { getMainWindow } from '../../windowManager'
 import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
+import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
 
@@ -69,6 +70,7 @@ export function registerBibleHandlers(): void {
         translationId,
         name,
         parsed.language,
+        parsed.languageTag,
         parsed.verses,
         (progress) => {
           const win = getMainWindow()
@@ -85,20 +87,21 @@ export function registerBibleHandlers(): void {
       )
         .then(() => {
           scheduleCanonicalBackfill()
+          scheduleVerseTextDerivation()
         })
         .catch((err) => {
-        const win = getMainWindow()
-        if (win) {
-          win.webContents.send('bible:install-progress', {
-            taskId: finalTaskId,
-            translationId,
-            name,
-            progress: 0,
-            status: 'failed',
-            error: err instanceof Error ? err.message : String(err)
-          })
-        }
-      })
+          const win = getMainWindow()
+          if (win) {
+            win.webContents.send('bible:install-progress', {
+              taskId: finalTaskId,
+              translationId,
+              name,
+              progress: 0,
+              status: 'failed',
+              error: err instanceof Error ? err.message : String(err)
+            })
+          }
+        })
 
       return { taskId: finalTaskId, translationId, name }
     })

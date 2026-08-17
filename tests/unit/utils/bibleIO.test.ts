@@ -66,7 +66,8 @@ describe('bibleIO parser utility', () => {
 
       const result = parseBibleFile(xml, 'esv.xml')
       expect(result.translationName).toBe('ESV')
-      expect(result.language).toBe('eng')
+      expect(result.language).toBe('English')
+      expect(result.languageTag).toBe('eng')
       expect(result.verses).toHaveLength(1)
       expect(result.verses[0]).toEqual({
         bookNumber: 1,

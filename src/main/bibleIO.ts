@@ -185,6 +185,7 @@ export interface ParsedVerse {
 export interface ParsedBible {
   translationName: string
   language: string
+  languageTag: string | null
   verses: ParsedVerse[]
   translationAbbreviation?: string
 }
@@ -217,7 +218,8 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
   if (trimmed.includes('<osisText') || trimmed.includes('<osis')) {
     parsed = {
       translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguage(trimmed),
+      language: detectLanguageDisplay(trimmed),
+      languageTag: detectLanguageTag(trimmed),
       verses: parseOsis(trimmed)
     }
   }
@@ -225,7 +227,8 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
   else if (trimmed.includes('<usx')) {
     parsed = {
       translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguage(trimmed),
+      language: detectLanguageDisplay(trimmed),
+      languageTag: detectLanguageTag(trimmed),
       verses: parseUsx(trimmed)
     }
   }
@@ -233,7 +236,8 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
   else if (trimmed.includes('<XMLBIBLE') || trimmed.includes('<BIBLEBOOK')) {
     parsed = {
       translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguage(trimmed),
+      language: detectLanguageDisplay(trimmed),
+      languageTag: detectLanguageTag(trimmed),
       verses: parseZefania(trimmed)
     }
   }
@@ -241,7 +245,8 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
   else if (trimmed.includes('<bible') && !trimmed.includes('<BIBLEBOOK')) {
     parsed = {
       translationName: detectTranslationName(trimmed, fileNameWithoutExt),
-      language: detectLanguage(trimmed),
+      language: detectLanguageDisplay(trimmed),
+      languageTag: detectLanguageTag(trimmed),
       verses: parseOpenSong(trimmed)
     }
   }
@@ -250,6 +255,7 @@ export function parseBibleFile(content: string, fileName: string): ParsedBible {
     parsed = {
       translationName: fileNameWithoutExt,
       language: 'English',
+      languageTag: null,
       verses: parseUsfm(trimmed)
     }
   } else {
@@ -333,13 +339,41 @@ function detectTranslationAbbreviation(content: string, fallback: string): strin
   return fallback
 }
 
-function detectLanguage(content: string): string {
-  // Try OSIS lang attribute
-  let match = content.match(/xml:lang="([^"]+)"/i)
-  if (match) return match[1].trim()
+function detectLanguageTag(content: string): string | null {
+  let match = content.match(/xml:lang=["']([^"']+)["']/i)
+  if (match) {
+    return normalizeLanguageTag(match[1].trim())
+  }
 
-  match = content.match(/lang="([^"]+)"/i)
-  if (match) return match[1].trim()
+  match = content.match(/\slang=["']([^"']+)["']/i)
+  if (match) {
+    return normalizeLanguageTag(match[1].trim())
+  }
+
+  return null
+}
+
+function normalizeLanguageTag(tag: string): string | null {
+  const normalized = tag.trim().replace(/_/g, '-')
+  if (!normalized) {
+    return null
+  }
+  return normalized
+}
+
+function detectLanguageDisplay(content: string): string {
+  const tag = detectLanguageTag(content)
+  if (tag) {
+    try {
+      const display = new Intl.DisplayNames(['en'], { type: 'language' }).of(tag.split('-')[0])
+      if (display) {
+        return display
+      }
+    } catch {
+      return tag
+    }
+    return tag
+  }
 
   return 'English'
 }
