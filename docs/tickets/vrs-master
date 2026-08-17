@@ -180,8 +180,9 @@ Fast operator workflow for live use.
 ### VRS-045 — Build Slides Library
 Browse and manage imported reusable presentation decks (not in-app deck authoring).
 
-### VRS-046 — Build Slide Editor — PRODUCT DE-EMPHASIZED
-Native create-from-scratch de-prioritized vs import (VRS-048); editor still used for imported decks (text color / apply-to-all / convert-to-native updates 2026-08-07).
+### VRS-046 — Build Slide Editor — ORIGINAL SCOPE COMPLETE
+Basic preset/form editor shipped; native create-from-scratch was initially de-prioritized vs import (VRS-048).
+**Expanded 2026-08-18 → Epic 26 / VRS-152–158** for complete Core-Free native authoring.
 
 ### VRS-047 — Add Slide Deck Presentation Support
 Present full decks or single slides into preview/live outputs. **Shared stage compositor (2026-08-07).**
@@ -451,11 +452,11 @@ Viewer defaults to one column with reading-order arrow traversal (two columns re
 ### VRS-107 — Introduce Canonical Bible Reference Tables
 `canons`, `books`, `canon_books`, `canonical_verses`; verse identity becomes translation-independent (`JHN.3.16`, not `KJV-43-3-16`). One global reference-spine ordinal serves range arithmetic; canon presentation order remains on `canon_books`.
 
-### VRS-108 — Migrate Bible Text onto Canonical Verse Identity ✅
-Add and resumably backfill nullable `canonical_verse_id`, quarantining exceptions without blocking startup. Legacy columns remain until VRS-151 so downstream readers and versification mappings can land without a circular completion dependency. **Complete** (PR #31).
+### VRS-108 — Migrate Bible Text onto Canonical Verse Identity
+Add and resumably backfill nullable `canonical_verse_id`, quarantining exceptions without blocking startup. Legacy columns remain until VRS-151 so downstream readers and versification mappings can land without a circular completion dependency.
 
-### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation ✅
-`raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text. **Complete** (PR #33).
+### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation
+`raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text.
 
 ### VRS-110 — Model Versification Differences Across Translations
 Merged, split, and omitted verses; verse spans. Defines what "the same verse" means when translations disagree — required by VRS-116.
@@ -493,18 +494,53 @@ One selection yields text from both translations; the reference stays canonical.
 
 ---
 
-## EPIC 26: DISPLAY TEMPLATES, AUTO-FIT & SPILLOVER
+## EPIC 26: ADVANCED AUTHORING & DISPLAY DESIGN
 
-> Added 2026-08-17. Feature 2. Replaces the fixed `fullscreen` / `lower-third` presets with a real template
-> model, and splits overflowing content across slides instead of clipping it. Touches no scripture data, so it
-> can run in parallel with Epics 24–25 — but should land before Epic 29, since suggested multi-verse passages
-> immediately exercise pagination. Depends on VRS-093 (one slide pipeline) and VRS-097 (one compositor).
+> Added 2026-08-17 and expanded 2026-08-18. Turns the existing preset/form-based deck editor into a complete
+> native slide authoring surface, replaces fixed output presets with responsive visual display templates, and
+> paginates generated content without rewriting intentionally authored slides. All native authoring and display
+> design tools are Core Free. The shared order is document model → commands/selection → canvas/rich text →
+> template model/editor → responsive constraints → measurement/pagination. VRS-093 supplies the shared content
+> pipeline and VRS-097 supplies the shared compositor.
+
+### VRS-152 — Introduce the Versioned Native Slide Document Model
+Stable slide/element UUIDs, structured rich text, typed element styles, z-order, grouping and schema migration;
+native authored slides remain distinct from generated flow content.
+
+### VRS-153 — Add Editor Commands, History, and Clipboard Transactions
+One command layer for undo/redo, coalesced pointer/text edits, copy/paste, duplicate, and atomic bulk changes.
+
+### VRS-154 — Add Explorer-Style Slide Selection and Bulk Deck Operations
+Ctrl/Cmd/Shift selection, keyboard range extension, drag reorder, and bulk move/duplicate/delete/style operations.
+
+### VRS-155 — Build the Native Slide Canvas and Transform Inspector
+Zoomable canvas with element selection, marquee, drag, resize, rotate, nudge, snap, guides, alignment, and numeric
+geometry controls.
+
+### VRS-156 — Add Structured Rich-Text Editing and Text-Box Styling
+Mixed spans, Markdown input shortcuts, font/highlight/fill/outline/shadow controls, paragraph formatting, text-box
+fill/border/padding, and fixed/shrink overflow modes.
+
+### VRS-157 — Add Shapes, Media Elements, Layers, Groups, and Locks
+Editable shapes/images/video placeholders with crop/fit, opacity, ordering, group/ungroup, lock/hide, and safe
+missing-asset behaviour.
+
+### VRS-158 — Add Deck Themes, Named Styles, and Reusable Slide Layouts
+Core-Free deck design tokens, named text/colour styles, reusable layouts, placeholders, style propagation, and
+safe detach/override semantics.
 
 ### VRS-118 — Introduce a Full Display Template Model
-Position, margins, borders, background, and type as data, superseding the two hardcoded scripture presets and the unused `margins` field found by VRS-097.
+Semantic regions, responsive geometry, padding/fill/border/layer/type as data, aspect policy and format versions;
+supersedes hardcoded presets and reuses VRS-152 rich-text style vocabulary without applying native-slide overflow
+semantics to generated content.
 
-### VRS-119 — Build the Template Editor with Live Preview
-Create, edit, duplicate, and assign templates per content type and per output.
+### VRS-119 — Build the Visual Display Template Editor with Live Preview
+Visual drag/resize editor with numeric inspector, safe areas, snapping, undo/redo, compositor preview, and
+content-type/output assignments.
+
+### VRS-159 — Add Responsive Template Variants and Multi-Output Validation
+16:9, 16:10, 4:3, portrait, ultrawide and custom variants with deterministic fallback, simultaneous output
+preview, safe-area validation, and an authoritative pagination output.
 
 ### VRS-120 — Add Measured Auto-Fit and Overflow Detection
 Measure rendered text against the real output box; decide fit by measurement, not estimated character counts.
@@ -515,11 +551,16 @@ Overflow becomes additional slides through the shared pipeline; splits fall on s
 ### VRS-122 — Add Carousel Navigation for Paginated Slides
 Preview navigates pages without polluting the agenda; page position is visible to the operator.
 
-### VRS-123 — Apply Templates and Pagination to Songs, Decks, and Media
-One template and pagination path for every content type, not scripture only.
+### VRS-123 — Apply Templates and Pagination to Generated Text Content
+One template/pagination path for songs, scripture, quick text, captions, and media overlays; native authored decks
+preserve their composition and never split automatically.
 
 ### VRS-124 — Add Configurable Split Rules
 Max characters, words, or lines per slide; two-line song verse slides; per-template overrides.
+
+### VRS-160 — Verify Authoring Fidelity, Accessibility, Migration, and Performance
+End-to-end migrations, visual regressions, complex-script/RTL coverage, missing font/asset recovery, large-deck
+performance, output parity, live-output isolation, and proof that all authoring tools remain Core Free.
 
 ---
 
@@ -648,7 +689,9 @@ VRS-072 onward (AI features), **Epic 22 take behaviours (VRS-088–089)** after 
 Feature wave after Epic 23 (added 2026-08-17):
 
 - **Epic 24 → Epic 25** — canonical scripture model, then dual translations. Epic 24 carries a data migration and blocks Epic 27 as well.
-- **Epic 26** — display templates, auto-fit, and spillover. Independent of scripture data, so it can run in parallel; should precede Epic 29.
+- **Epic 26** — complete Core-Free native authoring plus responsive display templates, auto-fit, and
+  generated-content spillover. The authoring/document track can run beside scripture data work; dual-translation
+  measurement still waits for VRS-115. Complete before Epic 29 so suggested passages use the final page model.
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
 - **Epic 30** — multilingual and remote, deferred.
 
