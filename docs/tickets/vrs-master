@@ -381,8 +381,9 @@ After take, preview auto-selects the next slide; Next/Space takes that cue. Sess
 > written 3–4 times and would drift.
 > Tickets follow `.agents/rules/ticket-standard.md`; all pass the `.agents/rules/agentic-review.md` gate.
 > Sequence is strict — VRS-091 first (safety net), then types → pipeline → hooks → decomposition.
-> Interaction work tails the refactor: VRS-102 (keyboard scoping) → VRS-104 (verse selection) → VRS-105 (verse list),
-> because each needs the shared types, slide pipeline, and extracted hooks to already exist.
+> Interaction work tails the refactor: VRS-102 (keyboard scoping) → VRS-104 (verse selection) → VRS-105 (responsive
+> scripture surfaces) → VRS-106 (opt-in continuous scrolling), because each needs the shared types, slide pipeline,
+> and extracted hooks to already exist.
 
 ### VRS-090 — Fix Workspace Shrink Behaviour and Set Window Minimums
 Repair missing flex `min-h-0`/`min-w-0` guards, add main-window minimum size, define header degradation order.
@@ -429,8 +430,11 @@ Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 
 ### VRS-104 — Rebuild Scripture Verse Selection as Segment-Based Multi-Select
 File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over normalised `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; one store-owned selection replacing 3 divergent models.
 
-### VRS-105 — Make the Scripture Viewer a Single-Column List with Optional Continuous Scrolling
-Viewer defaults to one column with reading-order arrow traversal; two columns retained via `scriptureViewerColumns`. Whole-book continuous scrolling with sticky chapter headers ships **opt-in** behind `scriptureBrowseMode`, default `chapter`, for evaluation before promotion. Verse picker layout untouched.
+### VRS-105 — Make Scripture Browsing Surfaces Adapt to Available Width
+Viewer defaults to one column with reading-order arrow traversal (two columns retained via `scriptureViewerColumns`); picker's fixed 72px chapter/verse rails and `grid-cols-3` book grid become container-driven, and the 8px labels go. **Frees columns for Epic 24 dual translations.**
+
+### VRS-106 — Add Opt-In Continuous Whole-Book Scripture Scrolling
+`getVersesByBook` + virtualised list with sticky chapter headers and cross-chapter pointer selection, **opt-in** behind `scriptureBrowseMode`, default `chapter`, for evaluation before promotion.
 
 ---
 
@@ -439,8 +443,8 @@ Viewer defaults to one column with reading-order arrow traversal; two columns re
 Ship MVP after:
 - VRS-001 through VRS-071 (excluding optional AI tickets VRS-072–075)
 - **plus** Epic 21 hardening: VRS-082 through VRS-087
-- **plus** Epic 23 foundation refactor: VRS-090 through VRS-102, and VRS-104 (2026-08-17)
-- VRS-103 (primitive call-site migration) and VRS-105 (continuous verse list) may follow the cutoff; neither blocks a live service.
+- **plus** Epic 23 foundation refactor: VRS-090 through VRS-102, VRS-104, and VRS-105 (2026-08-17)
+- VRS-103 (primitive call-site migration) and VRS-106 (opt-in continuous scrolling) may follow the cutoff; neither blocks a live service.
 
 # POST-MVP
 
@@ -474,4 +478,5 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Ad-hoc UI markup instead of primitives (~26% Button adoption) | **Epic 23 (VRS-100)** |
 | Global keyboard dispatch ignores focus; arrows move Live from anywhere, `Escape` clears output | **Epic 23 (VRS-102)** — also blocks VRS-088 hot take (2026-08-17) |
 | 3 divergent verse-selection models; viewer selection never reaches the store, so agenda `scriptureRef` can disagree with its slides | **Epic 23 (VRS-104)** — found by audit 2026-08-17 |
-| Scripture viewer hardcoded `grid-cols-2`; no cross-chapter selection; columns needed by Epic 24 | **Epic 23 (VRS-105)** — continuous scrolling opt-in pending evaluation |
+| Scripture viewer hardcoded `grid-cols-2`; picker rails fixed at 72px / `grid-cols-2` and ignore panel width; 8px truncated book labels | **Epic 23 (VRS-105)** |
+| No cross-chapter pointer selection; verse queries are chapter-scoped with no book-wide query | **Epic 23 (VRS-106)** — opt-in pending evaluation |
