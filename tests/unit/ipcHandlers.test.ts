@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { registerIpcHandlers } from '../../src/main/ipcHandlers'
+import { registerIpcHandlers } from '../../src/main/ipc/registerIpcHandlers'
 
 jest.mock('electron', () => ({
   ipcMain: {
@@ -38,11 +38,11 @@ describe('IPC Handlers Registration', () => {
       'app:checkForUpdates',
       'app:downloadUpdate',
       'app:installUpdate',
-      'db:query',
       'project:open',
       'project:autosave',
       'project:autosave:probe',
-      'project:autosave:discard'
+      'project:autosave:discard',
+      'canonical:getBackfillStatus'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])
