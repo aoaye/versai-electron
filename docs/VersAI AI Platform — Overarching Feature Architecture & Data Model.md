@@ -1,8 +1,8 @@
-# VerseAI AI Platform — Overarching Feature Architecture & Data Model
+# VersAI AI Platform — Overarching Feature Architecture & Data Model
 
 ## 1. Purpose
 
-VerseAI should evolve beyond a collection of isolated AI features into a unified **AI-assisted live presentation, service intelligence, and ministry knowledge platform**.
+VersAI should evolve beyond a collection of isolated AI features into a unified **AI-assisted live presentation, service intelligence, and ministry knowledge platform**.
 
 The product should understand a service at multiple levels:
 
@@ -19,7 +19,7 @@ The AI architecture should therefore be designed as a layered system rather than
 At a high level:
 
 ```text
-                       VerseAI AI PLATFORM
+                       VersAI AI PLATFORM
 
                  ┌────────────────────────┐
                  │   KNOWLEDGE & ASSISTANT │
@@ -63,7 +63,7 @@ The higher layers can increasingly rely on semantic models, local SLMs, cloud LL
 
 # 2. Broad AI Feature Classes
 
-VerseAI AI features can be grouped into five broad classes:
+VersAI AI features can be grouped into five broad classes:
 
 1. **Live Perception & Understanding**
 2. **Presentation Intelligence & Automation**
@@ -107,7 +107,7 @@ The transcript should be visible to the operator and also act as input to higher
 
 Local and remote ASR systems may revise recent text as additional context becomes available.
 
-VerseAI should distinguish:
+VersAI should distinguish:
 
 ```text
 committed transcript
@@ -279,7 +279,7 @@ This becomes a foundational retrieval engine for many other Bible-specific featu
 
 ## 4.3 Adaptive Lyric Following
 
-VerseAI tracks the live position within a song.
+VersAI tracks the live position within a song.
 
 The internal model should understand:
 
@@ -318,7 +318,7 @@ UNCERTAIN
 REACQUIRING
 ```
 
-When an ad lib occurs, VerseAI should retain its last confident section state rather than incorrectly forcing the audio onto the nearest known lyric.
+When an ad lib occurs, VersAI should retain its last confident section state rather than incorrectly forcing the audio onto the nearest known lyric.
 
 ---
 
@@ -344,7 +344,7 @@ This enables lyric following even when vocals temporarily stop.
 
 ## 4.6 Predictive Slide Queue
 
-Rather than merely displaying the current slide, VerseAI can predict likely upcoming presentation states.
+Rather than merely displaying the current slide, VersAI can predict likely upcoming presentation states.
 
 For worship:
 
@@ -400,7 +400,7 @@ This is the bridge between real-time AI and the long-term knowledge system.
 
 ## 5.1 Service State Recognition
 
-VerseAI should infer high-level service phases such as:
+VersAI should infer high-level service phases such as:
 
 ```text
 PRE_SERVICE
@@ -444,7 +444,7 @@ A local SLM or remote LLM can later resolve ambiguous states.
 
 ## 5.2 Sermon Topic Detection
 
-VerseAI should maintain evolving topic state across longer transcript windows.
+VersAI should maintain evolving topic state across longer transcript windows.
 
 Possible signals:
 
@@ -475,7 +475,7 @@ God's promises
 
 ## 5.3 Service Timeline
 
-Because VerseAI receives timestamped events, it can build an automatic service timeline.
+Because VersAI receives timestamped events, it can build an automatic service timeline.
 
 Example:
 
@@ -526,13 +526,13 @@ sermon summary
 service notes
 ```
 
-Scripture lists and other factual entities should preferably come from VerseAI’s structured event history rather than from LLM generation.
+Scripture lists and other factual entities should preferably come from VersAI’s structured event history rather than from LLM generation.
 
 ---
 
 ## 5.5 Speaker Adaptation
 
-VerseAI should learn measurable speaker-specific patterns over time.
+VersAI should learn measurable speaker-specific patterns over time.
 
 Examples:
 
@@ -571,7 +571,7 @@ and:
 actual structure
 ```
 
-VerseAI should understand both.
+VersAI should understand both.
 
 This enables:
 
@@ -592,7 +592,7 @@ These workflows are generally less latency-sensitive and therefore can use local
 
 ## 6.1 Automatic Lyric Formatting
 
-Users can paste raw lyric text and ask VerseAI to structure it.
+Users can paste raw lyric text and ask VersAI to structure it.
 
 The AI can infer:
 
@@ -640,7 +640,7 @@ Possible requests:
 "Bring up slides related to faith."
 ```
 
-The assistant should orchestrate deterministic VerseAI tools rather than relying entirely on model memory.
+The assistant should orchestrate deterministic VersAI tools rather than relying entirely on model memory.
 
 ---
 
@@ -659,7 +659,7 @@ Possible later authoring capabilities:
 
 # 7. Knowledge, Archive & Organisational Intelligence
 
-This is the capstone layer of VerseAI.
+This is the capstone layer of VersAI.
 
 Each service contributes structured knowledge to a continuously growing organisational data mine.
 
@@ -868,7 +868,7 @@ Example:
 
 > How has Romans 8:28 been taught across our organisation?
 
-VerseAI could retrieve:
+VersAI could retrieve:
 
 - all relevant services;
 - speakers;
@@ -936,7 +936,7 @@ Audio/transcript timestamps provide the initial indexing layer.
 
 ## 7.8 Cross-Service Pattern Discovery
 
-As the archive grows, VerseAI can derive organisation-level insights.
+As the archive grows, VersAI can derive organisation-level insights.
 
 Examples:
 
@@ -1772,7 +1772,7 @@ The original audio makes future reprocessing possible.
 
 # 39. Local SLM / Remote LLM Role
 
-A generative model should not become the central controller of VerseAI.
+A generative model should not become the central controller of VersAI.
 
 Use deterministic and retrieval systems where possible.
 
@@ -1826,7 +1826,7 @@ This is more powerful and reliable than treating the archive as ordinary RAG alo
 
 # 41. Product Principle
 
-The overarching VerseAI AI philosophy should be:
+The overarching VersAI AI philosophy should be:
 
 > Observe reliably.  
 > Store evidence.  
@@ -1837,4 +1837,4 @@ The overarching VerseAI AI philosophy should be:
 
 The product’s long-term value comes not only from assisting one live service, but from gradually building an interconnected, queryable memory of the organisation’s services, speakers, teaching, worship, scriptures, plans, and media.
 
-That accumulated knowledge graph and its AI interface should become the capstone intelligence layer of VerseAI.
+That accumulated knowledge graph and its AI interface should become the capstone intelligence layer of VersAI.

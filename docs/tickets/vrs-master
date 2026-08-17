@@ -445,7 +445,7 @@ Viewer defaults to one column with reading-order arrow traversal (two columns re
 > `book_name` / `book_abbreviation` on every one of ~31k rows per translation, so two translations cannot be
 > aligned verse-by-verse and there is no place to record versification differences. `favorite_scriptures`
 > already omits `translation_id`, so the codebase half-assumes canonical references without having them.
-> Source: `docs/VerseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md` §5.
+> Source: `docs/VersAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md` §5.
 > This epic carries a **data migration** and lands before either consumer.
 
 ### VRS-107 — Introduce Canonical Bible Reference Tables
@@ -523,7 +523,7 @@ Max characters, words, or lines per slide; two-line song verse slides; per-templ
 ## EPIC 27: SCRIPTURE RETRIEVAL PLATFORM
 
 > Added 2026-08-17. Feature 3, phases 1–5 of
-> `docs/VerseAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md`. **Supersedes VRS-073 and VRS-075.**
+> `docs/VersAI_Live_Scripture_Suggestions_Semantic_Search_Consolidated.md`. **Supersedes VRS-073 and VRS-075.**
 > Ships manual natural-language scripture search with no microphone involved, deliberately validating retrieval
 > before live audio adds noise (§72). Terminology normalises to VersAI and "translation" (not `bible_versions`),
 > and the vector extension is `sqlite-vec` (`vec0`), not "vec1".

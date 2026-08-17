@@ -1,4 +1,4 @@
-# VerseAI — Live Scripture Suggestions & Semantic Search
+# VersAI — Live Scripture Suggestions & Semantic Search
 
 ## Consolidated Implementation Plan
 
@@ -8,7 +8,7 @@
 
 # 1. Objective
 
-Build a local-first AI-assisted scripture retrieval system for VerseAI that:
+Build a local-first AI-assisted scripture retrieval system for VersAI that:
 
 - listens to a user-selected microphone or mixer input in real time;
 - transcribes speech locally by default;
@@ -67,7 +67,7 @@ The consolidated design makes the following decisions:
 # 3. High-Level Architecture
 
 ```text
-                                  VerseAI
+                                  VersAI
 
 ┌───────────────────────────────────────────────────────────────────────┐
 │                              Electron UI                              │
@@ -164,7 +164,7 @@ Remote mode
 
 Audio stream
   ↓
-VerseAI Server
+VersAI Server
   ↓
 TranscriptEvents
 +
@@ -573,7 +573,7 @@ Nomic Embed family
 other compact multilingual retrieval models
 ```
 
-The final shipped models should be selected using a VerseAI-specific benchmark rather than public leaderboards alone.
+The final shipped models should be selected using a VersAI-specific benchmark rather than public leaderboards alone.
 
 ---
 
@@ -866,7 +866,7 @@ must be able to disable processing that may degrade an already-clean signal.
 
 Live transcription does not require permanent audio retention.
 
-However, with explicit permission VerseAI should support saving the full service audio locally.
+However, with explicit permission VersAI should support saving the full service audio locally.
 
 Benefits:
 
@@ -924,11 +924,11 @@ Potential later implementations:
 ```text
 whisper.cpp
 onnxruntime-node implementation
-remote VerseAI provider
+remote VersAI provider
 AWS Transcribe
 OpenAI transcription
 other third-party streaming STT
-fine-tuned VerseAI model
+fine-tuned VersAI model
 ```
 
 ---
@@ -948,7 +948,7 @@ interface TranscriptionEngine {
 }
 ```
 
-All provider-specific output should be normalized before entering the rest of VerseAI.
+All provider-specific output should be normalized before entering the rest of VersAI.
 
 ---
 
@@ -1782,13 +1782,13 @@ from happening every few hundred milliseconds.
 The operator should be able to see:
 
 ```text
-what VerseAI heard
+what VersAI heard
 ```
 
 separately from:
 
 ```text
-what VerseAI thinks is relevant
+what VersAI thinks is relevant
 ```
 
 An incorrect transcript can therefore explain an incorrect suggestion without conflating the two systems.
@@ -1815,7 +1815,7 @@ The remote system should return transcription **and** suggestions separately.
 ```text
 Electron
    ↓ audio stream
-VerseAI backend
+VersAI backend
    ├── transcription pipeline
    │      ↓
    │   TranscriptEvents
@@ -1866,7 +1866,7 @@ whisper.cpp
 OpenAI transcription
 AWS Transcribe
 other 3P streaming STT
-custom fine-tuned VerseAI ASR
+custom fine-tuned VersAI ASR
 ```
 
 All provider events should flow through:
@@ -1992,7 +1992,7 @@ SHA256(
 )
 ```
 
-If chunking or normalization changes, VerseAI can identify stale indexes.
+If chunking or normalization changes, VersAI can identify stale indexes.
 
 ---
 
@@ -2178,7 +2178,7 @@ modern high-end laptop
 
 ---
 
-# 62. VerseAI-Specific Retrieval Benchmark
+# 62. VersAI-Specific Retrieval Benchmark
 
 Do not select chunking strategies or embedding models from generic benchmarks alone.
 
@@ -2519,7 +2519,7 @@ Implement:
 - configurable audio processing;
 - optional recording hook.
 
-**Deliverable:** VerseAI reliably consumes selected live audio.
+**Deliverable:** VersAI reliably consumes selected live audio.
 
 ---
 
@@ -2563,7 +2563,7 @@ Implement:
 - Bible vocabulary context;
 - provider capability mapping.
 
-**Deliverable:** STT can be biased toward relevant church/Bible vocabulary without coupling VerseAI to one provider.
+**Deliverable:** STT can be biased toward relevant church/Bible vocabulary without coupling VersAI to one provider.
 
 ---
 
@@ -2698,7 +2698,7 @@ Multi-translation retrieval may be included early if benchmarks show the added c
 ```text
 Desktop
 Electron
-React / existing VerseAI UI stack
+React / existing VersAI UI stack
 
 Audio
 navigator.mediaDevices
@@ -2740,7 +2740,7 @@ whisper.cpp
 onnxruntime-node
 AWS Transcribe
 OpenAI transcription
-custom VerseAI ASR service
+custom VersAI ASR service
 remote vector / reranking infrastructure
 ```
 
@@ -2808,7 +2808,7 @@ The first production Live Scripture Suggestions feature succeeds when an operato
 2. install an appropriate local model profile;
 3. select a microphone or mixer input;
 4. start Live Suggestions;
-5. see what VerseAI is hearing in a stable live transcript;
+5. see what VersAI is hearing in a stable live transcript;
 6. hear a preacher quote, paraphrase, or explicitly reference scripture;
 7. receive the intended verse or passage among the first few suggestions quickly enough to act;
 8. safely interact with cards without them unexpectedly disappearing or constantly reordering;
@@ -2817,7 +2817,7 @@ The first production Live Scripture Suggestions feature succeeds when an operato
 11. operate entirely offline when using local mode;
 12. optionally retain the source audio locally for future retranscription and archive workflows.
 
-The quality bar is that VerseAI should feel like **an assistant quietly anticipating the presentation operator**, not a stream of unstable AI guesses.
+The quality bar is that VersAI should feel like **an assistant quietly anticipating the presentation operator**, not a stream of unstable AI guesses.
 
 ---
 

@@ -1,10 +1,10 @@
-# VerseAI — Live Scripture Suggestions & Semantic Search
+# VersAI — Live Scripture Suggestions & Semantic Search
 
 ## Detailed Implementation Plan
 
 ## 1. Objective
 
-Build a local-first AI-assisted scripture retrieval system for VerseAI that:
+Build a local-first AI-assisted scripture retrieval system for VersAI that:
 
 - listens to a selected microphone in real time;
 - transcribes speech locally;
@@ -15,7 +15,7 @@ Build a local-first AI-assisted scripture retrieval system for VerseAI that:
 - operates completely offline;
 - supports multiple transcription and embedding models;
 - supports multiple languages and Bible translations;
-- provides abstractions that allow the same functionality to later be backed by a remote VerseAI service.
+- provides abstractions that allow the same functionality to later be backed by a remote VersAI service.
 
 The initial release should prioritize:
 
@@ -33,7 +33,7 @@ An LLM should not be required for the first implementation.
 # 2. High-Level Architecture
 
 ```text
-                         VerseAI
+                         VersAI
 
 ┌─────────────────────────────────────────────────────────────┐
 │                       Electron UI                           │
@@ -120,7 +120,7 @@ Transformers.js
 
 Future online mode
 
-VerseAI server
+VersAI server
 + server transcription
 + server vector retrieval
 + optional reranker
@@ -560,7 +560,7 @@ other compact multilingual retrieval models
 
 Do not decide the final three based solely on public leaderboards.
 
-Build a VerseAI-specific benchmark and select:
+Build a VersAI-specific benchmark and select:
 
 ```text
 Fast
@@ -962,7 +962,7 @@ Possible future engines:
 ```text
 Transformers.js Whisper
 whisper.cpp
-Remote VerseAI transcription service
+Remote VersAI transcription service
 ```
 
 ---
@@ -1816,7 +1816,7 @@ SHA256(
 )
 ```
 
-If chunking logic changes, VerseAI knows the old index is stale.
+If chunking logic changes, VersAI knows the old index is stale.
 
 ---
 
@@ -1898,7 +1898,7 @@ modern high-end laptop
 
 # 51. Benchmark Corpus
 
-Build a VerseAI-specific retrieval benchmark.
+Build a VersAI-specific retrieval benchmark.
 
 Categories:
 
@@ -2086,7 +2086,7 @@ LocalSuggestionProvider
 RemoteSuggestionProvider
 ```
 
-Remote mode may send audio to the VerseAI backend and receive streamed suggestion events.
+Remote mode may send audio to the VersAI backend and receive streamed suggestion events.
 
 The UI should not care which provider is active.
 
@@ -2233,7 +2233,7 @@ Implement:
 Deliverable:
 
 ```text
-VerseAI can reliably consume live microphone PCM.
+VersAI can reliably consume live microphone PCM.
 ```
 
 ---
@@ -2421,7 +2421,7 @@ The abstractions should support them, but they should not delay the first polish
 ```text
 Desktop
 Electron
-React / existing VerseAI UI stack
+React / existing VersAI UI stack
 
 Audio
 navigator.mediaDevices
@@ -2572,4 +2572,4 @@ The first live-suggestion release is successful if an operator can:
 
 Most importantly, the system should feel like an **assistant that quietly anticipates the operator**, rather than a stream of unstable AI guesses.
 
-That should be the quality bar for the first production version of VerseAI Live Suggestions.
+That should be the quality bar for the first production version of VersAI Live Suggestions.

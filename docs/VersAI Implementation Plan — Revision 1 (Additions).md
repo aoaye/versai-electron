@@ -1,4 +1,4 @@
-# VerseAI Implementation Plan — Revision 1 (Additions)
+# VersAI Implementation Plan — Revision 1 (Additions)
 
 This document contains only the changes and additions to the original implementation plan.
 
@@ -42,7 +42,7 @@ These represent different application state.
 
 The transcript explains **what was heard**.
 
-Suggestions represent **what VerseAI believes is relevant**.
+Suggestions represent **what VersAI believes is relevant**.
 
 They must remain independent.
 
@@ -153,7 +153,7 @@ AWS Transcribe
 
 Whisper
 
-Custom VerseAI model
+Custom VersAI model
 
 ↓
 
@@ -164,7 +164,7 @@ TranscriptNormalizer
 TranscriptEvent
 ```
 
-The rest of VerseAI never consumes provider-specific events.
+The rest of VersAI never consumes provider-specific events.
 
 ---
 
@@ -202,7 +202,7 @@ AWS
 - custom vocabulary
 - custom language model
 
-Future VerseAI model
+Future VersAI model
 
 - arbitrary implementation
 
@@ -392,7 +392,7 @@ This interface should remain stable regardless of whether the backend is:
 - whisper.cpp
 - AWS Transcribe
 - OpenAI
-- VerseAI Server
+- VersAI Server
 
 ---
 
@@ -452,10 +452,10 @@ These additions immediately enable future features without architectural changes
 
 ✓ Church-specific transcription optimisation
 
-✓ Fine-tuned VerseAI transcription models
+✓ Fine-tuned VersAI transcription models
 
 ✓ Remote transcription providers
 
 ✓ Hybrid local/remote configurations
 
-The transcript is therefore promoted from an implementation detail to one of the core domain objects within VerseAI.
+The transcript is therefore promoted from an implementation detail to one of the core domain objects within VersAI.
