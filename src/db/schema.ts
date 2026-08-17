@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey, index } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 // 1. Songs Table
 export const songs = sqliteTable('songs', {
@@ -135,7 +135,8 @@ export const bibleVerses = sqliteTable(
     bookAbbreviation: text('book_abbreviation').notNull(), // e.g. 'Gen'
     chapter: integer('chapter').notNull(),
     verse: integer('verse').notNull(),
-    text: text('text').notNull()
+    text: text('text').notNull(),
+    canonicalVerseId: text('canonical_verse_id').references(() => canonicalVerses.id)
   },
   (table) => ({
     lookupIdx: index('bible_verses_lookup_idx').on(
@@ -143,7 +144,8 @@ export const bibleVerses = sqliteTable(
       table.bookNumber,
       table.chapter,
       table.verse
-    )
+    ),
+    canonicalVerseIdx: index('bible_verses_canonical_verse_id_idx').on(table.canonicalVerseId)
   })
 )
 
@@ -193,7 +195,29 @@ export const canonicalVerses = sqliteTable(
   })
 )
 
-// 13. Favorite Scriptures Table
+// 13. Verse map exceptions (unmappable translation verses — input to VRS-110)
+export const verseMapExceptions = sqliteTable(
+  'verse_map_exceptions',
+  {
+    id: text('id').primaryKey(),
+    translationId: text('translation_id')
+      .notNull()
+      .references(() => bibleTranslations.id, { onDelete: 'cascade' }),
+    bibleVerseId: text('bible_verse_id')
+      .notNull()
+      .references(() => bibleVerses.id, { onDelete: 'cascade' }),
+    bookNumber: integer('book_number').notNull(),
+    chapter: integer('chapter').notNull(),
+    verse: integer('verse').notNull(),
+    reason: text('reason').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    bibleVerseUnique: uniqueIndex('verse_map_exceptions_bible_verse_unique').on(table.bibleVerseId)
+  })
+)
+
+// 14. Favorite Scriptures Table
 export const favoriteScriptures = sqliteTable('favorite_scriptures', {
   id: text('id').primaryKey(),
   bookNumber: integer('book_number').notNull(),

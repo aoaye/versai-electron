@@ -538,6 +538,10 @@ export interface VersaiAPI {
       }) => void
     ) => () => void
   }
+  canonical: {
+    getBackfillStatus: () => Promise<IpcResponse<TranslationBackfillStatus[]>>
+    onBackfillProgress: (callback: (payload: CanonicalBackfillProgressEvent) => void) => () => void
+  }
   slides: {
     getAll: () => Promise<IpcResponse<SlideInfo[]>>
     getById: (id: string) => Promise<IpcResponse<SlideInfo | null>>
@@ -689,6 +693,22 @@ export interface FavoriteScriptureInfo {
   verseStart: number
   verseEnd: number
   createdAt: Date
+}
+
+export type CanonicalBackfillStatus = 'pending' | 'in_progress' | 'complete'
+
+export interface TranslationBackfillStatus {
+  translationId: string
+  status: CanonicalBackfillStatus
+  lastRowid: number
+  mapped: number
+  exceptions: number
+  pending: number
+}
+
+export interface CanonicalBackfillProgressEvent extends TranslationBackfillStatus {
+  processed: number
+  complete: boolean
 }
 
 export interface MediaFolder {

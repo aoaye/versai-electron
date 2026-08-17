@@ -184,6 +184,17 @@ const api: VersaiAPI = {
       }
     }
   },
+  canonical: {
+    getBackfillStatus: () => ipcRenderer.invoke('canonical:getBackfillStatus'),
+    onBackfillProgress: (callback) => {
+      const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
+        callback(payload)
+      ipcRenderer.on('canonical:backfill-progress', handler)
+      return () => {
+        ipcRenderer.removeListener('canonical:backfill-progress', handler)
+      }
+    }
+  },
   slides: {
     getAll: () => ipcRenderer.invoke('slides:getAll'),
     getById: (id) => ipcRenderer.invoke('slides:getById', id),

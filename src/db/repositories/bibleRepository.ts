@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { getDb } from '../db'
+import { resetTranslationBackfillProgress } from '../migrateCanonicalVerses'
 import { bibleTranslations, bibleVerses } from '../schema'
 import { ParsedVerse } from '../../main/bibleIO'
 
@@ -24,6 +25,7 @@ export async function getInstalledBibles(): Promise<BibleTranslationInfo[]> {
  */
 export async function uninstallBible(id: string): Promise<void> {
   const db = getDb()
+  resetTranslationBackfillProgress(id)
   db.delete(bibleTranslations).where(eq(bibleTranslations.id, id)).run()
 }
 
@@ -116,6 +118,7 @@ export async function installBibleTranslationAsync(
   const db = getDb()
 
   // 1. Delete existing translation if any (clean start)
+  resetTranslationBackfillProgress(id)
   db.delete(bibleTranslations).where(eq(bibleTranslations.id, id)).run()
 
   // 2. Insert the translation header

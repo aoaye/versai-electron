@@ -13,7 +13,8 @@ import {
   AutosaveWriteResult,
   AutosaveProbeResult,
   UpdateStatus,
-  SlideInfo
+  SlideInfo,
+  TranslationBackfillStatus
 } from '../shared/types'
 import {
   writeAutosaveSnapshot,
@@ -115,6 +116,8 @@ import {
   ScriptureVerseInfo,
   FavoriteScriptureInfo
 } from '../db/repositories/scriptureRepository'
+import { getBackfillStatus } from '../db/migrateCanonicalVerses'
+import { scheduleCanonicalBackfill } from './canonicalBackfillDriver'
 function formatFilename(date: Date): string {
   const dd = String(date.getDate()).padStart(2, '0')
   const mm = String(date.getMonth() + 1).padStart(2, '0')
@@ -1322,19 +1325,23 @@ export function registerIpcHandlers(): void {
               })
             }
           }
-        ).catch((err) => {
-          const win = getMainWindow()
-          if (win) {
-            win.webContents.send('bible:install-progress', {
-              taskId: finalTaskId,
-              translationId,
-              name,
-              progress: 0,
-              status: 'failed',
-              error: err instanceof Error ? err.message : String(err)
-            })
-          }
-        })
+        )
+          .then(() => {
+            scheduleCanonicalBackfill()
+          })
+          .catch((err) => {
+            const win = getMainWindow()
+            if (win) {
+              win.webContents.send('bible:install-progress', {
+                taskId: finalTaskId,
+                translationId,
+                name,
+                progress: 0,
+                status: 'failed',
+                error: err instanceof Error ? err.message : String(err)
+              })
+            }
+          })
 
         return { success: true, data: { taskId: finalTaskId, translationId, name } }
       } catch (error: unknown) {
@@ -1494,6 +1501,19 @@ export function registerIpcHandlers(): void {
       return { success: false, error: { message } }
     }
   })
+
+  ipcMain.handle(
+    'canonical:getBackfillStatus',
+    async (): Promise<IpcResponse<TranslationBackfillStatus[]>> => {
+      try {
+        const status = getBackfillStatus()
+        return { success: true, data: status }
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error)
+        return { success: false, error: { message } }
+      }
+    }
+  )
 
   // ==========================================
   // MEDIA LIBRARY IPC HANDLERS
