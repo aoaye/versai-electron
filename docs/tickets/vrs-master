@@ -363,13 +363,13 @@ Add FK/cascade or explicit cleanup so deleting songs (and similar entities) does
 > After MVP + VRS-073. Extends the Preview/Live engine (VRS-029) without removing Manual take.
 > **Principles (VRS-088):** Preview leads; Live follows on take; Preview never forced to follow Live.
 > Default stays Manual for sermons/announcements/media; songs can opt into Auto Live.
-> Until VRS-088 lands, today’s shortcuts remain (arrows = live, Shift+arrows = preview, Space / double-click = take). Target defaults: arrows = preview, Shift+arrows = hot take (preview + live), Space = Go Live.
+> **Revised 2026-08-17:** today’s defaults are **kept** (arrows = live, Shift+arrows = preview, Space / double-click = take). ProPresenter, EasyWorship, and OpenLP all drive Live with arrows and take at item level, so the earlier plan to swap arrows to Preview would have broken category convention. Preview-leads (arrows = preview, Shift+arrows = hot take) becomes an **opt-in mode**, and VRS-089 is promoted to the staleness fix that makes the retained default coherent.
 
 ### VRS-088 — Preview/Live Take Model + Auto Live for Songs
-Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items. **Requires VRS-102 first — hot-take on Shift+arrows is unsafe while keyboard dispatch ignores focus (2026-08-17).**
+**Keeps** today’s defaults (arrows = Live, Shift+arrows = Preview, Space = take) per category convention; adds preview-leads as an opt-in mode; song Auto Live publishes on pointer selection. Do not auto-publish when switching Agenda items. **Preview-leads mode requires VRS-102 — hot take on Shift+arrows is unsafe while keyboard dispatch ignores focus (2026-08-17).**
 
 ### VRS-089 — Add Follow Preview Take Behaviour
-After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
+After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live. **Promoted 2026-08-17: this is what stops Preview going stale now that arrows keep driving Live — evaluate alongside VRS-088, not after.**
 
 ---
 
@@ -430,7 +430,7 @@ Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 
 File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over normalised `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; one store-owned selection replacing 3 divergent models.
 
 ### VRS-105 — Make the Scripture Viewer a Single-Column List with Optional Continuous Scrolling
-Viewer becomes one virtualised column (frees columns for Epic 24); whole-book continuous scrolling with sticky chapter headers ships **opt-in** behind `scriptureBrowseMode`, default `chapter`, for evaluation before promotion. Verse picker layout untouched.
+Viewer defaults to one column with reading-order arrow traversal; two columns retained via `scriptureViewerColumns`. Whole-book continuous scrolling with sticky chapter headers ships **opt-in** behind `scriptureBrowseMode`, default `chapter`, for evaluation before promotion. Verse picker layout untouched.
 
 ---
 
@@ -459,7 +459,7 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Large-library virt / search / import / thumbs | Epic 16 (VRS-066); measurements in VRS-068 |
 | Startup time-to-usable / defer non-essential boot work | Epic 16 (VRS-067) |
 | Long-session memory, leaks, cache bounds | Epic 16 (VRS-068) |
-| Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073; VRS-088 also owns Preview-leads keyboard defaults (arrows = Preview, Shift+arrows = hot take) |
+| Auto Live / Follow Preview take behaviours | **Epic 22 (VRS-088–089)** — post-MVP after VRS-073; VRS-088 keeps arrows = Live per category convention and owns preview-leads as an opt-in mode (revised 2026-08-17) |
 | Autosave, crash restore, logging | Epic 15 (VRS-062–065); plan slides store migration is part of VRS-062 |
 | Settings Hub UX, output branding, hotkeys | Epic 17 (VRS-069–071); dual settings SoT cleanup remains VRS-083 |
 | Agenda rename + temp PPTX/PDF import + visual cascade | Post–Epic 17 hardening on VRS-024/025/029/045–048 (2026-08-07, PR #20) |
