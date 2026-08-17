@@ -147,7 +147,53 @@ export const bibleVerses = sqliteTable(
   })
 )
 
-// 12. Favorite Scriptures Table
+// 12. Canonical Scripture Reference Tables (Epic 24 / VRS-107)
+export const canons = sqliteTable('canons', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull()
+})
+
+export const books = sqliteTable('books', {
+  id: text('id').primaryKey(),
+  testament: text('testament').notNull(),
+  chapterCount: integer('chapter_count').notNull()
+})
+
+export const canonBooks = sqliteTable(
+  'canon_books',
+  {
+    canonId: text('canon_id')
+      .notNull()
+      .references(() => canons.id, { onDelete: 'cascade' }),
+    bookId: text('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull()
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.canonId, table.bookId] }),
+    canonPositionIdx: index('canon_books_canon_position_idx').on(table.canonId, table.position)
+  })
+)
+
+export const canonicalVerses = sqliteTable(
+  'canonical_verses',
+  {
+    id: text('id').primaryKey(),
+    bookId: text('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    chapter: integer('chapter').notNull(),
+    verse: integer('verse').notNull(),
+    ordinal: integer('ordinal').notNull()
+  },
+  (table) => ({
+    ordinalIdx: index('canonical_verses_ordinal_idx').on(table.ordinal),
+    lookupIdx: index('canonical_verses_lookup_idx').on(table.bookId, table.chapter, table.verse)
+  })
+)
+
+// 13. Favorite Scriptures Table
 export const favoriteScriptures = sqliteTable('favorite_scriptures', {
   id: text('id').primaryKey(),
   bookNumber: integer('book_number').notNull(),

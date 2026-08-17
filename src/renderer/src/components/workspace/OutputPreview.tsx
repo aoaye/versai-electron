@@ -98,13 +98,7 @@ export const OutputPreview: React.FC = () => {
         el.pause()
       }
     },
-    [
-      playback.isPlaying,
-      playback.isLooping,
-      playback.isMuted,
-      playback.currentTime,
-      playback.seekEpoch
-    ]
+    [playback.isPlaying, playback.isLooping, playback.isMuted, playback.currentTime]
   )
 
   // Preview output is a silent visual mirror of Media Preview controls

@@ -1,0 +1,1082 @@
+[
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "GEN",
+    "position": 1
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "GEN",
+    "position": 1
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "GEN",
+    "position": 1
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "EXO",
+    "position": 2
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "EXO",
+    "position": 2
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "EXO",
+    "position": 2
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "LEV",
+    "position": 3
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "LEV",
+    "position": 3
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "LEV",
+    "position": 3
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "NUM",
+    "position": 4
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "NUM",
+    "position": 4
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "NUM",
+    "position": 4
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "DEU",
+    "position": 5
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "DEU",
+    "position": 5
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "DEU",
+    "position": 5
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JOS",
+    "position": 6
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JOS",
+    "position": 6
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JOS",
+    "position": 6
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JDG",
+    "position": 7
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JDG",
+    "position": 7
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JDG",
+    "position": 7
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "RUT",
+    "position": 8
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "RUT",
+    "position": 8
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "RUT",
+    "position": 8
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1SA",
+    "position": 9
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1SA",
+    "position": 9
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1SA",
+    "position": 9
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2SA",
+    "position": 10
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2SA",
+    "position": 10
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2SA",
+    "position": 10
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1KI",
+    "position": 11
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1KI",
+    "position": 11
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1KI",
+    "position": 11
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2KI",
+    "position": 12
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2KI",
+    "position": 12
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2KI",
+    "position": 12
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1CH",
+    "position": 13
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1CH",
+    "position": 13
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1CH",
+    "position": 13
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2CH",
+    "position": 14
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2CH",
+    "position": 14
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2CH",
+    "position": 14
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "EZR",
+    "position": 15
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "EZR",
+    "position": 15
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "EZR",
+    "position": 15
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "NEH",
+    "position": 16
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "NEH",
+    "position": 16
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "NEH",
+    "position": 16
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "EST",
+    "position": 17
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "EST",
+    "position": 17
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "EST",
+    "position": 17
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JOB",
+    "position": 18
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JOB",
+    "position": 18
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JOB",
+    "position": 18
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "PSA",
+    "position": 19
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "PSA",
+    "position": 19
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "PSA",
+    "position": 19
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "PRO",
+    "position": 20
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "PRO",
+    "position": 20
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "PRO",
+    "position": 20
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ECC",
+    "position": 21
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ECC",
+    "position": 21
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ECC",
+    "position": 21
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "SNG",
+    "position": 22
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "SNG",
+    "position": 22
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "SNG",
+    "position": 22
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ISA",
+    "position": 23
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ISA",
+    "position": 23
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ISA",
+    "position": 23
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JER",
+    "position": 24
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JER",
+    "position": 24
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JER",
+    "position": 24
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "LAM",
+    "position": 25
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "LAM",
+    "position": 25
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "LAM",
+    "position": 25
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "EZK",
+    "position": 26
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "EZK",
+    "position": 26
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "EZK",
+    "position": 26
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "DAN",
+    "position": 27
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "DAN",
+    "position": 27
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "DAN",
+    "position": 27
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "HOS",
+    "position": 28
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "HOS",
+    "position": 28
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "HOS",
+    "position": 28
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JOL",
+    "position": 29
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JOL",
+    "position": 29
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JOL",
+    "position": 29
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "AMO",
+    "position": 30
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "AMO",
+    "position": 30
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "AMO",
+    "position": 30
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "OBD",
+    "position": 31
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "OBD",
+    "position": 31
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "OBD",
+    "position": 31
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JON",
+    "position": 32
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JON",
+    "position": 32
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JON",
+    "position": 32
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "MIC",
+    "position": 33
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "MIC",
+    "position": 33
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "MIC",
+    "position": 33
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "NAH",
+    "position": 34
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "NAH",
+    "position": 34
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "NAH",
+    "position": 34
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "HAB",
+    "position": 35
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "HAB",
+    "position": 35
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "HAB",
+    "position": 35
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ZEP",
+    "position": 36
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ZEP",
+    "position": 36
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ZEP",
+    "position": 36
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "HAG",
+    "position": 37
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "HAG",
+    "position": 37
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "HAG",
+    "position": 37
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ZEC",
+    "position": 38
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ZEC",
+    "position": 38
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ZEC",
+    "position": 38
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "MAL",
+    "position": 39
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "MAL",
+    "position": 39
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "MAL",
+    "position": 39
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "MAT",
+    "position": 40
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "MAT",
+    "position": 40
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "MAT",
+    "position": 40
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "MRK",
+    "position": 41
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "MRK",
+    "position": 41
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "MRK",
+    "position": 41
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "LUK",
+    "position": 42
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "LUK",
+    "position": 42
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "LUK",
+    "position": 42
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JHN",
+    "position": 43
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JHN",
+    "position": 43
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JHN",
+    "position": 43
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ACT",
+    "position": 44
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ACT",
+    "position": 44
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ACT",
+    "position": 44
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "ROM",
+    "position": 45
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "ROM",
+    "position": 45
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "ROM",
+    "position": 45
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1CO",
+    "position": 46
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1CO",
+    "position": 46
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1CO",
+    "position": 46
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2CO",
+    "position": 47
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2CO",
+    "position": 47
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2CO",
+    "position": 47
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "GAL",
+    "position": 48
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "GAL",
+    "position": 48
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "GAL",
+    "position": 48
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "EPH",
+    "position": 49
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "EPH",
+    "position": 49
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "EPH",
+    "position": 49
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "PHP",
+    "position": 50
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "PHP",
+    "position": 50
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "PHP",
+    "position": 50
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "COL",
+    "position": 51
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "COL",
+    "position": 51
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "COL",
+    "position": 51
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1TH",
+    "position": 52
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1TH",
+    "position": 52
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1TH",
+    "position": 52
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2TH",
+    "position": 53
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2TH",
+    "position": 53
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2TH",
+    "position": 53
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1TI",
+    "position": 54
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1TI",
+    "position": 54
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1TI",
+    "position": 54
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2TI",
+    "position": 55
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2TI",
+    "position": 55
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2TI",
+    "position": 55
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "TIT",
+    "position": 56
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "TIT",
+    "position": 56
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "TIT",
+    "position": 56
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "PHM",
+    "position": 57
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "PHM",
+    "position": 57
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "PHM",
+    "position": 57
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "HEB",
+    "position": 58
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "HEB",
+    "position": 58
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "HEB",
+    "position": 58
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JAS",
+    "position": 59
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JAS",
+    "position": 59
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JAS",
+    "position": 59
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1PE",
+    "position": 60
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1PE",
+    "position": 60
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1PE",
+    "position": 60
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2PE",
+    "position": 61
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2PE",
+    "position": 61
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2PE",
+    "position": 61
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "1JN",
+    "position": 62
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1JN",
+    "position": 62
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1JN",
+    "position": 62
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "2JN",
+    "position": 63
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2JN",
+    "position": 63
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2JN",
+    "position": 63
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "3JN",
+    "position": 64
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "3JN",
+    "position": 64
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "3JN",
+    "position": 64
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "JUD",
+    "position": 65
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JUD",
+    "position": 65
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JUD",
+    "position": 65
+  },
+  {
+    "canonId": "PROTESTANT",
+    "bookId": "REV",
+    "position": 66
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "REV",
+    "position": 66
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "REV",
+    "position": 66
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "TOB",
+    "position": 67
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "TOB",
+    "position": 67
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "JDT",
+    "position": 68
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "JDT",
+    "position": 68
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "WIS",
+    "position": 69
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "WIS",
+    "position": 69
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "SIR",
+    "position": 70
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "SIR",
+    "position": 70
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "BAR",
+    "position": 71
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "BAR",
+    "position": 71
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "1MA",
+    "position": 72
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1MA",
+    "position": 72
+  },
+  {
+    "canonId": "CATHOLIC",
+    "bookId": "2MA",
+    "position": 73
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "2MA",
+    "position": 73
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "1ES",
+    "position": 74
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "MAN",
+    "position": 75
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "3MA",
+    "position": 76
+  },
+  {
+    "canonId": "EASTERN_ORTHODOX",
+    "bookId": "PS2",
+    "position": 77
+  }
+]

@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { count } from 'drizzle-orm'
 import * as schema from './schema'
 import { ensureSongsFtsReady } from './songFts'
+import { seedCanonicalScripture } from './seedCanonicalScripture'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
 let sqliteInstance: Database.Database | null = null
@@ -108,6 +109,13 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     : path.join(__dirname, '../../src/db/migrations')
 
   migrate(dbInstance, { migrationsFolder })
+
+  // Seed canonical scripture reference data (VRS-107)
+  try {
+    seedCanonicalScripture(dbInstance)
+  } catch (err) {
+    console.warn('Failed to seed canonical scripture data:', err)
+  }
 
   // Seed default data if database is empty
   seedDatabaseIfEmpty(dbInstance)

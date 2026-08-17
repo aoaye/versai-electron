@@ -20,6 +20,7 @@
     "build:mac": "electron-vite build && electron-builder --mac",
     "build:linux": "electron-vite build && electron-builder --linux",
     "prepare": "husky",
+    "pretest": "node scripts/ensure-better-sqlite3-for-node.mjs",
     "test": "jest --coverage",
     "test:unit": "jest --coverage tests/unit",
     "test:e2e": "playwright test"
