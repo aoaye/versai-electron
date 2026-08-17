@@ -28,16 +28,13 @@ import {
   Presentation,
   Star
 } from '@phosphor-icons/react'
-import {
-  useMediaStore,
-  useSlideStore,
-  usePresentationStore,
-  useOutputStore,
-  useServiceFlowStore
-} from '../../stores'
+import { useMediaStore, useSlideStore, usePresentationStore } from '../../stores'
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
+import { filterSlideDecks } from '../../utils/filterSlideDecks'
+import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
+import { applyGeneratedSlidesLive, applyMediaBackgroundOnly } from '../../live/goLiveSequences'
 import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
 import { createThumbnailQueue } from '../../utils/thumbnailQueue'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
@@ -294,8 +291,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     importFromPaths,
     deleteItem,
     renameItem,
-    setLiveBackgroundMedia,
-    goLiveBackgroundMedia,
     reprocessMetadata,
     previewBackgroundMedia,
     recentUsed,
@@ -329,7 +324,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     toggleFavorite: toggleSlideFavorite,
     logUsage: logSlideUsage
   } = useSlideStore()
-  const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
+  const { setSlides, setActiveSlideId } = usePresentationStore()
   const { toast, updateToast } = useToast()
 
   // Drag and drop state
@@ -820,23 +815,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         return
       }
 
-      let parsedSlides: { id: string; text: string }[] = []
-      if (deck.content) {
-        try {
-          const data = JSON.parse(deck.content)
-          if (data && typeof data === 'object' && !Array.isArray(data)) {
-            parsedSlides = data.slides || []
-          } else if (Array.isArray(data)) {
-            parsedSlides = data
-          }
-        } catch (e) {
-          console.error('Failed to parse deck content:', e)
-        }
-      }
-
-      if (parsedSlides.length === 0) {
-        parsedSlides = [{ id: `${deck.id}-1`, text: deck.title }]
-      }
+      const parsedSlides = parseSlideDeckContent(deck.content, {
+        readLoop: false,
+        emptyFallback: { id: `${deck.id}-1`, text: deck.title }
+      }).slides
 
       if (action === 'preview') {
         void logSlideUsage(deck.id)
@@ -854,15 +836,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           setSlides(parsedSlides)
           setActiveSlideId(parsedSlides[0].id)
         }
-        setLiveSlides(parsedSlides)
-        setLiveSlideId(parsedSlides[0].id)
-        useOutputStore.getState().setLiveOutputText(parsedSlides[0].text)
-
-        const activeServiceId = useServiceFlowStore.getState().activeId
-        if (activeServiceId) {
-          useServiceFlowStore.getState().setLiveId(activeServiceId)
-        }
-        goLiveBackgroundMedia()
+        applyGeneratedSlidesLive(parsedSlides)
         toast(`Presenting ${deck.title} live`, 'success')
       }
     } else if (contextMenu?.type === 'folder' && target.folder) {
@@ -899,7 +873,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           value: media.title
         })
       } else if (action === 'present') {
-        setLiveBackgroundMedia(media.filePath)
+        applyMediaBackgroundOnly(media.filePath)
         toast(`Presenting ${media.title} live`, 'success')
       } else if (action === 'add') {
         onAddMediaToFlow?.(media)
@@ -1390,82 +1364,71 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               </div>
 
               {/* List of Decks */}
-              {slidesList
-                .filter((deck) => {
-                  const matchesCategory =
-                    categoryFilter === 'All' ||
-                    (deck.category || 'General').toLowerCase() === categoryFilter.toLowerCase()
-                  const matchesSearch =
-                    !searchQuery.trim() ||
-                    deck.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                    (deck.content && deck.content.toLowerCase().includes(searchQuery.toLowerCase()))
-                  return matchesCategory && matchesSearch
-                })
-                .map((deck) => {
-                  let count = 0
-                  const isImported = isImportedDeck(deck)
-                  const importType = getImportType(deck)
-                  if (deck.content) {
-                    try {
-                      const data = JSON.parse(deck.content)
-                      if (data && typeof data === 'object' && !Array.isArray(data)) {
-                        count = (data.slides || []).length
-                      } else if (Array.isArray(data)) {
-                        count = data.length
-                      }
-                    } catch {
-                      // ignore JSON parse error
+              {filterSlideDecks(slidesList, categoryFilter, searchQuery).map((deck) => {
+                let count = 0
+                const isImported = isImportedDeck(deck)
+                const importType = getImportType(deck)
+                if (deck.content) {
+                  try {
+                    const data = JSON.parse(deck.content)
+                    if (data && typeof data === 'object' && !Array.isArray(data)) {
+                      count = (data.slides || []).length
+                    } else if (Array.isArray(data)) {
+                      count = data.length
                     }
+                  } catch {
+                    // ignore JSON parse error
                   }
-                  return (
-                    <div
-                      key={deck.id}
-                      onClick={() => onPreviewSlideDeck?.(deck)}
-                      onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
-                      onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
-                      className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
-                      title="Right-click for options. Double-click to add to agenda."
-                    >
-                      <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
-                        {isImported
-                          ? importType === 'pdf'
-                            ? '📄'
-                            : importType === 'odp'
-                              ? '📊'
-                              : '📈'
-                          : '🔲'}
+                }
+                return (
+                  <div
+                    key={deck.id}
+                    onClick={() => onPreviewSlideDeck?.(deck)}
+                    onDoubleClick={() => onAddSlideDeckToFlow?.(deck)}
+                    onContextMenu={(e) => handleContextMenu(e, 'deck', { deck })}
+                    className="flex-shrink-0 w-32 h-[100px] bg-background border border-border-subtle hover:border-action-primary rounded-md p-xs flex flex-col justify-between cursor-pointer transition-all duration-fast hover:shadow-sm group relative"
+                    title="Right-click for options. Double-click to add to agenda."
+                  >
+                    <div className="text-lg flex items-center justify-center h-12 bg-background-secondary rounded-sm">
+                      {isImported
+                        ? importType === 'pdf'
+                          ? '📄'
+                          : importType === 'odp'
+                            ? '📊'
+                            : '📈'
+                        : '🔲'}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
+                        {deck.title}
                       </div>
-                      <div className="flex flex-col min-w-0">
-                        <div className="text-[10px] font-semibold text-text-secondary truncate text-center">
-                          {deck.title}
-                        </div>
-                        <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
-                          <span>
-                            {count} {count === 1 ? 'Slide' : 'Slides'}
+                      <div className="text-[8px] text-text-muted text-center font-mono flex items-center justify-center gap-1">
+                        <span>
+                          {count} {count === 1 ? 'Slide' : 'Slides'}
+                        </span>
+                        {deck.category && deck.category !== 'General' && (
+                          <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
+                            {deck.category}
                           </span>
-                          {deck.category && deck.category !== 'General' && (
-                            <span className="text-[7px] bg-action-primary/20 text-action-primary px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none">
-                              {deck.category}
-                            </span>
-                          )}
-                          {isImported && (
-                            <span
-                              className={`text-[7px] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none uppercase ${
-                                importType === 'pdf'
-                                  ? 'bg-status-danger'
-                                  : importType === 'odp'
-                                    ? 'bg-action-primary'
-                                    : 'bg-[#d24726]'
-                              }`}
-                            >
-                              {importType || 'PPTX'}
-                            </span>
-                          )}
-                        </div>
+                        )}
+                        {isImported && (
+                          <span
+                            className={`text-[7px] text-white px-[3px] py-[0.5px] rounded-sm font-sans font-bold leading-none uppercase ${
+                              importType === 'pdf'
+                                ? 'bg-status-danger'
+                                : importType === 'odp'
+                                  ? 'bg-action-primary'
+                                  : 'bg-[#d24726]'
+                            }`}
+                          >
+                            {importType || 'PPTX'}
+                          </span>
+                        )}
                       </div>
                     </div>
-                  )
-                })}
+                  </div>
+                )
+              })}
             </>
           )}
 

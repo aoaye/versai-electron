@@ -1,0 +1,97 @@
+import { test, expect } from '@playwright/test'
+import { mkdtemp, rm } from 'fs/promises'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+
+test('workspace is usable after dismissing the launch overlay and Go Live is present', async () => {
+  const app = await launchVersai()
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+
+    await expect(page.getByTitle('Add new item')).toBeVisible()
+    await expect(page.getByText('Go Live', { exact: true }).first()).toBeVisible()
+  } finally {
+    await app.close()
+  }
+})
+
+test('agenda add, preview, and take-live end to end', async () => {
+  test.setTimeout(90_000)
+
+  const userDataDir = await mkdtemp(join(tmpdir(), 'versai-e2e-golive-'))
+  const app = await launchVersai({ userDataDir })
+  const stamp = Date.now()
+  const deckTitle = `VRS-091 Deck ${stamp}`
+  const liveText = `VRS-091-live-${stamp}`
+
+  try {
+    const page = await waitForMainWindow(app)
+    await dismissLaunchOverlay(page)
+
+    const created = await page.evaluate(
+      async ({ id, title, text }) => {
+        const now = new Date()
+        return (
+          window as unknown as {
+            api: {
+              slides: {
+                create: (slideData: {
+                  id: string
+                  title: string
+                  category: string
+                  content: string
+                  createdAt: Date
+                  updatedAt: Date
+                }) => Promise<{ success: boolean; error?: { message: string } }>
+              }
+            }
+          }
+        ).api.slides.create({
+          id,
+          title,
+          category: 'General',
+          content: JSON.stringify([{ id: `${id}-1`, text }]),
+          createdAt: now,
+          updatedAt: now
+        })
+      },
+      { id: `e2e-vrs091-${stamp}`, title: deckTitle, text: liveText }
+    )
+    expect(created.success).toBe(true)
+
+    await page.getByRole('button', { name: 'Slides' }).click()
+    await expect(page.getByText(deckTitle, { exact: true })).toBeVisible({ timeout: 15_000 })
+    await page.getByText(deckTitle, { exact: true }).dblclick()
+
+    await expect(page.getByText(`Added "${deckTitle}" to Agenda`)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(liveText).first()).toBeVisible()
+
+    await page.evaluate(() =>
+      (
+        window as unknown as {
+          api: { audience: { openWindow: () => Promise<void> } }
+        }
+      ).api.audience.openWindow()
+    )
+
+    let audience = app.windows().find((w) => w.url().includes('audience'))
+    await expect
+      .poll(
+        () => {
+          audience = app.windows().find((w) => w.url().includes('audience'))
+          return audience !== undefined
+        },
+        { timeout: 15_000 }
+      )
+      .toBe(true)
+    await audience!.waitForLoadState('domcontentloaded')
+
+    await page.getByRole('button', { name: 'Go Live' }).first().click()
+    await expect(audience!.getByText(liveText)).toBeVisible({ timeout: 15_000 })
+  } finally {
+    await app.close()
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {})
+  }
+})

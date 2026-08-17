@@ -1,6 +1,9 @@
 import { eq } from 'drizzle-orm'
 import { getDb } from '../db'
 import { slides } from '../schema'
+import { buildClonedSlideInfo } from './slideClone'
+
+export { buildClonedSlideInfo } from './slideClone'
 
 export interface SlideInfo {
   id: string
@@ -50,16 +53,7 @@ export async function deleteSlide(id: string): Promise<void> {
 export async function cloneSlide(id: string): Promise<SlideInfo | null> {
   const source = await getSlideById(id)
   if (!source) return null
-  const newId = `slides-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-  const now = new Date()
-  const cloned: SlideInfo = {
-    id: newId,
-    title: `${source.title} (Copy)`,
-    category: source.category || 'General',
-    content: source.content,
-    createdAt: now,
-    updatedAt: now
-  }
+  const cloned = buildClonedSlideInfo(source)
   await createSlide(cloned)
   return cloned
 }

@@ -5,6 +5,7 @@ import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { getPresentationFontClass, resolveOutputLogoSrc } from '../../utils/outputBranding'
+import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
 import { useMediaStore } from '../../stores/mediaStore'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
@@ -74,9 +75,11 @@ export function LiveRenderer({
   } = payload
 
   const activeLiveTransition = activeLiveSlide?.transition || defaultTransition
-  const rawDurationMs = activeLiveSlide?.transitionDuration ?? defaultTransitionDuration
-  const transitionSec = rawDurationMs > 10 ? rawDurationMs / 1000 : rawDurationMs
-  const durationSec = activeLiveTransition === 'cut' ? 0 : transitionSec
+  const durationSec = resolveTransitionDurationSec(
+    activeLiveSlide,
+    defaultTransition,
+    defaultTransitionDuration
+  )
   const animMode =
     activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)

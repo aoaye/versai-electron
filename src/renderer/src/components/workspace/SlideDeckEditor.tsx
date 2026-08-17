@@ -15,6 +15,7 @@ import { SlideInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { Slide } from './SlideEditor'
 import { useToast } from '../ui/Toast'
+import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
@@ -140,14 +141,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const handleDuplicateSlide = (slide: Slide, e: React.MouseEvent): void => {
     e.stopPropagation()
     const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-    const duplicated: Slide = {
-      ...slide,
-      id: newId
-    }
-
-    const index = slides.findIndex((s) => s.id === slide.id)
-    const updated = [...slides]
-    updated.splice(index + 1, 0, duplicated)
+    const updated = duplicateSlide(slides, slide, newId)
 
     setSlides(updated)
     setSelectedSlideId(newId)
@@ -176,17 +170,8 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
   const handleMoveSlide = (id: string, direction: 'up' | 'down', e: React.MouseEvent): void => {
     e.stopPropagation()
-    const index = slides.findIndex((s) => s.id === id)
-    if (index === -1) return
-    if (direction === 'up' && index === 0) return
-    if (direction === 'down' && index === slides.length - 1) return
-
-    const targetIndex = direction === 'up' ? index - 1 : index + 1
-    const updated = [...slides]
-    const temp = updated[index]
-    updated[index] = updated[targetIndex]
-    updated[targetIndex] = temp
-
+    const updated = moveSlide(slides, id, direction)
+    if (updated === slides) return
     setSlides(updated)
     setIsDirty(true)
   }

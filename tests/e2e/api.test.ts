@@ -1,39 +1,21 @@
-import { test, expect, _electron as electron } from '@playwright/test'
-import { join } from 'path'
+import { test, expect } from '@playwright/test'
+import { launchVersai, waitForMainWindow } from './helpers/launchElectron'
 
 test('API bridge is secure and functional', async () => {
-  const electronApp = await electron.launch({
-    args: [join(__dirname, '../../out/main/index.js')],
-    executablePath: join(__dirname, '../../node_modules/.bin/electron.cmd')
-  })
+  const electronApp = await launchVersai()
 
-  const window = await electronApp.firstWindow()
-
-  // Wait for app to be ready (splash screen closes, main opens)
-  await expect
-    .poll(
-      async () => {
-        return electronApp.windows().find((w) => w.url().includes('index.html'))
-      },
-      { timeout: 15000 }
-    )
-    .toBeDefined()
-
+  await waitForMainWindow(electronApp)
   const mainWindow = electronApp.windows().find((w) => w.url().includes('index.html'))!
 
-  // --- Functional Checks ---
-
-  // Check window.api exists
   const apiExists = await mainWindow.evaluate(
     () => typeof (window as unknown as { api: unknown }).api !== 'undefined'
   )
   expect(apiExists).toBe(true)
 
-  // Test display API
   const screensResponse = await mainWindow.evaluate(() =>
     (
       window as unknown as {
-        api: { display: { getScreens: () => { success: boolean; data: unknown } } }
+        api: { display: { getScreens: () => Promise<{ success: boolean; data: unknown }> } }
       }
     ).api.display.getScreens()
   )
@@ -41,21 +23,16 @@ test('API bridge is secure and functional', async () => {
   expect(Array.isArray(screensResponse.data)).toBe(true)
   expect(screensResponse.data!.length).toBeGreaterThan(0)
 
-  // --- Security Checks ---
-
-  // Check window.require is undefined
   const requireExists = await mainWindow.evaluate(
     () => typeof (window as unknown as { require: unknown }).require !== 'undefined'
   )
   expect(requireExists).toBe(false)
 
-  // Check process is not leaked
   const processExists = await mainWindow.evaluate(
     () => typeof (window as unknown as { process: unknown }).process !== 'undefined'
   )
   expect(processExists).toBe(false)
 
-  // Check fs is not accessible
   const fsAccessible = await mainWindow.evaluate(() => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports

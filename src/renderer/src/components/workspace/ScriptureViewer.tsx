@@ -7,6 +7,7 @@ import {
   useSettingsStore
 } from '../../stores'
 import { useToast } from '../ui/Toast'
+import { buildScriptureSlides } from '../../utils/scriptureSlides'
 
 interface ScriptureViewerProps {
   onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
@@ -98,31 +99,16 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const currentSlides = useMemo(() => {
     if (loadedVerses.length === 0 || !activeTranslationId) return []
 
-    // Filter verses in the selected range
     const start = gridSelectionStart ?? 1
     const end = gridSelectionEnd ?? start
     const selectedVerses = loadedVerses.filter((v) => v.verse >= start && v.verse <= end)
 
-    if (selectedVerses.length === 0) return []
-
-    if (scriptureVerseLayout === 'continuous') {
-      const first = selectedVerses[0]
-      const combinedText = selectedVerses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
-      const rangeText =
-        selectedVerses.length > 1
-          ? `${first.bookName} ${first.chapter}:${start}-${end}`
-          : `${first.bookName} ${first.chapter}:${start}`
-      return [
-        {
-          id: `scripture-${first.translationId}-${first.bookNumber}-${first.chapter}-${start}-${end}-continuous`,
-          text: `${rangeText} (${versionSuffix})\n\n${combinedText}`
-        }
-      ]
-    }
-    return selectedVerses.map((v) => ({
-      id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
-      text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
-    }))
+    return buildScriptureSlides(selectedVerses, {
+      layout: scriptureVerseLayout,
+      versionSuffix,
+      rangeStart: start,
+      rangeEnd: end
+    })
   }, [
     loadedVerses,
     activeTranslationId,

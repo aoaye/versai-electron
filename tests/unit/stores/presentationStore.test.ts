@@ -223,4 +223,61 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
     })
     expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
   })
+
+  it('advances live independently of preview', () => {
+    act(() => {
+      usePresentationStore.setState({
+        slides: mockSlides,
+        activeSlideId: 'slide-1',
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-1',
+        loop: true
+      })
+    })
+    act(() => {
+      usePresentationStore.getState().nextSlide()
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
+  })
+
+  it('handles an empty deck without throwing', () => {
+    act(() => {
+      usePresentationStore.setState({
+        slides: [],
+        activeSlideId: '',
+        liveSlides: [],
+        liveSlideId: ''
+      })
+    })
+    expect(() => {
+      act(() => {
+        usePresentationStore.getState().nextSlide()
+        usePresentationStore.getState().prevSlide()
+        usePresentationStore.getState().nextPreviewSlide()
+        usePresentationStore.getState().prevPreviewSlide()
+      })
+    }).not.toThrow()
+    expect(usePresentationStore.getState().liveSlideId).toBe('')
+    expect(usePresentationStore.getState().activeSlideId).toBe('')
+  })
+
+  it('stays on the only slide of a single-slide deck', () => {
+    const single = [{ id: 'only', text: 'Only', duration: 0 }]
+    act(() => {
+      usePresentationStore.setState({
+        slides: single,
+        activeSlideId: 'only',
+        liveSlides: single,
+        liveSlideId: 'only',
+        loop: true
+      })
+    })
+    act(() => {
+      usePresentationStore.getState().nextSlide()
+      usePresentationStore.getState().nextPreviewSlide()
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('only')
+    expect(usePresentationStore.getState().activeSlideId).toBe('only')
+  })
 })

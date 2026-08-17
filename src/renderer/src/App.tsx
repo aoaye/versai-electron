@@ -1,6 +1,28 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { stripSectionMarkers } from './utils/lyricsParser'
 import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
+import { lyricsToSlides } from './utils/lyricsToSlides'
+import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
+import {
+  buildAudiencePayload,
+  buildStagePayload,
+  buildStreamPayload,
+  type OutputSnapshot
+} from './utils/outputPayloads'
+import {
+  applyAgendaItemLive,
+  applyDoubleClickSlideLive,
+  applyMediaHotTake
+} from './live/goLiveSequences'
+import {
+  buildBlankAgendaItem,
+  buildDeckAgendaItem,
+  buildMediaAgendaItem,
+  buildPickedMediaAgendaItem,
+  buildScriptureAgendaItem,
+  buildSongAgendaItem,
+  insertAgendaItems,
+  parseImportedDocumentToSlides
+} from './agenda/addToAgendaBuilders'
 import { useTheme } from './hooks/useTheme'
 import {
   Button,
@@ -50,7 +72,7 @@ import {
 } from './components/workspace/neatConfigs'
 import { GlobalSearchBar } from './components/workspace/GlobalSearchBar'
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
-import { insertAfterActive, SearchResultAction } from './search/insertServiceItem'
+import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
@@ -486,8 +508,6 @@ function App(): React.JSX.Element {
     setLoop,
     setSlides,
     setActiveSlideId,
-    setLiveSlides,
-    setLiveSlideId,
     goLive,
     nextSlide,
     prevSlide,
@@ -749,18 +769,9 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickSlide = useCallback(
     (slideId: string): void => {
-      const targetSlide = slides.find((s) => s.id === slideId)
-      if (!targetSlide) return
-
-      setLiveSlides(slides)
-      setLiveSlideId(slideId)
-      setLiveOutputText(targetSlide.text)
-      if (activeServiceId) {
-        setLiveId(activeServiceId)
-      }
-      useMediaStore.getState().goLiveBackgroundMedia()
+      applyDoubleClickSlideLive(slides, slideId, activeServiceId)
     },
-    [slides, setLiveSlides, setLiveSlideId, setLiveOutputText, activeServiceId, setLiveId]
+    [slides, activeServiceId]
   )
 
   const handleDoubleClickItem = useCallback(
@@ -808,22 +819,14 @@ function App(): React.JSX.Element {
             setActiveSlideId(firstSlide.id)
           }
 
-          // Set live state
-          setLiveSlides(itemSlides)
-          setLiveId(itemId)
-          if (firstSlide) {
-            setLiveSlideId(firstSlide.id)
-            setLiveOutputText(firstSlide.text)
-          } else {
-            setLiveSlideId('')
-            setLiveOutputText('')
-          }
+          applyAgendaItemLive(
+            itemSlides,
+            itemId,
+            Boolean(useMediaStore.getState().previewBackgroundMedia)
+          )
           setLoop(
             item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
           )
-          if (useMediaStore.getState().previewBackgroundMedia) {
-            useMediaStore.getState().goLiveBackgroundMedia()
-          }
           setPreviewBackgroundMedia('')
           toast('Sent item live instantly!', 'success')
         })
@@ -849,20 +852,12 @@ function App(): React.JSX.Element {
           setActiveSlideId(firstSlide.id)
         }
 
-        // Set live state
-        setLiveSlides(itemSlides)
-        setLiveId(itemId)
-        if (firstSlide) {
-          setLiveSlideId(firstSlide.id)
-          setLiveOutputText(firstSlide.text)
-        } else {
-          setLiveSlideId('')
-          setLiveOutputText('')
-        }
+        applyAgendaItemLive(
+          itemSlides,
+          itemId,
+          Boolean(useMediaStore.getState().previewBackgroundMedia)
+        )
         setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
-        if (useMediaStore.getState().previewBackgroundMedia) {
-          useMediaStore.getState().goLiveBackgroundMedia()
-        }
         setPreviewBackgroundMedia('')
         toast('Sent item live instantly!', 'success')
       }
@@ -877,10 +872,7 @@ function App(): React.JSX.Element {
       setSlides,
       setActiveSlideId,
       setActiveServiceId,
-      setLiveSlides,
       setLiveId,
-      setLiveSlideId,
-      setLiveOutputText,
       setLoop,
       setPreviewBackgroundMedia,
       toast
@@ -917,12 +909,7 @@ function App(): React.JSX.Element {
         setPreviewSlideDeck(null)
         setPreviewTitle('')
         void window.api.songs.logRecentUsage(full.id)
-        const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
-        const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-        const parsedSlides = verses.map((verse, index) => ({
-          id: `${full.id}-preview-${index + 1}`,
-          text: verse.trim()
-        }))
+        const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
 
         setSlides(parsedSlides)
         setActiveSlideId(parsedSlides[0]?.id || '')
@@ -985,14 +972,12 @@ function App(): React.JSX.Element {
 
   const handleAddScriptureToFlow = useCallback(
     (title: string, scriptureSlides: { id: string; text: string }[]): void => {
-      const newItemId = `scripture-${Date.now()}`
       const scriptureStore = useScriptureStore.getState()
       const bibleStore = useBibleStore.getState()
-
-      const newItem: ServiceItem = {
-        id: newItemId,
+      const plan = buildScriptureAgendaItem({
+        now: Date.now(),
         title,
-        type: 'scripture',
+        slides: scriptureSlides,
         scriptureRef:
           scriptureStore.activeBook && scriptureStore.activeChapter
             ? {
@@ -1004,14 +989,13 @@ function App(): React.JSX.Element {
                 translationId: bibleStore.activeTranslationId || ''
               }
             : undefined
-      }
+      })
 
-      setSlidesForItem(newItemId, scriptureSlides)
-      setItems(insertAfterActive(items, activeServiceId, newItem))
+      setSlidesForItem(plan.item.id, plan.slides)
+      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
       setHasUnsavedChanges(true)
       toast(`Added "${title}" to Agenda`, 'success')
-
-      handleSelectService(newItemId)
+      handleSelectService(plan.item.id)
     },
     [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
@@ -1020,22 +1004,10 @@ function App(): React.JSX.Element {
     (song: SongWithTags): void => {
       void (async () => {
         const full = await loadFullSong(song)
-        const newItemId = `song-${full.id}-${Date.now()}`
-        const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
-        const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-        const initialSlides = verses.map((verse, index) => ({
-          id: `${newItemId}-${index + 1}`,
-          text: verse.trim()
-        }))
+        const plan = buildSongAgendaItem({ now: Date.now(), song: full })
 
-        const newItem: ServiceItem = {
-          id: newItemId,
-          title: full.title,
-          type: 'song'
-        }
-
-        setSlidesForItem(newItemId, initialSlides)
-        setItems(insertAfterActive(items, activeServiceId, newItem))
+        setSlidesForItem(plan.item.id, plan.slides)
+        setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
         setHasUnsavedChanges(true)
 
         window.api.songs.logRecentUsage(full.id).then((res) => {
@@ -1047,7 +1019,7 @@ function App(): React.JSX.Element {
         toast(`Added "${full.title}" to Agenda`, 'success')
 
         if (items.length === 0) {
-          handleSelectService(newItemId)
+          handleSelectService(plan.item.id)
         }
       })()
     },
@@ -1081,29 +1053,13 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
 
-      let parsedSlides: ProjectSlide[] = []
-      let loopVal = true
-      if (deck.content) {
-        try {
-          const data = JSON.parse(deck.content)
-          if (data && typeof data === 'object' && !Array.isArray(data)) {
-            parsedSlides = data.slides || []
-            loopVal = data.loop !== undefined ? data.loop : true
-          } else if (Array.isArray(data)) {
-            parsedSlides = data
-          }
-        } catch (e) {
-          console.error('Failed to parse slide deck content:', e)
-        }
-      }
+      const parsed = parseSlideDeckContent(deck.content, {
+        emptyFallback: { id: `${deck.id}-preview-1`, text: deck.title }
+      })
 
-      if (parsedSlides.length === 0) {
-        parsedSlides = [{ id: `${deck.id}-preview-1`, text: deck.title }]
-      }
-
-      setSlides(parsedSlides)
-      setLoop(loopVal)
-      setActiveSlideId(parsedSlides[0]?.id || '')
+      setSlides(parsed.slides)
+      setLoop(parsed.loop)
+      setActiveSlideId(parsed.slides[0]?.id || '')
       setActiveServiceId('')
       setActiveLibraryTab('songs')
       setCenterPaneTab('slides')
@@ -1121,40 +1077,18 @@ function App(): React.JSX.Element {
 
   const handleAddSlideDeckToFlow = useCallback(
     (deck: SlideInfo): void => {
-      const newItemId = `presentation-${Date.now()}`
-      let parsedSlides: ProjectSlide[] = []
-      let loopVal = true
-      if (deck.content) {
-        try {
-          const data = JSON.parse(deck.content)
-          if (data && typeof data === 'object' && !Array.isArray(data)) {
-            parsedSlides = data.slides || []
-            loopVal = data.loop !== undefined ? data.loop : true
-          } else if (Array.isArray(data)) {
-            parsedSlides = data
-          }
-        } catch (e) {
-          console.error('Failed to parse slide deck content:', e)
-        }
-      }
-
-      if (parsedSlides.length === 0) {
-        parsedSlides = [{ id: `${newItemId}-1`, text: deck.title }]
-      }
-
-      const newItem: ServiceItem = {
-        id: newItemId,
+      const plan = buildDeckAgendaItem({
+        now: Date.now(),
         title: deck.title,
-        type: 'presentation',
-        loop: loopVal
-      }
+        content: deck.content
+      })
 
-      setSlidesForItem(newItemId, parsedSlides)
-      setItems(insertAfterActive(items, activeServiceId, newItem))
+      setSlidesForItem(plan.item.id, plan.slides)
+      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
       setHasUnsavedChanges(true)
       toast(`Added "${deck.title}" to Agenda`, 'success')
 
-      handleSelectService(newItemId)
+      handleSelectService(plan.item.id)
     },
     [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
@@ -1165,32 +1099,20 @@ function App(): React.JSX.Element {
       setActiveLibraryTab('songs')
       setPreviewSong(null)
       setPreviewSlideDeck(null)
-      setPreviewBackgroundMedia(filePath)
-      useMediaStore.getState().goLiveBackgroundMedia()
+      applyMediaHotTake(filePath)
       toast(`Presenting media live`, 'success')
     },
-    [setPreviewBackgroundMedia, setActiveLibraryTab, toast]
+    [setActiveLibraryTab, toast]
   )
 
   const handleAddMediaToFlow = useCallback(
     (media: MediaInfo): void => {
-      const newItemId = `media-${Date.now()}`
-      const newItem: ServiceItem = {
-        id: newItemId,
-        title: media.title,
-        type: 'media',
-        filePath: media.filePath,
-        mediaType: media.mediaType,
-        loop: media.loop !== null ? !!media.loop : media.mediaType === 'background',
-        preload: media.preload || 'auto'
-      }
-
-      setSlidesForItem(newItemId, [])
-      setItems(insertAfterActive(items, activeServiceId, newItem))
+      const plan = buildMediaAgendaItem({ now: Date.now(), media })
+      setSlidesForItem(plan.item.id, plan.slides)
+      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
       setHasUnsavedChanges(true)
       toast(`Added "${media.title}" to Agenda`, 'success')
-
-      handleSelectService(newItemId)
+      handleSelectService(plan.item.id)
     },
     [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
   )
@@ -1282,22 +1204,10 @@ function App(): React.JSX.Element {
           await fetchSlides()
 
           if (previewSlideDeck && previewSlideDeck.id === deckId) {
-            let parsedSlides: ProjectSlide[] = []
-            let loopVal = true
-            try {
-              const data = JSON.parse(deckContent)
-              if (data && typeof data === 'object' && !Array.isArray(data)) {
-                parsedSlides = data.slides || []
-                loopVal = data.loop !== undefined ? data.loop : true
-              } else if (Array.isArray(data)) {
-                parsedSlides = data
-              }
-            } catch (e) {
-              console.error(e)
-            }
-            setSlides(parsedSlides)
-            setLoop(loopVal)
-            setActiveSlideId(parsedSlides[0]?.id || '')
+            const parsed = parseSlideDeckContent(deckContent)
+            setSlides(parsed.slides)
+            setLoop(parsed.loop)
+            setActiveSlideId(parsed.slides[0]?.id || '')
           }
 
           setEditingSlideDeck((prev) => {
@@ -1551,37 +1461,13 @@ function App(): React.JSX.Element {
         ])
         .then((res) => {
           if (!res.success || !res.data) return
-          const filePath = res.data
-          const ext = filePath.split('.').pop()?.toLowerCase() || ''
-          const baseName =
-            filePath.replace(/\\/g, '/').split('/').pop()?.split('.').shift() || 'Media File'
-
-          let mediaType: 'image' | 'video' | 'audio' | 'background' = 'video'
-          if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) {
-            mediaType = 'audio'
-          } else if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'].includes(ext)) {
-            mediaType = 'image'
-          }
-
-          const newItemId = `media-${Date.now()}`
-          const newItem: ServiceItem = {
-            id: newItemId,
-            title: baseName,
-            type: 'media',
-            filePath,
-            mediaType,
-            loop: false,
-            preload: 'auto'
-          }
-
-          setSlidesForItem(newItemId, [])
-
-          setItems([...items, newItem])
+          const plan = buildPickedMediaAgendaItem({ now: Date.now(), filePath: res.data })
+          setSlidesForItem(plan.item.id, plan.slides)
+          setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
           setHasUnsavedChanges(true)
-          toast(`Added media "${baseName}" to Agenda`, 'success')
-
+          toast(`Added media "${plan.item.title}" to Agenda`, 'success')
           if (items.length === 0) {
-            handleSelectService(newItemId)
+            handleSelectService(plan.item.id)
           }
         })
       return
@@ -1758,137 +1644,36 @@ function App(): React.JSX.Element {
 
         const contentStr = readRes.data as string
         const newItemId = `doc-${Date.now()}`
-        let initialSlides: Slide[] = []
-        let docType: 'song' | 'presentation' = 'presentation'
-        let title = baseName
+        const parsedDoc = parseImportedDocumentToSlides(contentStr, ext, newItemId, baseName)
 
-        if (ext === 'json') {
-          try {
-            const data = JSON.parse(contentStr) as Record<string, unknown>
-            if (Array.isArray(data)) {
-              initialSlides = (data as unknown[]).map((text: unknown, index: number) => ({
-                id: `${newItemId}-${index}`,
-                text:
-                  typeof text === 'string'
-                    ? text
-                    : text &&
-                        typeof text === 'object' &&
-                        'text' in text &&
-                        typeof (text as Record<string, unknown>).text === 'string'
-                      ? String((text as Record<string, unknown>).text)
-                      : JSON.stringify(text)
-              }))
-            } else if (data && typeof data === 'object') {
-              if (data.type === 'song' || data.verses || data.lyrics) {
-                docType = 'song'
-                title = typeof data.title === 'string' ? data.title : baseName
-                const verses = (data.verses || data.lyrics || []) as unknown[]
-                initialSlides = verses.map((v: unknown, index: number) => {
-                  if (typeof v === 'string') return { id: `${newItemId}-${index}`, text: v }
-                  const vObj = v as Record<string, unknown>
-                  const name =
-                    typeof vObj?.name === 'string'
-                      ? vObj.name
-                      : typeof vObj?.label === 'string'
-                        ? vObj.label
-                        : ''
-                  const text = typeof vObj?.text === 'string' ? vObj.text : ''
-                  return { id: `${newItemId}-${index}`, text: name ? `${name}\n${text}` : text }
-                })
-              } else {
-                title = typeof data.title === 'string' ? data.title : baseName
-                const slides = (data.slides || []) as unknown[]
-                initialSlides = slides.map((s: unknown, index: number) => {
-                  if (typeof s === 'string') return { id: `${newItemId}-${index}`, text: s }
-                  const sObj = s as Record<string, unknown>
-                  return {
-                    id: `${newItemId}-${index}`,
-                    text: typeof sObj?.text === 'string' ? sObj.text : '',
-                    imagePath: typeof sObj?.imagePath === 'string' ? sObj.imagePath : undefined
-                  }
-                })
-              }
-            }
-          } catch {
-            initialSlides = [{ id: `${newItemId}-1`, text: contentStr }]
-          }
-        } else {
-          const lines = contentStr.split('\n')
-          const hasChords = lines.some((l) => l.includes('[') && l.includes(']'))
-          if (hasChords || ext === 'chordpro' || ext === 'cho' || ext === 'pro') {
-            docType = 'song'
-            const parsedText = contentStr.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\}/g, '')
-            const blocks = parsedText.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
-            initialSlides = blocks.map((block, index) => ({
-              id: `${newItemId}-${index}`,
-              text: block.trim()
-            }))
-          } else {
-            const blocks = contentStr.split(/\r?\n\r?\n/).filter((b) => b.trim().length > 0)
-            initialSlides = blocks.map((block, index) => ({
-              id: `${newItemId}-${index}`,
-              text: block.trim()
-            }))
-          }
+        const newItem: ServiceItem = {
+          id: newItemId,
+          title: parsedDoc.title,
+          type: parsedDoc.docType
         }
-
-        if (initialSlides.length === 0) {
-          initialSlides = [{ id: `${newItemId}-1`, text: contentStr || 'Empty Document' }]
-        }
-
-        const newItem: ServiceItem = { id: newItemId, title, type: docType }
-        setSlidesForItem(newItemId, initialSlides)
-        setItems([...items, newItem])
+        setSlidesForItem(newItemId, parsedDoc.slides)
+        setItems(insertAgendaItems(items, activeServiceId, newItem, 'append'))
         setHasUnsavedChanges(true)
-        toast(`Added "${title}" to Agenda`, 'success')
+        toast(`Added "${parsedDoc.title}" to Agenda`, 'success')
         if (items.length === 0) handleSelectService(newItemId)
       })()
       return
     }
 
     const count = items.length + 1
-    const newItemId = `${type}-${Date.now()}`
+    const plan = buildBlankAgendaItem({
+      now: Date.now(),
+      type,
+      count
+    })
 
-    let title = ''
-    let initialSlides: Slide[] = []
-
-    switch (type) {
-      case 'song':
-        title = `New Worship Song ${count}`
-        initialSlides = [
-          { id: `${newItemId}-1`, text: `${title}\nVerse 1 text goes here...` },
-          { id: `${newItemId}-2`, text: 'Chorus\nChorus text goes here...' }
-        ]
-        break
-      case 'scripture':
-        title = `New Scripture Reference ${count}`
-        initialSlides = [
-          { id: `${newItemId}-1`, text: `Scripture Passage\n\nEnter verse text here...` }
-        ]
-        break
-      case 'presentation':
-        title = `New Presentation ${count}`
-        initialSlides = [{ id: `${newItemId}-1`, text: `Slide Title\n\n- Point 1\n- Point 2` }]
-        break
-      case 'other':
-        title = `New Item ${count}`
-        initialSlides = [{ id: `${newItemId}-1`, text: `New Item\n\nEnter details here...` }]
-        break
-    }
-
-    const newItem: ServiceItem = {
-      id: newItemId,
-      title,
-      type
-    }
-
-    setSlidesForItem(newItemId, initialSlides)
-    setItems([...items, newItem])
+    setSlidesForItem(plan.item.id, plan.slides)
+    setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
     setHasUnsavedChanges(true)
     toast(`Added new ${type} item to Agenda`, 'success')
 
     if (items.length === 0) {
-      handleSelectService(newItemId)
+      handleSelectService(plan.item.id)
     }
   }
 
@@ -2404,12 +2189,7 @@ function App(): React.JSX.Element {
               clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
               setPreviewSong(full)
               setPreviewTitle('')
-              const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
-              const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-              const parsedSlides = verses.map((verse, index) => ({
-                id: `${full.id}-preview-${index + 1}`,
-                text: verse.trim()
-              }))
+              const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
               setSlides(parsedSlides)
               setActiveSlideId(parsedSlides[0]?.id || '')
               setActiveServiceId('')
@@ -2841,13 +2621,9 @@ function App(): React.JSX.Element {
   useEffect(() => {
     const syncAudience = (): void => {
       const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
-
       const { liveBackgroundMedia, playback } = useMediaStore.getState()
       const { liveSlideId, liveSlides, isTimerActive, countdownTimeLeft } =
         usePresentationStore.getState()
-      const activeLiveSlide = liveSlides.find((s) => s.id === liveSlideId)
-      const isLiveScripture = !!liveSlideId?.startsWith('scripture-')
-
       const {
         defaultTransition,
         defaultTransitionDuration,
@@ -2861,14 +2637,15 @@ function App(): React.JSX.Element {
         outputs
       } = useSettingsStore.getState()
 
-      window.api.audience.sendSyncPayload({
+      const snapshot: OutputSnapshot = {
         isBlackout,
         isLogoOnly,
         isClear,
-        activeLiveSlide,
         liveOutputText,
-        isLiveScripture,
         liveBackgroundMedia,
+        playback,
+        liveSlideId,
+        liveSlides,
         isTimerActive,
         countdownTimeLeft,
         defaultTransition,
@@ -2880,45 +2657,13 @@ function App(): React.JSX.Element {
         scriptureVerseLayout,
         churchLogoPath,
         defaultPresentationFont,
-        profile: outputs?.audience || { id: 'audience', layout: 'full', backgroundMode: 'theme' },
-        playback
-      })
+        outputs,
+        currentTime: new Date()
+      }
 
-      window.api.stage?.sendSyncPayload({
-        isBlackout,
-        isLogoOnly,
-        isClear,
-        activeLiveSlide,
-        liveOutputText,
-        isLiveScripture,
-        isTimerActive,
-        countdownTimeLeft,
-        currentTime: new Date(),
-        churchLogoPath,
-        defaultPresentationFont,
-        profile: outputs?.stage || { id: 'stage', layout: 'confidence', backgroundMode: 'black' },
-        playback
-      })
-
-      window.api.stream?.sendSyncPayload({
-        isBlackout,
-        isLogoOnly,
-        isClear,
-        activeLiveSlide,
-        liveOutputText,
-        isLiveScripture,
-        liveBackgroundMedia,
-        isTimerActive,
-        countdownTimeLeft,
-        churchLogoPath,
-        defaultPresentationFont,
-        profile: outputs?.stream || {
-          id: 'stream',
-          layout: 'lower-third',
-          backgroundMode: 'black'
-        },
-        playback
-      })
+      window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))
+      window.api.stage?.sendSyncPayload(buildStagePayload(snapshot))
+      window.api.stream?.sendSyncPayload(buildStreamPayload(snapshot))
     }
 
     const unsubOutput = useOutputStore.subscribe(syncAudience)
@@ -3543,12 +3288,7 @@ function App(): React.JSX.Element {
 
                             setPreviewSong(full)
                             setPreviewTitle('')
-                            const cleanLyrics = full.lyrics ? stripSectionMarkers(full.lyrics) : ''
-                            const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-                            const parsedSlides = verses.map((verse, index) => ({
-                              id: `${full.id}-preview-${index + 1}`,
-                              text: verse.trim()
-                            }))
+                            const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
                             setSlides(parsedSlides)
                             setActiveSlideId(parsedSlides[0]?.id || '')
                             setActiveServiceId('')

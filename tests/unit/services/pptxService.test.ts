@@ -10,6 +10,12 @@ jest.mock('../../../src/db/repositories/slideRepository', () => ({
   createSlide: jest.fn().mockResolvedValue(undefined)
 }))
 
+jest.mock('../../../src/main/services/libreOfficeConvert', () => ({
+  convertPresentationToPdf: jest.fn().mockResolvedValue({
+    error: 'LibreOffice unavailable (test)'
+  })
+}))
+
 describe('PowerPoint Dual Import Pipeline — VRS-048', () => {
   describe('pptxParser — parseSlideXml', () => {
     it('extracts slide title and body paragraphs accurately', () => {
@@ -147,16 +153,222 @@ describe('PowerPoint Dual Import Pipeline — VRS-048', () => {
       const result = await importPptxPresentation(samplePptxPath)
 
       expect(result.deck).toBeDefined()
-      expect(result.visualSource).toBe('powerpoint')
       expect(result.deck!.category).toBe('General')
       expect(result.deck!.content).toBeDefined()
-
-      const parsedContent = JSON.parse(result.deck!.content!)
-      expect(parsedContent.type).toBe('powerpoint')
-      expect(Array.isArray(parsedContent.slides)).toBe(true)
-      expect(parsedContent.visualSource).toBe('powerpoint')
-
       expect(slideRepo.createSlide).toHaveBeenCalledWith(result.deck)
+
+      // COM PNG export only runs on Windows; other platforms fall through to
+      // LibreOffice / text-only. Lock the Windows path; elsewhere persist a deck.
+      if (process.platform === 'win32') {
+        expect(result.visualSource).toBe('powerpoint')
+        const parsedContent = JSON.parse(result.deck!.content!)
+        expect(parsedContent.type).toBe('powerpoint')
+        expect(Array.isArray(parsedContent.slides)).toBe(true)
+        expect(parsedContent.visualSource).toBe('powerpoint')
+      } else {
+        expect(['text-only', 'libreoffice', 'powerpoint']).toContain(result.visualSource)
+      }
     })
   })
+})
+
+describe('pptxParser / import — cases migrated from challenger1_m3', () => {
+  let tempDir: string
+
+  beforeEach(async () => {
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'pptx-challenger-'))
+    jest.clearAllMocks()
+  })
+
+  afterEach(async () => {
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+  })
+
+  it('handles unclosed shape tags without crashing', () => {
+    expect(parseSlideXml('<p:sp><p:txBody><a:p><a:t>Unclosed shape')).toEqual({
+      title: '',
+      body: '',
+      text: ''
+    })
+  })
+
+  it('handles garbage input without throwing', () => {
+    const result = parseSlideXml('\x00\x01\x02<xml>>>></<<broken tags binary content %$#@!')
+    expect(result.title).toBeDefined()
+    expect(result.body).toBeDefined()
+  })
+
+  it('handles nested corrupt shapes and empty <a:t> elements', () => {
+    const xml = `
+      <p:sp>
+        <p:txBody>
+          <a:p><a:r><a:t></a:t></a:r></a:p>
+          <a:p><a:r><a:t>   </a:t></a:r></a:p>
+          <a:p><a:r><a:t>Valid Text</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+    `
+    const result = parseSlideXml(xml)
+    expect(result.title).toBe('Valid Text')
+    expect(result.body).toBe('')
+    expect(result.text).toBe('Valid Text')
+  })
+
+  it('uses the first non-empty paragraph as title when no title placeholder exists', () => {
+    const xml = `
+      <p:sp>
+        <p:txBody>
+          <a:p><a:r><a:t>Header Paragraph (No Tag)</a:t></a:r></a:p>
+          <a:p><a:r><a:t>Second Paragraph Body</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:txBody>
+          <a:p><a:r><a:t>Third Paragraph Body</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+    `
+    const result = parseSlideXml(xml)
+    expect(result.title).toBe('Header Paragraph (No Tag)\nSecond Paragraph Body')
+    expect(result.body).toBe('Third Paragraph Body')
+  })
+
+  it('differentiates ctrTitle placeholders from body shapes', () => {
+    const xml = `
+      <p:sp>
+        <p:nvSpPr><p:nvPr><p:ph type="ctrTitle"/></p:nvPr></p:nvSpPr>
+        <p:txBody>
+          <a:p><a:r><a:t>Centered Title</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:txBody>
+          <a:p><a:r><a:t>Body Paragraph</a:t></a:r></a:p>
+        </p:txBody>
+      </p:sp>
+    `
+    const result = parseSlideXml(xml)
+    expect(result.title).toBe('Centered Title')
+    expect(result.body).toBe('Body Paragraph')
+  })
+
+  it('handles empty slide XML', () => {
+    expect(parseSlideXml('<p:sld></p:sld>')).toEqual({ title: '', body: '', text: '' })
+  })
+
+  it('unescapes XML entities and keeps unicode', () => {
+    const xml = `
+      <p:sp>
+        <p:nvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>
+        <p:txBody>
+          <a:p>
+            <a:r><a:t>Fish &amp; Chips &lt;Fresh&gt;</a:t></a:r>
+          </a:p>
+        </p:txBody>
+      </p:sp>
+      <p:sp>
+        <p:txBody>
+          <a:p>
+            <a:r><a:t>Multilingual: 耶稣 Cafe</a:t></a:r>
+          </a:p>
+        </p:txBody>
+      </p:sp>
+    `
+    const parsed = parseSlideXml(xml)
+    expect(parsed.title).toBe('Fish & Chips <Fresh>')
+    expect(parsed.body).toContain('耶稣')
+  })
+
+  it('sorts slide10 after slide2 and before slide100', async () => {
+    const slidesDir = path.join(tempDir, 'ppt', 'slides')
+    await fs.mkdir(slidesDir, { recursive: true })
+    await fs.writeFile(
+      path.join(slidesDir, 'slide10.xml'),
+      `<p:sp><p:txBody><a:p><a:t>Slide Ten</a:t></a:p></p:txBody></p:sp>`
+    )
+    await fs.writeFile(
+      path.join(slidesDir, 'slide2.xml'),
+      `<p:sp><p:txBody><a:p><a:t>Slide Two</a:t></a:p></p:txBody></p:sp>`
+    )
+    await fs.writeFile(
+      path.join(slidesDir, 'slide1.xml'),
+      `<p:sp><p:txBody><a:p><a:t>Slide One</a:t></a:p></p:txBody></p:sp>`
+    )
+    await fs.writeFile(
+      path.join(slidesDir, 'slide100.xml'),
+      `<p:sp><p:txBody><a:p><a:t>Slide One Hundred</a:t></a:p></p:txBody></p:sp>`
+    )
+    const results = await parseUnpackedPptxFolder(tempDir)
+    expect(results.map((r) => r.text)).toEqual(
+      expect.arrayContaining(['Slide One', 'Slide Two', 'Slide Ten', 'Slide One Hundred'])
+    )
+    expect(results[0].text).toContain('Slide One')
+    expect(results[1].text).toContain('Slide Two')
+    expect(results[2].text).toContain('Slide Ten')
+    expect(results[3].text).toContain('Slide One Hundred')
+  })
+
+  it('gracefully handles COM script execution failure by creating fallback slide structure', async () => {
+    const pptxPath = path.join(tempDir, 'test_fallback.pptx')
+    await fs.writeFile(pptxPath, 'dummy file')
+
+    jest.spyOn(pptxService.pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+      success: false,
+      slideCount: 0,
+      images: [],
+      unpackedDir: path.join(tempDir, 'unpacked'),
+      error: 'COM unavailable'
+    })
+    jest.spyOn(pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+      success: false,
+      slideCount: 0,
+      images: [],
+      unpackedDir: path.join(tempDir, 'unpacked'),
+      error: 'COM unavailable'
+    })
+
+    const result = await importPptxPresentation(pptxPath)
+
+    expect(result).toBeDefined()
+    expect(result.title).toBe('test_fallback')
+    expect(result.deck).toBeDefined()
+    expect(result.visualSource).toBe('text-only')
+
+    const content = JSON.parse(result.deck!.content!)
+    expect(content.type).toBe('powerpoint')
+    expect(content.slides.length).toBe(1)
+    expect(content.slides[0].title).toBe('Slide 1')
+    expect(content.slides[0].layout).toBe('text-only')
+    expect(content.slides[0].backgroundType).toBe('color')
+    expect(slideRepo.createSlide).toHaveBeenCalledWith(result.deck)
+  }, 15000)
+
+  it('handles file paths with spaces, brackets, and special characters', async () => {
+    const spaceDir = path.join(tempDir, 'Folder With Spaces & (Special) [Chars]')
+    await fs.mkdir(spaceDir, { recursive: true })
+    const spacePptx = path.join(spaceDir, 'Presentation Deck #1 (Final).pptx')
+    await fs.writeFile(spacePptx, 'dummy')
+
+    jest.spyOn(pptxService.pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+      success: false,
+      slideCount: 0,
+      images: [],
+      unpackedDir: path.join(spaceDir, 'unpacked'),
+      error: 'COM unavailable'
+    })
+    jest.spyOn(pptxService, 'runPowerShellPptxExport').mockResolvedValue({
+      success: false,
+      slideCount: 0,
+      images: [],
+      unpackedDir: path.join(spaceDir, 'unpacked'),
+      error: 'COM unavailable'
+    })
+
+    const result = await importPptxPresentation(spacePptx)
+    expect(result.title).toBe('Presentation Deck #1 (Final)')
+    expect(result.deck).toBeDefined()
+
+    const content = JSON.parse(result.deck!.content!)
+    expect(content.sourceFile).toBe(spacePptx)
+  }, 15000)
 })
