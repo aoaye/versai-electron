@@ -34,17 +34,9 @@ import {
   PanelErrorBoundary
 } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
-import {
-  Monitor,
-  TextT,
-  Gear,
-  Trash,
-  Timer,
-  Plus,
-  UploadSimple,
-  Sliders
-} from '@phosphor-icons/react'
 import { ServiceFlow, ServiceItem } from './components/workspace/ServiceFlow'
+import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
+import { TextT } from '@phosphor-icons/react'
 import {
   ProjectData,
   ProjectMetadata,
@@ -70,7 +62,6 @@ import {
   isNeatConfigName,
   isPlayableMediaPath
 } from './components/workspace/neatConfigs'
-import { GlobalSearchBar } from './components/workspace/GlobalSearchBar'
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
@@ -319,19 +310,6 @@ const PRESET_TEMPLATES: ServiceTemplate[] = [
 
 // Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
-const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
-
-const getPresetLabel = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  if (secs === 0) return `${mins} Min`
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
 function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
   const { toast, updateToast } = useToast()
@@ -376,10 +354,7 @@ function App(): React.JSX.Element {
   const [newTemplateDesc, setNewTemplateDesc] = useState('')
   const [newProjectTemplateId, setNewProjectTemplateId] = useState('blank')
 
-  // Notes Modal, Clear All,  // Pre-service Countdown Timer
-  const [isTimerDropdownOpen, setIsTimerDropdownOpen] = useState(false)
-  const [customMin, setCustomMin] = useState<string>('5')
-  const [customSec, setCustomSec] = useState<string>('0')
+  // Notes Modal, Clear All
   const [noteEditingItemId, setNoteEditingItemId] = useState<string | null>(null)
   const [noteText, setNoteText] = useState('')
   const [isClearAllModalOpen, setIsClearAllModalOpen] = useState(false)
@@ -2786,7 +2761,7 @@ function App(): React.JSX.Element {
 
   return (
     <>
-      <div className="w-screen h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
+      <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
         <TitleBar
           projectName={projectName}
           onNewPlan={() => setIsNewProjectModalOpen(true)}
@@ -2831,369 +2806,57 @@ function App(): React.JSX.Element {
             </div>
           </div>
         )}
-        {/* 1. Top Bar Header */}
-        <header className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between select-none shrink-0 backdrop-blur-md">
-          {/* Left: Save Status Badge & Search Bar */}
-          <div className="flex items-center gap-md">
-            {activeProject ? (
-              <span
-                className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none transition-all duration-normal ${
-                  autosaveStatus === 'saving'
-                    ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
-                    : hasUnsavedChanges || autosaveStatus === 'error'
-                      ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                      : 'bg-action-success/10 text-action-success border-action-success/20'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    autosaveStatus === 'saving'
-                      ? 'bg-action-primary animate-pulse'
-                      : hasUnsavedChanges || autosaveStatus === 'error'
-                        ? 'bg-action-warning animate-pulse'
-                        : 'bg-action-success'
-                  }`}
-                />
-                {autosaveStatus === 'saving'
-                  ? 'Saving'
-                  : hasUnsavedChanges || autosaveStatus === 'error'
-                    ? 'Unsaved Changes'
-                    : 'Saved'}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none">
-                No Plan Loaded
-              </span>
-            )}
-
-            {/* Global Search */}
-            <GlobalSearchBar
-              inputRef={searchInputRef}
-              query={searchQuery}
-              onQueryChange={setSearchQuery}
-              onFocusChange={setIsSearchFocused}
-              onSearch={runWorkspaceSearch}
-              onSelectResult={onSearchSelect}
-              onResultAction={handleGlobalSearchAction}
-            />
-          </div>
-
-          {/* Center: Contextual Action Tabs for Songs Library */}
-          <div className="flex items-center justify-center flex-1">
-            {activeLibraryTab === 'songs' && (
-              <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill flex gap-4xs shrink-0 select-none">
-                <button
-                  type="button"
-                  onClick={handleNewSongAction}
-                  className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
-                    isNewSong && !isImportingSong
-                      ? 'bg-action-accent text-white shadow-xs'
-                      : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
-                  }`}
-                >
-                  <Plus size={10} weight="bold" />
-                  New Song
-                </button>
-                <button
-                  type="button"
-                  onClick={handleImportSongAction}
-                  className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
-                    isImportingSong
-                      ? 'bg-action-accent text-white shadow-xs'
-                      : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
-                  }`}
-                >
-                  <UploadSimple size={10} weight="bold" />
-                  Import Song
-                </button>
-              </div>
-            )}
-            {activeLibraryTab === 'scriptures' && (
-              <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill flex gap-4xs shrink-0 select-none">
-                <button
-                  type="button"
-                  onClick={() => setIsScriptureStyleModalOpen(true)}
-                  className="px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary"
-                >
-                  <Sliders size={10} weight="bold" />
-                  Style Settings
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Right: Transition Settings, View Toggles, Theme Toggle */}
-          <div className="flex items-center gap-xs">
-            {/* Transition Controls */}
-            <div className="flex items-center gap-xs">
-              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                Transition:
-              </span>
-              <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs shrink-0">
-                {(['cut', 'fade', 'dissolve'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => updateSettings({ defaultTransition: t })}
-                    className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                      defaultTransition === t
-                        ? 'bg-action-primary text-white shadow-xs'
-                        : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-xs ml-xs">
-              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                Duration:
-              </span>
-              <input
-                type="range"
-                min="100"
-                max="2000"
-                step="50"
-                value={defaultTransitionDuration}
-                onChange={(e) =>
-                  updateSettings({ defaultTransitionDuration: parseInt(e.target.value) })
-                }
-                className="w-20 accent-action-primary cursor-pointer animate-fade-in"
-              />
-              <span className="text-[10px] font-semibold text-text-secondary w-10">
-                {defaultTransitionDuration}ms
-              </span>
-            </div>
-
-            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-            {/* Toggle outputs button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleToggleOutput}
-              className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-                isOutputVisible
-                  ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-              title="Toggle Output Display Panel"
-            >
-              <Monitor size={13} weight="bold" />
-              <span>Monitor</span>
-            </Button>
-
-            {/* Toggle editor focus button */}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleToggleEditorFocus}
-              className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-                isEditorFocused
-                  ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-              title="Toggle Full-Screen Editor View"
-            >
-              <TextT size={13} weight="bold" />
-              <span>Editor Focus</span>
-            </Button>
-
-            {/* Countdown Timer Dropdown */}
-            <div className="relative">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
-                className={`text-[11px] font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
-                  isTimerActive
-                    ? 'text-status-live bg-background-secondary font-bold'
-                    : 'text-text-secondary hover:text-text-primary'
-                }`}
-                title="Worship Service Countdown Timer"
-              >
-                <Timer size={13} weight="bold" />
-                <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
-              </Button>
-              {isTimerDropdownOpen && (
-                <div className="absolute top-[34px] right-0 bg-background-elevated border border-border rounded-md shadow-lg p-xs z-50 w-[180px] flex flex-col gap-2xs animate-fade-in">
-                  <div className="text-[10px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-                    Countdown Timer
-                  </div>
-
-                  {timerPresets.map((seconds) => (
-                    <div
-                      key={seconds}
-                      className="flex items-center justify-between hover:bg-background-secondary rounded-sm pr-xs text-[10px] h-6 group"
-                    >
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          startTimer(seconds)
-                          setIsTimerDropdownOpen(false)
-                        }}
-                        className="text-left text-[10px] h-6 justify-start flex-1 hover:bg-transparent px-2xs"
-                      >
-                        Start {getPresetLabel(seconds)} Timer
-                      </Button>
-                      {seconds !== 300 && seconds !== 600 && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            removeTimerPreset(seconds)
-                          }}
-                          className="text-text-muted hover:text-status-recording transition-colors p-[2px] cursor-pointer"
-                          title="Remove preset"
-                        >
-                          <Trash size={11} />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-
-                  <div className="h-[1px] bg-border-subtle my-[2px]" />
-                  <div className="text-[9px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-                    Custom Duration
-                  </div>
-                  <div className="flex items-center gap-xs px-2xs py-[2px]">
-                    <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                      <input
-                        type="number"
-                        min="0"
-                        max="599"
-                        value={customMin}
-                        onChange={(e) => setCustomMin(e.target.value)}
-                        className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
-                        placeholder="Min"
-                      />
-                      <span className="text-[9px] text-text-muted ml-[2px]">m</span>
-                    </div>
-                    <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                      <input
-                        type="number"
-                        min="0"
-                        max="59"
-                        value={customSec}
-                        onChange={(e) => setCustomSec(e.target.value)}
-                        className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
-                        placeholder="Sec"
-                      />
-                      <span className="text-[9px] text-text-muted ml-[2px]">s</span>
-                    </div>
-                  </div>
-                  <div className="flex gap-xs px-2xs py-[2px] mt-2xs">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        const m = parseInt(customMin) || 0
-                        const s = parseInt(customSec) || 0
-                        const totalSeconds = m * 60 + s
-                        if (totalSeconds > 0) {
-                          startTimer(totalSeconds)
-                          setIsTimerDropdownOpen(false)
-                        } else {
-                          toast('Please enter a duration greater than 0', 'danger')
-                        }
-                      }}
-                      className="flex-1 text-[9px] h-5 py-0"
-                    >
-                      Start
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        const m = parseInt(customMin) || 0
-                        const s = parseInt(customSec) || 0
-                        const totalSeconds = m * 60 + s
-                        if (totalSeconds > 0) {
-                          addTimerPreset(totalSeconds)
-                          toast('Preset saved!', 'success')
-                        } else {
-                          toast('Please enter a duration greater than 0', 'danger')
-                        }
-                      }}
-                      className="flex-1 text-[9px] h-5 py-0"
-                    >
-                      Save
-                    </Button>
-                  </div>
-
-                  <div className="h-[1px] bg-border-subtle my-[2px]" />
-                  <div className="flex gap-2xs">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        stopTimer()
-                        setIsTimerDropdownOpen(false)
-                      }}
-                      className="flex-1 text-[10px] h-6"
-                    >
-                      Stop
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        resetTimer()
-                        setIsTimerDropdownOpen(false)
-                      }}
-                      className="flex-1 text-[10px] h-6"
-                    >
-                      Reset
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsSettingsModalOpen(true)}
-              className="text-[11px] font-semibold h-7"
-            >
-              <Gear size={13} weight="bold" />
-              <span>Settings</span>
-            </Button>
-
-            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-
-            {/* Theme Selector */}
-            <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
-              {(['dark', 'light', 'system'] as const).map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTheme(t)}
-                  className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                    theme === t
-                      ? 'bg-action-primary text-white shadow-xs'
-                      : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          </div>
-        </header>
+        <WorkspaceHeader
+          hasActiveProject={!!activeProject}
+          autosaveStatus={autosaveStatus}
+          hasUnsavedChanges={hasUnsavedChanges}
+          searchInputRef={searchInputRef}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          onSearchFocusChange={setIsSearchFocused}
+          onSearch={runWorkspaceSearch}
+          onSelectResult={onSearchSelect}
+          onResultAction={handleGlobalSearchAction}
+          activeLibraryTab={activeLibraryTab}
+          isNewSong={isNewSong}
+          isImportingSong={isImportingSong}
+          onNewSong={handleNewSongAction}
+          onImportSong={handleImportSongAction}
+          onOpenScriptureStyle={() => setIsScriptureStyleModalOpen(true)}
+          defaultTransition={defaultTransition}
+          defaultTransitionDuration={defaultTransitionDuration}
+          onTransitionChange={(t) => updateSettings({ defaultTransition: t })}
+          onDurationChange={(ms) => updateSettings({ defaultTransitionDuration: ms })}
+          isOutputVisible={isOutputVisible}
+          onToggleOutput={handleToggleOutput}
+          isEditorFocused={isEditorFocused}
+          onToggleEditorFocus={handleToggleEditorFocus}
+          isTimerActive={isTimerActive}
+          countdownTimeLeft={countdownTimeLeft}
+          timerPresets={timerPresets}
+          onStartTimer={startTimer}
+          onStopTimer={stopTimer}
+          onResetTimer={resetTimer}
+          onRemoveTimerPreset={removeTimerPreset}
+          onAddTimerPreset={addTimerPreset}
+          onNotify={toast}
+          onOpenSettings={() => setIsSettingsModalOpen(true)}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
 
         {/* 2. Main Workspace Layout */}
         <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
           {!activeProject && (
-            <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center text-[11px] text-action-warning select-none shrink-0 mb-xs">
-              <div className="flex items-center gap-xs font-semibold">
-                <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse" />
-                <span>
+            <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center gap-md text-[11px] text-action-warning select-none shrink-0 min-w-0 mb-xs">
+              <div className="flex items-center gap-xs font-semibold min-w-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse shrink-0" />
+                <span className="min-w-0 truncate">
                   No Active Plan: You are working in a temporary workspace. Changes will not be
                   saved.
                 </span>
               </div>
-              <div className="flex items-center gap-md font-bold">
+              <div className="flex items-center gap-md font-bold shrink-0">
                 <button
                   onClick={() => setIsNewProjectModalOpen(true)}
                   className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
@@ -3575,9 +3238,9 @@ function App(): React.JSX.Element {
         </main>
 
         {/* 3. Quick Controls Footer */}
-        <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between select-none shrink-0">
+        <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
           {/* Left: Output status */}
-          <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary">
+          <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary shrink-0">
             {(
               [
                 { id: 'audience' as const, label: 'Audience' },
@@ -3600,7 +3263,7 @@ function App(): React.JSX.Element {
           </div>
 
           {/* Center: Key Reference Guide */}
-          <div className="text-[10px] text-text-muted font-medium">
+          <div className="text-[10px] text-text-muted font-medium min-w-0 truncate text-center">
             {(() => {
               const s = mergeWithDefaults(shortcuts)
               return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
@@ -3608,7 +3271,7 @@ function App(): React.JSX.Element {
           </div>
 
           {/* Right: Quick Output Mode Toggles (exclusive group) */}
-          <div className="flex gap-xs">
+          <div className="flex gap-xs shrink-0">
             <button
               onClick={() => {
                 if (isClear) {

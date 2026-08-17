@@ -47,7 +47,7 @@ const SortablePanel: React.FC<SortablePanelProps> = ({ id, children }) => {
     <div
       ref={setNodeRef}
       style={style}
-      className="flex-1 min-h-[150px] overflow-hidden flex flex-col relative border-b border-border-subtle last:border-b-0"
+      className="flex-1 min-h-[150px] min-w-0 overflow-hidden flex flex-col relative border-b border-border-subtle last:border-b-0"
     >
       {children(dragHandleProps)}
     </div>
@@ -97,7 +97,7 @@ export const LeftPanelStack: React.FC<LeftPanelStackProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-background-elevated">
+    <div className="flex flex-col h-full min-h-0 min-w-0 overflow-hidden bg-background-elevated">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           {order.map((id) => (

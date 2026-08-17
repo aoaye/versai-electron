@@ -1112,7 +1112,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="flex flex-col h-full bg-background-elevated select-none relative"
+      className="flex flex-col h-full min-h-0 min-w-0 bg-background-elevated select-none relative"
     >
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
@@ -1267,7 +1267,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Grid of items */}
-      <div className="flex-1 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
+      <div className="flex-1 min-h-0 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
         {activeCategory === 'slides' ? (
           <QuickAccessStrip
             storageKey="versai.quickAccess.slides.collapsed"

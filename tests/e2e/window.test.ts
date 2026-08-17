@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test'
-import { launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import { createE2eUserDataDir, launchVersai, waitForMainWindow } from './helpers/launchElectron'
 
 test('Main window persists state and splash works', async () => {
-  const electronApp = await launchVersai()
+  const userDataDir = createE2eUserDataDir('versai-e2e-window-')
+  const electronApp = await launchVersai({ userDataDir })
 
   const windows = electronApp.windows()
   const splashWindow = windows.find((w) => w.url().includes('splash.html'))
@@ -25,7 +26,7 @@ test('Main window persists state and splash works', async () => {
 
   await electronApp.close()
 
-  const electronApp2 = await launchVersai()
+  const electronApp2 = await launchVersai({ userDataDir })
 
   const mainWindow2 = await waitForMainWindow(electronApp2)
 

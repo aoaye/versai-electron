@@ -20,6 +20,8 @@ export interface GlobalSearchBarProps {
   onResultAction?: (result: GlobalSearchResult, action: SearchResultAction) => void
   onFocusChange?: (focused: boolean) => void
   debounceMs?: number
+  /** Icon button that focuses the existing field (workspace header density). */
+  collapsed?: boolean
 }
 
 const TYPE_PILL_CLASS: Record<GlobalSearchResultType, string> = {
@@ -41,7 +43,8 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   onSelectResult,
   onResultAction,
   onFocusChange,
-  debounceMs = 180
+  debounceMs = 180,
+  collapsed = false
 }) => {
   const internalRef = useRef<HTMLInputElement>(null)
   const inputRef = externalRef || internalRef
@@ -138,10 +141,25 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   }
 
   const showPopover = focused && (loading || !!error || trimmed.length > 0)
+  const showCollapsedTrigger = collapsed && !focused && !trimmed
 
   return (
-    <div className="relative w-[280px]">
-      <div className="relative w-full">
+    <div className={`relative ${showCollapsedTrigger ? 'w-7' : 'w-[280px]'}`}>
+      {showCollapsedTrigger ? (
+        <button
+          type="button"
+          title="Search (Ctrl+F / Ctrl+K)"
+          aria-label="Search"
+          onClick={() => {
+            setFocusedState(true)
+            requestAnimationFrame(() => inputRef.current?.focus())
+          }}
+          className="h-7 w-7 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+        >
+          <MagnifyingGlass size={13} weight="bold" />
+        </button>
+      ) : null}
+      <div className={showCollapsedTrigger ? 'sr-only' : 'relative w-full'}>
         <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
           <MagnifyingGlass size={11} weight="bold" />
         </span>

@@ -106,26 +106,26 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       )}
 
       <header
-        className="h-8 bg-background-secondary border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full animate-fade-in"
+        className="h-8 bg-background-secondary border-b border-border-subtle flex items-center justify-between text-text-primary px-sm select-none shrink-0 relative z-[100] w-full min-w-0 animate-fade-in"
         style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
       >
         {/* Left: Logo & Dropdown Menu & Quick Action Buttons */}
         <div
-          className="flex items-center gap-xs h-full"
+          className="flex items-center gap-xs h-full min-w-0"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
           {/* Logo Badge — icon + text wordmark, theme-aware */}
-          <div className="flex items-center gap-[5px] mr-xs">
+          <div className="flex items-center gap-[5px] mr-xs shrink-0 min-w-0">
             <img
               src={isDark ? versaiIconWhite : versaiIconBlack}
               alt="VersAI"
-              className="h-4 w-4 object-contain"
+              className="h-4 w-4 object-contain shrink-0"
               draggable={false}
             />
             <img
               src={isDark ? versaiTextWhite : versaiTextBlack}
               alt="VersAI"
-              className="h-[10px] w-auto object-contain opacity-70 hover:opacity-100 transition-opacity"
+              className="h-[10px] w-auto max-w-[72px] object-contain object-left opacity-70 hover:opacity-100 transition-opacity overflow-hidden"
               draggable={false}
             />
           </div>
@@ -410,7 +410,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
         {/* Right: Window Controls */}
         <div
-          className="flex items-center h-full mr-[-8px]"
+          className="flex items-center h-full mr-[-8px] shrink-0"
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
         >
           {/* Minimize Button */}
