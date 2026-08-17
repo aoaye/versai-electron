@@ -564,7 +564,7 @@ The operator-facing search using the full retrieval stack, with filters and cali
 > suggestion depends on it.
 
 ### VRS-134 — Spike Transcription Backends Against Latency Targets
-whisper.cpp vs `@huggingface/transformers`, streaming partials vs bounded re-decode, measured on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** `project-aim.md` says Whisper.cpp; the plan doc says Transformers.js first.
+Three axes measured separately — model family (Whisper vs Moonshine v2 streaming), decode policy (bounded re-decode with `audio_ctx` trimming vs VAD-gated segments vs native streaming), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** Neither candidate library vends streaming recognition, so policy is largely library-independent; `project-aim.md` says Whisper.cpp, the plan doc says Transformers.js first.
 
 ### VRS-135 — Add Audio Capture and Device Selection
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
