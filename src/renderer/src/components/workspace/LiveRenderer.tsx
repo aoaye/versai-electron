@@ -4,12 +4,15 @@ import { AudiencePayload, ProjectSlide } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { getPresentationFontClass, resolveOutputLogoSrc } from '../../utils/outputBranding'
+import { resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
 import { useMediaStore } from '../../stores/mediaStore'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
+import { OutputModeOverlays } from './OutputModeOverlays'
+import { useMediaPlaybackFollower } from '../../hooks/useMediaPlaybackFollower'
+import { getSlideStageContentProps, shouldRenderSlideContent } from '../../utils/outputRenderGuards'
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
@@ -84,29 +87,8 @@ export function LiveRenderer({
     activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
 
-  // Apply playback state via effects when the video/audio refs exist
-  useEffect(() => {
-    if (liveVideoRef?.current && playback) {
-      if (playback.isPlaying) liveVideoRef.current.play().catch(() => {})
-      else liveVideoRef.current.pause()
-
-      // Update time if drift is > 0.5s to avoid constant jittering
-      if (Math.abs(liveVideoRef.current.currentTime - playback.currentTime) > 0.5) {
-        liveVideoRef.current.currentTime = playback.currentTime
-      }
-    }
-  }, [playback, liveVideoRef])
-
-  useEffect(() => {
-    if (liveAudioRef?.current && playback) {
-      if (playback.isPlaying) liveAudioRef.current.play().catch(() => {})
-      else liveAudioRef.current.pause()
-
-      if (Math.abs(liveAudioRef.current.currentTime - playback.currentTime) > 0.5) {
-        liveAudioRef.current.currentTime = playback.currentTime
-      }
-    }
-  }, [playback, liveAudioRef])
+  useMediaPlaybackFollower(liveVideoRef ?? { current: null }, playback)
+  useMediaPlaybackFollower(liveAudioRef ?? { current: null }, playback)
 
   // Release live follower decoders on path clear/change / unmount (covers output windows) (VRS-068)
   useEffect(() => {
@@ -240,33 +222,29 @@ export function LiveRenderer({
     slide?: ProjectSlide,
     textOverride?: string,
     isScriptureOverride?: boolean
-  ): React.ReactNode => {
-    const fontClass = isScriptureOverride
-      ? getPresentationFontClass(scriptureFont)
-      : getPresentationFontClass(defaultPresentationFont)
+  ): React.ReactNode => (
+    <SlideStageContent
+      {...getSlideStageContentProps({
+        activeLiveSlide: slide,
+        liveOutputText: textOverride,
+        isLiveScripture: isScriptureOverride,
+        scriptureLayout,
+        scriptureFont,
+        defaultPresentationFont,
+        profile,
+        compact
+      })}
+    />
+  )
 
-    return (
-      <SlideStageContent
-        slide={slide}
-        text={textOverride}
-        isScripture={isScriptureOverride}
-        scriptureLayout={scriptureLayout}
-        fontClass={fontClass}
-        compact={compact}
-        profileLayout={profile?.layout}
-      />
-    )
-  }
-
-  const hasSlideVisual =
-    !!liveOutputText ||
-    !!(
-      activeLiveSlide &&
-      (activeLiveSlide.text ||
-        activeLiveSlide.imagePath ||
-        activeLiveSlide.backgroundImage ||
-        (activeLiveSlide.elements && activeLiveSlide.elements.length > 0))
-    )
+  const showSlideContent =
+    shouldRenderSlideContent({
+      isBlackout,
+      isLogoOnly,
+      isClear,
+      liveOutputText,
+      activeLiveSlide
+    }) && !getIsForegroundMedia(liveBackgroundMedia)
 
   return (
     <div
@@ -276,58 +254,21 @@ export function LiveRenderer({
 
       {/* Output text / imported slide visuals */}
       <AnimatePresence mode={animMode}>
-        {!isBlackout &&
-          !isLogoOnly &&
-          !isClear &&
-          hasSlideVisual &&
-          !getIsForegroundMedia(liveBackgroundMedia) && (
-            <motion.div
-              key={activeLiveSlide?.id || liveOutputText || 'slide'}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: durationSec, ease: 'easeInOut' }}
-              className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
-            >
-              {renderSlideContent(activeLiveSlide, liveOutputText || undefined, isLiveScripture)}
-            </motion.div>
-          )}
-      </AnimatePresence>
-
-      {/* Logo overlay */}
-      <AnimatePresence>
-        {isLogoOnly && !isBlackout && (
+        {!isBlackout && showSlideContent && (
           <motion.div
-            key="logo-overlay"
+            key={activeLiveSlide?.id || liveOutputText || 'slide'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3, ease: 'easeInOut' }}
-            className="absolute inset-0 z-10 flex items-center justify-center bg-black"
+            transition={{ duration: durationSec, ease: 'easeInOut' }}
+            className="absolute inset-0 z-10 flex flex-col items-center justify-center select-text"
           >
-            <img
-              src={logoSrc}
-              alt="Logo"
-              className="max-w-[70%] max-h-[60%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
-              draggable={false}
-            />
+            {renderSlideContent(activeLiveSlide, liveOutputText || undefined, isLiveScripture)}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Blackout overlay */}
-      <AnimatePresence>
-        {isBlackout && (
-          <motion.div
-            key="blackout-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: 'easeInOut' }}
-            className="absolute inset-0 z-20 bg-black flex items-center justify-center"
-          ></motion.div>
-        )}
-      </AnimatePresence>
+      <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
 
       {!isBlackout && isTimerActive && (
         <div

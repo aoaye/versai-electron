@@ -182,9 +182,6 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
             >
               <option value="full">Full Screen</option>
               <option value="lower-third">Lower Third</option>
-              <option value="upper-third">Upper Third</option>
-              <option value="confidence">Confidence Monitor</option>
-              <option value="custom">Custom Configuration</option>
             </select>
           </div>
 

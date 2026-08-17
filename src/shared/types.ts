@@ -197,10 +197,9 @@ export interface OutputProfile {
    */
   enabled?: boolean
   displayId?: number
-  layout: 'full' | 'lower-third' | 'upper-third' | 'confidence' | 'custom'
+  layout: 'full' | 'lower-third'
   backgroundMode: 'transparent' | 'chroma' | 'black' | 'theme' | 'custom'
   customBackgroundColor?: string
-  margins?: number
 }
 
 export interface AppSettings {
@@ -308,6 +307,8 @@ export interface StagePayload {
   currentTime: Date
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureLayout?: 'fullscreen' | 'lower-third'
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -330,6 +331,8 @@ export interface StreamPayload {
   countdownTimeLeft: number
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  scriptureLayout?: 'fullscreen' | 'lower-third'
   profile: OutputProfile
   playback?: {
     isPlaying: boolean

@@ -50,7 +50,7 @@ describe('useDisplayHotplug', () => {
             id: 'stage',
             enabled: true,
             displayId: 2,
-            layout: 'confidence',
+            layout: 'full',
             backgroundMode: 'black'
           },
           stream: {
@@ -109,7 +109,7 @@ describe('useDisplayHotplug', () => {
             id: 'stage',
             enabled: true,
             displayId: 2,
-            layout: 'confidence',
+            layout: 'full',
             backgroundMode: 'black'
           },
           stream: {

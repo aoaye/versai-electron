@@ -20,7 +20,7 @@ const ROLE_DEFAULTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = {
   stage: {
     id: 'stage',
     enabled: false,
-    layout: 'confidence',
+    layout: 'full',
     backgroundMode: 'black'
   },
   stream: {

@@ -13,7 +13,7 @@ const outputs = {
   stage: {
     id: 'stage' as const,
     enabled: false,
-    layout: 'confidence' as const,
+    layout: 'full' as const,
     backgroundMode: 'black' as const
   },
   stream: {

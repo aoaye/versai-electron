@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react'
 import { StagePayload } from '../../shared/types'
 import { Clock } from '@phosphor-icons/react'
-import { getPresentationFontClass, resolveOutputLogoSrc } from './utils/outputBranding'
+import { resolveOutputLogoSrc } from './utils/outputBranding'
 import { PanelErrorBoundary } from './components/ui'
+import { SlideStageContent } from './components/workspace/SlideStageContent'
+import { OutputModeOverlays } from './components/workspace/OutputModeOverlays'
+import { getSlideStageContentProps, shouldRenderSlideContent } from './utils/outputRenderGuards'
 
 export default function StageApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StagePayload | null>(null)
   const [time, setTime] = useState<Date>(new Date())
 
   useEffect(() => {
-    // Update local clock every second so it ticks smoothly between IPC updates
     const timer = setInterval(() => setTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
@@ -48,13 +50,14 @@ export default function StageApp(): React.JSX.Element {
     countdownTimeLeft,
     playback,
     churchLogoPath,
-    defaultPresentationFont
+    defaultPresentationFont,
+    scriptureFont,
+    scriptureLayout,
+    profile
   } = payload
 
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
-  const presentationFontClass = getPresentationFontClass(defaultPresentationFont)
 
-  // Top Bar: Clock + Timer (if active)
   const renderTopBar = (): React.JSX.Element => {
     const formattedTime = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     let timerDisplay: React.JSX.Element | null = null
@@ -86,43 +89,14 @@ export default function StageApp(): React.JSX.Element {
     )
   }
 
-  // Determine what to show in main area
   const renderMainContent = (): React.JSX.Element | null => {
-    if (isBlackout) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-black">
-          <span className="text-status-recording/30 text-2xl tracking-widest uppercase font-bold">
-            Blackout Mode
-          </span>
-        </div>
-      )
-    }
-
-    if (isLogoOnly) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-black">
-          <img
-            src={logoSrc}
-            alt="Logo"
-            className="max-w-[50%] max-h-[40%] object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.15)]"
-            draggable={false}
-          />
-        </div>
-      )
-    }
-
-    if (isClear) {
-      return (
-        <div className="w-full h-full flex flex-col items-center justify-center bg-black">
-          <span className="text-status-warning/30 text-2xl tracking-widest uppercase font-bold">
-            Output Cleared
-          </span>
-        </div>
-      )
-    }
-
-    // Media Playback Info (if playing a video)
-    if (playback?.duration && playback.duration > 0 && !liveOutputText && !isLiveScripture) {
+    if (
+      playback?.duration &&
+      playback.duration > 0 &&
+      !liveOutputText &&
+      !isLiveScripture &&
+      !activeLiveSlide?.text
+    ) {
       const remaining = Math.max(0, playback.duration - (playback.currentTime || 0))
       const m = Math.floor(remaining / 60)
       const s = Math.floor(remaining % 60)
@@ -139,20 +113,31 @@ export default function StageApp(): React.JSX.Element {
       )
     }
 
-    // Standard Slide Text
-    const textToShow = activeLiveSlide?.text || liveOutputText || ''
-
-    if (!textToShow) {
+    if (
+      !shouldRenderSlideContent({
+        isBlackout,
+        isLogoOnly,
+        isClear,
+        liveOutputText,
+        activeLiveSlide
+      })
+    ) {
       return null
     }
 
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center p-16">
-        <div
-          className={`text-white font-bold text-6xl leading-tight text-center whitespace-pre-line drop-shadow-[0_4px_8px_rgba(0,0,0,0.8)] ${presentationFontClass}`}
-        >
-          {textToShow}
-        </div>
+      <div className="w-full h-full flex flex-col items-center justify-center">
+        <SlideStageContent
+          {...getSlideStageContentProps({
+            activeLiveSlide,
+            liveOutputText,
+            isLiveScripture,
+            scriptureLayout,
+            scriptureFont,
+            defaultPresentationFont,
+            profile
+          })}
+        />
       </div>
     )
   }
@@ -166,6 +151,7 @@ export default function StageApp(): React.JSX.Element {
       <div className="w-screen h-screen bg-black overflow-hidden relative font-sans">
         {renderTopBar()}
         <div className="absolute inset-0 pt-32 pb-8">{renderMainContent()}</div>
+        <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
       </div>
     </PanelErrorBoundary>
   )
