@@ -553,7 +553,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
       </div>
 
       {/* Sortable list */}
-      <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[2px]">
+      <div className="flex-1 min-h-0 overflow-y-auto p-xs flex flex-col gap-[2px]">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             {items.map((item, index) => (

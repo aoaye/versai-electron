@@ -2,6 +2,11 @@ import { BrowserWindow, screen, Display } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { getStoredWindowState, setStoredWindowState } from './store'
+import {
+  MAIN_WINDOW_MIN_HEIGHT,
+  MAIN_WINDOW_MIN_WIDTH,
+  clampWindowState
+} from '@shared/windowBounds'
 import icon from '../../resources/icon.png?asset'
 
 let mainWindow: BrowserWindow | null = null
@@ -43,13 +48,15 @@ export function createSplashWindow(): BrowserWindow {
 }
 
 export function createMainWindow(): BrowserWindow {
-  const windowState = getStoredWindowState()
+  const windowState = clampWindowState(getStoredWindowState())
 
   mainWindow = new BrowserWindow({
     width: windowState.width,
     height: windowState.height,
     x: windowState.x,
     y: windowState.y,
+    minWidth: MAIN_WINDOW_MIN_WIDTH,
+    minHeight: MAIN_WINDOW_MIN_HEIGHT,
     show: false,
     frame: false,
     titleBarStyle: 'hidden',

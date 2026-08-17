@@ -1,6 +1,10 @@
 import React, { useState } from 'react'
 import { CaretRight, CaretLeft, CaretDown, CaretUp } from '@phosphor-icons/react'
 
+export const LEFT_PANEL_WIDTH_PX = 320
+export const RIGHT_PANEL_WIDTH_PX = 300
+export const BOTTOM_PANEL_HEIGHT_PX = 260
+
 export interface WorkspaceLayoutProps {
   left: React.ReactNode
   topCenter: React.ReactNode
@@ -63,19 +67,22 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
     <div className="flex w-full h-full bg-background overflow-hidden text-text-primary rounded-lg border border-border-subtle relative">
       {/* Left Panel (Agenda + Library Browser) */}
       <div
-        className={`flex flex-col border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
-          isLeftCollapsed ? 'w-0 border-r-0' : 'w-[320px]'
-        }`}
+        className="flex flex-col shrink-0 border-r border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden"
+        style={{
+          width: isLeftCollapsed ? 0 : LEFT_PANEL_WIDTH_PX,
+          borderRightWidth: isLeftCollapsed ? 0 : undefined
+        }}
       >
-        {!isLeftCollapsed && <div className="flex-1 overflow-auto">{left}</div>}
+        {!isLeftCollapsed && <div className="flex-1 min-h-0 min-w-0 overflow-auto">{left}</div>}
       </div>
 
       {/* Left Panel Toggle Handle */}
       <button
         onClick={handleLeftCollapseToggle}
         className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-r-md shadow-xs transition-all duration-normal"
+        aria-label={isLeftCollapsed ? 'Expand left panel' : 'Collapse left panel'}
         style={{
-          left: isLeftCollapsed ? '0' : '320px'
+          left: isLeftCollapsed ? 0 : LEFT_PANEL_WIDTH_PX
         }}
       >
         {isLeftCollapsed ? (
@@ -90,16 +97,18 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
         {/* Upper Area (Slide Editor + Output Preview on Right) */}
         <div className="flex-1 flex flex-row min-w-0 min-h-0 relative">
           {/* Center Column (Slide/Song Editor) */}
-          <div className="flex-1 overflow-auto bg-background">{bottomCenter}</div>
+          <div className="flex-1 min-h-0 min-w-0 overflow-auto bg-background">{bottomCenter}</div>
 
           {/* Right Column (Output Preview) */}
           <div
-            className={`border-l border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden ${
-              isTopCenterCollapsed ? 'w-0 border-l-0' : 'w-[300px]'
-            }`}
+            className="shrink-0 border-l border-border-subtle bg-background transition-all duration-normal ease-standard overflow-hidden"
+            style={{
+              width: isTopCenterCollapsed ? 0 : RIGHT_PANEL_WIDTH_PX,
+              borderLeftWidth: isTopCenterCollapsed ? 0 : undefined
+            }}
           >
             {!isTopCenterCollapsed && (
-              <div className="flex-1 h-full overflow-auto">{topCenter}</div>
+              <div className="flex-1 h-full min-h-0 min-w-0 overflow-auto">{topCenter}</div>
             )}
           </div>
 
@@ -107,8 +116,9 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <button
             onClick={handleTopCenterCollapseToggle}
             className="absolute top-1/2 -translate-y-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary p-1 rounded-l-md shadow-xs transition-all duration-normal"
+            aria-label={isTopCenterCollapsed ? 'Expand right panel' : 'Collapse right panel'}
             style={{
-              right: isTopCenterCollapsed ? '0' : '300px'
+              right: isTopCenterCollapsed ? 0 : RIGHT_PANEL_WIDTH_PX
             }}
           >
             {isTopCenterCollapsed ? (
@@ -125,6 +135,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <button
             onClick={handleBottomCollapseToggle}
             className="absolute -top-[22px] left-1/2 -translate-x-1/2 z-30 bg-background-elevated border border-border-subtle hover:bg-background-secondary px-sm py-2xs rounded-t-md shadow-xs transition-all duration-normal"
+            aria-label={isBottomCollapsed ? 'Expand bottom panel' : 'Collapse bottom panel'}
           >
             {isBottomCollapsed ? (
               <CaretUp size={10} weight="bold" />
@@ -134,11 +145,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           </button>
 
           <div
-            className={`border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden ${
-              isBottomCollapsed ? 'h-0 border-t-0' : 'h-[260px]'
-            }`}
+            className="shrink-0 border-t border-border-subtle bg-background-elevated transition-all duration-normal ease-standard overflow-hidden"
+            style={{
+              height: isBottomCollapsed ? 0 : BOTTOM_PANEL_HEIGHT_PX,
+              borderTopWidth: isBottomCollapsed ? 0 : undefined
+            }}
           >
-            {!isBottomCollapsed && <div className="flex-1 h-full overflow-auto">{bottom}</div>}
+            {!isBottomCollapsed && (
+              <div className="flex-1 h-full min-h-0 min-w-0 overflow-auto">{bottom}</div>
+            )}
           </div>
         </div>
       </div>

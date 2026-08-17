@@ -34,10 +34,10 @@ module.exports = {
   coverageReporters: ['text-summary', 'lcov'],
   coverageThreshold: {
     global: {
-      statements: 26,
-      branches: 18,
-      functions: 18,
-      lines: 26
+      statements: 28,
+      branches: 20,
+      functions: 19,
+      lines: 28
     }
   },
   projects: [

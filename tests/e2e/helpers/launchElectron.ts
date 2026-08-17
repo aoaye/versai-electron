@@ -1,20 +1,23 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { mkdtempSync } from 'fs'
+import { tmpdir } from 'os'
 import { join } from 'path'
+import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 
 export function electronExecutable(): string {
   const bin = process.platform === 'win32' ? 'electron.cmd' : 'electron'
   return join(__dirname, '../../../node_modules/.bin', bin)
 }
 
+export function createE2eUserDataDir(prefix = 'versai-e2e-'): string {
+  return mkdtempSync(join(tmpdir(), prefix))
+}
+
 export async function launchVersai(options?: {
   userDataDir?: string
 }): Promise<ElectronApplication> {
-  const args = [join(__dirname, '../../../out/main/index.js')]
-  if (options?.userDataDir) {
-    args.unshift(`--user-data-dir=${options.userDataDir}`)
-  }
+  const userDataDir = options?.userDataDir ?? createE2eUserDataDir()
   return electron.launch({
-    args,
+    args: [`--user-data-dir=${userDataDir}`, join(__dirname, '../../../out/main/index.js')],
     executablePath: electronExecutable()
   })
 }
