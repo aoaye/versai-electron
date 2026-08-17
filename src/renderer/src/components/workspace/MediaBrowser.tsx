@@ -34,7 +34,7 @@ import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
-import { applyGeneratedSlidesLive, applyMediaBackgroundOnly } from '../../live/goLiveSequences'
+import { usePresentLive } from '../../live/usePresentLive'
 import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
 import { createThumbnailQueue } from '../../utils/thumbnailQueue'
 import { MediaRecoveryModal } from './MediaRecoveryModal'
@@ -300,6 +300,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     toggleFavorite,
     logUsage
   } = useMediaStore()
+  const { presentGeneratedSlides, presentMediaBackgroundOnly } = usePresentLive()
 
   const [customSolidColor, setCustomSolidColor] = useState(() => {
     const fromPreview = parseSolidColorBackground(previewBackgroundMedia)
@@ -836,7 +837,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           setSlides(parsedSlides)
           setActiveSlideId(parsedSlides[0].id)
         }
-        applyGeneratedSlidesLive(parsedSlides)
+        presentGeneratedSlides(parsedSlides)
         toast(`Presenting ${deck.title} live`, 'success')
       }
     } else if (contextMenu?.type === 'folder' && target.folder) {
@@ -873,7 +874,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           value: media.title
         })
       } else if (action === 'present') {
-        applyMediaBackgroundOnly(media.filePath)
+        presentMediaBackgroundOnly(media.filePath)
         toast(`Presenting ${media.title} live`, 'success')
       } else if (action === 'add') {
         onAddMediaToFlow?.(media)

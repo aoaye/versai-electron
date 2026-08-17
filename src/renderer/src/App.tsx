@@ -8,21 +8,8 @@ import {
   buildStreamPayload,
   type OutputSnapshot
 } from './utils/outputPayloads'
-import {
-  applyAgendaItemLive,
-  applyDoubleClickSlideLive,
-  applyMediaHotTake
-} from './live/goLiveSequences'
-import {
-  buildBlankAgendaItem,
-  buildDeckAgendaItem,
-  buildMediaAgendaItem,
-  buildPickedMediaAgendaItem,
-  buildScriptureAgendaItem,
-  buildSongAgendaItem,
-  insertAgendaItems,
-  parseImportedDocumentToSlides
-} from './agenda/addToAgendaBuilders'
+import { usePresentLive } from './live/usePresentLive'
+import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import {
   Button,
@@ -313,7 +300,7 @@ const PRESET_TEMPLATES: ServiceTemplate[] = [
 
 function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
-  const { toast, updateToast } = useToast()
+  const { toast } = useToast()
 
   const { fetchInstalled } = useBibleStore()
 
@@ -463,7 +450,6 @@ function App(): React.JSX.Element {
     liveId,
     slidesByItemId,
     setActiveId: setActiveServiceId,
-    setLiveId,
     setItems,
     setSlidesForItem,
     replaceAllSlides,
@@ -484,7 +470,6 @@ function App(): React.JSX.Element {
     setLoop,
     setSlides,
     setActiveSlideId,
-    goLive,
     nextSlide,
     prevSlide,
     nextPreviewSlide,
@@ -533,6 +518,13 @@ function App(): React.JSX.Element {
   const selectedVerseStart = useScriptureStore((state) => state.selectedVerseStart)
   const selectedVerseEnd = useScriptureStore((state) => state.selectedVerseEnd)
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
+  const {
+    presentPreview,
+    presentClickedSlide,
+    presentAgendaItem,
+    presentAgendaMedia,
+    presentMediaHotTake
+  } = usePresentLive()
 
   const isSongActive = useMemo(() => {
     if (previewSong !== null || previewSlideDeck !== null || previewBackgroundMedia !== '')
@@ -743,11 +735,29 @@ function App(): React.JSX.Element {
     ]
   )
 
+  const {
+    addScripture: handleAddScriptureToFlow,
+    addSong,
+    addDeck: handleAddSlideDeckToFlow,
+    addMedia: handleAddMediaToFlow,
+    addFromToolbar
+  } = useAddToAgenda({
+    markDirty: () => setHasUnsavedChanges(true),
+    selectItem: handleSelectService
+  })
+
+  const handleAddSongToFlow = useCallback(
+    (song: SongWithTags): void => {
+      void addSong(song)
+    },
+    [addSong]
+  )
+
   const handleDoubleClickSlide = useCallback(
     (slideId: string): void => {
-      applyDoubleClickSlideLive(slides, slideId, activeServiceId)
+      presentClickedSlide(slides, slideId, activeServiceId)
     },
-    [slides, activeServiceId]
+    [slides, activeServiceId, presentClickedSlide]
   )
 
   const handleDoubleClickItem = useCallback(
@@ -755,9 +765,7 @@ function App(): React.JSX.Element {
       const item = items.find((it) => it.id === itemId)
       if (item && item.type === 'media') {
         if (item.filePath) {
-          setPreviewBackgroundMedia(item.filePath)
-          useMediaStore.getState().goLiveBackgroundMedia()
-          setLiveId(itemId)
+          presentAgendaMedia(item.filePath, itemId)
           toast(`Presenting media "${item.title}" live`, 'success')
         }
         return
@@ -795,7 +803,7 @@ function App(): React.JSX.Element {
             setActiveSlideId(firstSlide.id)
           }
 
-          applyAgendaItemLive(
+          presentAgendaItem(
             itemSlides,
             itemId,
             Boolean(useMediaStore.getState().previewBackgroundMedia)
@@ -828,7 +836,7 @@ function App(): React.JSX.Element {
           setActiveSlideId(firstSlide.id)
         }
 
-        applyAgendaItemLive(
+        presentAgendaItem(
           itemSlides,
           itemId,
           Boolean(useMediaStore.getState().previewBackgroundMedia)
@@ -848,10 +856,11 @@ function App(): React.JSX.Element {
       setSlides,
       setActiveSlideId,
       setActiveServiceId,
-      setLiveId,
       setLoop,
       setPreviewBackgroundMedia,
-      toast
+      toast,
+      presentAgendaItem,
+      presentAgendaMedia
     ]
   )
 
@@ -946,62 +955,6 @@ function App(): React.JSX.Element {
     ]
   )
 
-  const handleAddScriptureToFlow = useCallback(
-    (title: string, scriptureSlides: ProjectSlide[]): void => {
-      const scriptureStore = useScriptureStore.getState()
-      const bibleStore = useBibleStore.getState()
-      const plan = buildScriptureAgendaItem({
-        now: Date.now(),
-        title,
-        slides: scriptureSlides,
-        scriptureRef:
-          scriptureStore.activeBook && scriptureStore.activeChapter
-            ? {
-                bookNumber: scriptureStore.activeBook.bookNumber,
-                bookName: scriptureStore.activeBook.bookName,
-                chapter: scriptureStore.activeChapter,
-                verseStart: scriptureStore.selectedVerseStart,
-                verseEnd: scriptureStore.selectedVerseEnd,
-                translationId: bibleStore.activeTranslationId || ''
-              }
-            : undefined
-      })
-
-      setSlidesForItem(plan.item.id, plan.slides)
-      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-      setHasUnsavedChanges(true)
-      toast(`Added "${title}" to Agenda`, 'success')
-      handleSelectService(plan.item.id)
-    },
-    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
-  )
-
-  const handleAddSongToFlow = useCallback(
-    (song: SongWithTags): void => {
-      void (async () => {
-        const full = await loadFullSong(song)
-        const plan = buildSongAgendaItem({ now: Date.now(), song: full })
-
-        setSlidesForItem(plan.item.id, plan.slides)
-        setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-        setHasUnsavedChanges(true)
-
-        window.api.songs.logRecentUsage(full.id).then((res) => {
-          if (!res.success) {
-            console.error('Failed to log song usage:', res.error)
-          }
-        })
-
-        toast(`Added "${full.title}" to Agenda`, 'success')
-
-        if (items.length === 0) {
-          handleSelectService(plan.item.id)
-        }
-      })()
-    },
-    [loadFullSong, items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
-  )
-
   const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
     if (!deck || !deck.content) return false
     try {
@@ -1051,46 +1004,16 @@ function App(): React.JSX.Element {
     ]
   )
 
-  const handleAddSlideDeckToFlow = useCallback(
-    (deck: SlideInfo): void => {
-      const plan = buildDeckAgendaItem({
-        now: Date.now(),
-        title: deck.title,
-        content: deck.content
-      })
-
-      setSlidesForItem(plan.item.id, plan.slides)
-      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-      setHasUnsavedChanges(true)
-      toast(`Added "${deck.title}" to Agenda`, 'success')
-
-      handleSelectService(plan.item.id)
-    },
-    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
-  )
-
   const handleDoubleClickMedia = useCallback(
     (filePath: string): void => {
       // Align preview + live so one shared clock drives program (no dual playback)
       setActiveLibraryTab('songs')
       setPreviewSong(null)
       setPreviewSlideDeck(null)
-      applyMediaHotTake(filePath)
+      presentMediaHotTake(filePath)
       toast(`Presenting media live`, 'success')
     },
-    [setActiveLibraryTab, toast]
-  )
-
-  const handleAddMediaToFlow = useCallback(
-    (media: MediaInfo): void => {
-      const plan = buildMediaAgendaItem({ now: Date.now(), media })
-      setSlidesForItem(plan.item.id, plan.slides)
-      setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-      setHasUnsavedChanges(true)
-      toast(`Added "${media.title}" to Agenda`, 'success')
-      handleSelectService(plan.item.id)
-    },
-    [items, activeServiceId, setItems, setSlidesForItem, handleSelectService, toast]
+    [setActiveLibraryTab, toast, presentMediaHotTake]
   )
 
   const handleEditSlideDeck = useCallback(
@@ -1423,235 +1346,6 @@ function App(): React.JSX.Element {
     },
     [toast]
   )
-
-  const handleAddItem = (
-    type: 'song' | 'scripture' | 'presentation' | 'other' | 'media-file' | 'document-file'
-  ): void => {
-    if (type === 'media-file') {
-      window.api.fs
-        .selectFile([
-          {
-            name: 'Media Files',
-            extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'mp3', 'wav', 'ogg', 'm4a']
-          }
-        ])
-        .then((res) => {
-          if (!res.success || !res.data) return
-          const plan = buildPickedMediaAgendaItem({ now: Date.now(), filePath: res.data })
-          setSlidesForItem(plan.item.id, plan.slides)
-          setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-          setHasUnsavedChanges(true)
-          toast(`Added media "${plan.item.title}" to Agenda`, 'success')
-          if (items.length === 0) {
-            handleSelectService(plan.item.id)
-          }
-        })
-      return
-    }
-
-    if (type === 'document-file') {
-      void (async () => {
-        const res = await window.api.fs.selectFile([
-          {
-            name: 'Presentations & documents',
-            extensions: [
-              'pptx',
-              'ppsx',
-              'ppt',
-              'pdf',
-              'odp',
-              'txt',
-              'json',
-              'chordpro',
-              'cho',
-              'pro'
-            ]
-          }
-        ])
-        if (!res.success || !res.data) return
-
-        const filePath = res.data
-        const ext = filePath.split('.').pop()?.toLowerCase() || ''
-        const baseName =
-          filePath
-            .replace(/\\/g, '/')
-            .split('/')
-            .pop()
-            ?.replace(/\.[^.]+$/, '') || 'Document'
-
-        // Temporary agenda presentations (not added to permanent slides library)
-        if (['pptx', 'ppsx', 'ppt', 'odp'].includes(ext)) {
-          const toastId = toast(`Importing "${baseName}" into Agenda…`, 'info', 0)
-          const parsed = await window.api.slides.parseForAgenda(filePath)
-          if (!parsed.success || !parsed.data) {
-            updateToast(toastId, {
-              message: parsed.error?.message || 'Failed to import presentation',
-              type: 'danger'
-            })
-            return
-          }
-
-          let slides = parsed.data.slides as ProjectSlide[]
-          let title = parsed.data.title || baseName
-          let visualSource = parsed.data.visualSource
-          let importType = parsed.data.importType
-
-          if (parsed.data.pendingPdfPath) {
-            updateToast(toastId, {
-              message: `Rasterizing "${baseName}" via LibreOffice PDF…`,
-              type: 'info',
-              duration: 0
-            })
-            try {
-              const bufferRes = await window.api.fs.readFileBuffer(parsed.data.pendingPdfPath)
-              if (!bufferRes.success || !bufferRes.data) {
-                updateToast(toastId, {
-                  message: 'Failed to read LibreOffice PDF',
-                  type: 'danger'
-                })
-                return
-              }
-              const { rasterizePdfBuffer } = await import('./utils/pdfImport')
-              const { mergePdfPagesWithTextHints } = await import('@shared/pptxImportLabels')
-              const pagesData = mergePdfPagesWithTextHints(
-                await rasterizePdfBuffer(bufferRes.data),
-                parsed.data.slides
-              )
-              const materialize = await window.api.slides.materializePdfForAgenda(
-                title,
-                pagesData,
-                { importType: 'pptx', visualSource: 'libreoffice' }
-              )
-              if (!materialize.success || !materialize.data) {
-                updateToast(toastId, {
-                  message: materialize.error?.message || 'Failed to prepare LibreOffice slides',
-                  type: 'danger'
-                })
-                return
-              }
-              slides = materialize.data.slides as ProjectSlide[]
-              title = materialize.data.title || title
-              visualSource = 'libreoffice'
-              importType = materialize.data.importType
-            } catch (e: unknown) {
-              updateToast(toastId, {
-                message: e instanceof Error ? e.message : 'LibreOffice PDF raster failed',
-                type: 'danger'
-              })
-              return
-            }
-          }
-
-          const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
-          const newItemId = `agenda-${importType}-${Date.now()}`
-          const newItem: ProjectItem = {
-            id: newItemId,
-            title,
-            type: 'presentation',
-            loop: true
-          }
-          setSlidesForItem(newItemId, slides)
-          setItems([...items, newItem])
-          setHasUnsavedChanges(true)
-          const via = describePptxVisualSource(visualSource)
-          const textOnlyNote =
-            visualSource === 'text-only' ? ' — visuals unavailable, text only' : ''
-          updateToast(toastId, {
-            message: `Added "${newItem.title}" to Agenda via ${via} (${slides.length} slides)${textOnlyNote}`,
-            type: visualSource === 'text-only' ? 'info' : 'success',
-            duration: 4000
-          })
-          if (items.length === 0) handleSelectService(newItemId)
-          return
-        }
-
-        if (ext === 'pdf') {
-          const toastId = toast(`Importing PDF "${baseName}" into Agenda…`, 'info', 0)
-          try {
-            const bufferRes = await window.api.fs.readFileBuffer(filePath)
-            if (!bufferRes.success || !bufferRes.data) {
-              updateToast(toastId, {
-                message: 'Failed to read PDF file',
-                type: 'danger'
-              })
-              return
-            }
-            const { rasterizePdfBuffer } = await import('./utils/pdfImport')
-            const pagesData = await rasterizePdfBuffer(bufferRes.data)
-            const materialize = await window.api.slides.materializePdfForAgenda(baseName, pagesData)
-            if (!materialize.success || !materialize.data) {
-              updateToast(toastId, {
-                message: materialize.error?.message || 'Failed to prepare PDF for Agenda',
-                type: 'danger'
-              })
-              return
-            }
-            const newItemId = `agenda-pdf-${Date.now()}`
-            const newItem: ProjectItem = {
-              id: newItemId,
-              title: materialize.data.title || baseName,
-              type: 'presentation',
-              loop: false
-            }
-            setSlidesForItem(newItemId, materialize.data.slides as ProjectSlide[])
-            setItems([...items, newItem])
-            setHasUnsavedChanges(true)
-            updateToast(toastId, {
-              message: `Added PDF "${newItem.title}" to Agenda (${materialize.data.slides.length} pages)`,
-              type: 'success',
-              duration: 4000
-            })
-            if (items.length === 0) handleSelectService(newItemId)
-          } catch (e: unknown) {
-            updateToast(toastId, {
-              message: e instanceof Error ? e.message : 'PDF import failed',
-              type: 'danger'
-            })
-          }
-          return
-        }
-
-        // One-off lyrics / text (still temporary agenda items, not song library)
-        const readRes = await window.api.fs.readFile(filePath)
-        if (!readRes.success || !readRes.data) {
-          toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
-          return
-        }
-
-        const contentStr = readRes.data as string
-        const newItemId = `doc-${Date.now()}`
-        const parsedDoc = parseImportedDocumentToSlides(contentStr, ext, newItemId, baseName)
-
-        const newItem: ProjectItem = {
-          id: newItemId,
-          title: parsedDoc.title,
-          type: parsedDoc.docType
-        }
-        setSlidesForItem(newItemId, parsedDoc.slides)
-        setItems(insertAgendaItems(items, activeServiceId, newItem, 'append'))
-        setHasUnsavedChanges(true)
-        toast(`Added "${parsedDoc.title}" to Agenda`, 'success')
-        if (items.length === 0) handleSelectService(newItemId)
-      })()
-      return
-    }
-
-    const count = items.length + 1
-    const plan = buildBlankAgendaItem({
-      now: Date.now(),
-      type,
-      count
-    })
-
-    setSlidesForItem(plan.item.id, plan.slides)
-    setItems(insertAgendaItems(items, activeServiceId, plan.item, plan.insert))
-    setHasUnsavedChanges(true)
-    toast(`Added new ${type} item to Agenda`, 'success')
-
-    if (items.length === 0) {
-      handleSelectService(plan.item.id)
-    }
-  }
 
   const handleRemoveItem = (id: string): void => {
     const itemToRemove = items.find((item) => item.id === id)
@@ -2188,7 +1882,7 @@ function App(): React.JSX.Element {
       }
 
       const goLiveNow = (): void => {
-        usePresentationStore.getState().goLive()
+        presentPreview()
         toast('Went live with current preview!', 'success')
       }
 
@@ -2247,7 +1941,8 @@ function App(): React.JSX.Element {
       setActiveServiceId,
       setPreviewBackgroundMedia,
       checkUnsavedChanges,
-      toast
+      toast,
+      presentPreview
     ]
   )
 
@@ -2366,7 +2061,7 @@ function App(): React.JSX.Element {
       // 6. Go Live
       if (matchShortcut(e, activeShortcuts.goLive)) {
         e.preventDefault()
-        goLive()
+        presentPreview()
         toast('Went live with current preview slide!', 'success')
         return
       }
@@ -2424,7 +2119,7 @@ function App(): React.JSX.Element {
     searchQuery,
     toast,
     handleSavePlan,
-    goLive,
+    presentPreview,
     nextPreviewSlide,
     prevPreviewSlide,
     slides,
@@ -2900,7 +2595,7 @@ function App(): React.JSX.Element {
                       onRedo={redo}
                       canUndo={canUndo()}
                       canRedo={canRedo()}
-                      onAddItem={handleAddItem}
+                      onAddItem={addFromToolbar}
                       onRemoveItem={handleRemoveItem}
                       onReorder={setItems}
                       onDuplicateItem={handleDuplicateItem}
@@ -3121,8 +2816,7 @@ function App(): React.JSX.Element {
                     activeSlide={slides.find((s) => s.id === activeSlideId)}
                     isScripture={activeServiceItem?.type === 'scripture'}
                     onGoLive={() => {
-                      // presentationStore.goLive() also promotes previewBackgroundMedia → live
-                      usePresentationStore.getState().goLive()
+                      presentPreview()
                       toast('Sent media live!', 'success')
                     }}
                     onClose={() => {

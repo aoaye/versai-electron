@@ -79,3 +79,13 @@ export function applyMediaHotTake(filePath: string): void {
 export function applyMediaBackgroundOnly(filePath: string): void {
   useMediaStore.getState().setLiveBackgroundMedia(filePath)
 }
+
+/**
+ * App.tsx handleDoubleClickItem media branch: set preview, promote, mark the
+ * agenda item live. Does not clear live slides.
+ */
+export function applyAgendaMediaLive(filePath: string, itemId: string): void {
+  useMediaStore.getState().setPreviewBackgroundMedia(filePath)
+  useMediaStore.getState().goLiveBackgroundMedia()
+  useServiceFlowStore.getState().setLiveId(itemId)
+}

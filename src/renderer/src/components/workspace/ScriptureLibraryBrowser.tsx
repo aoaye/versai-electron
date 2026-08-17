@@ -18,7 +18,7 @@ import {
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
 import { buildScriptureSlides } from '../../utils/scriptureSlides'
-import { applyGeneratedSlidesLive } from '../../live/goLiveSequences'
+import { usePresentLive } from '../../live/usePresentLive'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -116,6 +116,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const { toast } = useToast()
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
   const { setSlides, setActiveSlideId } = usePresentationStore()
+  const { presentGeneratedSlides } = usePresentLive()
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
 
@@ -222,7 +223,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             setSlides(slides)
             setActiveSlideId(slides[0].id)
           }
-          applyGeneratedSlidesLive(slides)
+          presentGeneratedSlides(slides)
           toast(`Presenting ${title} live`, 'success')
         }
       } else {
