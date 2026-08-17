@@ -44,6 +44,7 @@
     "pdfjs-dist": "^6.0.227",
     "pptx-glimpse": "^5.2.0",
     "react-window": "^2.3.0",
+    "zod": "^4.4.3",
     "zustand": "^5.0.13"
   },
   "devDependencies": {
