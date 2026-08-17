@@ -2,15 +2,12 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
 import { lyricsToSlides } from './utils/lyricsToSlides'
 import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
-import {
-  buildAudiencePayload,
-  buildStagePayload,
-  buildStreamPayload,
-  type OutputSnapshot
-} from './utils/outputPayloads'
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
+import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
+import { useAppMenuActions } from './hooks/useAppMenuActions'
+import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
 import { useToast, WorkspaceLayout, Tabs, PanelErrorBoundary } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
@@ -39,10 +36,11 @@ import {
   DisplayInfo,
   SlideElement
 } from '../../shared/types'
-import { diagLog, logPanelError, logPerfMs, sampleMemoryUsage } from './diagnostics/log'
-import { createStartupTiming } from './boot/startupTiming'
-import { startPerfTimer, formatMemorySample, readJsHeapMemory } from './boot/perfMetrics'
-import { mergeAudienceDisplayId, openEnabledOutputWindows } from './outputs/openEnabledOutputs'
+import { logPanelError, logPerfMs } from './diagnostics/log'
+import { startPerfTimer } from './boot/perfMetrics'
+import { useAppBoot } from './boot/useAppBoot'
+import { useOutputPayloadSync } from './outputs/useOutputPayloadSync'
+import { useDisplayHotplug } from './outputs/useDisplayHotplug'
 import { OutputPreview } from './components/workspace/OutputPreview'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor } from './components/workspace/SlideEditor'
@@ -72,54 +70,9 @@ import {
   useScriptureStore,
   useSlideStore
 } from './stores'
-import {
-  AutosaveEngine,
-  buildAutosaveSnapshot,
-  classifyItemsChange,
-  applySessionRestore,
-  formatAutosaveSavedAt
-} from './autosave'
-import type { AutosaveStatus, AutosaveProbeSummary, AutosaveSnapshot } from '../../shared/types'
-import {
-  JUMP_SLIDE_ACTIONS,
-  matchShortcut,
-  mergeWithDefaults,
-  resolveJumpSlideIndex,
-  jumpSlideIndex
-} from '../../shared/keyboardShortcuts'
-
-/** Shared boot clock for VRS-067 timing diagnostics (signalReady vs last-project). */
-const startupTiming = createStartupTiming()
-
-let deferredOutputsScheduled = false
-
-/** Open enabled output windows once after operator-ready (idle), not on settings hydrate. */
-function scheduleDeferredEnabledOutputs(): void {
-  if (deferredOutputsScheduled) return
-  deferredOutputsScheduled = true
-
-  const run = (): void => {
-    const current = useSettingsStore.getState()
-    void openEnabledOutputWindows(current.outputs, {
-      updateAudienceDisplayId: async (displayId) => {
-        const outs = useSettingsStore.getState().outputs
-        if (!outs) return
-        await useSettingsStore.getState().updateSettings({
-          outputs: mergeAudienceDisplayId(outs, displayId)
-        })
-      }
-    })
-  }
-
-  const win = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-  }
-  if (typeof win.requestIdleCallback === 'function') {
-    win.requestIdleCallback(run, { timeout: 5000 })
-  } else {
-    setTimeout(run, 2500)
-  }
-}
+import { formatAutosaveSavedAt } from './autosave'
+import { useAutosaveSession } from './autosave/useAutosaveSession'
+import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -157,28 +110,12 @@ function App(): React.JSX.Element {
   // --- UI Preferences Modal States ---
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
   const [screens, setScreens] = useState<DisplayInfo[]>([])
-  const knownDisplayIdsRef = useRef<Set<number> | null>(null)
 
-  useEffect(() => {
-    window.api.display?.getScreens().then((res) => {
-      if (res.success && res.data) {
-        setScreens(res.data)
-        if (knownDisplayIdsRef.current === null) {
-          knownDisplayIdsRef.current = new Set(res.data.map((d) => d.id))
-        }
-      }
-    })
-  }, [])
-
-  useEffect(() => {
-    if (isSettingsModalOpen) {
-      window.api.display.getScreens().then((res) => {
-        if (res.success && res.data) {
-          setScreens(res.data)
-        }
-      })
-    }
-  }, [isSettingsModalOpen])
+  useDisplayHotplug({
+    isSettingsOpen: isSettingsModalOpen,
+    onScreens: setScreens,
+    toast
+  })
 
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState(false)
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false)
@@ -266,16 +203,7 @@ function App(): React.JSX.Element {
     [isSongEditorDirty, isSlideEditorDirty]
   )
 
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent): void => {
-      if (isSongEditorDirty) {
-        e.preventDefault()
-        e.returnValue = ''
-      }
-    }
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isSongEditorDirty])
+  useUnsavedChangesGuard(isSongEditorDirty)
 
   // Auto-switch center pane tab is handled directly in onTabChange
 
@@ -290,8 +218,6 @@ function App(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const activeProjectRef = useRef<ProjectMetadata | null>(null)
-  const autosaveEngineRef = useRef<AutosaveEngine | null>(null)
 
   // --- Global Zustand Stores ---
   const {
@@ -331,16 +257,8 @@ function App(): React.JSX.Element {
     addTimerPreset,
     removeTimerPreset
   } = usePresentationStore()
-  const {
-    isBlackout,
-    isLogoOnly,
-    isClear,
-    setBlackout,
-    setLogoOnly,
-    setClear,
-    setOutputMode,
-    setLiveOutputText
-  } = useOutputStore()
+  const { isBlackout, isLogoOnly, isClear, setBlackout, setLogoOnly, setClear, setOutputMode } =
+    useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
   const {
     panelStates,
@@ -383,102 +301,11 @@ function App(): React.JSX.Element {
       : false
   }, [previewSong, previewSlideDeck, previewBackgroundMedia, activeServiceId, items])
 
-  useEffect(() => {
-    fetchInstalled()
-    const timer = setTimeout(() => {
-      const signalReadyMs = startupTiming.mark('signal_ready_ms')
-      diagLog.info('system', 'signal_ready_ms', { signal_ready_ms: signalReadyMs })
-      window.api.app.signalReady()
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [fetchInstalled])
-
-  // Active Service / Slide resolution helpers
-  // Load scripture recents when active project changes
-  useEffect(() => {
-    if (activeProject?.id) {
-      useScriptureStore.getState().loadRecentsForProject(activeProject.id)
-    }
-  }, [activeProject?.id])
-
-  useEffect(() => {
-    activeProjectRef.current = activeProject
-  }, [activeProject])
-  // Tiered autosave (VRS-062): structure/selection → immediate; editor text → debounced
-  useEffect(() => {
-    const engine = new AutosaveEngine({
-      getSnapshot: () => {
-        const flow = useServiceFlowStore.getState()
-        const presentation = usePresentationStore.getState()
-        const settings = useSettingsStore.getState()
-        return buildAutosaveSnapshot({
-          project: activeProjectRef.current,
-          items: flow.items,
-          slidesByItemId: flow.slidesByItemId,
-          session: {
-            activeId: flow.activeId,
-            liveId: flow.liveId,
-            activeSlideId: presentation.activeSlideId,
-            liveSlideId: presentation.liveSlideId,
-            selectedTab: settings.selectedTab,
-            panelStates: settings.panelStates
-          }
-        })
-      },
-      write: (snapshot) => window.api.project.autosave(snapshot),
-      onStatus: (status) => setAutosaveStatus(status),
-      isEnabled: () => true
-    })
-    autosaveEngineRef.current = engine
-
-    let prevFlow = useServiceFlowStore.getState()
-    const unsubFlow = useServiceFlowStore.subscribe((state) => {
-      if (state.items !== prevFlow.items) {
-        engine.schedule(classifyItemsChange(prevFlow.items, state.items))
-      } else if (state.slidesByItemId !== prevFlow.slidesByItemId) {
-        engine.schedule('debounced')
-      } else if (state.activeId !== prevFlow.activeId || state.liveId !== prevFlow.liveId) {
-        engine.schedule('immediate')
-      }
-      prevFlow = state
-    })
-
-    let prevPresentation = usePresentationStore.getState()
-    const unsubPresentation = usePresentationStore.subscribe((state) => {
-      if (
-        state.activeSlideId !== prevPresentation.activeSlideId ||
-        state.liveSlideId !== prevPresentation.liveSlideId
-      ) {
-        engine.schedule('immediate')
-      }
-      prevPresentation = state
-    })
-
-    let prevSettings = useSettingsStore.getState()
-    const unsubSettings = useSettingsStore.subscribe((state) => {
-      if (
-        state.panelStates !== prevSettings.panelStates ||
-        state.selectedTab !== prevSettings.selectedTab
-      ) {
-        engine.schedule('debounced')
-      }
-      prevSettings = state
-    })
-
-    const flushOnHide = (): void => {
-      void autosaveEngineRef.current?.flush()
-    }
-    window.addEventListener('beforeunload', flushOnHide)
-
-    return () => {
-      window.removeEventListener('beforeunload', flushOnHide)
-      unsubFlow()
-      unsubPresentation()
-      unsubSettings()
-      engine.dispose()
-      autosaveEngineRef.current = null
-    }
-  }, [])
+  useAutosaveSession({
+    activeProject,
+    onStatus: setAutosaveStatus
+  })
+  useOutputPayloadSync()
 
   const activeServiceItem = items.find((item) => item.id === activeServiceId) ||
     items[0] || { title: '' }
@@ -1889,159 +1716,11 @@ function App(): React.JSX.Element {
     [handleGlobalSearchAction]
   )
 
-  // Handle global keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      const activeShortcuts = mergeWithDefaults(shortcuts)
-
-      // Helper to check if typing
-      const isTyping = (): boolean => {
-        const activeEl = document.activeElement
-        return !!(
-          activeEl &&
-          (activeEl.tagName === 'INPUT' ||
-            activeEl.tagName === 'TEXTAREA' ||
-            activeEl.getAttribute('contenteditable') === 'true')
-        )
-      }
-
-      // 1. Save Plan
-      if (matchShortcut(e, activeShortcuts.save)) {
-        e.preventDefault()
-        handleSavePlan()
-        return
-      }
-
-      // 2. Focus Search (binding + reserved Ctrl+K alias)
-      const focusSearch = matchShortcut(e, activeShortcuts.search) || matchShortcut(e, 'Ctrl+K')
-      if (focusSearch) {
-        e.preventDefault()
-        if (searchInputRef.current) {
-          searchInputRef.current.focus()
-          setIsSearchFocused(true)
-        }
-        return
-      }
-
-      // 3. Clear Projection
-      if (matchShortcut(e, activeShortcuts.clear)) {
-        if (isSearchFocused || searchQuery) {
-          setSearchQuery('')
-          if (searchInputRef.current) {
-            searchInputRef.current.blur()
-          }
-          setIsSearchFocused(false)
-          e.preventDefault()
-        } else {
-          if (isTyping()) return
-          e.preventDefault()
-          // Toggle: if already clear, return to live; otherwise activate clear
-          if (isClear) {
-            setOutputMode('live')
-            toast('Resumed live output', 'info')
-          } else {
-            setClear()
-            toast('Cleared live output display', 'warning')
-          }
-        }
-        return
-      }
-
-      // 4. Blackout Toggle
-      if (matchShortcut(e, activeShortcuts.blackout)) {
-        e.preventDefault()
-        const nextActive = !isBlackout
-        setBlackout(nextActive)
-        toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
-        return
-      }
-
-      // 5. Logo Toggle
-      if (matchShortcut(e, activeShortcuts.logo)) {
-        e.preventDefault()
-        const nextActive = !isLogoOnly
-        setLogoOnly(nextActive)
-        toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
-        return
-      }
-
-      // Typing check for single-key / arrow navigation shortcuts
-      if (isTyping()) return
-
-      // Preview slide navigation (remappable)
-      if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
-        e.preventDefault()
-        nextPreviewSlide()
-        return
-      }
-
-      if (matchShortcut(e, activeShortcuts.previewPrevSlide)) {
-        e.preventDefault()
-        prevPreviewSlide()
-        return
-      }
-
-      // Digit jump 1–9 in current preview deck
-      for (const jumpAction of JUMP_SLIDE_ACTIONS) {
-        if (!matchShortcut(e, activeShortcuts[jumpAction])) continue
-        const oneBased = jumpSlideIndex(jumpAction)
-        if (oneBased === null) continue
-        const idx = resolveJumpSlideIndex(oneBased, slides.length)
-        e.preventDefault()
-        if (idx === null) return
-        setActiveSlideId(slides[idx]?.id || '')
-        return
-      }
-
-      // 6. Go Live
-      if (matchShortcut(e, activeShortcuts.goLive)) {
-        e.preventDefault()
-        presentPreview()
-        toast('Went live with current preview slide!', 'success')
-        return
-      }
-
-      // 7. Next Slide
-      if (matchShortcut(e, activeShortcuts.nextSlide)) {
-        e.preventDefault()
-        nextSlide()
-        return
-      }
-
-      // 8. Previous Slide
-      if (matchShortcut(e, activeShortcuts.prevSlide)) {
-        e.preventDefault()
-        prevSlide()
-        return
-      }
-
-      // 9. Standard OS Undo/Redo (non-customized)
-      const isCmdOrCtrl = e.metaKey || e.ctrlKey
-      if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
-        e.preventDefault()
-        if (e.shiftKey) {
-          redo()
-        } else {
-          undo()
-        }
-        setHasUnsavedChanges(true)
-      } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
-        e.preventDefault()
-        redo()
-        setHasUnsavedChanges(true)
-      }
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [
+  useGlobalKeyboardShortcuts({
     undo,
     redo,
     nextSlide,
     prevSlide,
-    setLiveOutputText,
     isBlackout,
     isLogoOnly,
     isClear,
@@ -2052,6 +1731,10 @@ function App(): React.JSX.Element {
     shortcuts,
     isSearchFocused,
     searchQuery,
+    searchInputRef,
+    setIsSearchFocused,
+    setSearchQuery,
+    setHasUnsavedChanges,
     toast,
     handleSavePlan,
     presentPreview,
@@ -2059,155 +1742,28 @@ function App(): React.JSX.Element {
     prevPreviewSlide,
     slides,
     setActiveSlideId
-  ])
+  })
 
-  // Load and apply startup settings exactly once on mount
-  const hasInitialized = useRef(false)
-  useEffect(() => {
-    if (hasInitialized.current) return
-    hasInitialized.current = true
+  useAppBoot({
+    fetchInstalled,
+    activeProjectId: activeProject?.id,
+    onProjectOpenSuccess: handleProjectOpenSuccess,
+    setItems,
+    setHasUnsavedChanges,
+    setActiveProject,
+    setCrashRecoveryDialog,
+    setIsLaunchModalOpen,
+    setIsNewProjectModalOpen,
+    setIsOpeningProject,
+    toast
+  })
 
-    const promptCrashRecovery = (summary?: AutosaveProbeSummary): Promise<'restore' | 'discard'> =>
-      new Promise((resolve) => {
-        setCrashRecoveryDialog({
-          isOpen: true,
-          summary,
-          onRestore: () => {
-            setCrashRecoveryDialog({ isOpen: false })
-            resolve('restore')
-          },
-          onDiscard: () => {
-            setCrashRecoveryDialog({ isOpen: false })
-            resolve('discard')
-          }
-        })
-      })
-
-    const initializeApp = async (): Promise<void> => {
-      // 1. Fetch configurations from backend
-      await useSettingsStore.getState().loadSettings()
-      const currentSettings = useSettingsStore.getState()
-      const settingsMs = startupTiming.mark('boot_settings_ms')
-      const operatorReadyMs = startupTiming.mark('operator_ready_ms')
-      const mem = await sampleMemoryUsage()
-      diagLog.info('system', 'operator_ready_ms', {
-        operator_ready_ms: operatorReadyMs,
-        boot_settings_ms: settingsMs,
-        ...(mem ? formatMemorySample({ ...mem, ...readJsHeapMemory() }) : {})
-      })
-
-      // Defer enabled output windows until after operator-ready (idle) — not on critical path.
-      scheduleDeferredEnabledOutputs()
-
-      // 2. Crash recovery gate (VRS-063) — before last-project / dashboard / new-project
-      const probeRes = await window.api.project.probeAutosave()
-      if (probeRes.success && probeRes.data?.needsRecovery && probeRes.data.snapshot) {
-        const snapshot: AutosaveSnapshot = probeRes.data.snapshot
-        const choice = await promptCrashRecovery(probeRes.data.summary)
-        if (choice === 'restore') {
-          setItems([], true)
-          await applySessionRestore(snapshot, {
-            setActiveProject,
-            addRecentProject: (project) => {
-              void useSettingsStore.getState().addRecentProject(project)
-            },
-            clearHistory: () => useServiceFlowStore.getState().clearHistory(),
-            replaceAllSlides: (record) => useServiceFlowStore.getState().replaceAllSlides(record),
-            setItems: (nextItems, skipHistory) =>
-              useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
-            setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
-            setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
-            setSlides: (next) => usePresentationStore.getState().setSlides(next),
-            setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
-            setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
-            setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
-            setLiveOutputText: (text) => useOutputStore.getState().setLiveOutputText(text),
-            updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
-            setHasUnsavedChanges
-          })
-          await window.api.project.discardAutosave()
-          toast(
-            `Restored session${probeRes.data.summary?.projectName ? `: ${probeRes.data.summary.projectName}` : ''}`,
-            'success'
-          )
-          return
-        }
-        await window.api.project.discardAutosave()
-      }
-
-      // 3. Initialize timeline service list to empty
-      setItems([], true)
-
-      // 4. Handle preferred startup behavior
-      if (currentSettings.startupBehavior === 'last-project') {
-        const lastProject = currentSettings.recentProjects?.[0]
-        if (lastProject) {
-          setIsOpeningProject(true)
-          toast('Opening project…', 'info')
-          // Yield so chrome / Opening state can paint before heavy project.open
-          await new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-          })
-          const openStarted = performance.now()
-          try {
-            const res = await window.api.project.open(lastProject.path)
-            const lastProjectMs = Math.round(performance.now() - openStarted)
-            diagLog.info('system', 'last_project_ms', { last_project_ms: lastProjectMs })
-            if (res.success && res.data) {
-              handleProjectOpenSuccess(res.data)
-              toast(`Auto-loaded last project: ${res.data.metadata.name}`, 'success')
-            } else {
-              toast(res.error?.message || 'Failed to auto-load last project', 'danger')
-              setIsLaunchModalOpen(true)
-            }
-          } finally {
-            setIsOpeningProject(false)
-          }
-        } else {
-          toast('No recent project found. Showing Launch Dashboard.', 'info')
-          setIsLaunchModalOpen(true)
-        }
-      } else if (currentSettings.startupBehavior === 'new-project') {
-        setIsNewProjectModalOpen(true)
-      } else {
-        // 'dashboard' or undefined/default
-        setIsLaunchModalOpen(true)
-      }
-    }
-
-    initializeApp()
-  }, [handleProjectOpenSuccess, setItems, toast])
-
-  // Setup app IPC menu action subscriptions
-  useEffect(() => {
-    const unsubscribe = window.api.app.onMenuAction((action) => {
-      if (action === 'open-settings') {
-        setIsSettingsModalOpen(true)
-      } else if (action === 'new-project') {
-        setIsNewProjectModalOpen(true)
-      } else if (action === 'open-project') {
-        window.api.fs.selectFile([{ name: 'VersAI Plan', extensions: ['json'] }]).then((res) => {
-          if (res.success && res.data) {
-            window.api.project.open(res.data).then((pRes) => {
-              if (pRes.success && pRes.data) {
-                handleProjectOpenSuccess(pRes.data)
-                toast(`Opened project: ${pRes.data.metadata.name}`, 'success')
-                setIsLaunchModalOpen(false)
-              } else {
-                toast(pRes.error?.message || 'Failed to open project', 'danger')
-              }
-            })
-          }
-        })
-      } else if (action === 'save-project') {
-        handleSavePlan()
-      }
-    })
-
-    return () => {
-      unsubscribe()
-    }
-  }, [handleProjectOpenSuccess, handleSavePlan, toast])
+  useAppMenuActions({
+    onOpenSettings: () => setIsSettingsModalOpen(true),
+    onNewProject: () => setIsNewProjectModalOpen(true),
+    onOpenProject: handleOpenPlan,
+    onSaveProject: handleSavePlan
+  })
 
   // Synchronize slides whenever activeServiceId or stored slides for that item change
   useEffect(() => {
@@ -2222,156 +1778,6 @@ function App(): React.JSX.Element {
       }
     }
   }, [activeServiceId, slidesByItemId, setSlides, setActiveSlideId])
-
-  // Synchronize Audience / Stage / Stream windows via Zustand subscriptions
-  useEffect(() => {
-    const syncAudience = (): void => {
-      const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
-      const { liveBackgroundMedia, playback } = useMediaStore.getState()
-      const { liveSlideId, liveSlides, isTimerActive, countdownTimeLeft } =
-        usePresentationStore.getState()
-      const {
-        defaultTransition,
-        defaultTransitionDuration,
-        scriptureBackground,
-        scriptureBackgroundCustomColor,
-        scriptureFont,
-        scriptureLayout,
-        scriptureVerseLayout,
-        churchLogoPath,
-        defaultPresentationFont,
-        outputs
-      } = useSettingsStore.getState()
-
-      const snapshot: OutputSnapshot = {
-        isBlackout,
-        isLogoOnly,
-        isClear,
-        liveOutputText,
-        liveBackgroundMedia,
-        playback,
-        liveSlideId,
-        liveSlides,
-        isTimerActive,
-        countdownTimeLeft,
-        defaultTransition,
-        defaultTransitionDuration,
-        scriptureBackground,
-        scriptureBackgroundCustomColor,
-        scriptureFont,
-        scriptureLayout,
-        scriptureVerseLayout,
-        churchLogoPath,
-        defaultPresentationFont,
-        outputs,
-        currentTime: new Date()
-      }
-
-      window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))
-      window.api.stage?.sendSyncPayload(buildStagePayload(snapshot))
-      window.api.stream?.sendSyncPayload(buildStreamPayload(snapshot))
-    }
-
-    const unsubOutput = useOutputStore.subscribe(syncAudience)
-    const unsubMedia = useMediaStore.subscribe(syncAudience)
-    const unsubPres = usePresentationStore.subscribe(syncAudience)
-    const unsubSettings = useSettingsStore.subscribe(syncAudience)
-    const unsubFlow = useServiceFlowStore.subscribe(syncAudience)
-
-    // Initial sync
-    syncAudience()
-
-    return () => {
-      unsubOutput()
-      unsubMedia()
-      unsubPres()
-      unsubSettings()
-      unsubFlow()
-    }
-  }, [])
-
-  // Audience auto-external on newly connected monitors; stage/stream clear dead assignments
-  useEffect(() => {
-    if (!window.api.display?.onDisplaysChanged) return
-
-    return window.api.display.onDisplaysChanged((displays) => {
-      setScreens(displays)
-      const ids = new Set(displays.map((d) => d.id))
-      const primary = displays.find((d) => d.isPrimary)
-      const externals = displays.filter((d) => !d.isPrimary)
-      const prev = knownDisplayIdsRef.current
-      const newlyAddedExternals = prev === null ? [] : externals.filter((d) => !prev.has(d.id))
-      knownDisplayIdsRef.current = ids
-
-      const current = useSettingsStore.getState().outputs
-      if (!current) return
-
-      let next = { ...current }
-      let changed = false
-      let audienceReopen: number | undefined | 'primary-windowed' | null = null
-
-      ;(['stage', 'stream'] as const).forEach((role) => {
-        const profile = next[role]
-        if (profile?.displayId !== undefined && !ids.has(profile.displayId)) {
-          next = {
-            ...next,
-            [role]: { ...profile, displayId: undefined, enabled: false }
-          }
-          changed = true
-          if (role === 'stage') void window.api.stage?.closeWindow()
-          if (role === 'stream') void window.api.stream?.closeWindow()
-        }
-      })
-
-      const audience = next.audience
-      if (audience) {
-        const lostAssignment = audience.displayId !== undefined && !ids.has(audience.displayId)
-        const onPrimaryOrUnset =
-          audience.displayId === undefined || audience.displayId === primary?.id
-        const alreadyOnExternal =
-          audience.displayId !== undefined && externals.some((e) => e.id === audience.displayId)
-
-        if (
-          audience.enabled &&
-          newlyAddedExternals.length > 0 &&
-          !alreadyOnExternal &&
-          (onPrimaryOrUnset || lostAssignment)
-        ) {
-          const target = newlyAddedExternals[0]
-          next = {
-            ...next,
-            audience: { ...audience, displayId: target.id, enabled: true }
-          }
-          changed = true
-          audienceReopen = target.id
-          toast(`Audience moved to ${target.label}`, 'success')
-        } else if (lostAssignment) {
-          next = {
-            ...next,
-            audience: { ...audience, displayId: undefined }
-          }
-          changed = true
-          if (audience.enabled) {
-            audienceReopen = 'primary-windowed'
-            toast(
-              'External display disconnected — Audience is windowed on this screen. Reassign a display in Settings when ready.',
-              'warning'
-            )
-          }
-        }
-      }
-
-      if (changed) {
-        void updateSettings({ outputs: next }).then(() => {
-          if (audienceReopen === 'primary-windowed') {
-            void window.api.audience.openWindow(undefined)
-          } else if (typeof audienceReopen === 'number') {
-            void window.api.audience.openWindow(audienceReopen)
-          }
-        })
-      }
-    })
-  }, [toast, updateSettings])
 
   const projectName = activeProject?.name || 'No Active Plan'
 

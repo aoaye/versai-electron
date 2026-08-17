@@ -1,0 +1,257 @@
+import { useEffect, useRef, type RefObject } from 'react'
+import type { KeyboardShortcuts, OutputMode, ProjectSlide } from '../../../shared/types'
+import type { ToastType } from '../components/ui/Toast'
+import {
+  JUMP_SLIDE_ACTIONS,
+  jumpSlideIndex,
+  matchShortcut,
+  mergeWithDefaults,
+  resolveJumpSlideIndex
+} from '../../../shared/keyboardShortcuts'
+
+export interface GlobalKeyboardShortcutDeps {
+  undo: () => void
+  redo: () => void
+  nextSlide: () => void
+  prevSlide: () => void
+  isBlackout: boolean
+  isLogoOnly: boolean
+  isClear: boolean
+  setBlackout: (active: boolean) => void
+  setLogoOnly: (active: boolean) => void
+  setClear: () => void
+  setOutputMode: (mode: OutputMode) => void
+  shortcuts: KeyboardShortcuts | undefined
+  isSearchFocused: boolean
+  searchQuery: string
+  searchInputRef: RefObject<HTMLInputElement | null>
+  setIsSearchFocused: (focused: boolean) => void
+  setSearchQuery: (query: string) => void
+  setHasUnsavedChanges: (dirty: boolean) => void
+  toast: (message: string, type?: ToastType) => void
+  handleSavePlan: () => void
+  presentPreview: () => void
+  nextPreviewSlide: () => void
+  prevPreviewSlide: () => void
+  slides: ProjectSlide[]
+  setActiveSlideId: (id: string) => void
+}
+
+export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): void {
+  const {
+    undo,
+    redo,
+    nextSlide,
+    prevSlide,
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode,
+    shortcuts,
+    isSearchFocused,
+    searchQuery,
+    searchInputRef,
+    setIsSearchFocused,
+    setSearchQuery,
+    setHasUnsavedChanges,
+    toast,
+    handleSavePlan,
+    presentPreview,
+    nextPreviewSlide,
+    prevPreviewSlide,
+    slides,
+    setActiveSlideId
+  } = deps
+
+  const activeShortcuts = mergeWithDefaults(shortcuts)
+
+  const isTyping = (): boolean => {
+    const activeEl = document.activeElement
+    return !!(
+      activeEl &&
+      (activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.getAttribute('contenteditable') === 'true')
+    )
+  }
+
+  if (matchShortcut(e, activeShortcuts.save)) {
+    e.preventDefault()
+    handleSavePlan()
+    return
+  }
+
+  const focusSearch = matchShortcut(e, activeShortcuts.search) || matchShortcut(e, 'Ctrl+K')
+  if (focusSearch) {
+    e.preventDefault()
+    if (searchInputRef.current) {
+      searchInputRef.current.focus()
+      setIsSearchFocused(true)
+    }
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.clear)) {
+    if (isSearchFocused || searchQuery) {
+      setSearchQuery('')
+      if (searchInputRef.current) {
+        searchInputRef.current.blur()
+      }
+      setIsSearchFocused(false)
+      e.preventDefault()
+    } else {
+      if (isTyping()) return
+      e.preventDefault()
+      if (isClear) {
+        setOutputMode('live')
+        toast('Resumed live output', 'info')
+      } else {
+        setClear()
+        toast('Cleared live output display', 'warning')
+      }
+    }
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.blackout)) {
+    e.preventDefault()
+    const nextActive = !isBlackout
+    setBlackout(nextActive)
+    toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.logo)) {
+    e.preventDefault()
+    const nextActive = !isLogoOnly
+    setLogoOnly(nextActive)
+    toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
+    return
+  }
+
+  if (isTyping()) return
+
+  if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
+    e.preventDefault()
+    nextPreviewSlide()
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.previewPrevSlide)) {
+    e.preventDefault()
+    prevPreviewSlide()
+    return
+  }
+
+  for (const jumpAction of JUMP_SLIDE_ACTIONS) {
+    if (!matchShortcut(e, activeShortcuts[jumpAction])) continue
+    const oneBased = jumpSlideIndex(jumpAction)
+    if (oneBased === null) continue
+    const idx = resolveJumpSlideIndex(oneBased, slides.length)
+    e.preventDefault()
+    if (idx === null) return
+    setActiveSlideId(slides[idx]?.id || '')
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.goLive)) {
+    e.preventDefault()
+    presentPreview()
+    toast('Went live with current preview slide!', 'success')
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.nextSlide)) {
+    e.preventDefault()
+    nextSlide()
+    return
+  }
+
+  if (matchShortcut(e, activeShortcuts.prevSlide)) {
+    e.preventDefault()
+    prevSlide()
+    return
+  }
+
+  const isCmdOrCtrl = e.metaKey || e.ctrlKey
+  if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
+    e.preventDefault()
+    if (e.shiftKey) {
+      redo()
+    } else {
+      undo()
+    }
+    setHasUnsavedChanges(true)
+  } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
+    e.preventDefault()
+    redo()
+    setHasUnsavedChanges(true)
+  }
+}
+
+export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): void {
+  const depsRef = useRef(deps)
+
+  useEffect(() => {
+    depsRef.current = deps
+  })
+
+  const {
+    undo,
+    redo,
+    nextSlide,
+    prevSlide,
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode,
+    shortcuts,
+    isSearchFocused,
+    searchQuery,
+    toast,
+    handleSavePlan,
+    presentPreview,
+    nextPreviewSlide,
+    prevPreviewSlide,
+    slides,
+    setActiveSlideId
+  } = deps
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      handleGlobalKeyDown(e, depsRef.current)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [
+    undo,
+    redo,
+    nextSlide,
+    prevSlide,
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode,
+    shortcuts,
+    isSearchFocused,
+    searchQuery,
+    toast,
+    handleSavePlan,
+    presentPreview,
+    nextPreviewSlide,
+    prevPreviewSlide,
+    slides,
+    setActiveSlideId
+  ])
+}
