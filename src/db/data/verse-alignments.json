@@ -1,0 +1,47 @@
+{
+  "provenance": "VersAI Epic 24 seed alignments for Protestant/critical-text versification differences. Sources: NA28/UBS5 apparatus for pericope omissions; Psalm superscription offset per Hebrew vs English versification conventions.",
+  "alignments": [
+    {
+      "id": "omit-mrk-16-9-20",
+      "translationId": null,
+      "kind": "OMITTED",
+      "canonicalVerseIdStart": "MRK.16.9",
+      "canonicalVerseIdEnd": "MRK.16.20",
+      "provenance": "Longer ending omitted in NA28/UBS5 critical text and most modern translations"
+    },
+    {
+      "id": "omit-jhn-7-53-8-11",
+      "translationId": null,
+      "kind": "OMITTED",
+      "canonicalVerseIdStart": "JHN.7.53",
+      "canonicalVerseIdEnd": "JHN.8.11",
+      "provenance": "Pericope adulterae omitted in critical text"
+    },
+    {
+      "id": "omit-mat-17-21",
+      "translationId": null,
+      "kind": "OMITTED",
+      "canonicalVerseIdStart": "MAT.17.21",
+      "canonicalVerseIdEnd": "MAT.17.21",
+      "provenance": "Short interpolation omitted in critical text (cf. NA28)"
+    },
+    {
+      "id": "omit-act-8-37",
+      "translationId": null,
+      "kind": "OMITTED",
+      "canonicalVerseIdStart": "ACT.8.37",
+      "canonicalVerseIdEnd": "ACT.8.37",
+      "provenance": "Short interpolation omitted in critical text (cf. NA28)"
+    },
+    {
+      "id": "offset-psa-superscription",
+      "translationId": null,
+      "kind": "OFFSET",
+      "offsetBookId": "PSA",
+      "offsetChapterStart": 1,
+      "offsetChapterEnd": 150,
+      "offsetDelta": 1,
+      "provenance": "Translations numbering the superscription as verse 1 are offset +1 from spine verses"
+    }
+  ]
+}

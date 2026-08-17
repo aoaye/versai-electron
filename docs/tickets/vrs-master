@@ -454,8 +454,8 @@ Viewer defaults to one column with reading-order arrow traversal (two columns re
 ### VRS-108 — Migrate Bible Text onto Canonical Verse Identity ✅
 Add and resumably backfill nullable `canonical_verse_id`, quarantining exceptions without blocking startup. Legacy columns remain until VRS-151 so downstream readers and versification mappings can land without a circular completion dependency. **Complete** (PR #31).
 
-### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation
-`raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text.
+### VRS-109 — Add Normalized and Search Text with Language-Aware Segmentation ✅
+`raw_text` stays authoritative; add `normalized_text` and `search_text` plus an `Intl.Segmenter`-based `TextSegmenter`. Never destructively rewrite imported text. **Complete** (PR #33).
 
 ### VRS-110 — Model Versification Differences Across Translations
 Merged, split, and omitted verses; verse spans. Defines what "the same verse" means when translations disagree — required by VRS-116.
