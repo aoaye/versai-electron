@@ -412,11 +412,14 @@ Per-domain handler modules, `wrapHandler()` envelope + validation, remove `db:qu
 ### VRS-099 — Establish Single Ownership for Slides and Settings State
 One owner for agenda slides, `liveOutputText`, settings, and `localStorage`. **Takes the settings source-of-truth portion of VRS-083.**
 
-### VRS-100 — Complete and Adopt the Shared UI Primitive Library
-Add Select/Textarea/Checkbox/Toggle/Badge/Card/SegmentedControl; adopt in the 6 worst offenders; lint against raw `<button>`/`<input>`.
+### VRS-100 — Adopt shadcn/ui as the Primitive Foundation
+Install shadcn/ui mapped onto existing tokens; replace Button/Input/Dialog/Tabs/Toast/Dropdown and add the 7 missing controls. **Makes the shadcn/ui entry in `project-aim.md` true.**
 
 ### VRS-101 — Implement Drag-Resizable Panes with Container-Query Density
-Real resizable panes with persisted sizes and per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.**
+Real resizable panes via shadcn `resizable`, persisted sizes, per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.**
+
+### VRS-103 — Adopt Primitives Across Call Sites and Enforce with Lint
+Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 pill groups; lint against raw `<button>`/`<input>`/`<select>`/`<textarea>`.
 
 ---
 
