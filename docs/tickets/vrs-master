@@ -366,7 +366,7 @@ Add FK/cascade or explicit cleanup so deleting songs (and similar entities) does
 > Until VRS-088 lands, today’s shortcuts remain (arrows = live, Shift+arrows = preview, Space / double-click = take). Target defaults: arrows = preview, Shift+arrows = hot take (preview + live), Space = Go Live.
 
 ### VRS-088 — Preview/Live Take Model + Auto Live for Songs
-Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items.
+Swap nav defaults (arrows = Preview; Shift+arrows = Preview + Take); song Auto Live publishes verse/slide changes immediately. Do not auto-publish when switching Agenda items. **Requires VRS-102 first — hot-take on Shift+arrows is unsafe while keyboard dispatch ignores focus (2026-08-17).**
 
 ### VRS-089 — Add Follow Preview Take Behaviour
 After take, preview auto-selects the next slide; Next/Space takes that cue. Session/type defaults alongside Manual and Auto Live.
@@ -381,6 +381,8 @@ After take, preview auto-selects the next slide; Next/Space takes that cue. Sess
 > written 3–4 times and would drift.
 > Tickets follow `.agents/rules/ticket-standard.md`; all pass the `.agents/rules/agentic-review.md` gate.
 > Sequence is strict — VRS-091 first (safety net), then types → pipeline → hooks → decomposition.
+> Interaction work tails the refactor: VRS-102 (keyboard scoping) → VRS-104 (verse selection) → VRS-105 (verse list),
+> because each needs the shared types, slide pipeline, and extracted hooks to already exist.
 
 ### VRS-090 — Fix Workspace Shrink Behaviour and Set Window Minimums
 Repair missing flex `min-h-0`/`min-w-0` guards, add main-window minimum size, define header degradation order.
@@ -418,8 +420,17 @@ Install shadcn/ui mapped onto existing tokens; replace Button/Input/Dialog/Tabs/
 ### VRS-101 — Implement Drag-Resizable Panes with Container-Query Density
 Real resizable panes via shadcn `resizable`, persisted sizes, per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.**
 
+### VRS-102 — Scope Keyboard Shortcut Dispatch to the Focused Surface
+Focus-scoped key handling so lists and grids can claim arrows/Escape without moving the live slide or clearing output; retires `isTyping()`. **Unblocks VRS-104 and is a prerequisite for VRS-088.**
+
 ### VRS-103 — Adopt Primitives Across Call Sites and Enforce with Lint
 Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 pill groups; lint against raw `<button>`/`<input>`/`<select>`/`<textarea>`.
+
+### VRS-104 — Rebuild Scripture Verse Selection as Segment-Based Multi-Select
+File-explorer selection (shift/ctrl/ctrl+shift click, arrow cursor) over normalised `VerseSegment[]`; discontinuous refs like `1 Kings 11:2-4,7,12-18`; one store-owned selection replacing 3 divergent models.
+
+### VRS-105 — Replace the Two-Column Verse Grid with a Continuous Whole-Book List
+Virtualised single-column verse list with sticky chapter headers, container-query density tiers, and cross-chapter selection. **Frees columns for Epic 24 dual translations.**
 
 ---
 
@@ -428,7 +439,8 @@ Migrate ~175 raw controls in the 6 measured files; `SegmentedControl` for the 3 
 Ship MVP after:
 - VRS-001 through VRS-071 (excluding optional AI tickets VRS-072–075)
 - **plus** Epic 21 hardening: VRS-082 through VRS-087
-- **plus** Epic 23 foundation refactor: VRS-090 through VRS-101 (2026-08-17)
+- **plus** Epic 23 foundation refactor: VRS-090 through VRS-102, and VRS-104 (2026-08-17)
+- VRS-103 (primitive call-site migration) and VRS-105 (continuous verse list) may follow the cutoff; neither blocks a live service.
 
 # POST-MVP
 
@@ -460,3 +472,6 @@ Foundation → Workspace → Service Flow → Songs → Scripture → Renderer �
 | Workspace does not shrink cleanly; panels not actually resizable | **Epic 23 (VRS-090, VRS-101)** — VRS-011 shipped collapse-only despite its log |
 | No component tests; `challenger*` tests assert copied snippets | **Epic 23 (VRS-091)** |
 | Ad-hoc UI markup instead of primitives (~26% Button adoption) | **Epic 23 (VRS-100)** |
+| Global keyboard dispatch ignores focus; arrows move Live from anywhere, `Escape` clears output | **Epic 23 (VRS-102)** — also blocks VRS-088 hot take (2026-08-17) |
+| 3 divergent verse-selection models; viewer selection never reaches the store, so agenda `scriptureRef` can disagree with its slides | **Epic 23 (VRS-104)** — found by audit 2026-08-17 |
+| Verse grid hardcoded `grid-cols-2`; no cross-chapter selection; columns needed by Epic 24 | **Epic 23 (VRS-105)** |
