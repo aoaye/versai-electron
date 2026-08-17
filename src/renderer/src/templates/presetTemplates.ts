@@ -1,0 +1,171 @@
+import type { ProjectItem, ProjectSlide, ServiceTemplate } from '../../../shared/types'
+
+export const PRESET_TEMPLATES: ServiceTemplate[] = [
+  {
+    id: 'blank',
+    name: 'Blank',
+    description: 'Create a clean, empty presentation agenda.',
+    items: []
+  },
+  {
+    id: 'full-church-service',
+    name: 'Full Church Service',
+    description:
+      'Standard liturgical template with worship sets, scripture, announcements, and sermon.',
+    items: [
+      {
+        title: 'Welcome / Call to Worship',
+        type: 'other',
+        slides: ['Welcome to Worship\n\nWe are glad you are here!']
+      },
+      {
+        title: 'Opening Hymn',
+        type: 'song',
+        slides: ['Opening Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nLet us prepare our hearts for worship.']
+      },
+      {
+        title: 'Worship Set',
+        type: 'song',
+        slides: ['Worship Song\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Announcements',
+        type: 'presentation',
+        slides: ['Weekly Announcements\n\n- Upcoming Events\n- Community News']
+      },
+      {
+        title: 'Scripture Reading',
+        type: 'scripture',
+        slides: ['Scripture Reading\n\n[Book Chapter:Verse]\n\n"Enter passage text here..."']
+      },
+      {
+        title: 'Sermon',
+        type: 'presentation',
+        slides: ['Sermon Title\n\nSermon Notes and Key Points']
+      },
+      {
+        title: 'Response Song',
+        type: 'song',
+        slides: ['Closing Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Closing Prayer & Benediction',
+        type: 'other',
+        slides: ['Benediction\n\nGo in peace to love and serve the Lord.']
+      }
+    ]
+  },
+  {
+    id: 'worship-session',
+    name: 'Worship Session',
+    description: 'A template focused entirely on music worship sets.',
+    items: [
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nPreparing our hearts for worship.']
+      },
+      {
+        title: 'Praise Song 1',
+        type: 'song',
+        slides: ['Praise Song 1\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Praise Song 2',
+        type: 'song',
+        slides: ['Praise Song 2\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Worship Song 3',
+        type: 'song',
+        slides: ['Worship Song 3\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Worship Song 4',
+        type: 'song',
+        slides: ['Worship Song 4\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
+      },
+      {
+        title: 'Closing Prayer',
+        type: 'other',
+        slides: ['Closing Prayer\n\nDismissal and final blessings.']
+      }
+    ]
+  },
+  {
+    id: 'sermon-teaching',
+    name: 'Sermon/Teaching',
+    description: 'Designed for teaching sessions, classes, or sermon-only presentations.',
+    items: [
+      {
+        title: 'Welcome & Scripture',
+        type: 'scripture',
+        slides: ["Scripture Reading\n\nRead and reflect on God's word."]
+      },
+      {
+        title: 'Opening Prayer',
+        type: 'other',
+        slides: ['Opening Prayer\n\nInviting wisdom and guidance.']
+      },
+      {
+        title: 'Sermon / Presentation',
+        type: 'presentation',
+        slides: ['Presentation Title\n\nKey details and teachings...']
+      },
+      {
+        title: 'Closing Prayer',
+        type: 'other',
+        slides: ['Closing Prayer\n\nFinal thoughts and dismissal.']
+      }
+    ]
+  },
+  {
+    id: 'media-announcement',
+    name: 'Media/Announcement',
+    description: 'Ideal for announcement loops and media preshows.',
+    items: [
+      {
+        title: 'Welcome Slide',
+        type: 'presentation',
+        slides: ['Welcome to VersAI\n\nPreshow slides starting soon.']
+      },
+      {
+        title: 'Announcement Loop',
+        type: 'presentation',
+        slides: ['Weekly Announcements\n\nSlide 1 details...', 'Slide 2 details...']
+      },
+      {
+        title: 'Media Presentation',
+        type: 'presentation',
+        slides: ['Special Presentation\n\nFeaturing media showcase.']
+      },
+      { title: 'Outro Slide', type: 'other', slides: ['Thank You\n\nHave a blessed week!'] }
+    ]
+  }
+]
+
+export function expandServiceTemplate(
+  template: ServiceTemplate,
+  now: number = Date.now()
+): { items: ProjectItem[]; slidesByItemId: Record<string, ProjectSlide[]> } {
+  const items: ProjectItem[] = []
+  const slidesByItemId: Record<string, ProjectSlide[]> = {}
+  template.items.forEach((itemSpec, idx) => {
+    const itemId = `${itemSpec.type}-${now}-${idx}`
+    items.push({
+      id: itemId,
+      title: itemSpec.title,
+      type: itemSpec.type
+    })
+    slidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => ({
+      id: `${itemId}-${sIdx + 1}`,
+      text
+    }))
+  })
+  return { items, slidesByItemId }
+}

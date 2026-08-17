@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-094
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In progress
+**Status:** Complete
 **Opened:** 2026-08-17
 
 ## Design Review
@@ -70,3 +70,10 @@ Followed the shrunk plan. Hooks are facades over VRS-091 modules. Extracted `app
 **Overall verdict:** **PASS**
 
 All seven dimensions PASS. Operator go-live UI paths call `usePresentLive`. App agenda commits go through `commitAgendaPlan`. Go-live divergences were not folded into `goLive()`. No required fixes. Ready for commit / PR.
+
+## Completion
+
+**Date:** 2026-08-17
+**Merged:** https://github.com/aoaye/versai-electron/pull/25 (`f559d67`)
+
+Operator go-live goes through `usePresentLive`; agenda commits through `commitAgendaPlan`. Branch `vrs-094` deleted after merge.

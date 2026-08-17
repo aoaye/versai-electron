@@ -1,0 +1,52 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { NewProjectDialog } from '../../src/renderer/src/components/workspace/dialogs/NewProjectDialog'
+import type { ServiceTemplate } from '../../src/shared/types'
+
+const templates: ServiceTemplate[] = [
+  { id: 'blank', name: 'Blank', description: 'Empty agenda.', items: [] },
+  { id: 'full', name: 'Full Church Service', description: 'Standard liturgy.', items: [] }
+]
+
+const baseProps = {
+  isOpen: true,
+  onClose: jest.fn(),
+  name: '',
+  path: '',
+  error: '',
+  templateId: 'blank',
+  templates,
+  onNameChange: jest.fn(),
+  onTemplateChange: jest.fn(),
+  onBrowseDirectory: jest.fn(),
+  onCreate: jest.fn()
+}
+
+describe('NewProjectDialog', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+  })
+
+  it('renders the create title and templates', () => {
+    render(<NewProjectDialog {...baseProps} />)
+    expect(screen.getByRole('heading', { name: 'Create New Worship Project' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Blank/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Full Church Service/ })).toBeInTheDocument()
+  })
+
+  it('fires create, close, and browse callbacks', async () => {
+    const user = userEvent.setup()
+    render(<NewProjectDialog {...baseProps} />)
+    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Browse...' }))
+    expect(baseProps.onCreate).toHaveBeenCalledTimes(1)
+    expect(baseProps.onClose).toHaveBeenCalledTimes(1)
+    expect(baseProps.onBrowseDirectory).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an error string', () => {
+    render(<NewProjectDialog {...baseProps} error="Project name is required" />)
+    expect(screen.getByText('Project name is required')).toBeInTheDocument()
+  })
+})

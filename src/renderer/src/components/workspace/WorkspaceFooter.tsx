@@ -1,0 +1,94 @@
+import React from 'react'
+import type { KeyboardShortcuts, OutputProfile } from '../../../../shared/types'
+import { mergeWithDefaults } from '../../../../shared/keyboardShortcuts'
+
+export interface WorkspaceFooterProps {
+  outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+  shortcuts: KeyboardShortcuts | undefined
+  isClear: boolean
+  isLogoOnly: boolean
+  isBlackout: boolean
+  onToggleClear: () => void
+  onToggleLogo: () => void
+  onToggleBlackout: () => void
+}
+
+export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
+  outputs,
+  shortcuts,
+  isClear,
+  isLogoOnly,
+  isBlackout,
+  onToggleClear,
+  onToggleLogo,
+  onToggleBlackout
+}) => {
+  return (
+    <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
+      {/* Left: Output status */}
+      <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary shrink-0">
+        {(
+          [
+            { id: 'audience' as const, label: 'Audience' },
+            { id: 'stage' as const, label: 'Stage' },
+            { id: 'stream' as const, label: 'Stream' }
+          ] as const
+        ).map((role) => {
+          const on = !!outputs?.[role.id]?.enabled
+          return (
+            <div key={role.id} className="flex items-center gap-xs">
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-status-streaming' : 'bg-status-disconnected'}`}
+              />
+              <span>
+                {role.label}: {on ? 'On' : 'Off'}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Center: Key Reference Guide */}
+      <div className="text-[10px] text-text-muted font-medium min-w-0 truncate text-center">
+        {(() => {
+          const s = mergeWithDefaults(shortcuts)
+          return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
+        })()}
+      </div>
+
+      {/* Right: Quick Output Mode Toggles (exclusive group) */}
+      <div className="flex gap-xs shrink-0">
+        <button
+          onClick={() => onToggleClear()}
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+            isClear
+              ? 'bg-status-warning text-white border-transparent shadow-xs'
+              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+          }`}
+        >
+          Clear
+        </button>
+        <button
+          onClick={() => onToggleLogo()}
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+            isLogoOnly
+              ? 'bg-action-accent text-white border-transparent shadow-xs'
+              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+          }`}
+        >
+          Logo
+        </button>
+        <button
+          onClick={() => onToggleBlackout()}
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+            isBlackout
+              ? 'bg-status-recording text-white border-transparent shadow-xs'
+              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+          }`}
+        >
+          Blackout
+        </button>
+      </div>
+    </footer>
+  )
+}

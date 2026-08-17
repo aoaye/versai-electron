@@ -401,7 +401,7 @@ One `buildScriptureSlides` / `lyricsToSlides` / `parseSlideDeckContent`; replace
 `usePresentLive` and `useAddToAgenda` replace 7 go-live and 9 add-to-agenda implementations.
 
 ### VRS-095 — Decompose App.tsx Part 1: Chrome, Dialogs, Data
-Extract header, footer, 9 inline dialogs, and `PRESET_TEMPLATES` out of the 4,743-line component.
+Extract footer, 9 inline dialogs, and `PRESET_TEMPLATES` from App.tsx. Header is already `WorkspaceHeader`.
 
 ### VRS-096 — Decompose App.tsx Part 2: Extract Behavioural Hooks
 `useAppBoot`, `useAutosaveSession`, `useOutputPayloadSync`, `useDisplayHotplug`, `useGlobalKeyboardShortcuts`, and friends.
