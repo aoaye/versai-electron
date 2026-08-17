@@ -213,10 +213,52 @@ export const verseMapExceptions = sqliteTable(
     chapter: integer('chapter').notNull(),
     verse: integer('verse').notNull(),
     reason: text('reason').notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    resolvedAt: integer('resolved_at', { mode: 'timestamp' })
   },
   (table) => ({
     bibleVerseUnique: uniqueIndex('verse_map_exceptions_bible_verse_unique').on(table.bibleVerseId)
+  })
+)
+
+export type VerseAlignmentKind = 'MERGED' | 'SPLIT' | 'OMITTED' | 'OFFSET'
+
+export const verseAlignments = sqliteTable(
+  'verse_alignments',
+  {
+    id: text('id').primaryKey(),
+    translationId: text('translation_id').references(() => bibleTranslations.id, {
+      onDelete: 'cascade'
+    }),
+    kind: text('kind').notNull().$type<VerseAlignmentKind>(),
+    localBookNumber: integer('local_book_number'),
+    localChapter: integer('local_chapter'),
+    localVerseStart: integer('local_verse_start'),
+    localVerseEnd: integer('local_verse_end'),
+    canonicalVerseIdStart: text('canonical_verse_id_start').references(() => canonicalVerses.id),
+    canonicalVerseIdEnd: text('canonical_verse_id_end').references(() => canonicalVerses.id),
+    offsetBookId: text('offset_book_id').references(() => books.id),
+    offsetChapterStart: integer('offset_chapter_start'),
+    offsetChapterEnd: integer('offset_chapter_end'),
+    offsetDelta: integer('offset_delta'),
+    provenance: text('provenance').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    localUnique: uniqueIndex('verse_alignments_local_unique').on(
+      table.translationId,
+      table.kind,
+      table.localBookNumber,
+      table.localChapter,
+      table.localVerseStart,
+      table.localVerseEnd
+    ),
+    canonicalIdx: index('verse_alignments_canonical_idx').on(
+      table.translationId,
+      table.kind,
+      table.canonicalVerseIdStart,
+      table.canonicalVerseIdEnd
+    )
   })
 )
 
