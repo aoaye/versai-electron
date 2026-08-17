@@ -262,6 +262,34 @@ export const verseAlignments = sqliteTable(
   })
 )
 
+export type BookAliasKind =
+  | 'DISPLAY_NAME'
+  | 'ABBREVIATION'
+  | 'ORDINAL_FORM'
+  | 'COMMON_VARIANT'
+  | 'MISSPELLING'
+
+export const bookAliases = sqliteTable(
+  'book_aliases',
+  {
+    id: text('id').primaryKey(),
+    bookId: text('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    languageTag: text('language_tag').notNull(),
+    alias: text('alias').notNull(),
+    normalisedAlias: text('normalised_alias').notNull(),
+    aliasKind: text('alias_kind').notNull().$type<BookAliasKind>()
+  },
+  (table) => ({
+    langNormalisedUnique: uniqueIndex('book_aliases_lang_normalised_unique').on(
+      table.languageTag,
+      table.normalisedAlias
+    ),
+    bookLangIdx: index('book_aliases_book_lang_idx').on(table.bookId, table.languageTag)
+  })
+)
+
 // 14. Favorite Scriptures Table
 export const favoriteScriptures = sqliteTable('favorite_scriptures', {
   id: text('id').primaryKey(),

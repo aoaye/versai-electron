@@ -3,6 +3,8 @@ import { getDb } from '../db'
 import { resetTranslationBackfillProgress } from '../migrateCanonicalVerses'
 import { resetTranslationDerivationProgress } from '../migrateVerseText'
 import { bibleTranslations, bibleVerses } from '../schema'
+import { getBookAbbreviationForNumber } from './bookAliasRepository'
+import { resolveAliasLanguageTag } from '../../shared/bookAliasNormalization'
 import { ParsedVerse } from '../../main/bibleIO'
 
 export interface BibleTranslationInfo {
@@ -30,82 +32,6 @@ export async function uninstallBible(id: string): Promise<void> {
   resetTranslationBackfillProgress(id)
   resetTranslationDerivationProgress(id)
   db.delete(bibleTranslations).where(eq(bibleTranslations.id, id)).run()
-}
-
-/**
- * Helper to get standard 3-letter abbreviation of a book number.
- */
-function getBookAbbreviation(bookNumber: number, fallback: string): string {
-  // Pre-mapping of standard standard codes
-  const abbreviations = [
-    'GEN',
-    'EXO',
-    'LEV',
-    'NUM',
-    'DEU',
-    'JOS',
-    'JDG',
-    'RUT',
-    '1SA',
-    '2SA',
-    '1KI',
-    '2KI',
-    '1CH',
-    '2CH',
-    'EZR',
-    'NEH',
-    'EST',
-    'JOB',
-    'PSA',
-    'PRO',
-    'ECC',
-    'SNG',
-    'ISA',
-    'JER',
-    'LAM',
-    'EZK',
-    'DAN',
-    'HOS',
-    'JOL',
-    'AMO',
-    'OBD',
-    'JON',
-    'MIC',
-    'NAH',
-    'HAB',
-    'ZEP',
-    'HAG',
-    'ZEC',
-    'MAL',
-    'MAT',
-    'MRK',
-    'LUK',
-    'JHN',
-    'ACT',
-    'ROM',
-    '1CO',
-    '2CO',
-    'GAL',
-    'EPH',
-    'PHP',
-    'COL',
-    '1TH',
-    '2TH',
-    '1TI',
-    '2TI',
-    'TIT',
-    'PHM',
-    'HEB',
-    'JAS',
-    '1PE',
-    '2PE',
-    '1JN',
-    '2JN',
-    '3JN',
-    'JUD',
-    'REV'
-  ]
-  return abbreviations[bookNumber - 1] || fallback.substring(0, 3).toUpperCase()
 }
 
 /**
@@ -146,6 +72,8 @@ export async function installBibleTranslationAsync(
   const totalBatches = Math.ceil(totalVerses / batchSize)
   let batchIndex = 0
 
+  const abbreviationLanguageTag = resolveAliasLanguageTag(languageTag)
+
   while (currentIndex < totalVerses) {
     const chunk = verses.slice(currentIndex, currentIndex + batchSize)
 
@@ -158,7 +86,10 @@ export async function installBibleTranslationAsync(
             translationId: id,
             bookNumber: verse.bookNumber,
             bookName: verse.bookName,
-            bookAbbreviation: getBookAbbreviation(verse.bookNumber, verse.bookName),
+            bookAbbreviation: getBookAbbreviationForNumber(
+              verse.bookNumber,
+              abbreviationLanguageTag
+            ),
             chapter: verse.chapter,
             verse: verse.verse,
             text: verse.text

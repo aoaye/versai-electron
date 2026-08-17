@@ -460,7 +460,7 @@ Add and resumably backfill nullable `canonical_verse_id`, quarantining exception
 ### VRS-110 — Model Versification Differences Across Translations
 Merged, split, and omitted verses; verse spans. Defines what "the same verse" means when translations disagree — required by VRS-116.
 
-### VRS-111 — Add Data-Driven Localized Book Aliases
+### VRS-111 — Add Data-Driven Localized Book Aliases ✅
 `book_aliases` (book, language tag, alias, alias type) replacing hardcoded book names. Data only; the parser is VRS-130.
 
 ### VRS-112 — Express Verse Selections as Canonical References

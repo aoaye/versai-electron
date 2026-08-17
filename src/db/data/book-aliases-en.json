@@ -1,0 +1,2181 @@
+{
+  "provenance": "Migrated from VersAI CANONICAL_BOOKS (bibleIO.ts) and getBookAbbreviation (bibleRepository.ts). English Protestant canon only.",
+  "aliases": [
+    {
+      "id": "book-alias-en-1CH-1-chronicles",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "1 Chronicles",
+      "normalisedAlias": "1 chronicles",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1CH-1ch",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "1CH",
+      "normalisedAlias": "1ch",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1CH-1chr",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "1chr",
+      "normalisedAlias": "1chr",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1CH-1chron",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "1chron",
+      "normalisedAlias": "1chron",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1CH-i-chr",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "i chr",
+      "normalisedAlias": "i chr",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1CH-i-chronicles",
+      "bookId": "1CH",
+      "languageTag": "en",
+      "alias": "i chronicles",
+      "normalisedAlias": "i chronicles",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1CO-1-corinthians",
+      "bookId": "1CO",
+      "languageTag": "en",
+      "alias": "1 Corinthians",
+      "normalisedAlias": "1 corinthians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1CO-1co",
+      "bookId": "1CO",
+      "languageTag": "en",
+      "alias": "1CO",
+      "normalisedAlias": "1co",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1CO-1cor",
+      "bookId": "1CO",
+      "languageTag": "en",
+      "alias": "1cor",
+      "normalisedAlias": "1cor",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1CO-i-cor",
+      "bookId": "1CO",
+      "languageTag": "en",
+      "alias": "i cor",
+      "normalisedAlias": "i cor",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1CO-i-corinthians",
+      "bookId": "1CO",
+      "languageTag": "en",
+      "alias": "i corinthians",
+      "normalisedAlias": "i corinthians",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1JN-1-john",
+      "bookId": "1JN",
+      "languageTag": "en",
+      "alias": "1 John",
+      "normalisedAlias": "1 john",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1JN-1j",
+      "bookId": "1JN",
+      "languageTag": "en",
+      "alias": "1j",
+      "normalisedAlias": "1j",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1JN-1jn",
+      "bookId": "1JN",
+      "languageTag": "en",
+      "alias": "1JN",
+      "normalisedAlias": "1jn",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1JN-i-jn",
+      "bookId": "1JN",
+      "languageTag": "en",
+      "alias": "i jn",
+      "normalisedAlias": "i jn",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1JN-i-john",
+      "bookId": "1JN",
+      "languageTag": "en",
+      "alias": "i john",
+      "normalisedAlias": "i john",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1KI-1-kings",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "1 Kings",
+      "normalisedAlias": "1 kings",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1KI-1k",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "1k",
+      "normalisedAlias": "1k",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1KI-1ki",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "1KI",
+      "normalisedAlias": "1ki",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1KI-1king",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "1king",
+      "normalisedAlias": "1king",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1KI-i-ki",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "i ki",
+      "normalisedAlias": "i ki",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1KI-i-kings",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "i kings",
+      "normalisedAlias": "i kings",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1KI-i-kings-",
+      "bookId": "1KI",
+      "languageTag": "en",
+      "alias": "i kings.",
+      "normalisedAlias": "i kings.",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1PE-1-peter",
+      "bookId": "1PE",
+      "languageTag": "en",
+      "alias": "1 Peter",
+      "normalisedAlias": "1 peter",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1PE-1pe",
+      "bookId": "1PE",
+      "languageTag": "en",
+      "alias": "1PE",
+      "normalisedAlias": "1pe",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1PE-1pet",
+      "bookId": "1PE",
+      "languageTag": "en",
+      "alias": "1pet",
+      "normalisedAlias": "1pet",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1PE-i-pet",
+      "bookId": "1PE",
+      "languageTag": "en",
+      "alias": "i pet",
+      "normalisedAlias": "i pet",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1PE-i-peter",
+      "bookId": "1PE",
+      "languageTag": "en",
+      "alias": "i peter",
+      "normalisedAlias": "i peter",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1SA-1-samuel",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "1 Samuel",
+      "normalisedAlias": "1 samuel",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1SA-1s",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "1s",
+      "normalisedAlias": "1s",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1SA-1sa",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "1SA",
+      "normalisedAlias": "1sa",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1SA-1sam",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "1sam",
+      "normalisedAlias": "1sam",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1SA-i-sam",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "i sam",
+      "normalisedAlias": "i sam",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1SA-i-sam-",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "i sam.",
+      "normalisedAlias": "i sam.",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1SA-i-samuel",
+      "bookId": "1SA",
+      "languageTag": "en",
+      "alias": "i samuel",
+      "normalisedAlias": "i samuel",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1TH-1-thessalonians",
+      "bookId": "1TH",
+      "languageTag": "en",
+      "alias": "1 Thessalonians",
+      "normalisedAlias": "1 thessalonians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1TH-1th",
+      "bookId": "1TH",
+      "languageTag": "en",
+      "alias": "1TH",
+      "normalisedAlias": "1th",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1TH-1thes",
+      "bookId": "1TH",
+      "languageTag": "en",
+      "alias": "1thes",
+      "normalisedAlias": "1thes",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1TH-1thess",
+      "bookId": "1TH",
+      "languageTag": "en",
+      "alias": "1thess",
+      "normalisedAlias": "1thess",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1TH-i-thessalonians",
+      "bookId": "1TH",
+      "languageTag": "en",
+      "alias": "i thessalonians",
+      "normalisedAlias": "i thessalonians",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1TI-1-timothy",
+      "bookId": "1TI",
+      "languageTag": "en",
+      "alias": "1 Timothy",
+      "normalisedAlias": "1 timothy",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-1TI-1ti",
+      "bookId": "1TI",
+      "languageTag": "en",
+      "alias": "1TI",
+      "normalisedAlias": "1ti",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-1TI-1tim",
+      "bookId": "1TI",
+      "languageTag": "en",
+      "alias": "1tim",
+      "normalisedAlias": "1tim",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-1TI-i-tim",
+      "bookId": "1TI",
+      "languageTag": "en",
+      "alias": "i tim",
+      "normalisedAlias": "i tim",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-1TI-i-timothy",
+      "bookId": "1TI",
+      "languageTag": "en",
+      "alias": "i timothy",
+      "normalisedAlias": "i timothy",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2CH-2-chronicles",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "2 Chronicles",
+      "normalisedAlias": "2 chronicles",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2CH-2ch",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "2CH",
+      "normalisedAlias": "2ch",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2CH-2chr",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "2chr",
+      "normalisedAlias": "2chr",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2CH-2chron",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "2chron",
+      "normalisedAlias": "2chron",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2CH-ii-chr",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "ii chr",
+      "normalisedAlias": "ii chr",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2CH-ii-chronicles",
+      "bookId": "2CH",
+      "languageTag": "en",
+      "alias": "ii chronicles",
+      "normalisedAlias": "ii chronicles",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2CO-2-corinthians",
+      "bookId": "2CO",
+      "languageTag": "en",
+      "alias": "2 Corinthians",
+      "normalisedAlias": "2 corinthians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2CO-2co",
+      "bookId": "2CO",
+      "languageTag": "en",
+      "alias": "2CO",
+      "normalisedAlias": "2co",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2CO-2cor",
+      "bookId": "2CO",
+      "languageTag": "en",
+      "alias": "2cor",
+      "normalisedAlias": "2cor",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2CO-ii-cor",
+      "bookId": "2CO",
+      "languageTag": "en",
+      "alias": "ii cor",
+      "normalisedAlias": "ii cor",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2CO-ii-corinthians",
+      "bookId": "2CO",
+      "languageTag": "en",
+      "alias": "ii corinthians",
+      "normalisedAlias": "ii corinthians",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2JN-2-john",
+      "bookId": "2JN",
+      "languageTag": "en",
+      "alias": "2 John",
+      "normalisedAlias": "2 john",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2JN-2j",
+      "bookId": "2JN",
+      "languageTag": "en",
+      "alias": "2j",
+      "normalisedAlias": "2j",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2JN-2jn",
+      "bookId": "2JN",
+      "languageTag": "en",
+      "alias": "2JN",
+      "normalisedAlias": "2jn",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2JN-ii-jn",
+      "bookId": "2JN",
+      "languageTag": "en",
+      "alias": "ii jn",
+      "normalisedAlias": "ii jn",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2JN-ii-john",
+      "bookId": "2JN",
+      "languageTag": "en",
+      "alias": "ii john",
+      "normalisedAlias": "ii john",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2KI-2-kings",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "2 Kings",
+      "normalisedAlias": "2 kings",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2KI-2k",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "2k",
+      "normalisedAlias": "2k",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2KI-2ki",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "2KI",
+      "normalisedAlias": "2ki",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2KI-2king",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "2king",
+      "normalisedAlias": "2king",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2KI-ii-ki",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "ii ki",
+      "normalisedAlias": "ii ki",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2KI-ii-kings",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "ii kings",
+      "normalisedAlias": "ii kings",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2KI-ii-kings-",
+      "bookId": "2KI",
+      "languageTag": "en",
+      "alias": "ii kings.",
+      "normalisedAlias": "ii kings.",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2PE-2-peter",
+      "bookId": "2PE",
+      "languageTag": "en",
+      "alias": "2 Peter",
+      "normalisedAlias": "2 peter",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2PE-2pe",
+      "bookId": "2PE",
+      "languageTag": "en",
+      "alias": "2PE",
+      "normalisedAlias": "2pe",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2PE-2pet",
+      "bookId": "2PE",
+      "languageTag": "en",
+      "alias": "2pet",
+      "normalisedAlias": "2pet",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2PE-ii-pet",
+      "bookId": "2PE",
+      "languageTag": "en",
+      "alias": "ii pet",
+      "normalisedAlias": "ii pet",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2PE-ii-peter",
+      "bookId": "2PE",
+      "languageTag": "en",
+      "alias": "ii peter",
+      "normalisedAlias": "ii peter",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2SA-2-samuel",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "2 Samuel",
+      "normalisedAlias": "2 samuel",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2SA-2s",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "2s",
+      "normalisedAlias": "2s",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2SA-2sa",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "2SA",
+      "normalisedAlias": "2sa",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2SA-2sam",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "2sam",
+      "normalisedAlias": "2sam",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2SA-ii-sam",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "ii sam",
+      "normalisedAlias": "ii sam",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2SA-ii-sam-",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "ii sam.",
+      "normalisedAlias": "ii sam.",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2SA-ii-samuel",
+      "bookId": "2SA",
+      "languageTag": "en",
+      "alias": "ii samuel",
+      "normalisedAlias": "ii samuel",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2TH-2-thessalonians",
+      "bookId": "2TH",
+      "languageTag": "en",
+      "alias": "2 Thessalonians",
+      "normalisedAlias": "2 thessalonians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2TH-2th",
+      "bookId": "2TH",
+      "languageTag": "en",
+      "alias": "2TH",
+      "normalisedAlias": "2th",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2TH-2thes",
+      "bookId": "2TH",
+      "languageTag": "en",
+      "alias": "2thes",
+      "normalisedAlias": "2thes",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2TH-2thess",
+      "bookId": "2TH",
+      "languageTag": "en",
+      "alias": "2thess",
+      "normalisedAlias": "2thess",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2TH-ii-thessalonians",
+      "bookId": "2TH",
+      "languageTag": "en",
+      "alias": "ii thessalonians",
+      "normalisedAlias": "ii thessalonians",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2TI-2-timothy",
+      "bookId": "2TI",
+      "languageTag": "en",
+      "alias": "2 Timothy",
+      "normalisedAlias": "2 timothy",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-2TI-2ti",
+      "bookId": "2TI",
+      "languageTag": "en",
+      "alias": "2TI",
+      "normalisedAlias": "2ti",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-2TI-2tim",
+      "bookId": "2TI",
+      "languageTag": "en",
+      "alias": "2tim",
+      "normalisedAlias": "2tim",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-2TI-ii-tim",
+      "bookId": "2TI",
+      "languageTag": "en",
+      "alias": "ii tim",
+      "normalisedAlias": "ii tim",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-2TI-ii-timothy",
+      "bookId": "2TI",
+      "languageTag": "en",
+      "alias": "ii timothy",
+      "normalisedAlias": "ii timothy",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-3JN-3-john",
+      "bookId": "3JN",
+      "languageTag": "en",
+      "alias": "3 John",
+      "normalisedAlias": "3 john",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-3JN-3j",
+      "bookId": "3JN",
+      "languageTag": "en",
+      "alias": "3j",
+      "normalisedAlias": "3j",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-3JN-3jn",
+      "bookId": "3JN",
+      "languageTag": "en",
+      "alias": "3JN",
+      "normalisedAlias": "3jn",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-3JN-iii-jn",
+      "bookId": "3JN",
+      "languageTag": "en",
+      "alias": "iii jn",
+      "normalisedAlias": "iii jn",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-3JN-iii-john",
+      "bookId": "3JN",
+      "languageTag": "en",
+      "alias": "iii john",
+      "normalisedAlias": "iii john",
+      "aliasKind": "ORDINAL_FORM"
+    },
+    {
+      "id": "book-alias-en-ACT-ac",
+      "bookId": "ACT",
+      "languageTag": "en",
+      "alias": "ac",
+      "normalisedAlias": "ac",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ACT-act",
+      "bookId": "ACT",
+      "languageTag": "en",
+      "alias": "ACT",
+      "normalisedAlias": "act",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ACT-acts",
+      "bookId": "ACT",
+      "languageTag": "en",
+      "alias": "Acts",
+      "normalisedAlias": "acts",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-AMO-am",
+      "bookId": "AMO",
+      "languageTag": "en",
+      "alias": "am",
+      "normalisedAlias": "am",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-AMO-amo",
+      "bookId": "AMO",
+      "languageTag": "en",
+      "alias": "AMO",
+      "normalisedAlias": "amo",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-AMO-amos",
+      "bookId": "AMO",
+      "languageTag": "en",
+      "alias": "Amos",
+      "normalisedAlias": "amos",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-COL-co",
+      "bookId": "COL",
+      "languageTag": "en",
+      "alias": "co",
+      "normalisedAlias": "co",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-COL-col",
+      "bookId": "COL",
+      "languageTag": "en",
+      "alias": "COL",
+      "normalisedAlias": "col",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-COL-colossians",
+      "bookId": "COL",
+      "languageTag": "en",
+      "alias": "Colossians",
+      "normalisedAlias": "colossians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-DAN-dan",
+      "bookId": "DAN",
+      "languageTag": "en",
+      "alias": "DAN",
+      "normalisedAlias": "dan",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-DAN-daniel",
+      "bookId": "DAN",
+      "languageTag": "en",
+      "alias": "Daniel",
+      "normalisedAlias": "daniel",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-DAN-dl",
+      "bookId": "DAN",
+      "languageTag": "en",
+      "alias": "dl",
+      "normalisedAlias": "dl",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-DAN-dn",
+      "bookId": "DAN",
+      "languageTag": "en",
+      "alias": "dn",
+      "normalisedAlias": "dn",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-DEU-de",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "de",
+      "normalisedAlias": "de",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-DEU-deu",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "DEU",
+      "normalisedAlias": "deu",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-DEU-deut",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "deut",
+      "normalisedAlias": "deut",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-DEU-deuteronomy",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "Deuteronomy",
+      "normalisedAlias": "deuteronomy",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-DEU-dt",
+      "bookId": "DEU",
+      "languageTag": "en",
+      "alias": "dt",
+      "normalisedAlias": "dt",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ECC-ec",
+      "bookId": "ECC",
+      "languageTag": "en",
+      "alias": "ec",
+      "normalisedAlias": "ec",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ECC-ecc",
+      "bookId": "ECC",
+      "languageTag": "en",
+      "alias": "ECC",
+      "normalisedAlias": "ecc",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ECC-eccle",
+      "bookId": "ECC",
+      "languageTag": "en",
+      "alias": "eccle",
+      "normalisedAlias": "eccle",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ECC-ecclesiastes",
+      "bookId": "ECC",
+      "languageTag": "en",
+      "alias": "Ecclesiastes",
+      "normalisedAlias": "ecclesiastes",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-EPH-ep",
+      "bookId": "EPH",
+      "languageTag": "en",
+      "alias": "ep",
+      "normalisedAlias": "ep",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EPH-eph",
+      "bookId": "EPH",
+      "languageTag": "en",
+      "alias": "EPH",
+      "normalisedAlias": "eph",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-EPH-ephesians",
+      "bookId": "EPH",
+      "languageTag": "en",
+      "alias": "Ephesians",
+      "normalisedAlias": "ephesians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-EST-es",
+      "bookId": "EST",
+      "languageTag": "en",
+      "alias": "es",
+      "normalisedAlias": "es",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EST-est",
+      "bookId": "EST",
+      "languageTag": "en",
+      "alias": "EST",
+      "normalisedAlias": "est",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-EST-esther",
+      "bookId": "EST",
+      "languageTag": "en",
+      "alias": "Esther",
+      "normalisedAlias": "esther",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-EXO-ex",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "ex",
+      "normalisedAlias": "ex",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EXO-exo",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "EXO",
+      "normalisedAlias": "exo",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-EXO-exod",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "exod",
+      "normalisedAlias": "exod",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EXO-exodus",
+      "bookId": "EXO",
+      "languageTag": "en",
+      "alias": "Exodus",
+      "normalisedAlias": "exodus",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-EZK-ek",
+      "bookId": "EZK",
+      "languageTag": "en",
+      "alias": "ek",
+      "normalisedAlias": "ek",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EZK-eze",
+      "bookId": "EZK",
+      "languageTag": "en",
+      "alias": "eze",
+      "normalisedAlias": "eze",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EZK-ezekiel",
+      "bookId": "EZK",
+      "languageTag": "en",
+      "alias": "Ezekiel",
+      "normalisedAlias": "ezekiel",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-EZK-ezk",
+      "bookId": "EZK",
+      "languageTag": "en",
+      "alias": "EZK",
+      "normalisedAlias": "ezk",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-EZR-ez",
+      "bookId": "EZR",
+      "languageTag": "en",
+      "alias": "ez",
+      "normalisedAlias": "ez",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-EZR-ezr",
+      "bookId": "EZR",
+      "languageTag": "en",
+      "alias": "EZR",
+      "normalisedAlias": "ezr",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-EZR-ezra",
+      "bookId": "EZR",
+      "languageTag": "en",
+      "alias": "Ezra",
+      "normalisedAlias": "ezra",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-GAL-ga",
+      "bookId": "GAL",
+      "languageTag": "en",
+      "alias": "ga",
+      "normalisedAlias": "ga",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-GAL-gal",
+      "bookId": "GAL",
+      "languageTag": "en",
+      "alias": "GAL",
+      "normalisedAlias": "gal",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-GAL-galatians",
+      "bookId": "GAL",
+      "languageTag": "en",
+      "alias": "Galatians",
+      "normalisedAlias": "galatians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-GEN-ge",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "ge",
+      "normalisedAlias": "ge",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-GEN-gen",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "GEN",
+      "normalisedAlias": "gen",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-GEN-genesis",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "Genesis",
+      "normalisedAlias": "genesis",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-GEN-gn",
+      "bookId": "GEN",
+      "languageTag": "en",
+      "alias": "gn",
+      "normalisedAlias": "gn",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HAB-hab",
+      "bookId": "HAB",
+      "languageTag": "en",
+      "alias": "HAB",
+      "normalisedAlias": "hab",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-HAB-habakkuk",
+      "bookId": "HAB",
+      "languageTag": "en",
+      "alias": "Habakkuk",
+      "normalisedAlias": "habakkuk",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-HAB-habk",
+      "bookId": "HAB",
+      "languageTag": "en",
+      "alias": "habk",
+      "normalisedAlias": "habk",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HAB-hb",
+      "bookId": "HAB",
+      "languageTag": "en",
+      "alias": "hb",
+      "normalisedAlias": "hb",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HAG-hag",
+      "bookId": "HAG",
+      "languageTag": "en",
+      "alias": "HAG",
+      "normalisedAlias": "hag",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-HAG-haggai",
+      "bookId": "HAG",
+      "languageTag": "en",
+      "alias": "Haggai",
+      "normalisedAlias": "haggai",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-HAG-hg",
+      "bookId": "HAG",
+      "languageTag": "en",
+      "alias": "hg",
+      "normalisedAlias": "hg",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HEB-he",
+      "bookId": "HEB",
+      "languageTag": "en",
+      "alias": "he",
+      "normalisedAlias": "he",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HEB-heb",
+      "bookId": "HEB",
+      "languageTag": "en",
+      "alias": "HEB",
+      "normalisedAlias": "heb",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-HEB-hebrews",
+      "bookId": "HEB",
+      "languageTag": "en",
+      "alias": "Hebrews",
+      "normalisedAlias": "hebrews",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-HOS-ho",
+      "bookId": "HOS",
+      "languageTag": "en",
+      "alias": "ho",
+      "normalisedAlias": "ho",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-HOS-hos",
+      "bookId": "HOS",
+      "languageTag": "en",
+      "alias": "HOS",
+      "normalisedAlias": "hos",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-HOS-hosea",
+      "bookId": "HOS",
+      "languageTag": "en",
+      "alias": "Hosea",
+      "normalisedAlias": "hosea",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-ISA-is",
+      "bookId": "ISA",
+      "languageTag": "en",
+      "alias": "is",
+      "normalisedAlias": "is",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ISA-isa",
+      "bookId": "ISA",
+      "languageTag": "en",
+      "alias": "ISA",
+      "normalisedAlias": "isa",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ISA-isaiah",
+      "bookId": "ISA",
+      "languageTag": "en",
+      "alias": "Isaiah",
+      "normalisedAlias": "isaiah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JAS-james",
+      "bookId": "JAS",
+      "languageTag": "en",
+      "alias": "James",
+      "normalisedAlias": "james",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JAS-jas",
+      "bookId": "JAS",
+      "languageTag": "en",
+      "alias": "JAS",
+      "normalisedAlias": "jas",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JAS-jas-",
+      "bookId": "JAS",
+      "languageTag": "en",
+      "alias": "jas.",
+      "normalisedAlias": "jas.",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JAS-jm",
+      "bookId": "JAS",
+      "languageTag": "en",
+      "alias": "jm",
+      "normalisedAlias": "jm",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JDG-jdg",
+      "bookId": "JDG",
+      "languageTag": "en",
+      "alias": "JDG",
+      "normalisedAlias": "jdg",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JDG-jg",
+      "bookId": "JDG",
+      "languageTag": "en",
+      "alias": "jg",
+      "normalisedAlias": "jg",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JDG-judg",
+      "bookId": "JDG",
+      "languageTag": "en",
+      "alias": "judg",
+      "normalisedAlias": "judg",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JDG-judges",
+      "bookId": "JDG",
+      "languageTag": "en",
+      "alias": "Judges",
+      "normalisedAlias": "judges",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JER-je",
+      "bookId": "JER",
+      "languageTag": "en",
+      "alias": "je",
+      "normalisedAlias": "je",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JER-jer",
+      "bookId": "JER",
+      "languageTag": "en",
+      "alias": "JER",
+      "normalisedAlias": "jer",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JER-jeremiah",
+      "bookId": "JER",
+      "languageTag": "en",
+      "alias": "Jeremiah",
+      "normalisedAlias": "jeremiah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JER-jr",
+      "bookId": "JER",
+      "languageTag": "en",
+      "alias": "jr",
+      "normalisedAlias": "jr",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JHN-jhn",
+      "bookId": "JHN",
+      "languageTag": "en",
+      "alias": "JHN",
+      "normalisedAlias": "jhn",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JHN-jn",
+      "bookId": "JHN",
+      "languageTag": "en",
+      "alias": "jn",
+      "normalisedAlias": "jn",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JHN-john",
+      "bookId": "JHN",
+      "languageTag": "en",
+      "alias": "John",
+      "normalisedAlias": "john",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JOB-jb",
+      "bookId": "JOB",
+      "languageTag": "en",
+      "alias": "jb",
+      "normalisedAlias": "jb",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JOB-job",
+      "bookId": "JOB",
+      "languageTag": "en",
+      "alias": "Job",
+      "normalisedAlias": "job",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JOL-jl",
+      "bookId": "JOL",
+      "languageTag": "en",
+      "alias": "jl",
+      "normalisedAlias": "jl",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JOL-joe",
+      "bookId": "JOL",
+      "languageTag": "en",
+      "alias": "joe",
+      "normalisedAlias": "joe",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JOL-joel",
+      "bookId": "JOL",
+      "languageTag": "en",
+      "alias": "Joel",
+      "normalisedAlias": "joel",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JOL-jol",
+      "bookId": "JOL",
+      "languageTag": "en",
+      "alias": "JOL",
+      "normalisedAlias": "jol",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JON-jh",
+      "bookId": "JON",
+      "languageTag": "en",
+      "alias": "jh",
+      "normalisedAlias": "jh",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JON-jon",
+      "bookId": "JON",
+      "languageTag": "en",
+      "alias": "JON",
+      "normalisedAlias": "jon",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JON-jonah",
+      "bookId": "JON",
+      "languageTag": "en",
+      "alias": "Jonah",
+      "normalisedAlias": "jonah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JOS-jos",
+      "bookId": "JOS",
+      "languageTag": "en",
+      "alias": "JOS",
+      "normalisedAlias": "jos",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JOS-josh",
+      "bookId": "JOS",
+      "languageTag": "en",
+      "alias": "josh",
+      "normalisedAlias": "josh",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JOS-joshua",
+      "bookId": "JOS",
+      "languageTag": "en",
+      "alias": "Joshua",
+      "normalisedAlias": "joshua",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-JOS-js",
+      "bookId": "JOS",
+      "languageTag": "en",
+      "alias": "js",
+      "normalisedAlias": "js",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JUD-jd",
+      "bookId": "JUD",
+      "languageTag": "en",
+      "alias": "jd",
+      "normalisedAlias": "jd",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-JUD-jud",
+      "bookId": "JUD",
+      "languageTag": "en",
+      "alias": "JUD",
+      "normalisedAlias": "jud",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-JUD-jude",
+      "bookId": "JUD",
+      "languageTag": "en",
+      "alias": "Jude",
+      "normalisedAlias": "jude",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-LAM-la",
+      "bookId": "LAM",
+      "languageTag": "en",
+      "alias": "la",
+      "normalisedAlias": "la",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LAM-lam",
+      "bookId": "LAM",
+      "languageTag": "en",
+      "alias": "LAM",
+      "normalisedAlias": "lam",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-LAM-lamentations",
+      "bookId": "LAM",
+      "languageTag": "en",
+      "alias": "Lamentations",
+      "normalisedAlias": "lamentations",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-LAM-lamer",
+      "bookId": "LAM",
+      "languageTag": "en",
+      "alias": "lamer",
+      "normalisedAlias": "lamer",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LEV-le",
+      "bookId": "LEV",
+      "languageTag": "en",
+      "alias": "le",
+      "normalisedAlias": "le",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LEV-lev",
+      "bookId": "LEV",
+      "languageTag": "en",
+      "alias": "LEV",
+      "normalisedAlias": "lev",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-LEV-leviticus",
+      "bookId": "LEV",
+      "languageTag": "en",
+      "alias": "Leviticus",
+      "normalisedAlias": "leviticus",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-LEV-lv",
+      "bookId": "LEV",
+      "languageTag": "en",
+      "alias": "lv",
+      "normalisedAlias": "lv",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LUK-lk",
+      "bookId": "LUK",
+      "languageTag": "en",
+      "alias": "lk",
+      "normalisedAlias": "lk",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-LUK-luk",
+      "bookId": "LUK",
+      "languageTag": "en",
+      "alias": "LUK",
+      "normalisedAlias": "luk",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-LUK-luke",
+      "bookId": "LUK",
+      "languageTag": "en",
+      "alias": "Luke",
+      "normalisedAlias": "luke",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-MAL-mal",
+      "bookId": "MAL",
+      "languageTag": "en",
+      "alias": "MAL",
+      "normalisedAlias": "mal",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-MAL-malachi",
+      "bookId": "MAL",
+      "languageTag": "en",
+      "alias": "Malachi",
+      "normalisedAlias": "malachi",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-MAL-ml",
+      "bookId": "MAL",
+      "languageTag": "en",
+      "alias": "ml",
+      "normalisedAlias": "ml",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MAT-mat",
+      "bookId": "MAT",
+      "languageTag": "en",
+      "alias": "MAT",
+      "normalisedAlias": "mat",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-MAT-matthew",
+      "bookId": "MAT",
+      "languageTag": "en",
+      "alias": "Matthew",
+      "normalisedAlias": "matthew",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-MAT-mt",
+      "bookId": "MAT",
+      "languageTag": "en",
+      "alias": "mt",
+      "normalisedAlias": "mt",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MIC-mc",
+      "bookId": "MIC",
+      "languageTag": "en",
+      "alias": "mc",
+      "normalisedAlias": "mc",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MIC-mi",
+      "bookId": "MIC",
+      "languageTag": "en",
+      "alias": "mi",
+      "normalisedAlias": "mi",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MIC-mic",
+      "bookId": "MIC",
+      "languageTag": "en",
+      "alias": "MIC",
+      "normalisedAlias": "mic",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-MIC-micah",
+      "bookId": "MIC",
+      "languageTag": "en",
+      "alias": "Micah",
+      "normalisedAlias": "micah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-MRK-mark",
+      "bookId": "MRK",
+      "languageTag": "en",
+      "alias": "Mark",
+      "normalisedAlias": "mark",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-MRK-mk",
+      "bookId": "MRK",
+      "languageTag": "en",
+      "alias": "mk",
+      "normalisedAlias": "mk",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-MRK-mrk",
+      "bookId": "MRK",
+      "languageTag": "en",
+      "alias": "MRK",
+      "normalisedAlias": "mrk",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-NAH-na",
+      "bookId": "NAH",
+      "languageTag": "en",
+      "alias": "na",
+      "normalisedAlias": "na",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NAH-nah",
+      "bookId": "NAH",
+      "languageTag": "en",
+      "alias": "NAH",
+      "normalisedAlias": "nah",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-NAH-nahum",
+      "bookId": "NAH",
+      "languageTag": "en",
+      "alias": "Nahum",
+      "normalisedAlias": "nahum",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-NEH-ne",
+      "bookId": "NEH",
+      "languageTag": "en",
+      "alias": "ne",
+      "normalisedAlias": "ne",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NEH-neh",
+      "bookId": "NEH",
+      "languageTag": "en",
+      "alias": "NEH",
+      "normalisedAlias": "neh",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-NEH-nehemiah",
+      "bookId": "NEH",
+      "languageTag": "en",
+      "alias": "Nehemiah",
+      "normalisedAlias": "nehemiah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-NUM-nb",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "nb",
+      "normalisedAlias": "nb",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NUM-nm",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "nm",
+      "normalisedAlias": "nm",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NUM-nu",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "nu",
+      "normalisedAlias": "nu",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-NUM-num",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "NUM",
+      "normalisedAlias": "num",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-NUM-numbers",
+      "bookId": "NUM",
+      "languageTag": "en",
+      "alias": "Numbers",
+      "normalisedAlias": "numbers",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-OBD-ob",
+      "bookId": "OBD",
+      "languageTag": "en",
+      "alias": "ob",
+      "normalisedAlias": "ob",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-OBD-oba",
+      "bookId": "OBD",
+      "languageTag": "en",
+      "alias": "oba",
+      "normalisedAlias": "oba",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-OBD-obadiah",
+      "bookId": "OBD",
+      "languageTag": "en",
+      "alias": "Obadiah",
+      "normalisedAlias": "obadiah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-OBD-obd",
+      "bookId": "OBD",
+      "languageTag": "en",
+      "alias": "OBD",
+      "normalisedAlias": "obd",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-PHM-philemon",
+      "bookId": "PHM",
+      "languageTag": "en",
+      "alias": "Philemon",
+      "normalisedAlias": "philemon",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-PHM-phm",
+      "bookId": "PHM",
+      "languageTag": "en",
+      "alias": "PHM",
+      "normalisedAlias": "phm",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-PHM-pm",
+      "bookId": "PHM",
+      "languageTag": "en",
+      "alias": "pm",
+      "normalisedAlias": "pm",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PHP-phil",
+      "bookId": "PHP",
+      "languageTag": "en",
+      "alias": "phil",
+      "normalisedAlias": "phil",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PHP-philippians",
+      "bookId": "PHP",
+      "languageTag": "en",
+      "alias": "Philippians",
+      "normalisedAlias": "philippians",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-PHP-php",
+      "bookId": "PHP",
+      "languageTag": "en",
+      "alias": "PHP",
+      "normalisedAlias": "php",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-PHP-pp",
+      "bookId": "PHP",
+      "languageTag": "en",
+      "alias": "pp",
+      "normalisedAlias": "pp",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PRO-pr",
+      "bookId": "PRO",
+      "languageTag": "en",
+      "alias": "pr",
+      "normalisedAlias": "pr",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PRO-pro",
+      "bookId": "PRO",
+      "languageTag": "en",
+      "alias": "PRO",
+      "normalisedAlias": "pro",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-PRO-prov",
+      "bookId": "PRO",
+      "languageTag": "en",
+      "alias": "prov",
+      "normalisedAlias": "prov",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PRO-proverbs",
+      "bookId": "PRO",
+      "languageTag": "en",
+      "alias": "Proverbs",
+      "normalisedAlias": "proverbs",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-PSA-ps",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "ps",
+      "normalisedAlias": "ps",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PSA-psa",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "PSA",
+      "normalisedAlias": "psa",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-PSA-psalm",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "psalm",
+      "normalisedAlias": "psalm",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-PSA-psalms",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "Psalms",
+      "normalisedAlias": "psalms",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-PSA-pss",
+      "bookId": "PSA",
+      "languageTag": "en",
+      "alias": "pss",
+      "normalisedAlias": "pss",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-apocalypse",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "apocalypse",
+      "normalisedAlias": "apocalypse",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-re",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "re",
+      "normalisedAlias": "re",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-rev",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "REV",
+      "normalisedAlias": "rev",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-REV-rev-",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "rev.",
+      "normalisedAlias": "rev.",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-REV-revelation",
+      "bookId": "REV",
+      "languageTag": "en",
+      "alias": "Revelation",
+      "normalisedAlias": "revelation",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-ROM-rm",
+      "bookId": "ROM",
+      "languageTag": "en",
+      "alias": "rm",
+      "normalisedAlias": "rm",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ROM-ro",
+      "bookId": "ROM",
+      "languageTag": "en",
+      "alias": "ro",
+      "normalisedAlias": "ro",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ROM-rom",
+      "bookId": "ROM",
+      "languageTag": "en",
+      "alias": "ROM",
+      "normalisedAlias": "rom",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ROM-romans",
+      "bookId": "ROM",
+      "languageTag": "en",
+      "alias": "Romans",
+      "normalisedAlias": "romans",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-RUT-rth",
+      "bookId": "RUT",
+      "languageTag": "en",
+      "alias": "rth",
+      "normalisedAlias": "rth",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-RUT-ru",
+      "bookId": "RUT",
+      "languageTag": "en",
+      "alias": "ru",
+      "normalisedAlias": "ru",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-RUT-rut",
+      "bookId": "RUT",
+      "languageTag": "en",
+      "alias": "RUT",
+      "normalisedAlias": "rut",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-RUT-ruth",
+      "bookId": "RUT",
+      "languageTag": "en",
+      "alias": "Ruth",
+      "normalisedAlias": "ruth",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-SNG-canticles",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "canticles",
+      "normalisedAlias": "canticles",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-SNG-sng",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "SNG",
+      "normalisedAlias": "sng",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-SNG-song",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "song",
+      "normalisedAlias": "song",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-SNG-song-of-solomon",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "Song of Solomon",
+      "normalisedAlias": "song of solomon",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-SNG-song-of-songs",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "song of songs",
+      "normalisedAlias": "song of songs",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-SNG-songs",
+      "bookId": "SNG",
+      "languageTag": "en",
+      "alias": "songs",
+      "normalisedAlias": "songs",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-TIT-ti",
+      "bookId": "TIT",
+      "languageTag": "en",
+      "alias": "ti",
+      "normalisedAlias": "ti",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-TIT-tit",
+      "bookId": "TIT",
+      "languageTag": "en",
+      "alias": "TIT",
+      "normalisedAlias": "tit",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-TIT-titus",
+      "bookId": "TIT",
+      "languageTag": "en",
+      "alias": "Titus",
+      "normalisedAlias": "titus",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-ZEC-zc",
+      "bookId": "ZEC",
+      "languageTag": "en",
+      "alias": "zc",
+      "normalisedAlias": "zc",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ZEC-zec",
+      "bookId": "ZEC",
+      "languageTag": "en",
+      "alias": "ZEC",
+      "normalisedAlias": "zec",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ZEC-zechariah",
+      "bookId": "ZEC",
+      "languageTag": "en",
+      "alias": "Zechariah",
+      "normalisedAlias": "zechariah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-ZEP-zep",
+      "bookId": "ZEP",
+      "languageTag": "en",
+      "alias": "ZEP",
+      "normalisedAlias": "zep",
+      "aliasKind": "ABBREVIATION"
+    },
+    {
+      "id": "book-alias-en-ZEP-zeph",
+      "bookId": "ZEP",
+      "languageTag": "en",
+      "alias": "zeph",
+      "normalisedAlias": "zeph",
+      "aliasKind": "COMMON_VARIANT"
+    },
+    {
+      "id": "book-alias-en-ZEP-zephaniah",
+      "bookId": "ZEP",
+      "languageTag": "en",
+      "alias": "Zephaniah",
+      "normalisedAlias": "zephaniah",
+      "aliasKind": "DISPLAY_NAME"
+    },
+    {
+      "id": "book-alias-en-ZEP-zp",
+      "bookId": "ZEP",
+      "languageTag": "en",
+      "alias": "zp",
+      "normalisedAlias": "zp",
+      "aliasKind": "COMMON_VARIANT"
+    }
+  ]
+}
