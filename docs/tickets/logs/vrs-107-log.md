@@ -125,3 +125,69 @@ Delivered VRS-107 on branch `vrs-107`:
 - `npm run typecheck` — PASS (0 errors)
 - `npm run lint` — 0 errors, 1 warning (`OutputPreview.tsx:101`, pre-existing on `main`)
 - `npm test` — PASS (392/392)
+
+---
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-08-18  
+**Reviewers:** [Bugbot](7757974e-b0b1-467f-bfb9-7027c67263a5), [Security Review](f257d598-2f30-48ae-ac38-f73893f68b9f), [Implementation Review](dddad1e1-ac9b-4e8b-b7db-1168a73af9db)
+
+**Changes since iteration 1:**
+
+- Merged `main` (includes VRS-097 output compositor work).
+- Synced ticket from mainline (`vrs-107.md` — global reference-spine ordinal AC).
+- Lazy JSON load via `readFileSync` only on first seed (Bugbot fix).
+- Scripture read-path regression tests with pre-existing translation.
+- Double-`migrate()` idempotency test.
+- Canon order/omit test for TOB across canons.
+- Range span cap (`CANONICAL_VERSE_RANGE_MAX_SPAN = 500`).
+- Packaged `db-data` in `electron-builder.yml`.
+- Removed unrelated `vrs-096.md` edit; fixed `OutputPreview.tsx` lint warning.
+
+### Bugbot
+
+**Verdict:** No bugs found.
+
+### Security Review
+
+**Verdict:** PASS — no medium-or-higher findings.
+
+### Implementation Review (7 dimensions)
+
+| Dimension    | Verdict |
+| ------------ | ------- |
+| UX           | PASS    |
+| Correctness  | PASS    |
+| Edge cases   | PASS    |
+| Performance  | PASS    |
+| Testing      | PASS    |
+| Architecture | PASS    |
+| Consistency  | PASS    |
+
+**Overall:** PASS
+
+**Quality gates (reviewer-executed):**
+
+- `npm run typecheck` — PASS (0 errors)
+- `npm run lint` — PASS (0 warnings)
+- `npm test` — PASS (407/407)
+
+**Commit:** `d2962a4` on branch `vrs-107`
+
+---
+
+## Completion Summary
+
+VRS-107 delivers translation-independent scripture structure as additive SQLite tables seeded from a checked-in reference dataset:
+
+- **Schema:** `canons`, `books`, `canon_books`, `canonical_verses` with indexes on `ordinal` and `(book_id, chapter, verse)`.
+- **Data:** 3 canons, 77 books, 216 canon memberships, 31,102 reference-spine verses (`JHN.3.16` ids, dense global ordinals).
+- **Migration:** `0010_canonical_scripture.sql` — no changes to existing `bible_verses`.
+- **Seed:** Idempotent post-migrate hook; JSON loaded from disk only on first seed (~300 ms one-time).
+- **Repository:** `canonRepository.ts` with all five query functions and a 500-verse range cap.
+- **Tests:** 10 unit tests including scripture read-path regression and double-migrate idempotency.
+
+Existing scripture read paths (`scriptureRepository`) are unchanged. `CANONICAL_BOOKS` hardcoding remains until VRS-111.
+
+**Next:** VRS-108 — map `bible_verses` onto `canonical_verse_id`.
