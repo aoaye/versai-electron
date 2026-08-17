@@ -8,6 +8,8 @@ import { setDbInstance, setSqliteInstance } from '../../../src/db/db'
 
 const migrationsFolder = path.join(__dirname, '../../../src/db/migrations')
 
+let activeSqlite: Database.Database | null = null
+
 export function insertSampleKjvVerse(db: ReturnType<typeof drizzle<typeof schema>>): void {
   const now = new Date()
   db.insert(schema.bibleTranslations)
@@ -40,6 +42,8 @@ export function createTestDatabase(options?: {
   const seedCanonical = options?.seedCanonical ?? true
   const preexistingBible = options?.preexistingBible ?? false
 
+  closeActiveTestDatabase()
+
   const sqlite = new Database(':memory:')
   sqlite.pragma('foreign_keys = ON')
   const db = drizzle(sqlite, { schema })
@@ -53,11 +57,27 @@ export function createTestDatabase(options?: {
     seedCanonicalScripture(db)
   }
 
+  activeSqlite = sqlite
   setDbInstance(db)
   setSqliteInstance(sqlite)
   return db
 }
 
+export function closeActiveTestDatabase(): void {
+  if (activeSqlite) {
+    activeSqlite.close()
+    activeSqlite = null
+  }
+}
+
+/** @deprecated Use closeActiveTestDatabase */
 export function closeTestDatabase(sqlite: Database.Database): void {
   sqlite.close()
+  if (activeSqlite === sqlite) {
+    activeSqlite = null
+  }
+}
+
+export function getActiveTestSqlite(): Database.Database | null {
+  return activeSqlite
 }

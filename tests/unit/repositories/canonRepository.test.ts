@@ -20,8 +20,12 @@ import {
   getCanonicalScriptureCounts,
   CANONICAL_VERSE_RANGE_MAX_SPAN
 } from '../../../src/db/repositories/canonRepository'
-import { createTestDatabase, closeTestDatabase, insertSampleKjvVerse } from '../db/testDatabase'
-import { getDb, getSqlite } from '../../../src/db/db'
+import {
+  createTestDatabase,
+  closeActiveTestDatabase,
+  insertSampleKjvVerse
+} from '../db/testDatabase'
+import { getDb } from '../../../src/db/db'
 
 const migrationsFolder = path.join(__dirname, '../../../src/db/migrations')
 
@@ -31,7 +35,7 @@ describe('canonical scripture seed and canonRepository', () => {
   })
 
   afterAll(() => {
-    closeTestDatabase(getSqlite())
+    closeActiveTestDatabase()
   })
 
   const manifest = getCanonicalScriptureManifest()
@@ -123,7 +127,7 @@ describe('canonical scripture seed and canonRepository', () => {
 
 describe('canonical scripture migration with pre-existing translations', () => {
   afterEach(() => {
-    closeTestDatabase(getSqlite())
+    closeActiveTestDatabase()
   })
 
   const manifest = getCanonicalScriptureManifest()
