@@ -117,7 +117,16 @@ export async function getVersesByRange(
   }
 
   return db
-    .select()
+    .select({
+      id: bibleVerses.id,
+      translationId: bibleVerses.translationId,
+      bookNumber: bibleVerses.bookNumber,
+      bookName: bibleVerses.bookName,
+      bookAbbreviation: bibleVerses.bookAbbreviation,
+      chapter: bibleVerses.chapter,
+      verse: bibleVerses.verse,
+      text: bibleVerses.text
+    })
     .from(bibleVerses)
     .where(and(...conditions))
     .orderBy(asc(bibleVerses.verse))
@@ -134,7 +143,16 @@ export async function searchVerses(
 ): Promise<ScriptureVerseInfo[]> {
   const db = getDb()
   return db
-    .select()
+    .select({
+      id: bibleVerses.id,
+      translationId: bibleVerses.translationId,
+      bookNumber: bibleVerses.bookNumber,
+      bookName: bibleVerses.bookName,
+      bookAbbreviation: bibleVerses.bookAbbreviation,
+      chapter: bibleVerses.chapter,
+      verse: bibleVerses.verse,
+      text: bibleVerses.text
+    })
     .from(bibleVerses)
     .where(and(eq(bibleVerses.translationId, translationId), like(bibleVerses.text, `%${query}%`)))
     .orderBy(asc(bibleVerses.bookNumber), asc(bibleVerses.chapter), asc(bibleVerses.verse))

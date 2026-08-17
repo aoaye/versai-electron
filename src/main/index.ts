@@ -5,6 +5,7 @@ import { registerIpcHandlers } from './ipcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase } from '../db'
+import { startCanonicalBackfill } from './canonicalBackfillDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
@@ -25,6 +26,7 @@ function createWindow(): void {
     if (main && !main.isDestroyed()) {
       main.show()
     }
+    startCanonicalBackfill()
   })
 }
 
