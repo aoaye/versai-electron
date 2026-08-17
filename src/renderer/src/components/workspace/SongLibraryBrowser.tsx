@@ -17,6 +17,7 @@ import {
 import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
 import { Dropdown, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags } from '../../../../shared/types'
+import { buildScriptureSlidesFromSongLibrary } from '../../utils/scriptureSlides'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
 
@@ -361,10 +362,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             } else {
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${versionSuffix})`
-              const slides = loadedVerses.map((v) => ({
-                id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
-                text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
-              }))
+              const slides = buildScriptureSlidesFromSongLibrary(loadedVerses)
               onAddScriptureToFlow(title, slides)
             }
           }}

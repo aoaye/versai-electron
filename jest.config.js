@@ -1,36 +1,64 @@
 /** @type {import('ts-jest').JestConfigWithTsJest} */
-module.exports = {
-  preset: 'ts-jest',
-  testEnvironment: 'node',
-  testMatch: [
-    '<rootDir>/tests/unit/**/*.test.ts',
-    '<rootDir>/tests/unit/**/*.test.tsx',
-    '<rootDir>/tests/unit/stores/**/*.test.ts'
-  ],
-  moduleNameMapper: {
-    '^@shared/(.*)$': '<rootDir>/src/shared/$1',
-    '^@main/(.*)$': '<rootDir>/src/main/$1',
-    '\\.png(\\?asset)?$': '<rootDir>/tests/mocks/fileMock.js'
-  },
-  transform: {
-    '^.+\\.tsx?$': [
-      'ts-jest',
-      {
-        tsconfig: {
-          jsx: 'react-jsx',
-          esModuleInterop: true,
-          allowSyntheticDefaultImports: true,
-          module: 'commonjs',
-          moduleResolution: 'node',
-          target: 'ES2022',
-          types: ['jest', 'node'],
-          isolatedModules: true
-        },
-        diagnostics: {
-          ignoreCodes: [1343]
-        }
+
+const tsJestTransform = {
+  '^.+\\.tsx?$': [
+    'ts-jest',
+    {
+      tsconfig: {
+        jsx: 'react-jsx',
+        esModuleInterop: true,
+        allowSyntheticDefaultImports: true,
+        module: 'commonjs',
+        moduleResolution: 'node',
+        target: 'ES2022',
+        types: ['jest', 'node'],
+        isolatedModules: true
+      },
+      diagnostics: {
+        ignoreCodes: [1343]
       }
-    ]
+    }
+  ]
+}
+
+const moduleNameMapper = {
+  '^@shared/(.*)$': '<rootDir>/src/shared/$1',
+  '^@main/(.*)$': '<rootDir>/src/main/$1',
+  '\\.png(\\?asset)?$': '<rootDir>/tests/mocks/fileMock.js'
+}
+
+/** @type {import('ts-jest').JestConfigWithTsJest} */
+module.exports = {
+  collectCoverageFrom: ['src/**/*.{ts,tsx}', '!src/**/*.d.ts'],
+  coverageDirectory: 'coverage',
+  coverageReporters: ['text-summary', 'lcov'],
+  coverageThreshold: {
+    global: {
+      statements: 26,
+      branches: 18,
+      functions: 18,
+      lines: 26
+    }
   },
-  setupFiles: ['<rootDir>/tests/unit/jest.setup.ts']
+  projects: [
+    {
+      displayName: 'node',
+      preset: 'ts-jest',
+      testEnvironment: 'node',
+      testMatch: ['<rootDir>/tests/unit/**/*.test.ts'],
+      moduleNameMapper,
+      transform: tsJestTransform,
+      setupFiles: ['<rootDir>/tests/unit/jest.setup.ts']
+    },
+    {
+      displayName: 'jsdom',
+      preset: 'ts-jest',
+      testEnvironment: 'jsdom',
+      testMatch: ['<rootDir>/tests/unit/**/*.test.tsx'],
+      moduleNameMapper,
+      transform: tsJestTransform,
+      setupFiles: ['<rootDir>/tests/unit/jest.setup.ts'],
+      setupFilesAfterEnv: ['<rootDir>/tests/unit/jest.jsdom-setup.ts']
+    }
+  ]
 }

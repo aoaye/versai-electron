@@ -10,6 +10,9 @@ playwright-report
 test-results
 coverage
 
+# PPTX import test leftovers
+temp_pptx_imports
+
 # IDE
 .vscode
 .idea

@@ -13,13 +13,12 @@ import {
   useBibleStore,
   useScriptureStore,
   usePresentationStore,
-  useSettingsStore,
-  useOutputStore,
-  useServiceFlowStore,
-  useMediaStore
+  useSettingsStore
 } from '../../stores'
 import { ScriptureBookInfo } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
+import { buildScriptureSlides } from '../../utils/scriptureSlides'
+import { applyGeneratedSlidesLive } from '../../live/goLiveSequences'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
@@ -116,7 +115,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
   const { toast } = useToast()
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
-  const { setSlides, setActiveSlideId, setLiveSlides, setLiveSlideId } = usePresentationStore()
+  const { setSlides, setActiveSlideId } = usePresentationStore()
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
 
@@ -205,26 +204,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           item.verseEnd
         )
 
-        let slides: { id: string; text: string }[] = []
-        if (scriptureVerseLayout === 'continuous') {
-          const first = verses[0]
-          const combinedText = verses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
-          const rangeText =
-            verses.length > 1
-              ? `${first.bookName} ${first.chapter}:${item.verseStart}-${item.verseEnd}`
-              : `${first.bookName} ${first.chapter}:${item.verseStart}`
-          slides = [
-            {
-              id: `scripture-${first.translationId}-${first.bookNumber}-${first.chapter}-${item.verseStart}-${item.verseEnd}-continuous`,
-              text: `${rangeText} (${versionSuffix})\n\n${combinedText}`
-            }
-          ]
-        } else {
-          slides = verses.map((v) => ({
-            id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
-            text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
-          }))
-        }
+        const slides = buildScriptureSlides(verses, {
+          layout: scriptureVerseLayout,
+          versionSuffix,
+          rangeStart: item.verseStart,
+          rangeEnd: item.verseEnd
+        })
 
         if (action === 'add') {
           if (onAddScriptureToFlow) {
@@ -237,15 +222,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             setSlides(slides)
             setActiveSlideId(slides[0].id)
           }
-          setLiveSlides(slides)
-          setLiveSlideId(slides[0].id)
-          useOutputStore.getState().setLiveOutputText(slides[0].text)
-
-          const activeServiceId = useServiceFlowStore.getState().activeId
-          if (activeServiceId) {
-            useServiceFlowStore.getState().setLiveId(activeServiceId)
-          }
-          useMediaStore.getState().goLiveBackgroundMedia()
+          applyGeneratedSlidesLive(slides)
           toast(`Presenting ${title} live`, 'success')
         }
       } else {
