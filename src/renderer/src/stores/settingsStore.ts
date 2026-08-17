@@ -8,6 +8,7 @@ import {
   OutputProfile
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
+import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
@@ -51,6 +52,7 @@ function normalizeOutputs(
     ...fallback[id],
     ...profile,
     id,
+    layout: normalizeOutputLayout(profile?.layout ?? fallback[id].layout),
     // Audience defaults on for VideoSAM-like first-run; stage/stream stay opt-in
     enabled: profile?.enabled ?? id === 'audience'
   })
@@ -97,7 +99,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     stage: {
       id: 'stage',
       enabled: false,
-      layout: 'confidence',
+      layout: 'full',
       backgroundMode: 'black'
     },
     stream: {
@@ -154,7 +156,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             stage: {
               id: 'stage',
               enabled: false,
-              layout: 'confidence',
+              layout: 'full',
               backgroundMode: 'black'
             },
             stream: {

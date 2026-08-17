@@ -6,6 +6,7 @@ import type {
   StagePayload,
   StreamPayload
 } from '../../../shared/types'
+import { normalizeOutputLayout } from './normalizeOutputLayout'
 
 export interface OutputSnapshot {
   isBlackout: boolean
@@ -47,7 +48,7 @@ const DEFAULT_AUDIENCE_PROFILE: OutputProfile = {
 
 const DEFAULT_STAGE_PROFILE: OutputProfile = {
   id: 'stage',
-  layout: 'confidence',
+  layout: 'full',
   backgroundMode: 'black'
 }
 
@@ -55,6 +56,10 @@ const DEFAULT_STREAM_PROFILE: OutputProfile = {
   id: 'stream',
   layout: 'lower-third',
   backgroundMode: 'black'
+}
+
+function withNormalizedLayout(profile: OutputProfile): OutputProfile {
+  return { ...profile, layout: normalizeOutputLayout(profile.layout) }
 }
 
 export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload {
@@ -77,7 +82,7 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     scriptureVerseLayout: snapshot.scriptureVerseLayout,
     churchLogoPath: snapshot.churchLogoPath,
     defaultPresentationFont: snapshot.defaultPresentationFont,
-    profile: snapshot.outputs?.audience || DEFAULT_AUDIENCE_PROFILE,
+    profile: withNormalizedLayout(snapshot.outputs?.audience || DEFAULT_AUDIENCE_PROFILE),
     playback: snapshot.playback
   }
 }
@@ -95,7 +100,9 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     currentTime: snapshot.currentTime,
     churchLogoPath: snapshot.churchLogoPath,
     defaultPresentationFont: snapshot.defaultPresentationFont,
-    profile: snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE,
+    scriptureFont: snapshot.scriptureFont,
+    scriptureLayout: snapshot.scriptureLayout,
+    profile: withNormalizedLayout(snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE),
     playback: snapshot.playback
   }
 }
@@ -113,7 +120,9 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     countdownTimeLeft: snapshot.countdownTimeLeft,
     churchLogoPath: snapshot.churchLogoPath,
     defaultPresentationFont: snapshot.defaultPresentationFont,
-    profile: snapshot.outputs?.stream || DEFAULT_STREAM_PROFILE,
+    scriptureFont: snapshot.scriptureFont,
+    scriptureLayout: snapshot.scriptureLayout,
+    profile: withNormalizedLayout(snapshot.outputs?.stream || DEFAULT_STREAM_PROFILE),
     playback: snapshot.playback
   }
 }

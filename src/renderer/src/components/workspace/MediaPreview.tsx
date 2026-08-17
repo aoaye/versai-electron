@@ -12,8 +12,10 @@ import {
 } from '@phosphor-icons/react'
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { useMediaStore } from '../../stores'
+import { useMediaStore, useSettingsStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
+import { SlideStageContent } from './SlideStageContent'
+import { getSlideStageContentProps } from '../../utils/outputRenderGuards'
 
 export interface MediaPreviewProps {
   mediaPath: string
@@ -181,39 +183,28 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
     return `${mins}:${String(s).padStart(2, '0')}`
   }
 
+  const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
+  const scriptureFont = useSettingsStore((s) => s.scriptureFont)
+  const scriptureLayout = useSettingsStore((s) => s.scriptureLayout)
+
   const renderTextContent = (): React.ReactNode => {
-    if (!slideText) return null
-
-    if (isScripture) {
-      const parts = slideText.split('\n\n')
-      const ref = parts[0] || ''
-      const body = parts.slice(1).join('\n\n') || ''
-      return (
-        <div className="absolute bottom-sm left-sm right-sm z-10 flex flex-col items-center bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center font-sans">
-          <span className="text-[8px] tracking-wider uppercase text-action-primary font-bold leading-none">
-            {ref}
-          </span>
-          <span className="text-[11px] text-white font-semibold leading-normal mt-[2px] max-w-[90%]">
-            {body}
-          </span>
-        </div>
-      )
-    }
-
-    if (activeSlide && activeSlide.layout === 'lower-third') {
-      return (
-        <div className="absolute bottom-xs left-xs right-xs z-10 bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center font-sans">
-          <span className="text-white text-[10px] font-semibold leading-normal max-w-[90%]">
-            {slideText}
-          </span>
-        </div>
-      )
-    }
+    if (!slideText && !activeSlide?.text) return null
 
     return (
-      <span className="relative z-10 text-white text-[13px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line text-center px-sm break-words max-w-[90%] font-sans">
-        {slideText}
-      </span>
+      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pointer-events-none">
+        <SlideStageContent
+          {...getSlideStageContentProps({
+            activeLiveSlide: activeSlide,
+            liveOutputText: slideText,
+            isLiveScripture: isScripture,
+            scriptureLayout: isScripture ? scriptureLayout : undefined,
+            scriptureFont,
+            defaultPresentationFont,
+            compact: true,
+            profile: activeSlide?.layout === 'lower-third' ? { layout: 'lower-third' } : undefined
+          })}
+        />
+      </div>
     )
   }
 

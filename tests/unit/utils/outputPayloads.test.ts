@@ -79,7 +79,9 @@ describe('output payload builders', () => {
     expect(payload.currentTime).toEqual(snapshot.currentTime)
     expect(payload).not.toHaveProperty('liveBackgroundMedia')
     expect(payload).not.toHaveProperty('defaultTransition')
-    expect(payload.profile).toEqual({ id: 'stage', layout: 'confidence', backgroundMode: 'black' })
+    expect(payload.profile).toEqual({ id: 'stage', layout: 'full', backgroundMode: 'black' })
+    expect(payload.scriptureFont).toBe('serif')
+    expect(payload.scriptureLayout).toBe('fullscreen')
   })
 
   it('stream payload includes liveBackgroundMedia and the default stream profile', () => {

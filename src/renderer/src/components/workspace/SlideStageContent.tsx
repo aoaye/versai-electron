@@ -16,7 +16,7 @@ export interface SlideStageContentProps {
 }
 
 /**
- * Single slide compositor used by Preview, in-app Live, and audience LiveRenderer.
+ * Single slide compositor used by Preview, Live, audience, stage, stream, and media overlay.
  * Keep visual rules here so Go Live cannot diverge from Preview.
  */
 export function SlideStageContent({
