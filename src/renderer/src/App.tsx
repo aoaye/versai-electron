@@ -11,18 +11,21 @@ import {
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
-import {
-  Button,
-  Input,
-  useToast,
-  Dialog,
-  WorkspaceLayout,
-  Tabs,
-  PanelErrorBoundary
-} from './components/ui'
+import { useToast, WorkspaceLayout, Tabs, PanelErrorBoundary } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
+import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
+import { LaunchBackdrop, LaunchDialog } from './components/workspace/dialogs/LaunchDialog'
+import { NewProjectDialog } from './components/workspace/dialogs/NewProjectDialog'
+import { EditNotesDialog } from './components/workspace/dialogs/EditNotesDialog'
+import { ClearAgendaDialog } from './components/workspace/dialogs/ClearAgendaDialog'
+import { ApplyTemplateDialog } from './components/workspace/dialogs/ApplyTemplateDialog'
+import { SaveTemplateDialog } from './components/workspace/dialogs/SaveTemplateDialog'
+import { UnsavedChangesDialog } from './components/workspace/dialogs/UnsavedChangesDialog'
+import { CrashRecoveryDialog } from './components/workspace/dialogs/CrashRecoveryDialog'
+import { ScriptureStyleDialog } from './components/workspace/dialogs/ScriptureStyleDialog'
+import { PRESET_TEMPLATES, expandServiceTemplate } from './templates/presetTemplates'
 import { TextT } from '@phosphor-icons/react'
 import {
   ProjectData,
@@ -57,8 +60,6 @@ import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
-import versaiLogoWhite from './assets/logos/versai-white.png'
-import versaiLogoBlack from './assets/logos/versai-black.png'
 import {
   useServiceFlowStore,
   getSlidesForItem,
@@ -144,157 +145,6 @@ function clearForegroundPreviewBackgroundIfNeeded(
     setPreviewBackgroundMedia('')
   }
 }
-
-// Mock Workspace Data
-
-const PRESET_TEMPLATES: ServiceTemplate[] = [
-  {
-    id: 'blank',
-    name: 'Blank',
-    description: 'Create a clean, empty presentation agenda.',
-    items: []
-  },
-  {
-    id: 'full-church-service',
-    name: 'Full Church Service',
-    description:
-      'Standard liturgical template with worship sets, scripture, announcements, and sermon.',
-    items: [
-      {
-        title: 'Welcome / Call to Worship',
-        type: 'other',
-        slides: ['Welcome to Worship\n\nWe are glad you are here!']
-      },
-      {
-        title: 'Opening Hymn',
-        type: 'song',
-        slides: ['Opening Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Opening Prayer',
-        type: 'other',
-        slides: ['Opening Prayer\n\nLet us prepare our hearts for worship.']
-      },
-      {
-        title: 'Worship Set',
-        type: 'song',
-        slides: ['Worship Song\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Announcements',
-        type: 'presentation',
-        slides: ['Weekly Announcements\n\n- Upcoming Events\n- Community News']
-      },
-      {
-        title: 'Scripture Reading',
-        type: 'scripture',
-        slides: ['Scripture Reading\n\n[Book Chapter:Verse]\n\n"Enter passage text here..."']
-      },
-      {
-        title: 'Sermon',
-        type: 'presentation',
-        slides: ['Sermon Title\n\nSermon Notes and Key Points']
-      },
-      {
-        title: 'Response Song',
-        type: 'song',
-        slides: ['Closing Hymn\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Closing Prayer & Benediction',
-        type: 'other',
-        slides: ['Benediction\n\nGo in peace to love and serve the Lord.']
-      }
-    ]
-  },
-  {
-    id: 'worship-session',
-    name: 'Worship Session',
-    description: 'A template focused entirely on music worship sets.',
-    items: [
-      {
-        title: 'Opening Prayer',
-        type: 'other',
-        slides: ['Opening Prayer\n\nPreparing our hearts for worship.']
-      },
-      {
-        title: 'Praise Song 1',
-        type: 'song',
-        slides: ['Praise Song 1\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Praise Song 2',
-        type: 'song',
-        slides: ['Praise Song 2\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Worship Song 3',
-        type: 'song',
-        slides: ['Worship Song 3\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Worship Song 4',
-        type: 'song',
-        slides: ['Worship Song 4\n\nVerse 1 text...', 'Chorus\n\nChorus text...']
-      },
-      {
-        title: 'Closing Prayer',
-        type: 'other',
-        slides: ['Closing Prayer\n\nDismissal and final blessings.']
-      }
-    ]
-  },
-  {
-    id: 'sermon-teaching',
-    name: 'Sermon/Teaching',
-    description: 'Designed for teaching sessions, classes, or sermon-only presentations.',
-    items: [
-      {
-        title: 'Welcome & Scripture',
-        type: 'scripture',
-        slides: ["Scripture Reading\n\nRead and reflect on God's word."]
-      },
-      {
-        title: 'Opening Prayer',
-        type: 'other',
-        slides: ['Opening Prayer\n\nInviting wisdom and guidance.']
-      },
-      {
-        title: 'Sermon / Presentation',
-        type: 'presentation',
-        slides: ['Presentation Title\n\nKey details and teachings...']
-      },
-      {
-        title: 'Closing Prayer',
-        type: 'other',
-        slides: ['Closing Prayer\n\nFinal thoughts and dismissal.']
-      }
-    ]
-  },
-  {
-    id: 'media-announcement',
-    name: 'Media/Announcement',
-    description: 'Ideal for announcement loops and media preshows.',
-    items: [
-      {
-        title: 'Welcome Slide',
-        type: 'presentation',
-        slides: ['Welcome to VersAI\n\nPreshow slides starting soon.']
-      },
-      {
-        title: 'Announcement Loop',
-        type: 'presentation',
-        slides: ['Weekly Announcements\n\nSlide 1 details...', 'Slide 2 details...']
-      },
-      {
-        title: 'Media Presentation',
-        type: 'presentation',
-        slides: ['Special Presentation\n\nFeaturing media showcase.']
-      },
-      { title: 'Outro Slide', type: 'other', slides: ['Thank You\n\nHave a blessed week!'] }
-    ]
-  }
-]
 
 // Handle global keyboard shortcuts below — bindings from shared catalog (VRS-071)
 
@@ -504,11 +354,6 @@ function App(): React.JSX.Element {
     customTemplates,
     defaultTransition,
     defaultTransitionDuration,
-    scriptureFont,
-    scriptureLayout,
-    scriptureBackground,
-    scriptureBackgroundCustomColor,
-    scriptureVerseLayout,
     outputs
   } = useSettingsStore()
 
@@ -1516,6 +1361,108 @@ function App(): React.JSX.Element {
     })
   }, [handleProjectOpenSuccess, toast])
 
+  const handleNewProjectNameChange = useCallback(
+    (name: string): void => {
+      setNewProjectName(name)
+      if (name.trim()) {
+        setNewProjectError('')
+        if (defaultLocation) {
+          const separator = defaultLocation.includes('\\') ? '\\' : '/'
+          setNewProjectPath(`${defaultLocation}${separator}${name}`)
+        }
+      } else if (defaultLocation) {
+        setNewProjectPath('')
+      }
+    },
+    [defaultLocation]
+  )
+
+  const handleBrowseProjectDirectory = useCallback((): void => {
+    void (async () => {
+      const res = await window.api.fs.selectDirectory()
+      if (res.success && res.data) {
+        setNewProjectPath(res.data)
+        setNewProjectError('')
+      }
+    })()
+  }, [])
+
+  const handleCreateProject = useCallback((): void => {
+    void (async () => {
+      if (!newProjectName.trim()) {
+        setNewProjectError('Project name is required')
+        return
+      }
+      if (!newProjectPath.trim()) {
+        setNewProjectError('Project directory path is required')
+        return
+      }
+      const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
+        (t) => t.id === newProjectTemplateId
+      )
+
+      let initialItems: ProjectItem[] | undefined
+      let initialSlidesData: Record<string, ProjectSlide[]> | undefined
+
+      if (selectedTemplate && selectedTemplate.items.length > 0) {
+        const expanded = expandServiceTemplate(selectedTemplate)
+        initialItems = expanded.items
+        initialSlidesData = expanded.slidesByItemId
+      }
+
+      const res = await window.api.project.create(
+        newProjectName,
+        newProjectPath,
+        initialItems,
+        initialSlidesData
+      )
+      if (res.success && res.data) {
+        handleProjectOpenSuccess(res.data)
+        toast(`Project "${res.data.metadata.name}" created successfully!`, 'success')
+        setIsNewProjectModalOpen(false)
+        setIsLaunchModalOpen(false)
+        setNewProjectName('')
+        setNewProjectPath('')
+        setNewProjectError('')
+        setNewProjectTemplateId('blank')
+      } else {
+        setNewProjectError(res.error?.message || 'Failed to create project')
+      }
+    })()
+  }, [
+    newProjectName,
+    newProjectPath,
+    newProjectTemplateId,
+    customTemplates,
+    handleProjectOpenSuccess,
+    toast
+  ])
+
+  const handleCloseNewProjectDialog = useCallback((): void => {
+    setIsNewProjectModalOpen(false)
+    setNewProjectName('')
+    setNewProjectPath('')
+    setNewProjectError('')
+  }, [])
+
+  const handleOpenRecentFromLaunch = useCallback(
+    (project: ProjectMetadata): void => {
+      void (async () => {
+        const res = await window.api.project.open(project.path)
+        if (res.success && res.data) {
+          handleProjectOpenSuccess(res.data)
+          toast(`Opened project: ${res.data.metadata.name}`, 'success')
+          setIsLaunchModalOpen(false)
+        } else {
+          toast(res.error?.message || 'Failed to open project', 'danger')
+          const updated = recentProjects.filter((p) => p.path !== project.path)
+          void updateSettings({ recentProjects: updated })
+        }
+      })()
+    },
+    [handleProjectOpenSuccess, toast, recentProjects, updateSettings]
+  )
+
   const handleSavePlan = useCallback((): void => {
     const currentSlides = useServiceFlowStore.getState().slidesByItemId
     window.api.project.save(activeProject, items, currentSlides).then((res) => {
@@ -1541,20 +1488,8 @@ function App(): React.JSX.Element {
       clearAllSlides()
 
       // 2. Generate template items and slides
-      const newItems: ProjectItem[] = []
-      const newSlidesByItemId: Record<string, ProjectSlide[]> = {}
-      selectedTemplate.items.forEach((itemSpec, idx) => {
-        const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
-        newItems.push({
-          id: itemId,
-          title: itemSpec.title,
-          type: itemSpec.type
-        })
-        newSlidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => ({
-          id: `${itemId}-${sIdx + 1}`,
-          text
-        }))
-      })
+      const { items: newItems, slidesByItemId: newSlidesByItemId } =
+        expandServiceTemplate(selectedTemplate)
       replaceAllSlides(newSlidesByItemId)
 
       // 3. Update store timeline
@@ -2474,34 +2409,7 @@ function App(): React.JSX.Element {
           onOpenSettings={() => setIsSettingsModalOpen(true)}
           onCheckUpdates={() => toast('Checking for updates...', 'info')}
         />
-        {/* DaVinci Resolve-style: full-screen branded backdrop while launch modal is open */}
-        {isLaunchModalOpen && (
-          <div className="absolute inset-0 z-[45] bg-background flex items-center justify-center overflow-hidden">
-            {/* Subtle animated background grid */}
-            <div
-              className="absolute inset-0 opacity-[0.04]"
-              style={{
-                backgroundImage:
-                  'linear-gradient(var(--border-subtle) 1px, transparent 1px), linear-gradient(90deg, var(--border-subtle) 1px, transparent 1px)',
-                backgroundSize: '48px 48px'
-              }}
-            />
-            {/* Soft radial glow in brand colour */}
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(92,124,255,0.08),transparent)]" />
-            {/* Brand wordmark — real VersAI logo */}
-            <div className="relative flex flex-col items-center gap-sm select-none pointer-events-none">
-              <img
-                src={isDark ? versaiLogoWhite : versaiLogoBlack}
-                alt="VersAI"
-                className="h-16 w-auto max-w-xs object-contain drop-shadow-[0_4px_24px_rgba(92,124,255,0.18)]"
-                draggable={false}
-              />
-              <span className="text-[11px] font-medium text-text-muted tracking-widest uppercase">
-                Worship Presentation System
-              </span>
-            </div>
-          </div>
-        )}
+        {isLaunchModalOpen && <LaunchBackdrop isDark={isDark} />}
         <WorkspaceHeader
           hasActiveProject={!!activeProject}
           autosaveStatus={autosaveStatus}
@@ -2932,233 +2840,37 @@ function App(): React.JSX.Element {
           />
         </main>
 
-        {/* 3. Quick Controls Footer */}
-        <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
-          {/* Left: Output status */}
-          <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary shrink-0">
-            {(
-              [
-                { id: 'audience' as const, label: 'Audience' },
-                { id: 'stage' as const, label: 'Stage' },
-                { id: 'stream' as const, label: 'Stream' }
-              ] as const
-            ).map((role) => {
-              const on = !!outputs?.[role.id]?.enabled
-              return (
-                <div key={role.id} className="flex items-center gap-xs">
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${on ? 'bg-status-streaming' : 'bg-status-disconnected'}`}
-                  />
-                  <span>
-                    {role.label}: {on ? 'On' : 'Off'}
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-
-          {/* Center: Key Reference Guide */}
-          <div className="text-[10px] text-text-muted font-medium min-w-0 truncate text-center">
-            {(() => {
-              const s = mergeWithDefaults(shortcuts)
-              return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
-            })()}
-          </div>
-
-          {/* Right: Quick Output Mode Toggles (exclusive group) */}
-          <div className="flex gap-xs shrink-0">
-            <button
-              onClick={() => {
-                if (isClear) {
-                  setOutputMode('live')
-                } else {
-                  setClear()
-                }
-              }}
-              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-                isClear
-                  ? 'bg-status-warning text-white border-transparent shadow-xs'
-                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-              }`}
-            >
-              Clear
-            </button>
-            <button
-              onClick={() => setLogoOnly(!isLogoOnly)}
-              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-                isLogoOnly
-                  ? 'bg-action-accent text-white border-transparent shadow-xs'
-                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-              }`}
-            >
-              Logo
-            </button>
-            <button
-              onClick={() => setBlackout(!isBlackout)}
-              className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
-                isBlackout
-                  ? 'bg-status-recording text-white border-transparent shadow-xs'
-                  : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
-              }`}
-            >
-              Blackout
-            </button>
-          </div>
-        </footer>
+        <WorkspaceFooter
+          outputs={outputs}
+          shortcuts={shortcuts}
+          isClear={isClear}
+          isLogoOnly={isLogoOnly}
+          isBlackout={isBlackout}
+          onToggleClear={() => {
+            if (isClear) {
+              setOutputMode('live')
+            } else {
+              setClear()
+            }
+          }}
+          onToggleLogo={() => setLogoOnly(!isLogoOnly)}
+          onToggleBlackout={() => setBlackout(!isBlackout)}
+        />
       </div>
 
-      {/* New Project Dialog */}
-      <Dialog
+      <NewProjectDialog
         isOpen={isNewProjectModalOpen}
-        onClose={() => {
-          setIsNewProjectModalOpen(false)
-          setNewProjectName('')
-          setNewProjectPath('')
-          setNewProjectError('')
-        }}
-        title="Create New Worship Project"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setIsNewProjectModalOpen(false)
-                setNewProjectName('')
-                setNewProjectPath('')
-                setNewProjectError('')
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              onClick={async () => {
-                if (!newProjectName.trim()) {
-                  setNewProjectError('Project name is required')
-                  return
-                }
-                if (!newProjectPath.trim()) {
-                  setNewProjectError('Project directory path is required')
-                  return
-                }
-                const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
-                  (t) => t.id === newProjectTemplateId
-                )
-
-                let initialItems: ProjectItem[] | undefined
-                let initialSlidesData: Record<string, ProjectSlide[]> | undefined
-
-                if (selectedTemplate && selectedTemplate.items.length > 0) {
-                  initialItems = []
-                  initialSlidesData = {}
-                  selectedTemplate.items.forEach((itemSpec, idx) => {
-                    const itemId = `${itemSpec.type}-${Date.now()}-${idx}`
-                    initialItems!.push({
-                      id: itemId,
-                      title: itemSpec.title,
-                      type: itemSpec.type
-                    })
-                    initialSlidesData![itemId] = itemSpec.slides.map((text, sIdx) => ({
-                      id: `${itemId}-${sIdx + 1}`,
-                      text
-                    }))
-                  })
-                }
-
-                const res = await window.api.project.create(
-                  newProjectName,
-                  newProjectPath,
-                  initialItems,
-                  initialSlidesData
-                )
-                if (res.success && res.data) {
-                  handleProjectOpenSuccess(res.data)
-                  toast(`Project "${res.data.metadata.name}" created successfully!`, 'success')
-                  setIsNewProjectModalOpen(false)
-                  setIsLaunchModalOpen(false)
-                  setNewProjectName('')
-                  setNewProjectPath('')
-                  setNewProjectError('')
-                  setNewProjectTemplateId('blank')
-                } else {
-                  setNewProjectError(res.error?.message || 'Failed to create project')
-                }
-              }}
-            >
-              Create Project
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-md py-sm">
-          <Input
-            label="Project Name"
-            placeholder="e.g. Sunday Morning Worship"
-            value={newProjectName}
-            onChange={(e) => {
-              const name = e.target.value
-              setNewProjectName(name)
-              if (name.trim()) {
-                setNewProjectError('')
-                if (defaultLocation) {
-                  const separator = defaultLocation.includes('\\') ? '\\' : '/'
-                  setNewProjectPath(`${defaultLocation}${separator}${name}`)
-                }
-              } else {
-                if (defaultLocation) {
-                  setNewProjectPath('')
-                }
-              }
-            }}
-          />
-          <div className="flex flex-col gap-2xs">
-            <label className="text-xs font-semibold text-text-secondary">
-              Order of Service Template
-            </label>
-            <select
-              value={newProjectTemplateId}
-              onChange={(e) => setNewProjectTemplateId(e.target.value)}
-              className="bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-pointer h-9"
-            >
-              {[...PRESET_TEMPLATES, ...customTemplates].map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} — {t.description}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-2xs">
-            <label className="text-xs font-semibold text-text-secondary">Project Directory</label>
-            <div className="flex gap-xs">
-              <input
-                type="text"
-                readOnly
-                placeholder="No directory selected"
-                value={newProjectPath}
-                className="flex-1 bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
-              />
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={async () => {
-                  const res = await window.api.fs.selectDirectory()
-                  if (res.success && res.data) {
-                    setNewProjectPath(res.data)
-                    setNewProjectError('')
-                  }
-                }}
-              >
-                Browse...
-              </Button>
-            </div>
-          </div>
-          {newProjectError && (
-            <p className="text-xs text-status-danger font-semibold mt-xs font-sans">
-              {newProjectError}
-            </p>
-          )}
-        </div>
-      </Dialog>
+        onClose={handleCloseNewProjectDialog}
+        name={newProjectName}
+        path={newProjectPath}
+        error={newProjectError}
+        templateId={newProjectTemplateId}
+        templates={[...PRESET_TEMPLATES, ...customTemplates]}
+        onNameChange={handleNewProjectNameChange}
+        onTemplateChange={setNewProjectTemplateId}
+        onBrowseDirectory={handleBrowseProjectDirectory}
+        onCreate={handleCreateProject}
+      />
 
       <SettingsHub
         isOpen={isSettingsModalOpen}
@@ -3168,332 +2880,65 @@ function App(): React.JSX.Element {
         onDismissLaunch={() => setIsLaunchModalOpen(false)}
       />
 
-      {/* Launch Overlay Modal */}
-      <Dialog
+      <LaunchDialog
         isOpen={isLaunchModalOpen}
         onClose={() => setIsLaunchModalOpen(false)}
-        title="Welcome to VersAI"
-        size="xl"
-        bodyClassName="p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated"
-        footer={
-          <div className="flex justify-between items-center w-full">
-            <label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={startupBehavior === 'dashboard'}
-                onChange={(e) => {
-                  updateSettings({
-                    startupBehavior: e.target.checked ? 'dashboard' : 'last-project'
-                  })
-                }}
-                className="accent-action-primary cursor-pointer rounded"
-              />
-              Show this dashboard on startup
-            </label>
-          </div>
-        }
-      >
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-md py-sm">
-          {/* Left Column: Quick Actions (3/5 width) */}
-          <div className="md:col-span-3 flex flex-col gap-sm pr-md border-r border-border-subtle/50">
-            <div className="flex flex-col gap-2xs">
-              <h3 className="text-sm font-semibold text-text-primary">Get Started</h3>
-              <p className="text-[11px] text-text-muted">
-                Create a new workspace or open an existing presentation project.
-              </p>
-            </div>
+        showDashboardOnStartup={startupBehavior === 'dashboard'}
+        onShowDashboardChange={(show) => {
+          void updateSettings({
+            startupBehavior: show ? 'dashboard' : 'last-project'
+          })
+        }}
+        recentProjects={recentProjects || []}
+        onNewPlan={() => {
+          setIsLaunchModalOpen(false)
+          setIsNewProjectModalOpen(true)
+        }}
+        onOpenPlan={handleOpenPlan}
+        onOpenRecent={handleOpenRecentFromLaunch}
+      />
 
-            <div className="flex flex-col gap-sm mt-xs">
-              {/* New Service Plan Button */}
-              <button
-                onClick={() => {
-                  setIsLaunchModalOpen(false)
-                  setIsNewProjectModalOpen(true)
-                }}
-                className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
-              >
-                <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
-                  <svg
-                    className="h-5 w-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                    New Service Plan
-                  </h4>
-                  <p className="text-[10px] text-text-muted mt-2xs">
-                    Create a new service from scratch with empty agenda and timeline.
-                  </p>
-                </div>
-              </button>
-
-              {/* Open Existing Button */}
-              <button
-                onClick={handleOpenPlan}
-                className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
-              >
-                <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
-                  <svg
-                    className="h-5 w-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"
-                    />
-                  </svg>
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                    Open Existing Plan
-                  </h4>
-                  <p className="text-[10px] text-text-muted mt-2xs">
-                    Browse local folder directory to select and open an existing worship agenda.
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Right Column: Recent Projects (2/5 width) */}
-          <div className="md:col-span-2 flex flex-col gap-sm pl-md">
-            <div className="flex flex-col gap-2xs">
-              <h3 className="text-sm font-semibold text-text-primary">Recent Services</h3>
-              <p className="text-[11px] text-text-muted">Quickly resume a recent worship plan.</p>
-            </div>
-
-            <div className="flex flex-col gap-xs max-h-[300px] overflow-y-auto mt-xs">
-              {recentProjects && recentProjects.length > 0 ? (
-                recentProjects.map((project, index) => (
-                  <div
-                    key={project.path}
-                    onClick={async () => {
-                      const res = await window.api.project.open(project.path)
-                      if (res.success && res.data) {
-                        handleProjectOpenSuccess(res.data)
-                        toast(`Opened project: ${res.data.metadata.name}`, 'success')
-                        setIsLaunchModalOpen(false)
-                      } else {
-                        toast(res.error?.message || 'Failed to open project', 'danger')
-                        const updated = recentProjects.filter((p) => p.path !== project.path)
-                        updateSettings({ recentProjects: updated })
-                      }
-                    }}
-                    className="w-full text-left p-sm border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"
-                  >
-                    <div className="flex flex-col truncate flex-1 pr-sm">
-                      <div className="flex items-center gap-2xs">
-                        <span className="text-[11px] font-semibold text-text-secondary group-hover:text-text-primary truncate transition-colors duration-fast">
-                          {project.name}
-                        </span>
-                        {index === 0 && (
-                          <span className="text-[8px] bg-action-success/15 text-action-success font-extrabold px-xs py-[2px] rounded-full border border-action-success/30 flex-shrink-0 animate-pulse">
-                            Last Service
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        className="text-[9px] text-text-muted truncate font-mono mt-3xs"
-                        title={project.path}
-                      >
-                        {project.path}
-                      </span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-field/50">
-                  <span className="text-xs text-text-muted font-medium">No recent services</span>
-                  <p className="text-[10px] text-text-muted/75 mt-xs">
-                    Your worship plans will list here.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </Dialog>
-
-      {/* Edit Notes Dialog */}
-      <Dialog
+      <EditNotesDialog
         isOpen={noteEditingItemId !== null}
         onClose={() => setNoteEditingItemId(null)}
-        title="Edit Agenda Item Notes"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setNoteEditingItemId(null)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleSaveNotes}>
-              Save Notes
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-sm py-xs">
-          <label className="text-xs font-semibold text-text-secondary">
-            Notes for {items.find((i) => i.id === noteEditingItemId)?.title || 'Selected Item'}
-          </label>
-          <textarea
-            placeholder="Enter presentation cues, scripture passages, or reminders..."
-            value={noteText}
-            onChange={(e) => setNoteText(e.target.value)}
-            className="w-full h-32 bg-background border border-border-subtle rounded-md p-sm text-xs focus:ring-1 focus:ring-action-primary focus:outline-none resize-none text-text-primary"
-          />
-        </div>
-      </Dialog>
+        itemTitle={items.find((i) => i.id === noteEditingItemId)?.title || 'Selected Item'}
+        noteText={noteText}
+        onNoteTextChange={setNoteText}
+        onSave={handleSaveNotes}
+      />
 
-      {/* Clear All Confirmation Dialog */}
-      <Dialog
+      <ClearAgendaDialog
         isOpen={isClearAllModalOpen}
         onClose={() => setIsClearAllModalOpen(false)}
-        title="Clear Agenda Timeline"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsClearAllModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={handleConfirmClearAll}>
-              Yes, Clear All
-            </Button>
-          </>
-        }
-      >
-        <div className="py-sm">
-          <p className="text-xs text-text-secondary leading-relaxed">
-            Are you sure you want to clear all items in the Agenda? This will empty your timeline.
-            This action can be undone with Ctrl+Z.
-          </p>
-        </div>
-      </Dialog>
+        onConfirm={handleConfirmClearAll}
+      />
 
-      {/* Apply Service Template Dialog */}
-      <Dialog
+      <ApplyTemplateDialog
         isOpen={isTemplateModalOpen}
         onClose={() => setIsTemplateModalOpen(false)}
-        title="Apply Worship Service Template"
-        size="lg"
-      >
-        <div className="flex flex-col gap-sm py-xs">
-          <p className="text-xs text-text-secondary leading-relaxed">
-            Select a layout to apply. <strong>Warning:</strong> This will replace all current items
-            in the service timeline.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-sm mt-xs max-h-[350px] overflow-y-auto pr-xs">
-            {[...PRESET_TEMPLATES, ...customTemplates].map((t) => (
-              <div
-                key={t.id}
-                onClick={() => {
-                  const confirmReplace = window.confirm(
-                    `Are you sure you want to load the template "${t.name}"? This will clear your current timeline.`
-                  )
-                  if (confirmReplace) {
-                    handleApplyTemplate(t.id)
-                  }
-                }}
-                className="p-md border border-border-subtle hover:border-border-strong hover:bg-background-secondary/50 rounded-xl cursor-pointer transition-all duration-fast flex flex-col gap-3xs group"
-              >
-                <span className="text-xs font-bold text-text-primary group-hover:text-action-primary transition-colors duration-fast">
-                  {t.name}
-                </span>
-                <span className="text-[10px] text-text-muted leading-relaxed">{t.description}</span>
-                <span className="text-[9px] text-action-primary/85 font-mono mt-xs font-bold">
-                  {t.items.length} items
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Dialog>
+        templates={[...PRESET_TEMPLATES, ...customTemplates]}
+        onSelectTemplate={handleApplyTemplate}
+      />
 
-      {/* Save Layout as Template Dialog */}
-      <Dialog
+      <SaveTemplateDialog
         isOpen={isSaveTemplateModalOpen}
         onClose={() => setIsSaveTemplateModalOpen(false)}
-        title="Save Current Layout as Template"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setIsSaveTemplateModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" onClick={handleSaveTemplateSubmit}>
-              Save Template
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-sm py-xs">
-          <p className="text-xs text-text-secondary leading-relaxed">
-            Create a reusable service template from your active timeline items and slide contents.
-          </p>
-          <Input
-            label="Template Name"
-            placeholder="e.g. Sunday Evening Liturgy"
-            value={newTemplateName}
-            onChange={(e) => setNewTemplateName(e.target.value)}
-          />
-          <Input
-            label="Template Description (Optional)"
-            placeholder="e.g. Traditional order with response songs"
-            value={newTemplateDesc}
-            onChange={(e) => setNewTemplateDesc(e.target.value)}
-          />
-        </div>
-      </Dialog>
+        name={newTemplateName}
+        description={newTemplateDesc}
+        onNameChange={setNewTemplateName}
+        onDescriptionChange={setNewTemplateDesc}
+        onSave={handleSaveTemplateSubmit}
+      />
 
-      {/* Unsaved Changes Confirmation Dialog */}
-      <Dialog
+      <UnsavedChangesDialog
         isOpen={unsavedChangesDialog.isOpen}
+        title={unsavedChangesDialog.title}
         onClose={() => setUnsavedChangesDialog({ isOpen: false })}
-        title={unsavedChangesDialog.title || 'Unsaved Changes'}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setUnsavedChangesDialog({ isOpen: false })}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (unsavedChangesDialog.onConfirm) {
-                  unsavedChangesDialog.onConfirm()
-                }
-              }}
-            >
-              Discard Changes
-            </Button>
-            <Button
-              variant="primary"
-              onClick={async () => {
-                if (unsavedChangesDialog.onSaveAndConfirm) {
-                  await unsavedChangesDialog.onSaveAndConfirm()
-                }
-              }}
-            >
-              Save Changes
-            </Button>
-          </>
-        }
-      >
-        <div className="py-sm">
-          <p className="text-xs text-text-secondary leading-relaxed">
-            You have unsaved changes in the Song Editor. Would you like to save them before
-            proceeding?
-          </p>
-        </div>
-      </Dialog>
+        onDiscard={unsavedChangesDialog.onConfirm}
+        onSave={unsavedChangesDialog.onSaveAndConfirm}
+      />
 
-      {/* Crash Recovery Dialog (VRS-063) */}
-      <Dialog
+      <CrashRecoveryDialog
         isOpen={crashRecoveryDialog.isOpen}
         onClose={() => {
           if (crashRecoveryDialog.onDiscard) {
@@ -3502,338 +2947,21 @@ function App(): React.JSX.Element {
             setCrashRecoveryDialog({ isOpen: false })
           }
         }}
-        title="Restore Previous Session?"
-        footer={
-          <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                crashRecoveryDialog.onDiscard?.()
-              }}
-            >
-              Discard
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                crashRecoveryDialog.onRestore?.()
-              }}
-            >
-              Restore
-            </Button>
-          </>
+        projectName={crashRecoveryDialog.summary?.projectName || 'Untitled session'}
+        savedAtLabel={formatAutosaveSavedAt(crashRecoveryDialog.summary?.savedAt)}
+        itemCount={
+          typeof crashRecoveryDialog.summary?.itemCount === 'number'
+            ? crashRecoveryDialog.summary.itemCount
+            : undefined
         }
-      >
-        <div className="py-sm flex flex-col gap-sm">
-          <p className="text-xs text-text-secondary leading-relaxed">
-            VersAI closed unexpectedly. You can restore your last autosaved session, or discard it
-            and continue normally.
-          </p>
-          <div className="text-xs text-text-muted space-y-xs">
-            <p>
-              <span className="text-text-secondary font-medium">Project:</span>{' '}
-              {crashRecoveryDialog.summary?.projectName || 'Untitled session'}
-            </p>
-            <p>
-              <span className="text-text-secondary font-medium">Last saved:</span>{' '}
-              {formatAutosaveSavedAt(crashRecoveryDialog.summary?.savedAt)}
-            </p>
-            {typeof crashRecoveryDialog.summary?.itemCount === 'number' && (
-              <p>
-                <span className="text-text-secondary font-medium">Items:</span>{' '}
-                {crashRecoveryDialog.summary.itemCount}
-              </p>
-            )}
-          </div>
-        </div>
-      </Dialog>
+        onDiscard={crashRecoveryDialog.onDiscard}
+        onRestore={crashRecoveryDialog.onRestore}
+      />
 
-      {/* Scripture Style Settings Dialog */}
-      <Dialog
+      <ScriptureStyleDialog
         isOpen={isScriptureStyleModalOpen}
         onClose={() => setIsScriptureStyleModalOpen(false)}
-        title="Scripture Style Settings"
-        size="lg"
-        align="top"
-      >
-        <div className="flex flex-col gap-lg py-xs">
-          {/* Category: Layout */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-sm">
-              Output Layout
-            </h3>
-            <div className="grid grid-cols-2 gap-md">
-              {/* Fullscreen Card */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureLayout: 'fullscreen' })}
-                className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                  scriptureLayout === 'fullscreen'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-full aspect-video bg-black rounded-lg border border-border flex items-center justify-center p-xs relative overflow-hidden mb-xs">
-                  <span className="text-[6px] text-white font-bold leading-normal font-sans text-center max-w-[80%]">
-                    &quot;For God so loved the world, that he gave his only Son...&quot;
-                  </span>
-                </div>
-                <span className="text-xs font-bold text-text-primary">Full Screen</span>
-                <span className="text-[9px] text-text-muted mt-[2px]">Centered text overlay</span>
-              </button>
-
-              {/* Lower Third Card */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureLayout: 'lower-third' })}
-                className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                  scriptureLayout === 'lower-third'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-full aspect-video bg-black rounded-lg border border-border flex items-end justify-center p-xs relative overflow-hidden mb-xs">
-                  <div className="w-[90%] bg-black/75 rounded p-[3px] border border-white/10 mb-[2px] flex flex-col items-center">
-                    <span className="text-[4px] uppercase text-action-primary font-bold">
-                      John 3:16
-                    </span>
-                    <span className="text-[5px] text-white font-semibold leading-normal text-center mt-[1px]">
-                      &quot;For God so loved the world, that he gave his only Son...&quot;
-                    </span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-text-primary">Lower Third</span>
-                <span className="text-[9px] text-text-muted mt-[2px]">
-                  Bottom overlay with backdrop
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Category: Font Family */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-sm">
-              Typography Font
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-sm">
-              {(
-                [
-                  {
-                    id: 'sans',
-                    name: 'Sans-Serif',
-                    fontClass: 'font-sans',
-                    description: 'Clean & Modern'
-                  },
-                  {
-                    id: 'serif',
-                    name: 'Serif',
-                    fontClass: 'font-serif',
-                    description: 'Classic & Elegant'
-                  },
-                  {
-                    id: 'mono',
-                    name: 'Monospace',
-                    fontClass: 'font-mono',
-                    description: 'Typewriter Style'
-                  },
-                  {
-                    id: 'outfit',
-                    name: 'Outfit',
-                    fontClass: 'font-outfit',
-                    description: 'Rounded & Sleek'
-                  },
-                  {
-                    id: 'playfair',
-                    name: 'Playfair',
-                    fontClass: 'font-playfair',
-                    description: 'High-end Editorial'
-                  }
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => updateSettings({ scriptureFont: f.id })}
-                  className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                    scriptureFont === f.id
-                      ? 'border-action-primary ring-1 ring-action-primary/30'
-                      : 'border-border-subtle'
-                  }`}
-                >
-                  <span className={`text-base font-bold text-text-primary ${f.fontClass}`}>Aa</span>
-                  <span
-                    className={`text-[10px] font-semibold text-text-primary mt-3xs ${f.fontClass}`}
-                  >
-                    {f.name}
-                  </span>
-                  <span className="text-[8px] text-text-muted mt-[2px]">{f.description}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Category: Background */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-sm">
-              Background Style
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-sm">
-              {/* Theme Gradient */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureBackground: 'theme' })}
-                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                  scriptureBackground === 'theme'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-12 h-6 rounded bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 mb-xs" />
-                <span className="text-[10px] font-bold text-text-primary">Theme / Media</span>
-                <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
-                  Uses active background loop
-                </span>
-              </button>
-
-              {/* Solid Black */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureBackground: 'black' })}
-                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                  scriptureBackground === 'black'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-12 h-6 rounded bg-black border border-white/10 mb-xs" />
-                <span className="text-[10px] font-bold text-text-primary">Solid Black</span>
-                <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
-                  Maximum text contrast
-                </span>
-              </button>
-
-              {/* Chroma Key */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureBackground: 'green' })}
-                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                  scriptureBackground === 'green'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-12 h-6 rounded bg-[#00ff00] mb-xs" />
-                <span className="text-[10px] font-bold text-text-primary">Chroma Green</span>
-                <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
-                  OBS overlay green screen
-                </span>
-              </button>
-
-              {/* Custom Color */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureBackground: 'custom' })}
-                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                  scriptureBackground === 'custom'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div
-                  className="w-12 h-6 rounded mb-xs border border-white/10"
-                  style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
-                />
-                <span className="text-[10px] font-bold text-text-primary">Custom Color</span>
-                <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
-                  Choose solid color...
-                </span>
-              </button>
-            </div>
-
-            {scriptureBackground === 'custom' && (
-              <div className="mt-sm p-sm bg-background border border-border-subtle rounded-lg flex items-center gap-sm">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                  Pick Background Color:
-                </label>
-                <div className="flex items-center gap-xs">
-                  <input
-                    type="color"
-                    value={scriptureBackgroundCustomColor || '#1e293b'}
-                    onChange={(e) =>
-                      updateSettings({ scriptureBackgroundCustomColor: e.target.value })
-                    }
-                    className="w-8 h-8 rounded border border-border cursor-pointer bg-transparent"
-                  />
-                  <input
-                    type="text"
-                    value={scriptureBackgroundCustomColor || '#1e293b'}
-                    onChange={(e) =>
-                      updateSettings({ scriptureBackgroundCustomColor: e.target.value })
-                    }
-                    className="bg-background-secondary border border-border text-text-primary text-xs rounded px-xs py-2xs font-mono w-20 outline-none"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Category: Verse Mode */}
-          <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-text-muted mb-sm">
-              Verse Flow Layout
-            </h3>
-            <div className="grid grid-cols-2 gap-md">
-              {/* Per Verse */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureVerseLayout: 'per-verse' })}
-                className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                  scriptureVerseLayout === 'per-verse'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="flex gap-2xs mb-xs">
-                  <div className="w-8 h-6 bg-black rounded border border-white/10 flex items-center justify-center">
-                    <span className="text-[4px] text-white">v1</span>
-                  </div>
-                  <div className="w-8 h-6 bg-black rounded border border-white/10 flex items-center justify-center">
-                    <span className="text-[4px] text-white">v2</span>
-                  </div>
-                  <div className="w-8 h-6 bg-black rounded border border-white/10 flex items-center justify-center">
-                    <span className="text-[4px] text-white">v3</span>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-text-primary">One Verse per Slide</span>
-                <span className="text-[9px] text-text-muted mt-[2px]">
-                  Separate slide for each verse
-                </span>
-              </button>
-
-              {/* Continuous */}
-              <button
-                type="button"
-                onClick={() => updateSettings({ scriptureVerseLayout: 'continuous' })}
-                className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                  scriptureVerseLayout === 'continuous'
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
-                }`}
-              >
-                <div className="w-12 h-6 bg-black rounded border border-white/10 flex items-center justify-center mb-xs">
-                  <span className="text-[4px] text-white text-center max-w-[80%] leading-none text-ellipsis overflow-hidden">
-                    [1] Text [2] Text [3] Text
-                  </span>
-                </div>
-                <span className="text-xs font-bold text-text-primary">Continuous Paragraph</span>
-                <span className="text-[9px] text-text-muted mt-[2px]">
-                  Combine selected verses onto one slide
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </Dialog>
+      />
     </>
   )
 }
