@@ -175,6 +175,11 @@ Delivered VRS-107 on branch `vrs-107`:
 
 **Commit:** `d2962a4` on branch `vrs-107`
 
+### CI fix (post-PR)
+
+- `electron-builder install-app-deps` rebuilds `better-sqlite3` for Electron ABI (140), but Jest uses system Node (137 on CI). Added `scripts/ensure-better-sqlite3-for-node.mjs` as `pretest` hook and explicit `npm rebuild better-sqlite3` in CI workflow.
+- Hardened test teardown via `closeActiveTestDatabase()` to avoid cascading failures when DB init fails.
+
 ---
 
 ## Completion Summary
