@@ -4,6 +4,7 @@ import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@pho
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
+import { usePresentLive } from '../../live/usePresentLive'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -13,15 +14,9 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const {
-    slides,
-    activeSlideId,
-    liveSlides,
-    liveSlideId,
-    countdownTimeLeft,
-    isTimerActive,
-    goLive
-  } = usePresentationStore()
+  const { slides, activeSlideId, liveSlides, liveSlideId, countdownTimeLeft, isTimerActive } =
+    usePresentationStore()
+  const { presentPreview } = usePresentLive()
   const {
     previewBackgroundMedia,
     liveBackgroundMedia,
@@ -252,7 +247,7 @@ export const OutputPreview: React.FC = () => {
   const activePreviewText = activePreviewSlide?.text || ''
 
   const handleGoLive = (): void => {
-    goLive()
+    presentPreview()
   }
 
   const audienceProfile = outputs?.audience || {

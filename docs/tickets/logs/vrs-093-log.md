@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-093
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In progress
+**Status:** Complete
 **Opened:** 2026-08-17
 
 ## Design Review
@@ -57,3 +57,10 @@ Followed the shrunk plan. Deleted `buildScriptureSlidesFromSongLibrary`. Song li
 **Overall verdict:** **PASS**
 
 All seven dimensions PASS. Song library Add-to-Flow now uses `buildScriptureSlides` and respects continuous layout. No required fixes. Ready for commit / PR.
+
+## Completion
+
+**Date:** 2026-08-17
+**Merged:** https://github.com/aoaye/versai-electron/pull/24 (`dd85d79`)
+
+Song library Add-to-Flow uses `buildScriptureSlides`; `buildScriptureSlidesFromSongLibrary` is gone. Branch `vrs-093` deleted after merge.
