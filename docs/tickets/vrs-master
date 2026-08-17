@@ -532,10 +532,10 @@ Max characters, words, or lines per slide; two-line song verse slides; per-templ
 Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcript, and cross-translation cases with Recall@k / MRR / false-positive reporting, plus a lexical-only FTS5 arm. **Gating: decides the semantic pivot set, the v1 chunk set, and whether a vector extension is needed at all.** Vector storage scales with pivots, not translations — a church with 100 translations cannot need 100 semantic indexes. The pivot is designated and shipped by VersAI, not taken from the operator's library, so its vectors can be a precomputed download instead of on-device indexing.
 
 ### VRS-126 — Generate Chunks with Canonical Text Deduplication
-`chunks` + `canonical_texts` separating what text is embedded from where it occurs; chunk set chosen by VRS-125. Dedup makes `SENTENCE` nearly free where a verse is one sentence, since both hash to the same text.
+`chunks` + `canonical_texts` separating what text is embedded from where it occurs. **`PHRASE` and `PHRASE_SPAN` excluded from v1 (2026-08-17)** — short chunks match too much, max-pooling biases toward long verses, and thresholds stop being single-valued. `SENTENCE` is nearly free via dedup and absorbs most of `VERSE_SPAN`, since cross-verse passages like Romans 8:38–39 are single sentences.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
-Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch.
+Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch, plus the Matryoshka dimension and prefix convention from VRS-125. Tiers stay **size-only**: no second model for question-answering retrieval, since prefixes buy the asymmetry without a second index.
 
 ### VRS-128 — Implement the VectorIndex Interface and First Backend
 Storage behind `VectorIndex`; exact in-memory search preferred if it meets latency, `sqlite-vec` only if VRS-125 requires it.
