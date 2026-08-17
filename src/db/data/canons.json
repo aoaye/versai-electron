@@ -1,0 +1,14 @@
+[
+  {
+    "id": "PROTESTANT",
+    "name": "Protestant"
+  },
+  {
+    "id": "CATHOLIC",
+    "name": "Catholic"
+  },
+  {
+    "id": "EASTERN_ORTHODOX",
+    "name": "Eastern Orthodox"
+  }
+]

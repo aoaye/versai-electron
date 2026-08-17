@@ -23,6 +23,7 @@
       "@assets/*": ["src/assets/*"]
     },
     "types": ["electron-vite/node"],
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "resolveJsonModule": true
   }
 }

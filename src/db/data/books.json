@@ -1,0 +1,387 @@
+[
+  {
+    "id": "GEN",
+    "testament": "OT",
+    "chapterCount": 50
+  },
+  {
+    "id": "EXO",
+    "testament": "OT",
+    "chapterCount": 40
+  },
+  {
+    "id": "LEV",
+    "testament": "OT",
+    "chapterCount": 27
+  },
+  {
+    "id": "NUM",
+    "testament": "OT",
+    "chapterCount": 36
+  },
+  {
+    "id": "DEU",
+    "testament": "OT",
+    "chapterCount": 34
+  },
+  {
+    "id": "JOS",
+    "testament": "OT",
+    "chapterCount": 24
+  },
+  {
+    "id": "JDG",
+    "testament": "OT",
+    "chapterCount": 21
+  },
+  {
+    "id": "RUT",
+    "testament": "OT",
+    "chapterCount": 4
+  },
+  {
+    "id": "1SA",
+    "testament": "OT",
+    "chapterCount": 31
+  },
+  {
+    "id": "2SA",
+    "testament": "OT",
+    "chapterCount": 24
+  },
+  {
+    "id": "1KI",
+    "testament": "OT",
+    "chapterCount": 22
+  },
+  {
+    "id": "2KI",
+    "testament": "OT",
+    "chapterCount": 25
+  },
+  {
+    "id": "1CH",
+    "testament": "OT",
+    "chapterCount": 29
+  },
+  {
+    "id": "2CH",
+    "testament": "OT",
+    "chapterCount": 36
+  },
+  {
+    "id": "EZR",
+    "testament": "OT",
+    "chapterCount": 10
+  },
+  {
+    "id": "NEH",
+    "testament": "OT",
+    "chapterCount": 13
+  },
+  {
+    "id": "EST",
+    "testament": "OT",
+    "chapterCount": 10
+  },
+  {
+    "id": "JOB",
+    "testament": "OT",
+    "chapterCount": 42
+  },
+  {
+    "id": "PSA",
+    "testament": "OT",
+    "chapterCount": 150
+  },
+  {
+    "id": "PRO",
+    "testament": "OT",
+    "chapterCount": 31
+  },
+  {
+    "id": "ECC",
+    "testament": "OT",
+    "chapterCount": 12
+  },
+  {
+    "id": "SNG",
+    "testament": "OT",
+    "chapterCount": 8
+  },
+  {
+    "id": "ISA",
+    "testament": "OT",
+    "chapterCount": 66
+  },
+  {
+    "id": "JER",
+    "testament": "OT",
+    "chapterCount": 52
+  },
+  {
+    "id": "LAM",
+    "testament": "OT",
+    "chapterCount": 5
+  },
+  {
+    "id": "EZK",
+    "testament": "OT",
+    "chapterCount": 48
+  },
+  {
+    "id": "DAN",
+    "testament": "OT",
+    "chapterCount": 12
+  },
+  {
+    "id": "HOS",
+    "testament": "OT",
+    "chapterCount": 14
+  },
+  {
+    "id": "JOL",
+    "testament": "OT",
+    "chapterCount": 3
+  },
+  {
+    "id": "AMO",
+    "testament": "OT",
+    "chapterCount": 9
+  },
+  {
+    "id": "OBD",
+    "testament": "OT",
+    "chapterCount": 1
+  },
+  {
+    "id": "JON",
+    "testament": "OT",
+    "chapterCount": 4
+  },
+  {
+    "id": "MIC",
+    "testament": "OT",
+    "chapterCount": 7
+  },
+  {
+    "id": "NAH",
+    "testament": "OT",
+    "chapterCount": 3
+  },
+  {
+    "id": "HAB",
+    "testament": "OT",
+    "chapterCount": 3
+  },
+  {
+    "id": "ZEP",
+    "testament": "OT",
+    "chapterCount": 3
+  },
+  {
+    "id": "HAG",
+    "testament": "OT",
+    "chapterCount": 2
+  },
+  {
+    "id": "ZEC",
+    "testament": "OT",
+    "chapterCount": 14
+  },
+  {
+    "id": "MAL",
+    "testament": "OT",
+    "chapterCount": 4
+  },
+  {
+    "id": "MAT",
+    "testament": "NT",
+    "chapterCount": 28
+  },
+  {
+    "id": "MRK",
+    "testament": "NT",
+    "chapterCount": 16
+  },
+  {
+    "id": "LUK",
+    "testament": "NT",
+    "chapterCount": 24
+  },
+  {
+    "id": "JHN",
+    "testament": "NT",
+    "chapterCount": 21
+  },
+  {
+    "id": "ACT",
+    "testament": "NT",
+    "chapterCount": 28
+  },
+  {
+    "id": "ROM",
+    "testament": "NT",
+    "chapterCount": 16
+  },
+  {
+    "id": "1CO",
+    "testament": "NT",
+    "chapterCount": 16
+  },
+  {
+    "id": "2CO",
+    "testament": "NT",
+    "chapterCount": 13
+  },
+  {
+    "id": "GAL",
+    "testament": "NT",
+    "chapterCount": 6
+  },
+  {
+    "id": "EPH",
+    "testament": "NT",
+    "chapterCount": 6
+  },
+  {
+    "id": "PHP",
+    "testament": "NT",
+    "chapterCount": 4
+  },
+  {
+    "id": "COL",
+    "testament": "NT",
+    "chapterCount": 4
+  },
+  {
+    "id": "1TH",
+    "testament": "NT",
+    "chapterCount": 5
+  },
+  {
+    "id": "2TH",
+    "testament": "NT",
+    "chapterCount": 3
+  },
+  {
+    "id": "1TI",
+    "testament": "NT",
+    "chapterCount": 6
+  },
+  {
+    "id": "2TI",
+    "testament": "NT",
+    "chapterCount": 4
+  },
+  {
+    "id": "TIT",
+    "testament": "NT",
+    "chapterCount": 3
+  },
+  {
+    "id": "PHM",
+    "testament": "NT",
+    "chapterCount": 1
+  },
+  {
+    "id": "HEB",
+    "testament": "NT",
+    "chapterCount": 13
+  },
+  {
+    "id": "JAS",
+    "testament": "NT",
+    "chapterCount": 5
+  },
+  {
+    "id": "1PE",
+    "testament": "NT",
+    "chapterCount": 5
+  },
+  {
+    "id": "2PE",
+    "testament": "NT",
+    "chapterCount": 3
+  },
+  {
+    "id": "1JN",
+    "testament": "NT",
+    "chapterCount": 5
+  },
+  {
+    "id": "2JN",
+    "testament": "NT",
+    "chapterCount": 1
+  },
+  {
+    "id": "3JN",
+    "testament": "NT",
+    "chapterCount": 1
+  },
+  {
+    "id": "JUD",
+    "testament": "NT",
+    "chapterCount": 1
+  },
+  {
+    "id": "REV",
+    "testament": "NT",
+    "chapterCount": 22
+  },
+  {
+    "id": "TOB",
+    "testament": "OT",
+    "chapterCount": 14
+  },
+  {
+    "id": "JDT",
+    "testament": "OT",
+    "chapterCount": 16
+  },
+  {
+    "id": "WIS",
+    "testament": "OT",
+    "chapterCount": 19
+  },
+  {
+    "id": "SIR",
+    "testament": "OT",
+    "chapterCount": 51
+  },
+  {
+    "id": "BAR",
+    "testament": "OT",
+    "chapterCount": 6
+  },
+  {
+    "id": "1MA",
+    "testament": "OT",
+    "chapterCount": 16
+  },
+  {
+    "id": "2MA",
+    "testament": "OT",
+    "chapterCount": 15
+  },
+  {
+    "id": "1ES",
+    "testament": "OT",
+    "chapterCount": 9
+  },
+  {
+    "id": "MAN",
+    "testament": "OT",
+    "chapterCount": 1
+  },
+  {
+    "id": "3MA",
+    "testament": "OT",
+    "chapterCount": 7
+  },
+  {
+    "id": "PS2",
+    "testament": "OT",
+    "chapterCount": 1
+  }
+]

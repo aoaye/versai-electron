@@ -1,0 +1,17 @@
+{
+  "provenance": "Protestant verse counts from bkuhl/bible-verse-counts-per-chapter (KJV numbering). USFM book codes from VersAI CANONICAL_BOOKS / ubsicap USFM.",
+  "generatedAt": "2026-08-17T22:07:17.775Z",
+  "counts": {
+    "canons": 3,
+    "books": 77,
+    "canonBooks": 216,
+    "canonicalVerses": 31102,
+    "protestantBooks": 66,
+    "extraBooks": 11
+  },
+  "sampleVerseIds": ["GEN.1.1", "JHN.3.16", "REV.22.21"],
+  "ordinalRange": {
+    "min": 1,
+    "max": 31102
+  }
+}
