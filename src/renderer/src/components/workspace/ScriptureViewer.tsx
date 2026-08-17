@@ -7,7 +7,11 @@ import {
   useSettingsStore
 } from '../../stores'
 import { useToast } from '../ui/Toast'
-import { buildScriptureSlides } from '../../utils/scriptureSlides'
+import {
+  buildScriptureSlides,
+  continuousScriptureSlideId,
+  perVerseScriptureSlideId
+} from '../../utils/scriptureSlides'
 import type { ProjectSlide } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
@@ -206,9 +210,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         activeSlideId.includes(`-${v.bookNumber}-${v.chapter}-`)
       )
     } else {
-      return (
-        activeSlideId === `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
-      )
+      return activeSlideId === perVerseScriptureSlideId(v)
     }
   }
 
@@ -241,8 +243,14 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
     const slideId =
       scriptureVerseLayout === 'continuous'
-        ? `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${start}-${end}-continuous`
-        : `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`
+        ? continuousScriptureSlideId({
+            translationId: v.translationId,
+            bookNumber: v.bookNumber,
+            chapter: v.chapter,
+            rangeStart: start,
+            rangeEnd: end
+          })
+        : perVerseScriptureSlideId(v)
     setActiveSlideId(slideId)
   }
 

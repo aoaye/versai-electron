@@ -7,8 +7,24 @@ export interface BuildScriptureSlidesOptions {
   rangeEnd: number
 }
 
+export function perVerseScriptureSlideId(
+  verse: Pick<ScriptureVerseInfo, 'translationId' | 'bookNumber' | 'chapter' | 'verse'>
+): string {
+  return `scripture-${verse.translationId}-${verse.bookNumber}-${verse.chapter}-${verse.verse}`
+}
+
+export function continuousScriptureSlideId(input: {
+  translationId: string
+  bookNumber: number
+  chapter: number
+  rangeStart: number
+  rangeEnd: number
+}): string {
+  return `scripture-${input.translationId}-${input.bookNumber}-${input.chapter}-${input.rangeStart}-${input.rangeEnd}-continuous`
+}
+
 /**
- * Complete scripture → slides conversion (ScriptureViewer / ScriptureLibraryBrowser).
+ * Complete scripture → slides conversion.
  * Per-verse body uses `translationId`; only the continuous layout uses `versionSuffix`
  * in the slide text.
  */
@@ -27,25 +43,20 @@ export function buildScriptureSlides(
         : `${first.bookName} ${first.chapter}:${options.rangeStart}`
     return [
       {
-        id: `scripture-${first.translationId}-${first.bookNumber}-${first.chapter}-${options.rangeStart}-${options.rangeEnd}-continuous`,
+        id: continuousScriptureSlideId({
+          translationId: first.translationId,
+          bookNumber: first.bookNumber,
+          chapter: first.chapter,
+          rangeStart: options.rangeStart,
+          rangeEnd: options.rangeEnd
+        }),
         text: `${rangeText} (${options.versionSuffix})\n\n${combinedText}`
       }
     ]
   }
 
   return verses.map((v) => ({
-    id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
-    text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
-  }))
-}
-
-/**
- * Drifted SongLibraryBrowser copy: per-verse only, ignores `scriptureVerseLayout`.
- * VRS-093 deletes this export and points the call site at `buildScriptureSlides`.
- */
-export function buildScriptureSlidesFromSongLibrary(verses: ScriptureVerseInfo[]): ProjectSlide[] {
-  return verses.map((v) => ({
-    id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
+    id: perVerseScriptureSlideId(v),
     text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
   }))
 }

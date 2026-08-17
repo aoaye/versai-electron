@@ -78,3 +78,10 @@ Known mismatch left as-is: preload `project.create` still forwards only `(name, 
 All seven dimensions PASS. Reviewer-executed gates: typecheck 0 errors; lint 0 errors (pre-existing `OutputPreview.tsx` warning); Jest 54/354. `VersaiAPI` split, preload, Toast imports, and `SlideInfo` were left to their owning tickets.
 
 No required fixes. Ready for commit / PR.
+
+## Completion
+
+**Date:** 2026-08-17
+**Merged:** https://github.com/aoaye/versai-electron/pull/23 (`5f0af80`)
+
+`ProjectSlide` / `ProjectItem` are the only presentation-slide and agenda-item types. `VersaiAPI` split remains on VRS-098. Branch `vrs-092` deleted after merge.

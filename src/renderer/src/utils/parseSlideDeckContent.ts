@@ -13,8 +13,8 @@ export interface ParsedSlideDeckContent {
 }
 
 /**
- * Deck JSON → slides. Per-site loop/fallback drift is preserved via options;
- * VRS-093 owns unifying those differences.
+ * Deck JSON → slides. Per-site loop/fallback drift is preserved via options
+ * and is not unified here.
  */
 export function parseSlideDeckContent(
   content: string | null | undefined,
