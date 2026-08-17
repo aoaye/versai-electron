@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import {
   PushPin,
   ClockCounterClockwise,
@@ -6,6 +6,8 @@ import {
   CaretRight,
   CaretDown
 } from '@phosphor-icons/react'
+import { useSettingsStore } from '../../stores'
+import type { QuickAccessSection } from '../../storage/localPreferences'
 
 export interface QuickAccessItem {
   id: string
@@ -18,8 +20,8 @@ interface QuickAccessStripProps {
   recent?: QuickAccessItem[]
   frequent?: QuickAccessItem[]
   onSelect: (id: string) => void
-  /** Persist key so Song vs Media panels remember independently (optional) */
-  storageKey?: string
+  /** Library section for persisted collapse state */
+  section: QuickAccessSection
 }
 
 function Row({
@@ -57,26 +59,16 @@ function Row({
   )
 }
 
-function readCollapsed(storageKey: string | undefined): boolean {
-  if (!storageKey || typeof localStorage === 'undefined') return true
-  try {
-    const raw = localStorage.getItem(storageKey)
-    if (raw === null) return true
-    return raw === '1'
-  } catch {
-    return true
-  }
-}
-
 /** Compact Pinned / Recent / Frequent chips — collapsed by default (VRS-061 polish). */
 export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
   pinned = [],
   recent = [],
   frequent = [],
   onSelect,
-  storageKey
+  section
 }) => {
-  const [collapsed, setCollapsed] = useState(() => readCollapsed(storageKey))
+  const collapsed = useSettingsStore((s) => s.quickAccessCollapsed[section] ?? true)
+  const setQuickAccessCollapsed = useSettingsStore((s) => s.setQuickAccessCollapsed)
 
   const totalCount = useMemo(
     () => Math.min(pinned.length, 8) + Math.min(recent.length, 8) + Math.min(frequent.length, 8),
@@ -86,17 +78,7 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
   if (!pinned.length && !recent.length && !frequent.length) return null
 
   const toggle = (): void => {
-    setCollapsed((prev) => {
-      const next = !prev
-      if (storageKey) {
-        try {
-          localStorage.setItem(storageKey, next ? '1' : '0')
-        } catch {
-          /* ignore */
-        }
-      }
-      return next
-    })
+    void setQuickAccessCollapsed(section, !collapsed)
   }
 
   return (
@@ -120,24 +102,23 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
           {totalCount}
         </span>
       </button>
-
       {!collapsed && (
-        <div className="flex flex-col gap-xs pl-2xs">
+        <div className="flex flex-col gap-xs">
           <Row
             label="Pinned"
-            icon={<PushPin size={9} weight="fill" />}
+            icon={<PushPin size={10} weight="fill" />}
             items={pinned}
             onSelect={onSelect}
           />
           <Row
             label="Recent"
-            icon={<ClockCounterClockwise size={9} weight="bold" />}
+            icon={<ClockCounterClockwise size={10} weight="bold" />}
             items={recent}
             onSelect={onSelect}
           />
           <Row
             label="Frequent"
-            icon={<ChartLineUp size={9} weight="bold" />}
+            icon={<ChartLineUp size={10} weight="bold" />}
             items={frequent}
             onSelect={onSelect}
           />

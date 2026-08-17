@@ -115,7 +115,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
   const { toast } = useToast()
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
-  const { setSlides, setActiveSlideId } = usePresentationStore()
+  const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
@@ -220,7 +220,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           if (onPreviewScripture) {
             onPreviewScripture(`${title} (${versionSuffix})`, slides)
           } else {
-            setSlides(slides)
+            setTransientPreviewSlides(slides)
             setActiveSlideId(slides[0].id)
           }
           presentGeneratedSlides(slides)

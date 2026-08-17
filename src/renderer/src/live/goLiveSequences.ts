@@ -1,7 +1,7 @@
 import { usePresentationStore } from '../stores/presentationStore'
-import { useOutputStore } from '../stores/outputStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
+import { syncLiveOutputText } from './liveOutputSync'
 import type { ProjectSlide } from '../../../shared/types'
 
 /**
@@ -18,7 +18,7 @@ export function applyDoubleClickSlideLive(
 
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slideId)
-  useOutputStore.getState().setLiveOutputText(targetSlide.text)
+  syncLiveOutputText(targetSlide.text)
   if (activeServiceId) {
     useServiceFlowStore.getState().setLiveId(activeServiceId)
   }
@@ -39,10 +39,10 @@ export function applyAgendaItemLive(
   useServiceFlowStore.getState().setLiveId(itemId)
   if (firstSlide) {
     usePresentationStore.getState().setLiveSlideId(firstSlide.id)
-    useOutputStore.getState().setLiveOutputText(firstSlide.text)
+    syncLiveOutputText(firstSlide.text)
   } else {
     usePresentationStore.getState().setLiveSlideId('')
-    useOutputStore.getState().setLiveOutputText('')
+    syncLiveOutputText('')
   }
   if (hasPreviewBackground) {
     useMediaStore.getState().goLiveBackgroundMedia()
@@ -55,7 +55,7 @@ export function applyAgendaItemLive(
 export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slides[0].id)
-  useOutputStore.getState().setLiveOutputText(slides[0].text)
+  syncLiveOutputText(slides[0].text)
 
   const activeServiceId = useServiceFlowStore.getState().activeId
   if (activeServiceId) {

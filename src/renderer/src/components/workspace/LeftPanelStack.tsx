@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import {
   DndContext,
   closestCenter,
@@ -15,6 +15,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { DotsSix } from '@phosphor-icons/react'
+import { useSettingsStore } from '../../stores'
 
 interface LeftPanelStackProps {
   renderServiceFlow: (dragHandle: React.ReactNode) => React.ReactNode
@@ -58,6 +59,9 @@ export const LeftPanelStack: React.FC<LeftPanelStackProps> = ({
   renderServiceFlow,
   renderLibraryBrowser
 }) => {
+  const order = useSettingsStore((s) => s.leftPanelOrder)
+  const setLeftPanelOrder = useSettingsStore((s) => s.setLeftPanelOrder)
+
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: {
@@ -66,33 +70,13 @@ export const LeftPanelStack: React.FC<LeftPanelStackProps> = ({
     })
   )
 
-  const [order, setOrder] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem('versai-left-panel-order')
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (
-          Array.isArray(parsed) &&
-          parsed.includes('service-flow') &&
-          parsed.includes('library-browser')
-        ) {
-          return parsed
-        }
-      }
-    } catch (e) {
-      console.error(e)
-    }
-    return ['service-flow', 'library-browser']
-  })
-
   const handleDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event
     if (over && active.id !== over.id) {
       const oldIndex = order.indexOf(active.id as string)
       const newIndex = order.indexOf(over.id as string)
       const newOrder = arrayMove(order, oldIndex, newIndex)
-      setOrder(newOrder)
-      localStorage.setItem('versai-left-panel-order', JSON.stringify(newOrder))
+      void setLeftPanelOrder(newOrder)
     }
   }
 

@@ -1,5 +1,10 @@
 import { create } from 'zustand'
 import { ScriptureBookInfo, ScriptureVerseInfo, FavoriteScriptureInfo } from '../../../shared/types'
+import {
+  readScriptureRecents,
+  writeScriptureRecents,
+  removeScriptureRecents
+} from '../storage/localPreferences'
 
 export interface ScriptureState {
   books: ScriptureBookInfo[]
@@ -235,18 +240,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   },
 
   loadRecentsForProject: (projectId) => {
-    try {
-      const key = `recents-scriptures-${projectId}`
-      const saved = localStorage.getItem(key)
-      if (saved) {
-        set({ recents: JSON.parse(saved) })
-      } else {
-        set({ recents: [] })
-      }
-    } catch (err) {
-      console.error('Failed to load recent scriptures:', err)
-      set({ recents: [] })
-    }
+    set({ recents: readScriptureRecents(projectId) })
   },
 
   addRecentScripture: (projectId, bookNumber, bookName, chapter, verseStart, verseEnd) => {
@@ -269,20 +263,11 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
 
     const updated = [newRecent, ...filtered].slice(0, 20)
     set({ recents: updated })
-
-    try {
-      localStorage.setItem(`recents-scriptures-${projectId}`, JSON.stringify(updated))
-    } catch (err) {
-      console.error('Failed to save recent scriptures:', err)
-    }
+    writeScriptureRecents(projectId, updated)
   },
 
   clearRecents: (projectId) => {
     set({ recents: [] })
-    try {
-      localStorage.removeItem(`recents-scriptures-${projectId}`)
-    } catch (err) {
-      console.error('Failed to clear recent scriptures:', err)
-    }
+    removeScriptureRecents(projectId)
   }
 }))

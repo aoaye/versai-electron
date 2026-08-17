@@ -1,43 +1,49 @@
 import { create } from 'zustand'
 import { ProjectSlide } from '../../../shared/types'
-import { useOutputStore } from './outputStore'
 import { useServiceFlowStore } from './serviceFlowStore'
 import { useMediaStore } from './mediaStore'
+import { useOutputStore } from './outputStore'
+import { selectPreviewSlides } from './previewSlides'
+import { syncLiveOutputText } from '../live/liveOutputSync'
 import { startPerfTimer } from '../boot/perfMetrics'
 import { logPerfMs } from '../diagnostics/log'
 
+function resolvePreviewSlides(state: { transientPreviewSlides: ProjectSlide[] }): ProjectSlide[] {
+  const { activeId, slidesByItemId } = useServiceFlowStore.getState()
+  return selectPreviewSlides(state.transientPreviewSlides, activeId, slidesByItemId)
+}
+
 export interface PresentationState {
-  slides: ProjectSlide[] // preview slides
-  activeSlideId: string // preview slide selection ID
-  liveSlides: ProjectSlide[] // live slides
-  liveSlideId: string // live slide selection ID
+  /** Library-only transient deck; agenda content lives in serviceFlowStore.slidesByItemId */
+  transientPreviewSlides: ProjectSlide[]
+  activeSlideId: string
+  liveSlides: ProjectSlide[]
+  liveSlideId: string
   countdownDuration: number
   countdownTimeLeft: number
   isTimerActive: boolean
   countdownIntervalId?: ReturnType<typeof setInterval> | null
   autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
   loop: boolean
-  setSlides: (slides: ProjectSlide[]) => void
+  setTransientPreviewSlides: (slides: ProjectSlide[]) => void
+  clearTransientPreviewSlides: () => void
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
   setLoop: (loop: boolean) => void
   goLive: () => void
-  nextSlide: () => void // navigates live slides
-  prevSlide: () => void // navigates live slides
-  nextPreviewSlide: () => void // navigates preview slides
-  prevPreviewSlide: () => void // navigates preview slides
+  nextSlide: () => void
+  prevSlide: () => void
+  nextPreviewSlide: () => void
+  prevPreviewSlide: () => void
   startTimer: (duration?: number) => void
   stopTimer: () => void
   resetTimer: () => void
-  timerPresets: number[]
-  addTimerPreset: (seconds: number) => void
-  removeTimerPreset: (seconds: number) => void
   setupAutoAdvance: () => void
 }
 
 export const usePresentationStore = create<PresentationState>((set, get) => ({
-  slides: [],
+  transientPreviewSlides: [],
   activeSlideId: '',
   liveSlides: [],
   liveSlideId: '',
@@ -47,15 +53,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   countdownIntervalId: null,
   autoAdvanceTimeoutId: null,
   loop: true,
-  timerPresets: (() => {
-    try {
-      const stored = localStorage.getItem('versai_timer_presets')
-      return stored ? JSON.parse(stored) : [300, 600]
-    } catch {
-      return [300, 600]
-    }
-  })(),
-  setSlides: (slides) => set({ slides }),
+  setTransientPreviewSlides: (transientPreviewSlides) => set({ transientPreviewSlides }),
+  clearTransientPreviewSlides: () => set({ transientPreviewSlides: [] }),
   setActiveSlideId: (activeSlideId) => set({ activeSlideId }),
   setLiveSlides: (liveSlides) => {
     set({ liveSlides })
@@ -68,13 +67,14 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   setLoop: (loop) => set({ loop }),
   goLive: () => {
     const timer = startPerfTimer()
-    const { slides, activeSlideId } = get()
-    const activePreviewText = slides.find((slide) => slide.id === activeSlideId)?.text || ''
+    const previewSlides = resolvePreviewSlides(get())
+    const { activeSlideId } = get()
+    const activePreviewText = previewSlides.find((slide) => slide.id === activeSlideId)?.text || ''
     set({
-      liveSlides: slides,
+      liveSlides: previewSlides,
       liveSlideId: activeSlideId
     })
-    useOutputStore.getState().setLiveOutputText(activePreviewText)
+    syncLiveOutputText(activePreviewText)
     const activeServiceId = useServiceFlowStore.getState().activeId
     if (activeServiceId) {
       useServiceFlowStore.getState().setLiveId(activeServiceId)
@@ -89,7 +89,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
     if (currentIndex !== -1) {
       if (currentIndex === liveSlides.length - 1 && !loop) {
-        // Stop at the last slide. Clear any timer.
         const { autoAdvanceTimeoutId } = get()
         if (autoAdvanceTimeoutId) {
           clearTimeout(autoAdvanceTimeoutId)
@@ -101,7 +100,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       const nextIndex = (currentIndex + 1) % liveSlides.length
       const nextSlide = liveSlides[nextIndex]
       set({ liveSlideId: nextSlide.id })
-      useOutputStore.getState().setLiveOutputText(nextSlide.text)
+      syncLiveOutputText(nextSlide.text)
       get().setupAutoAdvance()
       logPerfMs('slide_transition_ms', timer.end(), { action: 'nextSlide', slideId: nextSlide.id })
     }
@@ -117,24 +116,26 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       const prevIndex = (currentIndex - 1 + liveSlides.length) % liveSlides.length
       const prevSlide = liveSlides[prevIndex]
       set({ liveSlideId: prevSlide.id })
-      useOutputStore.getState().setLiveOutputText(prevSlide.text)
+      syncLiveOutputText(prevSlide.text)
       get().setupAutoAdvance()
     }
   },
   nextPreviewSlide: () => {
-    const { slides, activeSlideId } = get()
-    if (slides.length === 0) return
-    const currentIndex = slides.findIndex((slide) => slide.id === activeSlideId)
-    if (currentIndex !== -1 && currentIndex < slides.length - 1) {
-      set({ activeSlideId: slides[currentIndex + 1].id })
+    const previewSlides = resolvePreviewSlides(get())
+    const { activeSlideId } = get()
+    if (previewSlides.length === 0) return
+    const currentIndex = previewSlides.findIndex((slide) => slide.id === activeSlideId)
+    if (currentIndex !== -1 && currentIndex < previewSlides.length - 1) {
+      set({ activeSlideId: previewSlides[currentIndex + 1].id })
     }
   },
   prevPreviewSlide: () => {
-    const { slides, activeSlideId } = get()
-    if (slides.length === 0) return
-    const currentIndex = slides.findIndex((slide) => slide.id === activeSlideId)
+    const previewSlides = resolvePreviewSlides(get())
+    const { activeSlideId } = get()
+    if (previewSlides.length === 0) return
+    const currentIndex = previewSlides.findIndex((slide) => slide.id === activeSlideId)
     if (currentIndex > 0) {
-      set({ activeSlideId: slides[currentIndex - 1].id })
+      set({ activeSlideId: previewSlides[currentIndex - 1].id })
     }
   },
   startTimer: (duration) => {
@@ -173,27 +174,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       countdownIntervalId: null
     })
   },
-  addTimerPreset: (seconds) => {
-    const { timerPresets } = get()
-    if (timerPresets.includes(seconds)) return
-    const updated = [...timerPresets, seconds].sort((a, b) => a - b)
-    set({ timerPresets: updated })
-    try {
-      localStorage.setItem('versai_timer_presets', JSON.stringify(updated))
-    } catch (e) {
-      console.error(e)
-    }
-  },
-  removeTimerPreset: (seconds) => {
-    const { timerPresets } = get()
-    const updated = timerPresets.filter((p) => p !== seconds)
-    set({ timerPresets: updated })
-    try {
-      localStorage.setItem('versai_timer_presets', JSON.stringify(updated))
-    } catch (e) {
-      console.error(e)
-    }
-  },
   setupAutoAdvance: () => {
     const { liveSlides, liveSlideId, autoAdvanceTimeoutId } = get()
     if (autoAdvanceTimeoutId) {
@@ -215,7 +195,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   }
 }))
 
-// Subscribe to output mode changes to pause/resume auto-advance timers
 useOutputStore.subscribe(() => {
   usePresentationStore.getState().setupAutoAdvance()
 })

@@ -27,7 +27,7 @@ beforeEach(() => {
       clearTimeout(store.autoAdvanceTimeoutId)
     }
     usePresentationStore.setState({
-      slides: mockSlides,
+      transientPreviewSlides: mockSlides,
       activeSlideId: 'slide-1',
       liveSlides: [],
       liveSlideId: '',
@@ -197,7 +197,7 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
   it('navigates preview slides using nextPreviewSlide and prevPreviewSlide', () => {
     act(() => {
       usePresentationStore.setState({
-        slides: mockSlides,
+        transientPreviewSlides: mockSlides,
         activeSlideId: 'slide-1'
       })
     })
@@ -227,7 +227,7 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
   it('advances live independently of preview', () => {
     act(() => {
       usePresentationStore.setState({
-        slides: mockSlides,
+        transientPreviewSlides: mockSlides,
         activeSlideId: 'slide-1',
         liveSlides: mockSlides,
         liveSlideId: 'slide-1',
@@ -244,7 +244,7 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
   it('handles an empty deck without throwing', () => {
     act(() => {
       usePresentationStore.setState({
-        slides: [],
+        transientPreviewSlides: [],
         activeSlideId: '',
         liveSlides: [],
         liveSlideId: ''
@@ -266,7 +266,7 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
     const single = [{ id: 'only', text: 'Only', duration: 0 }]
     act(() => {
       usePresentationStore.setState({
-        slides: single,
+        transientPreviewSlides: single,
         activeSlideId: 'only',
         liveSlides: single,
         liveSlideId: 'only',

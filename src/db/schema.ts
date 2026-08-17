@@ -100,7 +100,7 @@ export const media = sqliteTable('media', {
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
 
-// 8. Settings Table (Application configuration key-value store)
+// Canonical verse backfill progress keys (canonical_backfill:*). Not app UI settings — those live in electron-store.
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull()

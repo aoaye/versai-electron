@@ -225,6 +225,12 @@ export interface AppSettings {
   /** Default font for non-scripture presentation / slide text on outputs. */
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+  /** Countdown timer presets in seconds */
+  timerPresets?: number[]
+  /** Left workspace panel stack order */
+  leftPanelOrder?: string[]
+  /** Quick Access strip collapse per library section */
+  quickAccessCollapsed?: Partial<Record<'songs' | 'slides' | 'media', boolean>>
 }
 
 export interface AudiencePayload {

@@ -325,7 +325,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     toggleFavorite: toggleSlideFavorite,
     logUsage: logSlideUsage
   } = useSlideStore()
-  const { setSlides, setActiveSlideId } = usePresentationStore()
+  const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { toast, updateToast } = useToast()
 
   // Drag and drop state
@@ -834,7 +834,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         if (onPreviewSlideDeck) {
           onPreviewSlideDeck(deck)
         } else {
-          setSlides(parsedSlides)
+          setTransientPreviewSlides(parsedSlides)
           setActiveSlideId(parsedSlides[0].id)
         }
         presentGeneratedSlides(parsedSlides)
@@ -1271,7 +1271,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
         {activeCategory === 'slides' ? (
           <QuickAccessStrip
-            storageKey="versai.quickAccess.slides.collapsed"
+            section="slides"
             pinned={favoriteSlides.map((d) => ({ id: d.id, title: d.title }))}
             recent={recentDecks.map((d) => ({ id: d.id, title: d.title }))}
             frequent={mostUsedDecks.map((d) => ({ id: d.id, title: d.title }))}
@@ -1286,7 +1286,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           />
         ) : (
           <QuickAccessStrip
-            storageKey="versai.quickAccess.media.collapsed"
+            section="media"
             pinned={favoriteMedia.map((m) => ({ id: m.id, title: m.title }))}
             recent={recentUsed.map((m) => ({ id: m.id, title: m.title }))}
             frequent={mostUsed.map((m) => ({ id: m.id, title: m.title }))}

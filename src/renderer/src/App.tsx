@@ -71,6 +71,7 @@ import {
   useSlideStore
 } from './stores'
 import { formatAutosaveSavedAt } from './autosave'
+import { selectPreviewSlides } from './stores/previewSlides'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
 import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
 
@@ -238,13 +239,14 @@ function App(): React.JSX.Element {
   } = useServiceFlowStore()
   const mostUsedSongs = useSongStore((s) => s.mostUsedSongs)
   const {
-    slides,
+    transientPreviewSlides,
     activeSlideId,
     liveSlideId,
     countdownTimeLeft,
     isTimerActive,
     setLoop,
-    setSlides,
+    setTransientPreviewSlides,
+    clearTransientPreviewSlides,
     setActiveSlideId,
     nextSlide,
     prevSlide,
@@ -252,11 +254,13 @@ function App(): React.JSX.Element {
     prevPreviewSlide,
     startTimer,
     stopTimer,
-    resetTimer,
-    timerPresets,
-    addTimerPreset,
-    removeTimerPreset
+    resetTimer
   } = usePresentationStore()
+  const { timerPresets, addTimerPreset, removeTimerPreset } = useSettingsStore((s) => ({
+    timerPresets: s.timerPresets,
+    addTimerPreset: s.addTimerPreset,
+    removeTimerPreset: s.removeTimerPreset
+  }))
   const { isBlackout, isLogoOnly, isClear, setBlackout, setLogoOnly, setClear, setOutputMode } =
     useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
@@ -274,6 +278,11 @@ function App(): React.JSX.Element {
     defaultTransitionDuration,
     outputs
   } = useSettingsStore()
+
+  const previewSlides = useMemo(
+    () => selectPreviewSlides(transientPreviewSlides, activeServiceId, slidesByItemId),
+    [transientPreviewSlides, activeServiceId, slidesByItemId]
+  )
 
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
@@ -318,7 +327,7 @@ function App(): React.JSX.Element {
           setPreviewBackgroundMedia(item.filePath)
           setActiveServiceId(id)
           // Media is visual-only — never invent overlay text from the title/filename
-          setSlides([])
+          clearTransientPreviewSlides()
           setActiveSlideId('')
 
           const asBackground =
@@ -361,6 +370,7 @@ function App(): React.JSX.Element {
           setPreviewSong(null)
           setPreviewSlideDeck(null)
           setPreviewTitle('')
+          clearTransientPreviewSlides()
           setActiveServiceId(id)
           const firstSlideId = getSlidesForItem(id)[0]?.id || ''
           setActiveSlideId(firstSlideId)
@@ -384,6 +394,7 @@ function App(): React.JSX.Element {
         setPreviewSong(null)
         setPreviewSlideDeck(null)
         setPreviewTitle('')
+        clearTransientPreviewSlides()
         setActiveServiceId(id)
         const firstSlideId = getSlidesForItem(id)[0]?.id || ''
         setActiveSlideId(firstSlideId)
@@ -403,7 +414,7 @@ function App(): React.JSX.Element {
       setActiveSlideId,
       setLoop,
       setPreviewBackgroundMedia,
-      setSlides
+      clearTransientPreviewSlides
     ]
   )
 
@@ -427,9 +438,9 @@ function App(): React.JSX.Element {
 
   const handleDoubleClickSlide = useCallback(
     (slideId: string): void => {
-      presentClickedSlide(slides, slideId, activeServiceId)
+      presentClickedSlide(previewSlides, slideId, activeServiceId)
     },
-    [slides, activeServiceId, presentClickedSlide]
+    [previewSlides, activeServiceId, presentClickedSlide]
   )
 
   const handleDoubleClickItem = useCallback(
@@ -468,9 +479,9 @@ function App(): React.JSX.Element {
           const itemSlides = getSlidesForItem(itemId)
           const firstSlide = itemSlides[0]
 
-          // Set preview state
+          // Set preview selection (slides live in serviceFlowStore)
+          clearTransientPreviewSlides()
           setActiveServiceId(itemId)
-          setSlides(itemSlides)
           if (firstSlide) {
             setActiveSlideId(firstSlide.id)
           }
@@ -501,9 +512,8 @@ function App(): React.JSX.Element {
         const itemSlides = getSlidesForItem(itemId)
         const firstSlide = itemSlides[0]
 
-        // Set preview state
+        clearTransientPreviewSlides()
         setActiveServiceId(itemId)
-        setSlides(itemSlides)
         if (firstSlide) {
           setActiveSlideId(firstSlide.id)
         }
@@ -525,7 +535,7 @@ function App(): React.JSX.Element {
       checkUnsavedChanges,
       setActiveLibraryTab,
       setCenterPaneTab,
-      setSlides,
+      clearTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
       setLoop,
@@ -568,7 +578,7 @@ function App(): React.JSX.Element {
         void window.api.songs.logRecentUsage(full.id)
         const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
 
-        setSlides(parsedSlides)
+        setTransientPreviewSlides(parsedSlides)
         setActiveSlideId(parsedSlides[0]?.id || '')
         setActiveServiceId('')
       })()
@@ -577,7 +587,7 @@ function App(): React.JSX.Element {
       loadFullSong,
       editingSong,
       isNewSong,
-      setSlides,
+      setTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
       setCenterPaneTab,
@@ -593,7 +603,7 @@ function App(): React.JSX.Element {
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
-      setSlides(scriptureSlides)
+      setTransientPreviewSlides(scriptureSlides)
       setActiveSlideId(scriptureSlides[0]?.id || '')
 
       const activeItem = items.find((it) => it.id === activeServiceId)
@@ -620,7 +630,7 @@ function App(): React.JSX.Element {
       selectedVerseStart,
       selectedVerseEnd,
       activeTranslationId,
-      setSlides,
+      setTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
       setPreviewBackgroundMedia
@@ -658,7 +668,7 @@ function App(): React.JSX.Element {
         emptyFallback: { id: `${deck.id}-preview-1`, text: deck.title }
       })
 
-      setSlides(parsed.slides)
+      setTransientPreviewSlides(parsed.slides)
       setLoop(parsed.loop)
       setActiveSlideId(parsed.slides[0]?.id || '')
       setActiveServiceId('')
@@ -666,7 +676,7 @@ function App(): React.JSX.Element {
       setCenterPaneTab('slides')
     },
     [
-      setSlides,
+      setTransientPreviewSlides,
       setLoop,
       setActiveSlideId,
       setActiveServiceId,
@@ -776,7 +786,7 @@ function App(): React.JSX.Element {
 
           if (previewSlideDeck && previewSlideDeck.id === deckId) {
             const parsed = parseSlideDeckContent(deckContent)
-            setSlides(parsed.slides)
+            setTransientPreviewSlides(parsed.slides)
             setLoop(parsed.loop)
             setActiveSlideId(parsed.slides[0]?.id || '')
           }
@@ -796,7 +806,7 @@ function App(): React.JSX.Element {
         toast('An error occurred while saving', 'danger')
       }
     },
-    [previewSlideDeck, setSlides, setLoop, setActiveSlideId, toast]
+    [previewSlideDeck, setTransientPreviewSlides, setLoop, setActiveSlideId, toast]
   )
 
   const handleSaveSong = useCallback(
@@ -874,14 +884,14 @@ function App(): React.JSX.Element {
         setIsNewSong(false)
         if (previewSong?.id === id) {
           setPreviewSong(null)
-          setSlides([])
+          clearTransientPreviewSlides()
           setActiveSlideId('')
         }
       } else {
         toast('Failed to delete song', 'danger')
       }
     },
-    [previewSong, setSlides, setActiveSlideId, toast]
+    [previewSong, clearTransientPreviewSlides, setActiveSlideId, toast]
   )
 
   const handleNewSongAction = useCallback((): void => {
@@ -1034,7 +1044,7 @@ function App(): React.JSX.Element {
         handleSelectService(filtered[nextActiveIndex].id)
       } else {
         setActiveServiceId('')
-        setSlides([])
+        clearTransientPreviewSlides()
         setActiveSlideId('')
       }
     }
@@ -1128,7 +1138,7 @@ function App(): React.JSX.Element {
   const handleConfirmClearAll = (): void => {
     setItems([])
     setActiveServiceId('')
-    setSlides([])
+    clearTransientPreviewSlides()
     setActiveSlideId('')
     setIsClearAllModalOpen(false)
     setHasUnsavedChanges(true)
@@ -1151,11 +1161,11 @@ function App(): React.JSX.Element {
 
         const firstItemSlides = projectData.slidesData[firstItemId] || []
         const firstSlideId = firstItemSlides[0]?.id || ''
-        setSlides(firstItemSlides)
+        clearTransientPreviewSlides()
         setActiveSlideId(firstSlideId)
       } else {
         setActiveServiceId('')
-        setSlides([])
+        clearTransientPreviewSlides()
         setActiveSlideId('')
       }
 
@@ -1167,7 +1177,7 @@ function App(): React.JSX.Element {
       replaceAllSlides,
       setItems,
       setActiveServiceId,
-      setSlides,
+      clearTransientPreviewSlides,
       setActiveSlideId
     ]
   )
@@ -1328,11 +1338,11 @@ function App(): React.JSX.Element {
         const firstItemId = newItems[0].id
         setActiveServiceId(firstItemId)
         const firstItemSlides = newSlidesByItemId[firstItemId] || []
-        setSlides(firstItemSlides)
+        clearTransientPreviewSlides()
         setActiveSlideId(firstItemSlides[0]?.id || '')
       } else {
         setActiveServiceId('')
-        setSlides([])
+        clearTransientPreviewSlides()
         setActiveSlideId('')
       }
 
@@ -1347,7 +1357,7 @@ function App(): React.JSX.Element {
       setItems,
       clearHistory,
       setActiveServiceId,
-      setSlides,
+      clearTransientPreviewSlides,
       setActiveSlideId,
       setHasUnsavedChanges,
       setIsTemplateModalOpen,
@@ -1509,7 +1519,7 @@ function App(): React.JSX.Element {
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle('')
-      setSlides([])
+      clearTransientPreviewSlides()
       setActiveSlideId('')
       setActiveServiceId('')
       setCenterPaneTab('slides')
@@ -1518,7 +1528,7 @@ function App(): React.JSX.Element {
       resolveMediaTypeForPath,
       setActiveLibraryTab,
       setPreviewBackgroundMedia,
-      setSlides,
+      clearTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
       setCenterPaneTab,
@@ -1622,7 +1632,7 @@ function App(): React.JSX.Element {
               setPreviewSong(full)
               setPreviewTitle('')
               const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
-              setSlides(parsedSlides)
+              setTransientPreviewSlides(parsedSlides)
               setActiveSlideId(parsedSlides[0]?.id || '')
               setActiveServiceId('')
             })()
@@ -1699,7 +1709,7 @@ function App(): React.JSX.Element {
       handleAddSlideDeckToFlow,
       loadFullSong,
       setActiveSlideId,
-      setSlides,
+      setTransientPreviewSlides,
       setActiveServiceId,
       setPreviewBackgroundMedia,
       checkUnsavedChanges,
@@ -1740,7 +1750,7 @@ function App(): React.JSX.Element {
     presentPreview,
     nextPreviewSlide,
     prevPreviewSlide,
-    slides,
+    slides: previewSlides,
     setActiveSlideId
   })
 
@@ -1765,19 +1775,22 @@ function App(): React.JSX.Element {
     onSaveProject: handleSavePlan
   })
 
-  // Synchronize slides whenever activeServiceId or stored slides for that item change
+  // Reconcile preview selection when agenda slides change (no slide copy between stores)
   useEffect(() => {
-    if (activeServiceId) {
-      const currentSlidesForActive = slidesByItemId[activeServiceId] || []
-      setSlides(currentSlidesForActive)
+    if (!activeServiceId) return
+    if (transientPreviewSlides.length > 0) return
 
-      const currentActiveId = usePresentationStore.getState().activeSlideId
-      const firstSlideId = currentSlidesForActive[0]?.id || ''
-      if (!currentSlidesForActive.some((s) => s.id === currentActiveId)) {
-        setActiveSlideId(firstSlideId)
-      }
+    const agendaSlides = slidesByItemId[activeServiceId] ?? []
+    const currentActiveId = usePresentationStore.getState().activeSlideId
+    const firstSlideId = agendaSlides[0]?.id || ''
+    if (agendaSlides.length === 0) {
+      if (currentActiveId) setActiveSlideId('')
+      return
     }
-  }, [activeServiceId, slidesByItemId, setSlides, setActiveSlideId])
+    if (!agendaSlides.some((s) => s.id === currentActiveId)) {
+      setActiveSlideId(firstSlideId)
+    }
+  }, [activeServiceId, slidesByItemId, transientPreviewSlides.length, setActiveSlideId])
 
   const projectName = activeProject?.name || 'No Active Plan'
 
@@ -1962,7 +1975,7 @@ function App(): React.JSX.Element {
                             setPreviewSong(full)
                             setPreviewTitle('')
                             const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
-                            setSlides(parsedSlides)
+                            setTransientPreviewSlides(parsedSlides)
                             setActiveSlideId(parsedSlides[0]?.id || '')
                             setActiveServiceId('')
                           })()
@@ -2086,7 +2099,7 @@ function App(): React.JSX.Element {
                         />
                       ) : (
                         <SlideEditor
-                          slides={slides}
+                          slides={previewSlides}
                           activeSlideId={activeSlideId}
                           liveSlideId={liveSlideId}
                           onSelectSlide={setActiveSlideId}
@@ -2126,8 +2139,8 @@ function App(): React.JSX.Element {
                   !previewSlideDeck ? (
                   <MediaPreview
                     mediaPath={previewBackgroundMedia}
-                    slideText={slides.find((s) => s.id === activeSlideId)?.text || ''}
-                    activeSlide={slides.find((s) => s.id === activeSlideId)}
+                    slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
+                    activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
                     isScripture={activeServiceItem?.type === 'scripture'}
                     onGoLive={() => {
                       presentPreview()
@@ -2137,7 +2150,7 @@ function App(): React.JSX.Element {
                       setPreviewBackgroundMedia('')
                       const activeItem = items.find((it) => it.id === activeServiceId)
                       if (!activeItem || activeItem.type !== 'media') {
-                        setSlides([])
+                        clearTransientPreviewSlides()
                         setActiveSlideId('')
                       }
                     }}
@@ -2152,7 +2165,7 @@ function App(): React.JSX.Element {
                   />
                 ) : isSongActive || previewSong || previewSlideDeck ? (
                   <SlideEditor
-                    slides={slides}
+                    slides={previewSlides}
                     activeSlideId={activeSlideId}
                     liveSlideId={liveSlideId}
                     onSelectSlide={setActiveSlideId}
@@ -2220,7 +2233,7 @@ function App(): React.JSX.Element {
                     setPreviewSlideDeck(null)
                     setPreviewTitle('')
                     setPreviewBackgroundMedia(selection)
-                    setSlides([])
+                    clearTransientPreviewSlides()
                     setActiveSlideId('')
                     setActiveServiceId('')
                     setCenterPaneTab('slides')

@@ -5,6 +5,7 @@ import type {
   ProjectMetadata,
   ProjectSlide
 } from '../../../shared/types'
+import { syncLiveOutputText } from '../live/liveOutputSync'
 
 /** Pure mapping from autosave snapshot → values applied during crash restore. */
 export interface SessionRestorePlan {
@@ -83,11 +84,10 @@ export interface ApplySessionRestoreDeps {
   setItems: (items: ProjectItem[], skipHistory?: boolean) => void
   setActiveId: (id: string) => void
   setLiveId: (id: string) => void
-  setSlides: (slides: ProjectSlide[]) => void
+  clearTransientPreviewSlides: () => void
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
-  setLiveOutputText: (text: string) => void
   updateSettings: (partial: {
     selectedTab?: string
     panelStates?: PanelStates
@@ -107,11 +107,11 @@ export async function applySessionRestore(
   deps.setItems(plan.items, true)
   deps.setActiveId(plan.activeId)
   deps.setLiveId(plan.liveId)
-  deps.setSlides(plan.previewSlides)
+  deps.clearTransientPreviewSlides()
   deps.setActiveSlideId(plan.activeSlideId)
   deps.setLiveSlides(plan.liveSlides)
   deps.setLiveSlideId(plan.liveSlideId)
-  deps.setLiveOutputText(plan.liveOutputText)
+  syncLiveOutputText(plan.liveOutputText)
 
   deps.setActiveProject(plan.project)
   if (plan.project?.path) {

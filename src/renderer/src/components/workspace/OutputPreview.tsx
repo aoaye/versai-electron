@@ -1,5 +1,12 @@
 import React from 'react'
-import { useOutputStore, usePresentationStore, useMediaStore, useSettingsStore } from '../../stores'
+import {
+  useOutputStore,
+  usePresentationStore,
+  useMediaStore,
+  useSettingsStore,
+  useServiceFlowStore
+} from '../../stores'
+import { selectPreviewSlides } from '../../stores/previewSlides'
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
@@ -14,8 +21,20 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const { slides, activeSlideId, liveSlides, liveSlideId, countdownTimeLeft, isTimerActive } =
-    usePresentationStore()
+  const {
+    transientPreviewSlides,
+    activeSlideId,
+    liveSlides,
+    liveSlideId,
+    countdownTimeLeft,
+    isTimerActive
+  } = usePresentationStore()
+  const activeId = useServiceFlowStore((s) => s.activeId)
+  const slidesByItemId = useServiceFlowStore((s) => s.slidesByItemId)
+  const slides = React.useMemo(
+    () => selectPreviewSlides(transientPreviewSlides, activeId, slidesByItemId),
+    [transientPreviewSlides, activeId, slidesByItemId]
+  )
   const { presentPreview } = usePresentLive()
   const {
     previewBackgroundMedia,

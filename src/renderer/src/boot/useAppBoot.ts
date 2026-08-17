@@ -13,7 +13,6 @@ import { createStartupTiming } from './startupTiming'
 import { mergeAudienceDisplayId, openEnabledOutputWindows } from '../outputs/openEnabledOutputs'
 import { applySessionRestore } from '../autosave'
 import {
-  useOutputStore,
   usePresentationStore,
   useScriptureStore,
   useServiceFlowStore,
@@ -161,11 +160,11 @@ export function useAppBoot(opts: {
               useServiceFlowStore.getState().setItems(nextItems as ProjectItem[], skipHistory),
             setActiveId: (id) => useServiceFlowStore.getState().setActiveId(id),
             setLiveId: (id) => useServiceFlowStore.getState().setLiveId(id),
-            setSlides: (next) => usePresentationStore.getState().setSlides(next),
+            clearTransientPreviewSlides: () =>
+              usePresentationStore.getState().clearTransientPreviewSlides(),
             setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
             setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
             setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
-            setLiveOutputText: (text) => useOutputStore.getState().setLiveOutputText(text),
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
           })

@@ -9,6 +9,15 @@ import {
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
+import {
+  readLeftPanelOrderLegacy,
+  clearLeftPanelOrderLegacy,
+  readQuickAccessCollapsedLegacy,
+  clearQuickAccessCollapsedLegacy,
+  readTimerPresetsLegacy,
+  clearTimerPresetsLegacy,
+  type QuickAccessSection
+} from '../storage/localPreferences'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
@@ -33,6 +42,9 @@ export interface SettingsState {
   churchLogoPath: string
   defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+  timerPresets: number[]
+  leftPanelOrder: string[]
+  quickAccessCollapsed: Partial<Record<QuickAccessSection, boolean>>
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -42,6 +54,10 @@ export interface SettingsState {
   updatePanelStates: (states: Partial<PanelStates>) => Promise<void>
   addRecentProject: (project: ProjectMetadata) => Promise<void>
   clearRecentProjects: () => Promise<void>
+  addTimerPreset: (seconds: number) => Promise<void>
+  removeTimerPreset: (seconds: number) => Promise<void>
+  setLeftPanelOrder: (order: string[]) => Promise<void>
+  setQuickAccessCollapsed: (section: QuickAccessSection, collapsed: boolean) => Promise<void>
 }
 
 function normalizeOutputs(
@@ -109,6 +125,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       backgroundMode: 'black'
     }
   },
+  timerPresets: [300, 600],
+  leftPanelOrder: ['service-flow', 'library-browser'],
+  quickAccessCollapsed: { songs: true, slides: true, media: true },
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -116,6 +135,56 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   loadSettings: async () => {
     const res = await window.api.settings.get()
     if (res.success && res.data) {
+      let timerPresets = res.data.timerPresets
+      let leftPanelOrder = res.data.leftPanelOrder
+      let quickAccessCollapsed = res.data.quickAccessCollapsed
+      const legacyPatch: Partial<AppSettings> = {}
+
+      if (!timerPresets?.length) {
+        const legacy = readTimerPresetsLegacy()
+        if (legacy?.length) {
+          timerPresets = legacy
+          legacyPatch.timerPresets = legacy
+          clearTimerPresetsLegacy()
+        }
+      }
+
+      if (!leftPanelOrder?.length) {
+        const legacy = readLeftPanelOrderLegacy()
+        if (
+          legacy?.length &&
+          legacy.includes('service-flow') &&
+          legacy.includes('library-browser')
+        ) {
+          leftPanelOrder = legacy
+          legacyPatch.leftPanelOrder = legacy
+          clearLeftPanelOrderLegacy()
+        }
+      }
+
+      const qaPatch: Partial<Record<QuickAccessSection, boolean>> = {
+        ...(quickAccessCollapsed ?? {})
+      }
+      let qaMigratedFromLegacy = false
+      for (const section of ['songs', 'slides', 'media'] as const) {
+        if (qaPatch[section] === undefined) {
+          const legacy = readQuickAccessCollapsedLegacy(section)
+          if (legacy !== null) {
+            qaPatch[section] = legacy
+            clearQuickAccessCollapsedLegacy(section)
+            qaMigratedFromLegacy = true
+          }
+        }
+      }
+      if (qaMigratedFromLegacy) {
+        quickAccessCollapsed = qaPatch
+        legacyPatch.quickAccessCollapsed = qaPatch
+      }
+
+      if (Object.keys(legacyPatch).length > 0) {
+        await window.api.settings.update(legacyPatch)
+      }
+
       set({
         theme: res.data.theme,
         language: res.data.language,
@@ -144,6 +213,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         churchLogoPath: res.data.churchLogoPath || '',
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
+        timerPresets: timerPresets?.length ? timerPresets : [300, 600],
+        leftPanelOrder:
+          leftPanelOrder?.length &&
+          leftPanelOrder.includes('service-flow') &&
+          leftPanelOrder.includes('library-browser')
+            ? leftPanelOrder
+            : ['service-flow', 'library-browser'],
+        quickAccessCollapsed: {
+          songs: quickAccessCollapsed?.songs ?? true,
+          slides: quickAccessCollapsed?.slides ?? true,
+          media: quickAccessCollapsed?.media ?? true
+        },
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {
@@ -202,5 +283,30 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   clearRecentProjects: async () => {
     set({ recentProjects: [] })
     await window.api.settings.update({ recentProjects: [] })
+  },
+
+  addTimerPreset: async (seconds) => {
+    const { timerPresets } = get()
+    if (timerPresets.includes(seconds)) return
+    const updated = [...timerPresets, seconds].sort((a, b) => a - b)
+    set({ timerPresets: updated })
+    await window.api.settings.update({ timerPresets: updated })
+  },
+
+  removeTimerPreset: async (seconds) => {
+    const updated = get().timerPresets.filter((p) => p !== seconds)
+    set({ timerPresets: updated })
+    await window.api.settings.update({ timerPresets: updated })
+  },
+
+  setLeftPanelOrder: async (order) => {
+    set({ leftPanelOrder: order })
+    await window.api.settings.update({ leftPanelOrder: order })
+  },
+
+  setQuickAccessCollapsed: async (section, collapsed) => {
+    const quickAccessCollapsed = { ...get().quickAccessCollapsed, [section]: collapsed }
+    set({ quickAccessCollapsed })
+    await window.api.settings.update({ quickAccessCollapsed })
   }
 }))

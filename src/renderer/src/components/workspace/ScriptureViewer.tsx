@@ -41,7 +41,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     loadPreviewVerses
   } = useScriptureStore()
 
-  const { activeSlideId, setActiveSlideId, setSlides } = usePresentationStore()
+  const { activeSlideId, setActiveSlideId, setTransientPreviewSlides } = usePresentationStore()
 
   const [localSelectionStart, setLocalSelectionStart] = useState<number | null>(null)
   const [localSelectionEnd, setLocalSelectionEnd] = useState<number | null>(null)
@@ -129,7 +129,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       if (onPreviewScripture) {
         onPreviewScripture(`${referenceTitle} (${versionSuffix})`, currentSlides)
       } else {
-        setSlides(currentSlides)
+        setTransientPreviewSlides(currentSlides)
         const currentActiveId = usePresentationStore.getState().activeSlideId
         const isAlreadyPreviewed = currentSlides.some((s) => s.id === currentActiveId)
         if (!isAlreadyPreviewed) {
@@ -154,7 +154,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   }, [
     currentSlides,
     activeTranslationId,
-    setSlides,
+    setTransientPreviewSlides,
     setActiveSlideId,
     onPreviewScripture,
     referenceTitle,

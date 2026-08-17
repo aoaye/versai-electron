@@ -134,7 +134,7 @@ describe('go-live sequences (current divergent behaviour)', () => {
   it('canonical goLive uses preview activeSlideId (delegating callers)', () => {
     act(() => {
       usePresentationStore.setState({
-        slides,
+        transientPreviewSlides: slides,
         activeSlideId: 's1',
         liveSlides: [],
         liveSlideId: ''
