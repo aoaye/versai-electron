@@ -1,9 +1,9 @@
 import { act } from 'react'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
-import { Slide } from '../../../src/renderer/src/components/workspace/SlideEditor'
+import { ProjectSlide } from '../../../src/shared/types'
 
-const mockSlides: Slide[] = [
+const mockSlides: ProjectSlide[] = [
   { id: 'slide-1', text: 'First Slide Text', duration: 3, transition: 'fade' },
   { id: 'slide-2', text: 'Second Slide Text', duration: 2, transition: 'cut' },
   { id: 'slide-3', text: 'Third Slide Text', duration: 0 } // manual

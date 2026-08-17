@@ -8,10 +8,11 @@ import {
 } from '../../stores'
 import { useToast } from '../ui/Toast'
 import { buildScriptureSlides } from '../../utils/scriptureSlides'
+import type { ProjectSlide } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
-  onPreviewScripture?: (title: string, slides: { id: string; text: string }[]) => void
-  onAddScriptureToFlow?: (title: string, slides: { id: string; text: string }[]) => void
+  onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
 

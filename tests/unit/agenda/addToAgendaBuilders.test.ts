@@ -8,16 +8,16 @@ import {
   insertAgendaItems,
   parseImportedDocumentToSlides
 } from '../../../src/renderer/src/agenda/addToAgendaBuilders'
-import type { ServiceItem } from '../../../src/renderer/src/components/workspace/ServiceFlow'
+import type { ProjectItem } from '../../../src/shared/types'
 
-const existing: ServiceItem[] = [
+const existing: ProjectItem[] = [
   { id: 'a', title: 'A', type: 'song' },
   { id: 'b', title: 'B', type: 'song' }
 ]
 
 describe('insertAgendaItems', () => {
   it('inserts after the active item or appends', () => {
-    const item: ServiceItem = { id: 'c', title: 'C', type: 'song' }
+    const item: ProjectItem = { id: 'c', title: 'C', type: 'song' }
     expect(insertAgendaItems(existing, 'a', item, 'after-active').map((i) => i.id)).toEqual([
       'a',
       'c',
@@ -156,5 +156,25 @@ describe('parseImportedDocumentToSlides', () => {
   it('uses Empty Document when content is blank', () => {
     const result = parseImportedDocumentToSlides('', 'txt', 'doc-1', 'Notes')
     expect(result.slides).toEqual([{ id: 'doc-1-1', text: 'Empty Document' }])
+  })
+})
+
+describe('buildScriptureAgendaItem scriptureRef copy-through', () => {
+  it('copies scriptureRef onto plan.item', () => {
+    const scriptureRef = {
+      bookNumber: 43,
+      bookName: 'John',
+      chapter: 3,
+      verseStart: 16,
+      verseEnd: null as number | null,
+      translationId: 'KJV'
+    }
+    const plan = buildScriptureAgendaItem({
+      now: 300,
+      title: 'John 3:16 (KJV)',
+      slides: [{ id: 's1', text: 'For God' }],
+      scriptureRef
+    })
+    expect(plan.item.scriptureRef).toEqual(scriptureRef)
   })
 })

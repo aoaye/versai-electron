@@ -1,5 +1,4 @@
-import type { MediaInfo, ProjectSlide, SongWithTags } from '../../../shared/types'
-import type { ServiceItem } from '../components/workspace/ServiceFlow'
+import type { MediaInfo, ProjectItem, ProjectSlide, SongWithTags } from '../../../shared/types'
 import { lyricsToSlides } from '../utils/lyricsToSlides'
 import { parseSlideDeckContent } from '../utils/parseSlideDeckContent'
 import { insertAfterActive } from '../search/insertServiceItem'
@@ -8,18 +7,18 @@ export type AgendaInsertMode = 'after-active' | 'append'
 export type AgendaSelectMode = 'always' | 'if-empty'
 
 export interface AgendaAddPlan {
-  item: ServiceItem
+  item: ProjectItem
   slides: ProjectSlide[]
   insert: AgendaInsertMode
   select: AgendaSelectMode
 }
 
 export function insertAgendaItems(
-  items: ServiceItem[],
+  items: ProjectItem[],
   activeServiceId: string,
-  newItem: ServiceItem,
+  newItem: ProjectItem,
   mode: AgendaInsertMode
-): ServiceItem[] {
+): ProjectItem[] {
   if (mode === 'append') {
     return [...items, newItem]
   }
@@ -30,9 +29,9 @@ export function buildScriptureAgendaItem(input: {
   now: number
   title: string
   slides: ProjectSlide[]
-  scriptureRef?: ServiceItem['scriptureRef']
+  scriptureRef?: ProjectItem['scriptureRef']
 }): AgendaAddPlan {
-  const item: ServiceItem = {
+  const item: ProjectItem = {
     id: `scripture-${input.now}`,
     title: input.title,
     type: 'scripture',
@@ -46,7 +45,7 @@ export function buildSongAgendaItem(input: {
   song: Pick<SongWithTags, 'id' | 'title' | 'lyrics'>
 }): AgendaAddPlan {
   const itemId = `song-${input.song.id}-${input.now}`
-  const item: ServiceItem = {
+  const item: ProjectItem = {
     id: itemId,
     title: input.song.title,
     type: 'song'
@@ -68,7 +67,7 @@ export function buildDeckAgendaItem(input: {
   const parsed = parseSlideDeckContent(input.content, {
     emptyFallback: { id: `${itemId}-1`, text: input.title }
   })
-  const item: ServiceItem = {
+  const item: ProjectItem = {
     id: itemId,
     title: input.title,
     type: 'presentation',
@@ -81,7 +80,7 @@ export function buildMediaAgendaItem(input: {
   now: number
   media: Pick<MediaInfo, 'title' | 'filePath' | 'mediaType' | 'loop' | 'preload'>
 }): AgendaAddPlan {
-  const item: ServiceItem = {
+  const item: ProjectItem = {
     id: `media-${input.now}`,
     title: input.media.title,
     type: 'media',
@@ -147,7 +146,7 @@ export function buildPickedMediaAgendaItem(input: {
     mediaType = 'image'
   }
 
-  const item: ServiceItem = {
+  const item: ProjectItem = {
     id: `media-${input.now}`,
     title: baseName,
     type: 'media',

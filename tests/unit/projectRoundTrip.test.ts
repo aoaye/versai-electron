@@ -1,0 +1,126 @@
+jest.mock('electron', () => ({
+  ipcMain: {
+    handle: jest.fn(),
+    on: jest.fn()
+  },
+  dialog: {
+    showOpenDialog: jest.fn()
+  },
+  screen: {
+    getAllDisplays: jest.fn(),
+    getPrimaryDisplay: jest.fn(),
+    on: jest.fn()
+  },
+  app: {
+    getPath: jest.fn(),
+    isPackaged: false
+  }
+}))
+
+import { isValidProjectData } from '../../src/main/ipcHandlers'
+import { buildAutosaveSnapshot } from '../../src/renderer/src/autosave/engine'
+import type { ProjectData, ProjectItem, ProjectSlide } from '../../src/shared/types'
+
+const metadata = {
+  id: 'proj-1',
+  name: 'Sunday',
+  path: '/tmp/sunday',
+  lastModified: 1
+}
+
+const scriptureItem: ProjectItem = {
+  id: 'scripture-1',
+  title: 'John 3:16 (KJV)',
+  type: 'scripture',
+  notes: 'Gospel',
+  filePath: '/media/bg.jpg',
+  mediaType: 'image',
+  loop: false,
+  preload: 'auto',
+  scriptureRef: {
+    bookNumber: 43,
+    bookName: 'John',
+    chapter: 3,
+    verseStart: 16,
+    verseEnd: 16,
+    translationId: 'KJV'
+  }
+}
+
+const slide: ProjectSlide = {
+  id: 'scripture-1-0',
+  text: 'For God so loved the world',
+  notes: 'cue'
+}
+
+function persistProject(data: ProjectData): unknown {
+  return JSON.parse(JSON.stringify(data)) as unknown
+}
+
+describe('project save/load round-trip', () => {
+  it('preserves every declared ProjectItem field including scriptureRef', () => {
+    const saved: ProjectData = {
+      metadata,
+      items: [scriptureItem],
+      slidesData: { 'scripture-1': [slide] }
+    }
+    const loaded = persistProject(saved)
+    expect(isValidProjectData(loaded)).toBe(true)
+    const parsed = loaded as ProjectData
+    expect(parsed.items[0]).toEqual(scriptureItem)
+    expect(parsed.slidesData['scripture-1'][0]).toEqual(slide)
+  })
+
+  it('accepts a legacy item without scriptureRef', () => {
+    const saved: ProjectData = {
+      metadata,
+      items: [{ id: 'song-1', title: 'Grace', type: 'song' }],
+      slidesData: {}
+    }
+    expect(isValidProjectData(persistProject(saved))).toBe(true)
+  })
+
+  it('preserves scriptureRef.verseEnd null', () => {
+    const item: ProjectItem = {
+      ...scriptureItem,
+      scriptureRef: {
+        bookNumber: 43,
+        bookName: 'John',
+        chapter: 3,
+        verseStart: 16,
+        verseEnd: null,
+        translationId: 'KJV'
+      }
+    }
+    const loaded = persistProject({
+      metadata,
+      items: [item],
+      slidesData: {}
+    }) as ProjectData
+    expect(loaded.items[0].scriptureRef?.verseEnd).toBeNull()
+  })
+
+  it('round-trips the same item through an autosave snapshot', () => {
+    const snapshot = buildAutosaveSnapshot({
+      project: metadata,
+      items: [scriptureItem],
+      slidesByItemId: { 'scripture-1': [slide] },
+      session: {
+        activeId: 'scripture-1',
+        liveId: '',
+        activeSlideId: slide.id,
+        liveSlideId: ''
+      },
+      savedAt: 42
+    })
+    const loaded = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot
+    expect(loaded.items[0]).toEqual(scriptureItem)
+    expect(loaded.slidesByItemId['scripture-1'][0]).toEqual(slide)
+  })
+
+  it('rejects missing metadata and non-array items', () => {
+    expect(isValidProjectData(null)).toBe(false)
+    expect(isValidProjectData({ items: [] })).toBe(false)
+    expect(isValidProjectData({ metadata: { id: 'x', name: 'y' }, items: 'nope' })).toBe(false)
+  })
+})

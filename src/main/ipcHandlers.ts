@@ -123,7 +123,7 @@ function formatFilename(date: Date): string {
   const MM = String(date.getMinutes()).padStart(2, '0')
   return `plan_${dd}-${mm}-${yy}_${hh}_${MM}.json`
 }
-function isValidProjectData(data: unknown): boolean {
+export function isValidProjectData(data: unknown): boolean {
   if (!data || typeof data !== 'object') return false
   const d = data as Record<string, unknown>
   const metadata = d.metadata as Record<string, unknown> | undefined

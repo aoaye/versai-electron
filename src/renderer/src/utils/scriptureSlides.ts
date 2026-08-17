@@ -1,9 +1,4 @@
-import type { ScriptureVerseInfo } from '../../../shared/types'
-
-export interface ScriptureSlide {
-  id: string
-  text: string
-}
+import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
 
 export interface BuildScriptureSlidesOptions {
   layout: 'per-verse' | 'continuous'
@@ -20,7 +15,7 @@ export interface BuildScriptureSlidesOptions {
 export function buildScriptureSlides(
   verses: ScriptureVerseInfo[],
   options: BuildScriptureSlidesOptions
-): ScriptureSlide[] {
+): ProjectSlide[] {
   if (verses.length === 0) return []
 
   if (options.layout === 'continuous') {
@@ -48,9 +43,7 @@ export function buildScriptureSlides(
  * Drifted SongLibraryBrowser copy: per-verse only, ignores `scriptureVerseLayout`.
  * VRS-093 deletes this export and points the call site at `buildScriptureSlides`.
  */
-export function buildScriptureSlidesFromSongLibrary(
-  verses: ScriptureVerseInfo[]
-): ScriptureSlide[] {
+export function buildScriptureSlidesFromSongLibrary(verses: ScriptureVerseInfo[]): ProjectSlide[] {
   return verses.map((v) => ({
     id: `scripture-${v.translationId}-${v.bookNumber}-${v.chapter}-${v.verse}`,
     text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
