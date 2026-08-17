@@ -1,7 +1,8 @@
 import type { ScriptureVerseInfo } from '../../../src/shared/types'
 import {
   buildScriptureSlides,
-  buildScriptureSlidesFromSongLibrary
+  continuousScriptureSlideId,
+  perVerseScriptureSlideId
 } from '../../../src/renderer/src/utils/scriptureSlides'
 
 function verse(overrides: Partial<ScriptureVerseInfo> & { verse: number }): ScriptureVerseInfo {
@@ -71,28 +72,34 @@ describe('buildScriptureSlides', () => {
   })
 })
 
-describe('buildScriptureSlidesFromSongLibrary', () => {
+describe('scripture slide id helpers', () => {
+  it('matches the ids emitted by buildScriptureSlides', () => {
+    const v = verse({ verse: 16 })
+    expect(perVerseScriptureSlideId(v)).toBe('scripture-KJV-43-3-16')
+    expect(
+      continuousScriptureSlideId({
+        translationId: 'KJV',
+        bookNumber: 43,
+        chapter: 3,
+        rangeStart: 16,
+        rangeEnd: 17
+      })
+    ).toBe('scripture-KJV-43-3-16-17-continuous')
+  })
+})
+
+describe('song library call shape', () => {
   const verses = [verse({ verse: 16 }), verse({ verse: 17 })]
 
-  it('is per-verse only and uses translationId in the body', () => {
-    const slides = buildScriptureSlidesFromSongLibrary(verses)
-    expect(slides).toHaveLength(2)
-    expect(slides[0]).toEqual({
-      id: 'scripture-KJV-43-3-16',
-      text: 'John 3:16 (KJV)\n\ntext 16'
-    })
-  })
-
-  // VRS-093: SongLibraryBrowser ignores scriptureVerseLayout: 'continuous'
-  it('still emits N per-verse slides when the setting is continuous', () => {
-    const fromComplete = buildScriptureSlides(verses, {
+  it('uses buildScriptureSlides continuous layout like the scripture viewer', () => {
+    const slides = buildScriptureSlides(verses, {
       layout: 'continuous',
-      versionSuffix: 'KJV',
+      versionSuffix: 'King James',
       rangeStart: 16,
       rangeEnd: 17
     })
-    const fromSongLibrary = buildScriptureSlidesFromSongLibrary(verses)
-    expect(fromComplete).toHaveLength(1)
-    expect(fromSongLibrary).toHaveLength(2)
+    expect(slides).toHaveLength(1)
+    expect(slides[0].id).toBe('scripture-KJV-43-3-16-17-continuous')
+    expect(slides[0].text).toContain('King James')
   })
 })
