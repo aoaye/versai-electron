@@ -8,6 +8,7 @@ import * as schema from './schema'
 import { ensureSongsFtsReady } from './songFts'
 import { seedCanonicalScripture } from './seedCanonicalScripture'
 import { seedVerseAlignments } from './seedVerseAlignments'
+import { seedBookAliases } from './seedBookAliases'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
 let sqliteInstance: Database.Database | null = null
@@ -122,6 +123,12 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     seedVerseAlignments(dbInstance)
   } catch (err) {
     console.warn('Failed to seed verse alignment data:', err)
+  }
+
+  try {
+    seedBookAliases(dbInstance)
+  } catch (err) {
+    console.warn('Failed to seed book alias data:', err)
   }
 
   // Seed default data if database is empty

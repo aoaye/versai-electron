@@ -90,6 +90,14 @@ describe('migrateVerseText', () => {
 })
 
 describe('bibleIO language metadata', () => {
+  beforeEach(() => {
+    createTestDatabase({ seedCanonical: true, preexistingBible: false })
+  })
+
+  afterEach(() => {
+    closeActiveTestDatabase()
+  })
+
   it('sets languageTag from xml:lang and leaves it null for USFM without metadata', () => {
     const osis = parseBibleFile(
       `<osisText osisIDWork="ESV" xml:lang="es">

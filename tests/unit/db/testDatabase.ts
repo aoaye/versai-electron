@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import path from 'path'
 import * as schema from '../../../src/db/schema'
 import { seedCanonicalScripture } from '../../../src/db/seedCanonicalScripture'
+import { seedBookAliases } from '../../../src/db/seedBookAliases'
 import { setDbInstance, setSqliteInstance } from '../../../src/db/db'
 
 const migrationsFolder = path.join(__dirname, '../../../src/db/migrations')
@@ -55,6 +56,7 @@ export function createTestDatabase(options?: {
 
   if (seedCanonical) {
     seedCanonicalScripture(db)
+    seedBookAliases(db)
   }
 
   activeSqlite = sqlite

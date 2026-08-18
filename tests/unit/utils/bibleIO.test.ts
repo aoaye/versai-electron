@@ -1,6 +1,15 @@
 import { parseBibleFile } from '../../../src/main/bibleIO'
+import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
 
 describe('bibleIO parser utility', () => {
+  beforeEach(() => {
+    createTestDatabase()
+  })
+
+  afterEach(() => {
+    closeActiveTestDatabase()
+  })
+
   describe('OpenSong XML Parser', () => {
     it('parses OpenSong XML format successfully', () => {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
