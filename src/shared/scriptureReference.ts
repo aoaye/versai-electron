@@ -175,6 +175,45 @@ export function replaceWithRange(
   return addRange([], bookNumber, bookName, chapter, start, end)
 }
 
+export type OrderedVerseRef = { chapter: number; verse: number }
+
+export function compareVerseAddress(a: OrderedVerseRef, b: OrderedVerseRef): number {
+  if (a.chapter !== b.chapter) return a.chapter - b.chapter
+  return a.verse - b.verse
+}
+
+export function segmentsFromOrderedRange(
+  bookNumber: number,
+  bookName: string,
+  ordered: readonly OrderedVerseRef[],
+  from: OrderedVerseRef,
+  to: OrderedVerseRef
+): VerseSegment[] {
+  const lo = compareVerseAddress(from, to) <= 0 ? from : to
+  const hi = compareVerseAddress(from, to) <= 0 ? to : from
+  const included = ordered.filter(
+    (entry) => compareVerseAddress(entry, lo) >= 0 && compareVerseAddress(entry, hi) <= 0
+  )
+  const byChapter = new Map<number, { start: number; end: number }>()
+  for (const entry of included) {
+    const current = byChapter.get(entry.chapter)
+    if (!current) {
+      byChapter.set(entry.chapter, { start: entry.verse, end: entry.verse })
+      continue
+    }
+    current.end = entry.verse
+  }
+  return normalizeSegments(
+    [...byChapter.entries()].map(([chapter, range]) => ({
+      bookNumber,
+      bookName,
+      chapter,
+      start: range.start,
+      end: range.end
+    }))
+  )
+}
+
 export function expandWholeChapter(
   segments: VerseSegment[],
   bookNumber: number,
@@ -205,9 +244,26 @@ export function applyPointerGesture(
   bookName: string,
   chapter: number,
   verse: number,
-  mods: PointerMods
+  mods: PointerMods,
+  orderedVerses?: readonly OrderedVerseRef[]
 ): { segments: VerseSegment[]; anchor: VerseAnchor } {
   const nextAnchor: VerseAnchor = { bookNumber, chapter, verse }
+  const focus: OrderedVerseRef = { chapter, verse }
+  const crossChapter =
+    Boolean(orderedVerses?.length) &&
+    Boolean(anchor) &&
+    anchor!.bookNumber === bookNumber &&
+    anchor!.chapter !== chapter
+
+  if (mods.shift && mods.ctrl && crossChapter && anchor && orderedVerses) {
+    return {
+      segments: normalizeSegments([
+        ...segments,
+        ...segmentsFromOrderedRange(bookNumber, bookName, orderedVerses, anchor, focus)
+      ]),
+      anchor: nextAnchor
+    }
+  }
   if (
     mods.shift &&
     mods.ctrl &&
@@ -218,6 +274,23 @@ export function applyPointerGesture(
     return {
       segments: addRange(segments, bookNumber, bookName, chapter, anchor.verse, verse),
       anchor: nextAnchor
+    }
+  }
+  if (mods.shift && crossChapter && anchor && orderedVerses) {
+    const spanned = new Set(
+      segmentsFromOrderedRange(bookNumber, bookName, orderedVerses, anchor, focus).map(
+        (segment) => segment.chapter
+      )
+    )
+    const others = segments.filter(
+      (segment) => segment.bookNumber !== bookNumber || !spanned.has(segment.chapter)
+    )
+    return {
+      segments: normalizeSegments([
+        ...others,
+        ...segmentsFromOrderedRange(bookNumber, bookName, orderedVerses, anchor, focus)
+      ]),
+      anchor
     }
   }
   if (mods.shift && anchor && anchor.bookNumber === bookNumber && anchor.chapter === chapter) {

@@ -51,7 +51,13 @@ describe('scriptureReference', () => {
   })
 
   it('round-trips the acceptance-criteria references', () => {
-    const cases = ['1 Kings 11:2-4,7,12-18,28,32', 'John 3:16', 'Psalm 23', '1 John 2:1-3; 3:2']
+    const cases = [
+      '1 Kings 11:2-4,7,12-18,28,32',
+      '1 Kings 11:2-4; 12:1-3',
+      'John 3:16',
+      'Psalm 23',
+      '1 John 2:1-3; 3:2'
+    ]
     for (const s of cases) {
       const parsed = parseReference(s, resolveBook)
       expect(parsed).not.toBeNull()
@@ -262,5 +268,32 @@ describe('scriptureReference', () => {
       { shift: true, ctrl: false }
     )
     expect(formatReference(shifted.segments)).toBe('1 John 2:1-4; 3:2')
+  })
+
+  it('shift-click across chapters uses the ordered verse pool, not a mounted row', () => {
+    const pool = [
+      { chapter: 11, verse: 28 },
+      { chapter: 11, verse: 29 },
+      { chapter: 11, verse: 30 },
+      { chapter: 12, verse: 1 },
+      { chapter: 12, verse: 2 },
+      { chapter: 12, verse: 3 }
+    ]
+    const click = applyPointerGesture([], null, kings.bookNumber, kings.bookName, 11, 28, {
+      shift: false,
+      ctrl: false
+    })
+    const shifted = applyPointerGesture(
+      click.segments,
+      click.anchor,
+      kings.bookNumber,
+      kings.bookName,
+      12,
+      3,
+      { shift: true, ctrl: false },
+      pool
+    )
+    expect(formatReference(shifted.segments)).toBe('1 Kings 11:28-30; 12:1-3')
+    expect(shifted.anchor).toEqual(click.anchor)
   })
 })

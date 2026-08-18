@@ -9,6 +9,7 @@ import {
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
+import { normalizeScriptureBrowseMode } from '../../../shared/scriptureBrowseMode'
 import {
   DEFAULT_PANEL_STATES,
   mergePanelStates,
@@ -47,6 +48,7 @@ export interface SettingsState {
   scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
   scriptureViewerColumns: 1 | 2
+  scriptureBrowseMode: 'chapter' | 'continuous'
   churchLogoPath: string
   defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
@@ -113,6 +115,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
   scriptureViewerColumns: 1,
+  scriptureBrowseMode: 'chapter',
   churchLogoPath: '',
   defaultPresentationFont: 'sans',
   outputs: {
@@ -221,6 +224,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         scriptureViewerColumns: normalizeScriptureViewerColumns(res.data.scriptureViewerColumns),
+        scriptureBrowseMode: normalizeScriptureBrowseMode(res.data.scriptureBrowseMode),
         churchLogoPath: res.data.churchLogoPath || '',
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
         timerPresets: timerPresets?.length ? timerPresets : [300, 600],

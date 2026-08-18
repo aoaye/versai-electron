@@ -287,7 +287,6 @@ function App(): React.JSX.Element {
 
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
-  const activeChapter = useScriptureStore((state) => state.activeChapter)
   const selectedScripture = useScriptureStore((state) => state.selection)
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
   const {
@@ -2107,7 +2106,7 @@ function App(): React.JSX.Element {
                   </div>
                 ) : activeLibraryTab === 'scriptures' ? (
                   <ScriptureViewer
-                    key={`${activeBook?.bookNumber ?? ''}-${activeChapter ?? ''}`}
+                    key={`${activeTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
                     onPreviewScripture={handlePreviewScripture}
                     onAddScriptureToFlow={handleAddScriptureToFlow}
                     projectId={activeProject?.id}

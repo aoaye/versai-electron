@@ -68,11 +68,18 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('scripture-viewer-columns')).toBe(true)
   })
 
+<<<<<<< HEAD
   it('matches live audio capture keywords', () => {
     const result = resolveSettingsSearch('microphone')
     expect(result.section).toBe('audio')
     expect(result.matchingIds?.has('live-audio-capture')).toBe(true)
     expect(result.matchingIds?.has('live-audio-device')).toBe(true)
+=======
+  it('matches scripture browse mode keywords', () => {
+    const result = resolveSettingsSearch('whole book')
+    expect(result.section).toBe('media')
+    expect(result.matchingIds?.has('scripture-browse-mode')).toBe(true)
+>>>>>>> 748976c (feat: complete VRS-106 continuous scripture browsing)
   })
 
   it('indexes every catalog entry with an id and section', () => {

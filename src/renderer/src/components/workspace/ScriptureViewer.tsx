@@ -17,13 +17,51 @@ import {
 } from '../../utils/scriptureSlides'
 import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
+import { useScriptureBrowse } from '../../hooks/useScriptureBrowse'
+import { useElementWidth } from '../../hooks/useElementWidth'
 import { splitIntoViewerColumns } from '../../utils/scriptureViewerLayout'
+import { VirtualList, type RowComponentProps } from '../ui/VirtualList'
+import type { ScriptureBrowseRow } from '../../utils/scriptureBrowseRows'
 import type { ProjectSlide, ScriptureVerseInfo } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
+}
+
+type BrowseListRowProps = {
+  rows: ScriptureBrowseRow[]
+  bookName: string
+  renderVerse: (verse: ScriptureVerseInfo) => React.ReactElement
+}
+
+function ScriptureBrowseListRow({
+  index,
+  style,
+  rows,
+  bookName,
+  renderVerse
+}: RowComponentProps<BrowseListRowProps>): React.ReactElement | null {
+  const row = rows[index]
+  if (!row) return null
+  if (row.type === 'header') {
+    return (
+      <div
+        style={style}
+        data-testid="scripture-browse-header"
+        data-chapter={row.chapter}
+        className="flex items-center px-md text-[10px] font-bold uppercase tracking-wider text-text-secondary bg-background-elevated border-b border-border-subtle"
+      >
+        {bookName} {row.chapter}
+      </div>
+    )
+  }
+  return (
+    <div style={style} className="px-md py-[2px] box-border">
+      {renderVerse(row.verse)}
+    </div>
+  )
 }
 
 export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
@@ -33,7 +71,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 }) => {
   const { toast } = useToast()
   const { activeTranslationId, installedBibles, setActiveTranslationId } = useBibleStore()
-  const { bibleVersionDisplay, scriptureVerseLayout, scriptureViewerColumns } = useSettingsStore()
+  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const verseGridRef = useRef<HTMLDivElement>(null)
+  const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
+  const listWidth = useElementWidth(verseGridRef, hasPassage)
+  const browse = useScriptureBrowse(listWidth)
   const {
     activeBook,
     activeChapter,
@@ -42,6 +84,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     loadedVerses,
     favorites,
     versesCount,
+    bookVerses,
     toggleFavorite,
     loading,
     addRecentScripture,
@@ -49,7 +92,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   } = useScriptureStore()
 
   const { activeSlideId, setActiveSlideId, setTransientPreviewSlides } = usePresentationStore()
-  const verseGridRef = useRef<HTMLDivElement>(null)
 
   const activeTranslation = useMemo(() => {
     return installedBibles.find((bible) => bible.id === activeTranslationId)
@@ -83,7 +125,9 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   const verseSelection = useVerseSelection({
     onEnterPreview,
-    columnCount: scriptureViewerColumns
+    columnCount: browse.effectiveColumns,
+    browseSequence: browse.browseSequence,
+    onFocusMoved: browse.isContinuous ? browse.scrollToVerse : undefined
   })
 
   useEffect(() => {
@@ -91,6 +135,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       void loadPreviewVerses(activeTranslationId)
     }
   }, [activeTranslationId, activeBook, activeChapter, loadPreviewVerses])
+
+  useEffect(() => {
+    if (browse.isContinuous) return
+    verseGridRef.current?.scrollTo(0, 0)
+  }, [activeChapter, browse.isContinuous])
 
   const referenceTitle = verseSelection.formattedReference
 
@@ -124,16 +173,20 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       }
     }
 
-    if (projectId && activeBook && activeChapter) {
+    if (projectId && activeBook) {
       const bounds = boundingRange(selection.segments)
       if (bounds) {
+        const chapterVerseCount =
+          bookVerses.filter(
+            (verse) => verse.bookNumber === bounds.bookNumber && verse.chapter === bounds.chapter
+          ).length || (bounds.chapter === activeChapter ? versesCount : 0)
         addRecentScripture(
           projectId,
-          activeBook.bookNumber,
-          activeBook.bookName,
-          activeChapter,
+          bounds.bookNumber,
+          bounds.bookName,
+          bounds.chapter,
           bounds.verseStart ?? 1,
-          bounds.verseEnd ?? versesCount ?? bounds.verseStart ?? 1
+          bounds.verseEnd ?? bounds.verseStart ?? chapterVerseCount ?? 1
         )
       }
     }
@@ -149,38 +202,39 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     activeBook,
     activeChapter,
     versesCount,
+    bookVerses,
     selection.segments,
     addRecentScripture
   ])
 
   const columns = useMemo(
-    () => splitIntoViewerColumns(chapterVerses, scriptureViewerColumns),
-    [chapterVerses, scriptureViewerColumns]
+    () => splitIntoViewerColumns(chapterVerses, browse.effectiveColumns),
+    [chapterVerses, browse.effectiveColumns]
   )
 
   const favoriteBounds = boundingRange(selection.segments)
   const isFavorited = useMemo(() => {
-    if (!activeBook || !activeChapter || favoriteBounds?.verseStart == null) return false
+    if (!favoriteBounds) return false
     return favorites.some(
       (fav) =>
-        fav.bookNumber === activeBook.bookNumber &&
-        fav.chapter === activeChapter &&
-        fav.verseStart === favoriteBounds.verseStart &&
-        fav.verseEnd === (favoriteBounds.verseEnd ?? favoriteBounds.verseStart)
+        fav.bookNumber === favoriteBounds.bookNumber &&
+        fav.chapter === favoriteBounds.chapter &&
+        fav.verseStart === (favoriteBounds.verseStart ?? 1) &&
+        fav.verseEnd === (favoriteBounds.verseEnd ?? favoriteBounds.verseStart ?? 1)
     )
-  }, [activeBook, activeChapter, favoriteBounds, favorites])
+  }, [favoriteBounds, favorites])
 
   const handleFavoriteClick = (): void => {
-    if (!activeBook || !activeChapter || favoriteBounds?.verseStart == null) {
+    if (!favoriteBounds) {
       toast('Please select a verse range to save it as a favorite', 'warning')
       return
     }
     void toggleFavorite(
-      activeBook.bookNumber,
-      activeBook.bookName,
-      activeChapter,
-      favoriteBounds.verseStart,
-      favoriteBounds.verseEnd ?? favoriteBounds.verseStart
+      favoriteBounds.bookNumber,
+      favoriteBounds.bookName,
+      favoriteBounds.chapter,
+      favoriteBounds.verseStart ?? 1,
+      favoriteBounds.verseEnd ?? favoriteBounds.verseStart ?? 1
     )
   }
 
@@ -188,7 +242,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     if (!activeSlideId) return false
     if (scriptureVerseLayout === 'continuous') {
       return (
-        verseSelection.isSelected(v.verse) &&
+        verseSelection.isSelected(v.verse, v.chapter) &&
         activeSlideId.includes('-continuous') &&
         activeSlideId.includes(`-${v.bookNumber}-${v.chapter}-`)
       )
@@ -197,7 +251,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   }
 
   const handleVerseClick = (v: (typeof chapterVerses)[0], event: React.MouseEvent): void => {
-    verseSelection.onVerseClick(v.verse, event)
+    verseSelection.onVerseClick(v.verse, event, v.chapter)
     verseGridRef.current?.focus()
     const selected = useScriptureStore.getState().loadedVerses
     if (selected.length === 0) return
@@ -227,7 +281,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     return (
       <div
         data-testid="scripture-viewer"
-        data-viewer-columns={scriptureViewerColumns}
+        data-viewer-columns={browse.effectiveColumns}
+        data-browse-mode={browse.isContinuous ? 'continuous' : 'chapter'}
         className="flex h-full items-center justify-center bg-background text-text-muted select-none flex-col gap-sm"
       >
         <div className="animate-spin rounded-full h-6 w-6 border-2 border-action-primary border-t-transparent" />
@@ -240,7 +295,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     return (
       <div
         data-testid="scripture-viewer"
-        data-viewer-columns={scriptureViewerColumns}
+        data-viewer-columns={browse.effectiveColumns}
+        data-browse-mode={browse.isContinuous ? 'continuous' : 'chapter'}
         className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs"
       >
         <BookOpen size={32} className="text-text-muted/40 mb-xs" />
@@ -254,8 +310,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   const renderVerse = (v: ScriptureVerseInfo): React.ReactElement => {
     const isActive = isVerseActive(v)
-    const isRangeSelected = verseSelection.isSelected(v.verse)
-    const focused = verseSelection.isFocused(v.verse)
+    const isRangeSelected = verseSelection.isSelected(v.verse, v.chapter)
+    const focused = verseSelection.isFocused(v.verse, v.chapter)
     return (
       <div
         key={v.id}
@@ -282,7 +338,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   return (
     <div
       data-testid="scripture-viewer"
-      data-viewer-columns={scriptureViewerColumns}
+      data-viewer-columns={browse.effectiveColumns}
+      data-browse-mode={browse.isContinuous ? 'continuous' : 'chapter'}
       className="@container flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle"
     >
       <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0 gap-sm">
@@ -350,21 +407,60 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           verseGridRef.current = el
           verseSelection.verseGridScope.ref(el)
         }}
-        className="flex-1 overflow-y-auto p-md scrollbar-thin focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
+        className={`flex-1 min-h-0 scrollbar-thin focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50 ${
+          browse.isContinuous
+            ? 'relative overflow-hidden'
+            : 'overflow-y-auto overflow-x-hidden p-md'
+        }`}
       >
-        <div
-          className={
-            scriptureViewerColumns === 2 && columns.length === 2
-              ? 'grid grid-cols-2 gap-x-lg gap-y-sm'
-              : 'flex flex-col gap-sm'
-          }
-        >
-          {columns.map((column, index) => (
-            <div key={index} className="flex min-w-0 flex-col gap-sm">
-              {column.map(renderVerse)}
+        {browse.isContinuous ? (
+          browse.bookVersesLoading && browse.rows.length === 0 ? (
+            <div className="flex h-full items-center justify-center flex-col gap-sm text-text-muted">
+              <div className="animate-spin rounded-full h-6 w-6 border-2 border-action-primary border-t-transparent" />
+              <span className="text-xs">Loading book...</span>
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="flex h-full min-h-0 flex-col">
+              <div
+                data-testid="scripture-browse-sticky"
+                data-chapter={browse.stickyChapter ?? activeChapter}
+                className="flex h-7 shrink-0 items-center px-md text-[10px] font-bold uppercase tracking-wider text-text-secondary bg-background-elevated border-b border-border-subtle"
+              >
+                {activeBook.bookName} {browse.stickyChapter ?? activeChapter}
+              </div>
+              <div className="min-h-0 flex-1">
+                <VirtualList
+                  listRef={browse.listRef}
+                  rowCount={browse.rows.length}
+                  rowHeight={browse.rowHeight}
+                  rowProps={{
+                    rows: browse.rows,
+                    bookName: activeBook.bookName,
+                    renderVerse
+                  }}
+                  rowComponent={ScriptureBrowseListRow}
+                  onRowsRendered={browse.onRowsRendered}
+                  className="scrollbar-thin"
+                  defaultHeight={320}
+                />
+              </div>
+            </div>
+          )
+        ) : (
+          <div
+            className={
+              browse.effectiveColumns === 2 && columns.length === 2
+                ? 'grid grid-cols-2 gap-x-lg gap-y-sm'
+                : 'flex flex-col gap-sm'
+            }
+          >
+            {columns.map((column, index) => (
+              <div key={index} className="flex min-w-0 flex-col gap-sm">
+                {column.map(renderVerse)}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

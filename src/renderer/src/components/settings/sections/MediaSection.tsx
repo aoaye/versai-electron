@@ -11,7 +11,8 @@ export interface MediaSectionProps {
 
 export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
   const { toast, updateToast } = useToast()
-  const { bibleVersionDisplay, scriptureViewerColumns, updateSettings } = useSettingsStore()
+  const { bibleVersionDisplay, scriptureViewerColumns, scriptureBrowseMode, updateSettings } =
+    useSettingsStore()
   const { installedBibles, installTranslation, uninstallTranslation } = useBibleStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
@@ -310,6 +311,36 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         </p>
       </SettingsRow>
 
+      <SettingsRow id="scripture-browse-mode" visible={show('scripture-browse-mode')}>
+        <label className="text-xs font-semibold text-text-secondary">Scripture Browse Mode</label>
+        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
+          {(
+            [
+              { id: 'chapter' as const, label: 'One chapter' },
+              { id: 'continuous' as const, label: 'Whole book' }
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => updateSettings({ scriptureBrowseMode: mode.id })}
+              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
+                scriptureBrowseMode === mode.id
+                  ? 'bg-action-primary text-white shadow-xs'
+                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+              }`}
+              data-testid={`scripture-browse-mode-${mode.id}`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-text-muted mt-2xs">
+          One chapter is the default. Whole-book scrolling is a trial list with sticky chapter
+          headers; two columns are unavailable while it is on.
+        </p>
+      </SettingsRow>
+
       <SettingsRow id="scripture-viewer-columns" visible={show('scripture-viewer-columns')}>
         <label className="text-xs font-semibold text-text-secondary">
           Scripture Viewer Columns
@@ -324,12 +355,21 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
             <button
               key={mode.id}
               type="button"
-              onClick={() => updateSettings({ scriptureViewerColumns: mode.id })}
-              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
+              disabled={scriptureBrowseMode === 'continuous'}
+              onClick={() => {
+                if (scriptureBrowseMode === 'continuous') return
+                void updateSettings({ scriptureViewerColumns: mode.id })
+              }}
+              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 ${
+                scriptureBrowseMode === 'continuous'
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'cursor-pointer'
+              } ${
                 scriptureViewerColumns === mode.id
                   ? 'bg-action-primary text-white shadow-xs'
                   : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
               }`}
+              data-testid={`scripture-viewer-columns-${mode.id}`}
             >
               {mode.label}
             </button>

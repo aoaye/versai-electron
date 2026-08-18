@@ -65,7 +65,9 @@ test('agenda add, preview, and take-live end to end', async () => {
     await expect(page.getByText(deckTitle, { exact: true })).toBeVisible({ timeout: 15_000 })
     await page.getByText(deckTitle, { exact: true }).dblclick()
 
-    await expect(page.getByText(`Added "${deckTitle}" to Agenda`)).toBeVisible({ timeout: 10_000 })
+    await expect(page.getByText(`Added "${deckTitle}" to Agenda`, { exact: true })).toBeVisible({
+      timeout: 10_000
+    })
     await expect(page.getByText(liveText).first()).toBeVisible()
 
     await page.evaluate(() =>

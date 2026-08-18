@@ -1,0 +1,127 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import type { ListImperativeAPI } from '../components/ui/VirtualList'
+import { useBibleStore, useScriptureStore, useSettingsStore } from '../stores'
+import type { ScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
+import {
+  browseRowIndexForChapter,
+  browseRowIndexForVerse,
+  buildScriptureBrowseRows,
+  chapterAtBrowseRow,
+  scriptureBrowseRowHeight,
+  type ScriptureBrowseRow
+} from '../utils/scriptureBrowseRows'
+
+/**
+ * Single runtime consumer of `scriptureBrowseMode`.
+ * Settings UI may bind the preference; no other behaviour should branch on it.
+ */
+export function useScriptureBrowse(listWidthPx = 0): {
+  isContinuous: boolean
+  effectiveColumns: ScriptureViewerColumns
+  rows: ScriptureBrowseRow[]
+  browseSequence: Array<{ chapter: number; verse: number }> | undefined
+  listRef: RefObject<ListImperativeAPI | null>
+  stickyChapter: number | null
+  bookVersesLoading: boolean
+  onRowsRendered: (visibleRows: { startIndex: number; stopIndex: number }) => void
+  rowHeight: (index: number) => number
+  scrollToVerse: (chapter: number, verse: number) => void
+} {
+  const scriptureBrowseMode = useSettingsStore((s) => s.scriptureBrowseMode)
+  const scriptureViewerColumns = useSettingsStore((s) => s.scriptureViewerColumns)
+  const isContinuous = scriptureBrowseMode === 'continuous'
+  const effectiveColumns: ScriptureViewerColumns = isContinuous ? 1 : scriptureViewerColumns
+
+  const activeTranslationId = useBibleStore((s) => s.activeTranslationId)
+  const activeBook = useScriptureStore((s) => s.activeBook)
+  const bookVerses = useScriptureStore((s) => s.bookVerses)
+  const bookVersesLoading = useScriptureStore((s) => s.bookVersesLoading)
+  const pendingBrowseChapter = useScriptureStore((s) => s.pendingBrowseChapter)
+  const loadBookVerses = useScriptureStore((s) => s.loadBookVerses)
+  const clearBookVerses = useScriptureStore((s) => s.clearBookVerses)
+  const setBrowseChapter = useScriptureStore((s) => s.setBrowseChapter)
+  const consumePendingBrowseChapter = useScriptureStore((s) => s.consumePendingBrowseChapter)
+
+  const listRef = useRef<ListImperativeAPI | null>(null)
+  const [stickyChapter, setStickyChapter] = useState<number | null>(null)
+
+  const bookNumber = activeBook?.bookNumber ?? null
+
+  useEffect(() => {
+    if (!isContinuous || !activeTranslationId || bookNumber == null) {
+      clearBookVerses()
+      return
+    }
+    void loadBookVerses(activeTranslationId, bookNumber)
+  }, [isContinuous, activeTranslationId, bookNumber, loadBookVerses, clearBookVerses])
+
+  const rows = useMemo(
+    () => (isContinuous ? buildScriptureBrowseRows(bookVerses) : []),
+    [bookVerses, isContinuous]
+  )
+
+  const browseSequence = useMemo(
+    () =>
+      isContinuous
+        ? bookVerses.map((verse) => ({ chapter: verse.chapter, verse: verse.verse }))
+        : undefined,
+    [bookVerses, isContinuous]
+  )
+
+  useEffect(() => {
+    if (!isContinuous || pendingBrowseChapter == null) return
+    const index = browseRowIndexForChapter(rows, pendingBrowseChapter)
+    if (index < 0) return
+    listRef.current?.scrollToRow({ index, align: 'start', behavior: 'auto' })
+  }, [isContinuous, pendingBrowseChapter, rows])
+
+  const onRowsRendered = useCallback(
+    (visibleRows: { startIndex: number }) => {
+      const chapter = chapterAtBrowseRow(rows, visibleRows.startIndex)
+      if (chapter == null) return
+      const pending = useScriptureStore.getState().pendingBrowseChapter
+      if (pending != null) {
+        if (pending === chapter) {
+          consumePendingBrowseChapter()
+        } else if (visibleRows.startIndex === 0) {
+          const first = rows[visibleRows.startIndex]
+          setStickyChapter(first?.type === 'verse' ? chapter : null)
+          return
+        } else {
+          consumePendingBrowseChapter()
+        }
+      }
+      setBrowseChapter(chapter)
+      const first = rows[visibleRows.startIndex]
+      setStickyChapter(first?.type === 'verse' ? chapter : null)
+    },
+    [consumePendingBrowseChapter, rows, setBrowseChapter]
+  )
+
+  const rowHeight = useCallback(
+    (index: number) => scriptureBrowseRowHeight(rows[index], listWidthPx),
+    [listWidthPx, rows]
+  )
+
+  const scrollToVerse = useCallback(
+    (chapter: number, verse: number) => {
+      const index = browseRowIndexForVerse(rows, chapter, verse)
+      if (index < 0) return
+      listRef.current?.scrollToRow({ index, align: 'smart', behavior: 'auto' })
+    },
+    [rows]
+  )
+
+  return {
+    isContinuous,
+    effectiveColumns,
+    rows,
+    browseSequence,
+    listRef,
+    stickyChapter,
+    bookVersesLoading,
+    onRowsRendered,
+    rowHeight,
+    scrollToVerse
+  }
+}

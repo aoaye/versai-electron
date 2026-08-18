@@ -1,18 +1,31 @@
 /* eslint-disable react-refresh/only-export-components */
 import React from 'react'
-import { List, Grid, type RowComponentProps, type CellComponentProps } from 'react-window'
+import {
+  List,
+  Grid,
+  useListRef,
+  type ListImperativeAPI,
+  type RowComponentProps,
+  type CellComponentProps
+} from 'react-window'
 
 const DEFAULT_OVERSCAN = 6
 
 export interface VirtualListProps<T extends object> {
   rowCount: number
-  rowHeight: number
+  rowHeight: number | ((index: number, rowProps: T) => number)
   rowProps: T
   rowComponent: (props: RowComponentProps<T>) => React.ReactElement | null
   className?: string
   style?: React.CSSProperties
   overscanCount?: number
   defaultHeight?: number
+  listRef?: React.Ref<ListImperativeAPI>
+  onRowsRendered?: (
+    visibleRows: { startIndex: number; stopIndex: number },
+    allRows: { startIndex: number; stopIndex: number }
+  ) => void
+  children?: React.ReactNode
 }
 
 /**
@@ -27,7 +40,10 @@ export function VirtualList<T extends object>({
   className,
   style,
   overscanCount = DEFAULT_OVERSCAN,
-  defaultHeight = 320
+  defaultHeight = 320,
+  listRef,
+  onRowsRendered,
+  children
 }: VirtualListProps<T>): React.ReactElement {
   return (
     <List
@@ -40,7 +56,11 @@ export function VirtualList<T extends object>({
       style={{ height: '100%', width: '100%', ...style }}
       overscanCount={overscanCount}
       defaultHeight={defaultHeight}
-    />
+      listRef={listRef}
+      onRowsRendered={onRowsRendered}
+    >
+      {children}
+    </List>
   )
 }
 
@@ -108,4 +128,5 @@ export function getVirtualGridLayout(
   return { columnCount, rowCount, cellStride: stride }
 }
 
-export type { RowComponentProps, CellComponentProps }
+export type { RowComponentProps, CellComponentProps, ListImperativeAPI }
+export { useListRef }
