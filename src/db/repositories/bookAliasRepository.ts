@@ -17,6 +17,7 @@ let bookNumberToIdCache: Map<number, string> | null = null
 let bookIdToNumberCache: Map<string, number> | null = null
 let displayNameCache: Map<string, string> | null = null
 let abbreviationCache: Map<string, string> | null = null
+const loadedAbbreviationLanguages = new Set<string>()
 
 function pickPreferredAbbreviation(aliases: string[]): string {
   const upper = aliases.find((alias) => alias === alias.toUpperCase() && alias.length >= 3)
@@ -26,11 +27,7 @@ function pickPreferredAbbreviation(aliases: string[]): string {
 }
 
 function ensureAbbreviationCache(languageTag: string): void {
-  const cacheKeyPrefix = `${languageTag}:`
-  if (
-    abbreviationCache &&
-    [...abbreviationCache.keys()].some((key) => key.startsWith(cacheKeyPrefix))
-  ) {
+  if (loadedAbbreviationLanguages.has(languageTag)) {
     return
   }
 
@@ -57,6 +54,8 @@ function ensureAbbreviationCache(languageTag: string): void {
   for (const [bookId, aliases] of grouped) {
     abbreviationCache.set(`${languageTag}:${bookId}`, pickPreferredAbbreviation(aliases) || bookId)
   }
+
+  loadedAbbreviationLanguages.add(languageTag)
 }
 
 function ensureBookCaches(): void {
@@ -168,4 +167,5 @@ export function resetBookAliasCaches(): void {
   bookIdToNumberCache = null
   displayNameCache = null
   abbreviationCache = null
+  loadedAbbreviationLanguages.clear()
 }

@@ -40,7 +40,23 @@ Triggered by user request to run full review loop without cutting corners.
 
 **Verdict:** Re-review required (iteration 3).
 
-## Completion Summary
+## Implementation Review — Iteration 3
+
+| Reviewer               | Verdict          | Notes                                                  |
+| ---------------------- | ---------------- | ------------------------------------------------------ |
+| Bugbot                 | CHANGES_REQUIRED | Empty-language abbreviation cache re-queried per verse |
+| Security               | PASS             | No new issues from cache                               |
+| General (7 dimensions) | PASS             | 448/448 tests; all dimensions pass                     |
+
+**Fix applied:** Track loaded abbreviation languages in a `Set` even when a language has zero rows, so unseeded languages query once then fall back to English.
+
+## Implementation Review — Iteration 4
+
+Pending Bugbot re-run after empty-language cache sentinel fix.
+
+**Overall ticket verdict:** PASS pending iteration 4 Bugbot confirmation.
+
+Quality gates: typecheck 0 errors, lint 0 warnings, **448/448** tests pass.
 
 VRS-111 replaces the duplicated hardcoded book tables with a `book_aliases` SQLite table seeded from `src/db/data/book-aliases-en.json` (272 English rows with `DISPLAY_NAME`, `ABBREVIATION`, `ORDINAL_FORM`, and `COMMON_VARIANT` kinds).
 
