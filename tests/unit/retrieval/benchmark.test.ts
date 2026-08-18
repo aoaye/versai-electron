@@ -157,7 +157,11 @@ describe('dataset and noisy variants', () => {
     expect(sourceClasses.has('sermon_phrasing')).toBe(true)
     expect(sourceClasses.has('multi_verse')).toBe(true)
     expect(clean.some((query) => query.wordingSource === 'KJV')).toBe(true)
-    expect(clean.some((query) => query.language === 'es')).toBe(true)
+    const spanish = clean.filter((query) => query.language === 'es')
+    expect(spanish.length).toBe(20)
+    expect(spanish.every((query) => query.expected.every((id) => isCanonicalVerseId(id)))).toBe(
+      true
+    )
     const smoke = loadPivotCorpus(join(dataDir, 'smoke-corpus.json'))
     expect(smoke.some((verse) => verse.canonicalVerseId === 'JHN.3.16')).toBe(true)
   })
@@ -251,6 +255,78 @@ describe('harness smoke', () => {
     expect(exact?.recallAt1).toBe(1)
     expect(report.transport?.encoding).toBe('gzip')
     expect(report.transport?.rawBytes).toBeGreaterThan(0)
+  })
+
+  it('keeps exact-quote identity on the int8 harness path', async () => {
+    const engine = new HashEmbeddingEngine({ dimension: 32 })
+    const report = await runBenchmark({
+      config: {
+        id: 'smoke-int8',
+        pivotIds: ['WEB'],
+        modelId: engine.id,
+        dimension: 32,
+        quantization: 'int8',
+        documentPrefix: 'none',
+        queryPrefix: 'none'
+      },
+      verses: [
+        {
+          canonicalVerseId: 'JHN.3.16',
+          rawText: 'For God so loved the world, that he gave his one and only Son.',
+          pivotId: 'WEB',
+          languageTag: 'en'
+        },
+        {
+          canonicalVerseId: 'GEN.1.1',
+          rawText: 'In the beginning, God created the heavens and the earth.',
+          pivotId: 'WEB',
+          languageTag: 'en'
+        }
+      ],
+      queries: [
+        {
+          id: 'eq-001',
+          query: 'For God so loved the world',
+          expected: ['JHN.3.16'],
+          class: 'exact_quotation',
+          language: 'en',
+          surface: 'typed'
+        }
+      ],
+      engine
+    })
+    expect(report.cost.vectorBytes).toBe(2 * 32 * 1)
+    expect(report.queries[0]?.recallAt1).toBe(1)
+  })
+
+  it('reports zero recall on an empty corpus instead of throwing', async () => {
+    const engine = new HashEmbeddingEngine({ dimension: 32 })
+    const report = await runBenchmark({
+      config: {
+        id: 'empty',
+        pivotIds: ['WEB'],
+        modelId: engine.id,
+        dimension: 32,
+        quantization: 'float32',
+        documentPrefix: 'none',
+        queryPrefix: 'none'
+      },
+      verses: [],
+      queries: [
+        {
+          id: 'eq-001',
+          query: 'For God so loved the world',
+          expected: ['JHN.3.16'],
+          class: 'exact_quotation',
+          language: 'en',
+          surface: 'typed'
+        }
+      ],
+      engine
+    })
+    expect(report.cost.chunkCount).toBe(0)
+    expect(report.queries[0]?.recallAt1).toBe(0)
+    expect(report.queries[0]?.topHits).toEqual([])
   })
 
   it('projects vector storage from pivot count, not translation count', () => {
