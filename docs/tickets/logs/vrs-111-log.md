@@ -52,11 +52,13 @@ Triggered by user request to run full review loop without cutting corners.
 
 ## Implementation Review — Iteration 4
 
-Pending Bugbot re-run after empty-language cache sentinel fix.
+| Reviewer | Verdict                                           |
+| -------- | ------------------------------------------------- |
+| Bugbot   | **PASS** — empty-language cache sentinel verified |
 
-**Overall ticket verdict:** PASS pending iteration 4 Bugbot confirmation.
+**Overall implementation review verdict: PASS**
 
-Quality gates: typecheck 0 errors, lint 0 warnings, **448/448** tests pass.
+## Completion Summary
 
 VRS-111 replaces the duplicated hardcoded book tables with a `book_aliases` SQLite table seeded from `src/db/data/book-aliases-en.json` (272 English rows with `DISPLAY_NAME`, `ABBREVIATION`, `ORDINAL_FORM`, and `COMMON_VARIANT` kinds).
 
@@ -64,8 +66,9 @@ VRS-111 replaces the duplicated hardcoded book tables with a `book_aliases` SQLi
 - `seedBookAliases()` runs after canonical scripture seed on app init and in tests.
 - `resolveBookAlias()` and `getBookAbbreviationForNumber()` in `bookAliasRepository.ts` replace `CANONICAL_BOOKS` and `getBookAbbreviation`.
 - `bibleIO.ts` importer resolves book tags through the repository; `resolveAliasLanguageTag()` maps `eng` → `en`.
-- English fallback when a translation language has no alias rows yet (Bugbot fix).
+- English fallback when a translation language has no alias rows yet.
+- Abbreviation cache loads once per language (including empty languages) to avoid per-verse SQL on import.
 - Generator script `scripts/generate-book-aliases-seed.mjs` reproduces the seed from legacy data.
-- Tests: `bookAliasRepository.test.ts` (legacy parity, uniqueness, cross-language, en fallback); `bibleIO.test.ts` updated to seed DB.
+- Tests: `bookAliasRepository.test.ts`, `bookAliasNormalization.test.ts`, `bibleRepository.test.ts`, updated `bibleIO.test.ts`.
 
-Quality gates: typecheck 0 errors, lint 0 warnings, 440/440 tests pass.
+Quality gates: typecheck 0 errors, lint 0 warnings, **448/448** tests pass.
