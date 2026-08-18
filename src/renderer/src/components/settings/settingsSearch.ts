@@ -128,6 +128,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['version', 'abbreviation', 'kjv', 'bible display']
   },
   {
+    id: 'scripture-viewer-columns',
+    section: 'media',
+    label: 'Scripture Viewer Columns',
+    keywords: ['scripture', 'columns', 'viewer', 'layout', 'two column']
+  },
+  {
     id: 'keyboard-shortcuts',
     section: 'shortcuts',
     label: 'Custom Keyboard Shortcuts',

@@ -325,6 +325,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             <button
               type="button"
               onClick={() => onTabChange('songs')}
+              aria-label="Songs"
               className={`text-[10px] font-black uppercase tracking-widest pb-[2px] flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
                 activeTab === 'songs'
                   ? 'text-text-primary border-b border-action-primary pb-[2px]'
@@ -337,6 +338,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             <button
               type="button"
               onClick={() => onTabChange('scriptures')}
+              aria-label="Scriptures"
+              data-testid="library-tab-scriptures"
               className={`text-[10px] font-black uppercase tracking-widest pb-[2px] flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
                 activeTab === 'scriptures'
                   ? 'text-text-primary border-b border-action-primary pb-[2px]'

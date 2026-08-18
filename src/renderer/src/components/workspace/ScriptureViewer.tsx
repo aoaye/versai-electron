@@ -17,7 +17,8 @@ import {
 } from '../../utils/scriptureSlides'
 import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
-import type { ProjectSlide } from '../../../../shared/types'
+import { splitIntoViewerColumns } from '../../utils/scriptureViewerLayout'
+import type { ProjectSlide, ScriptureVerseInfo } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -32,7 +33,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 }) => {
   const { toast } = useToast()
   const { activeTranslationId, installedBibles, setActiveTranslationId } = useBibleStore()
-  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const { bibleVersionDisplay, scriptureVerseLayout, scriptureViewerColumns } = useSettingsStore()
   const {
     activeBook,
     activeChapter,
@@ -80,7 +81,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     )
   }, [activeTranslationId, onPreviewScripture, scriptureVerseLayout, versionSuffix])
 
-  const verseSelection = useVerseSelection({ onEnterPreview })
+  const verseSelection = useVerseSelection({
+    onEnterPreview,
+    columnCount: scriptureViewerColumns
+  })
 
   useEffect(() => {
     if (activeTranslationId && activeBook && activeChapter) {
@@ -149,10 +153,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     addRecentScripture
   ])
 
-  const [column1, column2] = useMemo(() => {
-    const half = Math.ceil(chapterVerses.length / 2)
-    return [chapterVerses.slice(0, half), chapterVerses.slice(half)]
-  }, [chapterVerses])
+  const columns = useMemo(
+    () => splitIntoViewerColumns(chapterVerses, scriptureViewerColumns),
+    [chapterVerses, scriptureViewerColumns]
+  )
 
   const favoriteBounds = boundingRange(selection.segments)
   const isFavorited = useMemo(() => {
@@ -221,7 +225,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   if (loading && chapterVerses.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center bg-background text-text-muted select-none flex-col gap-sm">
+      <div
+        data-testid="scripture-viewer"
+        data-viewer-columns={scriptureViewerColumns}
+        className="flex h-full items-center justify-center bg-background text-text-muted select-none flex-col gap-sm"
+      >
         <div className="animate-spin rounded-full h-6 w-6 border-2 border-action-primary border-t-transparent" />
         <span className="text-xs">Loading Scripture passages...</span>
       </div>
@@ -230,7 +238,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   if (!activeBook || !activeChapter) {
     return (
-      <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
+      <div
+        data-testid="scripture-viewer"
+        data-viewer-columns={scriptureViewerColumns}
+        className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs"
+      >
         <BookOpen size={32} className="text-text-muted/40 mb-xs" />
         <span className="text-xs font-semibold text-text-primary">No Scripture Selected</span>
         <span className="text-[10px] text-text-muted max-w-[280px]">
@@ -240,8 +252,39 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     )
   }
 
+  const renderVerse = (v: ScriptureVerseInfo): React.ReactElement => {
+    const isActive = isVerseActive(v)
+    const isRangeSelected = verseSelection.isSelected(v.verse)
+    const focused = verseSelection.isFocused(v.verse)
+    return (
+      <div
+        key={v.id}
+        role="button"
+        tabIndex={-1}
+        aria-pressed={isRangeSelected}
+        onClick={(e) => handleVerseClick(v, e)}
+        className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
+          isActive
+            ? 'bg-action-primary/20 border-action-primary text-text-primary font-semibold shadow-xs'
+            : isRangeSelected
+              ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
+              : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
+        } ${focused ? 'ring-1 ring-action-primary' : ''}`}
+      >
+        <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
+          {v.verse}
+        </span>
+        {v.text}
+      </div>
+    )
+  }
+
   return (
-    <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle">
+    <div
+      data-testid="scripture-viewer"
+      data-viewer-columns={scriptureViewerColumns}
+      className="@container flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle"
+    >
       <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0 gap-sm">
         <div className="flex items-center gap-xs min-w-0">
           <span className="text-xs font-bold uppercase tracking-wider text-text-secondary truncate">
@@ -302,68 +345,25 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       </div>
 
       <div
-        ref={verseGridRef}
         {...verseSelection.verseGridScope}
+        ref={(el) => {
+          verseGridRef.current = el
+          verseSelection.verseGridScope.ref(el)
+        }}
         className="flex-1 overflow-y-auto p-md scrollbar-thin focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
       >
-        <div className="grid grid-cols-2 gap-x-lg gap-y-sm">
-          <div className="flex flex-col gap-sm">
-            {column1.map((v) => {
-              const isActive = isVerseActive(v)
-              const isRangeSelected = verseSelection.isSelected(v.verse)
-              const focused = verseSelection.isFocused(v.verse)
-              return (
-                <div
-                  key={v.id}
-                  role="button"
-                  tabIndex={-1}
-                  aria-pressed={isRangeSelected}
-                  onClick={(e) => handleVerseClick(v, e)}
-                  className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
-                    isActive
-                      ? 'bg-action-primary/20 border-action-primary text-text-primary font-semibold shadow-xs'
-                      : isRangeSelected
-                        ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
-                        : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
-                  } ${focused ? 'ring-1 ring-action-primary' : ''}`}
-                >
-                  <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
-                    {v.verse}
-                  </span>
-                  {v.text}
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="flex flex-col gap-sm">
-            {column2.map((v) => {
-              const isActive = isVerseActive(v)
-              const isRangeSelected = verseSelection.isSelected(v.verse)
-              const focused = verseSelection.isFocused(v.verse)
-              return (
-                <div
-                  key={v.id}
-                  role="button"
-                  tabIndex={-1}
-                  aria-pressed={isRangeSelected}
-                  onClick={(e) => handleVerseClick(v, e)}
-                  className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
-                    isActive
-                      ? 'bg-action-primary/20 border-action-primary text-text-primary font-semibold shadow-xs'
-                      : isRangeSelected
-                        ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
-                        : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
-                  } ${focused ? 'ring-1 ring-action-primary' : ''}`}
-                >
-                  <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
-                    {v.verse}
-                  </span>
-                  {v.text}
-                </div>
-              )
-            })}
-          </div>
+        <div
+          className={
+            scriptureViewerColumns === 2 && columns.length === 2
+              ? 'grid grid-cols-2 gap-x-lg gap-y-sm'
+              : 'flex flex-col gap-sm'
+          }
+        >
+          {columns.map((column, index) => (
+            <div key={index} className="flex min-w-0 flex-col gap-sm">
+              {column.map(renderVerse)}
+            </div>
+          ))}
         </div>
       </div>
     </div>

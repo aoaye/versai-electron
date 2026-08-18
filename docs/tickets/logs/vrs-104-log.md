@@ -159,3 +159,19 @@ Fixed: `ensureBookAndChapter` re-reads store after awaits; arrows move focus whe
 Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 98 suites / 579 passed.
 
 Bugbot follow-ups after the PASS: clear `selectionVerses` before `setSelection` in `applyScriptureRef`; reset reference-input focus on tab change; preview identity uses `selection.translationId` when `activeTranslationId` is still empty.
+
+## Completion Summary
+
+Merged as PR #44 (`vrs-104` → `main`). Verse selection is now a single store-owned `ScriptureSelection` of `VerseSegment[]` with explicit `selectionAnchor` / `selectionFocus`. Both the lookup chip grid and the chapter viewer share `useVerseSelection` (`verse-grid` scope from VRS-102). Pointer grammar, typed-reference parsing, and slide ids live in `src/shared/scriptureReference.ts` plus the existing VRS-093 slide builder.
+
+Divergences from the original ticket:
+
+- Segments store `bookNumber` + `bookName`, not `bookCode` (canonical ids stay VRS-112).
+- Cross-chapter **pointer** stays VRS-106; typed/restored cross-chapter refs already work.
+- IPC is still `getVersesByRange`; the renderer loads the chapter and filters by segments.
+- Favourites stay range-only.
+- `Ctrl+A` is not bound (global select-all). Chapter select-all is a button.
+
+Issues found in implementation review and how they were fixed: typed refs now set cursors; whole-chapter Ctrl-click splits via `expandWholeChapter`; incomplete `John 3:` is rejected; empty preview no longer clears `activeServiceId`; `ensureBookAndChapter` re-reads the store after `selectBook`; plain arrows move focus instead of wiping a composed selection; gapped continuous slide ids use `verseRunKey`.
+
+Quality gates at merge: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 98 suites / 579 passed.
