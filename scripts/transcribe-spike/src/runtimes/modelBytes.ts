@@ -17,3 +17,15 @@ export function huggingfaceHubBytes(modelId: string): number {
   const safe = modelId.replaceAll('/', '--')
   return directoryBytes(join(homedir(), '.cache/huggingface/hub', `models--${safe}`))
 }
+
+export function findSpikeRoot(): string {
+  const candidates = [join(process.cwd(), 'scripts/transcribe-spike'), process.cwd()]
+  for (const dir of candidates) {
+    if (existsSync(join(dir, 'package.json'))) return dir
+  }
+  return join(process.cwd(), 'scripts/transcribe-spike')
+}
+
+export function pytorchVenvBytes(): number {
+  return directoryBytes(join(findSpikeRoot(), '.venv'))
+}

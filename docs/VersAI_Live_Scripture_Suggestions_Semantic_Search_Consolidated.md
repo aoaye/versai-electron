@@ -54,6 +54,8 @@ The consolidated design makes the following decisions:
   `sqlite-vec` remains the measured fallback behind the same interface.**
 - **Whisper-family models through `@huggingface/transformers` are the preferred first local transcription stack.**
   - _VRS-134 (2026-08-18):_ Transformers.js Whisper tiny.en **RTF 1.13 fail-rtf** on Intel Ultra 7 155H (JFK). Moonshine tiny **RTF 0.38**, p50 198 ms. whisper.cpp `whisper-server` measured (not skipped). See `docs/tickets/logs/vrs-134-log.md`. VRS-137 should not follow §22.1 blindly.
+  - _VRS-134 (2026-08-18, Qwen addendum):_ Official Qwen3-ASR 0.6B (Transformers/PyTorch sidecar) one-shot JFK WER **0** at RTF **0.28**, but **500 ms rolling re-decode RTF 3.10 fail-gate**. Packaged runtime **~4 GiB** (CPU torch venv + hub weights). MLX is a Linux capability-gap. Do not replace Moonshine with Qwen for v1 live ASR. See `docs/tickets/logs/vrs-134-log.md`.
+  - _VRS-134 (2026-08-18, product lock):_ **Moonshine tiny (Transformers.js) is the v1 live engine.** whisper.cpp ships in Epic 30 / VRS-149 as a sidecar when default spoken language is not English (multilingual base, 2000 ms, `audio_ctx` 768). UI locale alone does not switch ASR.
 - **Embedding models are also initially run through `@huggingface/transformers`.**
 - **Users may install multiple model tiers, but only one transcription model and one embedding model need to be active at a time.**
 - **The system supports an active model while a newly selected model is indexing.**
@@ -958,6 +960,8 @@ Whisper-family models
 ```
 
 _VRS-134 (2026-08-18):_ Do not follow this section blindly. Transformers.js `Xenova/whisper-tiny.en` measured **RTF 1.13** (fail-rtf) and audio-to-update p50 **1159 ms** on JFK / Intel Ultra 7 155H. `onnx-community/moonshine-tiny-ONNX` on the same runtime: **RTF 0.38**, p50 **198 ms**. Persistent whisper.cpp `whisper-server` tiny.en: RTF **0.82** at 500 ms and **0.11** at 2000 ms with `audio_ctx=768`. See `docs/tickets/logs/vrs-134-log.md`.
+
+_VRS-134 (2026-08-18, product lock):_ Implement **Moonshine tiny via `@huggingface/transformers` first** (VRS-137). Move **whisper.cpp** from “potential later” to **Epic 30 / VRS-149**: sidecar fallback when default spoken language is not English. Multilingual `ggml-base.bin` at 2000 ms + `audio_ctx` 768 measured RTF **0.34**; quantized small is not live.
 
 Potential later implementations:
 

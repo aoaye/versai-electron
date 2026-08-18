@@ -2,11 +2,20 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
-import { parseSpikeConfig, type SpikeConfig, type SpikeMetrics } from './schema'
+import {
+  emptyReadiness,
+  emptyWerBreakdown,
+  parseSpikeConfig,
+  type SpikeConfig,
+  type SpikeMetrics,
+  type TaggedReference
+} from './schema'
 import { runHarness } from './harness'
 import { runTwoTier } from './twoTier'
 import { synthesizeSermonShapedPcm, writeWavFile } from './wav'
 import { spawnRestricted } from './hardware'
+import { buildPlatformTable } from './platformTable'
+import { compareContextAb } from './wer'
 
 const spikeRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = join(spikeRoot, '../..')
@@ -47,6 +56,51 @@ function resolveAudio(config: SpikeConfig, fixtures: { synthetic: string; speech
   }
   if (!existsSync(config.audioPath)) {
     config.audioPath = existsSync(fixtures.speech) ? fixtures.speech : fixtures.synthetic
+  }
+}
+
+function skippedQwenGate(config: SpikeConfig): SpikeMetrics {
+  return {
+    configId: config.id,
+    status: 'fail-gate',
+    rtfSustained: 0,
+    latencyMs: { p50: 0, p95: 0 },
+    wer: emptyWerBreakdown(),
+    correctionChurn: 0,
+    peakRssBytes: 0,
+    cpuPct: 0,
+    modelDownloadBytes: 0,
+    packagedRuntimeBytes: 0,
+    dropped: { chunks: 0, audioMs: 0, bytes: 0 },
+    alignAtt: 'not-applicable',
+    readiness: emptyReadiness(),
+    accelerator: 'cpu',
+    finalText: '',
+    notes: ['Skipped: Qwen feasibility gate already failed; matrix not expanded']
+  }
+}
+
+function attachContextPairs(configs: SpikeConfig[], results: SpikeMetrics[]): void {
+  const byId = Object.fromEntries(results.map((r) => [r.configId, r]))
+  const groups = new Map<string, SpikeConfig[]>()
+  for (const config of configs) {
+    if (!config.contextPairId) continue
+    const list = groups.get(config.contextPairId) ?? []
+    list.push(config)
+    groups.set(config.contextPairId, list)
+  }
+  for (const group of groups.values()) {
+    const off = group.find((c) => !c.contextPrompt)
+    const on = group.find((c) => Boolean(c.contextPrompt))
+    if (!off || !on) continue
+    const offM = byId[off.id]
+    const onM = byId[on.id]
+    if (!offM || !onM || !on.referencePath || !on.contextPrompt) continue
+    const reference = JSON.parse(readFileSync(on.referencePath, 'utf8')) as TaggedReference
+    onM.contextAb = compareContextAb(reference, offM.finalText, onM.finalText, on.contextPrompt)
+    onM.notes.push(
+      `contextAb recovered=${onM.contextAb.recovered.join(',') || '(none)'} falseInsertions=${onM.contextAb.falseInsertions.join(',') || '(none)'}`
+    )
   }
 }
 
@@ -134,10 +188,22 @@ async function main(): Promise<void> {
 
   const results: SpikeMetrics[] = []
   const twoTier = configs.find((c) => c.twoTier)
+  let qwenGateFailed = false
   for (const config of configs.filter((c) => !c.twoTier)) {
+    if (
+      config.family === 'qwen' &&
+      config.runtime === 'qwen-pytorch' &&
+      !config.qwenGate &&
+      config.policy !== 'prefix-rollback' &&
+      qwenGateFailed
+    ) {
+      results.push(skippedQwenGate(config))
+      continue
+    }
     const clocked = shouldClock(config, forceBurst, forceClocked)
     const metrics = await runOne(config, clocked, outDir)
     results.push(metrics)
+    if (config.qwenGate && metrics.status !== 'ok') qwenGateFailed = true
     console.log(
       JSON.stringify(
         { id: metrics.configId, status: metrics.status, rtf: metrics.rtfSustained },
@@ -158,10 +224,15 @@ async function main(): Promise<void> {
     }
   }
 
+  attachContextPairs(configs, results)
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const outFile = join(outDir, `metrics-${stamp}.json`)
   writeFileSync(outFile, `${JSON.stringify(results, null, 2)}\n`)
+  const table = buildPlatformTable(results)
+  const tableFile = join(outDir, `platform-table-${stamp}.json`)
+  writeFileSync(tableFile, `${JSON.stringify(table, null, 2)}\n`)
   console.log(`Wrote ${outFile}`)
+  console.log(`Wrote ${tableFile}`)
 }
 
 main().catch((err) => {

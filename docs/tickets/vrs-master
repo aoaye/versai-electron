@@ -608,7 +608,7 @@ The operator-facing search using the full retrieval stack, with filters and cali
 > suggestion depends on it.
 
 ### VRS-134 — Spike Transcription Backends Against Latency Targets
-Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Gating: decides the backend, whether re-decode is viable, and whether measured per-platform backends are justified.** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
+Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Outcome: Moonshine tiny for v1 (VRS-137); whisper.cpp sidecar when spoken language is not English (VRS-149).** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
 
 ### VRS-135 — Add Audio Capture and Device Selection
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
@@ -617,7 +617,7 @@ Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and con
 Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
 
 ### VRS-137 — Implement the Transcription Engine Abstraction
-`TranscriptionEngine` plus the backend chosen by VRS-134; all provider output normalised before entering the app.
+`TranscriptionEngine` plus **Moonshine tiny (Transformers.js ONNX)** as the v1 English live backend; whisper.cpp is not packaged here. All provider output normalised before entering the app.
 
 ### VRS-138 — Add Transcript Normalization and Stabilization
 Committed text plus provisional tail, bounded rolling audio window, correction events.
@@ -667,7 +667,7 @@ Development-facing view of audio, VAD, hypotheses, query windows, matches, fusio
 > Added 2026-08-17. Feature 3, phases 13–14. Deferred until the local English path is mature.
 
 ### VRS-149 — Establish Multilingual Foundations
-BCP 47 throughout, model language metadata and compatibility enforcement, localized number/range parsing, smoothed language state, separate UI / spoken / translation / model languages.
+BCP 47 throughout, model language metadata and compatibility enforcement, localized number/range parsing, smoothed language state, separate UI / spoken / translation / model languages. **When default spoken language is not English, switch live ASR from Moonshine to a whisper.cpp `whisper-server` sidecar** (multilingual base, 2000 ms, `audio_ctx` 768); UI locale alone must not force the switch.
 
 ### VRS-150 — Scaffold Remote Intelligence Provider Contracts and Consent UX
 Development/test transport proving transcript and suggestion event parity, reconnect lifecycle, explicit consent, and local/remote switching. A production endpoint, hosting controls, and remote recording storage require separate product/ops work.
@@ -708,7 +708,7 @@ Feature wave after Epic 23 (added 2026-08-17):
   generated-content spillover. The authoring/document track can run beside scripture data work; dual-translation
   measurement still waits for VRS-115. Complete before Epic 29 so suggested passages use the final page model.
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
-- **Epic 30** — multilingual and remote, deferred.
+- **Epic 30** — multilingual and remote, deferred. Live ASR fallback is whisper.cpp sidecar when spoken language is not English (VRS-149); v1 remains Moonshine English (VRS-137).
 - **Epic 31** — adaptive lyric following, beginning with the authoritative service event stream in VRS-161.
 
 Two gating tickets produce decisions rather than operator features: **VRS-125** selects the baseline embedding and index architecture before production retrieval modules; **VRS-131** selects the final retrieval profile after those modules exist. **VRS-134** selects the transcription backend and determines whether bounded re-decode is viable.

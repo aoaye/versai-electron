@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DropOldestPcmQueue } from '../../../scripts/transcribe-spike/src/queue'
@@ -9,7 +9,13 @@ import {
 } from '../../../scripts/transcribe-spike/src/policies/localAgreement2'
 import { vadGate, vadGateHops } from '../../../scripts/transcribe-spike/src/policies/vadGate'
 import { probeAlignAtt } from '../../../scripts/transcribe-spike/src/policies/alignAtt'
-import { taggedWer, wordErrorRate } from '../../../scripts/transcribe-spike/src/wer'
+import { probePrefixRollback } from '../../../scripts/transcribe-spike/src/policies/prefixRollback'
+import { buildPlatformTable } from '../../../scripts/transcribe-spike/src/platformTable'
+import {
+  taggedWer,
+  wordErrorRate,
+  compareContextAb
+} from '../../../scripts/transcribe-spike/src/wer'
 import { FakeBackend } from '../../../scripts/transcribe-spike/src/runtimes/fake'
 import { parseWhisperServerText } from '../../../scripts/transcribe-spike/src/runtimes/whisperCpp'
 import {
@@ -108,6 +114,30 @@ describe('transcribe-spike harness', () => {
     expect(wer.scripture).toBe(0)
     expect(wer.properNouns).toBeGreaterThan(0)
     expect(wordErrorRate('a b c', 'a b c')).toBe(0)
+  })
+
+  it('parses every covering-matrix config object', () => {
+    const matrix = JSON.parse(
+      readFileSync('scripts/transcribe-spike/configs/covering-matrix.json', 'utf8')
+    ) as { configs: unknown[] }
+    expect(matrix.configs.length).toBeGreaterThan(10)
+    for (const row of matrix.configs) {
+      expect(() => parseSpikeConfig(row)).not.toThrow()
+    }
+  })
+
+  it('parses the whisper.cpp base and quantized-small size probe', () => {
+    const matrix = JSON.parse(
+      readFileSync('scripts/transcribe-spike/configs/whispercpp-sizes.json', 'utf8')
+    ) as { configs: unknown[] }
+    expect(matrix.configs).toHaveLength(4)
+    const ids = matrix.configs.map((row) => parseSpikeConfig(row).id)
+    expect(ids).toEqual([
+      'runtime-whispercpp-base-la2-500',
+      'runtime-whispercpp-base-la2-2000-ctx-768',
+      'runtime-whispercpp-small-q5_1-la2-500',
+      'runtime-whispercpp-small-q5_1-la2-2000-ctx-768'
+    ])
   })
 
   it('rejects unknown policies and AlignAtt on Moonshine', () => {
@@ -213,5 +243,263 @@ describe('transcribe-spike harness', () => {
     expect(maybeTasksetPrefix('taskset -c 0-1')).toEqual(['taskset', '-c', '0-1'])
     expect(restrictionCoreCount('taskset -c 0-5')).toBe(6)
     expect(maybeTasksetPrefix('rm -rf /')).toEqual([])
+  })
+
+  it('reports separate WER for sung lyrics, BGM, ad-libs, and spoken-to-sung tags', () => {
+    const wer = taggedWer('lets stand and sing amazing grace hallelujah', {
+      text: 'Lets stand and sing Amazing Grace how sweet the sound then the band came in and she ad-libbed Hallelujah',
+      scripture: [],
+      properNouns: ['Amazing Grace'],
+      sungLyrics: ['Amazing Grace how sweet the sound'],
+      singingWithBgm: ['the band came in'],
+      adLibs: ['Hallelujah'],
+      spokenToSung: ['Lets stand and sing Amazing Grace']
+    })
+    expect(wer.adLibs).toBe(0)
+    expect(wer.sungLyrics).toBeGreaterThan(0)
+    expect(wer.singingWithBgm).toBe(1)
+    expect(wer.spokenToSung).toBeGreaterThanOrEqual(0)
+  })
+
+  it('reports recovered terms and false insertions for context A/B', () => {
+    const reference = {
+      text: 'Pastor James opened at First Baptist',
+      scripture: [],
+      properNouns: ['Baptist']
+    }
+    const ab = compareContextAb(
+      reference,
+      'Pastor James opened at First',
+      'Pastor James opened at First Baptist Amazing Grace',
+      'Baptist Amazing Grace'
+    )
+    expect(ab.recovered).toContain('baptist')
+    expect(ab.falseInsertions).toEqual(expect.arrayContaining(['amazing', 'grace']))
+  })
+
+  it('records Qwen MLX as a capability gap on non-Apple hosts rather than inventing numbers', async () => {
+    const { metrics, hypotheses } = await runHarness(
+      baseConfig({
+        id: 'qwen-mlx',
+        family: 'qwen',
+        runtime: 'qwen-mlx',
+        policy: 'rolling-window',
+        modelId: 'Qwen/Qwen3-ASR-0.6B-hf'
+      })
+    )
+    expect(metrics.status).toBe('capability-gap')
+    expect(metrics.notes.join(' ')).toMatch(/Apple Silicon|capability-gap|MLX/i)
+    expect(hypotheses).toHaveLength(0)
+    expect(metrics.packagedRuntimeBytes).toBeGreaterThanOrEqual(0)
+    expect(metrics.readiness.coldLoadMs).toBeGreaterThanOrEqual(0)
+  })
+
+  it('classifies official Qwen prefix-rollback streaming as a capability gap, not bounded streaming', async () => {
+    expect(probePrefixRollback('qwen-pytorch').status).toBe('capability-gap')
+    const { metrics, hypotheses } = await runHarness(
+      baseConfig({
+        id: 'qwen-prefix',
+        family: 'qwen',
+        runtime: 'qwen-pytorch',
+        policy: 'prefix-rollback',
+        modelId: 'Qwen/Qwen3-ASR-0.6B-hf'
+      })
+    )
+    expect(metrics.status).toBe('capability-gap')
+    expect(metrics.notes.join(' ')).toMatch(/vLLM|prefix rollback|re-decode/i)
+    expect(hypotheses).toHaveLength(0)
+  })
+
+  it('rejects AlignAtt on Qwen3-ASR', () => {
+    expect(() =>
+      parseSpikeConfig({
+        id: 'x',
+        family: 'qwen',
+        modelId: 'Qwen/Qwen3-ASR-0.6B-hf',
+        runtime: 'qwen-pytorch',
+        device: 'cpu',
+        policy: 'alignatt',
+        chunkMs: 500,
+        audioCtx: 'default',
+        placement: 'main',
+        queue: { capacityMs: 1000 },
+        hardware: { tier: 'high', approximated: false },
+        audioPath: 'a.wav'
+      })
+    ).toThrow(/AlignAtt is not applicable to Qwen/)
+  })
+
+  it('emits cold-load, warm-up, first-hypothesis, accelerator, and packaged size on the fake path', async () => {
+    const { metrics } = await runHarness(baseConfig({ id: 'readiness' }))
+    expect(metrics.readiness.warmupMs).toBeGreaterThanOrEqual(0)
+    expect(metrics.readiness.coldStartToFirstHypothesisMs).toBeGreaterThanOrEqual(
+      metrics.readiness.firstHypothesisMs
+    )
+    expect(metrics.accelerator).toMatch(/cpu|cuda|mlx/i)
+    expect(typeof metrics.packagedRuntimeBytes).toBe('number')
+    expect(metrics.wer.sungLyrics).toBe(0)
+  })
+
+  it('recovers a dropped proper noun from context and inserts bait terms', async () => {
+    const off = await runHarness(
+      baseConfig(
+        {
+          id: 'ctx-off',
+          contextPairId: 'scripture-hotword',
+          policy: 'rolling-window',
+          queue: { capacityMs: 4000 }
+        },
+        4000
+      )
+    )
+    const on = await runHarness(
+      baseConfig(
+        {
+          id: 'ctx-on',
+          contextPairId: 'scripture-hotword',
+          contextPrompt: 'Baptist Amazing Grace',
+          policy: 'rolling-window',
+          queue: { capacityMs: 4000 }
+        },
+        4000
+      )
+    )
+    const ref = {
+      text: 'Pastor James opened at First Baptist and read John 3:16 For God so loved the world',
+      scripture: ['For God so loved the world'],
+      properNouns: ['James', 'Baptist', 'John']
+    }
+    const ab = compareContextAb(
+      ref,
+      off.metrics.finalText,
+      on.metrics.finalText,
+      'Baptist Amazing Grace'
+    )
+    expect(off.metrics.finalText.toLowerCase()).not.toMatch(/baptist/)
+    expect(on.metrics.finalText.toLowerCase()).toMatch(/baptist/)
+    expect(ab.recovered).toContain('baptist')
+    expect(ab.falseInsertions.length).toBeGreaterThan(0)
+  })
+
+  it('fails the Qwen gate when a persistent engine returns no hypothesis', async () => {
+    const backend = {
+      id: 'empty-qwen',
+      load: async (): Promise<void> => undefined,
+      transcribeWindow: async (): Promise<string> => '',
+      stop: async (): Promise<void> => undefined
+    }
+    const { metrics } = await runHarness(
+      baseConfig({
+        id: 'qwen-empty',
+        family: 'qwen',
+        policy: 'rolling-window',
+        modelId: 'Qwen/Qwen3-ASR-0.6B-hf'
+      }),
+      { backend }
+    )
+    expect(metrics.status).toBe('fail-gate')
+    expect(metrics.finalText).toBe('')
+    expect(metrics.notes.join(' ')).toMatch(/no usable hypothesis/)
+  })
+
+  it('keeps the last non-empty rolling-window hypothesis when a later decode is empty', async () => {
+    let calls = 0
+    const backend = {
+      id: 'wipe',
+      load: async (): Promise<void> => undefined,
+      transcribeWindow: async (): Promise<string> => {
+        calls += 1
+        if (calls <= 1) return ''
+        if (calls === 2) return 'hello world'
+        return ''
+      },
+      stop: async (): Promise<void> => undefined
+    }
+    const { metrics } = await runHarness(
+      baseConfig({ id: 'keep-last', policy: 'rolling-window', chunkMs: 500 }, 1200),
+      { backend }
+    )
+    expect(metrics.finalText).toMatch(/hello world/)
+    expect(metrics.status).toBe('ok')
+  })
+
+  it('prefers the Qwen rolling fail-gate row over a one-shot ok in the platform table', () => {
+    const table = buildPlatformTable([
+      {
+        configId: 'family-qwen-pytorch-gate',
+        status: 'ok',
+        rtfSustained: 0.28,
+        latencyMs: { p50: 0, p95: 0 },
+        wer: {
+          all: 0,
+          scripture: 0,
+          properNouns: 0,
+          sungLyrics: 0,
+          singingWithBgm: 0,
+          adLibs: 0,
+          spokenToSung: 0
+        },
+        correctionChurn: 0,
+        peakRssBytes: 0,
+        cpuPct: 0,
+        modelDownloadBytes: 0,
+        packagedRuntimeBytes: 0,
+        dropped: { chunks: 0, audioMs: 0, bytes: 0 },
+        alignAtt: 'not-applicable',
+        readiness: {
+          coldLoadMs: 5000,
+          warmupMs: 0,
+          firstHypothesisMs: 0,
+          coldStartToFirstHypothesisMs: 5000
+        },
+        accelerator: 'cpu',
+        finalText: 'ok',
+        notes: []
+      },
+      {
+        configId: 'family-qwen-pytorch-rolling-500',
+        status: 'fail-gate',
+        rtfSustained: 3.1,
+        latencyMs: { p50: 0, p95: 0 },
+        wer: {
+          all: 0,
+          scripture: 0,
+          properNouns: 0,
+          sungLyrics: 0,
+          singingWithBgm: 0,
+          adLibs: 0,
+          spokenToSung: 0
+        },
+        correctionChurn: 0,
+        peakRssBytes: 0,
+        cpuPct: 0,
+        modelDownloadBytes: 0,
+        packagedRuntimeBytes: 0,
+        dropped: { chunks: 0, audioMs: 0, bytes: 0 },
+        alignAtt: 'not-applicable',
+        readiness: {
+          coldLoadMs: 5000,
+          warmupMs: 0,
+          firstHypothesisMs: 0,
+          coldStartToFirstHypothesisMs: 5000
+        },
+        accelerator: 'cpu',
+        finalText: 'ok',
+        notes: []
+      }
+    ])
+    const qwen = table.find((row) => row.runtime.includes('PyTorch'))
+    expect(qwen?.linux).toMatch(/fail-gate/)
+    expect(qwen?.linux).toMatch(/rolling/)
+  })
+
+  it('builds a Windows/macOS/Linux capability table without inventing OS numbers', () => {
+    const table = buildPlatformTable([])
+    expect(table).toHaveLength(5)
+    expect(table.some((row) => row.runtime.includes('MLX'))).toBe(true)
+    expect(table.find((row) => row.runtime.includes('MLX'))?.windows).toMatch(/capability-gap/)
+    expect(table.find((row) => row.runtime.includes('transformers-js'))?.macos).toMatch(
+      /unmeasured/
+    )
   })
 })

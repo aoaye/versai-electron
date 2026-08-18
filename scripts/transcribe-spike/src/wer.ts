@@ -1,3 +1,6 @@
+import type { ContextAbMetrics, TaggedReference, WerBreakdown } from './schema'
+import { emptyWerBreakdown } from './schema'
+
 export function tokenize(text: string): string[] {
   return text
     .toLowerCase()
@@ -28,25 +31,61 @@ export function wordErrorRate(reference: string, hypothesis: string): number {
   return levenshtein(ref, hyp) / ref.length
 }
 
-export function taggedWer(
-  hypothesis: string,
-  reference: { text: string; scripture: string[]; properNouns: string[] }
-): { all: number; scripture: number; properNouns: number } {
-  const hypTokens = new Set(tokenize(hypothesis))
-  const spanRate = (spans: string[]): number => {
-    if (spans.length === 0) return 0
-    let errors = 0
-    for (const span of spans) {
-      const tokens = tokenize(span)
-      if (tokens.length === 0) continue
-      const missed = tokens.filter((t) => !hypTokens.has(t)).length
-      errors += missed / tokens.length
-    }
-    return errors / spans.length
+function spanRate(hypothesisTokens: Set<string>, spans: string[] | undefined): number {
+  if (!spans || spans.length === 0) return 0
+  let errors = 0
+  let counted = 0
+  for (const span of spans) {
+    const tokens = tokenize(span)
+    if (tokens.length === 0) continue
+    counted += 1
+    const missed = tokens.filter((t) => !hypothesisTokens.has(t)).length
+    errors += missed / tokens.length
   }
+  return counted === 0 ? 0 : errors / counted
+}
+
+export function taggedWer(hypothesis: string, reference: TaggedReference): WerBreakdown {
+  const hypTokens = new Set(tokenize(hypothesis))
   return {
     all: wordErrorRate(reference.text, hypothesis),
-    scripture: spanRate(reference.scripture),
-    properNouns: spanRate(reference.properNouns)
+    scripture: spanRate(hypTokens, reference.scripture),
+    properNouns: spanRate(hypTokens, reference.properNouns),
+    sungLyrics: spanRate(hypTokens, reference.sungLyrics),
+    singingWithBgm: spanRate(hypTokens, reference.singingWithBgm),
+    adLibs: spanRate(hypTokens, reference.adLibs),
+    spokenToSung: spanRate(hypTokens, reference.spokenToSung)
   }
+}
+
+/** Tokens from scripture, names, and worship tags that context is allowed to recover. */
+export function recoverableTerms(reference: TaggedReference): string[] {
+  const spans = [
+    ...reference.scripture,
+    ...reference.properNouns,
+    ...(reference.sungLyrics ?? []),
+    ...(reference.singingWithBgm ?? []),
+    ...(reference.adLibs ?? []),
+    ...(reference.spokenToSung ?? [])
+  ]
+  return [...new Set(spans.flatMap((span) => tokenize(span)))]
+}
+
+export function compareContextAb(
+  reference: TaggedReference,
+  withoutHypothesis: string,
+  withHypothesis: string,
+  contextPrompt: string
+): ContextAbMetrics {
+  const without = new Set(tokenize(withoutHypothesis))
+  const withTok = new Set(tokenize(withHypothesis))
+  const context = new Set(tokenize(contextPrompt))
+  const refTok = new Set(tokenize(reference.text))
+  const recovered = recoverableTerms(reference).filter((t) => !without.has(t) && withTok.has(t))
+  const falseInsertions = [...context].filter((t) => withTok.has(t) && !refTok.has(t))
+  return { recovered, falseInsertions }
+}
+
+export function werOrEmpty(hypothesis: string, reference: TaggedReference | null): WerBreakdown {
+  return reference ? taggedWer(hypothesis, reference) : emptyWerBreakdown()
 }

@@ -56,6 +56,26 @@ export function cpuPercentSince(start: NodeJS.CpuUsage, elapsedMs: number): numb
   return elapsedMs <= 0 ? 0 : (used / elapsedMs) * 100
 }
 
+export function acceleratorSnapshot(): { accelerator: string; gpuMemoryBytes?: number } {
+  const nvidia = spawnSync(
+    'nvidia-smi',
+    ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'],
+    { encoding: 'utf8' }
+  )
+  if (nvidia.status === 0 && nvidia.stdout.trim()) {
+    const [name, mem] = nvidia.stdout
+      .trim()
+      .split(',')
+      .map((s) => s.trim())
+    const gpuMemoryBytes = Number(mem) > 0 ? Number(mem) * 1024 * 1024 : undefined
+    return { accelerator: `cuda:${name}`, gpuMemoryBytes }
+  }
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    return { accelerator: 'mlx-or-cpu (Apple Silicon)' }
+  }
+  return { accelerator: 'cpu' }
+}
+
 export function restrictionCoreCount(restriction?: string): number | null {
   const match = restriction?.match(/^taskset -c ([0-9,-]+)$/)
   if (!match) return null
