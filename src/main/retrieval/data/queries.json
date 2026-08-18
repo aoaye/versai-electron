@@ -1,0 +1,2402 @@
+[
+  {
+    "id": "eq-001",
+    "query": "For God so loved the world",
+    "expected": ["JHN.3.16"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-002",
+    "query": "The Lord is my shepherd",
+    "expected": ["PSA.23.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-003",
+    "query": "In the beginning God created the heavens and the earth",
+    "expected": ["GEN.1.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-004",
+    "query": "I can do all things through Christ who strengthens me",
+    "expected": ["PHP.4.13"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-005",
+    "query": "For I know the plans I have for you",
+    "expected": ["JER.29.11"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-006",
+    "query": "Trust in the Lord with all your heart",
+    "expected": ["PRO.3.5"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-007",
+    "query": "The Lord is my light and my salvation",
+    "expected": ["PSA.27.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-008",
+    "query": "Come to me, all you who labor and are heavily burdened",
+    "expected": ["MAT.11.28"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-009",
+    "query": "Jesus wept",
+    "expected": ["JHN.11.35"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-010",
+    "query": "Your word is a lamp to my feet",
+    "expected": ["PSA.119.105"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-011",
+    "query": "Be still, and know that I am God",
+    "expected": ["PSA.46.10"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-012",
+    "query": "Create in me a clean heart, O God",
+    "expected": ["PSA.51.10"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-013",
+    "query": "The fear of the Lord is the beginning of wisdom",
+    "expected": ["PRO.9.10"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-014",
+    "query": "But they who wait for the Lord will renew their strength",
+    "expected": ["ISA.40.31"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-015",
+    "query": "He has shown you, O man, what is good",
+    "expected": ["MIC.6.8"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-016",
+    "query": "I am the way, the truth, and the life",
+    "expected": ["JHN.14.6"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-017",
+    "query": "Love your neighbor as yourself",
+    "expected": ["MRK.12.31"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-018",
+    "query": "In the beginning was the Word",
+    "expected": ["JHN.1.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-019",
+    "query": "Blessed are the poor in spirit",
+    "expected": ["MAT.5.3"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-020",
+    "query": "You will know the truth, and the truth will make you free",
+    "expected": ["JHN.8.32"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-021",
+    "query": "This is the day that the Lord has made",
+    "expected": ["PSA.118.24"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-022",
+    "query": "The Lord bless you, and keep you",
+    "expected": ["NUM.6.24"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-023",
+    "query": "Man shall not live by bread alone",
+    "expected": ["MAT.4.4"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-024",
+    "query": "I have been crucified with Christ",
+    "expected": ["GAL.2.20"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-025",
+    "query": "Rejoice in the Lord always",
+    "expected": ["PHP.4.4"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-026",
+    "query": "Faith is assurance of things hoped for",
+    "expected": ["HEB.11.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-027",
+    "query": "God is our refuge and strength",
+    "expected": ["PSA.46.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-028",
+    "query": "The earth is the Lord's, and its fullness",
+    "expected": ["PSA.24.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-029",
+    "query": "A soft answer turns away wrath",
+    "expected": ["PRO.15.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-030",
+    "query": "Remember now your Creator in the days of your youth",
+    "expected": ["ECC.12.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-031",
+    "query": "To everything there is a season",
+    "expected": ["ECC.3.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-032",
+    "query": "How good and how pleasant it is for brothers to dwell together in unity",
+    "expected": ["PSA.133.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-033",
+    "query": "The steadfast love of the Lord never ceases",
+    "expected": ["LAM.3.22"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-034",
+    "query": "Not by might, nor by power, but by my Spirit",
+    "expected": ["ZEC.4.6"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-035",
+    "query": "What does the Lord require of you but to do justly",
+    "expected": ["MIC.6.8"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Micah overlap with eq-015 is acceptable as a second quote form"
+  },
+  {
+    "id": "eq-036",
+    "query": "I know that my Redeemer lives",
+    "expected": ["JOB.19.25"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-037",
+    "query": "Can two walk together, unless they have agreed",
+    "expected": ["AMO.3.3"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Obscure OT"
+  },
+  {
+    "id": "eq-038",
+    "query": "Is there no balm in Gilead",
+    "expected": ["JER.8.22"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Obscure OT"
+  },
+  {
+    "id": "eq-039",
+    "query": "You are the Christ, the Son of the living God",
+    "expected": ["MAT.16.16"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "eq-040",
+    "query": "Behold, I stand at the door and knock",
+    "expected": ["REV.3.20"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "WEB wording"
+  },
+  {
+    "id": "pq-001",
+    "query": "God loved people so much that he gave his Son",
+    "expected": ["JHN.3.16"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase of John 3:16"
+  },
+  {
+    "id": "pq-002",
+    "query": "God mapped out a hopeful future for us, not a destructive one",
+    "expected": ["JER.29.11"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-003",
+    "query": "Lean on God instead of your own cleverness",
+    "expected": ["PRO.3.5"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-004",
+    "query": "Those who wait on God get their strength back like eagles",
+    "expected": ["ISA.40.31"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-005",
+    "query": "Jesus invites exhausted people to come and rest",
+    "expected": ["MAT.11.28"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-006",
+    "query": "Christ is the only path to the Father",
+    "expected": ["JHN.14.6"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-007",
+    "query": "Scripture lights the path I walk",
+    "expected": ["PSA.119.105"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-008",
+    "query": "God shepherds me so I lack nothing essential",
+    "expected": ["PSA.23.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-009",
+    "query": "God started everything by speaking the world into being",
+    "expected": ["GEN.1.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-010",
+    "query": "I can handle what I face because Christ supplies the strength",
+    "expected": ["PHP.4.13"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-011",
+    "query": "Treat other people with the same care you want for yourself",
+    "expected": ["MRK.12.31"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-012",
+    "query": "Stop striving and recognise that God is in charge",
+    "expected": ["PSA.46.10"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-013",
+    "query": "Ask God to remake my inner life",
+    "expected": ["PSA.51.10"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-014",
+    "query": "Wisdom starts with reverent awe of God",
+    "expected": ["PRO.9.10"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-015",
+    "query": "God already told us the good life: justice, kindness, humility",
+    "expected": ["MIC.6.8"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-016",
+    "query": "Jesus cried at his friend's tomb",
+    "expected": ["JHN.11.35"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-017",
+    "query": "The Word already existed before anything else",
+    "expected": ["JHN.1.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-018",
+    "query": "Truth sets people free once they actually know it",
+    "expected": ["JHN.8.32"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-019",
+    "query": "People who know they are spiritually empty are blessed",
+    "expected": ["MAT.5.3"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-020",
+    "query": "Today is a gift God made, so we should celebrate it",
+    "expected": ["PSA.118.24"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-021",
+    "query": "May God guard and keep you",
+    "expected": ["NUM.6.24"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-022",
+    "query": "Food is not enough; we need every word God speaks",
+    "expected": ["MAT.4.4"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-023",
+    "query": "My old self died with Jesus and now he lives in me",
+    "expected": ["GAL.2.20"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-024",
+    "query": "Keep choosing joy in God, not just once",
+    "expected": ["PHP.4.4"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-025",
+    "query": "Faith is being sure about what we hope for but cannot see yet",
+    "expected": ["HEB.11.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-026",
+    "query": "When trouble hits, God is the safe place we run to",
+    "expected": ["PSA.46.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-027",
+    "query": "Gentle words defuse someone else's anger",
+    "expected": ["PRO.15.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-028",
+    "query": "Don't wait until you are old to take your Maker seriously",
+    "expected": ["ECC.12.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-029",
+    "query": "Life has appointed times for opposite experiences",
+    "expected": ["ECC.3.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-030",
+    "query": "God's loyal love does not run out",
+    "expected": ["LAM.3.22"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-031",
+    "query": "Victory will not come from military muscle but from God's Spirit",
+    "expected": ["ZEC.4.6"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-032",
+    "query": "Even after death I know I have a living Redeemer",
+    "expected": ["JOB.19.25"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-033",
+    "query": "Agreement is the condition for walking the same road",
+    "expected": ["AMO.3.3"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-034",
+    "query": "Is there no healing left for this wounded people",
+    "expected": ["JER.8.22"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-035",
+    "query": "Peter named Jesus as the Messiah, God's Son",
+    "expected": ["MAT.16.16"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-036",
+    "query": "Jesus is outside asking to be let in",
+    "expected": ["REV.3.20"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-037",
+    "query": "Everything on earth belongs to God",
+    "expected": ["PSA.24.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-038",
+    "query": "Unity among God's people is a beautiful thing",
+    "expected": ["PSA.133.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-039",
+    "query": "God's light is what keeps me from living in fear",
+    "expected": ["PSA.27.1"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "paraphrase"
+  },
+  {
+    "id": "pq-040",
+    "query": "Christ is the one who gives my life its current shape",
+    "expected": ["GAL.2.20"],
+    "class": "paraphrase",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "second paraphrase of Gal 2:20"
+  },
+  {
+    "id": "cq-001",
+    "query": "We shouldn't worry about tomorrow",
+    "expected": ["MAT.6.34"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "§62 example"
+  },
+  {
+    "id": "cq-002",
+    "query": "God is in control even when life feels chaotic",
+    "expected": ["PSA.46.10"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-003",
+    "query": "People need more than material provision to live well",
+    "expected": ["MAT.4.4"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-004",
+    "query": "Anxiety is eased by handing requests to God",
+    "expected": ["PHP.4.6"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-005",
+    "query": "Generosity toward the poor is lending to God",
+    "expected": ["PRO.19.17"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-006",
+    "query": "Pride comes before a collapse",
+    "expected": ["PRO.16.18"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-007",
+    "query": "Hidden sin is not hidden from God",
+    "expected": ["PSA.139.7"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual - where can I go"
+  },
+  {
+    "id": "cq-008",
+    "query": "Children are a blessing not a burden",
+    "expected": ["PSA.127.3"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-009",
+    "query": "Revenge belongs to God not to us",
+    "expected": ["ROM.12.19"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-010",
+    "query": "We should care for creation because it is God's",
+    "expected": ["PSA.24.1"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-011",
+    "query": "Suffering can produce endurance and character",
+    "expected": ["ROM.5.3"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-012",
+    "query": "The tongue can do enormous damage",
+    "expected": ["JAS.3.6"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-013",
+    "query": "True religion looks after widows and orphans",
+    "expected": ["JAS.1.27"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-014",
+    "query": "Money cannot be our master if God is",
+    "expected": ["MAT.6.24"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-015",
+    "query": "Everyone has sinned and needs grace",
+    "expected": ["ROM.3.23"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-016",
+    "query": "Death is not the end for those in Christ",
+    "expected": ["1TH.4.16"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-017",
+    "query": "The church is one body with many roles",
+    "expected": ["1CO.12.12"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-018",
+    "query": "Love is more important than spiritual gifts",
+    "expected": ["1CO.13.2"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-019",
+    "query": "Government authority is not outside God's purpose",
+    "expected": ["ROM.13.1"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-020",
+    "query": "Idleness in waiting for the end is wrong",
+    "expected": ["2TH.3.10"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-021",
+    "query": "Hospitality to strangers can be hospitality to angels",
+    "expected": ["HEB.13.2"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-022",
+    "query": "Marriage should be honoured by everyone",
+    "expected": ["HEB.13.4"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-023",
+    "query": "Older people still bear fruit in God's house",
+    "expected": ["PSA.92.14"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "obscure"
+  },
+  {
+    "id": "cq-024",
+    "query": "A good name outweighs riches",
+    "expected": ["PRO.22.1"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-025",
+    "query": "Injustice to workers is a cry God hears",
+    "expected": ["JAS.5.4"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-026",
+    "query": "We are supposed to carry one another's burdens",
+    "expected": ["GAL.6.2"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-027",
+    "query": "Rest is part of God's design for people",
+    "expected": ["EXO.20.8"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Sabbath commandment"
+  },
+  {
+    "id": "cq-028",
+    "query": "Foreigners should be treated with the memory of being foreigners",
+    "expected": ["LEV.19.34"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-029",
+    "query": "Partiality in church based on wealth is sin",
+    "expected": ["JAS.2.1"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-030",
+    "query": "Hope should be ready to be explained",
+    "expected": ["1PE.3.15"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-031",
+    "query": "Younger people should learn from the faithful older ones",
+    "expected": ["TIT.2.3"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual - older women"
+  },
+  {
+    "id": "cq-032",
+    "query": "God's power shows up in human weakness",
+    "expected": ["2CO.12.9"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-033",
+    "query": "We should not grow numb to doing good",
+    "expected": ["GAL.6.9"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-034",
+    "query": "Every person will give an account to God",
+    "expected": ["ROM.14.12"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-035",
+    "query": "The beginning of knowledge is humility before God",
+    "expected": ["PRO.1.7"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-036",
+    "query": "Worship without justice is rejected",
+    "expected": ["AMO.5.21"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "obscure prophetic"
+  },
+  {
+    "id": "cq-037",
+    "query": "Leaders will be judged more strictly",
+    "expected": ["JAS.3.1"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-038",
+    "query": "Contentment matters more than accumulation",
+    "expected": ["1TI.6.6"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-039",
+    "query": "Light cannot be hidden if it is genuine",
+    "expected": ["MAT.5.14"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "cq-040",
+    "query": "Forgiving others is bound up with being forgiven",
+    "expected": ["MAT.6.14"],
+    "class": "conceptual",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "conceptual"
+  },
+  {
+    "id": "sq-001",
+    "query": "God can turn difficult circumstances toward His purpose",
+    "expected": ["ROM.8.28"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "§62 example"
+  },
+  {
+    "id": "sq-002",
+    "query": "Grace means you stop trying to earn what God already gave",
+    "expected": ["EPH.2.8"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-003",
+    "query": "The grave was not strong enough to keep Jesus down",
+    "expected": ["MAT.28.6"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-004",
+    "query": "When you feel empty, the blessing starts with admitting it",
+    "expected": ["MAT.5.3"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-005",
+    "query": "Your past does not get the last word if you are in Christ",
+    "expected": ["2CO.5.17"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-006",
+    "query": "God is not far from the person who is breaking",
+    "expected": ["PSA.34.18"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-007",
+    "query": "The cross was not plan B after we failed; it was the plan",
+    "expected": ["ACT.2.23"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-008",
+    "query": "You do not fight for victory, you fight from it",
+    "expected": ["1CO.15.57"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-009",
+    "query": "The enemy wants you isolated because wolves hunt stragglers",
+    "expected": ["1PE.5.8"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-010",
+    "query": "If Jesus set you free, you do not have to live like a slave to that old thing",
+    "expected": ["JHN.8.36"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-011",
+    "query": "Some of you have been waiting so long you forgot God still writes endings",
+    "expected": ["HAB.2.3"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "obscure sermon"
+  },
+  {
+    "id": "sq-012",
+    "query": "Heaven is not bored with your request; keep knocking",
+    "expected": ["LUK.18.1"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-013",
+    "query": "The church is not a museum of saints, it is a hospital",
+    "expected": ["MRK.2.17"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-014",
+    "query": "Your weakness is the stage where God's strength gets the microphone",
+    "expected": ["2CO.12.9"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-015",
+    "query": "Stop measuring your life by the highlight reel of someone else's calling",
+    "expected": ["JHN.21.22"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-016",
+    "query": "Peace is not the absence of the storm; it is the presence of Jesus in the boat",
+    "expected": ["MRK.4.39"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-017",
+    "query": "God is not asking you to understand the whole map, just the next step of obedience",
+    "expected": ["PRO.3.5"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-018",
+    "query": "The same Spirit who raised Jesus lives in ordinary believers",
+    "expected": ["ROM.8.11"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-019",
+    "query": "You cannot love God whom you have not seen and hate the sibling you see",
+    "expected": ["1JN.4.20"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-020",
+    "query": "Idols today rarely look like statues; they look like the thing you cannot fast from",
+    "expected": ["COL.3.5"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-021",
+    "query": "The harvest is still plentiful and the workers are still few",
+    "expected": ["MAT.9.37"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-022",
+    "query": "Do not despise the day of small beginnings in this church",
+    "expected": ["ZEC.4.10"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "obscure sermon"
+  },
+  {
+    "id": "sq-023",
+    "query": "God opposes the proud, so humility is not optional branding",
+    "expected": ["JAS.4.6"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-024",
+    "query": "If God is for us, the accusation does not get the verdict",
+    "expected": ["ROM.8.31"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-025",
+    "query": "Your labour in the Lord is not a waste even when nobody clapped",
+    "expected": ["1CO.15.58"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-026",
+    "query": "The word we preach is not a TED talk; it is seed that can grow",
+    "expected": ["ISA.55.11"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-027",
+    "query": "Some walls only come down when we walk around them in obedience longer than we wanted",
+    "expected": ["JOS.6.20"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-028",
+    "query": "God chose what the world calls foolish to shame the impressive",
+    "expected": ["1CO.1.27"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-029",
+    "query": "You were saved to walk in the good works God already prepared",
+    "expected": ["EPH.2.10"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-030",
+    "query": "Bitterness is a root that poisons more than the person who planted it",
+    "expected": ["HEB.12.15"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-031",
+    "query": "The Lord knows how to rescue the godly from a trial and how to keep the unrighteous for judgment",
+    "expected": ["2PE.2.9"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "obscure sermon"
+  },
+  {
+    "id": "sq-032",
+    "query": "Do not let the sun set on your anger and give the devil a foothold",
+    "expected": ["EPH.4.26"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-033",
+    "query": "Jesus did not come to be served; he came with a towel",
+    "expected": ["MRK.10.45"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-034",
+    "query": "The blood still speaks a better word than whatever you did last week",
+    "expected": ["HEB.12.24"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-035",
+    "query": "When you fast, do not perform holiness for an audience",
+    "expected": ["MAT.6.16"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-036",
+    "query": "A bruised reed he will not break; some of you are that reed",
+    "expected": ["ISA.42.3"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-037",
+    "query": "God is able to do more than the prayer you were afraid to pray",
+    "expected": ["EPH.3.20"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-038",
+    "query": "Return to your first love; the activity is not the same as the affection",
+    "expected": ["REV.2.4"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-039",
+    "query": "Dry bones can still live if the word and the breath come together",
+    "expected": ["EZK.37.5"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "sq-040",
+    "query": "The joy of the Lord is not a mood; it is strength for the tired",
+    "expected": ["NEH.8.10"],
+    "class": "sermon_phrasing",
+    "language": "en",
+    "surface": "spoken",
+    "provenance": "sermon phrasing"
+  },
+  {
+    "id": "mv-001",
+    "query": "Nothing in creation can separate us from God's love",
+    "expected": ["ROM.8.38", "ROM.8.39"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "§62 example"
+  },
+  {
+    "id": "mv-002",
+    "query": "The Lord is my shepherd; I will not want, he makes me lie down in green pastures",
+    "expected": ["PSA.23.1", "PSA.23.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 23 opening"
+  },
+  {
+    "id": "mv-003",
+    "query": "God so loved the world that whoever believes will not perish but have eternal life",
+    "expected": ["JHN.3.16", "JHN.3.17"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "John 3:16-17"
+  },
+  {
+    "id": "mv-004",
+    "query": "Trust God completely and he will direct your paths",
+    "expected": ["PRO.3.5", "PRO.3.6"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Prov 3:5-6"
+  },
+  {
+    "id": "mv-005",
+    "query": "Those who wait on the Lord renew strength and will walk and not faint",
+    "expected": ["ISA.40.30", "ISA.40.31"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Isaiah 40"
+  },
+  {
+    "id": "mv-006",
+    "query": "Blessed are the poor in spirit and those who mourn",
+    "expected": ["MAT.5.3", "MAT.5.4"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Beatitudes"
+  },
+  {
+    "id": "mv-007",
+    "query": "Love is patient and kind and does not envy",
+    "expected": ["1CO.13.4", "1CO.13.5"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Love chapter"
+  },
+  {
+    "id": "mv-008",
+    "query": "The Lord bless you and keep you and make his face shine on you",
+    "expected": ["NUM.6.24", "NUM.6.25"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Aaronic blessing"
+  },
+  {
+    "id": "mv-009",
+    "query": "Create in me a clean heart and renew a right spirit",
+    "expected": ["PSA.51.10", "PSA.51.11"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 51"
+  },
+  {
+    "id": "mv-010",
+    "query": "Come to me and take my yoke, for I am gentle",
+    "expected": ["MAT.11.28", "MAT.11.29"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Matthew 11"
+  },
+  {
+    "id": "mv-011",
+    "query": "In the beginning was the Word and the Word was with God",
+    "expected": ["JHN.1.1", "JHN.1.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "John prologue"
+  },
+  {
+    "id": "mv-012",
+    "query": "I am the true vine and my Father is the gardener",
+    "expected": ["JHN.15.1", "JHN.15.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "John 15"
+  },
+  {
+    "id": "mv-013",
+    "query": "The Lord is my light and salvation; whom shall I fear",
+    "expected": ["PSA.27.1", "PSA.27.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 27"
+  },
+  {
+    "id": "mv-014",
+    "query": "He has shown you what is good: do justice, love mercy, walk humbly",
+    "expected": ["MIC.6.7", "MIC.6.8"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "single verse that is a cluster; add MIC.6.7 as setup"
+  },
+  {
+    "id": "mv-015",
+    "query": "By grace you have been saved through faith, not from yourselves",
+    "expected": ["EPH.2.8", "EPH.2.9"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Ephesians 2"
+  },
+  {
+    "id": "mv-016",
+    "query": "All have sinned and are justified freely by grace",
+    "expected": ["ROM.3.23", "ROM.3.24"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Romans 3"
+  },
+  {
+    "id": "mv-017",
+    "query": "Do not be anxious, but in everything by prayer with thanksgiving",
+    "expected": ["PHP.4.6", "PHP.4.7"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Philippians 4"
+  },
+  {
+    "id": "mv-018",
+    "query": "The fruit of the Spirit is love, joy, peace, patience",
+    "expected": ["GAL.5.22", "GAL.5.23"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Galatians 5"
+  },
+  {
+    "id": "mv-019",
+    "query": "Put on the whole armor of God so you can stand against the devil",
+    "expected": ["EPH.6.11", "EPH.6.12"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Ephesians 6"
+  },
+  {
+    "id": "mv-020",
+    "query": "The Lord is my rock and fortress, my God in whom I trust",
+    "expected": ["PSA.18.2", "PSA.18.3"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 18"
+  },
+  {
+    "id": "mv-021",
+    "query": "Jesus is the resurrection and the life; whoever believes will live even if they die",
+    "expected": ["JHN.11.25", "JHN.11.26"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "John 11"
+  },
+  {
+    "id": "mv-022",
+    "query": "Great is the mystery: God was revealed in the flesh",
+    "expected": ["1TI.3.15", "1TI.3.16"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "single dense verse; pair with 1TI.3.15"
+  },
+  {
+    "id": "mv-023",
+    "query": "Seek first the kingdom and these things will be added",
+    "expected": ["MAT.6.33", "MAT.6.34"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Matthew 6"
+  },
+  {
+    "id": "mv-024",
+    "query": "The Spirit helps us in our weakness and intercedes with groanings",
+    "expected": ["ROM.8.26", "ROM.8.27"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Romans 8"
+  },
+  {
+    "id": "mv-025",
+    "query": "If my people who are called by my name humble themselves and pray",
+    "expected": ["2CH.7.13", "2CH.7.14"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "often quoted as a unit; add 2CH.7.13"
+  },
+  {
+    "id": "mv-026",
+    "query": "Though I walk through the valley I will fear no evil, your rod and staff comfort me",
+    "expected": ["PSA.23.4", "PSA.23.5"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 23 valley"
+  },
+  {
+    "id": "mv-027",
+    "query": "Let this mind be in you which was also in Christ, who emptied himself",
+    "expected": ["PHP.2.5", "PHP.2.6", "PHP.2.7"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Philippians 2 hymn"
+  },
+  {
+    "id": "mv-028",
+    "query": "These three remain: faith, hope, and love, and the greatest is love",
+    "expected": ["1CO.13.12", "1CO.13.13"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "end of love chapter; include 1CO.13.12"
+  },
+  {
+    "id": "mv-029",
+    "query": "I have fought the good fight, finished the race, kept the faith",
+    "expected": ["2TI.4.7", "2TI.4.8"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Paul's farewell"
+  },
+  {
+    "id": "mv-030",
+    "query": "The heavens declare God's glory and the sky shows his handiwork",
+    "expected": ["PSA.19.1", "PSA.19.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 19"
+  },
+  {
+    "id": "mv-031",
+    "query": "Behold I create new heavens and a new earth; the former things will not be remembered",
+    "expected": ["ISA.65.17", "ISA.65.18"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Isaiah 65"
+  },
+  {
+    "id": "mv-032",
+    "query": "Then I saw a new heaven and a new earth, the first had passed away",
+    "expected": ["REV.21.1", "REV.21.2"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Revelation 21"
+  },
+  {
+    "id": "mv-033",
+    "query": "Dry bones, hear the word of the Lord; I will cause breath to enter you",
+    "expected": ["EZK.37.4", "EZK.37.5"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Ezekiel 37"
+  },
+  {
+    "id": "mv-034",
+    "query": "The Lord is gracious and merciful, slow to anger, abounding in love",
+    "expected": ["PSA.103.8", "PSA.103.9"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 103"
+  },
+  {
+    "id": "mv-035",
+    "query": "Train up a child in the way and even when old they will not depart",
+    "expected": ["PRO.22.5", "PRO.22.6"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "often a single; include PRO.22.5 as adjacent"
+  },
+  {
+    "id": "mv-036",
+    "query": "Bless the Lord, O my soul, and forget not all his benefits, who forgives iniquity",
+    "expected": ["PSA.103.2", "PSA.103.3"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Psalm 103 benefits"
+  },
+  {
+    "id": "mv-037",
+    "query": "You are the salt of the earth and the light of the world",
+    "expected": ["MAT.5.13", "MAT.5.14"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Matthew 5"
+  },
+  {
+    "id": "mv-038",
+    "query": "Go therefore and make disciples of all nations, baptizing them",
+    "expected": ["MAT.28.19", "MAT.28.20"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Great Commission"
+  },
+  {
+    "id": "mv-039",
+    "query": "The thief comes to steal; I came that they may have life abundantly",
+    "expected": ["JHN.10.9", "JHN.10.10"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "plus JHN.10.9"
+  },
+  {
+    "id": "mv-040",
+    "query": "He was wounded for our transgressions and by his stripes we are healed",
+    "expected": ["ISA.53.5", "ISA.53.6"],
+    "class": "multi_verse",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "Isaiah 53"
+  },
+  {
+    "id": "xt-001",
+    "query": "For God so loved the world, that he gave his only begotten Son",
+    "expected": ["JHN.3.16"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-002",
+    "query": "The LORD is my shepherd; I shall not want",
+    "expected": ["PSA.23.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-003",
+    "query": "Trust in the LORD with all thine heart; and lean not unto thine own understanding",
+    "expected": ["PRO.3.5"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-004",
+    "query": "And we know that all things work together for good to them that love God",
+    "expected": ["ROM.8.28"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-005",
+    "query": "I can do all things through Christ which strengtheneth me",
+    "expected": ["PHP.4.13"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-006",
+    "query": "For I know the thoughts that I think toward you, saith the LORD",
+    "expected": ["JER.29.11"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-007",
+    "query": "Come unto me, all ye that labour and are heavy laden",
+    "expected": ["MAT.11.28"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-008",
+    "query": "Thy word is a lamp unto my feet, and a light unto my path",
+    "expected": ["PSA.119.105"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-009",
+    "query": "Create in me a clean heart, O God; and renew a right spirit within me",
+    "expected": ["PSA.51.10"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-010",
+    "query": "But they that wait upon the LORD shall renew their strength",
+    "expected": ["ISA.40.31"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-011",
+    "query": "He hath shewed thee, O man, what is good",
+    "expected": ["MIC.6.8"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-012",
+    "query": "Jesus saith unto him, I am the way, the truth, and the life",
+    "expected": ["JHN.14.6"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-013",
+    "query": "In the beginning was the Word, and the Word was with God, and the Word was God",
+    "expected": ["JHN.1.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-014",
+    "query": "And ye shall know the truth, and the truth shall make you free",
+    "expected": ["JHN.8.32"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-015",
+    "query": "This is the day which the LORD hath made",
+    "expected": ["PSA.118.24"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-016",
+    "query": "Man shall not live by bread alone, but by every word that proceedeth out of the mouth of God",
+    "expected": ["MAT.4.4"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-017",
+    "query": "I am crucified with Christ: nevertheless I live",
+    "expected": ["GAL.2.20"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-018",
+    "query": "Rejoice in the Lord alway: and again I say, Rejoice",
+    "expected": ["PHP.4.4"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-019",
+    "query": "Now faith is the substance of things hoped for, the evidence of things not seen",
+    "expected": ["HEB.11.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-020",
+    "query": "A soft answer turneth away wrath",
+    "expected": ["PRO.15.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-021",
+    "query": "To every thing there is a season, and a time to every purpose under the heaven",
+    "expected": ["ECC.3.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-022",
+    "query": "It is of the LORD'S mercies that we are not consumed",
+    "expected": ["LAM.3.22"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-023",
+    "query": "Not by might, nor by power, but by my spirit, saith the LORD of hosts",
+    "expected": ["ZEC.4.6"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-024",
+    "query": "For I know that my redeemer liveth",
+    "expected": ["JOB.19.25"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-025",
+    "query": "Can two walk together, except they be agreed",
+    "expected": ["AMO.3.3"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-026",
+    "query": "Is there no balm in Gilead; is there no physician there",
+    "expected": ["JER.8.22"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-027",
+    "query": "Thou art the Christ, the Son of the living God",
+    "expected": ["MAT.16.16"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-028",
+    "query": "Behold, I stand at the door, and knock",
+    "expected": ["REV.3.20"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-029",
+    "query": "The earth is the LORD'S, and the fulness thereof",
+    "expected": ["PSA.24.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-030",
+    "query": "Behold, how good and how pleasant it is for brethren to dwell together in unity",
+    "expected": ["PSA.133.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-031",
+    "query": "The LORD is my light and my salvation; whom shall I fear",
+    "expected": ["PSA.27.1"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-032",
+    "query": "Take therefore no thought for the morrow",
+    "expected": ["MAT.6.34"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-033",
+    "query": "Be careful for nothing; but in every thing by prayer and supplication",
+    "expected": ["PHP.4.6"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-034",
+    "query": "For all have sinned, and come short of the glory of God",
+    "expected": ["ROM.3.23"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-035",
+    "query": "For by grace are ye saved through faith",
+    "expected": ["EPH.2.8"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-036",
+    "query": "Charity suffereth long, and is kind",
+    "expected": ["1CO.13.4"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-037",
+    "query": "Ye are the salt of the earth",
+    "expected": ["MAT.5.13"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-038",
+    "query": "Go ye therefore, and teach all nations",
+    "expected": ["MAT.28.19"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-039",
+    "query": "The thief cometh not, but for to steal, and to kill, and to destroy",
+    "expected": ["JHN.10.10"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "xt-040",
+    "query": "But he was wounded for our transgressions, he was bruised for our iniquities",
+    "expected": ["ISA.53.5"],
+    "class": "exact_quotation",
+    "language": "en",
+    "surface": "typed",
+    "provenance": "KJV",
+    "wordingSource": "KJV"
+  },
+  {
+    "id": "es-001",
+    "query": "Porque de tal manera amó Dios al mundo",
+    "expected": ["JHN.3.16"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-002",
+    "query": "Jehová es mi pastor; nada me faltará",
+    "expected": ["PSA.23.1"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-003",
+    "query": "Confía en Jehová con todo tu corazón",
+    "expected": ["PRO.3.5"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-004",
+    "query": "Venid a mí todos los que estáis trabajados y cargados",
+    "expected": ["MAT.11.28"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-005",
+    "query": "Jesús le dijo: Yo soy el camino, y la verdad, y la vida",
+    "expected": ["JHN.14.6"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-006",
+    "query": "En el principio era el Verbo",
+    "expected": ["JHN.1.1"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-007",
+    "query": "No os afanéis por el día de mañana",
+    "expected": ["MAT.6.34"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-008",
+    "query": "Y sabemos que a los que aman a Dios, todas las cosas les ayudan a bien",
+    "expected": ["ROM.8.28"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-009",
+    "query": "Porque por gracia sois salvos por medio de la fe",
+    "expected": ["EPH.2.8"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-010",
+    "query": "El amor es sufrido, es benigno",
+    "expected": ["1CO.13.4"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-011",
+    "query": "Lámpara es a mis pies tu palabra",
+    "expected": ["PSA.119.105"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-012",
+    "query": "Crea en mí, oh Dios, un corazón limpio",
+    "expected": ["PSA.51.10"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-013",
+    "query": "Mas los que esperan a Jehová tendrán nuevas fuerzas",
+    "expected": ["ISA.40.31"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-014",
+    "query": "Oh hombre, él te ha declarado lo que es bueno",
+    "expected": ["MIC.6.8"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-015",
+    "query": "Todo lo puedo en Cristo que me fortalece",
+    "expected": ["PHP.4.13"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-016",
+    "query": "Por nada estéis afanosos",
+    "expected": ["PHP.4.6"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-017",
+    "query": "Por cuanto todos pecaron",
+    "expected": ["ROM.3.23"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-018",
+    "query": "Bienaventurados los pobres en espíritu",
+    "expected": ["MAT.5.3"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-019",
+    "query": "Id, y haced discípulos a todas las naciones",
+    "expected": ["MAT.28.19"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  },
+  {
+    "id": "es-020",
+    "query": "He aquí, yo estoy a la puerta y llamo",
+    "expected": ["REV.3.20"],
+    "class": "paraphrase",
+    "language": "es",
+    "surface": "typed",
+    "wordingSource": "es",
+    "provenance": "human-authored Spanish query against English pivot"
+  }
+]

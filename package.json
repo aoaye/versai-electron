@@ -28,7 +28,8 @@
     "test:unit": "jest --coverage tests/unit",
     "pretest:e2e": "node scripts/ensure-sqlite-native-bindings.mjs",
     "test:e2e": "playwright test",
-    "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --"
+    "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --",
+    "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
