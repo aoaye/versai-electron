@@ -1,6 +1,7 @@
 import {
   resolveBookAlias,
-  resetBookAliasCaches
+  resetBookAliasCaches,
+  getBookAbbreviationForNumber
 } from '../../../src/db/repositories/bookAliasRepository'
 import { bookAliases } from '../../../src/db/schema'
 import { normalizeBookAlias } from '../../../src/shared/bookAliasNormalization'
@@ -159,6 +160,26 @@ describe('bookAliasRepository', () => {
   it('falls back to English aliases when the translation language has no seed rows', () => {
     expect(resolveBookAlias('Gen', 'es')?.bookId).toBe('GEN')
     expect(resolveBookAlias('Gen', 'es')?.bookNumber).toBe(1)
+  })
+
+  it('returns null for empty or whitespace-only alias input', () => {
+    expect(resolveBookAlias('')).toBeNull()
+    expect(resolveBookAlias('   ')).toBeNull()
+  })
+
+  it('keeps the legacy first-match winner for the nm alias collision (Numbers, not Nahum)', () => {
+    expect(resolveBookAlias('nm', 'en')?.bookId).toBe('NUM')
+    expect(legacyResolveBookId('nm')).toBe('NUM')
+  })
+
+  it('returns standard three-letter abbreviations by book number', () => {
+    expect(getBookAbbreviationForNumber(1)).toBe('GEN')
+    expect(getBookAbbreviationForNumber(43)).toBe('JHN')
+    expect(getBookAbbreviationForNumber(66)).toBe('REV')
+  })
+
+  it('falls back to English abbreviations when the language has no abbreviation rows', () => {
+    expect(getBookAbbreviationForNumber(43, 'es')).toBe('JHN')
   })
 
   it('rejects duplicate normalised aliases for the same language', () => {

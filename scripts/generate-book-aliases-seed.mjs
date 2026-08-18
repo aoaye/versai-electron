@@ -271,7 +271,7 @@ const seen = new Set()
 function addRow(bookId, alias, kind) {
   const normalised = normalizeBookAlias(alias)
   const key = `en:${normalised}`
-  if (seen.has(key)) return
+  if (seen.has(key)) return // first book wins (e.g. NUM keeps "nm" before NAH)
   seen.add(key)
   const id = `book-alias-en-${bookId}-${normalised.replace(/[^a-z0-9]+/g, '-')}`
   rows.push({

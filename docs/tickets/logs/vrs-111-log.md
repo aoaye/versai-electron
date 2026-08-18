@@ -22,6 +22,24 @@
 
 **Verdict:** PASS after fallback fix.
 
+## Implementation Review — Iteration 2
+
+Triggered by user request to run full review loop without cutting corners.
+
+| Reviewer               | Verdict          | Notes                                                             |
+| ---------------------- | ---------------- | ----------------------------------------------------------------- |
+| Bugbot                 | PASS             | No bugs found                                                     |
+| Security               | PASS             | Parameterized SELECT only; FK + unique index; no medium+ findings |
+| General (7 dimensions) | CHANGES_REQUIRED | Per-verse abbreviation SQL on import; missing tests               |
+
+**Fixes applied:**
+
+- Cached abbreviations per language in `getBookAbbreviationForNumber()` (one query per language, not per verse).
+- Added tests: `bookAliasNormalization.test.ts`, `nm` collision, empty input, abbreviation fallback, `bibleRepository.test.ts` install path.
+- Documented `nm` first-wins in seed generator.
+
+**Verdict:** Re-review required (iteration 3).
+
 ## Completion Summary
 
 VRS-111 replaces the duplicated hardcoded book tables with a `book_aliases` SQLite table seeded from `src/db/data/book-aliases-en.json` (272 English rows with `DISPLAY_NAME`, `ABBREVIATION`, `ORDINAL_FORM`, and `COMMON_VARIANT` kinds).

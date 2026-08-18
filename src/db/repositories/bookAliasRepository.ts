@@ -16,6 +16,48 @@ const PROTESTANT_CANON_ID = 'PROTESTANT'
 let bookNumberToIdCache: Map<number, string> | null = null
 let bookIdToNumberCache: Map<string, number> | null = null
 let displayNameCache: Map<string, string> | null = null
+let abbreviationCache: Map<string, string> | null = null
+
+function pickPreferredAbbreviation(aliases: string[]): string {
+  const upper = aliases.find((alias) => alias === alias.toUpperCase() && alias.length >= 3)
+  if (upper) return upper
+  const first = aliases[0]
+  return first ? first.toUpperCase() : ''
+}
+
+function ensureAbbreviationCache(languageTag: string): void {
+  const cacheKeyPrefix = `${languageTag}:`
+  if (
+    abbreviationCache &&
+    [...abbreviationCache.keys()].some((key) => key.startsWith(cacheKeyPrefix))
+  ) {
+    return
+  }
+
+  const db = getDb()
+  const rows = db
+    .select({
+      bookId: bookAliases.bookId,
+      alias: bookAliases.alias
+    })
+    .from(bookAliases)
+    .where(and(eq(bookAliases.languageTag, languageTag), eq(bookAliases.aliasKind, 'ABBREVIATION')))
+    .all()
+
+  if (!abbreviationCache) {
+    abbreviationCache = new Map()
+  }
+
+  const grouped = new Map<string, string[]>()
+  for (const row of rows) {
+    const aliases = grouped.get(row.bookId) ?? []
+    aliases.push(row.alias)
+    grouped.set(row.bookId, aliases)
+  }
+  for (const [bookId, aliases] of grouped) {
+    abbreviationCache.set(`${languageTag}:${bookId}`, pickPreferredAbbreviation(aliases) || bookId)
+  }
+}
 
 function ensureBookCaches(): void {
   if (!bookNumberToIdCache || !bookIdToNumberCache) {
@@ -110,35 +152,14 @@ export function getBookAbbreviationForNumber(bookNumber: number, languageTag = '
   const bookId = bookNumberToIdCache?.get(bookNumber)
   if (!bookId) return `BK${bookNumber}`
 
-  const db = getDb()
-  const row = db
-    .select({ alias: bookAliases.alias })
-    .from(bookAliases)
-    .where(
-      and(
-        eq(bookAliases.bookId, bookId),
-        eq(bookAliases.languageTag, languageTag),
-        eq(bookAliases.aliasKind, 'ABBREVIATION')
-      )
-    )
-    .all()
-    .find((entry) => entry.alias === entry.alias.toUpperCase() && entry.alias.length >= 3)
+  ensureAbbreviationCache(languageTag)
+  let abbrev = abbreviationCache?.get(`${languageTag}:${bookId}`)
+  if (!abbrev && languageTag !== 'en') {
+    ensureAbbreviationCache('en')
+    abbrev = abbreviationCache?.get(`en:${bookId}`)
+  }
 
-  if (row) return row.alias
-
-  const fallback = db
-    .select({ alias: bookAliases.alias })
-    .from(bookAliases)
-    .where(
-      and(
-        eq(bookAliases.bookId, bookId),
-        eq(bookAliases.languageTag, languageTag),
-        eq(bookAliases.aliasKind, 'ABBREVIATION')
-      )
-    )
-    .get()
-
-  return fallback?.alias.toUpperCase() ?? bookId
+  return abbrev ?? bookId
 }
 
 /** Reset caches — for unit tests only. */
@@ -146,4 +167,5 @@ export function resetBookAliasCaches(): void {
   bookNumberToIdCache = null
   bookIdToNumberCache = null
   displayNameCache = null
+  abbreviationCache = null
 }
