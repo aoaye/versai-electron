@@ -682,13 +682,60 @@ Development/test transport proving transcript and suggestion event parity, recon
 > Added 2026-08-18. The first post-transcription intelligence feature. It begins with an authoritative factual
 > service history, then layers lyric-position interpretation and graduated operator assistance on top. Manual
 > actions remain authoritative and re-anchor later tracking; factual, interpreted, and synthesized records stay
-> distinct.
+> distinct. The core delivery path is VRS-163 → VRS-164 → VRS-165 → VRS-166 → VRS-167 → VRS-168 → VRS-169,
+> with VRS-161 supplying the event foundation. VRS-170 is an optional measured enhancement; VRS-171 enables only
+> the automation levels that VRS-169 explicitly passes.
 
 ### VRS-161 — Establish an Authoritative Service Event Stream
 Add explicit service-run boundaries and an append-only, typed event stream for operator actions and resulting
 Live presentation facts. Persist deterministic ordering, corrections, interruption recovery, and responsive
 Start/End Service controls without placing database work on the render path. This is the measurement and
 re-anchoring foundation for later lyric matching, suggestions, and service intelligence.
+
+### VRS-163 — Introduce the Canonical Lyric Tracking Model
+Build one versioned song/section-occurrence/slide/line document from the same parser and pagination path used for
+display. Repeated sections share content definitions but retain distinct arrangement occurrences; deterministic
+revision-scoped IDs prevent the tracker and rendered deck from developing competing lyric structures.
+
+### VRS-164 — Build the Lyric-Following Replay and Evaluation Harness
+Replay timestamped transcript, VAD, anchor, and labelled-position fixtures through production contracts under a
+virtual clock. Report structural accuracy, abstention, false matches/advances, latency, confidence calibration,
+and reacquisition before selecting algorithms or automation thresholds.
+
+### VRS-165 — Implement Transcript-to-Lyric Evidence Matching
+Produce bounded, explainable lexical/ordered-token and measurement-gated semantic evidence for local and global
+lyric candidates. Matching stays side-effect free; repeated occurrences retain equal content evidence so the
+temporal tracker—not arbitrary score order—chooses position.
+
+### VRS-166 — Implement the Adaptive Lyric Tracker State Machine
+Track section/slide/line position with hysteresis, dwell, repeat priors, manual anchors, and safe
+`TRACKING`/`AD_LIB`/`INSTRUMENTAL`/`UNCERTAIN`/`REACQUIRING` states. The pure replayable state machine predicts
+positions but cannot mutate Preview or Live.
+
+### VRS-167 — Orchestrate Live Lyric Tracking and Manual Re-Anchoring
+Own one active tracker for the song actually on Live, feed bounded stabilized transcript evidence, consume factual
+service/operator events, append interpreted position events asynchronously, and expose read-only snapshots. Manual
+presentation actions remain authoritative and persistence never blocks output.
+
+### VRS-168 — Ship Suggestion-Only Lyric Following
+Show honest current/suggested lyric positions and non-tracking states in a compact responsive operator surface.
+Snapshots never change Preview or Live; explicit cue/re-anchor actions reuse existing presentation commands and
+preserve focused keyboard behaviour.
+
+### VRS-169 — Calibrate Lyric Tracking and Expose Diagnostics
+Trace transcript evidence through matcher, tracker, suggestion, operator response, and factual display outcome;
+export privacy-safe diagnostics and calibrate Suggestions, Auto-select, and Auto-display independently against
+replay plus consented local sessions. Failed automation gates leave Suggestions Only usable.
+
+### VRS-170 — Select the Instrumental Tracking Strategy
+Compare VAD-only holding with bounded musical feature providers against accuracy, reacquisition, packaging,
+latency, sustained RTF, memory, and contention gates. Integrate a provider only if it measurably helps; otherwise
+retain the explicit no-op/VAD baseline without claiming instrumental section recognition.
+
+### VRS-171 — Enable Graduated Lyric Automation
+Enable calibrated Auto-select and Auto-display capabilities independently through the central automation guard and
+existing presentation commands. All non-tracking/stale/degraded states fail closed, and manual actions cancel,
+re-anchor, and temporarily suppress automation.
 
 ---
 
