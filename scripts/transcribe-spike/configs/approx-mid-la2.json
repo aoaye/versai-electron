@@ -1,0 +1,22 @@
+{
+  "id": "approx-mid-la2",
+  "family": "whisper",
+  "modelId": "fake-whisper-tiny",
+  "runtime": "fake",
+  "device": "cpu",
+  "policy": "local-agreement-2",
+  "chunkMs": 500,
+  "audioCtx": "default",
+  "placement": "main",
+  "queue": {
+    "capacityMs": 4000
+  },
+  "hardware": {
+    "tier": "mid",
+    "approximated": true,
+    "restriction": "taskset -c 0-5",
+    "actual": "Intel Ultra 7 155H \u00d7 22"
+  },
+  "audioPath": "scripts/transcribe-spike/fixtures/synthetic/sermon-shaped-12s.wav",
+  "referencePath": "scripts/transcribe-spike/testdata/references/synthetic-sermon.json"
+}

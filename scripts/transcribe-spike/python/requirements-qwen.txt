@@ -1,0 +1,8 @@
+# Isolated spike venv only. Do not add these to the Electron app root.
+# Official non-Apple Qwen3-ASR lane (VRS-134).
+# Default `pip install torch` on Linux pulls CUDA (~1 GiB extra). Use the CPU wheel:
+#   .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch
+#   .venv/bin/pip install 'transformers>=5.13.0' accelerate soundfile
+transformers>=5.13.0
+accelerate
+soundfile

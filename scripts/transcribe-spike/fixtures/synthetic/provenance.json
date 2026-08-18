@@ -1,0 +1,5 @@
+{
+  "provenance": "Synthetic speech-shaped 180 Hz bursts with 600 ms pauses. Not a human recording; no consent required. For queue/VAD/RTF harness tests, not WER of real ASR.",
+  "durationMs": 12000,
+  "sampleRate": 16000
+}

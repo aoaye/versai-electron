@@ -1,0 +1,23 @@
+<!doctype html>
+<html>
+  <body>
+    <canvas id="c" width="640" height="360"></canvas>
+    <script>
+      window.__frames = []
+      const ctx = document.getElementById('c').getContext('2d')
+      let last = performance.now()
+      let t = 0
+      function tick(now) {
+        window.__frames.push(now - last)
+        last = now
+        t += 0.05
+        ctx.fillStyle = '#111'
+        ctx.fillRect(0, 0, 640, 360)
+        ctx.fillStyle = '#4ade80'
+        ctx.fillRect(40 + Math.sin(t) * 80, 140, 120, 80)
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    </script>
+  </body>
+</html>

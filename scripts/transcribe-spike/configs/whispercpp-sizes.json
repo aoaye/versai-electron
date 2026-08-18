@@ -1,0 +1,64 @@
+{
+  "configs": [
+    {
+      "id": "runtime-whispercpp-base-la2-500",
+      "family": "whisper",
+      "modelId": "ggml-base.bin",
+      "runtime": "whisper-cpp",
+      "device": "native",
+      "policy": "local-agreement-2",
+      "chunkMs": 500,
+      "audioCtx": "default",
+      "placement": "main",
+      "queue": { "capacityMs": 8000 },
+      "hardware": { "tier": "high", "approximated": false },
+      "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+      "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+    },
+    {
+      "id": "runtime-whispercpp-base-la2-2000-ctx-768",
+      "family": "whisper",
+      "modelId": "ggml-base.bin",
+      "runtime": "whisper-cpp",
+      "device": "native",
+      "policy": "local-agreement-2",
+      "chunkMs": 2000,
+      "audioCtx": 768,
+      "placement": "main",
+      "queue": { "capacityMs": 8000 },
+      "hardware": { "tier": "high", "approximated": false },
+      "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+      "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+    },
+    {
+      "id": "runtime-whispercpp-small-q5_1-la2-500",
+      "family": "whisper",
+      "modelId": "ggml-small-q5_1.bin",
+      "runtime": "whisper-cpp",
+      "device": "native",
+      "policy": "local-agreement-2",
+      "chunkMs": 500,
+      "audioCtx": "default",
+      "placement": "main",
+      "queue": { "capacityMs": 8000 },
+      "hardware": { "tier": "high", "approximated": false },
+      "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+      "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+    },
+    {
+      "id": "runtime-whispercpp-small-q5_1-la2-2000-ctx-768",
+      "family": "whisper",
+      "modelId": "ggml-small-q5_1.bin",
+      "runtime": "whisper-cpp",
+      "device": "native",
+      "policy": "local-agreement-2",
+      "chunkMs": 2000,
+      "audioCtx": 768,
+      "placement": "main",
+      "queue": { "capacityMs": 8000 },
+      "hardware": { "tier": "high", "approximated": false },
+      "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+      "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+    }
+  ]
+}

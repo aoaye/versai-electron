@@ -1,0 +1,6 @@
+{
+  "source": "whisper.cpp samples/jfk.wav (public domain presidential recording, not a sermon).",
+  "url": "https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav",
+  "consent": "Public domain. Scripture tagged-WER is not scored on this clip; that metric is proven on the fake backend and synthetic reference.",
+  "note": "Used for real-ASR WER and audio-to-update latency. Synthetic tone remains for VAD/queue tests."
+}

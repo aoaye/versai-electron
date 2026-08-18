@@ -1,0 +1,5 @@
+{
+  "text": "Pastor James opened at First Baptist and read John 3:16 For God so loved the world then turned to Romans 8:28 for those who love God.",
+  "scripture": ["For God so loved the world", "for those who love God"],
+  "properNouns": ["James", "First Baptist", "John", "Romans"]
+}

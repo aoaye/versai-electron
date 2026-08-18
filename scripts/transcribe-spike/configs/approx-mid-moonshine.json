@@ -1,0 +1,22 @@
+{
+  "id": "family-moonshine-tiny-stream-500-mid",
+  "family": "moonshine",
+  "modelId": "onnx-community/moonshine-tiny-ONNX",
+  "runtime": "transformers-js",
+  "device": "cpu",
+  "policy": "moonshine-stream",
+  "chunkMs": 500,
+  "audioCtx": "default",
+  "placement": "main",
+  "queue": {
+    "capacityMs": 8000
+  },
+  "hardware": {
+    "tier": "mid",
+    "approximated": true,
+    "restriction": "taskset -c 0-5",
+    "actual": "Intel Ultra 7 155H \u00d7 22 logical"
+  },
+  "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+  "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+}
