@@ -420,7 +420,7 @@ One owner for agenda slides, `liveOutputText`, settings, and `localStorage`. **T
 Install shadcn/ui mapped onto existing tokens; replace Button/Input/Dialog/Tabs/Toast/Dropdown and add the 7 missing controls. **Makes the shadcn/ui entry in `project-aim.md` true.**
 
 ### VRS-101 — Implement Drag-Resizable Panes with Container-Query Density
-Real resizable panes via shadcn `resizable`, persisted sizes, per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.**
+Real resizable panes via shadcn `resizable`, persisted sizes, per-panel density tiers. **Fulfils the "resizable" claim made by VRS-011.** **Hotfix 2026-08-18:** left Agenda/library panes disappeared after merge (pixel min auto-collapse) → `vrs-101-hotfix`.
 
 ### VRS-102 — Scope Keyboard Shortcut Dispatch to the Focused Surface
 Focus-scoped key handling so lists and grids can claim arrows/Escape without moving the live slide or clearing output; retires `isTyping()`. **Unblocks VRS-104 and is a prerequisite for VRS-088.**

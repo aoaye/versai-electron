@@ -67,4 +67,18 @@ describe('WorkspaceLayout', () => {
     expect(screen.queryByText('browser-content')).not.toBeInTheDocument()
     expect(screen.getByText('editor')).toBeInTheDocument()
   })
+
+  it('keeps left pane children mounted when the pane is expanded', () => {
+    render(
+      <WorkspaceLayout
+        left={<div>agenda-and-library</div>}
+        topCenter={<div>preview</div>}
+        bottomCenter={<div>editor</div>}
+        bottom={<div>browser</div>}
+      />
+    )
+
+    expect(screen.getByText('agenda-and-library')).toBeInTheDocument()
+    expect(screen.getByLabelText('Collapse left panel')).toBeInTheDocument()
+  })
 })

@@ -74,6 +74,29 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
     .toEqual({ overflowOk: true, headerFits: true })
 }
 
+async function assertLeftLibraryPanesVisible(page: Page): Promise<void> {
+  const leftPanel = page.getByTestId('workspace-left')
+  const serviceFlow = page.getByTestId('service-flow')
+  const library = page.getByTestId('song-library-browser')
+
+  await expect(leftPanel).toBeVisible()
+  await expect(serviceFlow).toBeVisible()
+  await expect(library).toBeVisible()
+
+  await expect
+    .poll(async () => {
+      const leftBox = await leftPanel.boundingBox()
+      const serviceBox = await serviceFlow.boundingBox()
+      const libraryBox = await library.boundingBox()
+      return (
+        (leftBox?.width ?? 0) > 120 &&
+        (serviceBox?.height ?? 0) > 80 &&
+        (libraryBox?.height ?? 0) > 80
+      )
+    })
+    .toBe(true)
+}
+
 test.describe('workspace viewport matrix', () => {
   for (const size of VIEWPORTS) {
     test(`${size.width}x${size.height} has no horizontal overflow`, async () => {
@@ -84,6 +107,7 @@ test.describe('workspace viewport matrix', () => {
         const bounds = await setMainWindowSize(page, app, size)
         await dismissLaunchOverlay(page)
         await assertNoHorizontalOverflow(page)
+        await assertLeftLibraryPanesVisible(page)
 
         if (size.width === MAIN_WINDOW_MIN_WIDTH) {
           expect(bounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
@@ -103,6 +127,7 @@ test.describe('workspace viewport matrix', () => {
       await setMainWindowSize(page, app, { width: 1920, height: 1080 })
       await dismissLaunchOverlay(page)
       await assertNoHorizontalOverflow(page)
+      await assertLeftLibraryPanesVisible(page)
 
       const minBounds = await setMainWindowSize(page, app, {
         width: MAIN_WINDOW_MIN_WIDTH,
@@ -111,6 +136,7 @@ test.describe('workspace viewport matrix', () => {
       expect(minBounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
       expect(minBounds.height).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_HEIGHT)
       await assertNoHorizontalOverflow(page)
+      await assertLeftLibraryPanesVisible(page)
 
       const file = page.getByRole('button', { name: 'File', exact: true })
       await expect(file).toBeInViewport()
@@ -138,6 +164,7 @@ test.describe('workspace viewport matrix', () => {
       await expect(leftHandle).toBeVisible()
       await expect(rightHandle).toBeVisible()
       await expect(bottomHandle).toBeVisible()
+      await assertLeftLibraryPanesVisible(page)
 
       const before = await leftPanel.boundingBox()
       expect(before).not.toBeNull()
@@ -158,6 +185,7 @@ test.describe('workspace viewport matrix', () => {
       await assertNoHorizontalOverflow(page)
       await page.getByLabel('Expand left panel').click()
       await expect(page.getByLabel('Collapse left panel')).toBeVisible()
+      await assertLeftLibraryPanesVisible(page)
 
       await dragSeparatorTowardEdge(page, rightHandle, 'right')
       await expect(page.getByLabel('Expand right panel')).toBeVisible()

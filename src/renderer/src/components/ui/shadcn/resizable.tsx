@@ -12,7 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 
 const ResizablePanelGroup = ({ className, ...props }: GroupProps): React.JSX.Element => (
-  <Group className={cn('flex h-full w-full', className)} {...props} />
+  <Group className={cn('flex h-full min-h-0 min-w-0 w-full', className)} {...props} />
 )
 
 const ResizablePanel = Panel as React.ComponentType<PanelProps>

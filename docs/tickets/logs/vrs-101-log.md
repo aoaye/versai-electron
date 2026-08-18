@@ -207,3 +207,79 @@ addressed in the collapse-only retry), [implementation review](3897a111-1f9a-4d9
   `resize()` path.
 - Non-user `onLayoutChanged` must not re-apply stored percentages, or a 240px min on a
   smaller window fights the saved percent in a loop.
+
+## Regression hotfix — 2026-08-18
+
+**Branch:** `vrs-101-hotfix` from merged `main` (`e561fe3`)
+**Status:** In review
+**Verdict:** Proceed (do not defer to VRS-102)
+
+### Problem
+
+After merge, the service plan (Agenda) and song/scripture panes are gone. Both live in
+the left column (`LeftPanelStack`). Center editor, right preview, and bottom media can
+still show.
+
+`react-resizable-panels` v4 auto-collapses a `collapsible` panel when its size is below
+`minSize`. Left/right/bottom used pixel mins (240 / 240 / 180) with percentage defaults
+(26 / 24 / 30). On first paint the group width is often 0px (`0 < 240` → collapse). The
+Iteration 3 fix then only called `expand()` on non-user layout (no `resize()`), so the
+library restored a ~0 last size while React still had `collapsed: false`. Children stayed
+mounted inside a 0-width panel. E2E at 1920 never asserted Agenda/library visibility.
+
+### Fix
+
+- Use percentage `minSize` (`PANE_SIZE_MIN_PCT`) so the default layout cannot sit below
+  the collapse floor, including at 0px first paint once the group has a box.
+- On non-user layout, `restorePaneIfCollapsedAway` expands **and** resizes to the stored
+  percent when the live pane is collapsed or ≤1px.
+- Fill panel inners (`h-full w-full min-h-0 min-w-0 flex-col`) and give the shell
+  `flex-1 min-h-0`.
+- E2E asserts `service-flow` and `song-library-browser` have a non-zero box at 1024 and
+  1920, including after collapse/expand.
+
+### Blast radius
+
+- `WorkspaceLayout.tsx`, `paneLayout.ts`, `shadcn/resizable.tsx`
+- `ServiceFlow.tsx` / `SongLibraryBrowser.tsx` (`data-testid` + fill classes)
+- `tests/unit/paneLayout.test.ts`, `workspaceLayout.test.tsx`
+- `tests/e2e/workspace-viewport.test.ts`
+
+No IPC, store, or persist-shape change.
+
+### Implementation review — iteration 1 — 2026-08-18 — CHANGES_REQUIRED
+
+Reviewers: [Bugbot](0c0d9bd0-feed-4972-aace-64125f3d272c), [implementation review](7e319176-91f5-48e6-8cfb-3645394fa3a4)
+
+Bugbot: `restorePaneIfCollapsedAway` → `syncPersistedPane` skipped `resize()` when
+`asPercentage` already matched the stored percent but `inPixels` was 0 (the post-merge
+invisible-column case).
+
+Addressed: `syncPersistedPane` now resizes when `inPixels <= 1` or the percent differs.
+Removed unused `LEFT/RIGHT/BOTTOM_PANEL_MIN_SIZE_PX` exports. Added unit tests for the
+zero-pixel matching-percent path and for not expanding a user-collapsed pane.
+
+### Implementation review — iteration 2 — 2026-08-18 — PASS
+
+Reviewers: [Bugbot](834d5cd2-ca48-40d8-8738-e8f0d6cbd608) (no bugs),
+[implementation review](9cbe90fe-c9dc-44ca-970c-e78423c8acce) **PASS** on all seven
+dimensions.
+
+| Dimension    | Verdict |
+| ------------ | ------- |
+| UX           | PASS    |
+| Correctness  | PASS    |
+| Edge cases   | PASS    |
+| Performance  | PASS    |
+| Testing      | PASS    |
+| Architecture | PASS    |
+| Consistency  | PASS    |
+
+### Hotfix quality gates
+
+- `npm run typecheck` — PASS (0 errors)
+- `npm run lint` — PASS (0 warnings)
+- `npm test` — PASS (86 suites, 480 tests)
+- `npm run build` — PASS
+- Playwright `tests/e2e/workspace-viewport.test.ts` — 5 passed, including
+  `assertLeftLibraryPanesVisible` at 1024 and 1920 and after collapse/expand

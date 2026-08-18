@@ -36,8 +36,8 @@ export function syncPersistedPane(
       return
     }
     if (panel.isCollapsed()) panel.expand()
-    const currentPct = panel.getSize().asPercentage
-    if (shouldApplyPersistedSize(currentPct, sizePct)) {
+    const current = panel.getSize()
+    if (current.inPixels <= 1 || shouldApplyPersistedSize(current.asPercentage, sizePct)) {
       panel.resize(`${sizePct}%`)
     }
   } catch {
@@ -55,5 +55,25 @@ export function syncPersistedCollapse(
     if (!collapsed && panel.isCollapsed()) panel.expand()
   } catch {
     // The group is not registered until it has a layout box (jsdom / first paint).
+  }
+}
+
+/** Re-expand a pane that the library auto-collapsed before the group had a real size. */
+export function restorePaneIfCollapsedAway(
+  panel: PanelImperativeHandle | null,
+  collapsed: boolean,
+  sizePct: number
+): void {
+  if (!panel) return
+  if (collapsed) {
+    syncPersistedCollapse(panel, true)
+    return
+  }
+  try {
+    if (panel.isCollapsed() || panel.getSize().inPixels <= 1) {
+      syncPersistedPane(panel, false, sizePct)
+    }
+  } catch {
+    syncPersistedCollapse(panel, false)
   }
 }

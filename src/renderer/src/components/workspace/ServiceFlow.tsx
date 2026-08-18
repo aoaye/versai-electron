@@ -417,7 +417,10 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   }
 
   return (
-    <div className="@container flex h-full flex-col bg-background-elevated select-none">
+    <div
+      data-testid="service-flow"
+      className="@container flex h-full min-h-0 w-full flex-col bg-background-elevated select-none"
+    >
       {/* Header */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">

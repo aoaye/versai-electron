@@ -1,5 +1,6 @@
 import {
   persistPaneSize,
+  restorePaneIfCollapsedAway,
   shouldApplyPersistedSize,
   syncPersistedCollapse,
   syncPersistedPane
@@ -63,6 +64,13 @@ describe('syncPersistedPane', () => {
     expect(panel.resize).toHaveBeenCalledWith('40%')
   })
 
+  it('forces resize when percentage already matches but the pane is zero pixels', () => {
+    const panel = createPanel()
+    panel.getSize.mockReturnValue({ asPercentage: 26, inPixels: 0 })
+    syncPersistedPane(panel, false, 26)
+    expect(panel.resize).toHaveBeenCalledWith('26%')
+  })
+
   it('collapses without resizing', () => {
     const panel = createPanel()
     syncPersistedPane(panel, true, 40)
@@ -91,6 +99,72 @@ describe('syncPersistedCollapse', () => {
     }
     syncPersistedCollapse(panel, true)
     expect(panel.collapse).toHaveBeenCalled()
+    expect(panel.resize).not.toHaveBeenCalled()
+  })
+})
+
+describe('restorePaneIfCollapsedAway', () => {
+  it('expands and resizes when the library auto-collapsed an open pane', () => {
+    const panel = {
+      collapse: jest.fn(),
+      expand: jest.fn(),
+      resize: jest.fn(),
+      isCollapsed: jest.fn(() => true),
+      getSize: jest.fn(() => ({ asPercentage: 0, inPixels: 0 }))
+    }
+    restorePaneIfCollapsedAway(panel, false, 26)
+    expect(panel.expand).toHaveBeenCalled()
+    expect(panel.resize).toHaveBeenCalledWith('26%')
+  })
+
+  it('restores a zero-pixel expanded pane to the persisted size', () => {
+    const panel = {
+      collapse: jest.fn(),
+      expand: jest.fn(),
+      resize: jest.fn(),
+      isCollapsed: jest.fn(() => false),
+      getSize: jest.fn(() => ({ asPercentage: 0, inPixels: 0 }))
+    }
+    restorePaneIfCollapsedAway(panel, false, 26)
+    expect(panel.resize).toHaveBeenCalledWith('26%')
+  })
+
+  it('forces resize when percentage already matches but pixels are zero', () => {
+    const panel = {
+      collapse: jest.fn(),
+      expand: jest.fn(),
+      resize: jest.fn(),
+      isCollapsed: jest.fn(() => false),
+      getSize: jest.fn(() => ({ asPercentage: 26, inPixels: 0 }))
+    }
+    restorePaneIfCollapsedAway(panel, false, 26)
+    expect(panel.resize).toHaveBeenCalledWith('26%')
+  })
+
+  it('does not expand a pane the user collapsed', () => {
+    const panel = {
+      collapse: jest.fn(),
+      expand: jest.fn(),
+      resize: jest.fn(),
+      isCollapsed: jest.fn(() => false),
+      getSize: jest.fn(() => ({ asPercentage: 0, inPixels: 0 }))
+    }
+    restorePaneIfCollapsedAway(panel, true, 26)
+    expect(panel.collapse).toHaveBeenCalled()
+    expect(panel.expand).not.toHaveBeenCalled()
+    expect(panel.resize).not.toHaveBeenCalled()
+  })
+
+  it('does not resize an already-visible expanded pane', () => {
+    const panel = {
+      collapse: jest.fn(),
+      expand: jest.fn(),
+      resize: jest.fn(),
+      isCollapsed: jest.fn(() => false),
+      getSize: jest.fn(() => ({ asPercentage: 26, inPixels: 320 }))
+    }
+    restorePaneIfCollapsedAway(panel, false, 26)
+    expect(panel.expand).not.toHaveBeenCalled()
     expect(panel.resize).not.toHaveBeenCalled()
   })
 })
