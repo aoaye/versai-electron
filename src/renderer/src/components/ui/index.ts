@@ -3,7 +3,6 @@ export * from './Input'
 export * from './Panel'
 export * from './Toolbar'
 export * from './Tabs'
-export * from './SplitPane'
 export * from './Toast'
 export * from './Dropdown'
 export * from './Modal'
@@ -11,6 +10,7 @@ export * from './WorkspaceLayout'
 export * from './PanelErrorBoundary'
 export * from './VirtualList'
 export * from './SegmentedControl'
+export * from './shadcn/resizable'
 
 export {
   Select,

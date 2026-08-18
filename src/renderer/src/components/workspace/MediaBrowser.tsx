@@ -45,6 +45,7 @@ import {
   parseSolidColorBackground,
   SOLID_BLACK_BACKGROUND
 } from './neatConfigs'
+import { PANE_DENSITY_CLASS } from './paneDensity'
 
 const MEDIA_CARD_W = 168
 const MEDIA_CARD_H = 130
@@ -1114,7 +1115,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="flex flex-col h-full min-h-0 min-w-0 bg-background-elevated select-none relative"
+      className="@container flex flex-col h-full min-h-0 min-w-0 bg-background-elevated select-none relative"
     >
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
@@ -1168,7 +1169,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             }`}
           >
             <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
-            {label}
+            <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
             {activeCategory === id && (
               <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
             )}
@@ -1204,7 +1205,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     : 'bg-background hover:bg-background-secondary text-text-muted border-border-subtle'
                 }`}
               >
-                {cat}
+                <span className={PANE_DENSITY_CLASS.iconOnly}>{cat.charAt(0)}</span>
+                <span className={PANE_DENSITY_CLASS.labelVisible}>{cat}</span>
               </button>
             ))}
           </div>
@@ -1247,7 +1249,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 title="Recover missing media files"
               >
                 <Warning size={12} weight="fill" />
-                <span>Missing ({missingIds.length})</span>
+                <span className={PANE_DENSITY_CLASS.labelVisible}>
+                  Missing ({missingIds.length})
+                </span>
               </button>
             )}
             <button
@@ -1255,14 +1259,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               className="px-sm py-[2px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
             >
               <FolderPlus size={12} />
-              New Folder
+              <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>
             </button>
             <button
               onClick={handleImportTrigger}
               className="px-sm py-[2px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
             >
               <UploadSimple size={12} weight="bold" />
-              Import File
+              <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>
             </button>
           </div>
         </div>

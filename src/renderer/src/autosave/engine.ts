@@ -6,6 +6,7 @@ import type {
   ProjectMetadata,
   ProjectSlide
 } from '../../../shared/types'
+import { normalizePanelStates } from '../../../shared/panelStates'
 
 export type AutosaveTier = 'immediate' | 'debounced'
 
@@ -41,7 +42,9 @@ export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): Autosa
       activeSlideId: input.session.activeSlideId,
       liveSlideId: input.session.liveSlideId,
       selectedTab: input.session.selectedTab,
-      panelStates: input.session.panelStates ? { ...input.session.panelStates } : undefined
+      panelStates: input.session.panelStates
+        ? normalizePanelStates(input.session.panelStates)
+        : undefined
     }
   }
 }

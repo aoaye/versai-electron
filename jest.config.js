@@ -41,11 +41,14 @@ module.exports = {
       lines: 28
     }
   },
+  modulePathIgnorePatterns: ['<rootDir>/dist/', '<rootDir>/out/'],
+  testPathIgnorePatterns: ['/node_modules/', '/dist/', '/out/'],
   projects: [
     {
       displayName: 'node',
       preset: 'ts-jest',
       testEnvironment: 'node',
+      roots: ['<rootDir>/tests/unit', '<rootDir>/src'],
       testMatch: ['<rootDir>/tests/unit/**/*.test.ts'],
       moduleNameMapper,
       transform: tsJestTransform,
@@ -55,6 +58,7 @@ module.exports = {
       displayName: 'jsdom',
       preset: 'ts-jest',
       testEnvironment: 'jsdom',
+      roots: ['<rootDir>/tests/unit', '<rootDir>/src'],
       testMatch: ['<rootDir>/tests/unit/**/*.test.tsx'],
       moduleNameMapper,
       transform: tsJestTransform,

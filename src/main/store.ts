@@ -1,6 +1,7 @@
 import Store from 'electron-store'
 import { AppSettings, WindowState } from '../shared/types'
 import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
+import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
 
 let _store: Store<{ windowState: WindowState; appSettings: AppSettings }> | null = null
 
@@ -17,11 +18,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           theme: 'system',
           language: 'en',
           autoUpdate: false,
-          panelStates: {
-            leftCollapsed: false,
-            topCenterCollapsed: false,
-            bottomCollapsed: false
-          },
+          panelStates: DEFAULT_PANEL_STATES,
           selectedTab: 'buttons',
           scriptureVerseLayout: 'per-verse',
           recentProjects: [],
@@ -46,19 +43,29 @@ export function setStoredWindowState(state: WindowState): void {
 }
 
 export function getAppSettings(): AppSettings {
-  return getStore().get('appSettings')
+  const settings = getStore().get('appSettings')
+  return {
+    ...settings,
+    panelStates: normalizePanelStates(settings.panelStates)
+  }
 }
 
 export function updateAppSettings(settings: Partial<AppSettings>): void {
   const currentSettings = getAppSettings()
   getStore().set('appSettings', {
     ...currentSettings,
-    ...settings
+    ...settings,
+    panelStates: settings.panelStates
+      ? mergePanelStates(normalizePanelStates(currentSettings.panelStates), settings.panelStates)
+      : normalizePanelStates(currentSettings.panelStates)
   })
 }
 
 export function restoreAppSettings(settings: AppSettings): void {
-  getStore().set('appSettings', settings)
+  getStore().set('appSettings', {
+    ...settings,
+    panelStates: normalizePanelStates(settings.panelStates)
+  })
 }
 
 export function resetStore(): void {
