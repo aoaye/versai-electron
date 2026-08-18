@@ -1,0 +1,15 @@
+{
+  "id": "runtime-whispercpp-la2-2000-ctx-default",
+  "family": "whisper",
+  "modelId": "ggml-tiny.en.bin",
+  "runtime": "whisper-cpp",
+  "device": "native",
+  "policy": "local-agreement-2",
+  "chunkMs": 2000,
+  "audioCtx": "default",
+  "placement": "main",
+  "queue": { "capacityMs": 8000 },
+  "hardware": { "tier": "high", "approximated": false },
+  "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+  "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "family-qwen-pytorch-rolling-500",
+  "family": "qwen",
+  "modelId": "Qwen/Qwen3-ASR-0.6B-hf",
+  "runtime": "qwen-pytorch",
+  "device": "cpu",
+  "policy": "rolling-window",
+  "chunkMs": 500,
+  "audioCtx": "default",
+  "placement": "utility-process",
+  "queue": { "capacityMs": 8000 },
+  "hardware": { "tier": "high", "approximated": false },
+  "audioPath": "scripts/transcribe-spike/fixtures/speech/jfk.wav",
+  "referencePath": "scripts/transcribe-spike/testdata/references/jfk.json"
+}
