@@ -22,9 +22,10 @@ Run a review agent against the ticket scope and the files it will touch. It must
 - Edge cases and failure modes the ticket must handle.
 - The test plan: what will be unit tested, component tested, and e2e tested.
 
-Record the outcome in `docs/tickets/logs/vrs-XXX-log.md` under `## Design Review`
-before implementation starts. If the review says the ticket is too large or
-entangled, split the ticket before writing code.
+When the review starts, change the ticket status from `Not started` to `In progress`, then create
+`docs/tickets/logs/vrs-XXX-log.md` and record the outcome under `## Design Review` before implementation
+starts. Never create a pending review log for a `Not started` ticket. If the review says the ticket is too
+large or entangled, split the ticket before writing code.
 
 ## 2. Implementation review (before the PR)
 

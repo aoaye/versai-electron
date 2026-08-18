@@ -5,6 +5,9 @@
 **Blocked by:** None
 **Blocks:** None
 
+<!-- Do not create docs/tickets/logs/vrs-XXX-log.md while Status is Not started.
+Create it when design review begins and the ticket moves to In progress. -->
+
 ## Background
 
 Current behaviour and why it is a problem. Cite evidence: file paths with line

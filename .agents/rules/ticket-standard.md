@@ -5,8 +5,9 @@ trigger: always_on
 # Ticket Writing Standard
 
 Every ticket lives at `docs/tickets/vrs-XXX.md`, is summarised in one line in
-`docs/tickets/vrs-master`, and gets a completion log at
-`docs/tickets/logs/vrs-XXX-log.md`. Copy `docs/tickets/TEMPLATE.md` to start.
+`docs/tickets/vrs-master`, and follows the log lifecycle in `record-keeping.md`.
+Copy `docs/tickets/TEMPLATE.md` to start. A `Not started` ticket has no log file;
+the log is created only when design review moves the ticket to `In progress`.
 
 ## Required structure
 
@@ -86,3 +87,5 @@ is what keeps tickets from growing during implementation.
   `vrs-master` entry pointing at the new ticket.
 - **Keep `vrs-master` in sync.** Its one-line entry is the index; a ticket that
   exists only as a file is invisible to planning.
+- **Do not pre-create logs.** `docs/tickets/logs/vrs-XXX-log.md` exists only for
+  tickets whose status is `In progress`, `In review`, or `Complete`.
