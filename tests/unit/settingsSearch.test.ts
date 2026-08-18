@@ -62,6 +62,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('default-presentation-font')).toBe(true)
   })
 
+  it('matches scripture viewer column keywords', () => {
+    const result = resolveSettingsSearch('two column')
+    expect(result.section).toBe('media')
+    expect(result.matchingIds?.has('scripture-viewer-columns')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

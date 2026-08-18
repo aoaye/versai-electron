@@ -247,6 +247,8 @@ export interface AppSettings {
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
+  scriptureViewerColumns?: 1 | 2
   /** Absolute path to church logo for logo output mode; empty/unset = VersAI fallback. */
   churchLogoPath?: string
   /** Default font for non-scripture presentation / slide text on outputs. */

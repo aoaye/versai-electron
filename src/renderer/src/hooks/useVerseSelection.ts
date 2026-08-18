@@ -1,5 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { formatReference, isVerseSelected } from '../../../shared/scriptureReference'
+import type { ScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
+import { nextVerseFromArrow, type VerseArrowKey } from '../utils/scriptureViewerLayout'
 import {
   useKeyboardScope,
   type KeyboardScopeHandlers,
@@ -7,7 +9,11 @@ import {
 } from '../keyboard'
 import { useScriptureStore } from '../stores/scriptureStore'
 
-export function useVerseSelection(options?: { onEnterPreview?: () => void }): {
+export function useVerseSelection(options?: {
+  onEnterPreview?: () => void
+  /** Viewer column setting. Omit for picker sequence mode (chips-per-row is presentational). */
+  columnCount?: ScriptureViewerColumns
+}): {
   formattedReference: string
   isSelected: (verse: number) => boolean
   isFocused: (verse: number) => boolean
@@ -20,6 +26,7 @@ export function useVerseSelection(options?: { onEnterPreview?: () => void }): {
   verseGridScope: KeyboardScopeRootProps
 } {
   const onEnterPreview = options?.onEnterPreview
+  const columnCount = options?.columnCount
   const activeBook = useScriptureStore((s) => s.activeBook)
   const activeChapter = useScriptureStore((s) => s.activeChapter)
   const versesCount = useScriptureStore((s) => s.versesCount)
@@ -64,10 +71,21 @@ export function useVerseSelection(options?: { onEnterPreview?: () => void }): {
   )
 
   const moveFocus = useCallback(
-    (delta: number, shift: boolean, ctrl: boolean): boolean => {
-      if (!activeBook || !activeChapter || versesCount < 1) return false
-      const origin = selectionFocus?.verse ?? (delta > 0 ? 0 : versesCount + 1)
-      const next = Math.min(versesCount, Math.max(1, origin + delta))
+    (key: VerseArrowKey, shift: boolean, ctrl: boolean): boolean => {
+      if (!activeBook || !activeChapter || versesCount < 1) return true
+      const layout = columnCount ?? 'sequence'
+      if (
+        layout !== 'sequence' &&
+        (key === 'ArrowLeft' || key === 'ArrowRight') &&
+        !selectionFocus
+      ) {
+        return true
+      }
+      const isForward = key === 'ArrowDown' || key === 'ArrowRight'
+      const origin = selectionFocus?.verse ?? (isForward ? 0 : versesCount + 1)
+      const next = nextVerseFromArrow({ origin, verseCount: versesCount, key, layout })
+      // Consumed no-op: do not leak Left/Right to live slide navigation.
+      if (next == null) return true
       // Ctrl+Arrow always moves the cursor only. Plain Arrow starts a selection
       // when the grid is empty; once verses are selected it only moves focus so
       // a composed reference is not destroyed (ticket: move the focus cursor).
@@ -85,6 +103,7 @@ export function useVerseSelection(options?: { onEnterPreview?: () => void }): {
       activeBook,
       activeChapter,
       applyVersePointer,
+      columnCount,
       moveSelectionFocus,
       segments.length,
       selectionFocus,
@@ -93,21 +112,21 @@ export function useVerseSelection(options?: { onEnterPreview?: () => void }): {
   )
 
   const handlers = useMemo<KeyboardScopeHandlers>(() => {
-    const arrow = (delta: number, shift: boolean, ctrl: boolean) => (): boolean =>
-      moveFocus(delta, shift, ctrl)
+    const arrow = (key: VerseArrowKey, shift: boolean, ctrl: boolean) => (): boolean =>
+      moveFocus(key, shift, ctrl)
     return {
-      ArrowLeft: arrow(-1, false, false),
-      ArrowRight: arrow(1, false, false),
-      ArrowUp: arrow(-1, false, false),
-      ArrowDown: arrow(1, false, false),
-      'Shift+ArrowLeft': arrow(-1, true, false),
-      'Shift+ArrowRight': arrow(1, true, false),
-      'Shift+ArrowUp': arrow(-1, true, false),
-      'Shift+ArrowDown': arrow(1, true, false),
-      'Ctrl+ArrowLeft': arrow(-1, false, true),
-      'Ctrl+ArrowRight': arrow(1, false, true),
-      'Ctrl+ArrowUp': arrow(-1, false, true),
-      'Ctrl+ArrowDown': arrow(1, false, true),
+      ArrowLeft: arrow('ArrowLeft', false, false),
+      ArrowRight: arrow('ArrowRight', false, false),
+      ArrowUp: arrow('ArrowUp', false, false),
+      ArrowDown: arrow('ArrowDown', false, false),
+      'Shift+ArrowLeft': arrow('ArrowLeft', true, false),
+      'Shift+ArrowRight': arrow('ArrowRight', true, false),
+      'Shift+ArrowUp': arrow('ArrowUp', true, false),
+      'Shift+ArrowDown': arrow('ArrowDown', true, false),
+      'Ctrl+ArrowLeft': arrow('ArrowLeft', false, true),
+      'Ctrl+ArrowRight': arrow('ArrowRight', false, true),
+      'Ctrl+ArrowUp': arrow('ArrowUp', false, true),
+      'Ctrl+ArrowDown': arrow('ArrowDown', false, true),
       'Ctrl+Space': () => {
         if (!activeBook || !activeChapter || !selectionFocus) return false
         applyVersePointer(

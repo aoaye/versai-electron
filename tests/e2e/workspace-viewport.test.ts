@@ -258,4 +258,88 @@ test.describe('workspace viewport matrix', () => {
       await app.close()
     }
   })
+
+  test('scripture lookup and viewer stay inside dragged pane widths', async () => {
+    test.setTimeout(90_000)
+    const app = await launchVersai()
+    try {
+      const page = await waitForMainWindow(app)
+      await setMainWindowSize(page, app, { width: 1920, height: 1080 })
+      await dismissLaunchOverlay(page)
+
+      await page.getByTestId('library-tab-scriptures').click()
+      await expect(page.getByTestId('scripture-viewer')).toBeVisible()
+
+      const leftHandle = page.getByTestId('workspace-left-handle')
+      const rightHandle = page.getByTestId('workspace-right-handle')
+      const leftPanel = page.getByTestId('workspace-left')
+
+      const assertScripturePanesFit = async (): Promise<void> => {
+        await assertNoHorizontalOverflow(page)
+        const viewer = page.getByTestId('scripture-viewer')
+        await expect(viewer).toBeVisible()
+        await expect
+          .poll(async () => viewer.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+          .toBe(true)
+
+        const rails = page.getByTestId('scripture-lookup-rails')
+        if ((await rails.count()) === 0) return
+
+        await expect
+          .poll(async () => rails.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+          .toBe(true)
+
+        const chipsFit = await page.evaluate(() => {
+          const ids = [
+            'scripture-lookup-books',
+            'scripture-lookup-chapters',
+            'scripture-lookup-verses'
+          ]
+          return ids.every((id) => {
+            const rail = document.querySelector(`[data-testid="${id}"]`)
+            if (!rail) return true
+            const railBox = rail.getBoundingClientRect()
+            return [...rail.querySelectorAll('button')].every((chip) => {
+              const box = chip.getBoundingClientRect()
+              return box.left >= railBox.left - 1 && box.right <= railBox.right + 1
+            })
+          })
+        })
+        expect(chipsFit).toBe(true)
+      }
+
+      await assertScripturePanesFit()
+
+      const before = await leftPanel.boundingBox()
+      expect(before).not.toBeNull()
+      await leftHandle.focus()
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press('ArrowRight')
+      }
+      await expect
+        .poll(async () => {
+          const next = await leftPanel.boundingBox()
+          return next && before ? next.width > before.width + 40 : false
+        })
+        .toBe(true)
+      await assertScripturePanesFit()
+
+      await dragSeparatorTowardEdge(page, leftHandle, 'left')
+      const expandLeft = page.getByLabel('Expand left panel')
+      if (await expandLeft.isVisible().catch(() => false)) {
+        await expandLeft.click()
+      }
+      await page.getByTestId('library-tab-scriptures').click()
+      await assertScripturePanesFit()
+
+      await dragSeparatorTowardEdge(page, rightHandle, 'right')
+      const expandRight = page.getByLabel('Expand right panel')
+      if (await expandRight.isVisible().catch(() => false)) {
+        await expandRight.click()
+      }
+      await assertScripturePanesFit()
+    } finally {
+      await app.close()
+    }
+  })
 })

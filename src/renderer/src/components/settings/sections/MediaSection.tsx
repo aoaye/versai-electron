@@ -11,7 +11,7 @@ export interface MediaSectionProps {
 
 export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
   const { toast, updateToast } = useToast()
-  const { bibleVersionDisplay, updateSettings } = useSettingsStore()
+  const { bibleVersionDisplay, scriptureViewerColumns, updateSettings } = useSettingsStore()
   const { installedBibles, installTranslation, uninstallTranslation } = useBibleStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
@@ -307,6 +307,37 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         <p className="text-[10px] text-text-muted mt-2xs">
           Choose whether the scripture viewer header displays the version abbreviation or the full
           translation name.
+        </p>
+      </SettingsRow>
+
+      <SettingsRow id="scripture-viewer-columns" visible={show('scripture-viewer-columns')}>
+        <label className="text-xs font-semibold text-text-secondary">
+          Scripture Viewer Columns
+        </label>
+        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
+          {(
+            [
+              { id: 1 as const, label: 'One column' },
+              { id: 2 as const, label: 'Two columns' }
+            ] as const
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => updateSettings({ scriptureViewerColumns: mode.id })}
+              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
+                scriptureViewerColumns === mode.id
+                  ? 'bg-action-primary text-white shadow-xs'
+                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-text-muted mt-2xs">
+          One column is the default so verses read top to bottom. Two columns keep the previous
+          midpoint split for denser browsing.
         </p>
       </SettingsRow>
     </SettingsSectionChrome>

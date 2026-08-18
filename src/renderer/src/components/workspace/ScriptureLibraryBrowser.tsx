@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   MagnifyingGlass,
@@ -28,6 +28,8 @@ import {
   typedReferenceIntent
 } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
+import { useElementWidth } from '../../hooks/useElementWidth'
+import { getScripturePickerDensity } from './scripturePickerDensity'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -117,6 +119,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   })
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
+  const lookupRailsRef = useRef<HTMLDivElement>(null)
+  const lookupWidth = useElementWidth(lookupRailsRef, subTab)
+  const pickerDensity = getScripturePickerDensity(lookupWidth)
 
   // Context Menu State
   const [contextMenu, setContextMenu] = useState<{
@@ -393,7 +398,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                 key={bible.id}
                 type="button"
                 onClick={() => setActiveTranslationId(bible.id)}
-                className={`px-sm py-[3px] text-[9px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
+                className={`px-sm py-[3px] text-[10px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
                   isSelected
                     ? 'bg-action-primary border-action-primary text-white shadow-sm'
                     : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
@@ -406,7 +411,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         </div>
         {/* Active translation full name */}
         {activeTranslationId && (
-          <div className="px-xs text-[9px] font-semibold text-text-muted truncate">
+          <div className="px-xs text-[10px] font-semibold text-text-muted truncate">
             {installedBibles.find((b) => b.id === activeTranslationId)?.name || activeTranslationId}
           </div>
         )}
@@ -460,15 +465,30 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               <button
                 type="button"
                 onClick={() => verseSelection.selectAllInChapter()}
-                className="px-xs py-[2px] rounded text-[9px] font-bold border border-border-subtle text-text-primary hover:border-border-strong cursor-pointer"
+                className="px-xs py-[2px] rounded text-[10px] font-bold border border-border-subtle text-text-primary hover:border-border-strong cursor-pointer"
               >
                 Select all
               </button>
             </div>
-            <div className="flex-1 flex overflow-hidden min-h-0">
+            <div
+              ref={lookupRailsRef}
+              data-testid="scripture-lookup-rails"
+              data-chip-columns={pickerDensity.chipColumns}
+              data-book-columns={pickerDensity.bookColumns}
+              className="@container flex-1 flex overflow-hidden min-h-0 min-w-0"
+            >
               {/* Books Grid (Left) */}
-              <div className="flex-1 overflow-y-auto border-r border-border-subtle/50 p-2xs">
-                <div className="grid grid-cols-3 gap-[2px]">
+              <div
+                data-testid="scripture-lookup-books"
+                className="flex-1 min-w-0 overflow-y-auto border-r border-border-subtle/50 p-2xs"
+              >
+                <div
+                  className="gap-[2px]"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: `repeat(${pickerDensity.bookColumns}, minmax(0, 1fr))`
+                  }}
+                >
                   {books.map((b) => {
                     const category = getBookCategory(b.bookNumber)
                     const isSelected = activeBook?.bookNumber === b.bookNumber
@@ -477,7 +497,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         key={b.bookNumber}
                         type="button"
                         onClick={() => handleBookClick(b)}
-                        className={`text-[8px] leading-tight font-semibold px-[2px] py-[4px] rounded text-white truncate text-center cursor-pointer transition-all border ${
+                        className={`${pickerDensity.bookLabelClass} leading-tight font-semibold px-[2px] py-[4px] rounded text-white text-center cursor-pointer transition-all border ${
+                          pickerDensity.truncateBooks ? 'truncate' : 'whitespace-normal'
+                        } ${
                           isSelected
                             ? 'border-white ring-1 ring-white/50 scale-[0.97]'
                             : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
@@ -492,61 +514,79 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               </div>
 
               {/* Chapters Grid (Middle) */}
-              <div className="w-[72px] border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
+              <div
+                data-testid="scripture-lookup-chapters"
+                style={{ width: pickerDensity.railWidthPx }}
+                className="shrink-0 border-r border-border-subtle/50 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start"
+              >
                 {activeBook ? (
-                  Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
-                    const isSelected = activeChapter === ch
-                    return (
-                      <button
-                        key={ch}
-                        type="button"
-                        onClick={() => handleChapterClick(ch)}
-                        className={`text-[9px] font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-action-primary text-white'
-                            : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
-                        }`}
-                      >
-                        {ch}
-                      </button>
-                    )
-                  })
-                ) : (
-                  <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">
-                    Ch
+                  <div
+                    className="gap-[2px]"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${pickerDensity.chipColumns}, minmax(0, 1fr))`
+                    }}
+                  >
+                    {Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
+                      const isSelected = activeChapter === ch
+                      return (
+                        <button
+                          key={ch}
+                          type="button"
+                          onClick={() => handleChapterClick(ch)}
+                          className={`${pickerDensity.chipLabelClass} font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-action-primary text-white'
+                              : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                          }`}
+                        >
+                          {ch}
+                        </button>
+                      )
+                    })}
                   </div>
+                ) : (
+                  <div className="text-[10px] text-text-muted/40 text-center py-sm">Ch</div>
                 )}
               </div>
 
               {/* Verses Grid (Right) */}
               <div
                 {...verseSelection.verseGridScope}
-                className="w-[72px] overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
+                data-testid="scripture-lookup-verses"
+                style={{ width: pickerDensity.railWidthPx }}
+                className="shrink-0 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
               >
                 {activeBook && activeChapter ? (
-                  Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
-                    const isSelected = verseSelection.isSelected(v)
-                    const focused = verseSelection.isFocused(v)
-                    return (
-                      <button
-                        key={v}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={(event) => verseSelection.onVerseClick(v, event)}
-                        className={`text-[9px] font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-action-accent text-white'
-                            : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
-                        } ${focused ? 'ring-1 ring-action-primary' : ''}`}
-                      >
-                        {v}
-                      </button>
-                    )
-                  })
-                ) : (
-                  <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">
-                    Vs
+                  <div
+                    className="gap-[2px]"
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: `repeat(${pickerDensity.chipColumns}, minmax(0, 1fr))`
+                    }}
+                  >
+                    {Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
+                      const isSelected = verseSelection.isSelected(v)
+                      const focused = verseSelection.isFocused(v)
+                      return (
+                        <button
+                          key={v}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={(event) => verseSelection.onVerseClick(v, event)}
+                          className={`${pickerDensity.chipLabelClass} font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
+                            isSelected
+                              ? 'bg-action-accent text-white'
+                              : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                          } ${focused ? 'ring-1 ring-action-primary' : ''}`}
+                        >
+                          {v}
+                        </button>
+                      )
+                    })}
                   </div>
+                ) : (
+                  <div className="text-[10px] text-text-muted/40 text-center py-sm">Vs</div>
                 )}
               </div>
             </div>
