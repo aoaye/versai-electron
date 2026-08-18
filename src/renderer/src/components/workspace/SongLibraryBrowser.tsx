@@ -17,7 +17,8 @@ import {
 import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
 import { Dropdown, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
-import { buildScriptureSlides } from '../../utils/scriptureSlides'
+import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
+import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
 import { PANE_DENSITY_CLASS } from './paneDensity'
@@ -206,20 +207,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
     getFilteredSongs
   } = useSongStore()
 
-  const { activeBook, activeChapter, selectedVerseStart, selectedVerseEnd, loadedVerses } =
-    useScriptureStore()
+  const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
   const { activeTranslationId, installedBibles } = useBibleStore()
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
 
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
-    if (selectedVerseStart) {
-      if (selectedVerseEnd && selectedVerseEnd > selectedVerseStart) {
-        return `${activeBook.bookName} ${activeChapter}:${selectedVerseStart}-${selectedVerseEnd}`
-      }
-      return `${activeBook.bookName} ${activeChapter}:${selectedVerseStart}`
-    }
-    return `${activeBook.bookName} ${activeChapter}`
+    return formatReference(selection.segments) || `${activeBook.bookName} ${activeChapter}`
   })()
 
   const activeTranslation = installedBibles.find((b) => b.id === activeTranslationId)
@@ -364,13 +358,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             } else {
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${versionSuffix})`
-              const first = loadedVerses[0]
-              const last = loadedVerses[loadedVerses.length - 1]
+              const bounds = verseBoundsFromList(loadedVerses)
               const slides = buildScriptureSlides(loadedVerses, {
                 layout: scriptureVerseLayout,
                 versionSuffix,
-                rangeStart: first.verse,
-                rangeEnd: last.verse
+                rangeStart: bounds.rangeStart,
+                rangeEnd: bounds.rangeEnd,
+                referenceLabel: formatReference(selection.segments) || undefined
               })
               onAddScriptureToFlow(title, slides)
             }
@@ -380,7 +374,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               ? 'Add to Flow'
               : activeTab === 'songs'
                 ? 'Select a song to add it to Agenda'
-                : 'Select a book and chapter to add it to Agenda'
+                : 'Select verses to add them to Agenda'
           }
           className={`p-[5px] rounded-md transition-all focus:outline-none border flex items-center justify-center ${
             isAddEnabled

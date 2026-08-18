@@ -132,3 +132,7 @@ Live ABI sequence: after `npm test` the Electron constructor probe failed with `
 Quality gates: typecheck 0 errors; lint 0 warnings; `npm test` 95 suites / 514 passed. After tests, `electron.node` still loaded under Electron and `ensure-sqlite-native-bindings.mjs` skipped (no rebuild).
 
 Bugbot: `npm run test:unit` did not run the ensure script. Added `pretest:unit` and `pretest:e2e` so every test entry point builds the dual copies.
+
+## Completion summary
+
+VRS-162 shipped as PR #43 (`619f38e` on main). Unpackaged Electron and Jest no longer share one `better-sqlite3` addon: `native/better-sqlite3/electron.node` and `node.node` are selected through `sqliteDatabaseOptions()`, while packaged apps keep electron-builder's rebuilt `node_modules` binding. `predev`/`pretest` (and `pretest:unit`/`pretest:e2e`) rebuild only the missing ABI after a child-process constructor probe, so `npm test` no longer poisons `npm run dev`. `initDatabase` failure now shows an error dialog, and canonical backfill / verse-text derivation skip when the database is not initialized. FFmpeg was confirmed out of scope (executables, not Node addons). The stale `vrs-162-native-bindings` branch was deleted after merge.

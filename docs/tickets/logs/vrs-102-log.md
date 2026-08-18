@@ -132,3 +132,7 @@ dimensions.
 - `npm run typecheck` — PASS (0 errors)
 - `npm run lint` — PASS (0 warnings)
 - `npm test` — PASS (91 suites, 502 tests)
+
+## Completion summary
+
+VRS-102 shipped as PR #41. Global keyboard dispatch now resolves a focus scope (`text-entry`, `media-grid`, `verse-grid`) from `document.activeElement` before applying live/preview chords. Nested text fields inside a grid inherit `text-entry` rather than the ancestor grid. `MediaBrowser` registers `media-grid` so arrows and Escape no longer move `liveSlideId` or clear output while that grid is focused. `verse-grid` is reserved for VRS-104 and had no consumer at merge. `isTyping()` was retired. The ticket branch was deleted after merge.
