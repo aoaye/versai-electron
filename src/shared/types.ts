@@ -141,10 +141,15 @@ export interface AutosaveProbeResult {
   autosaveDir: string | null
 }
 
+export interface PaneLayoutState {
+  collapsed: boolean
+  sizePct: number
+}
+
 export interface PanelStates {
-  leftCollapsed: boolean
-  topCenterCollapsed: boolean
-  bottomCollapsed: boolean
+  left: PaneLayoutState
+  right: PaneLayoutState
+  bottom: PaneLayoutState
 }
 
 export type OutputMode = 'live' | 'blackout' | 'logo' | 'clear'

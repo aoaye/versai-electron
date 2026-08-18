@@ -38,6 +38,7 @@ import {
 } from '@phosphor-icons/react'
 import { Dropdown, DropdownItem } from '../ui'
 import type { ProjectItem } from '../../../../shared/types'
+import { PANE_DENSITY_CLASS } from './paneDensity'
 
 export interface ServiceFlowProps {
   items: ProjectItem[]
@@ -416,12 +417,14 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background-elevated select-none">
+    <div className="@container flex h-full flex-col bg-background-elevated select-none">
       {/* Header */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">
           {dragHandle}
-          <span className="text-[10px] font-black uppercase tracking-widest text-text-muted">
+          <span
+            className={`text-[10px] font-black uppercase tracking-widest text-text-muted ${PANE_DENSITY_CLASS.labelVisible}`}
+          >
             Agenda
           </span>
           {isOpeningProject && (
@@ -429,7 +432,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               className="text-[9px] font-semibold text-action-primary animate-pulse"
               data-testid="opening-project-indicator"
             >
-              Opening project…
+              <span className={PANE_DENSITY_CLASS.compactOnly}>Opening…</span>
+              <span className={PANE_DENSITY_CLASS.comfortableOnly}>Opening project…</span>
             </span>
           )}
         </div>
@@ -527,14 +531,16 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
               ]}
             />
           )}
-          <span className="text-[9px] bg-action-primary/10 text-action-primary px-xs py-[2px] rounded-full font-extrabold tabular-nums">
+          <span className={PANE_DENSITY_CLASS.badge} title={`${items.length} agenda items`}>
             {items.length}
           </span>
         </div>
       </div>
 
       {/* Sortable list */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-xs flex flex-col gap-[2px]">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto ${PANE_DENSITY_CLASS.padding}`}
+      >
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
             {items.map((item, index) => (
@@ -574,7 +580,9 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
             <span className="text-[10px] text-text-muted font-medium opacity-70">
               No items in service
             </span>
-            <span className="text-[9px] text-text-muted/70">Click + to add agenda items</span>
+            <span className={`text-[9px] text-text-muted/70 ${PANE_DENSITY_CLASS.labelVisible}`}>
+              Click + to add agenda items
+            </span>
             {suggestedSongs.length > 0 && onAddSuggestedSong && (
               <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
                 <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">

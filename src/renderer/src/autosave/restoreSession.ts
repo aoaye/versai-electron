@@ -5,6 +5,7 @@ import type {
   ProjectMetadata,
   ProjectSlide
 } from '../../../shared/types'
+import { normalizePanelStates } from '../../../shared/panelStates'
 import { syncLiveOutputText } from '../live/liveOutputSync'
 
 /** Pure mapping from autosave snapshot → values applied during crash restore. */
@@ -59,7 +60,9 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
     liveSlideId,
     liveOutputText,
     selectedTab: snapshot.session.selectedTab,
-    panelStates: snapshot.session.panelStates ? { ...snapshot.session.panelStates } : undefined,
+    panelStates: snapshot.session.panelStates
+      ? normalizePanelStates(snapshot.session.panelStates)
+      : undefined,
     hasUnsavedChanges: true
   }
 }

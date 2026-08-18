@@ -32,9 +32,9 @@ function sampleSnapshot(overrides?: Partial<AutosaveSnapshot>): AutosaveSnapshot
       liveSlideId: 'o1',
       selectedTab: 'library',
       panelStates: {
-        leftCollapsed: true,
-        topCenterCollapsed: false,
-        bottomCollapsed: true
+        left: { collapsed: true, sizePct: 22 },
+        right: { collapsed: false, sizePct: 28 },
+        bottom: { collapsed: true, sizePct: 34 }
       }
     },
     ...overrides
@@ -56,11 +56,36 @@ describe('buildSessionRestorePlan', () => {
     expect(plan.liveOutputText).toBe('Welcome')
     expect(plan.selectedTab).toBe('library')
     expect(plan.panelStates).toEqual({
-      leftCollapsed: true,
-      topCenterCollapsed: false,
-      bottomCollapsed: true
+      left: { collapsed: true, sizePct: 22 },
+      right: { collapsed: false, sizePct: 28 },
+      bottom: { collapsed: true, sizePct: 34 }
     })
     expect(plan.hasUnsavedChanges).toBe(true)
+  })
+
+  it('migrates legacy boolean panelStates from crash snapshots', () => {
+    const plan = buildSessionRestorePlan(
+      sampleSnapshot({
+        session: {
+          activeId: 'song1',
+          liveId: 'opening',
+          activeSlideId: 's2',
+          liveSlideId: 'o1',
+          selectedTab: 'library',
+          panelStates: {
+            leftCollapsed: true,
+            topCenterCollapsed: false,
+            bottomCollapsed: true
+          } as never
+        }
+      })
+    )
+
+    expect(plan.panelStates).toEqual({
+      left: { collapsed: true, sizePct: 26 },
+      right: { collapsed: false, sizePct: 24 },
+      bottom: { collapsed: true, sizePct: 30 }
+    })
   })
 
   it('falls back to first slide when preferred id is missing', () => {

@@ -2,6 +2,7 @@ import {
   getAppSettings,
   getStoredWindowState,
   resetStore,
+  restoreAppSettings,
   setStoredWindowState,
   updateAppSettings
 } from '../../src/main/store'
@@ -48,7 +49,14 @@ describe('Store Logic', () => {
     mockStoreInstance.get.mockReturnValueOnce(defaultSettings)
 
     const settings = getAppSettings()
-    expect(settings).toEqual(defaultSettings)
+    expect(settings).toEqual({
+      ...defaultSettings,
+      panelStates: {
+        left: { collapsed: false, sizePct: 26 },
+        right: { collapsed: false, sizePct: 24 },
+        bottom: { collapsed: false, sizePct: 30 }
+      }
+    })
     expect(mockStoreInstance.get).toHaveBeenCalledWith('appSettings')
   })
 
@@ -64,7 +72,12 @@ describe('Store Logic', () => {
 
     expect(mockStoreInstance.set).toHaveBeenCalledWith('appSettings', {
       ...currentSettings,
-      autoUpdate: true
+      autoUpdate: true,
+      panelStates: {
+        left: { collapsed: false, sizePct: 26 },
+        right: { collapsed: false, sizePct: 24 },
+        bottom: { collapsed: false, sizePct: 30 }
+      }
     })
   })
 
@@ -95,7 +108,71 @@ describe('Store Logic', () => {
 
     expect(mockStoreInstance.set).toHaveBeenCalledWith('appSettings', {
       ...currentSettings,
-      shortcuts: updatedShortcuts
+      shortcuts: updatedShortcuts,
+      panelStates: {
+        left: { collapsed: false, sizePct: 26 },
+        right: { collapsed: false, sizePct: 24 },
+        bottom: { collapsed: false, sizePct: 30 }
+      }
     })
+  })
+
+  it('merges nested panel size patches onto current panel state', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      panelStates: {
+        left: { collapsed: false, sizePct: 32 },
+        right: { collapsed: true, sizePct: 20 },
+        bottom: { collapsed: false, sizePct: 40 }
+      }
+    })
+
+    updateAppSettings({
+      panelStates: {
+        left: { collapsed: true, sizePct: 32 },
+        right: { collapsed: true, sizePct: 20 },
+        bottom: { collapsed: false, sizePct: 40 }
+      }
+    })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        panelStates: {
+          left: { collapsed: true, sizePct: 32 },
+          right: { collapsed: true, sizePct: 20 },
+          bottom: { collapsed: false, sizePct: 40 }
+        }
+      })
+    )
+  })
+
+  it('normalizes legacy panelStates when restoring a backup', () => {
+    restoreAppSettings({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false,
+      panelStates: {
+        leftCollapsed: true,
+        topCenterCollapsed: false,
+        bottomCollapsed: true
+      } as never,
+      selectedTab: 'library',
+      recentProjects: [],
+      startupBehavior: 'dashboard'
+    })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        panelStates: {
+          left: { collapsed: true, sizePct: 26 },
+          right: { collapsed: false, sizePct: 24 },
+          bottom: { collapsed: true, sizePct: 30 }
+        }
+      })
+    )
   })
 })
