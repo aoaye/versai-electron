@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-105
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-18
 
 ## Design Review
@@ -123,3 +123,18 @@ Fix: consume those chords as a no-op. Test: `does not invent a mid-chapter origi
 **Overall: PASS**
 
 Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 101 suites / 599 passed.
+
+## Completion Summary
+
+Merged as PR #45 (`vrs-105` → `main`). Both scripture surfaces now size from their own container. The viewer defaults to one column via persisted `scriptureViewerColumns` (`1 | 2`); traversal is a pure `nextVerseFromArrow` so Up/Down always walk reading order and Left/Right move one column (no-op in single column). The lookup rails dropped `w-[72px]` / `grid-cols-*`; chip and book counts come from `getScripturePickerDensity` plus `useElementWidth`.
+
+Divergences from the original ticket:
+
+- Density is computed in JS (`getScripturePickerDensity` + `useElementWidth`) rather than Tailwind `@[px]:grid-cols-*`, because chip counts are numbers the empty state and tests need.
+- Lookup label floor is `text-[10px]`.
+- Chapter/verse rails reserve ~40% of the pane for books and drop to one chip column under 160px so a 10% pane still fits.
+- Keyboard scopes register per root element so Lookup keeps sequence arrows when a one-column viewer is also mounted.
+
+Issues found in implementation review and how they were fixed: `useElementWidth` re-attaches via `observeKey` after leaving Lookup; empty `verse-grid` consumes arrows; one-verse chapters stay a single column; two-column Left/Right without focus is a no-op instead of jumping mid-chapter.
+
+Quality gates at merge: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 101 suites / 599 passed.
