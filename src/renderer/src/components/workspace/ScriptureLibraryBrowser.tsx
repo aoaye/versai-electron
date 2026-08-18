@@ -17,8 +17,17 @@ import {
 } from '../../stores'
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
-import { buildScriptureSlides } from '../../utils/scriptureSlides'
+import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
 import { usePresentLive } from '../../live/usePresentLive'
+import {
+  formatReference,
+  resolveBookFromCatalog,
+  segmentsFromLegacyRange,
+  splitBookAndNumbers,
+  toScriptureRef,
+  typedReferenceIntent
+} from '../../../../shared/scriptureReference'
+import { useVerseSelection } from '../../hooks/useVerseSelection'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -43,46 +52,6 @@ function getBookCategory(bookNum: number): BookCategory {
   return { name: 'Revelation', color: 'bg-[#84cc16]' }
 }
 
-function splitReference(input: string): { bookPart: string; numbersPart: string } {
-  const startsWithNum = /^[123]\s+/.test(input)
-  const offset = startsWithNum ? 2 : 0
-
-  let digitIndex = -1
-  for (let i = offset; i < input.length; i++) {
-    if (/\d/.test(input[i])) {
-      digitIndex = i
-      break
-    }
-  }
-
-  if (digitIndex === -1) {
-    return { bookPart: input, numbersPart: '' }
-  }
-
-  return {
-    bookPart: input.substring(0, digitIndex).trim(),
-    numbersPart: input.substring(digitIndex)
-  }
-}
-
-function parseNumbers(numbersStr: string): {
-  chapter: number | null
-  verseStart: number | null
-  verseEnd: number | null
-} {
-  const clean = numbersStr.trim()
-  if (!clean) return { chapter: null, verseStart: null, verseEnd: null }
-
-  const match = clean.match(/^(\d+)(?:(?:\s+|:)(\d+)(?:\s*-\s*(\d+))?)?/)
-  if (!match) return { chapter: null, verseStart: null, verseEnd: null }
-
-  const chapter = parseInt(match[1], 10)
-  const verseStart = match[2] ? parseInt(match[2], 10) : null
-  const verseEnd = match[3] ? parseInt(match[3], 10) : null
-
-  return { chapter, verseStart, verseEnd }
-}
-
 export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = ({
   projectId,
   onPreviewScripture,
@@ -95,8 +64,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     chaptersCount,
     activeChapter,
     versesCount,
-    selectedVerseStart,
-    selectedVerseEnd,
     searchResults,
     favorites,
     recents,
@@ -105,7 +72,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     fetchBooks,
     selectBook,
     selectChapter,
-    setVerseRange,
+    applyScriptureRef,
+    ensureBookAndChapter,
+    loadPreviewVerses,
     performSearch,
     fetchFavorites,
     toggleFavorite,
@@ -117,6 +86,35 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
+  const verseSelection = useVerseSelection({
+    onEnterPreview: () => {
+      if (!onPreviewScripture) return
+      const { loadedVerses, selection } = useScriptureStore.getState()
+      if (loadedVerses.length === 0) return
+      const title = formatReference(selection.segments)
+      const bounds = verseBoundsFromList(loadedVerses)
+      const bible = useBibleStore.getState()
+      const settings = useSettingsStore.getState()
+      const translation = bible.installedBibles.find(
+        (item) => item.id === bible.activeTranslationId
+      )
+      const suffix = bible.activeTranslationId
+        ? settings.bibleVersionDisplay === 'name' && translation
+          ? translation.name
+          : bible.activeTranslationId
+        : ''
+      onPreviewScripture(
+        `${title} (${suffix})`,
+        buildScriptureSlides(loadedVerses, {
+          layout: settings.scriptureVerseLayout,
+          versionSuffix: suffix,
+          rangeStart: bounds.rangeStart,
+          rangeEnd: bounds.rangeEnd,
+          referenceLabel: title || undefined
+        })
+      )
+    }
+  })
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
 
@@ -181,63 +179,68 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   ): Promise<void> => {
     if (!activeTranslationId) return
+    await loadPassage(item.bookNumber, item.bookName, item.chapter, item.verseStart, item.verseEnd)
+    if (action === 'preview') return
 
-    if (action === 'preview') {
-      loadPassage(item.bookNumber, item.bookName, item.chapter, item.verseStart, item.verseEnd)
+    const verses = useScriptureStore.getState().loadedVerses
+    if (verses.length === 0) {
+      toast(`Failed to load verses for ${item.bookName}`, 'danger')
       return
     }
-
-    try {
-      const res = await window.api.bible.getVersesByRange(
-        activeTranslationId,
+    const title = formatReference(
+      segmentsFromLegacyRange(
         item.bookNumber,
+        item.bookName,
         item.chapter,
         item.verseStart,
         item.verseEnd
       )
+    )
+    const bounds = verseBoundsFromList(verses)
+    const slides = buildScriptureSlides(verses, {
+      layout: scriptureVerseLayout,
+      versionSuffix,
+      rangeStart: bounds.rangeStart,
+      rangeEnd: bounds.rangeEnd,
+      referenceLabel: title
+    })
 
-      if (res.success && res.data && res.data.length > 0) {
-        const verses = res.data
-        const title = getReferenceString(
-          item.bookName,
-          item.chapter,
-          item.verseStart,
-          item.verseEnd
-        )
-
-        const slides = buildScriptureSlides(verses, {
-          layout: scriptureVerseLayout,
-          versionSuffix,
-          rangeStart: item.verseStart,
-          rangeEnd: item.verseEnd
-        })
-
-        if (action === 'add') {
-          if (onAddScriptureToFlow) {
-            onAddScriptureToFlow(`${title} (${versionSuffix})`, slides)
-          }
-        } else if (action === 'present') {
-          if (onPreviewScripture) {
-            onPreviewScripture(`${title} (${versionSuffix})`, slides)
-          } else {
-            setTransientPreviewSlides(slides)
-            setActiveSlideId(slides[0].id)
-          }
-          presentGeneratedSlides(slides)
-          toast(`Presenting ${title} live`, 'success')
-        }
-      } else {
-        toast(`Failed to load verses for ${item.bookName}`, 'danger')
-      }
-    } catch (err) {
-      console.error('Failed to load verses for context action:', err)
-      toast('Failed to load verses', 'danger')
+    if (action === 'add') {
+      onAddScriptureToFlow?.(`${title} (${versionSuffix})`, slides)
+      return
     }
+
+    if (onPreviewScripture) {
+      onPreviewScripture(`${title} (${versionSuffix})`, slides)
+    } else {
+      setTransientPreviewSlides(slides)
+      setActiveSlideId(slides[0].id)
+    }
+    presentGeneratedSlides(slides)
+    toast(`Presenting ${title} live`, 'success')
   }
   const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('reference')
   const [searchInput, setSearchInput] = useState('')
   const [refSearchValue, setRefSearchValue] = useState('')
+  const [refInputFocused, setRefInputFocused] = useState(false)
   const lastInputLength = React.useRef(0)
+  const composedRef = refInputFocused ? refSearchValue : verseSelection.formattedReference
+
+  const handleRefInputFocus = (): void => {
+    setRefSearchValue(verseSelection.formattedReference)
+    setRefInputFocused(true)
+  }
+
+  const handleRefInputBlur = (): void => {
+    void applyTypedReference(refSearchValue || verseSelection.formattedReference)
+    setRefInputFocused(false)
+  }
+
+  useEffect(() => {
+    if (activeTranslationId && activeBook && activeChapter) {
+      void loadPreviewVerses(activeTranslationId)
+    }
+  }, [activeTranslationId, activeBook, activeChapter, loadPreviewVerses])
 
   // Sync books when translation changes
   useEffect(() => {
@@ -261,13 +264,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     start: number,
     end?: number | null
   ): string => {
-    if (end && end > start) {
-      return `${bookName} ${chapter}:${start}-${end}`
-    }
-    return `${bookName} ${chapter}:${start}`
+    return formatReference(segmentsFromLegacyRange(0, bookName, chapter, start, end ?? start))
   }
 
-  // Grid selections
   const handleBookClick = async (book: ScriptureBookInfo): Promise<void> => {
     if (activeTranslationId) {
       await selectBook(activeTranslationId, book)
@@ -277,31 +276,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const handleChapterClick = async (chapter: number): Promise<void> => {
     if (activeTranslationId) {
       await selectChapter(activeTranslationId, chapter)
-      setVerseRange(null, null)
-    }
-  }
-
-  const isVerseSelected = (v: number): boolean => {
-    if (selectedVerseStart === null) return false
-    if (selectedVerseEnd === null) return selectedVerseStart === v
-    return v >= selectedVerseStart && v <= selectedVerseEnd
-  }
-
-  const handleVerseClick = (v: number): void => {
-    if (selectedVerseStart === null) {
-      setVerseRange(v, v)
-    } else if (selectedVerseEnd === null || selectedVerseEnd === selectedVerseStart) {
-      if (v < selectedVerseStart) {
-        setVerseRange(v, v)
-      } else {
-        setVerseRange(selectedVerseStart, v)
-      }
-    } else {
-      if (v === selectedVerseStart && v === selectedVerseEnd) {
-        setVerseRange(null, null)
-      } else {
-        setVerseRange(v, v)
-      }
     }
   }
 
@@ -321,47 +295,68 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     start: number,
     end: number
   ): Promise<void> => {
+    if (!activeTranslationId) return
     const book = books.find((b) => b.bookNumber === bookNumber) || {
       bookNumber,
       bookName,
       bookAbbreviation: bookName.substring(0, 3)
     }
-    if (activeTranslationId) {
-      await selectBook(activeTranslationId, book)
-      await selectChapter(activeTranslationId, chapter)
-      setVerseRange(start, end)
-      setSubTab('lookup')
-    }
+    await selectBook(activeTranslationId, book)
+    await applyScriptureRef({
+      bookNumber,
+      bookName,
+      chapter,
+      verseStart: start,
+      verseEnd: end,
+      translationId: activeTranslationId,
+      segments: segmentsFromLegacyRange(bookNumber, bookName, chapter, start, end)
+    })
+    setRefInputFocused(false)
+    setSubTab('lookup')
   }
 
-  // Reference search input change handler
+  const applyTypedReference = async (raw: string): Promise<void> => {
+    if (!activeTranslationId) return
+    const intent = typedReferenceIntent(raw, (part) => resolveBookFromCatalog(part, books))
+    if (intent.type === 'none') return
+    if (intent.type === 'navigate-book') {
+      const book = books.find((entry) => entry.bookNumber === intent.book.bookNumber)
+      if (book) await selectBook(activeTranslationId, book)
+      return
+    }
+    if (intent.type === 'navigate-chapter') {
+      const book = books.find((entry) => entry.bookNumber === intent.book.bookNumber) || {
+        bookNumber: intent.book.bookNumber,
+        bookName: intent.book.bookName,
+        bookAbbreviation: intent.book.bookName.substring(0, 3)
+      }
+      await ensureBookAndChapter(activeTranslationId, book, intent.chapter)
+      return
+    }
+    const ref = toScriptureRef(intent.segments, activeTranslationId)
+    if (!ref) return
+    await applyScriptureRef(ref)
+  }
+
   const handleRefSearchChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const val = e.target.value
-    const filtered = val.replace(/[^a-zA-Z0-9\s:\-,]/g, '')
+    const filtered = val.replace(/[^a-zA-Z0-9\s:\-,;]/g, '')
 
     const isAddition = filtered.length > lastInputLength.current
     lastInputLength.current = filtered.length
 
     if (isAddition) {
-      const { bookPart, numbersPart } = splitReference(filtered)
+      const { bookPart, numbersPart } = splitBookAndNumbers(filtered)
       const searchLower = bookPart.trim().toLowerCase()
       if (searchLower.length > 0) {
         const matches = books.filter((b) => b.bookName.toLowerCase().startsWith(searchLower))
         if (matches.length === 1) {
           const matchedBook = matches[0]
           if (bookPart.toLowerCase() !== matchedBook.bookName.toLowerCase()) {
-            const autocompleted = matchedBook.bookName + ' ' + numbersPart
+            const autocompleted = `${matchedBook.bookName} ${numbersPart}`.trim()
             setRefSearchValue(autocompleted)
             lastInputLength.current = autocompleted.length
-
-            if (activeTranslationId) {
-              await selectBook(activeTranslationId, matchedBook)
-              const { chapter, verseStart, verseEnd } = parseNumbers(numbersPart)
-              if (chapter !== null) {
-                await selectChapter(activeTranslationId, chapter)
-                setVerseRange(verseStart, verseEnd)
-              }
-            }
+            await applyTypedReference(autocompleted)
             return
           }
         }
@@ -369,22 +364,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
 
     setRefSearchValue(filtered)
-
-    const { bookPart, numbersPart } = splitReference(filtered)
-    const matchedBook = books.find(
-      (b) => b.bookName.toLowerCase() === bookPart.trim().toLowerCase()
-    )
-
-    if (matchedBook && activeTranslationId) {
-      await selectBook(activeTranslationId, matchedBook)
-      const { chapter, verseStart, verseEnd } = parseNumbers(numbersPart)
-      if (chapter !== null) {
-        await selectChapter(activeTranslationId, chapter)
-        setVerseRange(verseStart, verseEnd)
-      } else {
-        await selectChapter(activeTranslationId, null)
-      }
-    }
+    await applyTypedReference(filtered)
   }
 
   if (installedBibles.length === 0) {
@@ -445,7 +425,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           <button
             key={tab.id}
             type="button"
-            onClick={() => setSubTab(tab.id)}
+            onClick={() => {
+              setRefInputFocused(false)
+              setSubTab(tab.id)
+            }}
             className={`flex-1 py-xs flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all ${
               subTab === tab.id
                 ? 'border-action-primary text-text-primary bg-background-elevated'
@@ -462,80 +445,110 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       <div className="flex-1 overflow-hidden flex flex-col">
         {/* Tab 1: Lookup */}
         {subTab === 'lookup' && (
-          <div className="flex-1 flex overflow-hidden min-h-0">
-            {/* Books Grid (Left) */}
-            <div className="flex-1 overflow-y-auto border-r border-border-subtle/50 p-2xs">
-              <div className="grid grid-cols-3 gap-[2px]">
-                {books.map((b) => {
-                  const category = getBookCategory(b.bookNumber)
-                  const isSelected = activeBook?.bookNumber === b.bookNumber
-                  return (
-                    <button
-                      key={b.bookNumber}
-                      type="button"
-                      onClick={() => handleBookClick(b)}
-                      className={`text-[8px] leading-tight font-semibold px-[2px] py-[4px] rounded text-white truncate text-center cursor-pointer transition-all border ${
-                        isSelected
-                          ? 'border-white ring-1 ring-white/50 scale-[0.97]'
-                          : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
-                      } ${category.color}`}
-                      title={b.bookName}
-                    >
-                      {b.bookName}
-                    </button>
-                  )
-                })}
+          <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+            <div className="px-xs py-2xs border-b border-border-subtle/50 bg-background/40 flex items-center gap-xs shrink-0">
+              <input
+                type="text"
+                value={composedRef}
+                onChange={handleRefSearchChange}
+                onFocus={handleRefInputFocus}
+                onBlur={handleRefInputBlur}
+                placeholder="Select verses"
+                aria-label="Composed scripture reference"
+                className="flex-1 min-w-0 bg-transparent border-0 text-[10px] font-semibold text-text-primary placeholder:text-text-muted/50 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => verseSelection.selectAllInChapter()}
+                className="px-xs py-[2px] rounded text-[9px] font-bold border border-border-subtle text-text-primary hover:border-border-strong cursor-pointer"
+              >
+                Select all
+              </button>
+            </div>
+            <div className="flex-1 flex overflow-hidden min-h-0">
+              {/* Books Grid (Left) */}
+              <div className="flex-1 overflow-y-auto border-r border-border-subtle/50 p-2xs">
+                <div className="grid grid-cols-3 gap-[2px]">
+                  {books.map((b) => {
+                    const category = getBookCategory(b.bookNumber)
+                    const isSelected = activeBook?.bookNumber === b.bookNumber
+                    return (
+                      <button
+                        key={b.bookNumber}
+                        type="button"
+                        onClick={() => handleBookClick(b)}
+                        className={`text-[8px] leading-tight font-semibold px-[2px] py-[4px] rounded text-white truncate text-center cursor-pointer transition-all border ${
+                          isSelected
+                            ? 'border-white ring-1 ring-white/50 scale-[0.97]'
+                            : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
+                        } ${category.color}`}
+                        title={b.bookName}
+                      >
+                        {b.bookName}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
 
-            {/* Chapters Grid (Middle) */}
-            <div className="w-[72px] border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
-              {activeBook ? (
-                Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
-                  const isSelected = activeChapter === ch
-                  return (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => handleChapterClick(ch)}
-                      className={`text-[9px] font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-action-primary text-white'
-                          : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
-                      }`}
-                    >
-                      {ch}
-                    </button>
-                  )
-                })
-              ) : (
-                <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">Ch</div>
-              )}
-            </div>
+              {/* Chapters Grid (Middle) */}
+              <div className="w-[72px] border-r border-border-subtle/50 overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
+                {activeBook ? (
+                  Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
+                    const isSelected = activeChapter === ch
+                    return (
+                      <button
+                        key={ch}
+                        type="button"
+                        onClick={() => handleChapterClick(ch)}
+                        className={`text-[9px] font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-action-primary text-white'
+                            : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                        }`}
+                      >
+                        {ch}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">
+                    Ch
+                  </div>
+                )}
+              </div>
 
-            {/* Verses Grid (Right) */}
-            <div className="w-[72px] overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start">
-              {activeBook && activeChapter ? (
-                Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
-                  const isSelected = isVerseSelected(v)
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => handleVerseClick(v)}
-                      className={`text-[9px] font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-action-accent text-white'
-                          : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
-                      }`}
-                    >
-                      {v}
-                    </button>
-                  )
-                })
-              ) : (
-                <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">Vs</div>
-              )}
+              {/* Verses Grid (Right) */}
+              <div
+                {...verseSelection.verseGridScope}
+                className="w-[72px] overflow-y-auto bg-background-elevated/40 p-2xs grid grid-cols-2 gap-[2px] content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
+              >
+                {activeBook && activeChapter ? (
+                  Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
+                    const isSelected = verseSelection.isSelected(v)
+                    const focused = verseSelection.isFocused(v)
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={(event) => verseSelection.onVerseClick(v, event)}
+                        className={`text-[9px] font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-action-accent text-white'
+                            : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
+                        } ${focused ? 'ring-1 ring-action-primary' : ''}`}
+                      >
+                        {v}
+                      </button>
+                    )
+                  })
+                ) : (
+                  <div className="col-span-2 text-[8px] text-text-muted/40 text-center py-sm">
+                    Vs
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -578,14 +591,16 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   />
                   <input
                     type="text"
-                    value={refSearchValue}
+                    value={composedRef}
                     onChange={handleRefSearchChange}
-                    placeholder="Enter reference (e.g. John 3:16)..."
+                    onFocus={handleRefInputFocus}
+                    onBlur={handleRefInputBlur}
+                    placeholder="John 3:16 or 1 Kings 11:2-4,7,12-18"
                     className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
                   />
                 </div>
                 <div className="text-[9px] text-text-muted italic px-xs">
-                  Typing autocompletes book names. Clean alphanumeric references only.
+                  Commas separate verse runs; semicolons separate chapters.
                 </div>
               </div>
             ) : (

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Plus, Star, BookOpen } from '@phosphor-icons/react'
 import {
   useScriptureStore,
@@ -10,8 +10,13 @@ import { useToast } from '../ui/Toast'
 import {
   buildScriptureSlides,
   continuousScriptureSlideId,
-  perVerseScriptureSlideId
+  perVerseScriptureSlideId,
+  selectionHasGaps,
+  verseBoundsFromList,
+  verseRunKey
 } from '../../utils/scriptureSlides'
+import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
+import { useVerseSelection } from '../../hooks/useVerseSelection'
 import type { ProjectSlide } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
@@ -31,10 +36,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const {
     activeBook,
     activeChapter,
-    selectedVerseStart,
-    selectedVerseEnd,
+    selection,
+    chapterVerses,
     loadedVerses,
     favorites,
+    versesCount,
     toggleFavorite,
     loading,
     addRecentScripture,
@@ -42,54 +48,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   } = useScriptureStore()
 
   const { activeSlideId, setActiveSlideId, setTransientPreviewSlides } = usePresentationStore()
-
-  const [localSelectionStart, setLocalSelectionStart] = useState<number | null>(null)
-  const [localSelectionEnd, setLocalSelectionEnd] = useState<number | null>(null)
-  const [lastClickedVerse, setLastClickedVerse] = useState<number | null>(null)
-
-  const gridSelectionStart = useMemo(() => {
-    if (localSelectionStart !== null) return localSelectionStart
-    if (selectedVerseStart !== null) return selectedVerseStart
-    return loadedVerses[0]?.verse ?? null
-  }, [localSelectionStart, selectedVerseStart, loadedVerses])
-
-  const gridSelectionEnd = useMemo(() => {
-    if (localSelectionEnd !== null) return localSelectionEnd
-    if (selectedVerseEnd !== null) return selectedVerseEnd
-    return gridSelectionStart
-  }, [localSelectionEnd, selectedVerseEnd, gridSelectionStart])
-
-  // Auto load preview verses when range, book, chapter or translation changes
-  useEffect(() => {
-    if (activeTranslationId && activeBook && activeChapter) {
-      loadPreviewVerses(activeTranslationId)
-    }
-  }, [
-    activeTranslationId,
-    activeBook,
-    activeChapter,
-    selectedVerseStart,
-    selectedVerseEnd,
-    loadPreviewVerses
-  ])
-
-  // Format scripture reference title
-  const referenceTitle = useMemo(() => {
-    if (!activeBook || !activeChapter) return ''
-    const start = gridSelectionStart
-    const end = gridSelectionEnd
-    if (start !== null) {
-      const actualEnd = end ?? start
-      if (actualEnd > start) {
-        return `${activeBook.bookName} ${activeChapter}:${start}-${actualEnd}`
-      }
-      return `${activeBook.bookName} ${activeChapter}:${start}`
-    }
-    return `${activeBook.bookName} ${activeChapter}`
-  }, [activeBook, activeChapter, gridSelectionStart, gridSelectionEnd])
+  const verseGridRef = useRef<HTMLDivElement>(null)
 
   const activeTranslation = useMemo(() => {
-    return installedBibles.find((b) => b.id === activeTranslationId)
+    return installedBibles.find((bible) => bible.id === activeTranslationId)
   }, [installedBibles, activeTranslationId])
 
   const versionSuffix = useMemo(() => {
@@ -100,54 +62,74 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     return activeTranslationId
   }, [activeTranslationId, bibleVersionDisplay, activeTranslation])
 
-  // Convert loaded verses to presentation slides
+  const onEnterPreview = useCallback((): void => {
+    if (!onPreviewScripture) return
+    const { selection: current, loadedVerses: verses } = useScriptureStore.getState()
+    if (verses.length === 0 || !activeTranslationId) return
+    const title = formatReference(current.segments)
+    const bounds = verseBoundsFromList(verses)
+    onPreviewScripture(
+      `${title} (${versionSuffix})`,
+      buildScriptureSlides(verses, {
+        layout: scriptureVerseLayout,
+        versionSuffix,
+        rangeStart: bounds.rangeStart,
+        rangeEnd: bounds.rangeEnd,
+        referenceLabel: title || undefined
+      })
+    )
+  }, [activeTranslationId, onPreviewScripture, scriptureVerseLayout, versionSuffix])
+
+  const verseSelection = useVerseSelection({ onEnterPreview })
+
+  useEffect(() => {
+    if (activeTranslationId && activeBook && activeChapter) {
+      void loadPreviewVerses(activeTranslationId)
+    }
+  }, [activeTranslationId, activeBook, activeChapter, loadPreviewVerses])
+
+  const referenceTitle = verseSelection.formattedReference
+
   const currentSlides = useMemo(() => {
     if (loadedVerses.length === 0 || !activeTranslationId) return []
-
-    const start = gridSelectionStart ?? 1
-    const end = gridSelectionEnd ?? start
-    const selectedVerses = loadedVerses.filter((v) => v.verse >= start && v.verse <= end)
-
-    return buildScriptureSlides(selectedVerses, {
+    const bounds = verseBoundsFromList(loadedVerses)
+    return buildScriptureSlides(loadedVerses, {
       layout: scriptureVerseLayout,
       versionSuffix,
-      rangeStart: start,
-      rangeEnd: end
+      rangeStart: bounds.rangeStart,
+      rangeEnd: bounds.rangeEnd,
+      referenceLabel: referenceTitle || undefined
     })
-  }, [
-    loadedVerses,
-    activeTranslationId,
-    scriptureVerseLayout,
-    versionSuffix,
-    gridSelectionStart,
-    gridSelectionEnd
-  ])
+  }, [loadedVerses, activeTranslationId, scriptureVerseLayout, versionSuffix, referenceTitle])
 
-  // Sync verses to PresentationStore when currentSlides changes
   useEffect(() => {
-    if (currentSlides.length > 0 && activeTranslationId) {
-      if (onPreviewScripture) {
-        onPreviewScripture(`${referenceTitle} (${versionSuffix})`, currentSlides)
-      } else {
-        setTransientPreviewSlides(currentSlides)
-        const currentActiveId = usePresentationStore.getState().activeSlideId
-        const isAlreadyPreviewed = currentSlides.some((s) => s.id === currentActiveId)
-        if (!isAlreadyPreviewed) {
-          setActiveSlideId(currentSlides[0].id)
-        }
+    if (currentSlides.length === 0) {
+      if (onPreviewScripture) onPreviewScripture('', [])
+      else setTransientPreviewSlides([])
+      return
+    }
+    if (!activeTranslationId) return
+    if (onPreviewScripture) {
+      onPreviewScripture(`${referenceTitle} (${versionSuffix})`, currentSlides)
+    } else {
+      setTransientPreviewSlides(currentSlides)
+      const currentActiveId = usePresentationStore.getState().activeSlideId
+      const isAlreadyPreviewed = currentSlides.some((slide) => slide.id === currentActiveId)
+      if (!isAlreadyPreviewed) {
+        setActiveSlideId(currentSlides[0].id)
       }
+    }
 
-      // Add looked up range to recent history
-      if (projectId && activeBook && activeChapter) {
-        const start = gridSelectionStart || 1
-        const end = gridSelectionEnd || start
+    if (projectId && activeBook && activeChapter) {
+      const bounds = boundingRange(selection.segments)
+      if (bounds) {
         addRecentScripture(
           projectId,
           activeBook.bookNumber,
           activeBook.bookName,
           activeChapter,
-          start,
-          end
+          bounds.verseStart ?? 1,
+          bounds.verseEnd ?? versesCount ?? bounds.verseStart ?? 1
         )
       }
     }
@@ -162,105 +144,82 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     projectId,
     activeBook,
     activeChapter,
-    gridSelectionStart,
-    gridSelectionEnd,
+    versesCount,
+    selection.segments,
     addRecentScripture
   ])
 
-  // Split verses into two columns
   const [column1, column2] = useMemo(() => {
-    const half = Math.ceil(loadedVerses.length / 2)
-    return [loadedVerses.slice(0, half), loadedVerses.slice(half)]
-  }, [loadedVerses])
+    const half = Math.ceil(chapterVerses.length / 2)
+    return [chapterVerses.slice(0, half), chapterVerses.slice(half)]
+  }, [chapterVerses])
 
-  // Check if favorited
+  const favoriteBounds = boundingRange(selection.segments)
   const isFavorited = useMemo(() => {
-    if (!activeBook || !activeChapter || !selectedVerseStart) return false
-    const endVerse = selectedVerseEnd ?? selectedVerseStart
+    if (!activeBook || !activeChapter || favoriteBounds?.verseStart == null) return false
     return favorites.some(
-      (f) =>
-        f.bookNumber === activeBook.bookNumber &&
-        f.chapter === activeChapter &&
-        f.verseStart === selectedVerseStart &&
-        f.verseEnd === endVerse
+      (fav) =>
+        fav.bookNumber === activeBook.bookNumber &&
+        fav.chapter === activeChapter &&
+        fav.verseStart === favoriteBounds.verseStart &&
+        fav.verseEnd === (favoriteBounds.verseEnd ?? favoriteBounds.verseStart)
     )
-  }, [activeBook, activeChapter, selectedVerseStart, selectedVerseEnd, favorites])
+  }, [activeBook, activeChapter, favoriteBounds, favorites])
 
   const handleFavoriteClick = (): void => {
-    if (!activeBook || !activeChapter || !selectedVerseStart) {
+    if (!activeBook || !activeChapter || favoriteBounds?.verseStart == null) {
       toast('Please select a verse range to save it as a favorite', 'warning')
       return
     }
-    const endVerse = selectedVerseEnd ?? selectedVerseStart
-    toggleFavorite(
+    void toggleFavorite(
       activeBook.bookNumber,
       activeBook.bookName,
       activeChapter,
-      selectedVerseStart,
-      endVerse
+      favoriteBounds.verseStart,
+      favoriteBounds.verseEnd ?? favoriteBounds.verseStart
     )
-    toast(isFavorited ? 'Removed from favorites' : 'Saved to favorites', 'success')
   }
 
-  const isVerseActive = (v: (typeof loadedVerses)[0]): boolean => {
+  const isVerseActive = (v: (typeof chapterVerses)[0]): boolean => {
     if (!activeSlideId) return false
     if (scriptureVerseLayout === 'continuous') {
       return (
-        activeSlideId.endsWith('-continuous') &&
+        verseSelection.isSelected(v.verse) &&
+        activeSlideId.includes('-continuous') &&
         activeSlideId.includes(`-${v.bookNumber}-${v.chapter}-`)
       )
-    } else {
-      return activeSlideId === perVerseScriptureSlideId(v)
     }
+    return activeSlideId === perVerseScriptureSlideId(v)
   }
 
-  const isVerseSelected = (v: (typeof loadedVerses)[0]): boolean => {
-    const start = gridSelectionStart
-    const end = gridSelectionEnd
-    if (start === null) return false
-    const actualEnd = end ?? start
-    return v.verse >= start && v.verse <= actualEnd
-  }
-
-  // Handle single verse preview click
-  const handleVerseClick = (v: (typeof loadedVerses)[0], event: React.MouseEvent): void => {
-    const verseNum = v.verse
-    let start = verseNum
-    let end = verseNum
-
-    const baseClicked = lastClickedVerse !== null ? lastClickedVerse : gridSelectionStart
-
-    if (event.shiftKey && baseClicked !== null) {
-      start = Math.min(baseClicked, verseNum)
-      end = Math.max(baseClicked, verseNum)
-      setLocalSelectionStart(start)
-      setLocalSelectionEnd(end)
-    } else {
-      setLocalSelectionStart(verseNum)
-      setLocalSelectionEnd(verseNum)
-      setLastClickedVerse(verseNum)
+  const handleVerseClick = (v: (typeof chapterVerses)[0], event: React.MouseEvent): void => {
+    verseSelection.onVerseClick(v.verse, event)
+    verseGridRef.current?.focus()
+    const selected = useScriptureStore.getState().loadedVerses
+    if (selected.length === 0) return
+    if (scriptureVerseLayout === 'continuous') {
+      const bounds = verseBoundsFromList(selected)
+      setActiveSlideId(
+        continuousScriptureSlideId({
+          translationId: v.translationId,
+          bookNumber: v.bookNumber,
+          chapter: v.chapter,
+          rangeStart: bounds.rangeStart,
+          rangeEnd: bounds.rangeEnd,
+          verseKey: selectionHasGaps(selected) ? verseRunKey(selected) : undefined
+        })
+      )
+      return
     }
-
-    const slideId =
-      scriptureVerseLayout === 'continuous'
-        ? continuousScriptureSlideId({
-            translationId: v.translationId,
-            bookNumber: v.bookNumber,
-            chapter: v.chapter,
-            rangeStart: start,
-            rangeEnd: end
-          })
-        : perVerseScriptureSlideId(v)
-    setActiveSlideId(slideId)
+    setActiveSlideId(perVerseScriptureSlideId(v))
   }
 
-  // Action: Add to Flow
   const triggerAddToFlow = (): void => {
     if (currentSlides.length === 0 || !onAddScriptureToFlow) return
     onAddScriptureToFlow(`${referenceTitle} (${versionSuffix})`, currentSlides)
   }
 
-  if (loading) {
+  if (loading && chapterVerses.length === 0) {
     return (
       <div className="flex h-full items-center justify-center bg-background text-text-muted select-none flex-col gap-sm">
         <div className="animate-spin rounded-full h-6 w-6 border-2 border-action-primary border-t-transparent" />
@@ -269,7 +228,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     )
   }
 
-  if (!activeBook || !activeChapter || loadedVerses.length === 0) {
+  if (!activeBook || !activeChapter) {
     return (
       <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
         <BookOpen size={32} className="text-text-muted/40 mb-xs" />
@@ -283,11 +242,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden border-l border-border-subtle">
-      {/* Header action bar */}
-      <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0">
-        <div className="flex items-center gap-xs">
-          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
-            Scripture Viewer: {referenceTitle}{' '}
+      <div className="px-md py-xs border-b border-border-subtle bg-background flex justify-between items-center shrink-0 gap-sm">
+        <div className="flex items-center gap-xs min-w-0">
+          <span className="text-xs font-bold uppercase tracking-wider text-text-secondary truncate">
+            Scripture Viewer: {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
             <span className="text-text-muted font-normal uppercase">({versionSuffix})</span>
           </span>
           <button
@@ -301,7 +259,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             <Star size={12} weight={isFavorited ? 'fill' : 'bold'} />
           </button>
 
-          {/* Quick Translation Switcher */}
           {installedBibles.length > 1 && (
             <div className="flex items-center gap-[2px] ml-sm border-l border-border-subtle pl-sm">
               {installedBibles.map((bible) => {
@@ -326,8 +283,14 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
           )}
         </div>
 
-        {/* Buttons */}
-        <div className="flex items-center gap-xs">
+        <div className="flex items-center gap-xs shrink-0">
+          <button
+            type="button"
+            onClick={() => verseSelection.selectAllInChapter()}
+            className="px-sm py-xs bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all cursor-pointer"
+          >
+            Select all
+          </button>
           <button
             type="button"
             onClick={triggerAddToFlow}
@@ -338,17 +301,23 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         </div>
       </div>
 
-      {/* Main Scripture Text Viewer */}
-      <div className="flex-1 overflow-y-auto p-md scrollbar-thin">
+      <div
+        ref={verseGridRef}
+        {...verseSelection.verseGridScope}
+        className="flex-1 overflow-y-auto p-md scrollbar-thin focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
+      >
         <div className="grid grid-cols-2 gap-x-lg gap-y-sm">
-          {/* Column 1 */}
           <div className="flex flex-col gap-sm">
             {column1.map((v) => {
               const isActive = isVerseActive(v)
-              const isRangeSelected = isVerseSelected(v)
+              const isRangeSelected = verseSelection.isSelected(v.verse)
+              const focused = verseSelection.isFocused(v.verse)
               return (
                 <div
                   key={v.id}
+                  role="button"
+                  tabIndex={-1}
+                  aria-pressed={isRangeSelected}
                   onClick={(e) => handleVerseClick(v, e)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isActive
@@ -356,7 +325,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                       : isRangeSelected
                         ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
                         : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
-                  }`}
+                  } ${focused ? 'ring-1 ring-action-primary' : ''}`}
                 >
                   <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
                     {v.verse}
@@ -367,14 +336,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             })}
           </div>
 
-          {/* Column 2 */}
           <div className="flex flex-col gap-sm">
             {column2.map((v) => {
               const isActive = isVerseActive(v)
-              const isRangeSelected = isVerseSelected(v)
+              const isRangeSelected = verseSelection.isSelected(v.verse)
+              const focused = verseSelection.isFocused(v.verse)
               return (
                 <div
                   key={v.id}
+                  role="button"
+                  tabIndex={-1}
+                  aria-pressed={isRangeSelected}
                   onClick={(e) => handleVerseClick(v, e)}
                   className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
                     isActive
@@ -382,7 +354,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                       : isRangeSelected
                         ? 'bg-action-primary/10 border-action-primary/30 text-text-primary/95 font-medium'
                         : 'bg-transparent border-transparent hover:bg-background-secondary/40 text-text-primary/95'
-                  }`}
+                  } ${focused ? 'ring-1 ring-action-primary' : ''}`}
                 >
                   <span className="font-bold text-action-primary mr-sm select-none text-[10px]">
                     {v.verse}

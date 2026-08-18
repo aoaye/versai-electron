@@ -36,6 +36,26 @@ export interface ProjectMetadata {
   lastModified: number
 }
 
+export interface VerseSegment {
+  bookNumber: number
+  bookName: string
+  chapter: number
+  /** Inclusive. Omit both for a whole-chapter selection (e.g. Psalm 23). */
+  start?: number
+  end?: number
+}
+
+export interface ScriptureSelection {
+  translationId: string
+  segments: VerseSegment[]
+}
+
+export interface VerseAnchor {
+  bookNumber: number
+  chapter: number
+  verse: number
+}
+
 export interface ScriptureRef {
   bookNumber: number
   bookName: string
@@ -43,6 +63,8 @@ export interface ScriptureRef {
   verseStart?: number | null
   verseEnd?: number | null
   translationId: string
+  /** Present after VRS-104. Older saved plans omit this and honour verseStart/verseEnd. */
+  segments?: VerseSegment[]
 }
 
 export interface ProjectItem {

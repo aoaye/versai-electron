@@ -43,7 +43,8 @@ describe('agenda builders', () => {
         chapter: 3,
         verseStart: 16,
         verseEnd: 16,
-        translationId: 'KJV'
+        translationId: 'KJV',
+        segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
       }
     })
     expect(plan.item.id).toBe('scripture-100')
@@ -51,6 +52,9 @@ describe('agenda builders', () => {
     expect(plan.insert).toBe('after-active')
     expect(plan.select).toBe('always')
     expect(plan.slides).toHaveLength(1)
+    expect(plan.item.scriptureRef?.segments).toEqual([
+      { bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }
+    ])
   })
 
   it('buildSongAgendaItem splits lyrics and selects only if empty', () => {

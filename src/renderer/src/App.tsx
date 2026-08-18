@@ -72,6 +72,7 @@ import {
 } from './stores'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
+import { scriptureRefsMatch, toScriptureRef } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
 import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
 
@@ -285,8 +286,7 @@ function App(): React.JSX.Element {
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
   const activeChapter = useScriptureStore((state) => state.activeChapter)
-  const selectedVerseStart = useScriptureStore((state) => state.selectedVerseStart)
-  const selectedVerseEnd = useScriptureStore((state) => state.selectedVerseEnd)
+  const selectedScripture = useScriptureStore((state) => state.selection)
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
   const {
     presentPreview,
@@ -352,17 +352,7 @@ function App(): React.JSX.Element {
           clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
           if (item.scriptureRef) {
-            const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
-              item.scriptureRef
-            const book = {
-              bookNumber,
-              bookName,
-              bookAbbreviation: bookName.substring(0, 3)
-            }
-            const { selectBook, selectChapter, setVerseRange } = useScriptureStore.getState()
-            selectBook(translationId, book)
-            selectChapter(translationId, chapter)
-            setVerseRange(verseStart || null, verseEnd || null)
+            void useScriptureStore.getState().applyScriptureRef(item.scriptureRef)
           }
 
           setPreviewSong(null)
@@ -459,17 +449,7 @@ function App(): React.JSX.Element {
           setCenterPaneTab('scriptures')
 
           if (item.scriptureRef) {
-            const { bookNumber, bookName, chapter, verseStart, verseEnd, translationId } =
-              item.scriptureRef
-            const book = {
-              bookNumber,
-              bookName,
-              bookAbbreviation: bookName.substring(0, 3)
-            }
-            const { selectBook, selectChapter, setVerseRange } = useScriptureStore.getState()
-            selectBook(translationId, book)
-            selectChapter(translationId, chapter)
-            setVerseRange(verseStart || null, verseEnd || null)
+            void useScriptureStore.getState().applyScriptureRef(item.scriptureRef)
           }
 
           setPreviewSong(null)
@@ -605,16 +585,19 @@ function App(): React.JSX.Element {
       setActiveSlideId(scriptureSlides[0]?.id || '')
 
       const activeItem = items.find((it) => it.id === activeServiceId)
+      if (scriptureSlides.length === 0) {
+        return
+      }
+      const storeRef = toScriptureRef(
+        selectedScripture.segments,
+        activeTranslationId || selectedScripture.translationId || ''
+      )
       const isViewingActiveServiceScripture =
         activeItem &&
         activeItem.type === 'scripture' &&
         activeItem.scriptureRef &&
-        activeBook &&
-        activeItem.scriptureRef.bookNumber === activeBook.bookNumber &&
-        activeItem.scriptureRef.chapter === activeChapter &&
-        activeItem.scriptureRef.verseStart === selectedVerseStart &&
-        activeItem.scriptureRef.verseEnd === selectedVerseEnd &&
-        activeItem.scriptureRef.translationId === activeTranslationId
+        storeRef &&
+        scriptureRefsMatch(activeItem.scriptureRef, storeRef)
 
       if (!isViewingActiveServiceScripture) {
         setActiveServiceId('')
@@ -623,10 +606,7 @@ function App(): React.JSX.Element {
     [
       items,
       activeServiceId,
-      activeBook,
-      activeChapter,
-      selectedVerseStart,
-      selectedVerseEnd,
+      selectedScripture,
       activeTranslationId,
       setTransientPreviewSlides,
       setActiveSlideId,

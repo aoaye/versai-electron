@@ -70,6 +70,64 @@ describe('buildScriptureSlides', () => {
     expect(slides[0].text.startsWith('John 3:16 (KJV)')).toBe(true)
     expect(slides[0].id).toBe('scripture-KJV-43-3-16-16-continuous')
   })
+
+  it('omits gapped verses from per-verse slides', () => {
+    const gapped = [12, 13, 14, 16, 17, 18].map((n) => verse({ verse: n }))
+    const slides = buildScriptureSlides(gapped, {
+      layout: 'per-verse',
+      versionSuffix: 'KJV',
+      rangeStart: 12,
+      rangeEnd: 18
+    })
+    expect(slides).toHaveLength(6)
+    expect(slides.map((s) => s.id)).toEqual([
+      'scripture-KJV-43-3-12',
+      'scripture-KJV-43-3-13',
+      'scripture-KJV-43-3-14',
+      'scripture-KJV-43-3-16',
+      'scripture-KJV-43-3-17',
+      'scripture-KJV-43-3-18'
+    ])
+    const ref = {
+      bookNumber: 43,
+      bookName: 'John',
+      chapter: 3,
+      verseStart: 12,
+      verseEnd: 18,
+      translationId: 'KJV',
+      segments: [
+        { bookNumber: 43, bookName: 'John', chapter: 3, start: 12, end: 14 },
+        { bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 18 }
+      ]
+    }
+    expect(
+      ref.segments.flatMap((s) => {
+        const ids: string[] = []
+        for (let n = s.start; n <= s.end; n++) ids.push(`scripture-KJV-43-3-${n}`)
+        return ids
+      })
+    ).toEqual(slides.map((s) => s.id))
+  })
+
+  it('gives gapped continuous selections a distinct slide id from a contiguous envelope', () => {
+    const gapped = [12, 13, 14, 16, 17, 18].map((n) => verse({ verse: n }))
+    const contiguous = [12, 13, 14, 15, 16, 17, 18].map((n) => verse({ verse: n }))
+    const gappedSlide = buildScriptureSlides(gapped, {
+      layout: 'continuous',
+      versionSuffix: 'KJV',
+      rangeStart: 12,
+      rangeEnd: 18
+    })[0]
+    const contiguousSlide = buildScriptureSlides(contiguous, {
+      layout: 'continuous',
+      versionSuffix: 'KJV',
+      rangeStart: 12,
+      rangeEnd: 18
+    })[0]
+    expect(contiguousSlide.id).toBe('scripture-KJV-43-3-12-18-continuous')
+    expect(gappedSlide.id).toBe('scripture-KJV-43-3-12-14_16-18-continuous')
+    expect(gappedSlide.id).not.toBe(contiguousSlide.id)
+  })
 })
 
 describe('scripture slide id helpers', () => {
@@ -85,6 +143,29 @@ describe('scripture slide id helpers', () => {
         rangeEnd: 17
       })
     ).toBe('scripture-KJV-43-3-16-17-continuous')
+  })
+})
+
+describe('gapped scripture slides', () => {
+  it('builds per-verse slides with gaps omitted', () => {
+    const gapped = [12, 13, 14, 16, 17, 18].map((n) =>
+      verse({
+        verse: n,
+        bookNumber: 11,
+        bookName: '1 Kings',
+        bookAbbreviation: '1Ki',
+        chapter: 11
+      })
+    )
+    const slides = buildScriptureSlides(gapped, {
+      layout: 'per-verse',
+      versionSuffix: 'KJV',
+      rangeStart: 12,
+      rangeEnd: 18
+    })
+    expect(slides).toHaveLength(6)
+    expect(slides.map((s) => s.id)).not.toContain('scripture-KJV-11-11-15')
+    expect(slides[0].text.startsWith('1 Kings 11:12')).toBe(true)
   })
 })
 

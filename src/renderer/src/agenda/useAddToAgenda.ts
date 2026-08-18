@@ -1,5 +1,12 @@
 import { useCallback } from 'react'
-import type { MediaInfo, ProjectSlide, SongWithTags, SlideInfo } from '../../../shared/types'
+import type {
+  MediaInfo,
+  ProjectSlide,
+  SongWithTags,
+  SlideInfo,
+  ScriptureRef
+} from '../../../shared/types'
+import { toScriptureRef } from '../../../shared/scriptureReference'
 import { useToast } from '../components/ui/Toast'
 import { useBibleStore } from '../stores/bibleStore'
 import { useScriptureStore } from '../stores/scriptureStore'
@@ -40,7 +47,7 @@ async function hydrateSong(song: SongWithTags): Promise<SongWithTags> {
 }
 
 export function useAddToAgenda(deps: UseAddToAgendaDeps): {
-  addScripture: (title: string, slides: ProjectSlide[]) => void
+  addScripture: (title: string, slides: ProjectSlide[], scriptureRef?: ScriptureRef) => void
   addSong: (song: SongWithTags) => Promise<void>
   addDeck: (deck: SlideInfo) => void
   addMedia: (media: MediaInfo) => void
@@ -58,7 +65,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   }, [markDirty, selectItem])
 
   const addScripture = useCallback(
-    (title: string, slides: ProjectSlide[]): void => {
+    (title: string, slides: ProjectSlide[], scriptureRef?: ScriptureRef): void => {
       const scriptureStore = useScriptureStore.getState()
       const bibleStore = useBibleStore.getState()
       const plan = buildScriptureAgendaItem({
@@ -66,16 +73,11 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         title,
         slides,
         scriptureRef:
-          scriptureStore.activeBook && scriptureStore.activeChapter
-            ? {
-                bookNumber: scriptureStore.activeBook.bookNumber,
-                bookName: scriptureStore.activeBook.bookName,
-                chapter: scriptureStore.activeChapter,
-                verseStart: scriptureStore.selectedVerseStart,
-                verseEnd: scriptureStore.selectedVerseEnd,
-                translationId: bibleStore.activeTranslationId || ''
-              }
-            : undefined
+          scriptureRef ??
+          toScriptureRef(
+            scriptureStore.selection.segments,
+            bibleStore.activeTranslationId || scriptureStore.selection.translationId
+          )
       })
       commitAgendaPlan(plan, captureCommitDeps())
       toast(`Added "${title}" to Agenda`, 'success')

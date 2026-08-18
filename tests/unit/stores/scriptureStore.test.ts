@@ -1,5 +1,9 @@
 import { act } from 'react'
-import { useScriptureStore } from '../../../src/renderer/src/stores/scriptureStore'
+import {
+  emptyScriptureSelection,
+  useScriptureStore
+} from '../../../src/renderer/src/stores/scriptureStore'
+import { formatReference } from '../../../src/shared/scriptureReference'
 import {
   ScriptureBookInfo,
   ScriptureVerseInfo,
@@ -63,8 +67,11 @@ describe('ScriptureStore', () => {
         chaptersCount: 0,
         activeChapter: null,
         versesCount: 0,
-        selectedVerseStart: null,
-        selectedVerseEnd: null,
+        selection: emptyScriptureSelection(),
+        selectionAnchor: null,
+        selectionFocus: null,
+        chapterVerses: [],
+        selectionVerses: [],
         loadedVerses: [],
         searchResults: [],
         favorites: [],
@@ -120,15 +127,39 @@ describe('ScriptureStore', () => {
     expect(mockGetVersesCount).toHaveBeenCalledWith('KJV', 1, 1)
     expect(useScriptureStore.getState().activeChapter).toBe(1)
     expect(useScriptureStore.getState().versesCount).toBe(31)
+    expect(useScriptureStore.getState().selection.segments).toEqual([])
+    expect(useScriptureStore.getState().selectionAnchor).toBeNull()
   })
 
-  it('loads preview verses for selected range', async () => {
+  it('clears selection and anchor when switching books', async () => {
+    const book: ScriptureBookInfo = { bookNumber: 1, bookName: 'Genesis', bookAbbreviation: 'Gen' }
+    mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 50 })
+    act(() => {
+      useScriptureStore.setState({
+        selection: {
+          translationId: 'KJV',
+          segments: [{ bookNumber: 1, bookName: 'Genesis', chapter: 1, start: 1, end: 3 }]
+        },
+        selectionAnchor: { bookNumber: 1, chapter: 1, verse: 1 }
+      })
+    })
+    await act(async () => {
+      await useScriptureStore.getState().selectBook('KJV', book)
+    })
+    expect(useScriptureStore.getState().selection.segments).toEqual([])
+    expect(useScriptureStore.getState().selectionAnchor).toBeNull()
+    expect(useScriptureStore.getState().loadedVerses).toEqual([])
+  })
+
+  it('loads the full chapter then filters preview verses by selection', async () => {
     act(() => {
       useScriptureStore.setState({
         activeBook: { bookNumber: 1, bookName: 'Genesis', bookAbbreviation: 'Gen' },
         activeChapter: 1,
-        selectedVerseStart: 1,
-        selectedVerseEnd: 3
+        selection: {
+          translationId: 'KJV',
+          segments: [{ bookNumber: 1, bookName: 'Genesis', chapter: 1, start: 1, end: 3 }]
+        }
       })
     })
 
@@ -162,6 +193,16 @@ describe('ScriptureStore', () => {
         chapter: 1,
         verse: 3,
         text: 'And God said...'
+      },
+      {
+        id: '4',
+        translationId: 'KJV',
+        bookNumber: 1,
+        bookName: 'Genesis',
+        bookAbbreviation: 'Gen',
+        chapter: 1,
+        verse: 4,
+        text: 'And God saw...'
       }
     ]
     mockGetVersesByRange.mockResolvedValueOnce({ success: true, data: mockVerses })
@@ -170,8 +211,9 @@ describe('ScriptureStore', () => {
       await useScriptureStore.getState().loadPreviewVerses('KJV')
     })
 
-    expect(mockGetVersesByRange).toHaveBeenCalledWith('KJV', 1, 1, 1, 3)
-    expect(useScriptureStore.getState().loadedVerses).toEqual(mockVerses)
+    expect(mockGetVersesByRange).toHaveBeenCalledWith('KJV', 1, 1, null, null)
+    expect(useScriptureStore.getState().chapterVerses).toHaveLength(4)
+    expect(useScriptureStore.getState().loadedVerses.map((v) => v.verse)).toEqual([1, 2, 3])
   })
 
   it('performs a keyword search', async () => {
@@ -196,6 +238,71 @@ describe('ScriptureStore', () => {
     expect(mockSearch).toHaveBeenCalledWith('KJV', 'light')
     expect(useScriptureStore.getState().searchResults).toEqual(mockResults)
     expect(useScriptureStore.getState().searchQuery).toBe('light')
+  })
+
+  it('applyScriptureRef restores a legacy range without segments', async () => {
+    mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 21 })
+    mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 16 })
+    mockGetVersesByRange.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: '1',
+          translationId: 'KJV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'For God so loved'
+        },
+        {
+          id: '2',
+          translationId: 'KJV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 17,
+          text: 'For God sent not'
+        }
+      ]
+    })
+    await act(async () => {
+      await useScriptureStore.getState().applyScriptureRef({
+        bookNumber: 43,
+        bookName: 'John',
+        chapter: 3,
+        verseStart: 16,
+        verseEnd: 17,
+        translationId: 'KJV'
+      })
+    })
+    expect(useScriptureStore.getState().selection.segments).toEqual([
+      { bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 17 }
+    ])
+    expect(useScriptureStore.getState().loadedVerses.map((v) => v.verse)).toEqual([16, 17])
+  })
+
+  it('ctrl-toggles a hole out of a whole-chapter selection', () => {
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 19, bookName: 'Psalm', bookAbbreviation: 'Psa' },
+        activeChapter: 23,
+        versesCount: 6,
+        selection: {
+          translationId: 'KJV',
+          segments: [{ bookNumber: 19, bookName: 'Psalm', chapter: 23 }]
+        }
+      })
+      useScriptureStore.getState().applyVersePointer(19, 'Psalm', 23, 3, {
+        shift: false,
+        ctrl: true
+      })
+    })
+    expect(formatReference(useScriptureStore.getState().selection.segments)).toBe(
+      'Psalm 23:1-2,4-6'
+    )
   })
 
   it('toggles favorite scripture (adds if not exists, deletes if exists)', async () => {
@@ -274,5 +381,327 @@ describe('ScriptureStore', () => {
     })
     expect(useScriptureStore.getState().recents).toHaveLength(0)
     expect(localStorage.getItem(`recents-scriptures-${projectId}`)).toBeNull()
+  })
+
+  it('applies explorer pointer grammar including a backward shift-extend', () => {
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        versesCount: 43
+      })
+    })
+    useScriptureStore
+      .getState()
+      .applyVersePointer(11, '1 Kings', 11, 4, { shift: false, ctrl: false })
+    useScriptureStore
+      .getState()
+      .applyVersePointer(11, '1 Kings', 11, 2, { shift: true, ctrl: false })
+    expect(useScriptureStore.getState().selection.segments).toEqual([
+      { bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 2, end: 4 }
+    ])
+  })
+
+  it('splits a whole-chapter selection on ctrl-click using the chapter verse count', () => {
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 19, bookName: 'Psalm', bookAbbreviation: 'Psa' },
+        activeChapter: 23,
+        versesCount: 6,
+        selection: {
+          translationId: 'KJV',
+          segments: [{ bookNumber: 19, bookName: 'Psalm', chapter: 23 }]
+        },
+        selectionAnchor: { bookNumber: 19, chapter: 23, verse: 1 }
+      })
+    })
+    useScriptureStore.getState().applyVersePointer(19, 'Psalm', 23, 4, { shift: false, ctrl: true })
+    expect(useScriptureStore.getState().selection.segments).toEqual([
+      { bookNumber: 19, bookName: 'Psalm', chapter: 23, start: 1, end: 3 },
+      { bookNumber: 19, bookName: 'Psalm', chapter: 23, start: 5, end: 6 }
+    ])
+  })
+
+  it('sets the shift-click anchor when applying a scripture ref', async () => {
+    const book: ScriptureBookInfo = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jhn' }
+    mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 21 })
+    mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 36 })
+    mockGetVersesByRange.mockResolvedValueOnce({ success: true, data: [] })
+    act(() => {
+      useScriptureStore.setState({ books: [book] })
+    })
+    await act(async () => {
+      await useScriptureStore.getState().applyScriptureRef({
+        bookNumber: 43,
+        bookName: 'John',
+        chapter: 3,
+        verseStart: 16,
+        verseEnd: 16,
+        translationId: 'KJV'
+      })
+    })
+    expect(useScriptureStore.getState().selectionAnchor).toEqual({
+      bookNumber: 43,
+      chapter: 3,
+      verse: 16
+    })
+    useScriptureStore.getState().applyVersePointer(43, 'John', 3, 18, { shift: true, ctrl: false })
+    expect(useScriptureStore.getState().selection.segments).toEqual([
+      { bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 18 }
+    ])
+  })
+
+  it('keeps other chapters in loadedVerses after a pointer gesture in the active chapter', async () => {
+    const john: ScriptureBookInfo = { bookNumber: 62, bookName: '1 John', bookAbbreviation: '1Jn' }
+    const chapter2 = [1, 2, 3].map((verse) => ({
+      id: `2-${verse}`,
+      translationId: 'KJV',
+      bookNumber: 62,
+      bookName: '1 John',
+      bookAbbreviation: '1Jn',
+      chapter: 2,
+      verse,
+      text: `ch2 v${verse}`
+    }))
+    const chapter3 = [
+      {
+        id: '3-2',
+        translationId: 'KJV',
+        bookNumber: 62,
+        bookName: '1 John',
+        bookAbbreviation: '1Jn',
+        chapter: 3,
+        verse: 2,
+        text: 'ch3 v2'
+      }
+    ]
+    mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 5 })
+    mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 29 })
+    mockGetVersesByRange.mockImplementation(async (_translation, _book, chapter) => ({
+      success: true,
+      data: chapter === 2 ? chapter2 : chapter === 3 ? chapter3 : []
+    }))
+    act(() => {
+      useScriptureStore.setState({ books: [john] })
+    })
+    await act(async () => {
+      await useScriptureStore.getState().applyScriptureRef({
+        bookNumber: 62,
+        bookName: '1 John',
+        chapter: 2,
+        verseStart: 1,
+        verseEnd: 3,
+        translationId: 'KJV',
+        segments: [
+          { bookNumber: 62, bookName: '1 John', chapter: 2, start: 1, end: 3 },
+          { bookNumber: 62, bookName: '1 John', chapter: 3, start: 2, end: 2 }
+        ]
+      })
+    })
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['2:1', '2:2', '2:3', '3:2']
+    )
+
+    act(() => {
+      useScriptureStore.getState().applyVersePointer(62, '1 John', 2, 1, {
+        shift: false,
+        ctrl: true
+      })
+    })
+    expect(formatReference(useScriptureStore.getState().selection.segments)).toBe(
+      '1 John 2:2-3; 3:2'
+    )
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['2:2', '2:3', '3:2']
+    )
+  })
+
+  it('shift-click replaces only the active chapter and keeps other chapters', () => {
+    const chapter2 = [1, 2, 3, 4].map((verse) => ({
+      id: `2-${verse}`,
+      translationId: 'KJV',
+      bookNumber: 62,
+      bookName: '1 John',
+      bookAbbreviation: '1Jn',
+      chapter: 2,
+      verse,
+      text: `ch2 v${verse}`
+    }))
+    const chapter3 = [
+      {
+        id: '3-2',
+        translationId: 'KJV',
+        bookNumber: 62,
+        bookName: '1 John',
+        bookAbbreviation: '1Jn',
+        chapter: 3,
+        verse: 2,
+        text: 'ch3 v2'
+      }
+    ]
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 62, bookName: '1 John', bookAbbreviation: '1Jn' },
+        activeChapter: 2,
+        versesCount: 29,
+        selection: {
+          translationId: 'KJV',
+          segments: [
+            { bookNumber: 62, bookName: '1 John', chapter: 2, start: 1, end: 3 },
+            { bookNumber: 62, bookName: '1 John', chapter: 3, start: 2, end: 2 }
+          ]
+        },
+        selectionAnchor: { bookNumber: 62, chapter: 2, verse: 1 },
+        selectionVerses: [...chapter2, ...chapter3],
+        chapterVerses: chapter2,
+        loadedVerses: [...chapter2.slice(0, 3), ...chapter3]
+      })
+      useScriptureStore.getState().applyVersePointer(62, '1 John', 2, 4, {
+        shift: true,
+        ctrl: false
+      })
+    })
+    expect(formatReference(useScriptureStore.getState().selection.segments)).toBe(
+      '1 John 2:1-4; 3:2'
+    )
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['2:1', '2:2', '2:3', '2:4', '3:2']
+    )
+  })
+
+  it('discards a stale single-chapter preview load after a multi-chapter selection is applied', async () => {
+    let releaseStale: (() => void) | undefined
+    const staleGate = new Promise<void>((resolve) => {
+      releaseStale = resolve
+    })
+    const chapter2 = [1, 2, 3].map((verse) => ({
+      id: `2-${verse}`,
+      translationId: 'KJV',
+      bookNumber: 62,
+      bookName: '1 John',
+      bookAbbreviation: '1Jn',
+      chapter: 2,
+      verse,
+      text: `ch2 v${verse}`
+    }))
+    const chapter3 = [
+      {
+        id: '3-2',
+        translationId: 'KJV',
+        bookNumber: 62,
+        bookName: '1 John',
+        bookAbbreviation: '1Jn',
+        chapter: 3,
+        verse: 2,
+        text: 'ch3 v2'
+      }
+    ]
+    mockGetVersesByRange.mockImplementation(async (_translation, _book, chapter) => {
+      if (useScriptureStore.getState().selection.segments.length === 0) {
+        await staleGate
+        return { success: true, data: chapter2 }
+      }
+      return { success: true, data: chapter === 2 ? chapter2 : chapter === 3 ? chapter3 : [] }
+    })
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 62, bookName: '1 John', bookAbbreviation: '1Jn' },
+        activeChapter: 2,
+        versesCount: 29,
+        selection: emptyScriptureSelection('KJV')
+      })
+    })
+    const stale = useScriptureStore.getState().loadPreviewVerses('KJV')
+    act(() => {
+      useScriptureStore.setState({
+        selection: {
+          translationId: 'KJV',
+          segments: [
+            { bookNumber: 62, bookName: '1 John', chapter: 2, start: 1, end: 3 },
+            { bookNumber: 62, bookName: '1 John', chapter: 3, start: 2, end: 2 }
+          ]
+        }
+      })
+    })
+    await act(async () => {
+      await useScriptureStore.getState().loadPreviewVerses('KJV')
+    })
+    releaseStale?.()
+    await stale
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['2:1', '2:2', '2:3', '3:2']
+    )
+    expect(
+      useScriptureStore.getState().selectionVerses.map((v) => `${v.chapter}:${v.verse}`)
+    ).toEqual(['2:1', '2:2', '2:3', '3:2'])
+  })
+
+  it('selects a new book chapter even when the chapter number matches the previous book', async () => {
+    const genesis: ScriptureBookInfo = {
+      bookNumber: 1,
+      bookName: 'Genesis',
+      bookAbbreviation: 'Gen'
+    }
+    const john: ScriptureBookInfo = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jhn' }
+    mockGetChaptersCount.mockResolvedValue({ success: true, data: 21 })
+    mockGetVersesCount.mockResolvedValue({ success: true, data: 36 })
+    await act(async () => {
+      await useScriptureStore.getState().selectBook('KJV', genesis)
+      await useScriptureStore.getState().selectChapter('KJV', 3)
+    })
+    expect(useScriptureStore.getState().activeChapter).toBe(3)
+    await act(async () => {
+      await useScriptureStore.getState().ensureBookAndChapter('KJV', john, 3)
+    })
+    expect(useScriptureStore.getState().activeBook).toEqual(john)
+    expect(useScriptureStore.getState().activeChapter).toBe(3)
+  })
+
+  it('selectAllInChapter expands 1…versesCount and keeps other chapters', () => {
+    const chapter2 = [1, 2, 3, 4].map((verse) => ({
+      id: `2-${verse}`,
+      translationId: 'KJV',
+      bookNumber: 62,
+      bookName: '1 John',
+      bookAbbreviation: '1Jn',
+      chapter: 2,
+      verse,
+      text: `ch2 v${verse}`
+    }))
+    const chapter3 = [
+      {
+        id: '3-2',
+        translationId: 'KJV',
+        bookNumber: 62,
+        bookName: '1 John',
+        bookAbbreviation: '1Jn',
+        chapter: 3,
+        verse: 2,
+        text: 'ch3 v2'
+      }
+    ]
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 62, bookName: '1 John', bookAbbreviation: '1Jn' },
+        activeChapter: 2,
+        versesCount: 4,
+        selection: {
+          translationId: 'KJV',
+          segments: [
+            { bookNumber: 62, bookName: '1 John', chapter: 2, start: 1, end: 2 },
+            { bookNumber: 62, bookName: '1 John', chapter: 3, start: 2, end: 2 }
+          ]
+        },
+        selectionVerses: [...chapter2, ...chapter3],
+        chapterVerses: chapter2
+      })
+      useScriptureStore.getState().selectAllInChapter()
+    })
+    expect(formatReference(useScriptureStore.getState().selection.segments)).toBe(
+      '1 John 2:1-4; 3:2'
+    )
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['2:1', '2:2', '2:3', '2:4', '3:2']
+    )
   })
 })
