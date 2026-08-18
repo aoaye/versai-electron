@@ -24,7 +24,11 @@ describe('buildAutosaveSnapshot', () => {
         activeSlideId: 'a-1',
         liveSlideId: 'a-1',
         selectedTab: 'library',
-        panelStates: { leftCollapsed: false, topCenterCollapsed: true, bottomCollapsed: false }
+        panelStates: {
+          left: { collapsed: false, sizePct: 26 },
+          right: { collapsed: true, sizePct: 24 },
+          bottom: { collapsed: false, sizePct: 30 }
+        }
       },
       savedAt: 42
     })

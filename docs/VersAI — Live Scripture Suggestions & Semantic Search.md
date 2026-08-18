@@ -473,12 +473,29 @@ canonical_text_id
 and:
 
 ```text
-embeddings
-----------
-canonical_text_id
+embedding_indexes
+-----------------
+id
 embedding_model_id
-vector/index reference
+pivot_set_id
+dimension
+data_type
+chunk_profile_version
+format_version
+artifact_path
+raw_checksum
+row_count
+status
+
+embedding_entries
+-----------------
+index_id
+canonical_text_id
+row_offset
 ```
+
+For the in-memory backend, vector bytes live in a versioned raw sidecar artifact under `userData`; SQLite stores
+the index metadata and canonical-text/row-offset mapping. Do not store one SQLite BLOB per vector.
 
 This separates:
 
@@ -628,15 +645,22 @@ interface VectorIndex {
 }
 ```
 
-Preferred implementation candidates:
+Preferred first implementation:
 
 ```text
-SQLite vec1
-or
-sqlite-vec
+versioned raw sidecar artifact
++
+contiguous row-major matrix
++
+exact in-memory typed-array search
 ```
 
-Do not tightly couple retrieval logic to either.
+The installed matrix is uncompressed so it can be loaded as a zero-copy typed-array view and can support future
+memory mapping. A precomputed download may use transport compression only when measurement justifies it, and
+must decode to the same checksummed raw artifact before atomic activation.
+
+Keep `sqlite-vec` as the measured fallback behind `VectorIndex`; do not tightly couple retrieval logic to either
+backend.
 
 Exact vector search should be the initial default.
 
@@ -645,9 +669,9 @@ The Bible corpus is small enough that approximate nearest-neighbor indexing is n
 Benchmark:
 
 ```text
-SQLite exact vector search
+exact in-memory typed-array search
 vs
-old contiguous in-memory matrix approach
+sqlite-vec exact vector search
 ```
 
 Measure:
@@ -660,7 +684,8 @@ index size
 index creation time
 ```
 
-If SQLite exact search comfortably meets latency requirements, use it for simplicity.
+If exact typed-array search meets latency and memory requirements, keep it. Do not introduce FAISS, ScANN, or
+another ANN/native dependency unless corpus measurements prove exact search insufficient.
 
 ---
 
@@ -2159,7 +2184,9 @@ Implement:
 - primary model selection;
 - embedding generation;
 - vector-index abstraction;
-- SQLite vector implementation;
+- versioned raw vector artifact plus SQLite metadata/row mapping;
+- exact in-memory typed-array implementation;
+- optional `sqlite-vec` fallback only if benchmark-required;
 - index versioning;
 - resumable indexing.
 
@@ -2438,13 +2465,15 @@ Embeddings
 Sentence-transformer / retrieval models via Transformers.js
 
 Storage
-SQLite
+SQLite relational metadata + versioned raw vector sidecar
 
 Lexical search
 SQLite FTS5
 
 Vector search
-SQLite vec1 or sqlite-vec behind VectorIndex
+exact in-memory typed-array search first
+sqlite-vec only if benchmark-required
+behind VectorIndex
 
 Background work
 Worker threads / dedicated inference workers

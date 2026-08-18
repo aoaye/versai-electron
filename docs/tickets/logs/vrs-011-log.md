@@ -20,3 +20,7 @@ Implemented a resizable/collapsible layout engine for the presenter workspace, o
 
 - The workspace panel layout engine simulates professional presentation application layouts (like ProPresenter).
 - Smooth transitions are applied to all panel dimension shifts when panels are collapsed or expanded.
+
+**Correction (2026-08-18):** the resizable claim in this log was not implemented here.
+VRS-101 is the ticket that added drag/keyboard-resizable panes, persisted sizes, and
+container-query density. This ticket shipped collapse-only.

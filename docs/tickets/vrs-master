@@ -579,10 +579,10 @@ Exact-quote, paraphrase, conceptual, sermon-phrasing, multi-verse, noisy-transcr
 `chunks` + `canonical_texts` separate what text is embedded from where it occurs. All five candidate generators are real production code behind configuration; only the baseline is enabled initially. VRS-131 measures whether `PHRASE` beats FTS5 and whether `VERSE_SPAN` beats dynamic expansion before publishing the v1 profile.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
-Model manifests, install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch, plus the Matryoshka dimension and prefix convention from VRS-125. Tiers stay **size-only**: no second model for question-answering retrieval, since prefixes buy the asymmetry without a second index.
+Model manifests, staged install/load lifecycle, tiers (Fast / Balanced / Accurate), `EmbeddingEngine`, active-vs-desired model with atomic switch, plus the Matryoshka dimension and prefix convention from VRS-125. Precomputed downloads install as checksummed raw artifacts; compression is an optional measured transport envelope only. Tiers stay **size-only**: no second model for question-answering retrieval, since prefixes buy the asymmetry without a second index.
 
 ### VRS-128 — Implement the VectorIndex Interface and First Backend
-Storage behind `VectorIndex`; exact in-memory search preferred if it meets latency, `sqlite-vec` only if VRS-125 requires it.
+Storage behind `VectorIndex`; the first backend keeps relational metadata and row offsets in SQLite, stores vectors in one raw versioned sidecar matrix, and loads only the active matrix into a typed-array view for exact cosine search. `sqlite-vec` follows only if VRS-125 proves the exact path misses its target.
 
 ### VRS-129 — Add FTS5 Lexical Retrieval
 `LexicalSearchEngine` over verse and chunk search text; carries near-verbatim quotation.
@@ -607,8 +607,8 @@ The operator-facing search using the full retrieval stack, with filters and cali
 > diagnostics, transparency into what was heard, and the foundation for captions and archive search — before any
 > suggestion depends on it.
 
-### VRS-134 — Spike Transcription Backends Against Latency Targets ✅
-Moonshine tiny via Transformers.js first for English live STT (RTF 0.38, p50 198 ms); Transformers Whisper-tiny.en fail-rtf 1.13. whisper.cpp `whisper-server` measured (RTF 0.82 / 0.11 with `audio_ctx` 768). Two-tier + serialize vs embeddings. **Gating: decides the backend and whether re-decode is viable at all.**
+### VRS-134 — Spike Transcription Backends Against Latency Targets
+Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Gating: decides the backend, whether re-decode is viable, and whether measured per-platform backends are justified.** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
 
 ### VRS-135 — Add Audio Capture and Device Selection
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
@@ -674,6 +674,21 @@ Development/test transport proving transcript and suggestion event parity, recon
 
 ---
 
+## EPIC 31: ADAPTIVE LYRIC FOLLOWING
+
+> Added 2026-08-18. The first post-transcription intelligence feature. It begins with an authoritative factual
+> service history, then layers lyric-position interpretation and graduated operator assistance on top. Manual
+> actions remain authoritative and re-anchor later tracking; factual, interpreted, and synthesized records stay
+> distinct.
+
+### VRS-161 — Establish an Authoritative Service Event Stream
+Add explicit service-run boundaries and an append-only, typed event stream for operator actions and resulting
+Live presentation facts. Persist deterministic ordering, corrections, interruption recovery, and responsive
+Start/End Service controls without placing database work on the render path. This is the measurement and
+re-anchoring foundation for later lyric matching, suggestions, and service intelligence.
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
@@ -694,6 +709,7 @@ Feature wave after Epic 23 (added 2026-08-17):
   measurement still waits for VRS-115. Complete before Epic 29 so suggested passages use the final page model.
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
 - **Epic 30** — multilingual and remote, deferred.
+- **Epic 31** — adaptive lyric following, beginning with the authoritative service event stream in VRS-161.
 
 Two gating tickets produce decisions rather than operator features: **VRS-125** selects the baseline embedding and index architecture before production retrieval modules; **VRS-131** selects the final retrieval profile after those modules exist. **VRS-134** selects the transcription backend and determines whether bounded re-decode is viable.
 

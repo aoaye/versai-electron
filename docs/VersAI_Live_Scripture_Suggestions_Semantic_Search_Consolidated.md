@@ -50,7 +50,8 @@ The consolidated design makes the following decisions:
 - **Bible data is canonical-reference-first, not translation-table-first.**
 - **Embedding storage and search are abstracted behind a vector-index interface.**
 - **SQLite FTS5 handles local lexical retrieval.**
-- **SQLite `vec1` or `sqlite-vec` are the preferred first vector backends, benchmarked against the former in-memory NumPy approach.**
+- **A versioned raw sidecar plus exact in-memory typed-array search is the preferred first vector backend;
+  `sqlite-vec` remains the measured fallback behind the same interface.**
 - **Whisper-family models through `@huggingface/transformers` are the preferred first local transcription stack.**
   - _VRS-134 (2026-08-18):_ Transformers.js Whisper tiny.en **RTF 1.13 fail-rtf** on Intel Ultra 7 155H (JFK). Moonshine tiny **RTF 0.38**, p50 198 ms. whisper.cpp `whisper-server` measured (not skipped). See `docs/tickets/logs/vrs-134-log.md`. VRS-137 should not follow §22.1 blindly.
 - **Embedding models are also initially run through `@huggingface/transformers`.**
@@ -494,12 +495,31 @@ canonical_text_id
 and:
 
 ```text
-embeddings
-----------
-canonical_text_id
+embedding_indexes
+-----------------
+id
 embedding_model_id
-vector / vector-index entry
+pivot_set_id
+dimension
+data_type / quantization
+chunk_profile_version
+format_version
+artifact_path
+raw_checksum
+row_count
+status
+
+embedding_entries
+-----------------
+index_id
+canonical_text_id
+row_offset
 ```
+
+For the in-memory backend, vector bytes are stored once in a versioned raw sidecar artifact under `userData`,
+not as one SQLite BLOB per row. `row_offset` identifies the vector's row in the contiguous matrix. A
+`sqlite-vec` backend may own its vector bytes in its virtual table, but it must preserve the same logical
+`VectorIndex` identity and canonical-text mapping.
 
 This separates:
 
@@ -675,19 +695,34 @@ interface VectorIndex {
 }
 ```
 
-Initial candidates:
+The first backend is:
 
 ```text
-SQLite vec1
-sqlite-vec
-```
-
-Benchmark them against the previous MVP approach:
-
-```text
-contiguous embedding matrix
+versioned raw sidecar artifact
++
+contiguous row-major embedding matrix
 +
 in-memory exact similarity
+```
+
+SQLite stores only index metadata and the `canonical_text_id` → matrix `row_offset` mapping for this backend.
+The artifact header records magic, format version, data type, dimension, row count, and quantization metadata;
+the full model/pivot/dimension/data-type/chunk-profile identity and checksum are recorded in the manifest and
+database. Validate all of them before activation.
+
+Installed matrices are raw and uncompressed so they can be read into a `Buffer` and exposed through a zero-copy
+typed-array view, with a future memory-mapped implementation possible. Precomputed downloads may use an
+optional transport encoding only when measurement justifies it; installation decodes to and verifies the same
+raw artifact before an atomic rename. Locally generated indexes use the same staged-write format.
+
+Only the active embedding model's matrix needs to be resident. Store normalized vectors so exact cosine search
+is a dot product, maintain top-k with bounded memory, and resolve winning offsets through `embedding_entries`.
+Do not re-embed or re-download a valid compatible artifact after restart.
+
+Benchmark exact search against the fallback candidate:
+
+```text
+sqlite-vec (vec0)
 ```
 
 Measure:
@@ -699,7 +734,9 @@ Measure:
 - indexing time;
 - update complexity.
 
-Exact search should be preferred initially if it meets latency targets. The Bible corpus is manageable enough that ANN should not be introduced purely for sophistication.
+Exact search should be preferred initially if it meets latency targets. The Bible corpus is manageable enough
+that FAISS, ScANN, or another ANN/native dependency should not be introduced purely for sophistication. If
+`sqlite-vec` is selected, it remains behind the same `VectorIndex` interface and must pass result-parity tests.
 
 ---
 
@@ -2457,7 +2494,9 @@ Implement:
 - Transformers.js embedding runtime;
 - EmbeddingEngine;
 - VectorIndex abstraction;
-- SQLite vector backend;
+- versioned raw vector-artifact format and SQLite metadata/row mapping;
+- exact in-memory typed-array backend;
+- optional `sqlite-vec` backend only if the benchmark requires it;
 - index versioning;
 - resumable generation.
 
@@ -2664,7 +2703,7 @@ A strong first production release should include:
 ✓ canonical Bible references
 ✓ normalized/chunked Bible data
 ✓ one production-quality embedding model
-✓ SQLite exact vector retrieval
+✓ exact in-memory typed-array vector retrieval
 ✓ SQLite FTS5
 ✓ manual semantic search
 ✓ English reference parser
@@ -2722,13 +2761,14 @@ Embeddings
 sentence/retrieval models through Transformers.js
 
 Storage
-SQLite
+SQLite relational metadata + versioned raw vector sidecar
 
 Lexical retrieval
 SQLite FTS5
 
 Vector retrieval
-SQLite vec1 or sqlite-vec
+exact in-memory typed-array search first
+sqlite-vec only if benchmark-required
 behind VectorIndex
 
 Background processing

@@ -8,6 +8,12 @@ import {
   OutputProfile
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
+import {
+  DEFAULT_PANEL_STATES,
+  mergePanelStates,
+  normalizePanelStates,
+  panelStatesEqual
+} from '../../../shared/panelStates'
 import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
 import {
   readLeftPanelOrderLegacy,
@@ -51,7 +57,9 @@ export interface SettingsState {
   setAutoUpdate: (autoUpdate: boolean) => void
   loadSettings: () => Promise<void>
   updateSettings: (settings: Partial<AppSettings>) => Promise<void>
-  updatePanelStates: (states: Partial<PanelStates>) => Promise<void>
+  updatePanelStates: (
+    states: Partial<Record<keyof PanelStates, Partial<PanelStates[keyof PanelStates]>>>
+  ) => Promise<void>
   addRecentProject: (project: ProjectMetadata) => Promise<void>
   clearRecentProjects: () => Promise<void>
   addTimerPreset: (seconds: number) => Promise<void>
@@ -84,11 +92,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
   language: 'en',
   autoUpdate: false,
-  panelStates: {
-    leftCollapsed: false,
-    topCenterCollapsed: false,
-    bottomCollapsed: false
-  },
+  panelStates: DEFAULT_PANEL_STATES,
   selectedTab: 'buttons',
   recentProjects: [],
   startupBehavior: 'dashboard',
@@ -189,11 +193,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         theme: res.data.theme,
         language: res.data.language,
         autoUpdate: res.data.autoUpdate,
-        panelStates: res.data.panelStates || {
-          leftCollapsed: false,
-          topCenterCollapsed: false,
-          bottomCollapsed: false
-        },
+        panelStates: normalizePanelStates(res.data.panelStates),
         selectedTab: res.data.selectedTab || 'buttons',
         recentProjects: res.data.recentProjects || [],
         startupBehavior: res.data.startupBehavior || 'dashboard',
@@ -266,7 +266,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   updatePanelStates: async (states) => {
     const current = get().panelStates
-    const updated = { ...current, ...states }
+    const updated = mergePanelStates(current, states)
+    if (panelStatesEqual(current, updated)) return
     set({ panelStates: updated })
     await window.api.settings.update({ panelStates: updated })
   },

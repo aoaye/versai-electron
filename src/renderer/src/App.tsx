@@ -1792,18 +1792,18 @@ function App(): React.JSX.Element {
 
   const projectName = activeProject?.name || 'No Active Plan'
 
-  const isOutputVisible = !panelStates?.topCenterCollapsed
+  const isOutputVisible = !panelStates?.right.collapsed
   const handleToggleOutput = (): void => {
     // Panel collapse only — never opens/closes external output windows
-    updatePanelStates({ topCenterCollapsed: isOutputVisible })
+    updatePanelStates({ right: { collapsed: isOutputVisible } })
   }
 
-  const isEditorFocused = panelStates?.leftCollapsed && panelStates?.bottomCollapsed
+  const isEditorFocused = panelStates?.left.collapsed && panelStates?.bottom.collapsed
   const handleToggleEditorFocus = (): void => {
     if (isEditorFocused) {
-      updatePanelStates({ leftCollapsed: false, bottomCollapsed: false })
+      updatePanelStates({ left: { collapsed: false }, bottom: { collapsed: false } })
     } else {
-      updatePanelStates({ leftCollapsed: true, bottomCollapsed: true })
+      updatePanelStates({ left: { collapsed: true }, bottom: { collapsed: true } })
     }
   }
 
@@ -2005,17 +2005,19 @@ function App(): React.JSX.Element {
                 )}
               />
             }
-            leftCollapsed={panelStates?.leftCollapsed}
-            onLeftCollapseChange={(collapsed) => updatePanelStates({ leftCollapsed: collapsed })}
+            leftCollapsed={panelStates?.left.collapsed}
+            onLeftCollapseChange={(collapsed) => updatePanelStates({ left: { collapsed } })}
+            leftSizePct={panelStates?.left.sizePct}
+            onLeftPaneChange={(patch) => updatePanelStates({ left: patch })}
             topCenter={
               <PanelErrorBoundary area="displays" onError={logPanelError}>
                 <OutputPreview />
               </PanelErrorBoundary>
             }
-            topCenterCollapsed={panelStates?.topCenterCollapsed}
-            onTopCenterCollapseChange={(collapsed) =>
-              updatePanelStates({ topCenterCollapsed: collapsed })
-            }
+            topCenterCollapsed={panelStates?.right.collapsed}
+            onTopCenterCollapseChange={(collapsed) => updatePanelStates({ right: { collapsed } })}
+            rightSizePct={panelStates?.right.sizePct}
+            onRightPaneChange={(patch) => updatePanelStates({ right: patch })}
             bottomCenter={
               <PanelErrorBoundary
                 area="editors"
@@ -2250,10 +2252,10 @@ function App(): React.JSX.Element {
                 />
               </PanelErrorBoundary>
             }
-            bottomCollapsed={panelStates?.bottomCollapsed}
-            onBottomCollapseChange={(collapsed) =>
-              updatePanelStates({ bottomCollapsed: collapsed })
-            }
+            bottomCollapsed={panelStates?.bottom.collapsed}
+            onBottomCollapseChange={(collapsed) => updatePanelStates({ bottom: { collapsed } })}
+            bottomSizePct={panelStates?.bottom.sizePct}
+            onBottomPaneChange={(patch) => updatePanelStates({ bottom: patch })}
           />
         </main>
 

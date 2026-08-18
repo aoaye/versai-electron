@@ -20,6 +20,7 @@ import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { buildScriptureSlides } from '../../utils/scriptureSlides'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
+import { PANE_DENSITY_CLASS } from './paneDensity'
 
 const SONG_ROW_HEIGHT = 40
 
@@ -318,7 +319,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
   return (
     <div
-      className="flex flex-col h-full bg-background-elevated select-none overflow-hidden"
+      className="@container flex flex-col h-full bg-background-elevated select-none overflow-hidden"
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
@@ -336,7 +337,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               }`}
             >
               <MusicNote size={10} weight="bold" />
-              Songs
+              <span className={PANE_DENSITY_CLASS.labelVisible}>Songs</span>
             </button>
             <button
               type="button"
@@ -348,7 +349,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               }`}
             >
               <BookOpen size={10} weight="bold" />
-              Scriptures
+              <span className={PANE_DENSITY_CLASS.labelVisible}>Scriptures</span>
             </button>
           </div>
         </div>
@@ -402,8 +403,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Search title, lyrics, or artist..."
-                className="w-full text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors"
+                placeholder="Search songs..."
+                className="w-full text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
               />
               {searchQuery && (
                 <button
@@ -444,7 +445,9 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       }`}
                     >
                       <Tag size={10} weight={selectedTagId ? 'fill' : 'bold'} />
-                      {selectedTag ? selectedTag.name : 'Tags'}
+                      <span className={PANE_DENSITY_CLASS.labelVisible}>
+                        {selectedTag ? selectedTag.name : 'Tags'}
+                      </span>
                     </button>
                   }
                   items={[
@@ -473,7 +476,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
                     >
                       <ArrowsDownUp size={10} weight="bold" />
-                      {sortLabels[sortBy]}
+                      <span className={PANE_DENSITY_CLASS.labelVisible}>{sortLabels[sortBy]}</span>
                     </button>
                   }
                   items={[
