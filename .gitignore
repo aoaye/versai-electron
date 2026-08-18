@@ -18,6 +18,11 @@ scripts/transcribe-spike/fixtures/synthetic/*.wav
 scripts/transcribe-spike/.venv/
 scripts/transcribe-spike/python/.venv/
 
+# VRS-125 retrieval benchmark artefacts
+scripts/retrieval-benchmark/results/
+scripts/retrieval-benchmark/corpora/
+scripts/retrieval-benchmark/models/
+
 # PPTX import test leftovers
 temp_pptx_imports
 

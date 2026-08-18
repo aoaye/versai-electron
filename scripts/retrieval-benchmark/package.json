@@ -1,0 +1,17 @@
+{
+  "name": "versai-retrieval-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "VRS-125 covering matrix CLI. Optional ML deps stay here, not in the app root.",
+  "type": "module",
+  "scripts": {
+    "benchmark": "tsx src/cli.ts",
+    "benchmark:smoke": "tsx src/cli.ts --smoke"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "^3.7.2"
+  }
+}

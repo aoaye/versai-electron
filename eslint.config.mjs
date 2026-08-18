@@ -14,7 +14,10 @@ export default defineConfig(
       '**/.agents/**',
       'scripts/transcribe-spike/results/**',
       'scripts/transcribe-spike/vendor/**',
-      'scripts/transcribe-spike/.venv/**'
+      'scripts/transcribe-spike/.venv/**',
+      'scripts/retrieval-benchmark/results/**',
+      'scripts/retrieval-benchmark/corpora/**',
+      'scripts/retrieval-benchmark/models/**'
     ]
   },
   tseslint.configs.recommended,
