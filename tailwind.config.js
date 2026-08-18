@@ -1,10 +1,43 @@
 /** @type {import('tailwindcss').Config} */
+/* eslint-disable @typescript-eslint/no-require-imports */
 module.exports = {
+  darkMode: ['class'],
   content: ['./src/renderer/index.html', './src/renderer/src/**/*.{js,ts,jsx,tsx}'],
-  darkMode: 'class',
   theme: {
     extend: {
       colors: {
+        foreground: 'var(--foreground)',
+        card: {
+          DEFAULT: 'var(--card)',
+          foreground: 'var(--card-foreground)'
+        },
+        popover: {
+          DEFAULT: 'var(--popover)',
+          foreground: 'var(--popover-foreground)'
+        },
+        primary: {
+          DEFAULT: 'var(--primary)',
+          foreground: 'var(--primary-foreground)'
+        },
+        secondary: {
+          DEFAULT: 'var(--secondary)',
+          foreground: 'var(--secondary-foreground)'
+        },
+        muted: {
+          DEFAULT: 'var(--muted)',
+          foreground: 'var(--muted-foreground)'
+        },
+        accent: {
+          DEFAULT: 'var(--accent)',
+          foreground: 'var(--accent-foreground)'
+        },
+        destructive: {
+          DEFAULT: 'var(--destructive)',
+          foreground: 'var(--destructive-foreground)'
+        },
+        border: 'var(--border)',
+        input: 'var(--input)',
+        ring: 'var(--ring)',
         indigo: {
           50: '#EBEDFF',
           100: '#D9DEFF',
@@ -70,11 +103,8 @@ module.exports = {
           muted: 'var(--text-muted)',
           link: 'var(--text-link)'
         },
-        border: {
-          DEFAULT: 'var(--border)',
-          subtle: 'var(--border-subtle)',
-          strong: 'var(--border-strong)'
-        },
+        'border-subtle': 'var(--border-subtle)',
+        'border-strong': 'var(--border-strong)',
         action: {
           primary: 'var(--action-primary)',
           'primary-hover': 'var(--action-primary-hover)',
@@ -119,7 +149,8 @@ module.exports = {
         '3xl': '20px',
         '4xl': '24px',
         '5xl': '32px',
-        pill: '9999px'
+        pill: '9999px',
+        DEFAULT: 'var(--radius)'
       },
       boxShadow: {
         xs: '0 1px 2px rgba(0,0,0,.05)',
@@ -154,5 +185,5 @@ module.exports = {
       }
     }
   },
-  plugins: []
+  plugins: [require('tailwindcss-animate')]
 }

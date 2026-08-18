@@ -39,6 +39,26 @@
   --action-success: #43f0cf;
   --action-warning: #ffb454;
   --action-danger: #f87171;
+
+  /* shadcn/ui semantic tokens — mapped to VersAI palette */
+  --foreground: var(--text-primary);
+  --card: var(--background-elevated);
+  --card-foreground: var(--text-primary);
+  --popover: var(--background-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--action-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--background-secondary);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--background-secondary);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--background-tertiary);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--action-danger);
+  --destructive-foreground: #ffffff;
+  --input: var(--border-subtle);
+  --ring: var(--action-primary);
+  --radius: 0.375rem;
 }
 
 .light {
@@ -68,8 +88,36 @@
   --action-success: #3fe4c5;
   --action-warning: #ffb454;
   --action-danger: #dc2626;
+
+  --foreground: var(--text-primary);
+  --card: var(--background-elevated);
+  --card-foreground: var(--text-primary);
+  --popover: var(--background-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--action-primary);
+  --primary-foreground: #ffffff;
+  --secondary: var(--background-secondary);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--background-secondary);
+  --muted-foreground: var(--text-muted);
+  --accent: var(--background-tertiary);
+  --accent-foreground: var(--text-primary);
+  --destructive: var(--action-danger);
+  --destructive-foreground: #ffffff;
+  --input: var(--border-subtle);
+  --ring: var(--action-primary);
 }
 .bg-contextual-tabs {
   background-color: color-mix(in srgb, var(--action-accent) 12%, transparent);
   border-color: color-mix(in srgb, var(--action-accent) 30%, transparent);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
 }

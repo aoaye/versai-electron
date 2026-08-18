@@ -1,5 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useState, useCallback } from 'react'
+import {
+  ToastProvider as RadixToastProvider,
+  ToastViewport,
+  Toast as RadixToast,
+  ToastTitle,
+  ToastClose
+} from './shadcn/toast'
+import { cn } from '@/lib/utils'
 
 export type ToastType = 'success' | 'warning' | 'info' | 'danger'
 
@@ -26,6 +34,13 @@ export const useToast = (): ToastContextType => {
     throw new Error('useToast must be used within a ToastProvider')
   }
   return context
+}
+
+const typeStyles: Record<ToastType, string> = {
+  success: 'bg-background-elevated border-action-success text-action-success border-l-4',
+  warning: 'bg-background-elevated border-action-warning text-action-warning border-l-4',
+  info: 'bg-background-elevated border-action-primary text-action-primary border-l-4',
+  danger: 'bg-background-elevated border-action-danger text-action-danger border-l-4'
 }
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -80,51 +95,48 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [removeToast]
   )
 
-  const typeStyles = {
-    success: 'bg-background-elevated border-action-success text-action-success',
-    warning: 'bg-background-elevated border-action-warning text-action-warning',
-    info: 'bg-background-elevated border-action-primary text-action-primary',
-    danger: 'bg-background-elevated border-action-danger text-action-danger'
-  }
-
   return (
     <ToastContext.Provider value={{ toast, updateToast, dismissToast }}>
-      {children}
-      {/* Toast Render Portal */}
-      <div className="fixed bottom-[60px] right-lg flex flex-col gap-sm z-50 pointer-events-none max-w-sm w-full">
+      <RadixToastProvider swipeDirection="right">
+        {children}
         {toasts.map((t) => (
-          <div
+          <RadixToast
             key={t.id}
-            className={`pointer-events-auto p-md border-l-4 rounded-r-md shadow-lg flex flex-col gap-xs transition-all duration-normal ${
+            open
+            duration={t.isPersistent ? Infinity : t.duration}
+            onOpenChange={(open) => {
+              if (!open) removeToast(t.id)
+            }}
+            className={cn(
+              'pointer-events-auto rounded-r-md shadow-lg flex flex-col gap-xs',
               typeStyles[t.type || 'info']
-            }`}
+            )}
           >
-            <div className="flex items-center justify-between w-full">
-              <span className="text-xs font-semibold text-text-primary">{t.message}</span>
-              <button
-                onClick={() => removeToast(t.id)}
-                className="text-text-muted hover:text-text-primary ml-lg focus:outline-none bg-transparent border-0 cursor-pointer text-sm"
-              >
-                &times;
-              </button>
+            <div className="flex items-center justify-between w-full gap-lg">
+              <ToastTitle className="text-xs font-semibold text-text-primary">
+                {t.message}
+              </ToastTitle>
+              <ToastClose className="static opacity-100 relative right-0 top-0" />
             </div>
             {t.progress !== undefined && (
               <div className="w-full bg-border/20 h-1.5 rounded-full overflow-hidden mt-1 select-none">
                 <div
-                  className={`h-full transition-all duration-normal ${
+                  className={cn(
+                    'h-full transition-all duration-normal',
                     t.type === 'success'
                       ? 'bg-action-success'
                       : t.type === 'danger'
                         ? 'bg-action-danger'
                         : 'bg-action-primary'
-                  }`}
+                  )}
                   style={{ width: `${t.progress}%` }}
                 />
               </div>
             )}
-          </div>
+          </RadixToast>
         ))}
-      </div>
+        <ToastViewport className="fixed bottom-[60px] right-lg flex flex-col gap-sm z-50 max-w-sm w-full p-0 top-auto left-auto" />
+      </RadixToastProvider>
     </ToastContext.Provider>
   )
 }

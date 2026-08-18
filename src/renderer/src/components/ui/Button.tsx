@@ -1,4 +1,6 @@
 import React from 'react'
+import { Button as ShadcnButton } from './shadcn/button'
+import { cn } from '@/lib/utils'
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ai' | 'ghost' | 'danger'
@@ -7,6 +9,20 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
 }
+
+const variantMap = {
+  primary: 'default',
+  secondary: 'secondary',
+  ai: 'default',
+  ghost: 'ghost',
+  danger: 'destructive'
+} as const
+
+const sizeMap = {
+  sm: 'sm',
+  md: 'default',
+  lg: 'lg'
+} as const
 
 export const Button: React.FC<ButtonProps> = ({
   children,
@@ -19,37 +35,25 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyles =
-    'inline-flex items-center justify-center font-semibold rounded-lg transition-all duration-fast select-none focus:outline-none focus:ring-2 focus:ring-action-primary/30'
-
-  const variantStyles = {
-    primary:
-      'bg-indigo-600 text-white hover:bg-indigo-700 active:bg-indigo-800 disabled:bg-indigo-200',
-    secondary:
-      'bg-background-secondary border border-border-subtle text-text-primary hover:bg-background-tertiary disabled:bg-background-secondary/50 disabled:text-text-muted',
-    ai: 'bg-violet-600 text-white hover:bg-violet-700 active:bg-violet-800 disabled:bg-violet-200',
-    ghost:
-      'bg-transparent text-text-secondary hover:bg-background-secondary hover:text-text-primary disabled:text-text-muted',
-    danger: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 disabled:bg-red-200'
-  }
-
-  const sizeStyles = {
-    sm: 'px-sm py-2xs text-xs rounded-sm',
-    md: 'px-lg py-xs text-sm rounded-md',
-    lg: 'px-xl py-sm text-base rounded-lg'
-  }
-
   return (
-    <button
-      className={`${baseStyles} ${variantStyles[variant]} ${sizeStyles[size]} ${className}`}
+    <ShadcnButton
+      variant={variantMap[variant]}
+      size={sizeMap[size]}
+      className={cn(
+        variant === 'ai' &&
+          'bg-violet-600 text-white hover:bg-violet-700 active:bg-violet-800 disabled:bg-violet-200',
+        className
+      )}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...props}
     >
       {isLoading && (
         <svg
-          className="animate-spin -ml-1 mr-sm h-4 w-4 text-current"
+          className="animate-spin h-4 w-4 text-current"
           fill="none"
           viewBox="0 0 24 24"
+          aria-hidden="true"
         >
           <circle
             className="opacity-25"
@@ -66,9 +70,9 @@ export const Button: React.FC<ButtonProps> = ({
           />
         </svg>
       )}
-      {!isLoading && leftIcon && <span className="mr-sm flex items-center">{leftIcon}</span>}
+      {!isLoading && leftIcon && <span className="flex items-center">{leftIcon}</span>}
       {children}
-      {!isLoading && rightIcon && <span className="ml-sm flex items-center">{rightIcon}</span>}
-    </button>
+      {!isLoading && rightIcon && <span className="flex items-center">{rightIcon}</span>}
+    </ShadcnButton>
   )
 }
