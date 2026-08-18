@@ -78,8 +78,8 @@ Create clean services for reading/writing songs, slides, services, settings, and
 ### VRS-019 — Add Backup / Restore System
 Allow local backups of project data and settings with import/export support.
 
-### VRS-162 — Rebuild better-sqlite3 for Electron before the app starts
-`predev`/`prestart` restore the Electron ABI after Jest's Node rebuild so `initDatabase()` succeeds and bible features work.
+### VRS-162 — Keep Node and Electron SQLite native bindings side by side
+Jest and Electron each get their own `better-sqlite3` `.node` under `native/better-sqlite3/`; `nativeBinding` selects it so tests no longer break bible features.
 
 ---
 

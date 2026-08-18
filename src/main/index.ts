@@ -36,8 +36,8 @@ function createWindow(): void {
 }
 
 function formatDatabaseInitFailure(message: string): string {
-  if (message.includes('NODE_MODULE_VERSION')) {
-    return `${message}\n\nThe SQLite native module was built for a different Node.js version (often after running tests). Restart with npm run dev — it rebuilds the module for Electron automatically.`
+  if (message.includes('NODE_MODULE_VERSION') || message.includes('native binding missing')) {
+    return `${message}\n\nKeep Node and Electron copies in native/better-sqlite3. Run npm test or npm run dev once so the missing ABI is built; later runs reuse those files instead of overwriting one another.`
   }
   return message
 }
