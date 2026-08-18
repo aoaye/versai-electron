@@ -46,6 +46,13 @@ import {
   SOLID_BLACK_BACKGROUND
 } from './neatConfigs'
 import { PANE_DENSITY_CLASS } from './paneDensity'
+import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
+
+const MEDIA_GRID_SCOPE_HANDLERS = {
+  ArrowLeft: () => true,
+  ArrowRight: () => true,
+  Escape: () => true
+} as const
 
 const MEDIA_CARD_W = 168
 const MEDIA_CARD_H = 130
@@ -329,6 +336,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   } = useSlideStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { toast, updateToast } = useToast()
+  const mediaGridScope = useKeyboardScope('media-grid', MEDIA_GRID_SCOPE_HANDLERS)
 
   // Drag and drop state
   const [isDraggingOver, setIsDraggingOver] = useState(false)
@@ -1112,6 +1120,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
   return (
     <div
+      {...mediaGridScope}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}

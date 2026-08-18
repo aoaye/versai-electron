@@ -8,6 +8,12 @@ import {
   mergeWithDefaults,
   resolveJumpSlideIndex
 } from '../../../shared/keyboardShortcuts'
+import { useKeyboardScopeState } from '../keyboard/KeyboardScopeContext'
+import {
+  resolveKeyboardScope,
+  type KeyboardScopeHandlers,
+  type KeyboardScopeId
+} from '../keyboard/scope'
 
 export interface GlobalKeyboardShortcutDeps {
   undo: () => void
@@ -35,6 +41,19 @@ export interface GlobalKeyboardShortcutDeps {
   prevPreviewSlide: () => void
   slides: ProjectSlide[]
   setActiveSlideId: (id: string) => void
+  activeScope?: KeyboardScopeId | null
+  getScopeHandlers?: (id: KeyboardScopeId) => KeyboardScopeHandlers | undefined
+}
+
+function dispatchScopedHandlers(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): boolean {
+  const { activeScope, getScopeHandlers } = deps
+  if (!activeScope || !getScopeHandlers) return false
+  const handlers = getScopeHandlers(activeScope)
+  if (!handlers) return false
+  for (const [chord, handler] of Object.entries(handlers)) {
+    if (matchShortcut(e, chord) && handler(e)) return true
+  }
+  return false
 }
 
 export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): void {
@@ -63,20 +82,11 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     nextPreviewSlide,
     prevPreviewSlide,
     slides,
-    setActiveSlideId
+    setActiveSlideId,
+    activeScope
   } = deps
 
   const activeShortcuts = mergeWithDefaults(shortcuts)
-
-  const isTyping = (): boolean => {
-    const activeEl = document.activeElement
-    return !!(
-      activeEl &&
-      (activeEl.tagName === 'INPUT' ||
-        activeEl.tagName === 'TEXTAREA' ||
-        activeEl.getAttribute('contenteditable') === 'true')
-    )
-  }
 
   if (matchShortcut(e, activeShortcuts.save)) {
     e.preventDefault()
@@ -94,6 +104,13 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
+  if (dispatchScopedHandlers(e, deps)) {
+    e.preventDefault()
+    return
+  }
+
+  if (activeScope === 'text-entry') return
+
   if (matchShortcut(e, activeShortcuts.clear)) {
     if (isSearchFocused || searchQuery) {
       setSearchQuery('')
@@ -103,7 +120,6 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
       setIsSearchFocused(false)
       e.preventDefault()
     } else {
-      if (isTyping()) return
       e.preventDefault()
       if (isClear) {
         setOutputMode('live')
@@ -131,8 +147,6 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
     return
   }
-
-  if (isTyping()) return
 
   if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
     e.preventDefault()
@@ -193,10 +207,11 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 }
 
 export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): void {
+  const { getHandlers } = useKeyboardScopeState()
   const depsRef = useRef(deps)
 
   useEffect(() => {
-    depsRef.current = deps
+    depsRef.current = { ...deps, getScopeHandlers: getHandlers }
   })
 
   const {
@@ -225,7 +240,12 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
-      handleGlobalKeyDown(e, depsRef.current)
+      const current = depsRef.current
+      handleGlobalKeyDown(e, {
+        ...current,
+        activeScope: resolveKeyboardScope(document.activeElement),
+        getScopeHandlers: current.getScopeHandlers ?? getHandlers
+      })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
@@ -252,6 +272,7 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
     nextPreviewSlide,
     prevPreviewSlide,
     slides,
-    setActiveSlideId
+    setActiveSlideId,
+    getHandlers
   ])
 }

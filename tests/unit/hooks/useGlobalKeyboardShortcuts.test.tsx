@@ -1,5 +1,6 @@
 import { handleGlobalKeyDown } from '../../../src/renderer/src/hooks/useGlobalKeyboardShortcuts'
 import type { GlobalKeyboardShortcutDeps } from '../../../src/renderer/src/hooks/useGlobalKeyboardShortcuts'
+import { DEFAULT_SHORTCUTS } from '../../../src/shared/keyboardShortcuts'
 
 function key(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
@@ -73,25 +74,96 @@ describe('handleGlobalKeyDown', () => {
     expect(cleared.setOutputMode).toHaveBeenCalledWith('live')
   })
 
-  it('runs blackout and logo before the typing gate', () => {
+  it('does not toggle blackout or logo from a text-entry scope', () => {
+    const d = deps({ activeScope: 'text-entry' })
+    handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
+    expect(d.setBlackout).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'l', ctrlKey: true }), d)
+    expect(d.setLogoOnly).not.toHaveBeenCalled()
+  })
+
+  it('still saves and focuses search from a text-entry scope', () => {
     const input = document.createElement('input')
     document.body.appendChild(input)
-    input.focus()
+    const d = deps({ activeScope: 'text-entry', searchInputRef: { current: input } })
+    handleGlobalKeyDown(key({ key: 's', ctrlKey: true }), d)
+    expect(d.handleSavePlan).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 'f', ctrlKey: true }), d)
+    expect(d.setIsSearchFocused).toHaveBeenCalledWith(true)
+    input.remove()
+  })
+
+  it('does not advance live slides while a text-entry scope is active', () => {
+    const d = deps({ activeScope: 'text-entry' })
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+  })
+
+  it('does not clear output on Escape inside a text-entry scope', () => {
+    const d = deps({ activeScope: 'text-entry' })
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).not.toHaveBeenCalled()
+    expect(d.setOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('does not let media-grid claim keys from a nested text input', () => {
+    const getScopeHandlers = jest.fn(() => ({
+      ArrowRight: () => true,
+      Escape: () => true
+    }))
+    const d = deps({
+      activeScope: 'text-entry',
+      getScopeHandlers
+    })
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
+    expect(d.setBlackout).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).not.toHaveBeenCalled()
+  })
+
+  it('lets a registered scope claim arrows and Escape before live navigation', () => {
+    const getScopeHandlers = jest.fn(() => ({
+      ArrowRight: () => true,
+      ArrowLeft: () => true,
+      Escape: () => true
+    }))
+    const d = deps({ activeScope: 'media-grid', getScopeHandlers })
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).not.toHaveBeenCalled()
+  })
+
+  it('dispatches every default binding when no scope is focused', () => {
     const d = deps()
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 'ArrowLeft' }), d)
+    expect(d.prevSlide).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 'ArrowRight', shiftKey: true }), d)
+    expect(d.nextPreviewSlide).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 'ArrowLeft', shiftKey: true }), d)
+    expect(d.prevPreviewSlide).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: ' ' }), d)
+    expect(d.presentPreview).toHaveBeenCalledTimes(1)
     handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
     expect(d.setBlackout).toHaveBeenCalledWith(true)
     handleGlobalKeyDown(key({ key: 'l', ctrlKey: true }), d)
     expect(d.setLogoOnly).toHaveBeenCalledWith(true)
-    input.remove()
-  })
-
-  it('does not advance live slides while typing', () => {
-    const input = document.createElement('input')
-    document.body.appendChild(input)
-    input.focus()
-    const d = deps()
-    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
-    expect(d.nextSlide).not.toHaveBeenCalled()
-    input.remove()
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 's', ctrlKey: true }), d)
+    expect(d.handleSavePlan).toHaveBeenCalledTimes(1)
+    const searchInput = document.createElement('input')
+    document.body.appendChild(searchInput)
+    const withSearch = deps({ searchInputRef: { current: searchInput } })
+    handleGlobalKeyDown(key({ key: 'f', ctrlKey: true }), withSearch)
+    expect(withSearch.setIsSearchFocused).toHaveBeenCalledWith(true)
+    searchInput.remove()
+    handleGlobalKeyDown(key({ key: '1' }), d)
+    expect(d.setActiveSlideId).toHaveBeenCalledWith('s1')
+    expect(DEFAULT_SHORTCUTS.nextSlide).toBe('ArrowRight')
   })
 })
