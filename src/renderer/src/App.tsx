@@ -256,11 +256,9 @@ function App(): React.JSX.Element {
     stopTimer,
     resetTimer
   } = usePresentationStore()
-  const { timerPresets, addTimerPreset, removeTimerPreset } = useSettingsStore((s) => ({
-    timerPresets: s.timerPresets,
-    addTimerPreset: s.addTimerPreset,
-    removeTimerPreset: s.removeTimerPreset
-  }))
+  const timerPresets = useSettingsStore((s) => s.timerPresets)
+  const addTimerPreset = useSettingsStore((s) => s.addTimerPreset)
+  const removeTimerPreset = useSettingsStore((s) => s.removeTimerPreset)
   const { isBlackout, isLogoOnly, isClear, setBlackout, setLogoOnly, setClear, setOutputMode } =
     useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()

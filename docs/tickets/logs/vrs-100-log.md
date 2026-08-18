@@ -71,6 +71,9 @@
 - `npm run lint` — **PASS** (0 errors, 0 warnings)
 - `npm test` — **PASS** (83 suites, 451 tests)
 - `npm run build` — **PASS**
+- Runtime smoke: fixed a React maximum-update-depth loop in `App.tsx` caused by a
+  Zustand selector returning a fresh object each render for timer settings; verified
+  the dev renderer no longer reports the `<App>` infinite update error after HMR.
 
 ### Unchanged (per scope)
 
