@@ -319,7 +319,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
   return (
     <div
-      className="@container flex flex-col h-full bg-background-elevated select-none overflow-hidden"
+      data-testid="song-library-browser"
+      className="@container flex h-full min-h-0 w-full flex-col overflow-hidden bg-background-elevated select-none"
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
