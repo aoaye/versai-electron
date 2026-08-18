@@ -128,7 +128,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
   return (
     <SettingsSectionChrome
       title="Shortcuts"
-      description="Rebind keyboard actions. Click a binding, then press keys. Esc cancels recording."
+      description="Rebind keyboard actions. Click a binding, then press keys. Esc cancels recording. Keys claimed by a focused surface (lists, grids, text fields) are not remappable."
     >
       <SettingsRow id="keyboard-shortcuts" visible={show('keyboard-shortcuts')}>
         <div className="flex justify-between items-center gap-sm flex-wrap">
@@ -138,7 +138,8 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
             </span>
             <p className="text-[10px] text-text-muted mt-3xs">
               Conflicts and reserved chords (Ctrl+Z/Y/C/V/X/A/K) are blocked. Digits 1–9 jump in the
-              preview deck.
+              preview deck. Arrow, Escape, and other keys used inside a focused grid or field stay
+              with that surface and cannot be rebound here.
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={restoreAllDefaults}>

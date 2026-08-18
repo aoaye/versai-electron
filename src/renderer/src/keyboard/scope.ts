@@ -1,0 +1,44 @@
+export const KEYBOARD_SCOPE_IDS = ['text-entry', 'media-grid', 'verse-grid'] as const
+
+export type KeyboardScopeId = (typeof KEYBOARD_SCOPE_IDS)[number]
+
+export type KeyboardScopeHandler = (event: KeyboardEvent) => boolean
+
+export type KeyboardScopeHandlers = Readonly<Record<string, KeyboardScopeHandler>>
+
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'submit',
+  'checkbox',
+  'radio',
+  'file',
+  'reset',
+  'range',
+  'color',
+  'hidden',
+  'image'
+])
+
+export function isKeyboardScopeId(value: string | null): value is KeyboardScopeId {
+  return value !== null && (KEYBOARD_SCOPE_IDS as readonly string[]).includes(value)
+}
+
+export function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable || target.getAttribute('contenteditable') === 'true') return true
+  if (target.tagName === 'TEXTAREA') return true
+  if (target.tagName === 'INPUT') {
+    const type = (target as HTMLInputElement).type || 'text'
+    return !NON_TEXT_INPUT_TYPES.has(type.toLowerCase())
+  }
+  return false
+}
+
+export function resolveKeyboardScope(target: EventTarget | null): KeyboardScopeId | null {
+  if (!(target instanceof Element)) return null
+  if (isTextEntryTarget(target)) return 'text-entry'
+  const scoped = target.closest('[data-kbd-scope]')
+  const attr = scoped?.getAttribute('data-kbd-scope') ?? null
+  if (isKeyboardScopeId(attr)) return attr
+  return null
+}

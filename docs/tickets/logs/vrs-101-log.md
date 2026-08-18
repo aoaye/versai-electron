@@ -211,7 +211,7 @@ addressed in the collapse-only retry), [implementation review](3897a111-1f9a-4d9
 ## Regression hotfix — 2026-08-18
 
 **Branch:** `vrs-101-hotfix` from merged `main` (`e561fe3`)
-**Status:** In review
+**Status:** Complete
 **Verdict:** Proceed (do not defer to VRS-102)
 
 ### Problem
@@ -283,3 +283,12 @@ dimensions.
 - `npm run build` — PASS
 - Playwright `tests/e2e/workspace-viewport.test.ts` — 5 passed, including
   `assertLeftLibraryPanesVisible` at 1024 and 1920 and after collapse/expand
+
+### Hotfix completion
+
+**Date:** 2026-08-18
+**Status:** Complete
+**Merged:** https://github.com/aoaye/versai-electron/pull/40 (`bf603fe`)
+
+The left column is visible again after launch. `vrs-101` and `vrs-101-hotfix` were
+deleted locally and on origin after merge.
