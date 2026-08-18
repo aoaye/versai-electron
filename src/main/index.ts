@@ -1,10 +1,10 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { createMainWindow, createSplashWindow } from './windowManager'
 import { registerIpcHandlers } from './ipc/registerIpcHandlers'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
-import { initDatabase } from '../db'
+import { initDatabase, isDatabaseInitialized } from '../db'
 import { startCanonicalBackfill } from './canonicalBackfillDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
@@ -27,9 +27,19 @@ function createWindow(): void {
     if (main && !main.isDestroyed()) {
       main.show()
     }
+    if (!isDatabaseInitialized()) {
+      return
+    }
     startCanonicalBackfill()
     startVerseTextDerivation()
   })
+}
+
+function formatDatabaseInitFailure(message: string): string {
+  if (message.includes('NODE_MODULE_VERSION')) {
+    return `${message}\n\nThe SQLite native module was built for a different Node.js version (often after running tests). Restart with npm run dev — it rebuilds the module for Electron automatically.`
+  }
+  return message
 }
 
 // This method will be called when Electron has finished
@@ -43,6 +53,7 @@ app.whenReady().then(() => {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)
     writeLogSync('error', 'database', 'Database init failed', { message })
+    dialog.showErrorBox('Database failed to start', formatDatabaseInitFailure(message))
   }
 
   // Set app user model id for windows

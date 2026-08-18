@@ -1,3 +1,4 @@
+import { isDatabaseInitialized } from '../db/db'
 import { getInstalledBibles } from '../db/repositories/bibleRepository'
 import { deriveTranslation, DEFAULT_DERIVATION_BATCH_SIZE } from '../db/migrateVerseText'
 
@@ -33,6 +34,10 @@ async function runDerivationLoop(): Promise<void> {
 
 /** Starts background verse text derivation after the UI is interactive. */
 export function startVerseTextDerivation(): void {
+  if (!isDatabaseInitialized()) {
+    console.error('[verse-text-derivation] skipped: database is not initialized')
+    return
+  }
   void runDerivationLoop()
 }
 

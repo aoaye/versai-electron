@@ -144,6 +144,10 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
   return dbInstance
 }
 
+export function isDatabaseInitialized(): boolean {
+  return dbInstance !== null
+}
+
 export function getDb(): BetterSQLite3Database<typeof schema> {
   if (!dbInstance) {
     throw new Error('Database not initialized. Call initDatabase() first.')
