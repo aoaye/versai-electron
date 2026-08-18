@@ -1,3 +1,4 @@
+import { isDatabaseInitialized } from '../db/db'
 import { getInstalledBibles } from '../db/repositories/bibleRepository'
 import {
   backfillTranslation,
@@ -65,6 +66,10 @@ async function runBackfillLoop(): Promise<void> {
 
 /** Starts background canonical backfill after the UI is interactive. */
 export function startCanonicalBackfill(): void {
+  if (!isDatabaseInitialized()) {
+    console.error('[canonical-backfill] skipped: database is not initialized')
+    return
+  }
   void runBackfillLoop()
 }
 
