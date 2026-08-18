@@ -6,6 +6,7 @@ import * as schema from '../../../src/db/schema'
 import { seedCanonicalScripture } from '../../../src/db/seedCanonicalScripture'
 import { seedBookAliases } from '../../../src/db/seedBookAliases'
 import { setDbInstance, setSqliteInstance } from '../../../src/db/db'
+import { sqliteDatabaseOptions } from '../../../src/db/sqliteNativeBinding'
 
 const migrationsFolder = path.join(__dirname, '../../../src/db/migrations')
 
@@ -45,7 +46,7 @@ export function createTestDatabase(options?: {
 
   closeActiveTestDatabase()
 
-  const sqlite = new Database(':memory:')
+  const sqlite = new Database(':memory:', sqliteDatabaseOptions())
   sqlite.pragma('foreign_keys = ON')
   const db = drizzle(sqlite, { schema })
   migrate(db, { migrationsFolder })

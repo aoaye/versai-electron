@@ -52,6 +52,44 @@ Callers of `getDb()` / bible IPC are unchanged. They keep failing with the wrapp
 
 Fits one ticket. Do not dual-ship native binaries in this change.
 
+## Design Review (iteration 2)
+
+**Date:** 2026-08-18
+**Tree:** `vrs-162` (PR #42) after user asked for a durable ABI workaround
+**Verdict:** **Proceed** — replace the overwrite dance with two copies + `nativeBinding`.
+
+### Blast radius
+
+- `src/db/sqliteNativeBinding.ts` (new) — runtime file name, repo-root lookup, `sqliteDatabaseOptions()`
+- `src/db/db.ts` — `initDatabase` passes `nativeBinding` unless packaged
+- `tests/unit/db/testDatabase.ts` — same for Jest
+- `scripts/ensure-sqlite-native-bindings.mjs` (new) — probe/copy Node and Electron copies independently
+- Delete `scripts/ensure-better-sqlite3-for-{node,electron}.mjs`
+- `package.json` pretest/predev/prestart all call the new script
+- `native/better-sqlite3/` gitignored `*.node`
+- Tests: `sqliteNativeBinding.test.ts`, rewrite `ensureSqliteElectron.test.ts`
+
+Unchanged: driver skip guards, init dialog, FFmpeg (executables, not addons).
+
+### Duplication check
+
+One helper for every `new Database()` in production and tests. One ensure script instead of two overwrite scripts.
+
+### Edge cases
+
+- Packaged: no `nativeBinding`; electron-builder already rebuilt `node_modules`
+- Missing copy: throw with path; dialog hint covers "native binding missing"
+- Probe still uses a child process + `new Database(':memory:', { nativeBinding })`
+- Rebuild Node must not delete `electron.node`; rebuild Electron must not delete `node.node`
+- FFmpeg stays out of this mechanism
+
+### Test plan
+
+- Unit: filename/runtime/packaged/missing/present path behaviour
+- Ensure script source asserts both filenames and `nativeBinding`
+- Driver skip tests from iteration 1 stay
+- Runtime: `npm test` then Electron constructor with `electron.node` succeeds without rebuilding if the copy exists
+
 ## Implementation Review
 
 **Date:** 2026-08-18
@@ -73,3 +111,24 @@ Fits one ticket. Do not dual-ship native binaries in this change.
 Quality gates (reviewer-executed): `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 94 suites / 509 passed.
 
 Live ABI sequence: after `npm test` the Electron constructor probe failed with `NODE_MODULE_VERSION 127` vs required `140`; `ensure-better-sqlite3-for-electron.mjs` rebuilt; a second run skipped. VRS-102 status files were excluded from this branch as out of scope. Electron probe `cwd` set to the repo root to match the Node pretest script.
+
+## Implementation Review (iteration 2)
+
+**Date:** 2026-08-18
+**Reviewers:** Bugbot (1 finding, fixed); independent generalPurpose agent (7 dimensions PASS)
+
+| Dimension    | Verdict |
+| ------------ | ------- |
+| UX           | PASS    |
+| Correctness  | PASS    |
+| Edge cases   | PASS    |
+| Performance  | PASS    |
+| Testing      | PASS    |
+| Architecture | PASS    |
+| Consistency  | PASS    |
+
+**Overall: PASS**
+
+Quality gates: typecheck 0 errors; lint 0 warnings; `npm test` 95 suites / 514 passed. After tests, `electron.node` still loaded under Electron and `ensure-sqlite-native-bindings.mjs` skipped (no rebuild).
+
+Bugbot: `npm run test:unit` did not run the ensure script. Added `pretest:unit` and `pretest:e2e` so every test entry point builds the dual copies.
