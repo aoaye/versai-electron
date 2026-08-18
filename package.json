@@ -23,7 +23,8 @@
     "pretest": "node scripts/ensure-better-sqlite3-for-node.mjs",
     "test": "jest --coverage",
     "test:unit": "jest --coverage tests/unit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

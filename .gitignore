@@ -10,6 +10,12 @@ playwright-report
 test-results
 coverage
 
+# VRS-134 transcription spike artefacts
+scripts/transcribe-spike/results/
+scripts/transcribe-spike/models/
+scripts/transcribe-spike/vendor/
+scripts/transcribe-spike/fixtures/synthetic/*.wav
+
 # PPTX import test leftovers
 temp_pptx_imports
 

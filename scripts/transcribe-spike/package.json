@@ -1,0 +1,15 @@
+{
+  "name": "versai-transcribe-spike",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Throwaway VRS-134 transcription spike. Not imported by src/.",
+  "type": "module",
+  "scripts": {
+    "spike": "tsx src/cli.ts",
+    "generate-fixture": "tsx src/generateFixture.ts",
+    "placement": "electron src/placement/electron-main.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

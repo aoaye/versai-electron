@@ -52,6 +52,7 @@ The consolidated design makes the following decisions:
 - **SQLite FTS5 handles local lexical retrieval.**
 - **SQLite `vec1` or `sqlite-vec` are the preferred first vector backends, benchmarked against the former in-memory NumPy approach.**
 - **Whisper-family models through `@huggingface/transformers` are the preferred first local transcription stack.**
+  - _VRS-134 (2026-08-18):_ Transformers.js Whisper tiny.en **RTF 1.13 fail-rtf** on Intel Ultra 7 155H (JFK). Moonshine tiny **RTF 0.38**, p50 198 ms. whisper.cpp `whisper-server` measured (not skipped). See `docs/tickets/logs/vrs-134-log.md`. VRS-137 should not follow §22.1 blindly.
 - **Embedding models are also initially run through `@huggingface/transformers`.**
 - **Users may install multiple model tiers, but only one transcription model and one embedding model need to be active at a time.**
 - **The system supports an active model while a newly selected model is indexing.**
@@ -919,6 +920,8 @@ Initial implementation:
 Whisper-family models
 ```
 
+_VRS-134 (2026-08-18):_ Do not follow this section blindly. Transformers.js `Xenova/whisper-tiny.en` measured **RTF 1.13** (fail-rtf) and audio-to-update p50 **1159 ms** on JFK / Intel Ultra 7 155H. `onnx-community/moonshine-tiny-ONNX` on the same runtime: **RTF 0.38**, p50 **198 ms**. Persistent whisper.cpp `whisper-server` tiny.en: RTF **0.82** at 500 ms and **0.11** at 2000 ms with `audio_ctx=768`. See `docs/tickets/logs/vrs-134-log.md`.
+
 Potential later implementations:
 
 ```text
@@ -1115,6 +1118,8 @@ Users should be able to hide the transcript without disabling transcription.
 The MVP demonstrated a useful property: later audio context may change recent transcription.
 
 Keep overlapping retranscription, but bound it.
+
+_VRS-134 (2026-08-18):_ LocalAgreement-2 is implemented in the spike harness. AlignAtt **cannot** be built on the Transformers.js ASR pipeline or high-level whisper.cpp node bindings (cross-attention not exposed during decode). Published Whisper-Streaming LA-2 latency (~3.3 s) vs §61 ~1 s remains a documented contradiction; naive re-decode of Whisper tiny already has RTF ≥ 1 on this high-end laptop. See `docs/tickets/logs/vrs-134-log.md`.
 
 Do **not** continually re-run:
 
@@ -2151,6 +2156,8 @@ These are targets to validate, not guarantees.
 ```text
 < ~1 second where hardware permits
 ```
+
+_VRS-134 (2026-08-18):_ Transformers.js Whisper tiny.en audio-to-update p50/p95 **1159 / 1892 ms** with **RTF 1.13** (falls behind). Moonshine tiny p50/p95 **198 / 346 ms**, RTF **0.38**. Approximated 2-core Moonshine still RTF **0.35**. See `docs/tickets/logs/vrs-134-log.md`.
 
 ### Transcript update → retrieval result
 

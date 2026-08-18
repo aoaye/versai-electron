@@ -607,8 +607,8 @@ The operator-facing search using the full retrieval stack, with filters and cali
 > diagnostics, transparency into what was heard, and the foundation for captions and archive search — before any
 > suggestion depends on it.
 
-### VRS-134 — Spike Transcription Backends Against Latency Targets
-Three axes measured separately — model family (Whisper vs Moonshine v2 streaming), decode policy (LocalAgreement-2 re-decode vs **AlignAtt** attention-guided decoding vs VAD-gated decode-once, crossed with `audio_ctx` trimming), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. **Gating: decides the backend and whether re-decode is viable at all.** Neither candidate library vends streaming recognition, so policy is largely library-independent. §27's re-decode measures 3.3 s in its reference implementation against §61's ~1 s, while AlignAtt keeps Whisper's 99 languages without re-decoding committed text; `project-aim.md` says Whisper.cpp, the plan doc says Transformers.js first.
+### VRS-134 — Spike Transcription Backends Against Latency Targets ✅
+Moonshine tiny via Transformers.js first for English live STT (RTF 0.38, p50 198 ms); Transformers Whisper-tiny.en fail-rtf 1.13. whisper.cpp `whisper-server` measured (RTF 0.82 / 0.11 with `audio_ctx` 768). Two-tier + serialize vs embeddings. **Gating: decides the backend and whether re-decode is viable at all.**
 
 ### VRS-135 — Add Audio Capture and Device Selection
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
