@@ -1,5 +1,8 @@
 import React from 'react'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Dialog as DialogRoot, DialogPortal, DialogOverlay, DialogTitle } from './shadcn/dialog'
 import { Button } from './Button'
+import { cn } from '@/lib/utils'
 
 export interface ModalProps {
   isOpen: boolean
@@ -16,6 +19,13 @@ export interface ModalProps {
   bodyClassName?: string
 }
 
+const sizeClasses = {
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-3xl',
+  xl: 'max-w-5xl'
+}
+
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,
@@ -27,63 +37,56 @@ export const Modal: React.FC<ModalProps> = ({
   headerExtra,
   bodyClassName
 }) => {
-  if (!isOpen) return null
-
-  const sizeClasses = {
-    sm: 'max-w-sm',
-    md: 'max-w-lg',
-    lg: 'max-w-3xl',
-    xl: 'max-w-5xl'
-  }
-
   return (
-    <div
-      className={`fixed inset-0 z-50 flex justify-center p-md ${align === 'top' ? 'items-start pt-[10vh]' : 'items-center'}`}
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" onClick={onClose} />
-
-      {/* Modal Content — white body with grey chrome header/footer */}
-      <div
-        className={`relative w-full bg-background-elevated border border-border-subtle rounded-xl shadow-xl z-10 flex flex-col max-h-[85vh] ${sizeClasses[size]}`}
-      >
-        {/* Header — lighter grey chrome */}
-        <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0 bg-background rounded-t-xl">
-          <h2 className="text-lg font-bold text-text-primary shrink-0">{title}</h2>
-          {headerExtra ? <div className="flex-1 min-w-0">{headerExtra}</div> : null}
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-primary text-xl font-semibold focus:outline-none shrink-0 ml-auto"
-            aria-label="Close"
-          >
-            &times;
-          </button>
-        </div>
-
-        {/* Body — white elevated surface */}
-        <div
-          className={
-            bodyClassName ??
-            'p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated'
-          }
+    <DialogRoot open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogPortal>
+        <DialogOverlay className="bg-black/60 backdrop-blur-xs" />
+        <DialogPrimitive.Content
+          className={cn(
+            'fixed left-[50%] z-50 flex w-full translate-x-[-50%] flex-col max-h-[85vh] border border-border-subtle bg-background-elevated shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl',
+            sizeClasses[size],
+            align === 'top' ? 'top-[10vh] translate-y-0' : 'top-[50%] translate-y-[-50%]'
+          )}
+          onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          {children}
-        </div>
+          <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0 bg-background rounded-t-xl">
+            <DialogTitle className="text-lg font-bold text-text-primary shrink-0">
+              {title}
+            </DialogTitle>
+            {headerExtra ? <div className="flex-1 min-w-0">{headerExtra}</div> : null}
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-text-muted hover:text-text-primary text-xl font-semibold focus:outline-none shrink-0 ml-auto"
+              aria-label="Close"
+            >
+              &times;
+            </button>
+          </div>
 
-        {/* Footer — grey chrome, matches header */}
-        {footer === null ? null : footer !== undefined ? (
-          <div className="flex items-center justify-between gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl w-full shrink-0">
-            {footer}
+          <div
+            className={
+              bodyClassName ??
+              'p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated'
+            }
+          >
+            {children}
           </div>
-        ) : (
-          <div className="flex justify-end gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl shrink-0">
-            <Button onClick={onClose} variant="secondary" size="sm">
-              Close
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+
+          {footer === null ? null : footer !== undefined ? (
+            <div className="flex items-center justify-between gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl w-full shrink-0">
+              {footer}
+            </div>
+          ) : (
+            <div className="flex justify-end gap-sm p-lg border-t border-border-subtle bg-background rounded-b-xl shrink-0">
+              <Button onClick={onClose} variant="secondary" size="sm">
+                Close
+              </Button>
+            </div>
+          )}
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </DialogRoot>
   )
 }
 

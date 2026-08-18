@@ -32,6 +32,7 @@ import { useMediaStore, useSlideStore, usePresentationStore } from '../../stores
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
+import { Modal, Input, Button } from '../ui'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { usePresentLive } from '../../live/usePresentLive'
@@ -1604,44 +1605,51 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       </div>
 
       {/* Inline Overlay Modal for Creating/Renaming Folders and Items */}
-      {modalState.type && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center z-50 animate-fade-in">
-          <form
-            onSubmit={handleModalSubmit}
-            className="bg-background-elevated border border-border-subtle rounded-lg shadow-xl p-lg w-80 flex flex-col gap-md"
-          >
-            <div className="text-xs font-bold text-text-primary">
-              {modalState.type === 'createFolder' && 'Create New Folder'}
-              {modalState.type === 'renameFolder' && 'Rename Folder'}
-              {modalState.type === 'renameItem' && 'Rename File'}
-            </div>
-            <input
-              autoFocus
-              type="text"
-              value={modalState.value}
-              onChange={(e) => setModalState({ ...modalState, value: e.target.value })}
-              className="px-sm py-xs bg-background border border-border rounded text-xs text-text-primary focus:outline-none focus:border-action-primary w-full"
-              placeholder={modalState.type === 'createFolder' ? 'Folder Name' : 'New name'}
-            />
-            <div className="flex justify-end gap-sm">
-              <button
-                type="button"
-                onClick={() => setModalState({ type: null, value: '' })}
-                className="px-md py-xs rounded bg-background hover:bg-background-secondary border border-border-subtle text-xs font-bold text-text-secondary cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!modalState.value.trim()}
-                className="px-md py-xs rounded bg-action-primary hover:bg-action-primary-hover border-0 text-xs font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <Modal
+        isOpen={!!modalState.type}
+        onClose={() => setModalState({ type: null, value: '' })}
+        title={
+          modalState.type === 'createFolder'
+            ? 'Create New Folder'
+            : modalState.type === 'renameFolder'
+              ? 'Rename Folder'
+              : 'Rename File'
+        }
+        size="sm"
+        bodyClassName="p-lg flex flex-col gap-md bg-background-elevated"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setModalState({ type: null, value: '' })}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="media-browser-modal-form"
+              variant="primary"
+              size="sm"
+              disabled={!modalState.value.trim()}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <form id="media-browser-modal-form" onSubmit={handleModalSubmit}>
+          <Input
+            autoFocus
+            type="text"
+            value={modalState.value}
+            onChange={(e) => setModalState({ ...modalState, value: e.target.value })}
+            placeholder={modalState.type === 'createFolder' ? 'Folder Name' : 'New name'}
+            className="text-xs"
+          />
+        </form>
+      </Modal>
 
       {/* Context Menu for Slides/Folders/Media */}
       {contextMenu?.visible && (

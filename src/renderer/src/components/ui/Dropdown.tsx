@@ -1,4 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React from 'react'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem
+} from './shadcn/dropdown-menu'
+import { cn } from '@/lib/utils'
 
 export interface DropdownItem {
   id: string
@@ -21,51 +28,35 @@ export const Dropdown: React.FC<DropdownProps> = ({
   align = 'right',
   className = ''
 }) => {
-  const [isOpen, setIsOpen] = useState(false)
-  const dropdownRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent): void => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
   return (
-    <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>
-      <div onClick={() => setIsOpen((prev) => !prev)} className="cursor-pointer">
-        {trigger}
-      </div>
-      {isOpen && (
-        <div
-          className={`absolute mt-2xs w-48 rounded-md bg-background-elevated border border-border-subtle shadow-lg z-50 overflow-hidden focus:outline-none ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
+    <DropdownMenu>
+      <div className={cn('relative inline-block text-left', className)}>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="cursor-pointer border-0 bg-transparent p-0">
+            {trigger}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align={align === 'right' ? 'end' : 'start'}
+          className="w-48 bg-background-elevated border-border-subtle"
         >
-          <div className="py-2xs">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  item.onClick()
-                  setIsOpen(false)
-                }}
-                className={`flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold ${
-                  item.variant === 'danger'
-                    ? 'text-action-danger hover:bg-action-danger/10'
-                    : 'text-text-primary hover:bg-background-secondary'
-                }`}
-              >
-                {item.icon && <span className="flex items-center">{item.icon}</span>}
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+          {items.map((item) => (
+            <DropdownMenuItem
+              key={item.id}
+              onClick={item.onClick}
+              className={cn(
+                'flex items-center gap-xs text-xs font-semibold cursor-pointer',
+                item.variant === 'danger'
+                  ? 'text-action-danger focus:text-action-danger focus:bg-action-danger/10'
+                  : 'text-text-primary hover:bg-background-secondary focus:bg-background-secondary'
+              )}
+            >
+              {item.icon && <span className="flex items-center">{item.icon}</span>}
+              {item.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </div>
+    </DropdownMenu>
   )
 }

@@ -43,6 +43,7 @@ export default defineConfig({
     resolve: {
       alias: {
         ...sharedAliases,
+        '@': resolve('src/renderer/src'),
         '@renderer': resolve('src/renderer/src')
       }
     },

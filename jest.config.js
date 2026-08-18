@@ -22,6 +22,7 @@ const tsJestTransform = {
 }
 
 const moduleNameMapper = {
+  '^@/(.*)$': '<rootDir>/src/renderer/src/$1',
   '^@shared/(.*)$': '<rootDir>/src/shared/$1',
   '^@main/(.*)$': '<rootDir>/src/main/$1',
   '\\.png(\\?asset)?$': '<rootDir>/tests/mocks/fileMock.js'

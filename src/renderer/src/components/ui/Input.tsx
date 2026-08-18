@@ -1,4 +1,7 @@
 import React from 'react'
+import { Input as ShadcnInput } from './shadcn/input'
+import { Label } from './shadcn/label'
+import { cn } from '@/lib/utils'
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string
@@ -15,25 +18,41 @@ export const Input: React.FC<InputProps> = ({
   type = 'text',
   ...props
 }) => {
+  const generatedId = React.useId()
+  const inputId = id ?? generatedId
+  const errorId = `${inputId}-error`
+  const helperId = `${inputId}-helper`
+
   return (
     <div className="flex flex-col gap-2xs w-full">
       {label && (
-        <label htmlFor={id} className="text-xs font-semibold text-text-secondary">
+        <Label htmlFor={inputId} className="text-xs font-semibold text-text-secondary">
           {label}
-        </label>
+        </Label>
       )}
-      <input
-        id={id}
+      <ShadcnInput
+        id={inputId}
         type={type}
-        className={`w-full bg-background-elevated border rounded-md px-lg py-xs text-sm text-text-primary transition-all duration-fast placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 cursor-text ${
-          error
-            ? 'border-action-danger focus:border-action-danger focus:ring-action-danger/20'
-            : 'border-border-subtle'
-        } ${className}`}
+        className={cn(
+          'bg-background-elevated text-text-primary placeholder:text-text-muted',
+          error &&
+            'border-action-danger focus-visible:ring-action-danger/20 focus-visible:border-action-danger',
+          className
+        )}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : helperText ? helperId : undefined}
         {...props}
       />
-      {error && <span className="text-xs text-action-danger font-medium">{error}</span>}
-      {!error && helperText && <span className="text-xs text-text-muted">{helperText}</span>}
+      {error && (
+        <span id={errorId} className="text-xs text-action-danger font-medium" role="alert">
+          {error}
+        </span>
+      )}
+      {!error && helperText && (
+        <span id={helperId} className="text-xs text-text-muted">
+          {helperText}
+        </span>
+      )}
     </div>
   )
 }
