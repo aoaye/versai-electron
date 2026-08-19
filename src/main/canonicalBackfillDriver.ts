@@ -8,6 +8,7 @@ import {
   type TranslationBackfillStatus
 } from '../db/migrateCanonicalVerses'
 import { getMainWindow } from './windowManager'
+import { scheduleChunkGeneration } from './chunkGenerationDriver'
 
 let backfillLoopRunning = false
 let backfillLoopScheduled = false
@@ -57,6 +58,7 @@ async function runBackfillLoop(): Promise<void> {
         }
       }
     } while (backfillLoopScheduled)
+    scheduleChunkGeneration()
   } catch (error: unknown) {
     console.error('[canonical-backfill] loop failed:', error)
   } finally {

@@ -1,4 +1,16 @@
-export type ChunkType = 'FULL_VERSE'
+export const CHUNK_TYPES = [
+  'FULL_VERSE',
+  'SENTENCE',
+  'PHRASE',
+  'PHRASE_SPAN',
+  'VERSE_SPAN'
+] as const
+
+export type ChunkType = (typeof CHUNK_TYPES)[number]
+
+export const DEFAULT_CHUNK_PROFILE: readonly ChunkType[] = ['FULL_VERSE']
+
+export const DESIGNATED_PIVOT_ID = 'WEB'
 
 /** Protestant WEB verse count used to project FULL_VERSE index size, not the subsampled pivot corpus. */
 export const PROTESTANT_FULL_VERSE_COUNT = 31_098
@@ -24,6 +36,7 @@ export interface VerseRecord {
   rawText: string
   pivotId: string
   languageTag?: string | null
+  normalizedText?: string | null
 }
 
 export interface RetrievalChunk {
@@ -34,6 +47,11 @@ export interface RetrievalChunk {
   text: string
   searchText: string
   sentenceCount: number
+  startVerseId: string
+  endVerseId: string
+  startSegmentIndex: number | null
+  endSegmentIndex: number | null
+  contentHash: string
 }
 
 export interface BenchmarkQuery {
@@ -51,6 +69,7 @@ export interface BenchmarkQuery {
 
 export interface RankedHit {
   canonicalVerseId: string
+  canonicalVerseIds?: readonly string[]
   score: number
   chunkId: string
 }

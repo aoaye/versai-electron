@@ -15,6 +15,8 @@ import type {
 } from '../../../shared/retrieval/types'
 import { maybeTruncate, type EmbeddingEngine } from '../embeddingEngine'
 import { buildFullVerseChunks, prepareQueryText } from '../fullVerseSource'
+import { generateChunks } from '../chunkGenerator'
+import type { ChunkType } from '../../../shared/retrieval/types'
 import { measureGzipTransport } from './transport'
 
 export interface RunBenchmarkOptions {
@@ -23,6 +25,8 @@ export interface RunBenchmarkOptions {
   queries: readonly BenchmarkQuery[]
   engine: EmbeddingEngine
   includeTransport?: boolean
+  chunkTypes?: readonly ChunkType[]
+  chunks?: ReturnType<typeof generateChunks>
 }
 
 function buildIndex(
@@ -33,7 +37,8 @@ function buildIndex(
 ): ExactSearchIndex {
   const rows = chunks.map((chunk) => ({
     chunkId: chunk.id,
-    canonicalVerseId: chunk.canonicalVerseIds[0] ?? chunk.id
+    canonicalVerseId: chunk.canonicalVerseIds[0] ?? chunk.startVerseId,
+    canonicalVerseIds: [...chunk.canonicalVerseIds]
   }))
 
   if (quantization === 'int8') {
@@ -52,8 +57,18 @@ function buildIndex(
 }
 
 export async function runBenchmark(options: RunBenchmarkOptions): Promise<BenchmarkReport> {
-  const { config, verses, queries, engine, includeTransport } = options
-  const chunks = buildFullVerseChunks(verses)
+  const {
+    config,
+    verses,
+    queries,
+    engine,
+    includeTransport,
+    chunkTypes,
+    chunks: provided
+  } = options
+  const chunks =
+    provided ??
+    (chunkTypes ? generateChunks(verses, { types: chunkTypes }) : buildFullVerseChunks(verses))
   const passageInputs = chunks.map((chunk) =>
     applyEmbeddingPrefix(chunk.text, 'passage', config.documentPrefix)
   )

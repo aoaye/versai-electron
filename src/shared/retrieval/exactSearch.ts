@@ -3,6 +3,7 @@ import type { RankedHit } from './types'
 export interface VectorRow {
   chunkId: string
   canonicalVerseId: string
+  canonicalVerseIds?: readonly string[]
 }
 
 export interface ExactSearchIndex {
@@ -26,15 +27,37 @@ function pushHit(best: RankedHit[], hit: RankedHit, k: number): void {
   best.sort((a, b) => b.score - a.score)
 }
 
-function collapseByCanonicalId(hits: readonly RankedHit[]): RankedHit[] {
-  const best = new Map<string, RankedHit>()
+function collapseHits(hits: readonly RankedHit[]): RankedHit[] {
+  const byChunk = new Map<string, RankedHit>()
   for (const hit of hits) {
-    const current = best.get(hit.canonicalVerseId)
+    const current = byChunk.get(hit.chunkId)
     if (!current || hit.score > current.score) {
-      best.set(hit.canonicalVerseId, hit)
+      byChunk.set(hit.chunkId, hit)
     }
   }
-  return [...best.values()].sort((a, b) => b.score - a.score)
+
+  const byVerse = new Map<string, RankedHit>()
+  for (const hit of byChunk.values()) {
+    const key = hit.canonicalVerseId
+    const current = byVerse.get(key)
+    if (!current || hit.score > current.score) {
+      byVerse.set(key, hit)
+    }
+  }
+  return [...byVerse.values()].sort((a, b) => b.score - a.score)
+}
+
+function hitFromRow(meta: VectorRow, score: number): RankedHit {
+  const ids =
+    meta.canonicalVerseIds && meta.canonicalVerseIds.length > 0
+      ? meta.canonicalVerseIds
+      : [meta.canonicalVerseId]
+  return {
+    canonicalVerseId: ids[0] ?? meta.canonicalVerseId,
+    canonicalVerseIds: ids,
+    chunkId: meta.chunkId,
+    score
+  }
 }
 
 export function exactCosineTopK(
@@ -62,11 +85,7 @@ export function exactCosineTopK(
       }
       const meta = index.rows[row]
       if (!meta) continue
-      pushHit(
-        hits,
-        { canonicalVerseId: meta.canonicalVerseId, chunkId: meta.chunkId, score: dot },
-        k * 4
-      )
+      pushHit(hits, hitFromRow(meta, dot), k * 4)
     }
   } else if (index.float32 && query instanceof Float32Array) {
     const matrix = index.float32
@@ -78,17 +97,13 @@ export function exactCosineTopK(
       }
       const meta = index.rows[row]
       if (!meta) continue
-      pushHit(
-        hits,
-        { canonicalVerseId: meta.canonicalVerseId, chunkId: meta.chunkId, score: dot },
-        k * 4
-      )
+      pushHit(hits, hitFromRow(meta, dot), k * 4)
     }
   } else {
     throw new Error('Index and query must share a typed-array kind')
   }
 
-  return collapseByCanonicalId(hits).slice(0, k)
+  return collapseHits(hits).slice(0, k)
 }
 
 export function vectorBytes(rowCount: number, dimension: number, bytesPerValue: number): number {
