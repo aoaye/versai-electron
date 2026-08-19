@@ -15,6 +15,9 @@ export default defineConfig(
       'scripts/transcribe-spike/results/**',
       'scripts/transcribe-spike/vendor/**',
       'scripts/transcribe-spike/.venv/**',
+      'scripts/retrieval-benchmark/results/**',
+      'scripts/retrieval-benchmark/corpora/**',
+      'scripts/retrieval-benchmark/models/**',
       'src/renderer/src/audio/pcmCaptureProcessor.js'
     ]
   },

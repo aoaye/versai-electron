@@ -1,0 +1,105 @@
+{
+  "license": "WEB and KJV texts are public domain.",
+  "verses": [
+    {
+      "canonicalVerseId": "1CO.13.4",
+      "web": "Love is patient and is kind. Love doesn’t envy. Love doesn’t brag, is not proud,",
+      "kjv": "Charity suffereth long, and is kind; charity envieth not; charity vaunteth not itself, is not puffed up,"
+    },
+    {
+      "canonicalVerseId": "AMO.3.3",
+      "web": "Do two walk together, unless they have agreed?",
+      "kjv": "Can two walk together, except they be agreed?"
+    },
+    {
+      "canonicalVerseId": "EPH.2.8",
+      "web": "for by grace you have been saved through faith, and that not of yourselves; it is the gift of God,",
+      "kjv": "For by grace are ye saved through faith; and that not of yourselves: it is the gift of God:"
+    },
+    {
+      "canonicalVerseId": "GEN.1.1",
+      "web": "In the beginning, God created the heavens and the earth.",
+      "kjv": "In the beginning God created the heaven and the earth."
+    },
+    {
+      "canonicalVerseId": "ISA.40.31",
+      "web": "but those who wait for the LORD will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint.",
+      "kjv": "But they that wait upon the Lord shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint."
+    },
+    {
+      "canonicalVerseId": "JER.8.22",
+      "web": "Is there no balm in Gilead? Is there no physician there? Why then isn’t the health of the daughter of my people recovered?",
+      "kjv": "Is there no balm in Gilead; is there no physician there? why then is not the health of the daughter of my people recovered?"
+    },
+    {
+      "canonicalVerseId": "JHN.3.16",
+      "web": "For God so loved the world, that he gave his only born Son, that whoever believes in him should not perish, but have eternal life.",
+      "kjv": "For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life."
+    },
+    {
+      "canonicalVerseId": "JHN.3.17",
+      "web": "For God didn’t send his Son into the world to judge the world, but that the world should be saved through him.",
+      "kjv": "For God sent not his Son into the world to condemn the world; but that the world through him might be saved."
+    },
+    {
+      "canonicalVerseId": "JOB.19.25",
+      "web": "But as for me, I know that my Redeemer lives. In the end, he will stand upon the earth.",
+      "kjv": "For I know that my redeemer liveth, and that he shall stand at the latter day upon the earth:"
+    },
+    {
+      "canonicalVerseId": "MAT.11.28",
+      "web": "“Come to me, all you who labor and are heavily burdened, and I will give you rest.",
+      "kjv": "Come unto me, all ye that labour and are heavy laden, and I will give you rest."
+    },
+    {
+      "canonicalVerseId": "MAT.6.34",
+      "web": "Therefore don’t be anxious for tomorrow, for tomorrow will be anxious for itself. Each day’s own evil is sufficient.",
+      "kjv": "Take therefore no thought for the morrow: for the morrow shall take thought for the things of itself. Sufficient unto the day is the evil thereof."
+    },
+    {
+      "canonicalVerseId": "MIC.6.8",
+      "web": "He has shown you, O man, what is good. What does the LORD require of you, but to act justly, to love mercy, and to walk humbly with your God?",
+      "kjv": "He hath shewed thee, O man, what is good; and what doth the Lord require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?"
+    },
+    {
+      "canonicalVerseId": "PHP.4.13",
+      "web": "I can do all things through Christ who strengthens me.",
+      "kjv": "I can do all things through Christ which strengtheneth me."
+    },
+    {
+      "canonicalVerseId": "PRO.3.5",
+      "web": "Trust in the LORD with all your heart, and don’t lean on your own understanding.",
+      "kjv": "Trust in the Lord with all thine heart; and lean not unto thine own understanding."
+    },
+    {
+      "canonicalVerseId": "PSA.23.1",
+      "web": "A Psalm by David. The LORD is my shepherd; I shall lack nothing.",
+      "kjv": "The Lord is my shepherd; I shall not want."
+    },
+    {
+      "canonicalVerseId": "PSA.23.2",
+      "web": "He makes me lie down in green pastures. He leads me beside still waters.",
+      "kjv": "He maketh me to lie down in green pastures: he leadeth me beside the still waters."
+    },
+    {
+      "canonicalVerseId": "REV.3.20",
+      "web": "Behold, I stand at the door and knock. If anyone hears my voice and opens the door, then I will come in to him and will dine with him, and he with me.",
+      "kjv": "Behold, I stand at the door, and knock: if any man hear my voice, and open the door, I will come in to him, and will sup with him, and he with me."
+    },
+    {
+      "canonicalVerseId": "ROM.8.28",
+      "web": "We know that all things work together for good for those who love God, for those who are called according to his purpose.",
+      "kjv": "And we know that all things work together for good to them that love God, to them who are the called according to his purpose."
+    },
+    {
+      "canonicalVerseId": "ROM.8.38",
+      "web": "For I am persuaded that neither death, nor life, nor angels, nor principalities, nor things present, nor things to come, nor powers,",
+      "kjv": "For I am persuaded, that neither death, nor life, nor angels, nor principalities, nor powers, nor things present, nor things to come,"
+    },
+    {
+      "canonicalVerseId": "ROM.8.39",
+      "web": "nor height, nor depth, nor any other created thing will be able to separate us from God’s love which is in Christ Jesus our Lord.",
+      "kjv": "Nor height, nor depth, nor any other creature, shall be able to separate us from the love of God, which is in Christ Jesus our Lord."
+    }
+  ]
+}
