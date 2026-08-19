@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-137
 **Epic:** 28 — Live Audio & Transcription
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-19
 
 ## Design Review

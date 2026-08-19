@@ -1,0 +1,66 @@
+import type { TranscriptionHypothesis } from '../../shared/transcription'
+import {
+  emptyStabilizedSnapshot,
+  type StabilizationPolicyId,
+  type StabilizedTranscriptSnapshot,
+  type StabilizerOptions
+} from '../../shared/transcriptStabilization'
+import { capitalizeEnglish } from './normalizeEnglish'
+import { createAlignAttStubPolicy } from './policies/alignAttStub'
+import { createLocalAgreement2Policy, type StabilizationPolicy } from './policies/localAgreement2'
+
+export class TranscriptStabilizer {
+  private policy: StabilizationPolicy
+  private readonly stripFillers: boolean
+  private snapshot: StabilizedTranscriptSnapshot
+
+  constructor(options: StabilizerOptions = {}) {
+    this.stripFillers = options.stripFillers === true
+    this.policy = createPolicy(options.policyId ?? 'local-agreement-2', this.stripFillers)
+    this.snapshot = emptyStabilizedSnapshot(this.policy.id)
+  }
+
+  getSnapshot(): StabilizedTranscriptSnapshot {
+    return this.snapshot
+  }
+
+  reset(): StabilizedTranscriptSnapshot {
+    this.policy.reset()
+    this.snapshot = emptyStabilizedSnapshot(this.policy.id)
+    return this.snapshot
+  }
+
+  ingest(hypothesis: TranscriptionHypothesis): StabilizedTranscriptSnapshot | null {
+    const result = this.policy.ingest(hypothesis.text, hypothesis.kind)
+    if (result.skip) return null
+    const committedText = capitalizeEnglish(result.committedText)
+    const provisionalTail = result.provisionalTail
+    const previousCommitted = this.snapshot.display.committedText
+    const revision =
+      committedText !== previousCommitted ? { previousCommitted, committedText } : null
+
+    this.snapshot = {
+      display: { committedText, provisionalTail },
+      retrieval: { committedText },
+      revision,
+      policyId: this.policy.id
+    }
+    return this.snapshot
+  }
+}
+
+function createPolicy(id: StabilizationPolicyId, stripFillers: boolean): StabilizationPolicy {
+  if (id === 'alignatt') return createAlignAttStubPolicy()
+  return createLocalAgreement2Policy({ stripFillers })
+}
+
+let singleton: TranscriptStabilizer | null = null
+
+export function getTranscriptStabilizer(): TranscriptStabilizer {
+  if (!singleton) singleton = new TranscriptStabilizer()
+  return singleton
+}
+
+export function setTranscriptStabilizerForTests(next: TranscriptStabilizer | null): void {
+  singleton = next
+}
