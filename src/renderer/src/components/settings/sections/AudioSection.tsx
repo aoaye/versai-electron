@@ -182,6 +182,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         <p className="text-[10px] text-text-muted">
           Lower is more conservative in noisy rooms. Higher detects quieter speech sooner.
         </p>
+        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
         <input
           id="live-audio-vad-sensitivity"
           type="range"

@@ -49,5 +49,34 @@ export default defineConfig(
       'react-refresh/only-export-components': 'off'
     }
   },
+  {
+    files: ['src/renderer/src/App.tsx', 'src/renderer/src/components/**/*.{ts,tsx}'],
+    ignores: ['src/renderer/src/components/ui/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='button']",
+          message:
+            'Use Button from components/ui instead of raw <button>. Escape hatch: eslint-disable-next-line no-restricted-syntax -- vrs-103: <reason>'
+        },
+        {
+          selector: "JSXOpeningElement[name.name='input']",
+          message:
+            'Use Input from components/ui instead of raw <input>. Escape hatch for native range/color/file: eslint-disable-next-line no-restricted-syntax -- vrs-103: <reason>'
+        },
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message:
+            'Use Select from components/ui instead of raw <select>. Escape hatch: eslint-disable-next-line no-restricted-syntax -- vrs-103: <reason>'
+        },
+        {
+          selector: "JSXOpeningElement[name.name='textarea']",
+          message:
+            'Use Textarea from components/ui instead of raw <textarea>. Escape hatch: eslint-disable-next-line no-restricted-syntax -- vrs-103: <reason>'
+        }
+      ]
+    }
+  },
   eslintConfigPrettier
 )

@@ -8,6 +8,7 @@ import {
 } from '../../stores'
 import { selectPreviewSlides } from '../../stores/previewSlides'
 import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
+import { Button } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
@@ -327,13 +328,15 @@ export const OutputPreview: React.FC = () => {
 
         {/* Center: Transition Action */}
         <div className="w-full flex justify-center shrink-0">
-          <button
+          <Button
+            variant="primary"
+            size="sm"
             onClick={handleGoLive}
-            className="flex items-center gap-xs px-md py-xs bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white text-[10px] font-bold rounded-md transition-all duration-fast shadow-md hover:shadow-lg active:scale-95 cursor-pointer border-0"
+            className="flex items-center gap-xs px-md py-xs text-[10px] font-bold h-auto shadow-md hover:shadow-lg active:scale-95"
           >
             <Play size={12} weight="fill" />
             <span>Go Live</span>
-          </button>
+          </Button>
         </div>
 
         {/* Bottom: Live Display */}
@@ -385,18 +388,22 @@ export const OutputPreview: React.FC = () => {
 
             {isLiveMediaActive && (
               <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleLivePlayPause}
-                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
+                  className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
+                  aria-label={playback.isPlaying ? 'Pause' : 'Play'}
                 >
                   {playback.isPlaying ? (
                     <Pause size={10} weight="fill" />
                   ) : (
                     <Play size={10} weight="fill" />
                   )}
-                </button>
+                </Button>
 
+                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input has no primitive */}
                 <input
                   type="range"
                   min={0}
@@ -414,27 +421,33 @@ export const OutputPreview: React.FC = () => {
                   {formatTime(Math.round(playback.duration))}
                 </span>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleLiveMuteToggle}
-                  className="text-white hover:text-action-primary bg-transparent border-0 cursor-pointer p-0 flex items-center"
+                  className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
+                  aria-label={playback.isMuted ? 'Unmute' : 'Mute'}
                 >
                   {playback.isMuted ? (
                     <SpeakerSimpleSlash size={10} weight="bold" />
                   ) : (
                     <SpeakerSimpleHigh size={10} weight="bold" />
                   )}
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleLiveLoopToggle}
-                  className={`bg-transparent border-0 cursor-pointer p-0 flex items-center transition-colors duration-fast ${
+                  className={`h-auto p-0 hover:bg-transparent ${
                     playback.isLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
                   }`}
+                  aria-label={playback.isLooping ? 'Disable loop' : 'Enable loop'}
                 >
                   <Repeat size={10} weight="bold" />
-                </button>
+                </Button>
               </div>
             )}
 

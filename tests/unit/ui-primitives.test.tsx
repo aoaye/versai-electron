@@ -107,4 +107,35 @@ describe('SegmentedControl', () => {
       expect(onChange).toHaveBeenCalledWith('b')
     })
   })
+
+  it('accepts a custom aria-label when multiple groups share a view', () => {
+    render(
+      <SegmentedControl
+        aria-label="Transition"
+        items={[
+          { id: 'cut', label: 'Cut' },
+          { id: 'fade', label: 'Fade' }
+        ]}
+        value="cut"
+        onChange={() => {}}
+      />
+    )
+    expect(screen.getByRole('radiogroup', { name: 'Transition' })).toBeTruthy()
+  })
+
+  it('honours per-item disabled and data-testid', () => {
+    render(
+      <SegmentedControl
+        aria-label="Columns"
+        items={[
+          { id: '1', label: 'One', 'data-testid': 'col-1' },
+          { id: '2', label: 'Two', disabled: true, 'data-testid': 'col-2' }
+        ]}
+        value="1"
+        onChange={() => undefined}
+      />
+    )
+    expect(screen.getByTestId('col-1')).toBeEnabled()
+    expect(screen.getByTestId('col-2')).toBeDisabled()
+  })
 })

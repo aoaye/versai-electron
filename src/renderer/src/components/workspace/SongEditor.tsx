@@ -9,7 +9,7 @@ import React, {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { SongWithTags, SongSectionType } from '../../../../shared/types'
-import { Button, Input } from '../ui'
+import { Button, Input, Textarea } from '../ui'
 import { FloppyDisk, Trash, BookOpen } from '@phosphor-icons/react'
 import {
   parseLyricsIntoSections,
@@ -431,20 +431,22 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 >
                   Lyrics
                 </label>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setHelpOpen(true)}
-                  className="flex items-center gap-xs text-[10px] text-text-muted hover:text-action-primary transition-colors border-0 cursor-pointer bg-transparent px-xs py-[2px] rounded hover:bg-action-primary/5"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted hover:text-action-primary transition-colors border-0 cursor-pointer bg-transparent px-xs py-[2px] rounded hover:bg-action-primary/5"
                   title="Open lyrics editor guide"
                 >
                   <BookOpen size={13} weight="bold" />
                   <span>How to use</span>
-                </button>
+                </Button>
               </div>
 
               {/* Textarea + floating palette wrapper */}
               <div className="relative flex-1 flex flex-col min-h-0">
-                <textarea
+                <Textarea
                   ref={textareaRef}
                   id="song-lyrics-input"
                   value={lyrics}
@@ -453,7 +455,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   placeholder={
                     'Enter song lyrics here...\n\nTip: Type [ at the start of a line to tag a section (verse, chorus, bridge...)'
                   }
-                  className="flex-1 w-full h-full bg-background-elevated border border-border-subtle rounded-md px-lg py-sm text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans leading-relaxed cursor-text"
+                  className="flex-1 w-full h-full min-h-0 bg-background-elevated border border-border-subtle rounded-md px-lg py-sm text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans leading-relaxed cursor-text"
                 />
               </div>
 
@@ -490,9 +492,11 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                           </span>
                         </div>
                         {filteredOptions.map((opt, i) => (
-                          <button
+                          <Button
                             key={opt.type}
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             role="option"
                             aria-selected={i === clampedActiveIndex}
                             onMouseDown={(e) => {
@@ -500,7 +504,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
                               insertTag(opt.tag)
                             }}
-                            className={`w-full flex items-center justify-between px-sm py-xs text-left transition-colors border-0 cursor-pointer ${
+                            className={`h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-between px-sm py-xs text-left transition-colors border-0 cursor-pointer ${
                               i === clampedActiveIndex ? opt.activeBg : 'bg-transparent'
                             } ${opt.bg}`}
                           >
@@ -519,7 +523,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                             {i === clampedActiveIndex && (
                               <span className="text-[9px] text-text-muted">↵</span>
                             )}
-                          </button>
+                          </Button>
                         ))}
                         <div className="px-sm py-xs border-t border-border-subtle/50">
                           <span className="text-[9px] text-text-muted">

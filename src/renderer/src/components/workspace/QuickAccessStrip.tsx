@@ -7,6 +7,7 @@ import {
   CaretDown
 } from '@phosphor-icons/react'
 import { useSettingsStore } from '../../stores'
+import { Button } from '../ui'
 import type { QuickAccessSection } from '../../storage/localPreferences'
 
 export interface QuickAccessItem {
@@ -44,15 +45,17 @@ function Row({
       </div>
       <div className="flex flex-wrap gap-[3px]">
         {items.slice(0, 8).map((item) => (
-          <button
+          <Button
             key={item.id}
             type="button"
+            variant="ghost"
+            size="sm"
             title={item.subtitle || item.title}
             onClick={() => onSelect(item.id)}
-            className="max-w-[120px] truncate px-2xs py-[2px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated text-text-primary hover:border-action-primary/40 hover:bg-action-primary/5 cursor-pointer transition-colors"
+            className="max-w-[120px] truncate px-2xs py-[2px] h-auto min-h-0 rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated text-text-primary hover:border-action-primary/40 hover:bg-action-primary/5 cursor-pointer transition-colors"
           >
             {item.title}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -83,10 +86,12 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
 
   return (
     <div className="px-xs pb-xs mb-2xs flex flex-col gap-2xs border-b border-border-subtle shrink-0">
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={toggle}
-        className="flex items-center gap-2xs w-full text-left px-2xs py-[3px] rounded-sm border-0 bg-transparent cursor-pointer hover:bg-background-secondary/60 transition-colors"
+        className="flex items-center gap-2xs w-full text-left px-2xs py-[3px] h-auto min-h-0 rounded-sm border-0 bg-transparent cursor-pointer hover:bg-background-secondary/60 transition-colors justify-start"
         aria-expanded={!collapsed}
         title={collapsed ? 'Expand Quick Access' : 'Collapse Quick Access'}
       >
@@ -101,7 +106,7 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
         <span className="text-[8px] text-text-muted/70 font-mono ml-auto tabular-nums">
           {totalCount}
         </span>
-      </button>
+      </Button>
       {!collapsed && (
         <div className="flex flex-col gap-xs">
           <Row

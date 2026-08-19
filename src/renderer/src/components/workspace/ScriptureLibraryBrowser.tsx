@@ -17,6 +17,7 @@ import {
 } from '../../stores'
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
+import { Button, Input } from '../ui'
 import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
@@ -397,18 +398,20 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             const isSelected = activeTranslationId === bible.id
             const abbreviation = bible.id.split(/[\s_-]+/)[0].toUpperCase()
             return (
-              <button
+              <Button
                 key={bible.id}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setActiveTranslationId(bible.id)}
-                className={`px-sm py-[3px] text-[10px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
+                className={`px-sm py-[3px] h-auto min-h-0 text-[10px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
                   isSelected
                     ? 'bg-action-primary border-action-primary text-white shadow-sm'
                     : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
                 }`}
               >
                 {abbreviation}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -430,14 +433,16 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             { id: 'recents', label: 'History', icon: <Clock size={11} /> }
           ] as const
         ).map((tab) => (
-          <button
+          <Button
             key={tab.id}
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               setRefInputFocused(false)
               setSubTab(tab.id)
             }}
-            className={`flex-1 py-xs flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all ${
+            className={`flex-1 py-xs h-auto min-h-0 flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all rounded-none ${
               subTab === tab.id
                 ? 'border-action-primary text-text-primary bg-background-elevated'
                 : 'border-transparent text-text-muted hover:text-text-primary hover:bg-background-secondary/30'
@@ -445,7 +450,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           >
             {tab.icon}
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -455,7 +460,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         {subTab === 'lookup' && (
           <div className="flex-1 flex flex-col overflow-hidden min-h-0">
             <div className="px-xs py-2xs border-b border-border-subtle/50 bg-background/40 flex items-center gap-xs shrink-0">
-              <input
+              <Input
                 type="text"
                 value={composedRef}
                 onChange={handleRefSearchChange}
@@ -463,15 +468,17 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                 onBlur={handleRefInputBlur}
                 placeholder="Select verses"
                 aria-label="Composed scripture reference"
-                className="flex-1 min-w-0 bg-transparent border-0 text-[10px] font-semibold text-text-primary placeholder:text-text-muted/50 focus:outline-none"
+                className="flex-1 min-w-0 h-auto bg-transparent border-0 shadow-none text-[10px] font-semibold text-text-primary placeholder:text-text-muted/50 focus:outline-none focus-visible:ring-0"
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => verseSelection.selectAllInChapter()}
-                className="px-xs py-[2px] rounded text-[10px] font-bold border border-border-subtle text-text-primary hover:border-border-strong cursor-pointer"
+                className="px-xs py-[2px] h-auto min-h-0 rounded text-[10px] font-bold border border-border-subtle text-text-primary hover:border-border-strong cursor-pointer"
               >
                 Select all
-              </button>
+              </Button>
             </div>
             <div
               ref={lookupRailsRef}
@@ -496,11 +503,13 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     const category = getBookCategory(b.bookNumber)
                     const isSelected = activeBook?.bookNumber === b.bookNumber
                     return (
-                      <button
+                      <Button
                         key={b.bookNumber}
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => handleBookClick(b)}
-                        className={`${pickerDensity.bookLabelClass} leading-tight font-semibold px-[2px] py-[4px] rounded text-white text-center cursor-pointer transition-all border ${
+                        className={`${pickerDensity.bookLabelClass} leading-tight font-semibold px-[2px] py-[4px] h-auto min-h-0 rounded text-white text-center cursor-pointer transition-all border ${
                           pickerDensity.truncateBooks ? 'truncate' : 'whitespace-normal'
                         } ${
                           isSelected
@@ -510,7 +519,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         title={b.bookName}
                       >
                         {b.bookName}
-                      </button>
+                      </Button>
                     )
                   })}
                 </div>
@@ -533,18 +542,20 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     {Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
                       const isSelected = activeChapter === ch
                       return (
-                        <button
+                        <Button
                           key={ch}
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => handleChapterClick(ch)}
-                          className={`${pickerDensity.chipLabelClass} font-bold py-[3px] rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} font-bold py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-action-primary text-white'
                               : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
                           }`}
                         >
                           {ch}
-                        </button>
+                        </Button>
                       )
                     })}
                   </div>
@@ -572,19 +583,21 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       const isSelected = verseSelection.isSelected(v)
                       const focused = verseSelection.isFocused(v)
                       return (
-                        <button
+                        <Button
                           key={v}
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           aria-pressed={isSelected}
                           onClick={(event) => verseSelection.onVerseClick(v, event)}
-                          className={`${pickerDensity.chipLabelClass} font-medium py-[3px] rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} font-medium py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-action-accent text-white'
                               : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
                           } ${focused ? 'ring-1 ring-action-primary' : ''}`}
                         >
                           {v}
-                        </button>
+                        </Button>
                       )
                     })}
                   </div>
@@ -601,28 +614,32 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           <div className="flex-1 overflow-hidden flex flex-col bg-background/20 border-b border-border-subtle/50">
             {/* Search Type Toggle */}
             <div className="px-sm pt-xs border-b border-border-subtle/30 flex gap-xs shrink-0">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setSearchMode('reference')}
-                className={`pb-xs text-[10px] font-bold border-b-2 cursor-pointer transition-all ${
+                className={`pb-xs h-auto min-h-0 text-[10px] font-bold border-b-2 cursor-pointer transition-all rounded-none ${
                   searchMode === 'reference'
                     ? 'border-action-primary text-text-primary'
                     : 'border-transparent text-text-muted hover:text-text-primary'
                 }`}
               >
                 By Reference
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setSearchMode('keyword')}
-                className={`pb-xs text-[10px] font-bold border-b-2 cursor-pointer transition-all ${
+                className={`pb-xs h-auto min-h-0 text-[10px] font-bold border-b-2 cursor-pointer transition-all rounded-none ${
                   searchMode === 'keyword'
                     ? 'border-action-primary text-text-primary'
                     : 'border-transparent text-text-muted hover:text-text-primary'
                 }`}
               >
                 By Keyword
-              </button>
+              </Button>
             </div>
 
             {searchMode === 'reference' ? (
@@ -632,14 +649,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     size={12}
                     className="absolute left-xs text-text-muted pointer-events-none"
                   />
-                  <input
+                  <Input
                     type="text"
                     value={composedRef}
                     onChange={handleRefSearchChange}
                     onFocus={handleRefInputFocus}
                     onBlur={handleRefInputBlur}
                     placeholder="John 3:16 or 1 Kings 11:2-4,7,12-18"
-                    className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                    className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
                   />
                 </div>
                 <div className="text-[9px] text-text-muted italic px-xs">
@@ -657,21 +674,23 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       size={12}
                       className="absolute left-xs text-text-muted pointer-events-none"
                     />
-                    <input
+                    <Input
                       type="text"
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Enter keyword (e.g. grace, love)..."
-                      className="w-full bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                      className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
                     />
                   </div>
-                  <button
+                  <Button
                     type="submit"
+                    variant="primary"
+                    size="sm"
                     disabled={!searchInput.trim()}
-                    className="px-sm py-[4px] bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
+                    className="px-sm py-[4px] h-auto min-h-0 bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
                   >
                     Search
-                  </button>
+                  </Button>
                 </form>
 
                 {/* Results */}
@@ -753,16 +772,18 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       Saved: {new Date(f.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={(e) => {
                       e.stopPropagation()
                       toggleFavorite(f.bookNumber, f.bookName, f.chapter, f.verseStart, f.verseEnd)
                     }}
-                    className="p-[3px] rounded hover:bg-background/80 text-amber-400 cursor-pointer"
+                    className="p-[3px] h-auto min-h-0 rounded hover:bg-background/80 text-amber-400 cursor-pointer"
                   >
                     <Star size={11} weight="fill" />
-                  </button>
+                  </Button>
                 </div>
               ))
             ) : (
@@ -778,17 +799,19 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           <div className="flex-1 overflow-hidden flex flex-col">
             {recents.length > 0 && (
               <div className="p-xs shrink-0 flex justify-end">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     if (projectId && window.confirm('Clear search history?')) {
                       clearRecents(projectId)
                     }
                   }}
-                  className="text-[9px] text-status-danger hover:underline cursor-pointer flex items-center gap-2xs"
+                  className="text-[9px] h-auto min-h-0 text-status-danger hover:underline cursor-pointer flex items-center gap-2xs"
                 >
                   <Trash size={10} /> Clear History
-                </button>
+                </Button>
               </div>
             )}
 
@@ -840,30 +863,36 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           style={{ top: contextMenu.y, left: contextMenu.x }}
           className="fixed w-44 rounded-md bg-background-elevated border border-border-subtle shadow-lg z-50 overflow-hidden py-2xs"
         >
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleContextAction('preview', contextMenu.item)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+            className="flex items-center gap-xs w-full text-left px-lg py-xs h-auto min-h-0 text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent rounded-none justify-start"
           >
             <BookOpen size={11} weight="bold" />
             Preview Passage
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleContextAction('add', contextMenu.item)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+            className="flex items-center gap-xs w-full text-left px-lg py-xs h-auto min-h-0 text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent rounded-none justify-start"
           >
             <Plus size={11} weight="bold" />
             Add to Agenda
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => handleContextAction('present', contextMenu.item)}
-            className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+            className="flex items-center gap-xs w-full text-left px-lg py-xs h-auto min-h-0 text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs rounded-none justify-start"
           >
             <Play size={11} weight="fill" />
             Present Live
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -16,6 +16,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { DotsSix } from '@phosphor-icons/react'
 import { useSettingsStore } from '../../stores'
+import { Button } from '../ui'
 
 interface LeftPanelStackProps {
   renderServiceFlow: (dragHandle: React.ReactNode) => React.ReactNode
@@ -88,14 +89,16 @@ export const LeftPanelStack: React.FC<LeftPanelStackProps> = ({
             <SortablePanel key={id} id={id}>
               {(dragHandleProps) => {
                 const dragHandle = (
-                  <button
+                  <Button
                     {...dragHandleProps}
                     type="button"
-                    className="cursor-grab active:cursor-grabbing p-[2px] text-text-muted hover:text-text-primary transition-colors flex items-center bg-transparent border-0 focus:outline-none"
+                    variant="ghost"
+                    size="sm"
+                    className="cursor-grab active:cursor-grabbing p-[2px] h-auto min-h-0 text-text-muted hover:text-text-primary transition-colors flex items-center bg-transparent border-0 focus:outline-none"
                     title="Drag to reorder panels"
                   >
                     <DotsSix size={14} weight="bold" />
-                  </button>
+                  </Button>
                 )
 
                 return id === 'service-flow'

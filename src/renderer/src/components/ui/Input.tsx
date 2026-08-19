@@ -9,28 +9,17 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
   helperText?: string
 }
 
-export const Input: React.FC<InputProps> = ({
-  label,
-  error,
-  helperText,
-  className = '',
-  id,
-  type = 'text',
-  ...props
-}) => {
-  const generatedId = React.useId()
-  const inputId = id ?? generatedId
-  const errorId = `${inputId}-error`
-  const helperId = `${inputId}-helper`
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ label, error, helperText, className = '', id, type = 'text', ...props }, ref) => {
+    const generatedId = React.useId()
+    const inputId = id ?? generatedId
+    const errorId = `${inputId}-error`
+    const helperId = `${inputId}-helper`
+    const showChrome = Boolean(label || error || helperText)
 
-  return (
-    <div className="flex flex-col gap-2xs w-full">
-      {label && (
-        <Label htmlFor={inputId} className="text-xs font-semibold text-text-secondary">
-          {label}
-        </Label>
-      )}
+    const input = (
       <ShadcnInput
+        ref={ref}
         id={inputId}
         type={type}
         className={cn(
@@ -43,16 +32,32 @@ export const Input: React.FC<InputProps> = ({
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         {...props}
       />
-      {error && (
-        <span id={errorId} className="text-xs text-action-danger font-medium" role="alert">
-          {error}
-        </span>
-      )}
-      {!error && helperText && (
-        <span id={helperId} className="text-xs text-text-muted">
-          {helperText}
-        </span>
-      )}
-    </div>
-  )
-}
+    )
+
+    if (!showChrome) {
+      return input
+    }
+
+    return (
+      <div className="flex flex-col gap-2xs w-full">
+        {label && (
+          <Label htmlFor={inputId} className="text-xs font-semibold text-text-secondary">
+            {label}
+          </Label>
+        )}
+        {input}
+        {error && (
+          <span id={errorId} className="text-xs text-action-danger font-medium" role="alert">
+            {error}
+          </span>
+        )}
+        {!error && helperText && (
+          <span id={helperId} className="text-xs text-text-muted">
+            {helperText}
+          </span>
+        )}
+      </div>
+    )
+  }
+)
+Input.displayName = 'Input'

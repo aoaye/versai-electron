@@ -16,6 +16,7 @@ import { useMediaStore, useSettingsStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
 import { getSlideStageContentProps } from '../../utils/outputRenderGuards'
+import { Button } from '../ui'
 
 export interface MediaPreviewProps {
   mediaPath: string
@@ -218,20 +219,26 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
           )}
         </span>
         <div className="flex items-center gap-xs">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onGoLive}
-            className="text-[9px] font-bold uppercase tracking-wider bg-status-live hover:bg-status-live-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+            className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-status-live hover:bg-status-live-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
           >
             <Play size={10} weight="fill" />
             <span>Go Live</span>
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="text-[9px] font-bold uppercase tracking-wider bg-transparent hover:bg-background-secondary text-text-muted hover:text-text-primary px-sm py-[2px] rounded-md cursor-pointer border border-border-subtle flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+            className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-transparent hover:bg-background-secondary text-text-muted hover:text-text-primary px-sm py-[2px] rounded-md cursor-pointer border border-border-subtle flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
           >
             <X size={10} />
             <span>Exit Preview</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -290,6 +297,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
                 <span className="text-[8px] font-mono text-text-muted select-none w-8 text-right">
                   {formatTime(playback.currentTime)}
                 </span>
+                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range for media scrubber */}
                 <input
                   type="range"
                   min={0}
@@ -307,52 +315,62 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
               </div>
 
               <div className="flex items-center justify-center gap-sm mt-3xs">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleLoopToggle}
                   title={playback.isLooping ? 'Disable Loop' : 'Enable Loop'}
-                  className={`bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90 ${
+                  className={`h-auto min-h-0 [&_svg]:size-[unset] bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90 ${
                     playback.isLooping
                       ? 'text-action-primary font-bold'
                       : 'text-text-muted hover:text-text-primary'
                   }`}
                 >
                   <Repeat size={12} weight="bold" />
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleSkipBack}
                   title="Skip back 10s"
-                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
                 >
                   <SkipBack size={14} weight="fill" />
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handlePlayPause}
                   title={playback.isPlaying ? 'Pause' : 'Play'}
-                  className="w-7 h-7 rounded-full bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white flex items-center justify-center shadow cursor-pointer border-0 active:scale-90 transition-all"
+                  className="h-7 min-h-0 [&_svg]:size-[unset] w-7 rounded-full bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active text-white flex items-center justify-center shadow cursor-pointer border-0 active:scale-90 transition-all"
                 >
                   {playback.isPlaying ? (
                     <Pause size={12} weight="fill" />
                   ) : (
                     <Play size={12} weight="fill" />
                   )}
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleSkipForward}
                   title="Skip forward 10s"
-                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
                 >
                   <SkipForward size={14} weight="fill" />
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleMuteToggle}
                   title={
                     sameMediaIsLive
@@ -363,14 +381,14 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
                         ? 'Unmute'
                         : 'Mute'
                   }
-                  className="text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] text-text-secondary hover:text-action-primary bg-transparent border-0 cursor-pointer p-xs flex items-center justify-center rounded hover:bg-background-secondary transition-all active:scale-90"
                 >
                   {playback.isMuted ? (
                     <SpeakerSimpleSlash size={12} weight="bold" />
                   ) : (
                     <SpeakerSimpleHigh size={12} weight="bold" />
                   )}
-                </button>
+                </Button>
               </div>
               {sameMediaIsLive && (
                 <p className="text-[8px] text-text-muted text-center mt-3xs">

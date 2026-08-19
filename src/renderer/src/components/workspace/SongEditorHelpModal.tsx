@@ -2,6 +2,7 @@ import React, { useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, TextAlignLeft, Tag, Hash, ArrowsDownUp } from '@phosphor-icons/react'
+import { Button } from '../ui'
 
 interface SongEditorHelpModalProps {
   open: boolean
@@ -104,13 +105,16 @@ export const SongEditorHelpModal: React.FC<SongEditorHelpModalProps> = ({ open, 
                   Learn the two features that power the lyrics editor.
                 </p>
               </div>
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={onClose}
-                className="p-1.5 rounded-full text-text-muted hover:text-text-primary hover:bg-background-tertiary transition-colors border-0 cursor-pointer"
+                className="h-auto min-h-0 [&_svg]:size-[unset] p-1.5 rounded-full text-text-muted hover:text-text-primary hover:bg-background-tertiary transition-colors border-0 cursor-pointer"
                 aria-label="Close help"
               >
                 <X size={14} weight="bold" />
-              </button>
+              </Button>
             </div>
 
             {/* Content */}

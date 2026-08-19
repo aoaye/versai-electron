@@ -1,5 +1,5 @@
 import React from 'react'
-import { Dialog } from '../../ui'
+import { Button, Checkbox, Dialog, Label } from '../../ui'
 import type { ProjectMetadata } from '../../../../../shared/types'
 import versaiLogoWhite from '../../../assets/logos/versai-white.png'
 import versaiLogoBlack from '../../../assets/logos/versai-black.png'
@@ -68,15 +68,14 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
       bodyClassName="p-lg overflow-y-auto text-sm text-text-secondary leading-relaxed bg-background-elevated"
       footer={
         <div className="flex justify-between items-center w-full">
-          <label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none">
-            <input
-              type="checkbox"
+          <Label className="flex items-center gap-xs text-[11px] text-text-secondary cursor-pointer select-none font-normal">
+            <Checkbox
               checked={showDashboardOnStartup}
-              onChange={(e) => onShowDashboardChange(e.target.checked)}
-              className="accent-action-primary cursor-pointer rounded"
+              onCheckedChange={(checked) => onShowDashboardChange(checked === true)}
+              aria-label="Show this dashboard on startup"
             />
             Show this dashboard on startup
-          </label>
+          </Label>
         </div>
       }
     >
@@ -92,9 +91,10 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
 
           <div className="flex flex-col gap-sm mt-xs">
             {/* New Service Plan Button */}
-            <button
+            <Button
+              variant="ghost"
               onClick={onNewPlan}
-              className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
+              className="w-full h-auto text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group justify-start"
             >
               <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
                 <svg
@@ -115,12 +115,13 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
                   Create a new service from scratch with empty agenda and timeline.
                 </p>
               </div>
-            </button>
+            </Button>
 
             {/* Open Existing Button */}
-            <button
+            <Button
+              variant="ghost"
               onClick={onOpenPlan}
-              className="w-full text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group cursor-pointer"
+              className="w-full h-auto text-left p-md border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-xl transition-all duration-fast flex items-center gap-md group justify-start"
             >
               <div className="p-sm bg-action-primary/10 text-action-primary rounded-lg group-hover:bg-action-primary group-hover:text-white transition-all duration-fast flex items-center justify-center">
                 <svg
@@ -145,7 +146,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
                   Browse local folder directory to select and open an existing worship agenda.
                 </p>
               </div>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -159,14 +160,15 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
           <div className="flex flex-col gap-xs max-h-[300px] overflow-y-auto mt-xs">
             {recentProjects && recentProjects.length > 0 ? (
               recentProjects.map((project, index) => (
-                <div
+                <Button
                   key={project.path}
+                  variant="ghost"
                   onClick={() => {
                     onOpenRecent(project)
                   }}
-                  className="w-full text-left p-sm border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group cursor-pointer"
+                  className="w-full h-auto text-left p-sm border border-border-subtle bg-background-field hover:bg-background-secondary hover:border-border-strong rounded-lg transition-all duration-fast flex justify-between items-center group"
                 >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
+                  <div className="flex flex-col truncate flex-1 pr-sm text-left">
                     <div className="flex items-center gap-2xs">
                       <span className="text-[11px] font-semibold text-text-secondary group-hover:text-text-primary truncate transition-colors duration-fast">
                         {project.name}
@@ -184,7 +186,7 @@ export const LaunchDialog: React.FC<LaunchDialogProps> = ({
                       {project.path}
                     </span>
                   </div>
-                </div>
+                </Button>
               ))
             ) : (
               <div className="h-[120px] border border-dashed border-border-subtle rounded-xl flex flex-col items-center justify-center p-sm text-center bg-background-field/50">

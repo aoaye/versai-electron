@@ -36,7 +36,7 @@ import {
   Video,
   Spinner
 } from '@phosphor-icons/react'
-import { Dropdown, DropdownItem } from '../ui'
+import { Button, Dropdown, DropdownItem, Input } from '../ui'
 import type { ProjectItem } from '../../../../shared/types'
 import { PANE_DENSITY_CLASS } from './paneDensity'
 
@@ -265,9 +265,9 @@ const SortableItem: React.FC<SortableItemProps> = ({
 
       {/* Title / Inline Rename */}
       {isEditing ? (
-        <input
+        <Input
           type="text"
-          className="flex-1 bg-background text-[11px] font-semibold px-xs py-[2px] rounded border border-action-primary text-text-primary focus:outline-none min-w-0"
+          className="flex-1 min-w-0 bg-background text-[11px] font-semibold px-xs py-[2px] h-auto rounded border border-action-primary text-text-primary focus:outline-none"
           value={editTitle}
           onChange={(e) => setEditTitle(e.target.value)}
           onBlur={handleSaveRename}
@@ -275,6 +275,7 @@ const SortableItem: React.FC<SortableItemProps> = ({
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           autoFocus
+          aria-label="Rename item"
         />
       ) : (
         <span
@@ -337,16 +338,20 @@ const SortableItem: React.FC<SortableItemProps> = ({
         <Dropdown
           align="right"
           trigger={
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               title="Item options"
-              className={`p-[2px] rounded hover:bg-background-secondary/35 transition-colors bg-transparent border-0 cursor-pointer flex items-center ${
+              aria-label="Item options"
+              className={`h-auto p-[2px] rounded hover:bg-background-secondary/35 ${
                 isActive
                   ? 'text-white/60 hover:text-white'
                   : 'text-text-muted hover:text-text-primary'
               }`}
             >
               <DotsThreeVertical size={13} weight="bold" />
-            </button>
+            </Button>
           }
           items={dropdownItems}
         />
@@ -442,35 +447,44 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         </div>
         <div className="flex items-center gap-xs">
           {onUndo && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={onUndo}
               disabled={!canUndo}
               title="Undo (Ctrl+Z)"
-              className="p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30 transition-all bg-transparent border-0 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Undo"
+              className="h-auto p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30"
             >
               <ArrowCounterClockwise size={12} weight="bold" />
-            </button>
+            </Button>
           )}
           {onRedo && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={onRedo}
               disabled={!canRedo}
               title="Redo (Ctrl+Y)"
-              className="p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30 transition-all bg-transparent border-0 cursor-pointer disabled:cursor-not-allowed"
+              aria-label="Redo"
+              className="h-auto p-[3px] text-text-secondary hover:text-action-primary disabled:text-text-muted/30"
             >
               <ArrowClockwise size={12} weight="bold" />
-            </button>
+            </Button>
           )}
           {onAddItem && (
             <Dropdown
               align="right"
               trigger={
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   title="Add new item"
-                  className="p-[3px] text-text-secondary hover:text-action-primary transition-all bg-transparent border-0 cursor-pointer flex items-center"
+                  aria-label="Add new item"
+                  className="h-auto p-[3px] text-text-secondary hover:text-action-primary"
                 >
                   <Plus size={12} weight="bold" />
-                </button>
+                </Button>
               }
               items={[
                 {
@@ -492,12 +506,15 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
             <Dropdown
               align="right"
               trigger={
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   title="Timeline options"
-                  className="p-[3px] text-text-secondary hover:text-action-primary transition-all bg-transparent border-0 cursor-pointer flex items-center"
+                  aria-label="Timeline options"
+                  className="h-auto p-[3px] text-text-secondary hover:text-action-primary"
                 >
                   <DotsThree size={14} weight="bold" />
-                </button>
+                </Button>
               }
               items={[
                 ...(onApplyTemplate
@@ -592,14 +609,16 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
                   Frequently used
                 </span>
                 {suggestedSongs.slice(0, 5).map((song) => (
-                  <button
+                  <Button
                     key={song.id}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => onAddSuggestedSong(song.id)}
-                    className="w-full truncate text-left px-2xs py-[3px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated hover:border-action-primary/40 cursor-pointer text-text-primary"
+                    className="w-full h-auto truncate justify-start text-left px-2xs py-[3px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated hover:border-action-primary/40 text-text-primary"
                   >
                     {song.title}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}

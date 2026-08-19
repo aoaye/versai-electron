@@ -7,6 +7,7 @@ import {
   useSettingsStore
 } from '../../stores'
 import { useToast } from '../ui/Toast'
+import { Button } from '../ui'
 import {
   buildScriptureSlides,
   continuousScriptureSlideId,
@@ -344,27 +345,31 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             Scripture Viewer: {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
             <span className="text-text-muted font-normal uppercase">({versionSuffix})</span>
           </span>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleFavoriteClick}
-            className={`p-[3px] rounded-md hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
+            className={`p-[3px] h-auto min-h-0 rounded-md hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
               isFavorited ? 'text-amber-400' : 'text-text-muted/30 hover:text-text-muted'
             }`}
             title={isFavorited ? 'Remove from favorites' : 'Add to favorites'}
           >
             <Star size={12} weight={isFavorited ? 'fill' : 'bold'} />
-          </button>
+          </Button>
 
           {installedBibles.length > 1 && (
             <div className="flex items-center gap-[2px] ml-sm border-l border-border-subtle pl-sm">
               {installedBibles.map((bible) => {
                 const isActive = bible.id === activeTranslationId
                 return (
-                  <button
+                  <Button
                     key={bible.id}
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setActiveTranslationId(bible.id)}
-                    className={`px-[5px] py-[2px] rounded text-[9px] font-bold uppercase transition-all cursor-pointer border ${
+                    className={`px-[5px] py-[2px] h-auto min-h-0 rounded text-[9px] font-bold uppercase transition-all cursor-pointer border ${
                       isActive
                         ? 'bg-action-primary/15 border-action-primary text-action-primary shadow-xs'
                         : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
@@ -372,7 +377,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
                     title={`Switch to ${bible.name}`}
                   >
                     {bible.id}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -380,20 +385,24 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         </div>
 
         <div className="flex items-center gap-xs shrink-0">
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => verseSelection.selectAllInChapter()}
-            className="px-sm py-xs bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all cursor-pointer"
+            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all cursor-pointer"
           >
             Select all
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={triggerAddToFlow}
-            className="px-sm py-xs bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer"
+            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer"
           >
             <Plus size={10} weight="bold" /> Add to Flow
-          </button>
+          </Button>
         </div>
       </div>
 

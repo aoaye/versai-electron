@@ -173,29 +173,31 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
                           {action.label}
                         </span>
                         <div className="flex items-center gap-2xs shrink-0">
-                          <button
+                          <Button
                             type="button"
+                            variant={isRecording ? 'danger' : 'secondary'}
+                            size="sm"
                             onClick={() =>
                               setActiveRecordingShortcut(isRecording ? null : action.id)
                             }
-                            className={`min-w-[7rem] px-sm py-xs text-[10px] font-bold rounded-md border transition-all duration-fast cursor-pointer ${
-                              isRecording
-                                ? 'bg-status-recording text-white border-transparent animate-pulse'
-                                : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background'
+                            className={`min-w-[7rem] h-auto px-sm py-xs text-[10px] font-bold ${
+                              isRecording ? 'animate-pulse' : ''
                             }`}
                             data-testid={`shortcut-bind-${action.id}`}
                           >
                             {isRecording ? 'Press a key...' : binding}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             title="Reset to default"
                             disabled={isDefault}
                             onClick={() => resetOne(action.id)}
-                            className="text-[9px] font-semibold text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed bg-transparent border-0 cursor-pointer px-2xs"
+                            className="h-auto px-2xs text-[9px] font-semibold text-text-muted hover:text-text-primary disabled:opacity-30"
                           >
                             Reset
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { MagnifyingGlass } from '@phosphor-icons/react'
-import { Dialog } from '../ui'
+import { Dialog, Button, Input } from '../ui'
 import type { DisplayInfo, ProjectData } from '../../../../shared/types'
 import {
   SETTINGS_SECTIONS,
@@ -76,15 +76,16 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
         <div className="relative w-full max-w-md ml-auto">
           <MagnifyingGlass
             size={14}
-            className="absolute left-sm top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+            className="absolute left-sm top-1/2 -translate-y-1/2 text-text-muted pointer-events-none z-10"
           />
-          <input
+          <Input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search settings..."
-            className="w-full bg-background-elevated border border-border-subtle rounded-md pl-3xl pr-sm py-2xs text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary"
+            className="bg-background-elevated pl-3xl pr-sm py-2xs text-xs h-8"
             data-testid="settings-hub-search"
+            aria-label="Search settings"
           />
         </div>
       }
@@ -99,21 +100,21 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
               const isActive = activeSection === section.id
               return (
                 <li key={section.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant={isActive ? 'primary' : 'ghost'}
+                    size="sm"
                     onClick={() => {
                       setManualSection(section.id)
                       setSearchQuery('')
                     }}
-                    className={`w-full text-left px-sm py-2xs rounded-md text-[11px] font-semibold transition-colors cursor-pointer border-0 ${
-                      isActive
-                        ? 'bg-action-primary text-white'
-                        : 'bg-transparent text-text-secondary hover:bg-background-tertiary/70 hover:text-text-primary'
+                    className={`w-full justify-start h-auto px-sm py-2xs text-[11px] font-semibold ${
+                      isActive ? '' : 'text-text-secondary hover:bg-background-tertiary/70'
                     }`}
                     data-testid={`settings-nav-${section.id}`}
                   >
                     {section.label}
-                  </button>
+                  </Button>
                 </li>
               )
             })}

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Button, Dialog } from '../../ui'
+import { Button, Dialog, Textarea } from '../../ui'
 
 export interface EditNotesDialogProps {
   isOpen: boolean
@@ -36,7 +36,7 @@ export const EditNotesDialog: React.FC<EditNotesDialogProps> = ({
     >
       <div className="flex flex-col gap-sm py-xs">
         <label className="text-xs font-semibold text-text-secondary">Notes for {itemTitle}</label>
-        <textarea
+        <Textarea
           placeholder="Enter presentation cues, scripture passages, or reminders..."
           value={noteText}
           onChange={(e) => onNoteTextChange(e.target.value)}

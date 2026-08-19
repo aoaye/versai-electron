@@ -2,7 +2,15 @@ import React, { useState, useEffect } from 'react'
 import { useSettingsStore } from '../../stores'
 import { DisplayInfo, OutputProfile } from '../../../../shared/types'
 import { X, Monitor } from '@phosphor-icons/react'
-import { useToast } from '../ui'
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  useToast
+} from '../ui'
 
 interface OutputConfigModalProps {
   profileId: 'audience' | 'stage' | 'stream'
@@ -102,12 +110,15 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
           <h2 className="text-sm font-bold text-white m-0 tracking-wide">
             {PROFILE_TITLES[profileId]} settings
           </h2>
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="text-text-muted hover:text-white bg-transparent border-0 cursor-pointer p-xs rounded transition-colors"
+            className="h-auto p-xs text-text-muted hover:text-white"
+            aria-label="Close"
           >
             <X size={16} weight="bold" />
-          </button>
+          </Button>
         </div>
 
         {/* Body */}
@@ -118,9 +129,11 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
               Display Target
             </label>
             <div className="grid grid-cols-1 gap-2xs">
-              <button
+              <Button
+                type="button"
+                variant="ghost"
                 onClick={() => setDisplayId(undefined)}
-                className={`flex items-center gap-sm p-sm rounded border text-left transition-colors ${
+                className={`flex items-center gap-sm p-sm rounded border text-left transition-colors h-auto justify-start ${
                   displayId === undefined
                     ? 'bg-action-primary/20 border-action-primary text-white'
                     : 'bg-surface border-white/10 text-text-muted hover:bg-white/5 hover:text-white'
@@ -139,15 +152,17 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                         : 'Enable stays blocked until a display is assigned'}
                   </span>
                 </div>
-              </button>
+              </Button>
 
               {displays.map((d) => {
                 const conflict = findConflict(d.id)
                 return (
-                  <button
+                  <Button
                     key={d.id}
+                    type="button"
+                    variant="ghost"
                     onClick={() => setDisplayId(d.id)}
-                    className={`flex items-center gap-sm p-sm rounded border text-left transition-colors ${
+                    className={`flex items-center gap-sm p-sm rounded border text-left transition-colors h-auto justify-start ${
                       displayId === d.id
                         ? 'bg-action-primary/20 border-action-primary text-white'
                         : 'bg-surface border-white/10 text-text-muted hover:bg-white/5 hover:text-white'
@@ -164,7 +179,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                         {conflict ? ` · In use by ${conflict}` : ''}
                       </span>
                     </div>
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -175,14 +190,18 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
             <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Layout Mode
             </label>
-            <select
+            <Select
               value={layout}
-              onChange={(e) => setLayout(e.target.value as OutputProfile['layout'])}
-              className="bg-surface border border-white/10 text-white text-xs rounded px-sm py-xs focus:outline-none focus:border-action-primary w-full"
+              onValueChange={(value) => setLayout(value as OutputProfile['layout'])}
             >
-              <option value="full">Full Screen</option>
-              <option value="lower-third">Lower Third</option>
-            </select>
+              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="full">Full Screen</SelectItem>
+                <SelectItem value="lower-third">Lower Third</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Background Mode */}
@@ -190,16 +209,20 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
             <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Background Mode
             </label>
-            <select
+            <Select
               value={backgroundMode}
-              onChange={(e) => setBackgroundMode(e.target.value as OutputProfile['backgroundMode'])}
-              className="bg-surface border border-white/10 text-white text-xs rounded px-sm py-xs focus:outline-none focus:border-action-primary w-full"
+              onValueChange={(value) => setBackgroundMode(value as OutputProfile['backgroundMode'])}
             >
-              <option value="black">Solid Black (Default)</option>
-              <option value="transparent">Transparent Background (Alpha)</option>
-              <option value="chroma">Chroma Green</option>
-              <option value="theme">Theme Background</option>
-            </select>
+              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="black">Solid Black (Default)</SelectItem>
+                <SelectItem value="transparent">Transparent Background (Alpha)</SelectItem>
+                <SelectItem value="chroma">Chroma Green</SelectItem>
+                <SelectItem value="theme">Theme Background</SelectItem>
+              </SelectContent>
+            </Select>
             <span className="text-[9px] text-text-muted/60 mt-2xs">
               Transparent mode recreates the stream window when applied.
             </span>
@@ -208,18 +231,17 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
 
         {/* Footer */}
         <div className="px-md py-sm border-t border-white/10 flex justify-end gap-sm bg-surface">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="px-md py-xs bg-transparent border-none text-text-muted hover:text-white text-xs font-semibold cursor-pointer rounded transition-colors"
+            className="text-text-muted hover:text-white"
           >
             Cancel
-          </button>
-          <button
-            onClick={() => void handleSave()}
-            className="px-md py-xs bg-action-primary hover:bg-action-primary-hover active:bg-action-primary-active border-none text-white text-xs font-bold cursor-pointer rounded shadow transition-all duration-fast"
-          >
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => void handleSave()}>
             Save Settings
-          </button>
+          </Button>
         </div>
       </div>
     </div>

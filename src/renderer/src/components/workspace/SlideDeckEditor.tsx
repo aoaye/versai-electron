@@ -14,6 +14,17 @@ import {
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
+import {
+  Button,
+  Checkbox,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea
+} from '../ui'
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 
 export interface SlideDeckEditorProps {
@@ -249,22 +260,27 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
           <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
             Slide Deck Editor
           </span>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => {
-              setTitle(e.target.value)
-              setIsDirty(true)
-            }}
-            className="bg-background border border-border-subtle hover:border-border focus:border-action-primary rounded px-sm py-[2px] text-xs font-bold text-text-primary focus:outline-none w-60 transition-all"
-            placeholder="Enter deck title..."
-          />
+          <div className="w-60">
+            <Input
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value)
+                setIsDirty(true)
+              }}
+              className="h-auto min-h-0 bg-background border border-border-subtle hover:border-border focus:border-action-primary rounded px-sm py-[2px] text-xs font-bold text-text-primary focus:outline-none transition-all"
+              placeholder="Enter deck title..."
+            />
+          </div>
         </div>
         <div className="flex items-center gap-xs">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleSave}
             disabled={!isDirty}
-            className={`flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md border-0 cursor-pointer transition-all duration-fast select-none ${
+            className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md border-0 cursor-pointer transition-all duration-fast select-none ${
               isDirty
                 ? 'bg-action-primary hover:bg-action-primary-hover active:scale-95 text-white shadow-sm'
                 : 'bg-background-secondary text-text-muted cursor-not-allowed'
@@ -272,14 +288,17 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
           >
             <FloppyDisk size={12} weight="bold" />
             Save
-          </button>
-          <button
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleClose}
-            className="flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md bg-background-secondary hover:bg-background border-0 text-text-primary cursor-pointer active:scale-95 transition-all duration-fast select-none border border-border-subtle"
+            className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-2xs px-md py-xs text-[10px] font-bold uppercase rounded-md bg-background-secondary hover:bg-background border-0 text-text-primary cursor-pointer active:scale-95 transition-all duration-fast select-none border border-border-subtle"
           >
             <X size={12} weight="bold" />
             Close
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -318,36 +337,48 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <div className="flex justify-between items-center text-[7px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
                     <span>Slide {idx + 1}</span>
                     <div className="flex gap-2xs opacity-0 group-hover/card:opacity-100 transition-opacity">
-                      <button
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={(e) => handleMoveSlide(slide.id, 'up', e)}
                         disabled={idx === 0}
-                        className="p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
                         title="Move Up"
                       >
                         <ArrowUp size={8} />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={(e) => handleMoveSlide(slide.id, 'down', e)}
                         disabled={idx === slides.length - 1}
-                        className="p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
                         title="Move Down"
                       >
                         <ArrowDown size={8} />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={(e) => handleDuplicateSlide(slide, e)}
-                        className="p-[1px] hover:text-action-primary border-0 bg-transparent cursor-pointer"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-action-primary border-0 bg-transparent cursor-pointer"
                         title="Duplicate"
                       >
                         <Copy size={8} />
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={(e) => handleDeleteSlide(slide.id, e)}
-                        className="p-[1px] hover:text-status-danger border-0 bg-transparent cursor-pointer"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-status-danger border-0 bg-transparent cursor-pointer"
                         title="Delete"
                       >
                         <Trash size={8} />
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -356,13 +387,16 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
           </div>
 
           <div className="p-sm border-t border-border-subtle shrink-0">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleAddSlide}
-              className="w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[10px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
+              className="h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-center gap-xs py-sm bg-action-primary/10 hover:bg-action-primary/20 text-action-primary text-[10px] font-bold uppercase rounded border-0 cursor-pointer active:scale-95 transition-all duration-fast select-none"
             >
               <Plus size={12} weight="bold" />
               Add Slide
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -490,10 +524,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <label className="text-[10px] font-bold text-text-secondary uppercase">
                     Slide Text
                   </label>
-                  <textarea
+                  <Textarea
                     value={activeSlide.text}
                     onChange={(e) => updateActiveSlide({ text: e.target.value })}
-                    className="w-full h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary resize-y"
+                    className="w-full h-24 min-h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary resize-y"
                     placeholder="Enter slide lyrics, notice, or scriptural text..."
                   />
                   <div className="flex flex-col gap-2xs mt-2xs">
@@ -501,6 +535,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       Text Color
                     </label>
                     <div className="flex items-center gap-xs">
+                      {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
                       <input
                         type="color"
                         value={activeSlide.textColor || '#ffffff'}
@@ -510,23 +545,27 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       <span className="text-[10px] font-mono text-text-secondary">
                         {activeSlide.textColor || '#ffffff'}
                       </span>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() =>
                           applyFieldsToAllSlides({ textColor: activeSlide.textColor || '#ffffff' })
                         }
-                        className="ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] ml-auto px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                       >
                         Apply to all
-                      </button>
+                      </Button>
                     </div>
                     <div className="grid grid-cols-5 gap-3xs">
                       {TEXT_COLOR_PRESETS.map((preset) => (
-                        <button
+                        <Button
                           key={preset.value}
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => updateActiveSlide({ textColor: preset.value })}
-                          className="h-5 rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
+                          className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
                           style={{ backgroundColor: preset.value }}
                           title={preset.name}
                         />
@@ -566,10 +605,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                         }
                       ] as const
                     ).map((l) => (
-                      <button
+                      <Button
                         key={l.id}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => updateActiveSlide({ layout: l.id })}
-                        className={`flex flex-col items-center justify-center py-sm gap-3xs border rounded text-[9px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
+                        className={`h-auto min-h-0 [&_svg]:size-[unset] flex flex-col items-center justify-center py-sm gap-3xs border rounded text-[9px] font-semibold cursor-pointer select-none active:scale-95 transition-all ${
                           activeSlide.layout === l.id
                             ? 'border-action-primary bg-action-primary/10 text-action-primary'
                             : 'border-border bg-background-secondary/20 text-text-secondary hover:text-text-primary hover:border-border-strong'
@@ -577,7 +619,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       >
                         {l.icon}
                         <span>{l.label}</span>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </div>
@@ -590,38 +632,48 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                         Slide Graphic Asset (QR, Flyer)
                       </label>
                       {activeSlide.imagePath && (
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() =>
                             applyFieldsToAllSlides({ imagePath: activeSlide.imagePath })
                           }
-                          className="px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                         >
                           Apply to all
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <div className="flex items-center gap-xs">
-                      <input
-                        type="text"
-                        value={activeSlide.imagePath || ''}
-                        readOnly
-                        placeholder="No graphic asset loaded"
-                        className="flex-1 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[10px] text-text-muted focus:outline-none truncate"
-                      />
-                      <button
+                      <div className="flex-1 min-w-0">
+                        <Input
+                          type="text"
+                          value={activeSlide.imagePath || ''}
+                          readOnly
+                          placeholder="No graphic asset loaded"
+                          className="h-auto min-h-0 bg-background-secondary/35 border border-border rounded px-sm py-[5px] text-[10px] text-text-muted focus:outline-none truncate"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={handleBrowseImage}
-                        className="px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[10px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-[5px] bg-background-secondary border border-border hover:bg-background rounded text-[10px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
                       >
                         Browse
-                      </button>
+                      </Button>
                       {activeSlide.imagePath && (
-                        <button
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => updateActiveSlide({ imagePath: undefined })}
-                          className="text-status-danger hover:underline text-[10px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[10px] font-semibold bg-transparent border-0 cursor-pointer select-none"
                         >
                           Clear
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -647,14 +699,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
               Deck Settings
             </span>
             <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={loop}
-                onChange={(e) => {
-                  setLoop(e.target.checked)
+                onCheckedChange={(checked) => {
+                  setLoop(checked === true)
                   setIsDirty(true)
                 }}
-                className="rounded border-border bg-background h-3.5 w-3.5 focus:ring-action-primary text-action-primary cursor-pointer"
+                className="h-3.5 w-3.5 rounded border-border bg-background focus:ring-action-primary text-action-primary cursor-pointer"
               />
               <span>Loop Presentation</span>
             </label>
@@ -671,8 +722,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <span className="text-[10px] font-bold text-text-secondary uppercase">
                     Background
                   </span>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() =>
                       applyFieldsToAllSlides({
                         backgroundType: activeSlide.backgroundType,
@@ -680,29 +733,37 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                         backgroundImage: activeSlide.backgroundImage
                       })
                     }
-                    className="px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none"
                   >
                     Apply to all
-                  </button>
+                  </Button>
                 </div>
-                <select
+                <Select
                   value={activeSlide.backgroundType || 'none'}
-                  onChange={(e) =>
+                  onValueChange={(value) =>
                     updateActiveSlide({
-                      backgroundType: e.target.value as 'color' | 'image' | 'video' | 'none'
+                      backgroundType: value as 'color' | 'image' | 'video' | 'none'
                     })
                   }
-                  className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
                 >
-                  <option value="none">No custom background</option>
-                  <option value="color">Solid color</option>
-                  <option value="image">Custom image</option>
-                  <option value="video">Motion / Video loop</option>
-                </select>
+                  <SelectTrigger
+                    className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
+                    aria-label="Background type"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No custom background</SelectItem>
+                    <SelectItem value="color">Solid color</SelectItem>
+                    <SelectItem value="image">Custom image</SelectItem>
+                    <SelectItem value="video">Motion / Video loop</SelectItem>
+                  </SelectContent>
+                </Select>
 
                 {activeSlide.backgroundType === 'color' && (
                   <div className="flex flex-col gap-2xs mt-2xs">
                     <div className="flex items-center gap-xs">
+                      {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
                       <input
                         type="color"
                         value={activeSlide.backgroundColor || '#000000'}
@@ -716,10 +777,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
                     <div className="grid grid-cols-5 gap-3xs mt-3xs">
                       {BG_PRESETS.map((preset) => (
-                        <button
+                        <Button
                           key={preset.value}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => updateActiveSlide({ backgroundColor: preset.value })}
-                          className={`h-5 rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90`}
+                          className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
                           style={{ backgroundColor: preset.value }}
                           title={preset.name}
                         />
@@ -731,27 +795,33 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 {(activeSlide.backgroundType === 'image' ||
                   activeSlide.backgroundType === 'video') && (
                   <div className="flex flex-col gap-2xs mt-2xs">
-                    <input
+                    <Input
                       type="text"
                       value={activeSlide.backgroundImage || ''}
                       readOnly
                       placeholder="No media file selected"
-                      className="w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[9px] text-text-muted focus:outline-none truncate"
+                      className="h-auto min-h-0 w-full bg-background-secondary/35 border border-border rounded px-xs py-xs text-[9px] text-text-muted focus:outline-none truncate"
                     />
                     <div className="flex justify-between items-center gap-xs mt-3xs">
-                      <button
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={handleBrowseBackground}
-                        className="px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
+                        className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-2xs bg-background-secondary border border-border hover:bg-background rounded text-[9px] font-semibold text-text-primary cursor-pointer active:scale-95 transition-all select-none border-border-subtle"
                       >
                         Browse File
-                      </button>
+                      </Button>
                       {activeSlide.backgroundImage && (
-                        <button
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
                           onClick={() => updateActiveSlide({ backgroundImage: undefined })}
-                          className="text-status-danger hover:underline text-[9px] font-semibold bg-transparent border-0 cursor-pointer select-none"
+                          className="h-auto min-h-0 [&_svg]:size-[unset] text-status-danger hover:underline text-[9px] font-semibold bg-transparent border-0 cursor-pointer select-none"
                         >
                           Clear
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -767,7 +837,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <label className="text-[9px] text-text-secondary font-semibold">
                     Auto-Advance (seconds)
                   </label>
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     max="600"
@@ -775,7 +845,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     onChange={(e) =>
                       updateActiveSlide({ duration: Math.max(0, parseInt(e.target.value) || 0) })
                     }
-                    className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
+                    className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
                     placeholder="0 = manual"
                   />
                   <span className="text-[8px] text-text-muted leading-tight">
@@ -789,16 +859,23 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 <span className="text-[10px] font-bold text-text-secondary uppercase">
                   Transition
                 </span>
-                <select
+                <Select
                   value={activeSlide.transition || 'fade'}
-                  onChange={(e) =>
-                    updateActiveSlide({ transition: e.target.value as 'cut' | 'fade' })
+                  onValueChange={(value) =>
+                    updateActiveSlide({ transition: value as 'cut' | 'fade' })
                   }
-                  className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
                 >
-                  <option value="fade">Fade (Dissolve)</option>
-                  <option value="cut">Cut (Instant)</option>
-                </select>
+                  <SelectTrigger
+                    className="w-full h-auto min-h-0 bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none"
+                    aria-label="Transition"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="fade">Fade (Dissolve)</SelectItem>
+                    <SelectItem value="cut">Cut (Instant)</SelectItem>
+                  </SelectContent>
+                </Select>
 
                 {activeSlide.transition !== 'cut' && (
                   <div className="flex flex-col gap-3xs mt-2xs">
@@ -808,6 +885,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                         {activeSlide.transitionDuration ?? 300}ms
                       </span>
                     </div>
+                    {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range for transition duration */}
                     <input
                       type="range"
                       min="100"
@@ -819,7 +897,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       }
                       className="w-full h-1 bg-border rounded-lg appearance-none cursor-pointer accent-action-primary"
                     />
-                    <input
+                    <Input
                       type="number"
                       min="100"
                       max="3000"
@@ -830,7 +908,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                           transitionDuration: Math.max(0, parseInt(e.target.value) || 0)
                         })
                       }
-                      className="w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
+                      className="h-auto min-h-0 w-full bg-background border border-border rounded px-xs py-2xs text-xs text-text-primary focus:outline-none font-mono"
                       placeholder="300 ms"
                     />
                   </div>

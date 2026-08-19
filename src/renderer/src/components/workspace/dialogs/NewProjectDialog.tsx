@@ -1,5 +1,15 @@
 import React from 'react'
-import { Button, Dialog, Input } from '../../ui'
+import {
+  Button,
+  Dialog,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../../ui'
 import type { ServiceTemplate } from '../../../../../shared/types'
 
 export interface NewProjectDialogProps {
@@ -53,30 +63,30 @@ export const NewProjectDialog: React.FC<NewProjectDialogProps> = ({
           onChange={(e) => onNameChange(e.target.value)}
         />
         <div className="flex flex-col gap-2xs">
-          <label className="text-xs font-semibold text-text-secondary">
+          <Label className="text-xs font-semibold text-text-secondary">
             Order of Service Template
-          </label>
-          <select
-            value={templateId}
-            onChange={(e) => onTemplateChange(e.target.value)}
-            className="bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-pointer h-9"
-          >
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} — {t.description}
-              </option>
-            ))}
-          </select>
+          </Label>
+          <Select value={templateId} onValueChange={onTemplateChange}>
+            <SelectTrigger className="h-9 text-xs" aria-label="Order of service template">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {templates.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.name} — {t.description}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex flex-col gap-2xs">
-          <label className="text-xs font-semibold text-text-secondary">Project Directory</label>
+          <Label className="text-xs font-semibold text-text-secondary">Project Directory</Label>
           <div className="flex gap-xs">
-            <input
-              type="text"
+            <Input
               readOnly
               placeholder="No directory selected"
               value={path}
-              className="flex-1 bg-background-elevated border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
+              className="flex-1 cursor-not-allowed"
             />
             <Button variant="secondary" size="sm" onClick={onBrowseDirectory}>
               Browse...

@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-100
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In progress
+**Status:** Complete
 **Opened:** 2026-08-18
 
 ## Design Review
@@ -78,3 +78,8 @@
 ### Unchanged (per scope)
 
 `Panel`, `Toolbar`, `WorkspaceLayout`, `VirtualList`, `PanelErrorBoundary`, `SplitPane` — no modifications.
+
+## Completion
+
+VRS-100 merged as PR #37. shadcn/ui is the primitive foundation; call-site adoption and the
+raw-control lint rule are owned by VRS-103.
