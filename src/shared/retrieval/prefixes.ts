@@ -21,6 +21,10 @@ export function applyEmbeddingPrefix(
       return role === 'query'
         ? `Represent this sentence for searching relevant passages: ${trimmed}`
         : trimmed
+    case 'gemma-retrieval':
+      return role === 'query'
+        ? `task: search result | query: ${trimmed}`
+        : `title: none | text: ${trimmed}`
     default: {
       const exhaustive: never = convention
       return exhaustive

@@ -30,6 +30,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioCaptureEnabled: false,
           audioInputDeviceId: '',
           audioProcessingEnabled: true,
+          desiredEmbeddingTier: 'fast',
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

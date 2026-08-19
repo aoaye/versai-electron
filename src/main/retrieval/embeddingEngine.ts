@@ -7,6 +7,11 @@ export interface EmbeddingEngine {
   readonly id: string
   readonly nativeDimension: number
   readonly crossLingual: boolean
+  /**
+   * When true, `embed` applies role prefixes and callers must pass bare text.
+   * Hash / harness engines leave this false so the harness can own prefixes.
+   */
+  readonly appliesPrefixes?: boolean
   embed(texts: readonly string[], role: EmbeddingRole): Promise<Float32Array[]>
 }
 

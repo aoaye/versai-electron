@@ -206,6 +206,19 @@ const api: VersaiAPI = {
       return () => {
         ipcRenderer.removeListener('retrieval:chunk-generation-progress', handler)
       }
+    },
+    listModels: () => ipcRenderer.invoke('retrieval:listModels'),
+    getModelStatus: () => ipcRenderer.invoke('retrieval:getModelStatus'),
+    installModel: (modelId) => ipcRenderer.invoke('retrieval:installModel', modelId),
+    activateModel: (modelId) => ipcRenderer.invoke('retrieval:activateModel', modelId),
+    setDesiredTier: (tier) => ipcRenderer.invoke('retrieval:setDesiredTier', tier),
+    onModelInstallProgress: (callback) => {
+      const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
+        callback(payload)
+      ipcRenderer.on('retrieval:model-install-progress', handler)
+      return () => {
+        ipcRenderer.removeListener('retrieval:model-install-progress', handler)
+      }
     }
   },
   slides: {

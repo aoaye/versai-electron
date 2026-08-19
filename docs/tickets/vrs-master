@@ -582,7 +582,7 @@ Harness plus covering-matrix decisions (2026-08-18): **WEB-only English pivot**;
 Five selectable generators (`FULL_VERSE` default; `SENTENCE` / `PHRASE` / `PHRASE_SPAN` / `VERSE_SPAN` for VRS-131). Pivot-only WEB persist into `canonical_texts` + `chunks` with content-hash dedup. Status IPC only; no embeddings.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
-Model manifests, staged install/load lifecycle, tiers (Fast MiniLM-L6 384 int8 / Balanced BGE-small 384 int8 / Accurate Gemma 512 MRL int8 per VRS-125), `EmbeddingEngine`, active-vs-desired model with atomic switch. Precomputed WEB pivot downloads install as checksummed **raw** artifacts; VRS-125 did not adopt a transport envelope. Tiers stay **size-only**: no second model for question-answering retrieval.
+Manifests + `ModelManager` under `userData/retrieval`: Fast MiniLM / Balanced BGE / Accurate Gemma 512 MRL with family prefixes, staged raw artifact install, atomic engine switch, and install/activate IPC. Transformers.js ONNX optional; precomputed artifact handoff for VRS-128.
 
 ### VRS-128 — Implement the VectorIndex Interface and First Backend
 Storage behind `VectorIndex`; the first backend keeps relational metadata and row offsets in SQLite, stores vectors in one raw versioned sidecar matrix, and loads only the active matrix into a typed-array view for exact cosine search. **VRS-125 met the §61 gate; do not ship `sqlite-vec` here.** Use int8.

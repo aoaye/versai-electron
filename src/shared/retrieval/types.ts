@@ -25,11 +25,83 @@ export type QueryClass =
 
 export type QuerySurface = 'typed' | 'spoken'
 
-export type PrefixConvention = 'none' | 'e5-asymmetric' | 'e5-symmetric' | 'bge-query'
+export type PrefixConvention =
+  | 'none'
+  | 'e5-asymmetric'
+  | 'e5-symmetric'
+  | 'bge-query'
+  | 'gemma-retrieval'
 
 export type Quantization = 'float32' | 'int8'
 
 export type EmbeddingRole = 'query' | 'passage'
+
+export type ModelTier = 'fast' | 'balanced' | 'accurate'
+
+export type ModelInstallPhase =
+  | 'not_installed'
+  | 'downloading'
+  | 'verifying'
+  | 'installed'
+  | 'failed'
+  | 'active'
+
+/** Version string for the default FULL_VERSE persist profile (VRS-126). */
+export const DEFAULT_CHUNK_PROFILE_VERSION = 'full_verse_v1'
+
+/** Binary matrix format version consumed by VRS-128. */
+export const VECTOR_ARTIFACT_FORMAT_VERSION = 1
+
+export interface IndexKey {
+  modelId: string
+  pivotId: string
+  dimension: number
+  quantization: Quantization
+  chunkProfileVersion: string
+  formatVersion: number
+}
+
+export interface VectorArtifactDescriptor {
+  indexKey: IndexKey
+  rawByteCount: number
+  rawSha256: string
+  downloadUrl: string
+  /** VRS-125 rejected transport envelopes; keep for forward compatibility. */
+  transportEncoding?: 'none'
+  transportByteCount?: number
+  transportSha256?: string
+}
+
+export interface ModelManifest {
+  id: string
+  tier: ModelTier
+  displayName: string
+  hfModelId: string
+  languages: readonly string[]
+  nativeDimension: number
+  embeddingDimension: number
+  quantization: Quantization
+  documentPrefix: PrefixConvention
+  queryPrefix: PrefixConvention
+  crossLingual: boolean
+  mrlTruncateTo?: number
+  vectorArtifacts: readonly VectorArtifactDescriptor[]
+}
+
+export function serializeIndexKey(key: IndexKey): string {
+  return [
+    key.modelId,
+    key.pivotId,
+    String(key.dimension),
+    key.quantization,
+    key.chunkProfileVersion,
+    String(key.formatVersion)
+  ].join('|')
+}
+
+export function indexKeysEqual(a: IndexKey, b: IndexKey): boolean {
+  return serializeIndexKey(a) === serializeIndexKey(b)
+}
 
 export interface VerseRecord {
   canonicalVerseId: string
