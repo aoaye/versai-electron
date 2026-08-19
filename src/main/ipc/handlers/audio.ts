@@ -5,6 +5,8 @@ import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import { pausedSchema } from '../schemas'
 import { getAudioCaptureGateway } from '../../audio/audioCaptureGateway'
+import { applyVadSettings, getVadPipeline } from '../../audio/vadPipeline'
+import { getAppSettings } from '../../store'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -35,7 +37,18 @@ function parsePcm16Frame(raw: unknown): Int16Array | null {
   return new Int16Array(copy.buffer)
 }
 
+function installAudioPipeline(): void {
+  const settings = getAppSettings()
+  applyVadSettings({
+    audioVadEnabled: settings.audioVadEnabled,
+    audioVadSensitivity: settings.audioVadSensitivity
+  })
+  getAudioCaptureGateway().ensureVadConsumer()
+}
+
 export function registerAudioHandlers(): void {
+  installAudioPipeline()
+
   ipcMain.on('audio:push-frame', (event, payload: unknown) => {
     if (!isOperatorSender(event)) return
     const frame = parsePcm16Frame(payload)
@@ -46,6 +59,18 @@ export function registerAudioHandlers(): void {
   ipcMain.handle('audio:get-stats', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => getAudioCaptureGateway().getStats())(event)
+  })
+
+  ipcMain.handle('audio:get-vad-snapshot', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => getVadPipeline().getSnapshot())(event)
+  })
+
+  ipcMain.handle('audio:reset-vad-session', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => {
+      getVadPipeline().resetSession()
+    })(event)
   })
 
   ipcMain.handle(

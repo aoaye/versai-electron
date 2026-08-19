@@ -81,6 +81,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('scripture-browse-mode')).toBe(true)
   })
 
+  it('matches VAD sensitivity keywords', () => {
+    const result = resolveSettingsSearch('vad sensitivity')
+    expect(result.section).toBe('audio')
+    expect(result.matchingIds?.has('live-audio-vad-sensitivity')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

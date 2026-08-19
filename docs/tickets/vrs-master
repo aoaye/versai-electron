@@ -616,8 +616,8 @@ Three axes measured separately — model family (Whisper, Moonshine v2, and feas
 ### VRS-135 — Add Audio Capture and Device Selection (In review)
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds. See `docs/tickets/vrs-135.md` / `logs/vrs-135-log.md`.
 
-### VRS-136 — Add Voice Activity Detection
-Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
+### VRS-136 — Add Voice Activity Detection (In review)
+Speech/non-speech timing evidence only; VAD does not decide semantic boundaries. See `docs/tickets/vrs-136.md` / `logs/vrs-136-log.md`.
 
 ### VRS-137 — Implement the Transcription Engine Abstraction
 `TranscriptionEngine` plus **Moonshine tiny (Transformers.js ONNX)** as the v1 English live backend; whisper.cpp is not packaged here. All provider output normalised before entering the app.
