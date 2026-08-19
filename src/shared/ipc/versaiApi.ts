@@ -8,6 +8,7 @@ import type {
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type { ReferenceParseResult } from '../referenceParser'
+import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
 import type {
   AppSettings,
   AudiencePayload,
@@ -400,6 +401,15 @@ export interface VersaiRetrievalApi {
   activateModel: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
   setDesiredTier: (tier: EmbeddingModelTier) => Promise<IpcResponse<RetrievalModelSnapshot>>
   onModelInstallProgress: (callback: (payload: ModelInstallProgressEvent) => void) => () => void
+  search: (
+    query: string,
+    options?: {
+      translationIds?: string[]
+      languageTag?: string | null
+      surface?: 'manual' | 'live'
+      limit?: number
+    }
+  ) => Promise<IpcResponse<RetrievalSearchResult>>
 }
 
 export interface VersaiAPI {

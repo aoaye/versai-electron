@@ -1,0 +1,360 @@
+import {
+  expandAdjacentCandidates,
+  fuseSourceHits,
+  reciprocalRankScore,
+  sourceHitsFromCanonicalIds
+} from '../../../src/shared/retrieval/fusion'
+import {
+  V1_LIVE_RETRIEVAL_PROFILE,
+  V1_MANUAL_RETRIEVAL_PROFILE
+} from '../../../src/shared/retrieval/retrievalProfile'
+import {
+  createRetrievalEngine,
+  mapSemanticHitsToVerses
+} from '../../../src/main/retrieval/retrievalEngine'
+import { generateChunks } from '../../../src/main/retrieval/chunkGenerator'
+import { HashEmbeddingEngine } from '../../../src/main/retrieval/embeddingEngine'
+import { exactCosineTopK } from '../../../src/shared/retrieval/exactSearch'
+import { quantizeInt8, l2Normalize } from '../../../src/shared/retrieval/quantize'
+import type { VerseRecord } from '../../../src/shared/retrieval/types'
+import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
+import { getDb } from '../../../src/db/db'
+import { rebuildVerseFtsForTranslation } from '../../../src/db/scriptureFts'
+import {
+  bibleTranslations,
+  bibleVerses,
+  canonicalTexts,
+  retrievalChunks
+} from '../../../src/db/schema'
+import { toSearchText, normalizeVerseText } from '../../../src/shared/textNormalization'
+import { FtsLexicalSearchEngine } from '../../../src/main/retrieval/lexicalSearchEngine'
+
+const ROM_38 = 'ROM.8.38'
+const ROM_39 = 'ROM.8.39'
+const JHN_16 = 'JHN.3.16'
+
+describe('fusion', () => {
+  it('ranks a typed reference hit above lexical and semantic for the same query', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_MANUAL_RETRIEVAL_PROFILE,
+      parse: () => ({
+        ok: true,
+        value: { segments: [], canonicalIds: [JHN_16], bookId: 'JHN' }
+      }),
+      lexicalSearch: () => [
+        { source: 'lexical', canonicalVerseId: 'GEN.1.1', rank: 1 },
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 5 }
+      ],
+      semanticSearch: async () => [
+        { source: 'semantic', canonicalVerseId: 'PSA.23.1', rank: 1 },
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 8 }
+      ],
+      getOrdinal: () => null
+    })
+
+    const result = await engine.search({ query: 'John 3:16' })
+    expect(result.profileVersion).toBe(V1_MANUAL_RETRIEVAL_PROFILE.version)
+    expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
+    expect(result.candidates[0]?.sources).toEqual(
+      expect.arrayContaining(['reference', 'lexical', 'semantic'])
+    )
+  })
+
+  it('collapses lexical and semantic hits for the same verse into one combined score', () => {
+    const fused = fuseSourceHits(
+      [
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 1, chunkId: 'c-lex' },
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 1, chunkId: 'c-sem' }
+      ],
+      60
+    )
+    expect(fused).toHaveLength(1)
+    expect(fused[0]?.score).toBeCloseTo(reciprocalRankScore(1, 60) * 2)
+    expect(fused[0]?.sources.sort()).toEqual(['lexical', 'semantic'])
+    expect(fused[0]?.chunkIds.sort()).toEqual(['c-lex', 'c-sem'])
+  })
+
+  it('merges adjacent verse hits into a span within the configured window', () => {
+    const ordinals: Record<string, number> = { [ROM_38]: 100, [ROM_39]: 101, 'GEN.1.1': 1 }
+    const fused = fuseSourceHits(
+      [
+        { source: 'lexical', canonicalVerseId: ROM_38, rank: 1 },
+        { source: 'semantic', canonicalVerseId: ROM_39, rank: 2 },
+        { source: 'lexical', canonicalVerseId: 'GEN.1.1', rank: 3 }
+      ],
+      60
+    )
+    const expanded = expandAdjacentCandidates(fused, (id) => ordinals[id] ?? null, 2, 8)
+    const span = expanded.find((row) => row.canonicalVerseId === ROM_38)
+    expect(span?.spanEndVerseId).toBe(ROM_39)
+    expect(
+      expanded.some((row) => row.canonicalVerseId === ROM_39 && row.spanEndVerseId === ROM_39)
+    ).toBe(false)
+  })
+
+  it('does not merge adjacent ordinals across book boundaries', () => {
+    const fused = fuseSourceHits(
+      [
+        { source: 'lexical', canonicalVerseId: 'MAL.4.6', rank: 1 },
+        { source: 'lexical', canonicalVerseId: 'MAT.1.1', rank: 2 }
+      ],
+      60
+    )
+    const expanded = expandAdjacentCandidates(
+      fused,
+      (id) => ({ 'MAL.4.6': 50, 'MAT.1.1': 51 })[id] ?? null,
+      2,
+      8
+    )
+    expect(expanded).toHaveLength(2)
+    expect(expanded.every((row) => row.spanEndVerseId === row.canonicalVerseId)).toBe(true)
+  })
+
+  it('counts duplicate semantic hits for the same verse once in RRF', () => {
+    const fused = fuseSourceHits(
+      [
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 1, chunkId: 'c-full' },
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 3, chunkId: 'c-sent' }
+      ],
+      60
+    )
+    expect(fused).toHaveLength(1)
+    expect(fused[0]?.score).toBeCloseTo(reciprocalRankScore(1, 60))
+    expect(fused[0]?.chunkIds.sort()).toEqual(['c-full', 'c-sent'])
+  })
+
+  it('returns partial results when semantic search times out', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: () => ({ ...V1_MANUAL_RETRIEVAL_PROFILE, semanticTimeoutMs: 20 }),
+      parse: () => ({ ok: false, error: { code: 'empty', message: '', start: 0, end: 0 } }),
+      lexicalSearch: () => [{ source: 'lexical', canonicalVerseId: JHN_16, rank: 1 }],
+      semanticSearch: () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve([]), 200)
+        }),
+      getOrdinal: () => null
+    })
+    const result = await engine.search({ query: 'loved' })
+    expect(result.partial.semantic).toBe(true)
+    expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
+  })
+
+  it('marks semantic partial when the vector index is unavailable', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_MANUAL_RETRIEVAL_PROFILE,
+      parse: () => ({ ok: false, error: { code: 'empty', message: '', start: 0, end: 0 } }),
+      lexicalSearch: () => [{ source: 'lexical', canonicalVerseId: JHN_16, rank: 1 }],
+      semanticSearch: async () => null,
+      getOrdinal: () => null
+    })
+    const result = await engine.search({ query: 'loved' })
+    expect(result.partial.semantic).toBe(true)
+    expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
+  })
+
+  it('ranks a typed reference above a competing lexical hit with the same RRF score', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_MANUAL_RETRIEVAL_PROFILE,
+      parse: () => ({
+        ok: true,
+        value: { segments: [], canonicalIds: [JHN_16], bookId: 'JHN' }
+      }),
+      lexicalSearch: () => [{ source: 'lexical', canonicalVerseId: 'JHN.1.1', rank: 1 }],
+      semanticSearch: async () => [],
+      getOrdinal: () => null
+    })
+    const result = await engine.search({ query: 'John 3:16' })
+    expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
+    expect(result.candidates[0]?.sources).toContain('reference')
+  })
+
+  it('uses live profile defaults for limit and timeout when surface is live', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: (surface) =>
+        surface === 'live' ? V1_LIVE_RETRIEVAL_PROFILE : V1_MANUAL_RETRIEVAL_PROFILE,
+      parse: () => ({ ok: false, error: { code: 'empty', message: '', start: 0, end: 0 } }),
+      lexicalSearch: () =>
+        Array.from({ length: 20 }, (_, index) => ({
+          source: 'lexical' as const,
+          canonicalVerseId: `JHN.3.${index + 1}`,
+          rank: index + 1
+        })),
+      semanticSearch: async () => [],
+      getOrdinal: () => null
+    })
+    const result = await engine.search({ query: 'loved', surface: 'live' })
+    expect(result.profileVersion).toBe(V1_LIVE_RETRIEVAL_PROFILE.version)
+    expect(result.surface).toBe('live')
+    expect(result.candidates).toHaveLength(V1_LIVE_RETRIEVAL_PROFILE.limit)
+  })
+})
+
+describe('chunk profile comparison (production generators)', () => {
+  const verses: VerseRecord[] = [
+    {
+      canonicalVerseId: JHN_16,
+      rawText: 'For God so loved the world, that he gave his only Son',
+      pivotId: 'WEB',
+      languageTag: 'en'
+    },
+    {
+      canonicalVerseId: ROM_38,
+      rawText: 'For I am sure that neither death nor life',
+      pivotId: 'WEB',
+      languageTag: 'en'
+    },
+    {
+      canonicalVerseId: ROM_39,
+      rawText: 'nor height nor depth, nor anything else in all creation',
+      pivotId: 'WEB',
+      languageTag: 'en'
+    }
+  ]
+
+  it('records more PHRASE chunks than FULL_VERSE without changing default profile', () => {
+    const full = generateChunks(verses, { types: ['FULL_VERSE'] })
+    const phrase = generateChunks(verses, { types: ['PHRASE'] })
+    expect(phrase.length).toBeGreaterThan(full.length)
+    expect(V1_MANUAL_RETRIEVAL_PROFILE.chunkTypes).toEqual(['FULL_VERSE'])
+  })
+
+  it('VERSE_SPAN precompute adds rows; expansion recovers the multi-verse pair without those rows', () => {
+    const spans = generateChunks(verses, { types: ['VERSE_SPAN'] })
+    expect(spans.length).toBeGreaterThan(0)
+    const fused = fuseSourceHits(
+      [
+        { source: 'lexical', canonicalVerseId: ROM_38, rank: 1 },
+        { source: 'lexical', canonicalVerseId: ROM_39, rank: 2 }
+      ],
+      60
+    )
+    const expanded = expandAdjacentCandidates(
+      fused,
+      (id) => ({ [ROM_38]: 10, [ROM_39]: 11 })[id] ?? null,
+      1,
+      8
+    )
+    expect(expanded[0]?.canonicalVerseId).toBe(ROM_38)
+    expect(expanded[0]?.spanEndVerseId).toBe(ROM_39)
+  })
+
+  it('hash-semantic FULL_VERSE ranks an exact quotation; FTS ranks the same gold', async () => {
+    createTestDatabase({ seedCanonical: true })
+    const dbNow = new Date()
+    const db = getDb()
+    db.insert(bibleTranslations)
+      .values({
+        id: 'WEB',
+        name: 'WEB',
+        language: 'English',
+        createdAt: dbNow,
+        updatedAt: dbNow
+      })
+      .run()
+    const text = verses[0].rawText
+    const normalized = normalizeVerseText(text)
+    db.insert(bibleVerses)
+      .values({
+        id: 'WEB-43-3-16',
+        translationId: 'WEB',
+        bookNumber: 43,
+        bookName: 'John',
+        bookAbbreviation: 'Jhn',
+        chapter: 3,
+        verse: 16,
+        text,
+        normalizedText: normalized,
+        searchText: toSearchText(normalized),
+        canonicalVerseId: JHN_16
+      })
+      .run()
+    rebuildVerseFtsForTranslation('WEB')
+    const fts = new FtsLexicalSearchEngine().search('loved the world', ['WEB'], 5)
+    expect(fts[0]?.canonicalVerseId).toBe(JHN_16)
+    const paraphrase = new FtsLexicalSearchEngine().search('God loved humanity', ['WEB'], 5)
+    expect(paraphrase.some((hit) => hit.canonicalVerseId === JHN_16)).toBe(false)
+
+    const engine = new HashEmbeddingEngine({ dimension: 8 })
+    const chunks = generateChunks(verses.slice(0, 1), { types: ['FULL_VERSE'] })
+    const vectors = await engine.embed(
+      chunks.map((chunk) => chunk.text),
+      'passage'
+    )
+    const dim = engine.nativeDimension
+    const int8 = new Int8Array(chunks.length * dim)
+    vectors.forEach((vector, index) => {
+      int8.set(quantizeInt8(l2Normalize(vector)), index * dim)
+    })
+    const queryVec = (await engine.embed([text], 'query'))[0]
+    const hits = exactCosineTopK(
+      {
+        dimension: dim,
+        rows: chunks.map((chunk) => ({
+          chunkId: chunk.id,
+          canonicalVerseId: chunk.startVerseId
+        })),
+        int8
+      },
+      quantizeInt8(l2Normalize(queryVec)),
+      3
+    )
+    expect(hits[0]?.canonicalVerseId).toBe(JHN_16)
+    closeActiveTestDatabase()
+  })
+
+  it('maps semantic content-hash ids to verses through the chunks table', () => {
+    createTestDatabase({ seedCanonical: true })
+    const db = getDb()
+    const now = new Date()
+    const hashId = 'hash-jhn-316'
+    db.insert(bibleTranslations)
+      .values({
+        id: 'WEB',
+        name: 'WEB',
+        language: 'English',
+        createdAt: now,
+        updatedAt: now
+      })
+      .run()
+    db.insert(canonicalTexts)
+      .values({
+        id: hashId,
+        normalizedText: 'for god so loved the world',
+        searchText: 'for god so loved the world',
+        contentHash: 'content-jhn-316'
+      })
+      .run()
+    db.insert(retrievalChunks)
+      .values({
+        id: 'chunk-jhn-316',
+        canonicalTextId: hashId,
+        chunkType: 'FULL_VERSE',
+        pivotId: 'WEB',
+        startVerseId: JHN_16,
+        endVerseId: JHN_16,
+        startSegmentIndex: null,
+        endSegmentIndex: null,
+        createdAt: now
+      })
+      .run()
+
+    const mapped = mapSemanticHitsToVerses([hashId])
+    expect(mapped).toEqual([
+      {
+        canonicalTextId: hashId,
+        canonicalVerseId: JHN_16,
+        chunkId: 'chunk-jhn-316'
+      }
+    ])
+    closeActiveTestDatabase()
+  })
+})
+
+describe('sourceHitsFromCanonicalIds', () => {
+  it('assigns 1-based ranks', () => {
+    expect(sourceHitsFromCanonicalIds('reference', [JHN_16, ROM_38])).toEqual([
+      { source: 'reference', canonicalVerseId: JHN_16, rank: 1 },
+      { source: 'reference', canonicalVerseId: ROM_38, rank: 2 }
+    ])
+  })
+})

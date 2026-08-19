@@ -11,6 +11,8 @@ import {
   setDesiredEmbeddingTier
 } from '../../modelManagerDriver'
 import { wrapHandler } from '../wrapHandler'
+import { getRetrievalEngine } from '../../retrieval/retrievalEngine'
+import type { RetrievalSurface } from '../../../shared/retrieval/retrievalProfile'
 
 const chunkTypeSchema = z.enum(CHUNK_TYPES)
 const modelIdSchema = z.string().min(1)
@@ -61,6 +63,39 @@ export function registerRetrievalHandlers(): void {
     wrapHandler(
       async (tier: 'fast' | 'balanced' | 'accurate') => setDesiredEmbeddingTier(tier),
       z.tuple([tierSchema])
+    )
+  )
+
+  ipcMain.handle(
+    'retrieval:search',
+    wrapHandler(
+      async (
+        query: string,
+        options?: {
+          translationIds?: string[]
+          languageTag?: string | null
+          surface?: RetrievalSurface
+          limit?: number
+        }
+      ) =>
+        getRetrievalEngine().search({
+          query,
+          translationIds: options?.translationIds,
+          languageTag: options?.languageTag,
+          surface: options?.surface,
+          limit: options?.limit
+        }),
+      z.tuple([
+        z.string().min(1).max(2048),
+        z
+          .object({
+            translationIds: z.array(z.string().min(1)).max(32).optional(),
+            languageTag: z.string().nullable().optional(),
+            surface: z.enum(['manual', 'live']).optional(),
+            limit: z.number().int().positive().max(50).optional()
+          })
+          .optional()
+      ])
     )
   )
 }
