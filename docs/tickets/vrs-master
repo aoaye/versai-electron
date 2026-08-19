@@ -579,7 +579,7 @@ performance, output parity, live-output isolation, and proof that all authoring 
 Harness plus covering-matrix decisions (2026-08-18): **WEB-only English pivot**; exact in-memory cosine (**no sqlite-vec**); **int8**; Fast MiniLM-L6 384 / Balanced BGE-small 384 / Accurate EmbeddingGemma 512 MRL. Precomputed raw artifacts; no transport compression. Vector storage scales with pivots (11.4 MiB semantic at 100 translations), not translation count. VRS-131 later selects the final chunk and fusion profiles.
 
 ### VRS-126 — Generate Chunks with Canonical Text Deduplication
-`chunks` + `canonical_texts` separate what text is embedded from where it occurs. All five candidate generators are real production code behind configuration; only the baseline is enabled initially. VRS-131 measures whether `PHRASE` beats FTS5 and whether `VERSE_SPAN` beats dynamic expansion before publishing the v1 profile.
+Five selectable generators (`FULL_VERSE` default; `SENTENCE` / `PHRASE` / `PHRASE_SPAN` / `VERSE_SPAN` for VRS-131). Pivot-only WEB persist into `canonical_texts` + `chunks` with content-hash dedup. Status IPC only; no embeddings.
 
 ### VRS-127 — Add the Model Manager and Embedding Runtime
 Model manifests, staged install/load lifecycle, tiers (Fast MiniLM-L6 384 int8 / Balanced BGE-small 384 int8 / Accurate Gemma 512 MRL int8 per VRS-125), `EmbeddingEngine`, active-vs-desired model with atomic switch. Precomputed WEB pivot downloads install as checksummed **raw** artifacts; VRS-125 did not adopt a transport envelope. Tiers stay **size-only**: no second model for question-answering retrieval.
