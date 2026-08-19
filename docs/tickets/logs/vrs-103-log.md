@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-103
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-19
 
 ## Design Review
@@ -180,3 +180,9 @@ human PR reviewer.
   and SlideDeckEditor (text + background); native `type="range"` in MediaPreview (scrubber)
   and SlideDeckEditor (transition duration).
 - No IPC / store / handler logic changes. `npm run typecheck:web` passes.
+
+## Completion
+
+VRS-103 merged as PR #53. Primitive adoption and the raw-control lint rule are on `main`.
+Documented escape hatches remain for native `range` / `color` inputs; Epic 23 call-site
+migration for this ticket is closed.

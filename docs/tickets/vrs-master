@@ -745,7 +745,7 @@ Ship MVP after:
 - VRS-001 through VRS-071 (excluding optional AI tickets VRS-072–075)
 - **plus** Epic 21 hardening: VRS-082 through VRS-087
 - **plus** Epic 23 foundation refactor: VRS-090 through VRS-102, VRS-104, and VRS-105 (2026-08-17)
-- VRS-103 (primitive call-site migration) and VRS-106 (opt-in continuous scrolling) may follow the cutoff; neither blocks a live service.
+- VRS-103 (primitive call-site migration) and VRS-106 (opt-in continuous scrolling) shipped after the cutoff; neither blocked a live service.
 
 # POST-MVP
 
