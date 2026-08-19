@@ -16,6 +16,7 @@ import type { EmbeddingEngine } from './embeddingEngine'
 import { getManifestByTier, getModelManifest, RETRIEVAL_MODEL_MANIFESTS } from './modelManifest'
 import { createPrefixedEmbeddingEngine } from './prefixedEmbeddingEngine'
 import { createTransformersEmbeddingEngine } from './transformersEmbeddingEngine'
+import { withMlLock } from '../transcription/mlSerialize'
 
 export interface ModelInstallProgressEvent {
   modelId: string
@@ -154,7 +155,7 @@ export class ModelManager {
     if (!engine || !modelId) {
       throw new Error('No active embedding engine')
     }
-    const vectors = await engine.embed(texts, role)
+    const vectors = await withMlLock(() => engine.embed(texts, role))
     return { vectors, modelId, epoch }
   }
 

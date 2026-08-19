@@ -21,6 +21,10 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
+        input: {
+          index: resolve(__dirname, 'src/main/index.ts'),
+          transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts')
+        },
         // Keep WASM / CJS toolkit outside the main bundle
         external: [
           'pptx-glimpse',

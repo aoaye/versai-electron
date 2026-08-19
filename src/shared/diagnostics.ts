@@ -11,6 +11,7 @@ export type LogArea =
   | 'settings'
   | 'system'
   | 'audio'
+  | 'transcription'
 
 export interface LogEntry {
   ts: string

@@ -40,6 +40,9 @@ describe('AudioCaptureGateway', () => {
 
     gateway.setConsumerPaused(false)
     expect(gateway.getStats().queueLength).toBe(0)
-    expect(received).toEqual([7, 7, 7, 7])
+    expect(received).toEqual([])
+
+    gateway.pushFrame(tone(4, 9))
+    expect(received).toEqual([9, 9, 9, 9])
   })
 })

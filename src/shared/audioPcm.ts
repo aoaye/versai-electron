@@ -42,3 +42,11 @@ export function computeRms(input: Float32Array): number {
 export function pcm16ByteLength(samples: Int16Array): number {
   return samples.length * 2
 }
+
+export function pcm16ToFloat32(input: Int16Array): Float32Array {
+  const out = new Float32Array(input.length)
+  for (let i = 0; i < input.length; i++) {
+    out[i] = (input[i] ?? 0) / 32768
+  }
+  return out
+}

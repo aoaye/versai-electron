@@ -40,7 +40,8 @@ export class AudioCaptureGateway {
 
   setConsumerPaused(paused: boolean): void {
     this.consumerPaused = paused
-    this.drainIfRunning()
+    this.queue.clear()
+    if (!paused) this.drainIfRunning()
   }
 
   getStats(): AudioCaptureStats {

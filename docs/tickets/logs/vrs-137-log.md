@@ -1,0 +1,104 @@
+# VRS-137 — Implement the transcription engine abstraction and first backend
+
+**Ticket:** VRS-137
+**Epic:** 28 — Live Audio & Transcription
+**Status:** In review
+**Opened:** 2026-08-19
+
+## Design Review
+
+**Date:** 2026-08-19
+**Tree:** `vrs-137` from `origin/main` at `d932a71` (VRS-136 merged)
+**Verdict:** **Proceed as scoped.** Moonshine tiny in a dedicated utility process; two-tier display/retrieval consumers stay VRS-138; panel UI stays VRS-139; whisper.cpp stays VRS-149.
+
+### Blast radius
+
+| Module                                                          | Why                                                          |
+| --------------------------------------------------------------- | ------------------------------------------------------------ |
+| **New** `src/shared/transcription.ts`                           | Engine iface, config, hypotheses, status                     |
+| `src/shared/audioPcm.ts`                                        | PCM16 → Float32 for ASR                                      |
+| `src/shared/ipc/versaiApi.ts`                                   | `VersaiTranscriptionApi`                                     |
+| `src/shared/diagnostics.ts`                                     | `LogArea: 'transcription'`                                   |
+| **New** `src/main/transcription/moonshineTransformersEngine.ts` | Window decoder via Transformers.js ASR pipeline              |
+| **New** `src/main/transcription/decodeScheduler.ts`             | Windowed 500 ms / VAD-gated decode-once                      |
+| **New** `src/main/transcription/mlSerialize.ts`                 | Serialize ASR decode vs embedding                            |
+| **New** `src/main/transcription/transcriptionHost.ts`           | Subscribe VAD PCM/events; fork utility; broadcast hypotheses |
+| **New** `src/main/transcription/utilityEntry.ts`                | Utility-process entry                                        |
+| **New** `src/main/transcription/backends.ts`                    | Registry so VRS-149 can add whisper.cpp without IPC rewrite  |
+| `src/main/ipc/handlers/transcription.ts`                        | start/stop/status; hypothesis event                          |
+| `src/main/retrieval/modelManager.ts`                            | `embedWithActive` uses serialize lock                        |
+| `src/preload/index.ts`                                          | Bridge                                                       |
+| `src/renderer/src/hooks/useLiveTranscription.ts`                | Operator-only start/stop with capture; no panel              |
+| Tests under `tests/unit/transcription/`                         | Real adapter + scheduler + IPC; live HF test opt-in          |
+
+**Must not touch:** spike imports; live transcript panel; whisper.cpp; output compositor.
+
+### Duplication check
+
+- Spike Transformers ASR adapter: **reimplement**, do not import `scripts/transcribe-spike`.
+- VRS-127 ModelManager is retrieval/vector artifacts — **do not fold ASR into it**. Share HF optional dep + `env.cacheDir` under `userData/models/transformers` + serialize mutex.
+- Worklet RMS stays metering; VAD stays timing; decode policy lives in the scheduler, not `TranscriptionEngine`.
+
+### Interface proposal
+
+```text
+Renderer PCM → queue → VadPipeline
+  → TranscriptionHost (scheduler)
+  → utility process Moonshine tiny
+  → TranscriptionHypothesis (partial | final)
+```
+
+- `TranscriptionEngine`: `start(config)`, `pushAudio(pcm)`, `onHypothesis(cb)`, `stop()`.
+- Scheduler owns `windowed` vs `vad-gated-decode-once`; VAD events are inputs, not `shouldDecode` on the engine.
+- Default live wiring: **500 ms windowed**. Config knobs exist; dual consumer streams deferred to VRS-138.
+- Backend registry: default `moonshine-tiny-transformers`.
+
+### Edge cases
+
+- Missing Transformers optional dep → typed error, no silent fake ASR in production.
+- Rapid start/stop: no leaked utility process.
+- Capture pause / VAD session reset: flush or discard buffer.
+- Empty windows skipped (`minWindowMs`).
+- Concurrent embeddings serialized behind ASR display SLO.
+- Utility crash → error status; restart without app relaunch.
+
+### Test plan
+
+- **Always:** production `MoonshineTransformersEngine` with injected pipeline (not a copy-paste fake path); scheduler policies; start/stop cleanup; IPC operator gate; registry can register a second backend.
+- **Opt-in:** `VERSAI_ASR_INTEGRATION=1` live Moonshine + fixture; skip when weights/runtime absent.
+
+### Too large?
+
+No split if fences hold. Two-tier productization is VRS-138.
+
+**Verdict:** Proceed with implementation.
+
+## Implementation Review
+
+### Iteration 1 — 2026-08-19 — **CHANGES_REQUIRED**
+
+Independent reviewers: [Bugbot](d7d61a29-c132-4c57-a778-31ad35da4db7), [Security Review](939a7c8d-c577-48ad-bc7d-55a140bb1612) (no medium+ IPC findings), [implementation dimensions](775ee14d-b5cf-434d-b025-2d852452ba58).
+
+Required: cross-process ML lock, windowed `final` on leftover audio, reject utility start errors immediately, production adapter + scheduler tests, start-failure logging, discard buffer on VAD reset/pause.
+
+### Iteration 2 — 2026-08-19 — **CHANGES_REQUIRED**
+
+Lock handshake was notify-then-decode (no ack). `start`/`stop` could leave `running` with no child. Utility crash after `ready` but before `running` did not detach.
+
+### Iteration 3 — 2026-08-19 — **CHANGES_REQUIRED**
+
+`startGeneration` fixed delayed-ready+stop but not overlapping restart: stale `detach()` and old child `exit` could tear down the new session.
+
+### Iteration 4 — 2026-08-19 — **CHANGES_REQUIRED** (Edge cases)
+
+Identity check on `exit` was not applied to `message`; a late `error` from a killed child could `detach()` the new utility.
+
+### Iteration 5 — 2026-08-19 — **PASS**
+
+[Implementation dimensions](3b6152a3-b924-492a-8373-d69d5b46850a): all seven dimensions PASS. Security reviews remained no medium+. Follow-up from [Bugbot](f7ea34c1-a915-4652-a746-84deda0a3b46): unpack `transcriptionUtility.js` from asar and keep scheduler `audioTimeMs` across `resetBuffer`.
+
+Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 785 passed / 1 skipped (`VERSAI_ASR_INTEGRATION=1` live weights).
+
+## Implementation summary
+
+Shipped `TranscriptionEngine` and Moonshine tiny (`onnx-community/moonshine-tiny-ONNX`) via `@huggingface/transformers` in an Electron utility process. The decode scheduler owns 500 ms windowed policy (default) and VAD-gated decode-once; VAD is an input, not `shouldDecode`. Main holds `withMlLock` until the utility receives `ml-lock-ack` so embeddings wait during ASR. Operator IPC `transcription:start|stop|get-status` broadcasts hypotheses to the main window only. Capture enables ASR through `useLiveTranscription` with no panel (VRS-139). A backend registry is the VRS-149 seam. CI uses the production adapter with an injected pipeline; live HF download is opt-in.

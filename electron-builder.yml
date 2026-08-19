@@ -15,6 +15,7 @@ asarUnpack:
   - resources/**
   - node_modules/ffmpeg-static/**/*
   - node_modules/ffprobe-static/**/*
+  - out/main/transcriptionUtility.js
 extraResources:
   - from: src/db/migrations
     to: migrations

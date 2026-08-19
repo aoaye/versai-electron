@@ -1,5 +1,10 @@
 import { AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
-import { computeRms, downsampleTo16kHz, floatToPcm16 } from '../../../src/shared/audioPcm'
+import {
+  computeRms,
+  downsampleTo16kHz,
+  floatToPcm16,
+  pcm16ToFloat32
+} from '../../../src/shared/audioPcm'
 
 describe('audioPcm', () => {
   it('downsamples 48 kHz to 16 kHz by length', () => {
@@ -34,5 +39,10 @@ describe('audioPcm', () => {
     expect(computeRms(new Float32Array())).toBe(0)
     expect(computeRms(new Float32Array([0, 0, 0]))).toBe(0)
     expect(computeRms(new Float32Array([1, -1]))).toBeCloseTo(1)
+  })
+
+  it('converts PCM16 back to float', () => {
+    const pcm = floatToPcm16(new Float32Array([0.5]))
+    expect(pcm16ToFloat32(pcm)[0]).toBeCloseTo(0.5, 2)
   })
 })

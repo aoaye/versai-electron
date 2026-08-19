@@ -6,6 +6,7 @@ import { wrapHandler } from '../wrapHandler'
 import { pausedSchema } from '../schemas'
 import { getAudioCaptureGateway } from '../../audio/audioCaptureGateway'
 import { applyVadSettings, getVadPipeline } from '../../audio/vadPipeline'
+import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getAppSettings } from '../../store'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
@@ -70,6 +71,7 @@ export function registerAudioHandlers(): void {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
       getVadPipeline().resetSession()
+      getTranscriptionHost().resetSession()
     })(event)
   })
 
@@ -80,6 +82,7 @@ export function registerAudioHandlers(): void {
       return wrapHandler(
         async (paused: boolean) => {
           getAudioCaptureGateway().setConsumerPaused(paused)
+          if (paused) getTranscriptionHost().resetSession()
         },
         z.tuple([pausedSchema])
       )(event, ...args)

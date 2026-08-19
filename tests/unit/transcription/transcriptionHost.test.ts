@@ -1,0 +1,310 @@
+import { AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
+import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
+import { getVadPipeline, resetVadPipeline } from '../../../src/main/audio/vadPipeline'
+import {
+  TranscriptionHost,
+  setTranscriptionHostForTests,
+  type UtilityChild
+} from '../../../src/main/transcription/transcriptionHost'
+import { withMlLock } from '../../../src/main/transcription/mlSerialize'
+import {
+  createTranscriptionBackend,
+  listTranscriptionBackends,
+  registerTranscriptionBackend,
+  resetTranscriptionBackends
+} from '../../../src/main/transcription/backends'
+import type { TranscriptionEngine } from '../../../src/shared/transcription'
+
+function pcmTone(ms: number, amplitude = 8000): Int16Array {
+  const n = Math.round((ms / 1000) * AUDIO_SAMPLE_RATE)
+  return Int16Array.from({ length: n }, () => amplitude)
+}
+
+describe('TranscriptionHost', () => {
+  afterEach(async () => {
+    resetVadPipeline()
+    setTranscriptionHostForTests(null)
+  })
+
+  it('wires VAD PCM into an in-process engine and emits hypotheses', async () => {
+    const host = new TranscriptionHost({
+      inProcess: true,
+      createEngine: () => {
+        const listeners = new Set<(h: never) => void>()
+        const engine: TranscriptionEngine = {
+          id: 'inject',
+          capabilities: { languages: ['en'], contextPrompt: false },
+          start: async () => undefined,
+          pushAudio: (pcm) => {
+            if (pcm.length < 100) return
+            for (const cb of listeners) {
+              cb({
+                text: 'fixture',
+                kind: 'partial',
+                audioTimeMs: 0,
+                wallTimeMs: Date.now(),
+                backendId: 'inject'
+              } as never)
+            }
+          },
+          onHypothesis: (cb) => {
+            listeners.add(cb as never)
+            return () => listeners.delete(cb as never)
+          },
+          stop: async () => {
+            listeners.clear()
+          }
+        }
+        return engine
+      }
+    })
+    const texts: string[] = []
+    host.onHypothesis((h) => texts.push(h.text))
+    await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    expect(host.getStatus().phase).toBe('running')
+    getVadPipeline().consumeFrame(pcmTone(300))
+    expect(texts).toContain('fixture')
+    await host.stop()
+    expect(host.getStatus().phase).toBe('idle')
+  })
+
+  it('forks a utility child on start, kills it on stop, and rejects start errors immediately', async () => {
+    const listeners: Record<string, Array<(arg: unknown) => void>> = {
+      message: [],
+      exit: []
+    }
+    const child: UtilityChild = {
+      postMessage: jest.fn((message) => {
+        if (message.type === 'start') {
+          queueMicrotask(() => {
+            for (const cb of listeners.message) cb({ type: 'ready' })
+          })
+        }
+      }),
+      on: (event, listener) => {
+        listeners[event]?.push(listener)
+      },
+      kill: jest.fn()
+    }
+    const fork = jest.fn(() => child)
+    const host = new TranscriptionHost({
+      inProcess: false,
+      fork,
+      utilityModulePath: '/tmp/transcriptionUtility.js'
+    })
+    await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    expect(fork).toHaveBeenCalledWith('/tmp/transcriptionUtility.js')
+    expect(host.getStatus().phase).toBe('running')
+    await host.stop()
+    expect(child.kill).toHaveBeenCalled()
+    expect(host.getStatus().phase).toBe('idle')
+
+    const failing: UtilityChild = {
+      postMessage: jest.fn((message) => {
+        if (message.type === 'start') {
+          queueMicrotask(() => {
+            for (const cb of failListeners.message) {
+              cb({ type: 'error', message: 'transformers missing' })
+            }
+          })
+        }
+      }),
+      on: (event, listener) => {
+        failListeners[event]?.push(listener)
+      },
+      kill: jest.fn()
+    }
+    const failListeners: Record<string, Array<(arg: unknown) => void>> = {
+      message: [],
+      exit: []
+    }
+    const failHost = new TranscriptionHost({
+      inProcess: false,
+      fork: () => failing,
+      utilityModulePath: '/tmp/transcriptionUtility.js'
+    })
+    await expect(failHost.start(defaultTranscriptionConfig())).rejects.toThrow(
+      /transformers missing/
+    )
+    expect(failHost.getStatus().phase).toBe('error')
+  })
+
+  it('holds the main ML lock while the utility reports decode in flight', async () => {
+    const listeners: Record<string, Array<(arg: unknown) => void>> = {
+      message: [],
+      exit: []
+    }
+    const child: UtilityChild = {
+      postMessage: jest.fn((message) => {
+        if (message.type === 'start') {
+          queueMicrotask(() => {
+            for (const cb of listeners.message) cb({ type: 'ready' })
+          })
+        }
+      }),
+      on: (event, listener) => {
+        listeners[event]?.push(listener)
+      },
+      kill: jest.fn()
+    }
+    const host = new TranscriptionHost({
+      inProcess: false,
+      fork: () => child,
+      utilityModulePath: '/tmp/transcriptionUtility.js'
+    })
+    await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    for (const cb of listeners.message) cb({ type: 'ml-lock', held: true })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(child.postMessage).toHaveBeenCalledWith({ type: 'ml-lock-ack' })
+    let embeddingsRan = false
+    const embed = withMlLock(async () => {
+      embeddingsRan = true
+    })
+    await new Promise((r) => setTimeout(r, 20))
+    expect(embeddingsRan).toBe(false)
+    for (const cb of listeners.message) cb({ type: 'ml-lock', held: false })
+    await embed
+    expect(embeddingsRan).toBe(true)
+    await host.stop()
+  })
+
+  it('does not stay running when stop races with a delayed utility ready', async () => {
+    const listeners: Record<string, Array<(arg: unknown) => void>> = {
+      message: [],
+      exit: []
+    }
+    const child: UtilityChild = {
+      postMessage: jest.fn((message) => {
+        if (message.type === 'start') {
+          setTimeout(() => {
+            for (const cb of listeners.message) cb({ type: 'ready' })
+          }, 40)
+        }
+      }),
+      on: (event, listener) => {
+        listeners[event]?.push(listener)
+      },
+      kill: jest.fn()
+    }
+    const host = new TranscriptionHost({
+      inProcess: false,
+      fork: () => child,
+      utilityModulePath: '/tmp/transcriptionUtility.js'
+    })
+    const started = host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    await host.stop()
+    await started
+    expect(host.getStatus().phase).not.toBe('running')
+  })
+
+  it('ignores the previous utility exit after a restart', async () => {
+    const children: Array<{
+      child: UtilityChild
+      listeners: Record<string, Array<(arg: unknown) => void>>
+    }> = []
+    const fork = jest.fn(() => {
+      const listeners: Record<string, Array<(arg: unknown) => void>> = {
+        message: [],
+        exit: []
+      }
+      const child: UtilityChild = {
+        postMessage: jest.fn((message) => {
+          if (message.type === 'start') {
+            queueMicrotask(() => {
+              for (const cb of listeners.message) cb({ type: 'ready' })
+            })
+          }
+        }),
+        on: (event, listener) => {
+          listeners[event]?.push(listener)
+        },
+        kill: jest.fn()
+      }
+      children.push({ child, listeners })
+      return child
+    })
+    const host = new TranscriptionHost({
+      inProcess: false,
+      fork,
+      utilityModulePath: '/tmp/transcriptionUtility.js'
+    })
+    await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    const first = children[0]
+    await host.stop()
+    await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
+    const second = children[1]
+    expect(host.getStatus().phase).toBe('running')
+    for (const cb of first.listeners.exit) cb(undefined)
+    expect(host.getStatus().phase).toBe('running')
+    expect(second.child.kill).not.toHaveBeenCalled()
+    for (const cb of first.listeners.message)
+      cb({ type: 'error', message: 'late error from old utility' })
+    expect(host.getStatus().phase).toBe('running')
+    expect(second.child.kill).not.toHaveBeenCalled()
+    await host.stop()
+  })
+
+  it('discards the engine buffer on resetSession', async () => {
+    const { createMoonshineTranscriptionEngine } =
+      await import('../../../src/main/transcription/transcriptionHost')
+    const kinds: string[] = []
+    const host = new TranscriptionHost({
+      inProcess: true,
+      createEngine: () => {
+        const engine = createMoonshineTranscriptionEngine({
+          createAsr: async () => async () => 'should-not-emit'
+        })
+        engine.onHypothesis((h) => kinds.push(h.kind))
+        return engine
+      }
+    })
+    await host.start(
+      defaultTranscriptionConfig({
+        policy: 'windowed',
+        windowMs: 500,
+        hopMs: 500,
+        minWindowMs: 50
+      })
+    )
+    getVadPipeline().consumeFrame(pcmTone(80))
+    host.resetSession()
+    await host.stop()
+    expect(kinds).toEqual([])
+  })
+})
+
+describe('transcription backend registry', () => {
+  afterEach(() => {
+    resetTranscriptionBackends()
+  })
+
+  it('registers a second backend without changing IPC channel names', () => {
+    registerTranscriptionBackend('moonshine-tiny-transformers', () => {
+      throw new Error('unused')
+    })
+    registerTranscriptionBackend('whisper-cpp-sidecar', () => {
+      return {
+        id: 'whisper-cpp-sidecar',
+        capabilities: { languages: ['en', 'es'], contextPrompt: true },
+        start: async () => undefined,
+        pushAudio: () => undefined,
+        onHypothesis: () => () => undefined,
+        stop: async () => undefined
+      }
+    })
+    expect(listTranscriptionBackends()).toEqual(
+      expect.arrayContaining(['moonshine-tiny-transformers', 'whisper-cpp-sidecar'])
+    )
+    expect(createTranscriptionBackend('whisper-cpp-sidecar').id).toBe('whisper-cpp-sidecar')
+  })
+})
+
+describe('resolveTranscriptionUtilityPath', () => {
+  it('rewrites app.asar to app.asar.unpacked so utilityProcess can fork', async () => {
+    const { resolveTranscriptionUtilityPath } =
+      await import('../../../src/main/transcription/transcriptionHost')
+    const packed = '/tmp/app.asar/out/main'
+    expect(resolveTranscriptionUtilityPath(packed)).toContain('app.asar.unpacked')
+    expect(resolveTranscriptionUtilityPath('/tmp/out/main')).toMatch(/transcriptionUtility\.js$/)
+  })
+})

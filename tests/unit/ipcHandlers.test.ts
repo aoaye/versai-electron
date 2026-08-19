@@ -6,6 +6,9 @@ jest.mock('electron', () => ({
     handle: jest.fn(),
     on: jest.fn()
   },
+  BrowserWindow: {
+    getAllWindows: () => []
+  },
   dialog: {
     showOpenDialog: jest.fn()
   },
@@ -61,7 +64,10 @@ describe('IPC Handlers Registration', () => {
       'audio:get-stats',
       'audio:get-vad-snapshot',
       'audio:reset-vad-session',
-      'audio:set-consumer-paused'
+      'audio:set-consumer-paused',
+      'transcription:start',
+      'transcription:stop',
+      'transcription:get-status'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])

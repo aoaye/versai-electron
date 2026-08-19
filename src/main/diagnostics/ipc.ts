@@ -21,7 +21,8 @@ function isLogArea(value: unknown): value is LogArea {
     value === 'files' ||
     value === 'settings' ||
     value === 'system' ||
-    value === 'audio'
+    value === 'audio' ||
+    value === 'transcription'
   )
 }
 
