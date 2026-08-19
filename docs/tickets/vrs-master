@@ -619,8 +619,8 @@ Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and con
 ### VRS-136 — Add Voice Activity Detection (In review)
 Speech/non-speech timing evidence only; VAD does not decide semantic boundaries. See `docs/tickets/vrs-136.md` / `logs/vrs-136-log.md`.
 
-### VRS-137 — Implement the Transcription Engine Abstraction
-`TranscriptionEngine` plus **Moonshine tiny (Transformers.js ONNX)** as the v1 English live backend; whisper.cpp is not packaged here. All provider output normalised before entering the app.
+### VRS-137 — Implement the Transcription Engine Abstraction (In review)
+`TranscriptionEngine` plus **Moonshine tiny (Transformers.js ONNX)** as the v1 English live backend; whisper.cpp is not packaged here. All provider output normalised before entering the app. See `docs/tickets/vrs-137.md` / `logs/vrs-137-log.md`.
 
 ### VRS-138 — Add Transcript Normalization and Stabilization
 Committed text plus provisional tail, bounded rolling audio window, correction events.

@@ -1,0 +1,17 @@
+import type { TranscriptionConfig, TranscriptionHypothesis } from '../../shared/transcription'
+
+export type UtilityToHost =
+  | { type: 'ready' }
+  | { type: 'hypothesis'; hypothesis: TranscriptionHypothesis }
+  | { type: 'error'; message: string }
+  | { type: 'decode-error'; message: string }
+  | { type: 'stopped' }
+  | { type: 'ml-lock'; held: boolean }
+
+export type HostToUtility =
+  | { type: 'start'; config: TranscriptionConfig }
+  | { type: 'pcm'; samples: ArrayBuffer }
+  | { type: 'speech-end' }
+  | { type: 'reset' }
+  | { type: 'ml-lock-ack' }
+  | { type: 'stop' }

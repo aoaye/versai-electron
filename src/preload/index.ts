@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
+import type { TranscriptionHypothesis } from '../shared/transcription'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
@@ -36,6 +37,19 @@ const api: VersaiAPI = {
     getVadSnapshot: () => ipcRenderer.invoke('audio:get-vad-snapshot'),
     resetVadSession: () => ipcRenderer.invoke('audio:reset-vad-session'),
     setConsumerPaused: (paused) => ipcRenderer.invoke('audio:set-consumer-paused', paused)
+  },
+  transcription: {
+    start: (config) => ipcRenderer.invoke('transcription:start', config),
+    stop: () => ipcRenderer.invoke('transcription:stop'),
+    getStatus: () => ipcRenderer.invoke('transcription:get-status'),
+    onHypothesis: (callback) => {
+      const handler = (_event: unknown, hypothesis: TranscriptionHypothesis): void =>
+        callback(hypothesis)
+      ipcRenderer.on('transcription:hypothesis', handler)
+      return () => {
+        ipcRenderer.removeListener('transcription:hypothesis', handler)
+      }
+    }
   },
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),

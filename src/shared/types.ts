@@ -411,6 +411,7 @@ export type {
   VersaiSongsApi,
   VersaiStageApi,
   VersaiStreamApi,
+  VersaiTranscriptionApi,
   VersaiWindowApi
 } from './ipc/versaiApi'
 

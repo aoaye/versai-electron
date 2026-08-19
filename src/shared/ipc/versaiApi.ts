@@ -1,5 +1,10 @@
 import type { AudioCaptureStats } from '../audioCapture'
 import type { VadSnapshot } from '../audioVad'
+import type {
+  TranscriptionConfig,
+  TranscriptionHypothesis,
+  TranscriptionStatus
+} from '../transcription'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   AppSettings,
@@ -73,6 +78,13 @@ export interface VersaiAudioApi {
   getVadSnapshot: () => Promise<IpcResponse<VadSnapshot>>
   resetVadSession: () => Promise<IpcResponse<void>>
   setConsumerPaused: (paused: boolean) => Promise<IpcResponse<void>>
+}
+
+export interface VersaiTranscriptionApi {
+  start: (config?: Partial<TranscriptionConfig>) => Promise<IpcResponse<TranscriptionStatus>>
+  stop: () => Promise<IpcResponse<TranscriptionStatus>>
+  getStatus: () => Promise<IpcResponse<TranscriptionStatus>>
+  onHypothesis: (callback: (hypothesis: TranscriptionHypothesis) => void) => () => void
 }
 
 export interface VersaiProjectApi {
@@ -387,6 +399,7 @@ export interface VersaiAPI {
   display: VersaiDisplayApi
   settings: VersaiSettingsApi
   audio: VersaiAudioApi
+  transcription: VersaiTranscriptionApi
   project: VersaiProjectApi
   songs: VersaiSongsApi
   app: VersaiAppApi

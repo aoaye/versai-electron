@@ -1,0 +1,350 @@
+import { join, sep } from 'node:path'
+import { pcm16ToFloat32 } from '../../shared/audioPcm'
+import {
+  MOONSHINE_TINY_BACKEND_ID,
+  type TranscriptionConfig,
+  type TranscriptionEngine,
+  type TranscriptionHypothesis,
+  type TranscriptionPhase,
+  type TranscriptionStatus,
+  defaultTranscriptionConfig
+} from '../../shared/transcription'
+import { getVadPipeline } from '../audio/vadPipeline'
+import {
+  createTranscriptionBackend,
+  hasTranscriptionBackend,
+  registerTranscriptionBackend
+} from './backends'
+import { DecodeScheduler } from './decodeScheduler'
+import { MoonshineTransformersEngine, type CreateAsrFn } from './moonshineTransformersEngine'
+import { withMlLock } from './mlSerialize'
+import type { HostToUtility, UtilityToHost } from './utilityProtocol'
+
+export type UtilityChild = {
+  postMessage: (message: HostToUtility) => void
+  on: (event: 'message' | 'exit', listener: (arg: unknown) => void) => void
+  kill: () => void
+}
+
+export type ForkFn = (modulePath: string) => UtilityChild
+
+export interface TranscriptionHostOptions {
+  inProcess?: boolean
+  fork?: ForkFn
+  utilityModulePath?: string
+  createEngine?: () => TranscriptionEngine
+}
+
+export function createMoonshineTranscriptionEngine(options?: {
+  createAsr?: CreateAsrFn
+  onDecodeError?: (error: unknown) => void
+}): TranscriptionEngine {
+  const decoder = new MoonshineTransformersEngine(options)
+  const scheduler = new DecodeScheduler(decoder, options?.onDecodeError)
+  return {
+    id: decoder.id,
+    capabilities: decoder.capabilities,
+    async start(config) {
+      await decoder.start(config)
+      await scheduler.start(config)
+    },
+    pushAudio: (pcm) => scheduler.pushAudio(pcm),
+    notifySpeechEnd: () => scheduler.notifySpeechEnd(),
+    resetBuffer: () => scheduler.resetBuffer(),
+    onHypothesis: (cb) => scheduler.onHypothesis(cb),
+    stop: () => scheduler.stop()
+  }
+}
+
+export class TranscriptionHost {
+  private phase: TranscriptionPhase = 'idle'
+  private config = defaultTranscriptionConfig()
+  private error: string | null = null
+  private child: UtilityChild | null = null
+  private engine: TranscriptionEngine | null = null
+  private unpcm: (() => void) | null = null
+  private unevents: (() => void) | null = null
+  private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
+  private readonly options: TranscriptionHostOptions
+  private mlLockDepth = 0
+  private mlLockRelease: (() => void) | null = null
+  private startGeneration = 0
+
+  constructor(options: TranscriptionHostOptions = {}) {
+    this.options = options
+  }
+
+  getStatus(): TranscriptionStatus {
+    return {
+      phase: this.phase,
+      backendId: this.config.backendId,
+      modelId: this.config.modelId,
+      policy: this.config.policy,
+      windowMs: this.config.windowMs,
+      error: this.error
+    }
+  }
+
+  onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void {
+    this.listeners.add(cb)
+    return () => {
+      this.listeners.delete(cb)
+    }
+  }
+
+  async start(partial?: Partial<TranscriptionConfig>): Promise<void> {
+    const generation = ++this.startGeneration
+    await this.detach()
+    if (generation !== this.startGeneration) return
+
+    this.config = defaultTranscriptionConfig({
+      ...partial,
+      backendId: partial?.backendId ?? MOONSHINE_TINY_BACKEND_ID
+    })
+    this.error = null
+    this.phase = 'loading'
+
+    try {
+      ensureMoonshineBackendRegistered()
+      const useInProcess = this.options.inProcess === true || !this.options.fork
+      if (useInProcess) {
+        await this.startInProcess()
+      } else {
+        await this.startUtility()
+      }
+      if (generation !== this.startGeneration) {
+        return
+      }
+      this.attachCapture()
+      this.phase = 'running'
+    } catch (error: unknown) {
+      if (generation !== this.startGeneration) return
+      this.phase = 'error'
+      this.error = error instanceof Error ? error.message : String(error)
+      await this.detach()
+      throw error
+    }
+  }
+
+  async stop(): Promise<void> {
+    this.startGeneration += 1
+    await this.detach()
+    if (this.phase !== 'error') this.phase = 'idle'
+  }
+
+  resetSession(): void {
+    this.engine?.resetBuffer?.()
+    this.child?.postMessage({ type: 'reset' })
+  }
+
+  private emitHypothesis(hypothesis: TranscriptionHypothesis): void {
+    for (const listener of this.listeners) {
+      listener(hypothesis)
+    }
+  }
+
+  private async startInProcess(): Promise<void> {
+    const engine =
+      this.options.createEngine?.() ?? createTranscriptionBackend(this.config.backendId)
+    await engine.start(this.config)
+    this.engine = engine
+    engine.onHypothesis((h) => this.emitHypothesis(h))
+  }
+
+  private async startUtility(): Promise<void> {
+    const fork = this.options.fork
+    if (!fork) {
+      throw new Error('Transcription utility fork is not available')
+    }
+    const modulePath = this.options.utilityModulePath ?? resolveTranscriptionUtilityPath(__dirname)
+    const child = fork(modulePath)
+    this.child = child
+
+    await new Promise<void>((resolve, reject) => {
+      let settled = false
+      let handshake: { onReady: () => void; onStartError: (message: string) => void } | undefined
+      const fail = (error: Error): void => {
+        if (settled) return
+        settled = true
+        handshake = undefined
+        clearTimeout(timer)
+        reject(error)
+      }
+      const timer = setTimeout(() => {
+        fail(new Error('Transcription utility did not become ready'))
+      }, 120_000)
+      handshake = {
+        onReady: () => {
+          if (settled) return
+          settled = true
+          handshake = undefined
+          clearTimeout(timer)
+          resolve()
+        },
+        onStartError: (message) => fail(new Error(message))
+      }
+      child.on('message', (arg: unknown) => {
+        if (this.child !== child) return
+        const data = (arg as { data?: UtilityToHost })?.data ?? (arg as UtilityToHost)
+        this.handleUtilityMessage(data, handshake)
+      })
+      child.on('exit', () => {
+        if (this.child !== child) {
+          if (!settled) fail(new Error('Transcription utility process exited'))
+          return
+        }
+        if (!settled) {
+          fail(new Error('Transcription utility process exited'))
+          return
+        }
+        if (this.phase === 'running' || this.phase === 'loading') {
+          this.phase = 'error'
+          this.error = 'Transcription utility process exited'
+          void this.detach()
+        }
+      })
+      child.postMessage({ type: 'start', config: this.config })
+    })
+  }
+
+  private handleUtilityMessage(
+    data: UtilityToHost | undefined,
+    start?: { onReady: () => void; onStartError: (message: string) => void }
+  ): void {
+    if (!data || typeof data !== 'object' || !('type' in data)) return
+    if (data.type === 'ready') {
+      start?.onReady()
+      return
+    }
+    if (data.type === 'hypothesis') {
+      this.emitHypothesis(data.hypothesis)
+      return
+    }
+    if (data.type === 'ml-lock') {
+      void this.handleUtilityMlLock(data.held)
+      return
+    }
+    if (data.type === 'decode-error') {
+      this.error = data.message
+      return
+    }
+    if (data.type === 'error') {
+      this.phase = 'error'
+      this.error = data.message
+      if (start) {
+        start.onStartError(data.message)
+        return
+      }
+      void this.detach()
+    }
+  }
+
+  private async handleUtilityMlLock(held: boolean): Promise<void> {
+    if (held) {
+      await this.acquireMainMlLock()
+      this.child?.postMessage({ type: 'ml-lock-ack' })
+      return
+    }
+    this.releaseMainMlLock()
+  }
+
+  private async acquireMainMlLock(): Promise<void> {
+    this.mlLockDepth += 1
+    if (this.mlLockDepth !== 1) return
+    await new Promise<void>((acquired) => {
+      void withMlLock(async () => {
+        acquired()
+        if (this.mlLockDepth === 0) return
+        await new Promise<void>((resolve) => {
+          this.mlLockRelease = resolve
+        })
+      })
+    })
+  }
+
+  private releaseMainMlLock(): void {
+    if (this.mlLockDepth === 0) return
+    this.mlLockDepth -= 1
+    if (this.mlLockDepth > 0) return
+    const release = this.mlLockRelease
+    this.mlLockRelease = null
+    release?.()
+  }
+
+  private attachCapture(): void {
+    const vad = getVadPipeline()
+    this.unpcm = vad.subscribePcm((pcm16) => {
+      const float = pcm16ToFloat32(pcm16)
+      this.engine?.pushAudio(float)
+      if (this.child) {
+        this.child.postMessage({ type: 'pcm', samples: float.slice().buffer })
+      }
+    })
+    this.unevents = vad.subscribeEvents((event) => {
+      if (event.type !== 'speechEnd') return
+      this.engine?.notifySpeechEnd?.()
+      this.child?.postMessage({ type: 'speech-end' })
+    })
+  }
+
+  private async detach(): Promise<void> {
+    this.unpcm?.()
+    this.unevents?.()
+    this.unpcm = null
+    this.unevents = null
+    this.mlLockDepth = 0
+    const release = this.mlLockRelease
+    this.mlLockRelease = null
+    release?.()
+    if (this.engine) {
+      await this.engine.stop()
+      this.engine = null
+    }
+    if (this.child) {
+      this.child.postMessage({ type: 'stop' })
+      this.child.kill()
+      this.child = null
+    }
+  }
+}
+
+function ensureMoonshineBackendRegistered(): void {
+  if (hasTranscriptionBackend(MOONSHINE_TINY_BACKEND_ID)) return
+  registerTranscriptionBackend(MOONSHINE_TINY_BACKEND_ID, () =>
+    createMoonshineTranscriptionEngine()
+  )
+}
+
+export function resolveTranscriptionUtilityPath(fromDir: string): string {
+  const bundled = join(fromDir, 'transcriptionUtility.js')
+  return bundled.replace(`${sep}app.asar${sep}`, `${sep}app.asar.unpacked${sep}`)
+}
+
+let host: TranscriptionHost | null = null
+
+export function getTranscriptionHost(): TranscriptionHost {
+  if (!host) {
+    host = createDefaultHost()
+  }
+  return host
+}
+
+function createDefaultHost(): TranscriptionHost {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const electron = require('electron') as { utilityProcess?: { fork: ForkFn } }
+    if (electron.utilityProcess?.fork) {
+      return new TranscriptionHost({
+        inProcess: false,
+        fork: (modulePath) => electron.utilityProcess!.fork(modulePath)
+      })
+    }
+  } catch {
+    // Jest / non-Electron
+  }
+  return new TranscriptionHost({ inProcess: true })
+}
+
+export function setTranscriptionHostForTests(next: TranscriptionHost | null): void {
+  host = next
+}
