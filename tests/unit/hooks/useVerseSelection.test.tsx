@@ -59,12 +59,21 @@ function DualVerseGridHarness(): React.ReactElement {
 
 function VerseGridHarness({
   onEnterPreview,
-  columnCount
+  columnCount,
+  browseSequence,
+  onFocusMoved
 }: {
   onEnterPreview?: () => void
   columnCount?: 1 | 2
+  browseSequence?: Array<{ chapter: number; verse: number }>
+  onFocusMoved?: (chapter: number, verse: number) => void
 }): React.ReactElement {
-  const selection = useVerseSelection({ onEnterPreview, columnCount })
+  const selection = useVerseSelection({
+    onEnterPreview,
+    columnCount,
+    browseSequence,
+    onFocusMoved
+  })
   const deps: GlobalKeyboardShortcutDeps = {
     undo: jest.fn(),
     redo: jest.fn(),
@@ -351,5 +360,104 @@ describe('verse-grid keyboard scope', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight', bubbles: true })
     expect(useScriptureStore.getState().selectionFocus?.verse).toBe(16)
     expect(useScriptureStore.getState().selection.segments).toEqual([])
+  })
+
+  it('ArrowDown across a chapter boundary scrolls the next verse into view', () => {
+    const onFocusMoved = jest.fn()
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        versesCount: 30,
+        bookVerses: [
+          {
+            id: 'KJV-11-11-30',
+            translationId: 'KJV',
+            bookNumber: 11,
+            bookName: '1 Kings',
+            bookAbbreviation: '1Ki',
+            chapter: 11,
+            verse: 30,
+            text: '11:30'
+          },
+          {
+            id: 'KJV-11-12-1',
+            translationId: 'KJV',
+            bookNumber: 11,
+            bookName: '1 Kings',
+            bookAbbreviation: '1Ki',
+            chapter: 12,
+            verse: 1,
+            text: '12:1'
+          }
+        ],
+        selection: {
+          translationId: 'KJV',
+          segments: [{ bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 30, end: 30 }]
+        },
+        selectionAnchor: { bookNumber: 11, chapter: 11, verse: 30 },
+        selectionFocus: { bookNumber: 11, chapter: 11, verse: 30 }
+      })
+    })
+    render(
+      <KeyboardScopeProvider>
+        <VerseGridHarness
+          columnCount={1}
+          browseSequence={[
+            { chapter: 11, verse: 28 },
+            { chapter: 11, verse: 29 },
+            { chapter: 11, verse: 30 },
+            { chapter: 12, verse: 1 },
+            { chapter: 12, verse: 2 }
+          ]}
+          onFocusMoved={onFocusMoved}
+        />
+      </KeyboardScopeProvider>
+    )
+    const grid = screen.getByTestId('verse-grid')
+    grid.focus()
+    fireEvent.keyDown(window, { key: 'ArrowDown', bubbles: true })
+    expect(useScriptureStore.getState().selectionFocus).toEqual({
+      bookNumber: 11,
+      chapter: 12,
+      verse: 1
+    })
+    expect(onFocusMoved).toHaveBeenCalledWith(12, 1)
+  })
+
+  it('ArrowDown without focus starts at the active chapter, not the book start', () => {
+    const onFocusMoved = jest.fn()
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 19, bookName: 'Psalm', bookAbbreviation: 'Psa' },
+        activeChapter: 23,
+        versesCount: 6,
+        selection: { translationId: 'KJV', segments: [] },
+        selectionAnchor: null,
+        selectionFocus: null
+      })
+    })
+    render(
+      <KeyboardScopeProvider>
+        <VerseGridHarness
+          columnCount={1}
+          browseSequence={[
+            { chapter: 1, verse: 1 },
+            { chapter: 23, verse: 1 },
+            { chapter: 23, verse: 2 }
+          ]}
+          onFocusMoved={onFocusMoved}
+        />
+      </KeyboardScopeProvider>
+    )
+    const grid = screen.getByTestId('verse-grid')
+    grid.focus()
+    fireEvent.keyDown(window, { key: 'ArrowDown', bubbles: true })
+    expect(useScriptureStore.getState().selectionFocus).toEqual({
+      bookNumber: 19,
+      chapter: 23,
+      verse: 1
+    })
+    expect(onFocusMoved).toHaveBeenCalledWith(23, 1)
   })
 })

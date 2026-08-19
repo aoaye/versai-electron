@@ -249,6 +249,11 @@ export interface AppSettings {
   scriptureVerseLayout?: 'per-verse' | 'continuous'
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
   scriptureViewerColumns?: 1 | 2
+  /**
+   * Operator scripture browse layout. Default `chapter`.
+   * `continuous` is a trial whole-book list (VRS-106); do not promote without a follow-up.
+   */
+  scriptureBrowseMode?: 'chapter' | 'continuous'
   /** Absolute path to church logo for logo output mode; empty/unset = VersAI fallback. */
   churchLogoPath?: string
   /** Default font for non-scripture presentation / slide text on outputs. */

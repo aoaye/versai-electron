@@ -85,7 +85,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   } = useScriptureStore()
 
   const { toast } = useToast()
-  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const { bibleVersionDisplay, scriptureVerseLayout, scriptureBrowseMode } = useSettingsStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
   const verseSelection = useVerseSelection({
@@ -280,7 +280,10 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
 
   const handleChapterClick = async (chapter: number): Promise<void> => {
     if (activeTranslationId) {
-      await selectChapter(activeTranslationId, chapter)
+      // Continuous browse keeps the passage and scrolls; chapter mode resets like VRS-105.
+      await selectChapter(activeTranslationId, chapter, {
+        preserveSelection: scriptureBrowseMode === 'continuous'
+      })
     }
   }
 

@@ -22,6 +22,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           selectedTab: 'buttons',
           scriptureVerseLayout: 'per-verse',
           scriptureViewerColumns: 1,
+          scriptureBrowseMode: 'chapter',
           recentProjects: [],
           startupBehavior: 'dashboard',
           performanceMode: 'balanced',

@@ -287,7 +287,6 @@ function App(): React.JSX.Element {
 
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
-  const activeChapter = useScriptureStore((state) => state.activeChapter)
   const selectedScripture = useScriptureStore((state) => state.selection)
   const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
   const {
@@ -584,7 +583,11 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
       setTransientPreviewSlides(scriptureSlides)
-      setActiveSlideId(scriptureSlides[0]?.id || '')
+      const currentActiveId = usePresentationStore.getState().activeSlideId
+      const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
+      if (!isAlreadyPreviewed) {
+        setActiveSlideId(scriptureSlides[0]?.id || '')
+      }
 
       const activeItem = items.find((it) => it.id === activeServiceId)
       if (scriptureSlides.length === 0) {
@@ -2107,7 +2110,7 @@ function App(): React.JSX.Element {
                   </div>
                 ) : activeLibraryTab === 'scriptures' ? (
                   <ScriptureViewer
-                    key={`${activeBook?.bookNumber ?? ''}-${activeChapter ?? ''}`}
+                    key={`${activeTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
                     onPreviewScripture={handlePreviewScripture}
                     onAddScriptureToFlow={handleAddScriptureToFlow}
                     projectId={activeProject?.id}

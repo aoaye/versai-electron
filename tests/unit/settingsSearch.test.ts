@@ -75,6 +75,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-audio-device')).toBe(true)
   })
 
+  it('matches scripture browse mode keywords', () => {
+    const result = resolveSettingsSearch('whole book')
+    expect(result.section).toBe('media')
+    expect(result.matchingIds?.has('scripture-browse-mode')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

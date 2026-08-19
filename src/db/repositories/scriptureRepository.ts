@@ -134,6 +134,33 @@ export async function getVersesByRange(
 }
 
 /**
+ * Get every verse in a book, ordered by chapter then verse.
+ */
+export async function getVersesByBook(
+  translationId: string,
+  bookNumber: number
+): Promise<ScriptureVerseInfo[]> {
+  const db = getDb()
+  return db
+    .select({
+      id: bibleVerses.id,
+      translationId: bibleVerses.translationId,
+      bookNumber: bibleVerses.bookNumber,
+      bookName: bibleVerses.bookName,
+      bookAbbreviation: bibleVerses.bookAbbreviation,
+      chapter: bibleVerses.chapter,
+      verse: bibleVerses.verse,
+      text: bibleVerses.text
+    })
+    .from(bibleVerses)
+    .where(
+      and(eq(bibleVerses.translationId, translationId), eq(bibleVerses.bookNumber, bookNumber))
+    )
+    .orderBy(asc(bibleVerses.chapter), asc(bibleVerses.verse))
+    .all()
+}
+
+/**
  * Search Bible text by keyword.
  */
 export async function searchVerses(

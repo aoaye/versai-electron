@@ -25,6 +25,7 @@ import {
 } from '../storage/localPreferences'
 
 let previewLoadGeneration = 0
+let bookLoadGeneration = 0
 
 export function emptyScriptureSelection(translationId = ''): ScriptureSelection {
   return { translationId, segments: [] }
@@ -53,6 +54,18 @@ function loadedFromSelection(
   return filterVerses(verses, segments)
 }
 
+function versesInChapter(
+  verses: ScriptureVerseInfo[],
+  bookNumber: number,
+  chapter: number
+): ScriptureVerseInfo[] {
+  return verses.filter((verse) => verse.bookNumber === bookNumber && verse.chapter === chapter)
+}
+
+function sameVerseIds(left: ScriptureVerseInfo[], right: ScriptureVerseInfo[]): boolean {
+  return left.length === right.length && left.every((verse, index) => verse.id === right[index]?.id)
+}
+
 export interface ScriptureState {
   books: ScriptureBookInfo[]
   activeBook: ScriptureBookInfo | null
@@ -63,6 +76,9 @@ export interface ScriptureState {
   selectionAnchor: VerseAnchor | null
   selectionFocus: VerseAnchor | null
   chapterVerses: ScriptureVerseInfo[]
+  bookVerses: ScriptureVerseInfo[]
+  bookVersesLoading: boolean
+  pendingBrowseChapter: number | null
   selectionVerses: ScriptureVerseInfo[]
   loadedVerses: ScriptureVerseInfo[]
   searchResults: ScriptureVerseInfo[]
@@ -97,9 +113,13 @@ export interface ScriptureState {
     verse: number,
     mods: PointerMods
   ) => void
-  moveSelectionFocus: (verse: number) => void
+  moveSelectionFocus: (chapter: number, verse: number) => void
   selectAllInChapter: () => void
   clearSelection: () => void
+  loadBookVerses: (translationId: string, bookNumber: number) => Promise<void>
+  clearBookVerses: () => void
+  setBrowseChapter: (chapter: number) => void
+  consumePendingBrowseChapter: () => void
   loadPreviewVerses: (translationId: string) => Promise<void>
   performSearch: (translationId: string, query: string) => Promise<void>
   setSearchQuery: (query: string) => void
@@ -133,6 +153,9 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   selectionAnchor: null,
   selectionFocus: null,
   chapterVerses: [],
+  bookVerses: [],
+  bookVersesLoading: false,
+  pendingBrowseChapter: null,
   selectionVerses: [],
   loadedVerses: [],
   searchResults: [],
@@ -155,12 +178,16 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   selectBook: async (translationId, book, options) => {
     const keepSelection = options?.preserveSelection === true
     if (!book) {
+      bookLoadGeneration += 1
       set({
         activeBook: null,
         chaptersCount: 0,
         activeChapter: null,
         versesCount: 0,
         chapterVerses: [],
+        bookVerses: [],
+        bookVersesLoading: false,
+        pendingBrowseChapter: null,
         ...(keepSelection ? {} : selectionReset(translationId))
       })
       return
@@ -169,12 +196,16 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     try {
       const res = await window.api.bible.getChaptersCount(translationId, book.bookNumber)
       const count = res.success ? (res.data ?? 0) : 0
+      bookLoadGeneration += 1
       set({
         activeBook: book,
         chaptersCount: count,
         activeChapter: null,
         versesCount: 0,
         chapterVerses: [],
+        bookVerses: [],
+        bookVersesLoading: false,
+        pendingBrowseChapter: null,
         ...(keepSelection ? {} : selectionReset(translationId))
       })
     } catch (err) {
@@ -184,12 +215,25 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
 
   selectChapter: async (translationId, chapter, options) => {
     const keepSelection = options?.preserveSelection === true
-    const { activeBook } = get()
+    const { activeBook, bookVerses } = get()
     if (!activeBook || !chapter) {
       set({
         activeChapter: null,
         versesCount: 0,
         chapterVerses: [],
+        pendingBrowseChapter: null,
+        ...(keepSelection ? {} : selectionReset(translationId))
+      })
+      return
+    }
+
+    const cached = versesInChapter(bookVerses, activeBook.bookNumber, chapter)
+    if (cached.length > 0) {
+      set({
+        activeChapter: chapter,
+        versesCount: cached.length,
+        chapterVerses: cached,
+        pendingBrowseChapter: chapter,
         ...(keepSelection ? {} : selectionReset(translationId))
       })
       return
@@ -206,6 +250,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         activeChapter: chapter,
         versesCount: count,
         chapterVerses: [],
+        pendingBrowseChapter: chapter,
         ...(keepSelection ? {} : selectionReset(translationId))
       })
     } catch (err) {
@@ -223,20 +268,23 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   },
 
   setSelection: (segments, translationId) => {
-    const { selectionVerses, chapterVerses, selection, versesCount } = get()
+    const { selectionVerses, chapterVerses, bookVerses, selection, versesCount } = get()
     const next: ScriptureSelection = {
       translationId: translationId ?? selection.translationId,
       segments
     }
     const cursors = selectionCursorsFromSegments(segments, versesCount)
+    const versePool =
+      bookVerses.length > 0
+        ? bookVerses
+        : selectionVerses.length > 0
+          ? selectionVerses
+          : chapterVerses
     set({
       selection: next,
       selectionAnchor: cursors.anchor,
       selectionFocus: cursors.focus,
-      loadedVerses: loadedFromSelection(
-        selectionVerses.length > 0 ? selectionVerses : chapterVerses,
-        segments
-      )
+      loadedVerses: loadedFromSelection(versePool, segments)
     })
   },
 
@@ -256,17 +304,25 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   },
 
   applyVersePointer: (bookNumber, bookName, chapter, verse, mods) => {
-    const { selection, selectionAnchor, selectionVerses, chapterVerses, versesCount } = get()
+    const { selection, selectionAnchor, selectionVerses, chapterVerses, bookVerses, versesCount } =
+      get()
+    const chapterVerseCount = versesInChapter(bookVerses, bookNumber, chapter).length || versesCount
     const next = applyPointerGesture(
-      expandWholeChapter(selection.segments, bookNumber, bookName, chapter, versesCount),
+      expandWholeChapter(selection.segments, bookNumber, bookName, chapter, chapterVerseCount),
       selectionAnchor,
       bookNumber,
       bookName,
       chapter,
       verse,
-      mods
+      mods,
+      bookVerses.length > 0 ? bookVerses : undefined
     )
-    const versePool = selectionVerses.length > 0 ? selectionVerses : chapterVerses
+    const versePool =
+      bookVerses.length > 0
+        ? bookVerses
+        : selectionVerses.length > 0
+          ? selectionVerses
+          : chapterVerses
     set({
       selection: { ...selection, segments: next.segments },
       selectionAnchor: next.anchor,
@@ -275,22 +331,33 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     })
   },
 
-  moveSelectionFocus: (verse) => {
-    const { activeBook, activeChapter, versesCount } = get()
-    if (!activeBook || !activeChapter || versesCount < 1) return
-    const next = Math.min(versesCount, Math.max(1, verse))
+  moveSelectionFocus: (chapter, verse) => {
+    const { activeBook, bookVerses, versesCount, activeChapter } = get()
+    if (!activeBook || chapter < 1) return
+    const max =
+      versesInChapter(bookVerses, activeBook.bookNumber, chapter).length ||
+      (chapter === activeChapter ? versesCount : 0)
+    if (max < 1) return
+    const next = Math.min(max, Math.max(1, verse))
     set({
       selectionFocus: {
         bookNumber: activeBook.bookNumber,
-        chapter: activeChapter,
+        chapter,
         verse: next
       }
     })
   },
 
   selectAllInChapter: () => {
-    const { activeBook, activeChapter, versesCount, selection, selectionVerses, chapterVerses } =
-      get()
+    const {
+      activeBook,
+      activeChapter,
+      versesCount,
+      selection,
+      selectionVerses,
+      chapterVerses,
+      bookVerses
+    } = get()
     if (!activeBook || !activeChapter || versesCount < 1) return
     const others = selection.segments.filter(
       (segment) => segment.bookNumber !== activeBook.bookNumber || segment.chapter !== activeChapter
@@ -299,7 +366,12 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       ...others,
       ...replaceWithRange(activeBook.bookNumber, activeBook.bookName, activeChapter, 1, versesCount)
     ])
-    const versePool = selectionVerses.length > 0 ? selectionVerses : chapterVerses
+    const versePool =
+      bookVerses.length > 0
+        ? bookVerses
+        : selectionVerses.length > 0
+          ? selectionVerses
+          : chapterVerses
     set({
       selection: { ...selection, segments },
       selectionAnchor: { bookNumber: activeBook.bookNumber, chapter: activeChapter, verse: 1 },
@@ -322,30 +394,103 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     })
   },
 
+  loadBookVerses: async (translationId, bookNumber) => {
+    const generation = ++bookLoadGeneration
+    try {
+      const existing = get().bookVerses[0]
+      const sameBook =
+        existing?.translationId === translationId && existing?.bookNumber === bookNumber
+      set({
+        bookVersesLoading: true,
+        ...(sameBook ? {} : { bookVerses: [] })
+      })
+      const res = await window.api.bible.getVersesByBook(translationId, bookNumber)
+      if (generation !== bookLoadGeneration) return
+      const { activeChapter, pendingBrowseChapter } = get()
+      set({
+        bookVerses: res.success && res.data ? res.data : [],
+        bookVersesLoading: false,
+        pendingBrowseChapter: pendingBrowseChapter ?? activeChapter
+      })
+    } catch (err) {
+      if (generation !== bookLoadGeneration) return
+      console.error('Failed to load book verses:', err)
+      set({ bookVerses: [], bookVersesLoading: false })
+    }
+  },
+
+  clearBookVerses: () => {
+    bookLoadGeneration += 1
+    set({ bookVerses: [], bookVersesLoading: false, pendingBrowseChapter: null })
+  },
+
+  setBrowseChapter: (chapter) => {
+    const { activeBook, activeChapter, bookVerses } = get()
+    if (!activeBook || chapter === activeChapter) return
+    const count = versesInChapter(bookVerses, activeBook.bookNumber, chapter).length
+    if (count < 1) return
+    set({ activeChapter: chapter, versesCount: count })
+  },
+
+  consumePendingBrowseChapter: () => {
+    if (get().pendingBrowseChapter == null) return
+    set({ pendingBrowseChapter: null })
+  },
+
   loadPreviewVerses: async (translationId) => {
-    const generation = ++previewLoadGeneration
-    const { activeBook, activeChapter, selection } = get()
+    const { activeBook, activeChapter, selection, bookVerses } = get()
     if (!activeBook || !activeChapter) {
       set({ chapterVerses: [], selectionVerses: [], loadedVerses: [] })
       return
     }
 
+    const bookCoversBrowse =
+      versesInChapter(bookVerses, activeBook.bookNumber, activeChapter).length > 0
+    const bookCoversSelection = selection.segments.every(
+      (segment) => versesInChapter(bookVerses, segment.bookNumber, segment.chapter).length > 0
+    )
+    // Whole-book cache: keep loaded/selection verse identity stable while only the browse
+    // chapter indicator moves. Prefacing collected with activeChapter reordered cross-chapter slides.
+    if (bookCoversBrowse && bookCoversSelection) {
+      previewLoadGeneration += 1
+      const current = get().selection
+      const nextChapterVerses = versesInChapter(bookVerses, activeBook.bookNumber, activeChapter)
+      const nextLoaded = filterVerses(bookVerses, current.segments)
+      const prev = get()
+      set({
+        chapterVerses: nextChapterVerses,
+        selectionVerses: sameVerseIds(prev.selectionVerses, bookVerses)
+          ? prev.selectionVerses
+          : bookVerses,
+        loadedVerses: sameVerseIds(prev.loadedVerses, nextLoaded) ? prev.loadedVerses : nextLoaded,
+        selection: { ...current, translationId },
+        loading: false
+      })
+      return
+    }
+
     const chapterKeys = new Map<string, { bookNumber: number; chapter: number }>()
-    chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
-      bookNumber: activeBook.bookNumber,
-      chapter: activeChapter
-    })
     for (const segment of selection.segments) {
       chapterKeys.set(`${segment.bookNumber}:${segment.chapter}`, {
         bookNumber: segment.bookNumber,
         chapter: segment.chapter
       })
     }
+    chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
+      bookNumber: activeBook.bookNumber,
+      chapter: activeChapter
+    })
 
+    const generation = ++previewLoadGeneration
     try {
       set({ loading: true })
       const collected: ScriptureVerseInfo[] = []
       for (const target of chapterKeys.values()) {
+        const cached = versesInChapter(get().bookVerses, target.bookNumber, target.chapter)
+        if (cached.length > 0) {
+          collected.push(...cached)
+          continue
+        }
         const res = await window.api.bible.getVersesByRange(
           translationId,
           target.bookNumber,
@@ -356,9 +501,16 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         if (res.success && res.data) collected.push(...res.data)
       }
       if (generation !== previewLoadGeneration) return
-      const current = get().selection
+      const latest = get()
+      const currentBook = latest.activeBook
+      const currentChapter = latest.activeChapter
+      if (!currentBook || !currentChapter) {
+        set({ loading: false })
+        return
+      }
+      const current = latest.selection
       const chapterVerses = collected.filter(
-        (verse) => verse.bookNumber === activeBook.bookNumber && verse.chapter === activeChapter
+        (verse) => verse.bookNumber === currentBook.bookNumber && verse.chapter === currentChapter
       )
       set({
         chapterVerses,

@@ -14,6 +14,7 @@ import {
   getChaptersCount,
   getVersesCount,
   getVersesByRange,
+  getVersesByBook,
   searchVerses,
   getFavoriteScriptures,
   addFavoriteScripture,
@@ -163,6 +164,15 @@ export function registerBibleHandlers(): void {
         z.number().nullable().optional(),
         z.number().nullable().optional()
       ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getVersesByBook',
+    wrapHandler(
+      async (translationId: string, bookNumber: number): Promise<ScriptureVerseInfo[]> =>
+        getVersesByBook(translationId, bookNumber),
+      z.tuple([idSchema, z.number()])
     )
   )
 

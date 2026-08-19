@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { formatReference, isVerseSelected } from '../../../shared/scriptureReference'
 import type { ScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
 import { nextVerseFromArrow, type VerseArrowKey } from '../utils/scriptureViewerLayout'
+import { browseSequenceOriginIndex } from '../utils/scriptureBrowseRows'
 import {
   useKeyboardScope,
   type KeyboardScopeHandlers,
@@ -13,13 +14,17 @@ export function useVerseSelection(options?: {
   onEnterPreview?: () => void
   /** Viewer column setting. Omit for picker sequence mode (chips-per-row is presentational). */
   columnCount?: ScriptureViewerColumns
+  /** Whole-book reading order for continuous browse. Omit for chapter-scoped grids. */
+  browseSequence?: ReadonlyArray<{ chapter: number; verse: number }>
+  onFocusMoved?: (chapter: number, verse: number) => void
 }): {
   formattedReference: string
-  isSelected: (verse: number) => boolean
-  isFocused: (verse: number) => boolean
+  isSelected: (verse: number, chapter?: number) => boolean
+  isFocused: (verse: number, chapter?: number) => boolean
   onVerseClick: (
     verse: number,
-    event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }
+    event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
+    chapter?: number
   ) => void
   selectAllInChapter: () => void
   clearSelection: () => void
@@ -27,6 +32,8 @@ export function useVerseSelection(options?: {
 } {
   const onEnterPreview = options?.onEnterPreview
   const columnCount = options?.columnCount
+  const browseSequence = options?.browseSequence
+  const onFocusMoved = options?.onFocusMoved
   const activeBook = useScriptureStore((s) => s.activeBook)
   const activeChapter = useScriptureStore((s) => s.activeChapter)
   const versesCount = useScriptureStore((s) => s.versesCount)
@@ -40,19 +47,21 @@ export function useVerseSelection(options?: {
   const formattedReference = activeBook ? formatReference(segments) : ''
 
   const isSelected = useCallback(
-    (verse: number) => {
-      if (!activeBook || !activeChapter) return false
-      return isVerseSelected(segments, activeBook.bookNumber, activeChapter, verse)
+    (verse: number, chapter?: number) => {
+      const targetChapter = chapter ?? activeChapter
+      if (!activeBook || !targetChapter) return false
+      return isVerseSelected(segments, activeBook.bookNumber, targetChapter, verse)
     },
     [activeBook, activeChapter, segments]
   )
 
   const isFocused = useCallback(
-    (verse: number) => {
-      if (!activeBook || !activeChapter || !selectionFocus) return false
+    (verse: number, chapter?: number) => {
+      const targetChapter = chapter ?? activeChapter
+      if (!activeBook || !targetChapter || !selectionFocus) return false
       return (
         selectionFocus.bookNumber === activeBook.bookNumber &&
-        selectionFocus.chapter === activeChapter &&
+        selectionFocus.chapter === targetChapter &&
         selectionFocus.verse === verse
       )
     },
@@ -60,9 +69,14 @@ export function useVerseSelection(options?: {
   )
 
   const onVerseClick = useCallback(
-    (verse: number, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
-      if (!activeBook || !activeChapter) return
-      applyVersePointer(activeBook.bookNumber, activeBook.bookName, activeChapter, verse, {
+    (
+      verse: number,
+      event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean },
+      chapter?: number
+    ) => {
+      const targetChapter = chapter ?? activeChapter
+      if (!activeBook || !targetChapter) return
+      applyVersePointer(activeBook.bookNumber, activeBook.bookName, targetChapter, verse, {
         shift: event.shiftKey,
         ctrl: event.ctrlKey || event.metaKey
       })
@@ -72,7 +86,30 @@ export function useVerseSelection(options?: {
 
   const moveFocus = useCallback(
     (key: VerseArrowKey, shift: boolean, ctrl: boolean): boolean => {
-      if (!activeBook || !activeChapter || versesCount < 1) return true
+      if (!activeBook || !activeChapter) return true
+      if (browseSequence && browseSequence.length > 0) {
+        const delta = key === 'ArrowDown' ? 1 : key === 'ArrowUp' ? -1 : 0
+        if (delta === 0) return true
+        const originIndex = browseSequenceOriginIndex(
+          browseSequence,
+          selectionFocus,
+          activeChapter,
+          delta > 0
+        )
+        const next = browseSequence[originIndex + delta]
+        if (!next) return true
+        if ((ctrl && !shift) || (!shift && segments.length > 0)) {
+          moveSelectionFocus(next.chapter, next.verse)
+        } else {
+          applyVersePointer(activeBook.bookNumber, activeBook.bookName, next.chapter, next.verse, {
+            shift,
+            ctrl: false
+          })
+        }
+        onFocusMoved?.(next.chapter, next.verse)
+        return true
+      }
+      if (versesCount < 1) return true
       const layout = columnCount ?? 'sequence'
       if (
         layout !== 'sequence' &&
@@ -90,21 +127,25 @@ export function useVerseSelection(options?: {
       // when the grid is empty; once verses are selected it only moves focus so
       // a composed reference is not destroyed (ticket: move the focus cursor).
       if ((ctrl && !shift) || (!shift && segments.length > 0)) {
-        moveSelectionFocus(next)
+        moveSelectionFocus(activeChapter, next)
+        onFocusMoved?.(activeChapter, next)
         return true
       }
       applyVersePointer(activeBook.bookNumber, activeBook.bookName, activeChapter, next, {
         shift,
         ctrl: false
       })
+      onFocusMoved?.(activeChapter, next)
       return true
     },
     [
       activeBook,
       activeChapter,
       applyVersePointer,
+      browseSequence,
       columnCount,
       moveSelectionFocus,
+      onFocusMoved,
       segments.length,
       selectionFocus,
       versesCount
@@ -132,7 +173,7 @@ export function useVerseSelection(options?: {
         applyVersePointer(
           activeBook.bookNumber,
           activeBook.bookName,
-          activeChapter,
+          selectionFocus.chapter,
           selectionFocus.verse,
           { shift: false, ctrl: true }
         )

@@ -210,6 +210,10 @@ export interface VersaiBibleApi {
     start?: number | null,
     end?: number | null
   ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  getVersesByBook: (
+    translationId: string,
+    bookNumber: number
+  ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
   search: (
     translationId: string,
     query: string,

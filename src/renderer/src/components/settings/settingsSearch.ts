@@ -136,6 +136,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['scripture', 'columns', 'viewer', 'layout', 'two column']
   },
   {
+    id: 'scripture-browse-mode',
+    section: 'media',
+    label: 'Scripture Browse Mode',
+    keywords: ['scripture', 'continuous', 'whole book', 'scroll', 'chapter', 'browse']
+  },
+  {
     id: 'live-audio-capture',
     section: 'audio',
     label: 'Enable audio capture',
