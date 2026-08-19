@@ -17,6 +17,7 @@ import type {
   AutosaveWriteResult,
   DisplayInfo,
   FavoriteScriptureInfo,
+  HydratedCanonicalRef,
   IpcResponse,
   MediaFolder,
   MediaInfo,
@@ -242,6 +243,15 @@ export interface VersaiBibleApi {
     query: string,
     limit?: number
   ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  hydrateCanonicalRefs: (
+    translationId: string,
+    refs: Array<{
+      canonicalVerseId: string
+      spanEndVerseId: string
+      score: number
+      sources: Array<'reference' | 'lexical' | 'semantic'>
+    }>
+  ) => Promise<IpcResponse<HydratedCanonicalRef[]>>
   getFavorites: () => Promise<IpcResponse<FavoriteScriptureInfo[]>>
   addFavorite: (
     bookNumber: number,
@@ -408,6 +418,7 @@ export interface VersaiRetrievalApi {
       languageTag?: string | null
       surface?: 'manual' | 'live'
       limit?: number
+      semanticK?: number
     }
   ) => Promise<IpcResponse<RetrievalSearchResult>>
 }

@@ -1,33 +1,22 @@
 import { eq, and, asc, like, gte, lte } from 'drizzle-orm'
 import { getDb } from '../db'
 import { bibleVerses, favoriteScriptures } from '../schema'
+import { parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
+import { getBookNumberForId } from './bookAliasRepository'
+import type { HydratedCanonicalRef } from '../../shared/types'
+import type { RetrievalSource } from '../../shared/retrieval/fusion'
 
-export interface ScriptureBookInfo {
-  bookNumber: number
-  bookName: string
-  bookAbbreviation: string
-}
-
-export interface ScriptureVerseInfo {
-  id: string
-  translationId: string
-  bookNumber: number
-  bookName: string
-  bookAbbreviation: string
-  chapter: number
-  verse: number
-  text: string
-}
-
-export interface FavoriteScriptureInfo {
-  id: string
-  bookNumber: number
-  bookName: string
-  chapter: number
-  verseStart: number
-  verseEnd: number
-  createdAt: Date
-}
+export type {
+  ScriptureBookInfo,
+  ScriptureVerseInfo,
+  FavoriteScriptureInfo,
+  HydratedCanonicalRef
+} from '../../shared/types'
+import type {
+  ScriptureBookInfo,
+  ScriptureVerseInfo,
+  FavoriteScriptureInfo
+} from '../../shared/types'
 
 /**
  * Fetch list of distinct books available in a translation.
@@ -185,6 +174,56 @@ export async function searchVerses(
     .orderBy(asc(bibleVerses.bookNumber), asc(bibleVerses.chapter), asc(bibleVerses.verse))
     .limit(limit)
     .all()
+}
+
+/**
+ * Resolve retrieval candidates (canonical ids) into display verses for one translation.
+ */
+export async function hydrateCanonicalRefs(
+  translationId: string,
+  refs: readonly {
+    canonicalVerseId: string
+    spanEndVerseId: string
+    score: number
+    sources: RetrievalSource[]
+  }[]
+): Promise<HydratedCanonicalRef[]> {
+  const hydrated: HydratedCanonicalRef[] = []
+  for (const ref of refs) {
+    const start = parseCanonicalVerseId(ref.canonicalVerseId)
+    const end = parseCanonicalVerseId(ref.spanEndVerseId || ref.canonicalVerseId)
+    if (!start || !end || start.bookId !== end.bookId) continue
+    if (end.chapter < start.chapter) continue
+    const bookNumber = getBookNumberForId(start.bookId)
+    if (bookNumber == null) continue
+
+    const verses: ScriptureVerseInfo[] = []
+    for (let chapter = start.chapter; chapter <= end.chapter; chapter += 1) {
+      const chapterVerses = await getVersesByRange(translationId, bookNumber, chapter)
+      for (const verse of chapterVerses) {
+        if (chapter === start.chapter && verse.verse < start.verse) continue
+        if (chapter === end.chapter && verse.verse > end.verse) continue
+        verses.push(verse)
+      }
+    }
+    const first = verses[0]
+    if (!first) continue
+    hydrated.push({
+      canonicalVerseId: ref.canonicalVerseId,
+      spanEndVerseId: ref.spanEndVerseId || ref.canonicalVerseId,
+      bookNumber: first.bookNumber,
+      bookName: first.bookName,
+      bookAbbreviation: first.bookAbbreviation,
+      chapter: first.chapter,
+      verseStart: start.verse,
+      verseEnd: end.verse,
+      endChapter: end.chapter,
+      text: verses.map((verse) => verse.text).join(' '),
+      score: ref.score,
+      sources: ref.sources
+    })
+  }
+  return hydrated
 }
 
 /**

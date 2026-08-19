@@ -40,6 +40,14 @@ describe('resolveKeyboardScope', () => {
     root.remove()
   })
 
+  it('recognizes the result-list scope used by scripture search results', () => {
+    const root = document.createElement('div')
+    root.setAttribute('data-kbd-scope', 'result-list')
+    document.body.appendChild(root)
+    expect(resolveKeyboardScope(root)).toBe('result-list')
+    root.remove()
+  })
+
   it('ignores unknown scope attributes and non-text inputs', () => {
     const unknown = document.createElement('div')
     unknown.setAttribute('data-kbd-scope', 'not-a-scope')

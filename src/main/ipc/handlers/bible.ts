@@ -16,11 +16,13 @@ import {
   getVersesByRange,
   getVersesByBook,
   searchVerses,
+  hydrateCanonicalRefs,
   getFavoriteScriptures,
   addFavoriteScripture,
   deleteFavoriteScripture,
   type ScriptureVerseInfo,
-  type FavoriteScriptureInfo
+  type FavoriteScriptureInfo,
+  type HydratedCanonicalRef
 } from '../../../db/repositories/scriptureRepository'
 import { getMainWindow } from '../../windowManager'
 import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
@@ -183,6 +185,34 @@ export function registerBibleHandlers(): void {
       async (translationId: string, query: string, limit?: number): Promise<ScriptureVerseInfo[]> =>
         searchVerses(translationId, query, limit),
       z.tuple([idSchema, z.string(), z.number().optional()])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:hydrateCanonicalRefs',
+    wrapHandler(
+      async (
+        translationId: string,
+        refs: Array<{
+          canonicalVerseId: string
+          spanEndVerseId: string
+          score: number
+          sources: Array<'reference' | 'lexical' | 'semantic'>
+        }>
+      ): Promise<HydratedCanonicalRef[]> => hydrateCanonicalRefs(translationId, refs),
+      z.tuple([
+        idSchema,
+        z
+          .array(
+            z.object({
+              canonicalVerseId: z.string().min(1),
+              spanEndVerseId: z.string().min(1),
+              score: z.number(),
+              sources: z.array(z.enum(['reference', 'lexical', 'semantic']))
+            })
+          )
+          .max(50)
+      ])
     )
   )
 

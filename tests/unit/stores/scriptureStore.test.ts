@@ -16,6 +16,9 @@ const mockGetVersesCount = jest.fn()
 const mockGetVersesByRange = jest.fn()
 const mockGetVersesByBook = jest.fn()
 const mockSearch = jest.fn()
+const mockHydrateCanonicalRefs = jest.fn()
+const mockRetrievalSearch = jest.fn()
+const mockGetModelStatus = jest.fn()
 const mockGetFavorites = jest.fn()
 const mockAddFavorite = jest.fn()
 const mockDeleteFavorite = jest.fn()
@@ -30,9 +33,14 @@ beforeAll(() => {
         getVersesByRange: mockGetVersesByRange,
         getVersesByBook: mockGetVersesByBook,
         search: mockSearch,
+        hydrateCanonicalRefs: mockHydrateCanonicalRefs,
         getFavorites: mockGetFavorites,
         addFavorite: mockAddFavorite,
         deleteFavorite: mockDeleteFavorite
+      },
+      retrieval: {
+        search: mockRetrievalSearch,
+        getModelStatus: mockGetModelStatus
       }
     }
   } as unknown as Window & typeof globalThis
@@ -79,10 +87,17 @@ describe('ScriptureStore', () => {
         selectionVerses: [],
         loadedVerses: [],
         searchResults: [],
+        retrievalResults: [],
+        retrievalPartialSemantic: false,
+        retrievalSearchError: null,
+        retrievalSemanticAvailable: null,
+        retrievalSensitivity: 'normal',
+        retrievalProfileVersion: null,
         favorites: [],
         recents: [],
         loading: false,
-        searchQuery: ''
+        searchQuery: '',
+        lastSearchBackend: 'retrieval'
       })
     })
   })
@@ -1008,5 +1023,225 @@ describe('ScriptureStore', () => {
     })
     expect(useScriptureStore.getState().bookVerses).toEqual([])
     expect(useScriptureStore.getState().pendingBrowseChapter).toBeNull()
+  })
+
+  it('runs retrieval search, hydrates candidates, and records degraded semantic state', async () => {
+    mockRetrievalSearch.mockResolvedValueOnce({
+      success: true,
+      data: {
+        query: 'loved the world',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 0.5,
+            sources: ['lexical', 'semantic'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: true }
+      }
+    })
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          canonicalVerseId: 'JHN.3.16',
+          spanEndVerseId: 'JHN.3.16',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verseStart: 16,
+          verseEnd: 16,
+          text: 'For God so loved the world',
+          score: 0.5,
+          sources: ['lexical', 'semantic']
+        }
+      ]
+    })
+
+    await act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('WEB', 'loved the world')
+    })
+
+    expect(mockRetrievalSearch).toHaveBeenCalledWith('loved the world', {
+      translationIds: ['WEB'],
+      surface: 'manual',
+      limit: 20,
+      semanticK: 20
+    })
+    expect(mockHydrateCanonicalRefs).toHaveBeenCalled()
+    const state = useScriptureStore.getState()
+    expect(state.retrievalResults).toHaveLength(1)
+    expect(state.retrievalResults[0]?.canonicalVerseId).toBe('JHN.3.16')
+    expect(state.retrievalPartialSemantic).toBe(true)
+    expect(state.retrievalProfileVersion).toBe('v1.0.0')
+    expect(state.lastSearchBackend).toBe('retrieval')
+  })
+
+  it('ignores stale retrieval responses when a newer search supersedes them', async () => {
+    let resolveFirst: (value: unknown) => void = () => undefined
+    mockRetrievalSearch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+    )
+    mockRetrievalSearch.mockResolvedValueOnce({
+      success: true,
+      data: {
+        query: 'second',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [],
+        partial: { semantic: false }
+      }
+    })
+    mockHydrateCanonicalRefs.mockResolvedValue({ success: true, data: [] })
+
+    const first = act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('WEB', 'first')
+    })
+    await act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('WEB', 'second')
+    })
+    resolveFirst({
+      success: true,
+      data: {
+        query: 'first',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 1,
+            sources: ['lexical'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false }
+      }
+    })
+    await first
+    expect(useScriptureStore.getState().searchQuery).toBe('second')
+    expect(useScriptureStore.getState().retrievalResults).toEqual([])
+  })
+
+  it('keeps substring fallback results when a slower retrieval completes later', async () => {
+    let resolveRetrieval: (value: unknown) => void = () => undefined
+    mockRetrievalSearch.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveRetrieval = resolve
+        })
+    )
+    mockSearch.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          id: 'WEB-1',
+          translationId: 'WEB',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'For God so loved the world'
+        }
+      ]
+    })
+
+    const retrieval = act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('WEB', 'loved')
+    })
+    await act(async () => {
+      await useScriptureStore.getState().performSearch('WEB', 'loved')
+    })
+    resolveRetrieval({
+      success: true,
+      data: {
+        query: 'loved',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 1,
+            sources: ['semantic'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: true }
+      }
+    })
+    await retrieval
+    const state = useScriptureStore.getState()
+    expect(state.lastSearchBackend).toBe('like')
+    expect(state.searchResults).toHaveLength(1)
+    expect(state.retrievalResults).toEqual([])
+    expect(state.retrievalPartialSemantic).toBe(false)
+  })
+
+  it('records a search error when hydrate fails with candidates present', async () => {
+    mockRetrievalSearch.mockResolvedValueOnce({
+      success: true,
+      data: {
+        query: 'loved',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 1,
+            sources: ['semantic'],
+            chunkIds: []
+          }
+        ],
+        partial: { semantic: false }
+      }
+    })
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({ success: true, data: [] })
+    await act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('WEB', 'loved')
+    })
+    expect(useScriptureStore.getState().retrievalSearchError).toMatch(/could not be shown/i)
+    expect(useScriptureStore.getState().retrievalResults).toEqual([])
+  })
+
+  it('marks semantic unavailable when no active index-ready model exists', async () => {
+    mockGetModelStatus.mockResolvedValueOnce({
+      success: true,
+      data: {
+        desiredTier: 'balanced',
+        activeModelId: null,
+        models: [
+          {
+            phase: 'idle',
+            modelInstalled: false,
+            artifactsInstalled: [],
+            indexReady: false,
+            isActive: false,
+            isDesired: true,
+            manifest: {
+              id: 'm1',
+              tier: 'balanced',
+              displayName: 'Balanced',
+              hfModelId: 'x',
+              embeddingDimension: 384
+            }
+          }
+        ]
+      }
+    })
+    await act(async () => {
+      await useScriptureStore.getState().refreshRetrievalAvailability()
+    })
+    expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(false)
   })
 })
