@@ -26,6 +26,7 @@ import { getMainWindow } from '../../windowManager'
 import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
 import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
 import { scheduleChunkGeneration } from '../../chunkGenerationDriver'
+import { parseScriptureReferenceQuery } from '../../referenceParserService'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
 
@@ -207,5 +208,18 @@ export function registerBibleHandlers(): void {
   ipcMain.handle(
     'bible:deleteFavorite',
     wrapHandler(async (id: string) => deleteFavoriteScripture(id), z.tuple([idSchema]))
+  )
+
+  ipcMain.handle(
+    'bible:parseReference',
+    wrapHandler(
+      async (input: string, languageTag?: string | null, mode?: 'typed' | 'spoken' | 'auto') =>
+        parseScriptureReferenceQuery(input, languageTag, mode ?? 'auto'),
+      z.tuple([
+        z.string(),
+        z.string().nullable().optional(),
+        z.enum(['typed', 'spoken', 'auto']).optional()
+      ])
+    )
   )
 }

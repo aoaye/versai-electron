@@ -591,7 +591,7 @@ Int8 in-memory `VectorIndex` with 64-byte `VRSI` sidecar matrix, SQLite `embeddi
 `scripture_fts` (porter unicode61) over verse + chunk `search_text`; `FtsLexicalSearchEngine` filters by translation and ranks with FTS5 `rank`. No search UI (VRS-132).
 
 ### VRS-130 — Implement the Reference Parser
-Canonical references from typed and spoken forms ("Romans chapter eight verse twenty-eight") using VRS-111 aliases plus spoken numbers. Deterministic; no LLM.
+Typed + English spoken parser wrapping VRS-104 grammar; `book_aliases` in main; `bible:parseReference` IPC. Fusion ranking stays VRS-131.
 
 ### VRS-131 — Add Fusion and Expansion, Then Select the V1 Retrieval Profile
 Rank-fuse reference, lexical, and semantic evidence; expand adjacent hits into bounded range candidates. Rerun the VRS-125 harness over production candidates and record the versioned manual/live chunk, fusion, threshold, and span profiles.
