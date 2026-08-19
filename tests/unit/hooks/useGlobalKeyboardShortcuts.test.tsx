@@ -136,6 +136,14 @@ describe('handleGlobalKeyDown', () => {
     expect(d.setClear).not.toHaveBeenCalled()
   })
 
+  it('does not advance live slides while a result-list scope is active', () => {
+    const d = deps({ activeScope: 'result-list' })
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'ArrowLeft' }), d)
+    expect(d.prevSlide).not.toHaveBeenCalled()
+  })
+
   it('dispatches every default binding when no scope is focused', () => {
     const d = deps()
     handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)

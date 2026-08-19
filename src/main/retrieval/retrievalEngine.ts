@@ -24,6 +24,7 @@ export interface RetrievalSearchOptions {
   languageTag?: string | null
   surface?: RetrievalSurface
   limit?: number
+  semanticK?: number
 }
 
 export interface RetrievalEngineDeps {
@@ -154,6 +155,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
           ? options.translationIds
           : profile.defaultTranslationIds
       const limit = options.limit && options.limit > 0 ? Math.min(options.limit, 50) : profile.limit
+      const semanticK =
+        options.semanticK && options.semanticK > 0
+          ? Math.min(options.semanticK, 50)
+          : profile.semanticK
 
       if (!query) {
         return {
@@ -176,7 +181,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       let semanticHits: SourceHit[] = []
       let semanticPartial = false
       const semanticResult = await withTimeout(
-        deps.semanticSearch(query, profile.semanticK),
+        deps.semanticSearch(query, semanticK),
         profile.semanticTimeoutMs
       )
       if (semanticResult === undefined || semanticResult === null) {

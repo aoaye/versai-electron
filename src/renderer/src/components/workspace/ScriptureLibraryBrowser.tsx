@@ -31,6 +31,8 @@ import {
 import { useVerseSelection } from '../../hooks/useVerseSelection'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { getScripturePickerDensity } from './scripturePickerDensity'
+import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
+import type { RetrievalSensitivity } from '../../../../shared/retrieval/sensitivity'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -68,10 +70,16 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     activeChapter,
     versesCount,
     searchResults,
+    retrievalResults,
+    retrievalPartialSemantic,
+    retrievalSearchError,
+    retrievalSemanticAvailable,
+    retrievalSensitivity,
     favorites,
     recents,
     loading,
     searchQuery,
+    lastSearchBackend,
     fetchBooks,
     selectBook,
     selectChapter,
@@ -79,6 +87,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     ensureBookAndChapter,
     loadPreviewVerses,
     performSearch,
+    performRetrievalSearch,
+    setRetrievalSensitivity,
+    refreshRetrievalAvailability,
     fetchFavorites,
     toggleFavorite,
     loadRecentsForProject,
@@ -135,6 +146,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       chapter: number
       verseStart: number
       verseEnd: number
+      endChapter?: number
     }
   } | null>(null)
 
@@ -155,6 +167,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       chapter: number
       verseStart: number
       verseEnd: number
+      endChapter?: number
     }
   ): void => {
     e.preventDefault()
@@ -182,10 +195,18 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       chapter: number
       verseStart: number
       verseEnd: number
+      endChapter?: number
     }
   ): Promise<void> => {
     if (!activeTranslationId) return
-    await loadPassage(item.bookNumber, item.bookName, item.chapter, item.verseStart, item.verseEnd)
+    await loadPassage(
+      item.bookNumber,
+      item.bookName,
+      item.chapter,
+      item.verseStart,
+      item.verseEnd,
+      item.endChapter
+    )
     if (action === 'preview') return
 
     const verses = useScriptureStore.getState().loadedVerses
@@ -227,10 +248,36 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
   const [searchMode, setSearchMode] = useState<'reference' | 'keyword'>('reference')
   const [searchInput, setSearchInput] = useState('')
+  const [highlightedResult, setHighlightedResult] = useState(0)
   const [refSearchValue, setRefSearchValue] = useState('')
   const [refInputFocused, setRefInputFocused] = useState(false)
   const lastInputLength = React.useRef(0)
   const composedRef = refInputFocused ? refSearchValue : verseSelection.formattedReference
+
+  const resultListHandlers = React.useMemo(
+    () => ({
+      ArrowDown: () => {
+        const state = useScriptureStore.getState()
+        const count = Math.max(state.retrievalResults.length, state.searchResults.length)
+        setHighlightedResult((index) => Math.min(index + 1, Math.max(count - 1, 0)))
+        return true
+      },
+      ArrowUp: () => {
+        setHighlightedResult((index) => Math.max(index - 1, 0))
+        return true
+      },
+      ArrowLeft: () => true,
+      ArrowRight: () => true
+    }),
+    []
+  )
+  const resultListScope = useKeyboardScope('result-list', resultListHandlers)
+
+  useEffect(() => {
+    if (subTab === 'search' && searchMode === 'keyword') {
+      void refreshRetrievalAvailability()
+    }
+  }, [subTab, searchMode, refreshRetrievalAvailability])
 
   const handleRefInputFocus = (): void => {
     setRefSearchValue(verseSelection.formattedReference)
@@ -288,13 +335,27 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   }
 
-  // Handle keyword search submit
+  // Handle semantic retrieval search submit
   const handleSearchSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
     if (activeTranslationId && searchInput.trim()) {
-      performSearch(activeTranslationId, searchInput)
+      setHighlightedResult(0)
+      void performRetrievalSearch(activeTranslationId, searchInput)
     }
   }
+
+  const handleLikeFallback = (): void => {
+    if (activeTranslationId && searchInput.trim()) {
+      setHighlightedResult(0)
+      void performSearch(activeTranslationId, searchInput)
+    }
+  }
+
+  const sensitivityOptions: Array<{ id: RetrievalSensitivity; label: string }> = [
+    { id: 'low', label: 'Low' },
+    { id: 'normal', label: 'Normal' },
+    { id: 'high', label: 'High' }
+  ]
 
   // Load full passage (from favorites / recents / search results clicks)
   const loadPassage = async (
@@ -302,7 +363,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     bookName: string,
     chapter: number,
     start: number,
-    end: number
+    end: number,
+    endChapter?: number
   ): Promise<void> => {
     if (!activeTranslationId) return
     const book = books.find((b) => b.bookNumber === bookNumber) || {
@@ -311,14 +373,28 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       bookAbbreviation: bookName.substring(0, 3)
     }
     await selectBook(activeTranslationId, book)
+    const spanEndChapter = endChapter && endChapter > chapter ? endChapter : chapter
+    let segments = segmentsFromLegacyRange(bookNumber, bookName, chapter, start, end)
+    if (spanEndChapter !== chapter) {
+      const countRes = await window.api.bible.getVersesCount(
+        activeTranslationId,
+        bookNumber,
+        chapter
+      )
+      const lastInStart = countRes.success && countRes.data ? countRes.data : start
+      segments = [
+        { bookNumber, bookName, chapter, start, end: lastInStart },
+        { bookNumber, bookName, chapter: spanEndChapter, start: 1, end }
+      ]
+    }
     await applyScriptureRef({
       bookNumber,
       bookName,
       chapter,
       verseStart: start,
-      verseEnd: end,
+      verseEnd: spanEndChapter === chapter ? end : start,
       translationId: activeTranslationId,
-      segments: segmentsFromLegacyRange(bookNumber, bookName, chapter, start, end)
+      segments
     })
     setRefInputFocused(false)
     setSubTab('lookup')
@@ -638,7 +714,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                     : 'border-transparent text-text-muted hover:text-text-primary'
                 }`}
               >
-                By Keyword
+                Semantic
               </Button>
             </div>
 
@@ -667,41 +743,91 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               <div className="flex-1 overflow-hidden flex flex-col">
                 <form
                   onSubmit={handleSearchSubmit}
-                  className="p-sm border-b border-border-subtle/50 flex gap-2xs shrink-0"
+                  className="p-sm border-b border-border-subtle/50 flex flex-col gap-2xs shrink-0"
                 >
-                  <div className="relative flex-1 flex items-center">
-                    <MagnifyingGlass
-                      size={12}
-                      className="absolute left-xs text-text-muted pointer-events-none"
-                    />
-                    <Input
-                      type="text"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      placeholder="Enter keyword (e.g. grace, love)..."
-                      className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
-                    />
+                  <div className="flex gap-2xs">
+                    <div className="relative flex-1 flex items-center">
+                      <MagnifyingGlass
+                        size={12}
+                        className="absolute left-xs text-text-muted pointer-events-none"
+                      />
+                      <Input
+                        type="text"
+                        value={searchInput}
+                        onChange={(e) => setSearchInput(e.target.value)}
+                        placeholder="Ask or quote (e.g. God so loved the world)..."
+                        className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={!searchInput.trim()}
+                      className="px-sm py-[4px] h-auto min-h-0 bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
+                    >
+                      Search
+                    </Button>
                   </div>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    disabled={!searchInput.trim()}
-                    className="px-sm py-[4px] h-auto min-h-0 bg-action-primary text-white font-semibold rounded hover:bg-action-primary-hover disabled:opacity-40 cursor-pointer"
-                  >
-                    Search
-                  </Button>
+                  <div className="flex items-center justify-between gap-2xs px-2xs">
+                    <div className="flex items-center gap-2xs">
+                      <span className="text-[9px] text-text-muted uppercase tracking-wide">
+                        Sensitivity
+                      </span>
+                      {sensitivityOptions.map((option) => (
+                        <Button
+                          key={option.id}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setRetrievalSensitivity(option.id)}
+                          className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
+                            retrievalSensitivity === option.id
+                              ? 'bg-action-accent/20 text-action-primary'
+                              : 'text-text-muted hover:text-text-primary'
+                          }`}
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  {(retrievalSemanticAvailable === false ||
+                    retrievalPartialSemantic ||
+                    retrievalSearchError) && (
+                    <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2xs py-[3px] text-[9px] text-amber-200">
+                      {retrievalSearchError
+                        ? retrievalSearchError
+                        : retrievalSemanticAvailable === false
+                          ? 'Semantic model or index is not ready. Results use lexical matching only.'
+                          : 'Semantic ranking timed out or is unavailable. Showing lexical/reference matches.'}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleLikeFallback}
+                        disabled={!searchInput.trim()}
+                        className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
+                      >
+                        Try substring fallback
+                      </Button>
+                    </div>
+                  )}
                 </form>
 
-                {/* Results */}
-                <div className="flex-1 overflow-y-auto p-xs flex flex-col gap-[3px]">
+                <div
+                  {...resultListScope}
+                  className="flex-1 overflow-y-auto p-xs flex flex-col gap-[3px] outline-none"
+                >
                   {loading ? (
                     <div className="flex flex-col items-center justify-center py-xl text-text-muted gap-2xs">
                       <Spinner size={16} className="animate-spin text-action-primary" />
                       <span className="text-[10px]">Searching scripture...</span>
                     </div>
-                  ) : searchResults.length > 0 ? (
-                    searchResults.map((v) => (
+                  ) : searchMode === 'keyword' &&
+                    lastSearchBackend === 'like' &&
+                    searchResults.length > 0 ? (
+                    searchResults.map((v, index) => (
                       <div
                         key={v.id}
                         onClick={() =>
@@ -716,25 +842,89 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                             verseEnd: v.verse
                           })
                         }
-                        className="p-xs bg-background/40 hover:bg-background-secondary rounded border border-border-subtle/30 cursor-pointer transition-colors"
+                        className={`p-xs rounded border cursor-pointer transition-colors ${
+                          index === highlightedResult
+                            ? 'bg-action-accent/15 border-action-primary/50'
+                            : 'bg-background/40 hover:bg-background-secondary border-border-subtle/30'
+                        }`}
                       >
                         <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
                           <span>
                             {v.bookName} {v.chapter}:{v.verse}
                           </span>
+                          <span className="text-[8px] text-text-muted font-normal">substring</span>
                         </div>
                         <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
                           {v.text}
                         </p>
                       </div>
                     ))
+                  ) : retrievalResults.length > 0 ? (
+                    retrievalResults.map((row, index) => (
+                      <div
+                        key={`${row.canonicalVerseId}-${row.spanEndVerseId}`}
+                        onClick={() =>
+                          loadPassage(
+                            row.bookNumber,
+                            row.bookName,
+                            row.chapter,
+                            row.verseStart,
+                            row.verseEnd,
+                            row.endChapter
+                          )
+                        }
+                        onContextMenu={(e) =>
+                          handleContextMenu(e, {
+                            bookNumber: row.bookNumber,
+                            bookName: row.bookName,
+                            chapter: row.chapter,
+                            verseStart: row.verseStart,
+                            verseEnd: row.verseEnd,
+                            endChapter: row.endChapter
+                          })
+                        }
+                        className={`p-xs rounded border cursor-pointer transition-colors ${
+                          index === highlightedResult
+                            ? 'bg-action-accent/15 border-action-primary/50'
+                            : 'bg-background/40 hover:bg-background-secondary border-border-subtle/30'
+                        }`}
+                      >
+                        <div className="flex justify-between font-bold text-[10px] text-action-primary mb-[2px]">
+                          <span>
+                            {row.bookName}{' '}
+                            {row.endChapter && row.endChapter !== row.chapter
+                              ? `${row.chapter}:${row.verseStart}–${row.endChapter}:${row.verseEnd}`
+                              : `${row.chapter}:${
+                                  row.verseStart === row.verseEnd
+                                    ? row.verseStart
+                                    : `${row.verseStart}–${row.verseEnd}`
+                                }`}
+                          </span>
+                          <span className="text-[8px] text-text-muted font-normal">
+                            {row.sources.join(' · ')}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
+                          {row.text}
+                        </p>
+                      </div>
+                    ))
                   ) : searchQuery ? (
-                    <div className="text-center py-lg text-[10px] text-text-muted italic">
-                      No matches found for &quot;{searchQuery}&quot;
+                    <div className="text-center py-lg text-[10px] text-text-muted italic flex flex-col gap-2xs items-center">
+                      <span>No matches found for &quot;{searchQuery}&quot;</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleLikeFallback}
+                        className="text-[10px] text-action-primary underline h-auto min-h-0"
+                      >
+                        Try substring fallback
+                      </Button>
                     </div>
                   ) : (
                     <div className="text-center py-lg text-[10px] text-text-muted italic">
-                      Type a word above to search.
+                      Search by meaning or phrase — no microphone required.
                     </div>
                   )}
                 </div>

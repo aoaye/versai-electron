@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   FavoriteScriptureInfo,
+  HydratedCanonicalRef,
   ScriptureBookInfo,
   ScriptureRef,
   ScriptureSelection,
@@ -8,6 +9,8 @@ import type {
   VerseAnchor,
   VerseSegment
 } from '../../../shared/types'
+import type { RetrievalSensitivity } from '../../../shared/retrieval/sensitivity'
+import { sensitivityOverrides } from '../../../shared/retrieval/sensitivity'
 import {
   applyPointerGesture,
   expandWholeChapter,
@@ -26,6 +29,7 @@ import {
 
 let previewLoadGeneration = 0
 let bookLoadGeneration = 0
+let retrievalSearchGeneration = 0
 
 export function emptyScriptureSelection(translationId = ''): ScriptureSelection {
   return { translationId, segments: [] }
@@ -82,10 +86,17 @@ export interface ScriptureState {
   selectionVerses: ScriptureVerseInfo[]
   loadedVerses: ScriptureVerseInfo[]
   searchResults: ScriptureVerseInfo[]
+  retrievalResults: HydratedCanonicalRef[]
+  retrievalPartialSemantic: boolean
+  retrievalSearchError: string | null
+  retrievalSemanticAvailable: boolean | null
+  retrievalSensitivity: RetrievalSensitivity
+  retrievalProfileVersion: string | null
   favorites: FavoriteScriptureInfo[]
   recents: FavoriteScriptureInfo[]
   loading: boolean
   searchQuery: string
+  lastSearchBackend: 'retrieval' | 'like'
 
   fetchBooks: (translationId: string) => Promise<void>
   selectBook: (
@@ -122,6 +133,9 @@ export interface ScriptureState {
   consumePendingBrowseChapter: () => void
   loadPreviewVerses: (translationId: string) => Promise<void>
   performSearch: (translationId: string, query: string) => Promise<void>
+  performRetrievalSearch: (translationId: string, query: string) => Promise<void>
+  setRetrievalSensitivity: (sensitivity: RetrievalSensitivity) => void
+  refreshRetrievalAvailability: () => Promise<void>
   setSearchQuery: (query: string) => void
   fetchFavorites: () => Promise<void>
   toggleFavorite: (
@@ -159,10 +173,17 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   selectionVerses: [],
   loadedVerses: [],
   searchResults: [],
+  retrievalResults: [],
+  retrievalPartialSemantic: false,
+  retrievalSearchError: null,
+  retrievalSemanticAvailable: null,
+  retrievalSensitivity: 'normal',
+  retrievalProfileVersion: null,
   favorites: [],
   recents: [],
   loading: false,
   searchQuery: '',
+  lastSearchBackend: 'retrieval',
 
   fetchBooks: async (translationId) => {
     try {
@@ -527,22 +548,163 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   },
 
   performSearch: async (translationId, query) => {
+    const generation = ++retrievalSearchGeneration
     if (!query.trim()) {
-      set({ searchResults: [] })
+      set({
+        searchResults: [],
+        retrievalResults: [],
+        lastSearchBackend: 'like',
+        retrievalSearchError: null,
+        retrievalPartialSemantic: false
+      })
       return
     }
 
     try {
-      set({ loading: true, searchQuery: query })
+      set({
+        loading: true,
+        searchQuery: query,
+        lastSearchBackend: 'like',
+        retrievalResults: [],
+        retrievalSearchError: null,
+        retrievalPartialSemantic: false
+      })
       const res = await window.api.bible.search(translationId, query)
+      if (generation !== retrievalSearchGeneration) return
       if (res.success && res.data) {
-        set({ searchResults: res.data, loading: false })
+        set({ searchResults: res.data, loading: false, retrievalResults: [] })
       } else {
-        set({ searchResults: [], loading: false })
+        set({
+          searchResults: [],
+          loading: false,
+          retrievalResults: [],
+          retrievalSearchError: 'Substring search failed.'
+        })
       }
     } catch (err) {
+      if (generation !== retrievalSearchGeneration) return
       console.error('Failed to perform keyword search:', err)
-      set({ searchResults: [], loading: false })
+      set({
+        searchResults: [],
+        loading: false,
+        retrievalResults: [],
+        retrievalSearchError: 'Substring search failed.'
+      })
+    }
+  },
+
+  performRetrievalSearch: async (translationId, query) => {
+    const trimmed = query.trim()
+    const generation = ++retrievalSearchGeneration
+    if (!trimmed) {
+      set({
+        retrievalResults: [],
+        searchResults: [],
+        retrievalPartialSemantic: false,
+        retrievalSearchError: null,
+        retrievalProfileVersion: null,
+        lastSearchBackend: 'retrieval'
+      })
+      return
+    }
+
+    const { retrievalSensitivity } = get()
+    const overrides = sensitivityOverrides(retrievalSensitivity)
+
+    try {
+      set({
+        loading: true,
+        searchQuery: trimmed,
+        lastSearchBackend: 'retrieval',
+        searchResults: [],
+        retrievalSearchError: null
+      })
+      const res = await window.api.retrieval.search(trimmed, {
+        translationIds: [translationId],
+        surface: 'manual',
+        limit: overrides.limit,
+        semanticK: overrides.semanticK
+      })
+      if (generation !== retrievalSearchGeneration) return
+      if (!res.success || !res.data) {
+        set({
+          retrievalResults: [],
+          loading: false,
+          retrievalPartialSemantic: false,
+          retrievalSearchError: 'Search failed. Try again or use substring fallback.',
+          retrievalProfileVersion: null
+        })
+        return
+      }
+
+      const hydrate = await window.api.bible.hydrateCanonicalRefs(
+        translationId,
+        res.data.candidates.map((candidate) => ({
+          canonicalVerseId: candidate.canonicalVerseId,
+          spanEndVerseId: candidate.spanEndVerseId,
+          score: candidate.score,
+          sources: candidate.sources
+        }))
+      )
+      if (generation !== retrievalSearchGeneration) return
+      if (!hydrate.success || !hydrate.data) {
+        set({
+          retrievalResults: [],
+          loading: false,
+          retrievalPartialSemantic: res.data.partial.semantic,
+          retrievalSearchError: 'Could not load verse text for results. Try substring fallback.',
+          retrievalProfileVersion: res.data.profileVersion
+        })
+        return
+      }
+      if (res.data.candidates.length > 0 && hydrate.data.length === 0) {
+        set({
+          retrievalResults: [],
+          loading: false,
+          retrievalPartialSemantic: res.data.partial.semantic,
+          retrievalSearchError:
+            'Matches were found but could not be shown for this translation. Try substring fallback.',
+          retrievalProfileVersion: res.data.profileVersion
+        })
+        return
+      }
+      set({
+        retrievalResults: hydrate.data,
+        retrievalPartialSemantic: res.data.partial.semantic,
+        retrievalSearchError: null,
+        retrievalProfileVersion: res.data.profileVersion,
+        loading: false
+      })
+    } catch (err) {
+      if (generation !== retrievalSearchGeneration) return
+      console.error('Failed to perform retrieval search:', err)
+      set({
+        retrievalResults: [],
+        loading: false,
+        retrievalPartialSemantic: false,
+        retrievalSearchError: 'Search failed. Try again or use substring fallback.'
+      })
+    }
+  },
+
+  setRetrievalSensitivity: (sensitivity) => {
+    set({ retrievalSensitivity: sensitivity })
+  },
+
+  refreshRetrievalAvailability: async () => {
+    try {
+      const res = await window.api.retrieval.getModelStatus()
+      if (!res.success || !res.data) {
+        set({ retrievalSemanticAvailable: false })
+        return
+      }
+      const active = res.data.models.find((model) => model.isActive)
+      set({
+        retrievalSemanticAvailable: Boolean(active?.modelInstalled && active.indexReady)
+      })
+    } catch (err) {
+      console.error('Failed to refresh retrieval availability:', err)
+      set({ retrievalSemanticAvailable: false })
     }
   },
 

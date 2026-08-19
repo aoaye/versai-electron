@@ -146,6 +146,11 @@ export function resolveBookAlias(input: string, languageTag = 'en'): ResolvedBoo
   return null
 }
 
+export function getBookNumberForId(bookId: string): number | null {
+  ensureBookCaches()
+  return bookIdToNumberCache?.get(bookId) ?? null
+}
+
 export function getBookAbbreviationForNumber(bookNumber: number, languageTag = 'en'): string {
   ensureBookCaches()
   const bookId = bookNumberToIdCache?.get(bookNumber)

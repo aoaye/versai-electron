@@ -597,7 +597,7 @@ Typed + English spoken parser wrapping VRS-104 grammar; `book_aliases` in main; 
 RRF fusion (`k=60`) + ordinal span expansion; versioned manual/live profiles (`FULL_VERSE`, expansion not `VERSE_SPAN`, `PHRASE` off). IPC `retrieval:search`. Search UI stays VRS-132.
 
 ### VRS-132 — Ship Manual Semantic Scripture Search
-The operator-facing search using the full retrieval stack, with filters and calibrated sensitivity levels rather than raw cosine.
+Scripture library Semantic search uses `retrieval.search` + hydrate; Low/Normal/High sensitivity; LIKE fallback; `result-list` scope. Live suggestions stay Epic 29.
 
 ### VRS-133 — Add Multi-Translation Retrieval
 `display_translation` separate from `search_translations`; semantic on the VRS-125 pivot set, lexical FTS5 on every installed translation, collapsed by canonical reference with agreement as evidence. Display in any translation without embedding it.

@@ -444,6 +444,23 @@ export interface ScriptureVerseInfo {
   text: string
 }
 
+/** Display row for a retrieval candidate hydrated against one translation. */
+export interface HydratedCanonicalRef {
+  canonicalVerseId: string
+  spanEndVerseId: string
+  bookNumber: number
+  bookName: string
+  bookAbbreviation: string
+  chapter: number
+  verseStart: number
+  verseEnd: number
+  /** Present when the span ends in a later chapter of the same book. */
+  endChapter?: number
+  text: string
+  score: number
+  sources: Array<'reference' | 'lexical' | 'semantic'>
+}
+
 export interface FavoriteScriptureInfo {
   id: string
   bookNumber: number

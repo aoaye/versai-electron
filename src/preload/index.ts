@@ -176,6 +176,8 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('bible:getVersesByBook', translationId, bookNumber),
     search: (translationId: string, query: string, limit?: number) =>
       ipcRenderer.invoke('bible:search', translationId, query, limit),
+    hydrateCanonicalRefs: (translationId, refs) =>
+      ipcRenderer.invoke('bible:hydrateCanonicalRefs', translationId, refs),
     getFavorites: () => ipcRenderer.invoke('bible:getFavorites'),
     addFavorite: (
       bookNumber: number,
