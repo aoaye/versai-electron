@@ -25,6 +25,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioProcessingEnabled,
     audioVadEnabled,
     audioVadSensitivity,
+    liveTranscriptVisible,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
@@ -62,6 +63,31 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             }}
             aria-label="Enable audio capture"
             data-testid="live-audio-capture-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="live-transcript-visible" visible={show('live-transcript-visible')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-transcript-visible-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Show live transcript
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Operator panel in the output column. Hiding it does not stop capture or transcription.
+            </p>
+          </div>
+          <Switch
+            id="live-transcript-visible-toggle"
+            checked={liveTranscriptVisible !== false}
+            onCheckedChange={(checked) => {
+              void updateSettings({ liveTranscriptVisible: checked })
+            }}
+            aria-label="Show live transcript"
+            data-testid="live-transcript-visible-toggle"
           />
         </div>
       </SettingsRow>

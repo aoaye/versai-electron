@@ -60,6 +60,7 @@ export interface SettingsState {
   audioProcessingEnabled: boolean
   audioVadEnabled: boolean
   audioVadSensitivity: number
+  liveTranscriptVisible: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -148,6 +149,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioProcessingEnabled: true,
   audioVadEnabled: true,
   audioVadSensitivity: 0.35,
+  liveTranscriptVisible: true,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -251,6 +253,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           typeof res.data.audioVadSensitivity === 'number'
             ? Math.max(0, Math.min(1, res.data.audioVadSensitivity))
             : 0.35,
+        liveTranscriptVisible: res.data.liveTranscriptVisible !== false,
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {

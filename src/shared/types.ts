@@ -275,6 +275,8 @@ export interface AppSettings {
   audioVadEnabled?: boolean
   /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */
   audioVadSensitivity?: number
+  /** Operator live transcript panel. Hide is UI-only; capture/ASR keep running. Default true. */
+  liveTranscriptVisible?: boolean
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
 }

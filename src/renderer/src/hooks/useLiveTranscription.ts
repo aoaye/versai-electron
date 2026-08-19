@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { diagLog } from '../diagnostics/log'
 import { useSettingsStore } from '../stores/settingsStore'
 
-/** Starts/stops the transcription host with live capture. No transcript panel (VRS-139). */
+/** Starts/stops the transcription host with live capture. Visibility of the panel is unrelated. */
 export function useLiveTranscription(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
 

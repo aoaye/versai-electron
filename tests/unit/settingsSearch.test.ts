@@ -75,6 +75,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-audio-device')).toBe(true)
   })
 
+  it('matches live transcript panel keywords', () => {
+    const result = resolveSettingsSearch('transcript')
+    expect(result.section).toBe('audio')
+    expect(result.matchingIds?.has('live-transcript-visible')).toBe(true)
+  })
+
   it('matches scripture browse mode keywords', () => {
     const result = resolveSettingsSearch('whole book')
     expect(result.section).toBe('media')

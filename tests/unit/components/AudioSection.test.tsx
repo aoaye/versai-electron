@@ -18,6 +18,7 @@ describe('AudioSection', () => {
       audioProcessingEnabled: true,
       audioVadEnabled: true,
       audioVadSensitivity: 0.35,
+      liveTranscriptVisible: true,
       updateSettings
     })
     useAudioCaptureStore.setState({
@@ -33,6 +34,13 @@ describe('AudioSection', () => {
     render(<AudioSection matchingIds={null} />)
     fireEvent.click(screen.getByTestId('live-audio-capture-toggle'))
     expect(updateSettings).toHaveBeenCalledWith({ audioCaptureEnabled: true })
+  })
+
+  it('lets the operator restore the live transcript panel without stopping capture', () => {
+    useSettingsStore.setState({ liveTranscriptVisible: false })
+    render(<AudioSection matchingIds={null} />)
+    fireEvent.click(screen.getByTestId('live-transcript-visible-toggle'))
+    expect(updateSettings).toHaveBeenCalledWith({ liveTranscriptVisible: true })
   })
 
   it('can disable microphone processing for a clean mixer feed', () => {
