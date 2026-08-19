@@ -33,6 +33,8 @@ const api: VersaiAPI = {
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),
+    getVadSnapshot: () => ipcRenderer.invoke('audio:get-vad-snapshot'),
+    resetVadSession: () => ipcRenderer.invoke('audio:reset-vad-session'),
     setConsumerPaused: (paused) => ipcRenderer.invoke('audio:set-consumer-paused', paused)
   },
   project: {

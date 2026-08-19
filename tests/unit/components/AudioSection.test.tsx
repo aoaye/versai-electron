@@ -16,6 +16,8 @@ describe('AudioSection', () => {
       audioCaptureEnabled: false,
       audioInputDeviceId: '',
       audioProcessingEnabled: true,
+      audioVadEnabled: true,
+      audioVadSensitivity: 0.35,
       updateSettings
     })
     useAudioCaptureStore.setState({
@@ -37,6 +39,18 @@ describe('AudioSection', () => {
     render(<AudioSection matchingIds={null} />)
     fireEvent.click(screen.getByTestId('live-audio-processing-toggle'))
     expect(updateSettings).toHaveBeenCalledWith({ audioProcessingEnabled: false })
+  })
+
+  it('lets the operator toggle VAD and change sensitivity without recompiling', () => {
+    render(<AudioSection matchingIds={null} />)
+    fireEvent.click(screen.getByTestId('live-audio-vad-toggle'))
+    expect(updateSettings).toHaveBeenCalledWith({ audioVadEnabled: false })
+
+    fireEvent.change(screen.getByTestId('live-audio-vad-sensitivity'), {
+      target: { value: '0.7' }
+    })
+    expect(updateSettings).toHaveBeenCalledWith({ audioVadSensitivity: 0.7 })
+    expect(screen.getByTestId('live-audio-vad-sensitivity-value')).toHaveTextContent('35%')
   })
 
   it('shows a denied-permission error and an idle meter when capture is off', () => {

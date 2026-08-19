@@ -58,6 +58,8 @@ export interface SettingsState {
   audioCaptureEnabled: boolean
   audioInputDeviceId: string
   audioProcessingEnabled: boolean
+  audioVadEnabled: boolean
+  audioVadSensitivity: number
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -144,6 +146,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioCaptureEnabled: false,
   audioInputDeviceId: '',
   audioProcessingEnabled: true,
+  audioVadEnabled: true,
+  audioVadSensitivity: 0.35,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -242,6 +246,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         audioCaptureEnabled: res.data.audioCaptureEnabled ?? false,
         audioInputDeviceId: res.data.audioInputDeviceId ?? '',
         audioProcessingEnabled: res.data.audioProcessingEnabled !== false,
+        audioVadEnabled: res.data.audioVadEnabled !== false,
+        audioVadSensitivity:
+          typeof res.data.audioVadSensitivity === 'number'
+            ? Math.max(0, Math.min(1, res.data.audioVadSensitivity))
+            : 0.35,
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {

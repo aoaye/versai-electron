@@ -271,6 +271,10 @@ export interface AppSettings {
   audioInputDeviceId?: string
   /** Echo cancellation / noise suppression / AGC. Off for clean mixer feeds. */
   audioProcessingEnabled?: boolean
+  /** Voice activity detection on the live PCM path. Timing evidence only. */
+  audioVadEnabled?: boolean
+  /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */
+  audioVadSensitivity?: number
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
 }

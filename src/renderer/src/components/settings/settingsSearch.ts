@@ -166,6 +166,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['echo cancellation', 'noise suppression', 'gain', 'mixer feed', 'processing']
   },
   {
+    id: 'live-audio-vad',
+    section: 'audio',
+    label: 'Voice activity detection',
+    keywords: ['vad', 'speech', 'silence', 'activity', 'voice']
+  },
+  {
+    id: 'live-audio-vad-sensitivity',
+    section: 'audio',
+    label: 'VAD sensitivity',
+    keywords: ['vad', 'sensitivity', 'threshold', 'noise', 'conservative']
+  },
+  {
     id: 'keyboard-shortcuts',
     section: 'shortcuts',
     label: 'Custom Keyboard Shortcuts',

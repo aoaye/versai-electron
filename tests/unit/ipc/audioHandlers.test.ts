@@ -1,9 +1,10 @@
 import { ipcMain } from 'electron'
-import { AUDIO_MAX_FRAME_SAMPLES } from '../../../src/shared/audioCapture'
+import { AUDIO_MAX_FRAME_SAMPLES, AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
 import {
   getAudioCaptureGateway,
   resetAudioCaptureGateway
 } from '../../../src/main/audio/audioCaptureGateway'
+import { resetVadPipeline } from '../../../src/main/audio/vadPipeline'
 import { registerAudioHandlers } from '../../../src/main/ipc/handlers/audio'
 
 jest.mock('electron', () => ({
@@ -17,6 +18,13 @@ jest.mock('../../../src/main/windowManager', () => ({
   getMainWindow: () => ({
     isDestroyed: () => false,
     webContents: { id: 1 }
+  })
+}))
+
+jest.mock('../../../src/main/store', () => ({
+  getAppSettings: () => ({
+    audioVadEnabled: true,
+    audioVadSensitivity: 0.5
   })
 }))
 
@@ -35,15 +43,26 @@ function registeredHandle(channel: string): HandleFn {
   return call[1] as HandleFn
 }
 
+function tone(ms: number, amplitude = 8000): Int16Array {
+  const n = Math.round((ms / 1000) * AUDIO_SAMPLE_RATE)
+  return Int16Array.from({ length: n }, () => amplitude)
+}
+
+function silence(ms: number): Int16Array {
+  return new Int16Array(Math.round((ms / 1000) * AUDIO_SAMPLE_RATE))
+}
+
 describe('audio IPC handlers', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     resetAudioCaptureGateway()
+    resetVadPipeline()
     registerAudioHandlers()
   })
 
   afterEach(() => {
     resetAudioCaptureGateway()
+    resetVadPipeline()
   })
 
   it('enqueues frames from the operator window and ignores invalid payloads', () => {
@@ -74,10 +93,56 @@ describe('audio IPC handlers', () => {
     })
   })
 
+  it('exposes VAD events on the diagnostics snapshot hook', async () => {
+    const onFrame = registeredOn('audio:push-frame')
+    const snapshot = registeredHandle('audio:get-vad-snapshot')
+    const operator = { sender: { id: 1 } }
+
+    onFrame(operator, tone(200))
+    onFrame(operator, silence(300))
+
+    const result = await snapshot(operator)
+    expect(result).toEqual({
+      success: true,
+      data: expect.objectContaining({
+        enabled: true,
+        recentEvents: expect.arrayContaining([
+          expect.objectContaining({ type: 'speechStart' }),
+          expect.objectContaining({ type: 'speechEnd' })
+        ])
+      })
+    })
+  })
+
+  it('resets the VAD session when the operator invokes reset', async () => {
+    const onFrame = registeredOn('audio:push-frame')
+    const snapshot = registeredHandle('audio:get-vad-snapshot')
+    const resetVad = registeredHandle('audio:reset-vad-session')
+    const operator = { sender: { id: 1 } }
+
+    onFrame(operator, tone(200))
+    expect(
+      ((await snapshot(operator)) as { data: { audioTimeMs: number } }).data.audioTimeMs
+    ).toBeGreaterThan(0)
+
+    await expect(resetVad(operator)).resolves.toEqual({ success: true })
+    const after = await snapshot(operator)
+    expect(after).toEqual({
+      success: true,
+      data: expect.objectContaining({
+        audioTimeMs: 0,
+        inSpeech: false,
+        recentEvents: []
+      })
+    })
+  })
+
   it('rejects non-operator invoke and push-frame', async () => {
     const onFrame = registeredOn('audio:push-frame')
     const setPaused = registeredHandle('audio:set-consumer-paused')
     const stats = registeredHandle('audio:get-stats')
+    const vadSnapshot = registeredHandle('audio:get-vad-snapshot')
+    const resetVad = registeredHandle('audio:reset-vad-session')
     const outsider = { sender: { id: 99 } }
     getAudioCaptureGateway().setConsumerPaused(true)
 
@@ -89,6 +154,14 @@ describe('audio IPC handlers', () => {
       error: { message: 'Unauthorized' }
     })
     await expect(stats(outsider)).resolves.toEqual({
+      success: false,
+      error: { message: 'Unauthorized' }
+    })
+    await expect(vadSnapshot(outsider)).resolves.toEqual({
+      success: false,
+      error: { message: 'Unauthorized' }
+    })
+    await expect(resetVad(outsider)).resolves.toEqual({
       success: false,
       error: { message: 'Unauthorized' }
     })

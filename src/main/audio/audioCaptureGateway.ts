@@ -1,19 +1,30 @@
 import { AUDIO_QUEUE_CAPACITY_SAMPLES, type AudioCaptureStats } from '../../shared/audioCapture'
 import { DropOldestPcmQueue } from '../../shared/dropOldestPcmQueue'
+import { getVadPipeline } from './vadPipeline'
 
 export type AudioFrameConsumer = (pcm16: Int16Array) => void
 
 /**
- * Main-process PCM16 inbox. Until VRS-137 attaches a real consumer, unpaused
- * mode discards drained audio so an idle engine does not inflate drop counts.
+ * Main-process PCM16 inbox. Drained frames feed the VAD pipeline (VRS-136).
+ * Until VRS-137 attaches a PCM subscriber, audio is still drained so an idle
+ * engine does not inflate drop counts.
  */
 export class AudioCaptureGateway {
   private readonly queue: DropOldestPcmQueue
   private consumerPaused = false
   private consumer: AudioFrameConsumer | null = null
+  private vadInstalled = false
 
   constructor(capacitySamples: number = AUDIO_QUEUE_CAPACITY_SAMPLES) {
     this.queue = new DropOldestPcmQueue(capacitySamples)
+  }
+
+  /** Install the default VAD drain consumer once (idempotent). */
+  ensureVadConsumer(): void {
+    if (this.vadInstalled) return
+    this.vadInstalled = true
+    this.consumer = getVadPipeline().consumeFrame
+    this.drainIfRunning()
   }
 
   pushFrame(pcm16: Int16Array): void {
@@ -23,6 +34,7 @@ export class AudioCaptureGateway {
 
   setConsumer(consumer: AudioFrameConsumer | null): void {
     this.consumer = consumer
+    this.vadInstalled = false
     this.drainIfRunning()
   }
 
@@ -48,6 +60,7 @@ export class AudioCaptureGateway {
     this.queue.clear()
     this.consumer = null
     this.consumerPaused = false
+    this.vadInstalled = false
   }
 
   private drainIfRunning(): void {

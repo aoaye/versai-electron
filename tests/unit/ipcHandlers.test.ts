@@ -20,6 +20,21 @@ jest.mock('electron', () => ({
   }
 }))
 
+jest.mock('../../src/main/store', () => ({
+  getAppSettings: () => ({
+    audioVadEnabled: true,
+    audioVadSensitivity: 0.35
+  }),
+  updateAppSettings: jest.fn()
+}))
+
+jest.mock('../../src/main/windowManager', () => ({
+  getMainWindow: () => ({
+    isDestroyed: () => false,
+    webContents: { id: 1 }
+  })
+}))
+
 describe('IPC Handlers Registration', () => {
   beforeEach(() => {
     jest.clearAllMocks()
@@ -44,6 +59,8 @@ describe('IPC Handlers Registration', () => {
       'project:autosave:discard',
       'canonical:getBackfillStatus',
       'audio:get-stats',
+      'audio:get-vad-snapshot',
+      'audio:reset-vad-session',
       'audio:set-consumer-paused'
     ]
 

@@ -278,6 +278,7 @@ export class AudioCaptureService {
   private teardown(): void {
     this.running = false
     this.nativeBuffer = new Float32Array(0)
+    void window.api?.audio?.resetVadSession?.()
 
     if (this.worklet) {
       this.worklet.port.onmessage = null

@@ -5,6 +5,7 @@ import { audioCaptureService } from '../../../src/renderer/src/audio/audioCaptur
 
 describe('AudioCaptureService', () => {
   const pushFrame = jest.fn()
+  const resetVadSession = jest.fn().mockResolvedValue({ success: true })
   const stopTrack = jest.fn()
   const addModule = jest.fn().mockResolvedValue(undefined)
   const connect = jest.fn()
@@ -13,6 +14,7 @@ describe('AudioCaptureService', () => {
 
   beforeEach(() => {
     pushFrame.mockReset()
+    resetVadSession.mockClear()
     stopTrack.mockReset()
     addModule.mockClear()
     connect.mockReset()
@@ -21,7 +23,7 @@ describe('AudioCaptureService', () => {
 
     Object.defineProperty(window, 'api', {
       configurable: true,
-      value: { audio: { pushFrame } }
+      value: { audio: { pushFrame, resetVadSession } }
     })
 
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -300,6 +302,7 @@ describe('AudioCaptureService', () => {
     )
     expect(audioCaptureService.isRunning).toBe(false)
     expect(audioCaptureService.currentGeneration).not.toBe(resultGeneration)
+    expect(resetVadSession).toHaveBeenCalled()
   })
 
   it('treats a track that is already ended as a disconnect', async () => {

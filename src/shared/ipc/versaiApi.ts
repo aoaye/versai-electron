@@ -1,4 +1,5 @@
 import type { AudioCaptureStats } from '../audioCapture'
+import type { VadSnapshot } from '../audioVad'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   AppSettings,
@@ -69,6 +70,8 @@ export interface VersaiSettingsApi {
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
+  getVadSnapshot: () => Promise<IpcResponse<VadSnapshot>>
+  resetVadSession: () => Promise<IpcResponse<void>>
   setConsumerPaused: (paused: boolean) => Promise<IpcResponse<void>>
 }
 

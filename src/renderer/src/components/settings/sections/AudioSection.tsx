@@ -19,12 +19,21 @@ export interface AudioSectionProps {
 }
 
 export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
-  const { audioCaptureEnabled, audioInputDeviceId, audioProcessingEnabled, updateSettings } =
-    useSettingsStore()
+  const {
+    audioCaptureEnabled,
+    audioInputDeviceId,
+    audioProcessingEnabled,
+    audioVadEnabled,
+    audioVadSensitivity,
+    updateSettings
+  } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const enabled = Boolean(audioCaptureEnabled)
   const processing = audioProcessingEnabled !== false
+  const vadEnabled = audioVadEnabled !== false
+  const vadSensitivity =
+    typeof audioVadSensitivity === 'number' ? Math.max(0, Math.min(1, audioVadSensitivity)) : 0.35
   const selectedDevice = audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
 
   return (
@@ -136,6 +145,64 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             data-testid="live-audio-processing-toggle"
           />
         </div>
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-vad" visible={show('live-audio-vad')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-audio-vad-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Voice activity detection
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Marks speech start and end for transcription timing. Does not decide verse boundaries.
+            </p>
+          </div>
+          <Switch
+            id="live-audio-vad-toggle"
+            checked={vadEnabled}
+            onCheckedChange={(checked) => {
+              void updateSettings({ audioVadEnabled: checked })
+            }}
+            aria-label="Voice activity detection"
+            data-testid="live-audio-vad-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-vad-sensitivity" visible={show('live-audio-vad-sensitivity')}>
+        <Label
+          htmlFor="live-audio-vad-sensitivity"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          VAD sensitivity
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Lower is more conservative in noisy rooms. Higher detects quieter speech sooner.
+        </p>
+        <input
+          id="live-audio-vad-sensitivity"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={vadSensitivity}
+          disabled={!vadEnabled}
+          onChange={(event) => {
+            void updateSettings({ audioVadSensitivity: Number(event.target.value) })
+          }}
+          aria-label="VAD sensitivity"
+          data-testid="live-audio-vad-sensitivity"
+          className="mt-2xs w-full max-w-sm accent-action-primary"
+        />
+        <p
+          className="text-[10px] text-text-muted mt-2xs"
+          data-testid="live-audio-vad-sensitivity-value"
+        >
+          {Math.round(vadSensitivity * 100)}%
+        </p>
       </SettingsRow>
     </SettingsSectionChrome>
   )
