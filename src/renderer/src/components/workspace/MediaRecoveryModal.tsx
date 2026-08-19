@@ -9,6 +9,7 @@ import {
   CheckCircle
 } from '@phosphor-icons/react'
 import { MediaInfo } from '../../../../shared/types'
+import { Button } from '../ui'
 
 interface MediaRecoveryModalProps {
   isOpen: boolean
@@ -82,12 +83,16 @@ export const MediaRecoveryModal: React.FC<MediaRecoveryModalProps> = ({
               Missing Media File Recovery ({missingItems.length})
             </h2>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="p-xs text-text-muted hover:text-text-primary rounded-md hover:bg-background-secondary transition-colors cursor-pointer border-0"
+            className="h-auto min-h-0 [&_svg]:size-[unset] p-xs text-text-muted hover:text-text-primary rounded-md hover:bg-background-secondary transition-colors cursor-pointer border-0"
+            aria-label="Close"
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Modal Body Info & Auto Scan Toolbar */}
@@ -106,10 +111,13 @@ export const MediaRecoveryModal: React.FC<MediaRecoveryModalProps> = ({
           )}
 
           <div className="flex items-center justify-between gap-sm pt-xs">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleAutoScan}
               disabled={isScanning || missingItems.length === 0}
-              className="px-md py-xs bg-action-primary hover:bg-action-primary-hover disabled:opacity-50 text-white rounded-md text-xs font-semibold flex items-center gap-xs cursor-pointer border-0 shadow-sm active:scale-95 transition-all"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-xs bg-action-primary hover:bg-action-primary-hover disabled:opacity-50 text-white rounded-md text-xs font-semibold flex items-center gap-xs cursor-pointer border-0 shadow-sm active:scale-95 transition-all"
             >
               {isScanning ? (
                 <ArrowsClockwise size={14} className="animate-spin" />
@@ -117,16 +125,19 @@ export const MediaRecoveryModal: React.FC<MediaRecoveryModalProps> = ({
                 <FolderOpen size={14} weight="bold" />
               )}
               <span>Auto-Search Directory...</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={onRefreshMissing}
-              className="px-sm py-xs bg-background-secondary hover:bg-background border border-border text-text-primary rounded-md text-xs font-medium flex items-center gap-2xs cursor-pointer transition-colors"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-xs bg-background-secondary hover:bg-background border border-border text-text-primary rounded-md text-xs font-medium flex items-center gap-2xs cursor-pointer transition-colors"
               title="Rescan media library for missing files"
             >
               <ArrowsClockwise size={14} />
               <span>Re-check Files</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -166,21 +177,27 @@ export const MediaRecoveryModal: React.FC<MediaRecoveryModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-xs shrink-0">
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => handleSingleRelink(item)}
-                    className="px-xs py-2xs bg-action-primary/10 hover:bg-action-primary/20 text-action-primary border border-action-primary/30 rounded text-[11px] font-semibold flex items-center gap-3xs cursor-pointer transition-colors"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-2xs bg-action-primary/10 hover:bg-action-primary/20 text-action-primary border border-action-primary/30 rounded text-[11px] font-semibold flex items-center gap-3xs cursor-pointer transition-colors"
                   >
                     <Link size={12} weight="bold" />
                     <span>Relink</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => onDeleteItem(item.id)}
-                    className="p-2xs text-text-muted hover:text-status-danger hover:bg-status-danger/10 rounded transition-colors cursor-pointer border-0"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] p-2xs text-text-muted hover:text-status-danger hover:bg-status-danger/10 rounded transition-colors cursor-pointer border-0"
                     title="Remove reference from library"
                   >
                     <Trash size={14} />
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))
@@ -189,12 +206,15 @@ export const MediaRecoveryModal: React.FC<MediaRecoveryModalProps> = ({
 
         {/* Modal Footer */}
         <div className="px-lg py-xs border-t border-border bg-background-secondary/30 flex justify-end">
-          <button
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
-            className="px-md py-2xs bg-background-secondary border border-border hover:bg-background rounded text-xs font-semibold text-text-primary cursor-pointer transition-colors"
+            className="h-auto min-h-0 [&_svg]:size-[unset] px-md py-2xs bg-background-secondary border border-border hover:bg-background rounded text-xs font-semibold text-text-primary cursor-pointer transition-colors"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </div>

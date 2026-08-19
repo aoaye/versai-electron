@@ -15,7 +15,7 @@ import {
   DownloadSimple
 } from '@phosphor-icons/react'
 import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
-import { Dropdown, VirtualList, type RowComponentProps } from '../ui'
+import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
 import { formatReference } from '../../../../shared/scriptureReference'
@@ -124,25 +124,29 @@ const SongRow = function SongRow({
         </div>
 
         <div className="flex items-center gap-[3px] shrink-0" onClick={(e) => e.stopPropagation()}>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation()
               onEditSong(song)
             }}
-            className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
+            className="p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100"
             title="Edit song"
           >
             <Pencil size={11} weight="bold" />
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={(e) => {
               e.stopPropagation()
               toggleFavorite(song.id)
             }}
-            className={`p-[3px] rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
+            className={`p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary transition-colors border-0 cursor-pointer ${
               song.isFavorite
                 ? 'text-amber-400 opacity-100'
                 : 'text-text-muted/30 hover:text-text-muted opacity-0 group-hover:opacity-100 focus:opacity-100'
@@ -150,18 +154,20 @@ const SongRow = function SongRow({
             title={song.isFavorite ? 'Remove from favorites' : 'Mark as favorite'}
           >
             <Star size={11} weight={song.isFavorite ? 'fill' : 'bold'} />
-          </button>
+          </Button>
 
           <Dropdown
             align="right"
             trigger={
-              <button
+              <Button
                 type="button"
-                className="p-[3px] rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
+                variant="ghost"
+                size="sm"
+                className="p-[3px] h-auto min-h-0 rounded hover:bg-background-secondary text-text-muted/30 hover:text-text-primary transition-colors border-0 cursor-pointer opacity-0 group-hover:opacity-100 focus:opacity-100 flex items-center justify-center"
                 title="More options"
               >
                 <DotsThreeVertical size={11} weight="bold" />
-              </button>
+              </Button>
             }
             items={dropdownItems}
           />
@@ -322,11 +328,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         <div className="flex items-center gap-xs">
           {dragHandle}
           <div className="flex items-center gap-sm ml-xs">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => onTabChange('songs')}
               aria-label="Songs"
-              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
+              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] h-auto min-h-0 flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
                 activeTab === 'songs'
                   ? 'text-text-primary border-b border-action-primary pb-[2px]'
                   : 'text-text-muted opacity-60 hover:opacity-100 hover:text-text-primary'
@@ -334,13 +342,15 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             >
               <MusicNote size={10} weight="bold" />
               <span className={PANE_DENSITY_CLASS.labelVisible}>Songs</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => onTabChange('scriptures')}
               aria-label="Scriptures"
               data-testid="library-tab-scriptures"
-              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
+              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] h-auto min-h-0 flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
                 activeTab === 'scriptures'
                   ? 'text-text-primary border-b border-action-primary pb-[2px]'
                   : 'text-text-muted opacity-60 hover:opacity-100 hover:text-text-primary'
@@ -348,12 +358,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             >
               <BookOpen size={10} weight="bold" />
               <span className={PANE_DENSITY_CLASS.labelVisible}>Scriptures</span>
-            </button>
+            </Button>
           </div>
         </div>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           disabled={!isAddEnabled}
           onClick={() => {
             if (activeTab === 'songs') {
@@ -379,14 +391,14 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 ? 'Select a song to add it to Agenda'
                 : 'Select verses to add them to Agenda'
           }
-          className={`p-[5px] rounded-md transition-all focus:outline-none border flex items-center justify-center ${
+          className={`p-[5px] h-auto min-h-0 rounded-md transition-all focus:outline-none border flex items-center justify-center ${
             isAddEnabled
               ? 'bg-action-primary text-white border-transparent hover:bg-action-primary-hover cursor-pointer shadow-sm'
               : 'bg-background-secondary text-text-muted/40 cursor-not-allowed border-border-subtle/50'
           }`}
         >
           <Plus size={11} weight="bold" />
-        </button>
+        </Button>
       </div>
 
       {activeTab === 'songs' ? (
@@ -397,46 +409,52 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 size={12}
                 className="absolute left-xs text-text-muted pointer-events-none"
               />
-              <input
+              <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search songs..."
-                className="w-full text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
+                className="w-full h-auto text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
               />
               {searchQuery && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 flex items-center justify-center"
+                  className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0 flex items-center justify-center"
                 >
                   <XCircle size={12} weight="fill" />
-                </button>
+                </Button>
               )}
             </div>
 
             <div className="flex items-center gap-xs justify-between">
               <div className="flex items-center gap-2xs">
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setFavoritesOnly(!favoritesOnly)}
                   title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
-                  className={`p-xs border rounded-md transition-all cursor-pointer flex items-center justify-center ${
+                  className={`p-xs h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center ${
                     favoritesOnly
                       ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
                       : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
                   }`}
                 >
                   <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
-                </button>
+                </Button>
 
                 <Dropdown
                   align="left"
                   trigger={
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       title="Filter by tag"
-                      className={`px-sm py-xs border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
+                      className={`px-sm py-xs h-auto min-h-0 border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
                         selectedTagId
                           ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
                           : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
@@ -446,7 +464,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                       <span className={PANE_DENSITY_CLASS.labelVisible}>
                         {selectedTag ? selectedTag.name : 'Tags'}
                       </span>
-                    </button>
+                    </Button>
                   }
                   items={[
                     {
@@ -469,13 +487,15 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 <Dropdown
                   align="right"
                   trigger={
-                    <button
+                    <Button
                       type="button"
-                      className="px-sm py-xs border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
+                      variant="ghost"
+                      size="sm"
+                      className="px-sm py-xs h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
                     >
                       <ArrowsDownUp size={10} weight="bold" />
                       <span className={PANE_DENSITY_CLASS.labelVisible}>{sortLabels[sortBy]}</span>
-                    </button>
+                    </Button>
                   }
                   items={[
                     {

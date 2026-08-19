@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MagnifyingGlass, X, Spinner } from '@phosphor-icons/react'
+import { Button, Input } from '../ui'
 import {
   GlobalSearchResult,
   GlobalSearchResultType,
@@ -146,8 +147,10 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   return (
     <div className={`relative ${showCollapsedTrigger ? 'w-7' : 'w-[280px]'}`}>
       {showCollapsedTrigger ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           title="Search (Ctrl+F / Ctrl+K)"
           aria-label="Search"
           onClick={() => {
@@ -157,13 +160,13 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
           className="h-7 w-7 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
         >
           <MagnifyingGlass size={13} weight="bold" />
-        </button>
+        </Button>
       ) : null}
       <div className={showCollapsedTrigger ? 'sr-only' : 'relative w-full'}>
         <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
           <MagnifyingGlass size={11} weight="bold" />
         </span>
-        <input
+        <Input
           ref={inputRef}
           type="text"
           placeholder={placeholder}
@@ -174,22 +177,24 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
             setTimeout(() => setFocusedState(false), 180)
           }}
           onKeyDown={handleKeyDown}
-          className="w-full bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
+          className="w-full h-auto bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
           aria-autocomplete="list"
           aria-expanded={showPopover}
         />
         {query && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => {
               onQueryChange('')
               setAsyncResults([])
               inputRef.current?.focus()
             }}
-            className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0"
+            className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0"
           >
             <X size={10} weight="bold" />
-          </button>
+          </Button>
         )}
       </div>
 

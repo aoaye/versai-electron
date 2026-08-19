@@ -1,6 +1,7 @@
 import React from 'react'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { ProjectSlide } from '../../../../shared/types'
+import { Button } from '../ui'
 
 export interface SlideEditorProps {
   slides: ProjectSlide[]
@@ -129,9 +130,12 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
           <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
           {isImported ? (
             <div className="flex items-center gap-xs">
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 disabled
-                className="text-[9px] font-bold uppercase tracking-wider bg-background-elevated border border-border-subtle text-text-muted px-sm py-[2px] rounded-md flex items-center select-none cursor-not-allowed opacity-60"
+                className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-background-elevated border border-border-subtle text-text-muted px-sm py-[2px] rounded-md flex items-center select-none cursor-not-allowed opacity-60"
                 title={
                   isPdf
                     ? 'PDF presentations cannot be edited'
@@ -139,24 +143,30 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
                 }
               >
                 <span>Edit Locked</span>
-              </button>
+              </Button>
               {!isPdf && onConvertToNative && (
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={onConvertToNative}
-                  className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center select-none active:scale-95 transition-all duration-fast"
                 >
                   <span>Convert to Native</span>
-                </button>
+                </Button>
               )}
             </div>
           ) : (
             onEditSlideDeck && (
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={onEditSlideDeck}
-                className="text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
+                className="h-auto min-h-0 [&_svg]:size-[unset] text-[9px] font-bold uppercase tracking-wider bg-action-primary hover:bg-action-primary-hover text-white px-sm py-[2px] rounded-md cursor-pointer border-0 flex items-center gap-3xs select-none active:scale-95 transition-all duration-fast"
               >
                 <span>Edit Deck</span>
-              </button>
+              </Button>
             )
           )}
         </div>

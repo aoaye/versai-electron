@@ -3,7 +3,7 @@ import { useSettingsStore } from '../../stores'
 import { OutputProfile } from '../../../../shared/types'
 import { Monitor, Gear, VideoCamera, Desktop, CaretDown, CaretRight } from '@phosphor-icons/react'
 import { OutputConfigModal } from './OutputConfigModal'
-import { useToast } from '../ui'
+import { Button, Switch, useToast } from '../ui'
 
 const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
   audience: 'Audience display',
@@ -129,31 +129,23 @@ export const OutputManager: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2xs shrink-0">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isOn}
-            onClick={() => void setRoleEnabled(profile.id, !isOn)}
-            className={`relative w-8 h-4 rounded-full border cursor-pointer transition-colors ${
-              isOn
-                ? 'bg-action-primary border-action-primary'
-                : 'bg-background-secondary border-border-strong'
-            }`}
+          <Switch
+            checked={isOn}
+            onCheckedChange={(checked) => void setRoleEnabled(profile.id, checked)}
+            aria-label={isOn ? `Turn off ${title}` : `Turn on ${title}`}
             title={isOn ? `Turn off ${title}` : `Turn on ${title}`}
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full border border-border-subtle transition-transform ${
-                isOn ? 'translate-x-4 bg-white' : 'translate-x-0 bg-text-muted'
-              }`}
-            />
-          </button>
-          <button
+            className="scale-75 origin-right"
+          />
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => openConfig(profile.id)}
-            className="text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-xs flex items-center transition-colors"
+            className="h-auto p-xs text-text-muted hover:text-text-primary"
             title="Configure"
+            aria-label={`Configure ${title}`}
           >
             <Gear size={12} weight="bold" />
-          </button>
+          </Button>
         </div>
       </div>
     )
@@ -161,10 +153,11 @@ export const OutputManager: React.FC = () => {
 
   return (
     <div className="w-full flex flex-col gap-xs mt-sm pt-sm border-t border-border-subtle shrink-0">
-      <button
+      <Button
         type="button"
+        variant="ghost"
         onClick={() => setExpanded((v) => !v)}
-        className="flex items-center justify-between w-full bg-transparent border-0 cursor-pointer p-0 text-left"
+        className="flex items-center justify-between w-full h-auto p-0 text-left hover:bg-transparent"
       >
         <span className="flex items-center gap-2xs text-[10px] font-bold uppercase tracking-wider text-text-muted">
           {expanded ? (
@@ -178,7 +171,7 @@ export const OutputManager: React.FC = () => {
           </span>
         </span>
         <span className="text-[8px] text-text-muted">{expanded ? 'Hide' : 'Show routing'}</span>
-      </button>
+      </Button>
 
       {expanded && (
         <div className="flex flex-col gap-2xs">

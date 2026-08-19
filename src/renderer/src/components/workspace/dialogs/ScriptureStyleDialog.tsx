@@ -1,11 +1,15 @@
 import React from 'react'
-import { Dialog } from '../../ui'
+import { Button, Dialog, Input } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 
 export interface ScriptureStyleDialogProps {
   isOpen: boolean
   onClose: () => void
 }
+
+const cardSelected = 'border-action-primary ring-1 ring-action-primary/30'
+const cardBase =
+  'flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left h-auto'
 
 export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOpen, onClose }) => {
   const {
@@ -33,13 +37,12 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
           </h3>
           <div className="grid grid-cols-2 gap-md">
             {/* Fullscreen Card */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureLayout: 'fullscreen' })}
-              className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                scriptureLayout === 'fullscreen'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`${cardBase} ${
+                scriptureLayout === 'fullscreen' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-full aspect-video bg-black rounded-lg border border-border flex items-center justify-center p-xs relative overflow-hidden mb-xs">
@@ -49,16 +52,15 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               </div>
               <span className="text-xs font-bold text-text-primary">Full Screen</span>
               <span className="text-[9px] text-text-muted mt-[2px]">Centered text overlay</span>
-            </button>
+            </Button>
 
             {/* Lower Third Card */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureLayout: 'lower-third' })}
-              className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                scriptureLayout === 'lower-third'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`${cardBase} ${
+                scriptureLayout === 'lower-third' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-full aspect-video bg-black rounded-lg border border-border flex items-end justify-center p-xs relative overflow-hidden mb-xs">
@@ -75,7 +77,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[9px] text-text-muted mt-[2px]">
                 Bottom overlay with backdrop
               </span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -119,14 +121,13 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
                 }
               ] as const
             ).map((f) => (
-              <button
+              <Button
                 key={f.id}
                 type="button"
+                variant="ghost"
                 onClick={() => updateSettings({ scriptureFont: f.id })}
-                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                  scriptureFont === f.id
-                    ? 'border-action-primary ring-1 ring-action-primary/30'
-                    : 'border-border-subtle'
+                className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center h-auto ${
+                  scriptureFont === f.id ? cardSelected : 'border-border-subtle'
                 }`}
               >
                 <span className={`text-base font-bold text-text-primary ${f.fontClass}`}>Aa</span>
@@ -136,7 +137,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
                   {f.name}
                 </span>
                 <span className="text-[8px] text-text-muted mt-[2px]">{f.description}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -148,13 +149,12 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-sm">
             {/* Theme Gradient */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureBackground: 'theme' })}
-              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                scriptureBackground === 'theme'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center h-auto ${
+                scriptureBackground === 'theme' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-12 h-6 rounded bg-gradient-to-r from-purple-500 via-pink-500 to-blue-500 mb-xs" />
@@ -162,16 +162,15 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
                 Uses active background loop
               </span>
-            </button>
+            </Button>
 
             {/* Solid Black */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureBackground: 'black' })}
-              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                scriptureBackground === 'black'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center h-auto ${
+                scriptureBackground === 'black' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-12 h-6 rounded bg-black border border-white/10 mb-xs" />
@@ -179,16 +178,15 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
                 Maximum text contrast
               </span>
-            </button>
+            </Button>
 
             {/* Chroma Key */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureBackground: 'green' })}
-              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                scriptureBackground === 'green'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center h-auto ${
+                scriptureBackground === 'green' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-12 h-6 rounded bg-[#00ff00] mb-xs" />
@@ -196,16 +194,15 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
                 OBS overlay green screen
               </span>
-            </button>
+            </Button>
 
             {/* Custom Color */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureBackground: 'custom' })}
-              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center ${
-                scriptureBackground === 'custom'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`flex flex-col p-xs rounded-lg border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-center items-center h-auto ${
+                scriptureBackground === 'custom' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div
@@ -216,7 +213,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[8px] text-text-muted mt-[2px] text-center leading-tight">
                 Choose solid color...
               </span>
-            </button>
+            </Button>
           </div>
 
           {scriptureBackground === 'custom' && (
@@ -225,6 +222,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
                 Pick Background Color:
               </label>
               <div className="flex items-center gap-xs">
+                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color picker has no primitive */}
                 <input
                   type="color"
                   value={scriptureBackgroundCustomColor || '#1e293b'}
@@ -233,13 +231,14 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
                   }
                   className="w-8 h-8 rounded border border-border cursor-pointer bg-transparent"
                 />
-                <input
+                <Input
                   type="text"
                   value={scriptureBackgroundCustomColor || '#1e293b'}
                   onChange={(e) =>
                     updateSettings({ scriptureBackgroundCustomColor: e.target.value })
                   }
-                  className="bg-background-secondary border border-border text-text-primary text-xs rounded px-xs py-2xs font-mono w-20 outline-none"
+                  className="font-mono w-20 h-8 text-xs"
+                  aria-label="Custom background color hex"
                 />
               </div>
             </div>
@@ -253,13 +252,12 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
           </h3>
           <div className="grid grid-cols-2 gap-md">
             {/* Per Verse */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureVerseLayout: 'per-verse' })}
-              className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                scriptureVerseLayout === 'per-verse'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`${cardBase} ${
+                scriptureVerseLayout === 'per-verse' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="flex gap-2xs mb-xs">
@@ -277,16 +275,15 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[9px] text-text-muted mt-[2px]">
                 Separate slide for each verse
               </span>
-            </button>
+            </Button>
 
             {/* Continuous */}
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => updateSettings({ scriptureVerseLayout: 'continuous' })}
-              className={`flex flex-col items-center p-sm rounded-xl border bg-background-secondary/40 hover:bg-background-secondary transition-all cursor-pointer text-left ${
-                scriptureVerseLayout === 'continuous'
-                  ? 'border-action-primary ring-1 ring-action-primary/30'
-                  : 'border-border-subtle'
+              className={`${cardBase} ${
+                scriptureVerseLayout === 'continuous' ? cardSelected : 'border-border-subtle'
               }`}
             >
               <div className="w-12 h-6 bg-black rounded border border-white/10 flex items-center justify-center mb-xs">
@@ -298,7 +295,7 @@ export const ScriptureStyleDialog: React.FC<ScriptureStyleDialogProps> = ({ isOp
               <span className="text-[9px] text-text-muted mt-[2px]">
                 Combine selected verses onto one slide
               </span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>

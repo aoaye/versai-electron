@@ -1,6 +1,6 @@
 import React from 'react'
 import { Trash } from '@phosphor-icons/react'
-import { Button, Input, useToast } from '../../ui'
+import { Button, Input, SegmentedControl, Switch, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { ProjectData, ProjectMetadata } from '../../../../../shared/types'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
@@ -43,27 +43,21 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         <label className="text-xs font-semibold text-text-secondary">
           Preferred Startup Behavior
         </label>
-        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm">
-          {(
-            [
-              { id: 'dashboard', label: 'Dashboard' },
-              { id: 'last-project', label: 'Last Project' },
-              { id: 'new-project', label: 'New Project' }
-            ] as const
-          ).map((b) => (
-            <button
-              key={b.id}
-              onClick={() => updateSettings({ startupBehavior: b.id })}
-              className={`flex-1 py-2xs text-[10px] font-semibold capitalize rounded-pill transition-all duration-fast ${
-                startupBehavior === b.id
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
-              }`}
-            >
-              {b.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Preferred startup behavior"
+          className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={startupBehavior}
+          onChange={(value) =>
+            updateSettings({
+              startupBehavior: value as 'dashboard' | 'last-project' | 'new-project'
+            })
+          }
+          items={[
+            { id: 'dashboard', label: 'Dashboard' },
+            { id: 'last-project', label: 'Last Project' },
+            { id: 'new-project', label: 'New Project' }
+          ]}
+        />
       </SettingsRow>
 
       <SettingsRow id="default-location" visible={show('default-location')}>
@@ -71,12 +65,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           Default Project Location
         </label>
         <div className="flex gap-xs mt-2xs">
-          <input
-            type="text"
+          <Input
             readOnly
             placeholder="No default location selected"
             value={defaultLocation || ''}
-            className="flex-1 bg-background-field border border-border-subtle rounded-md px-sm py-2xs text-xs text-text-primary focus:outline-none focus:border-border-strong cursor-not-allowed"
+            className="flex-1 !bg-background-field cursor-not-allowed"
           />
           <Button
             variant="secondary"
@@ -105,20 +98,11 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
               Automatically download and prompt to install future releases.
             </p>
           </div>
-          <button
-            onClick={() => updateSettings({ autoUpdate: !autoUpdate })}
-            className={`w-10 h-6 flex items-center rounded-full p-1 cursor-pointer transition-all duration-fast ${
-              autoUpdate
-                ? 'bg-action-primary justify-end'
-                : 'bg-background-secondary border border-border-subtle justify-start'
-            }`}
-          >
-            <span
-              className={`w-4 h-4 rounded-full shadow-md transition-all duration-fast ${
-                autoUpdate ? 'bg-white' : 'bg-text-muted'
-              }`}
-            />
-          </button>
+          <Switch
+            checked={autoUpdate}
+            onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
+            aria-label="Auto updates"
+          />
         </div>
       </SettingsRow>
 
@@ -134,27 +118,19 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
 
       <SettingsRow id="performance" visible={show('performance')}>
         <label className="text-xs font-semibold text-text-secondary">Render Performance Mode</label>
-        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
-          {(
-            [
-              { id: 'quality', label: 'Quality' },
-              { id: 'balanced', label: 'Balanced' },
-              { id: 'low-power', label: 'Low Power' }
-            ] as const
-          ).map((p) => (
-            <button
-              key={p.id}
-              onClick={() => updateSettings({ performanceMode: p.id })}
-              className={`flex-1 py-2xs text-[10px] font-semibold capitalize rounded-pill transition-all duration-fast border-0 cursor-pointer ${
-                performanceMode === p.id
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-              }`}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Render performance mode"
+          className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={performanceMode}
+          onChange={(value) =>
+            updateSettings({ performanceMode: value as 'quality' | 'balanced' | 'low-power' })
+          }
+          items={[
+            { id: 'quality', label: 'Quality' },
+            { id: 'balanced', label: 'Balanced' },
+            { id: 'low-power', label: 'Low Power' }
+          ]}
+        />
         <p className="text-[10px] text-text-muted mt-2xs">
           Quality (Full resolution), Balanced (Medium resolution), or Low Power (Low resolution +
           auto-pauses animation on blur).
@@ -165,15 +141,17 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         <div className="flex justify-between items-center">
           <span className="text-xs font-semibold text-text-secondary">Recent Services</span>
           {recentProjects && recentProjects.length > 0 && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 clearRecentProjects()
                 toast('Recent services history cleared', 'info')
               }}
-              className="text-[10px] text-status-danger hover:underline cursor-pointer bg-transparent border-0 p-0 font-semibold"
+              className="h-auto p-0 text-[10px] text-status-danger hover:underline hover:bg-transparent"
             >
               Clear History
-            </button>
+            </Button>
           )}
         </div>
 
@@ -235,7 +213,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                     {template.description}
                   </span>
                 </div>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   onClick={() => {
                     const confirmDelete = window.confirm(
                       `Are you sure you want to delete the template "${template.name}"?`
@@ -246,11 +226,12 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
                       toast(`Deleted template "${template.name}"`, 'success')
                     }
                   }}
-                  className="text-text-muted hover:text-status-danger p-2xs cursor-pointer bg-transparent border-0"
+                  className="h-auto p-2xs text-text-muted hover:text-status-danger"
                   title="Delete template"
+                  aria-label={`Delete template ${template.name}`}
                 >
                   <Trash size={12} weight="bold" />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

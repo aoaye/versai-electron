@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-106
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-18
 
 ## Design Review
@@ -195,3 +195,8 @@ typecheck 0, lint 0, `npm test` 111 suites / 649 tests. Focused re-run: 4 suites
 **Prior highs (still fixed):** selectChapter preserve only with flag; preview effect deps on `currentSlides`/`selection.segments`; `isAlreadyPreviewed` in App + viewer; continuous spinner gate `!browse.isContinuous`; `loadBookVerses` clears on translation/book change; pending consume only when visible chapter matches.
 
 **Residual P2 (accepted):** cross-chapter favorites/recents still `boundingRange` first chapter; continuous row height is width-aware estimate, not measured wrap.
+
+## Completion
+
+VRS-106 merged as PR #49. Opt-in continuous whole-book scripture browsing is on `main`.
+Promoting continuous to the default remains a follow-up product decision.

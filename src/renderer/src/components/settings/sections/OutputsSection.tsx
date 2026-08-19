@@ -1,5 +1,5 @@
 import React from 'react'
-import { useToast } from '../../ui'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { DisplayInfo, OutputProfile } from '../../../../../shared/types'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
@@ -46,6 +46,12 @@ function currentOutputsMap(
     stage: outputs?.stage || ROLE_DEFAULTS.stage,
     stream: outputs?.stream || ROLE_DEFAULTS.stream
   }
+}
+
+function unassignedLabel(roleId: 'audience' | 'stage' | 'stream'): string {
+  if (roleId === 'stream') return 'Operator capture window'
+  if (roleId === 'audience') return 'This screen (windowed)'
+  return 'Not Assigned'
 }
 
 export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, screens }) => {
@@ -123,28 +129,26 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
             className="flex items-center justify-between bg-background-field p-2xs rounded-md border border-border-subtle"
           >
             <span className="text-xs text-text-primary">{role.label}</span>
-            <select
-              value={outputs?.[role.id]?.displayId || 0}
-              onChange={(e) => {
-                const val = parseInt(e.target.value, 10)
+            <Select
+              value={String(outputs?.[role.id]?.displayId || 0)}
+              onValueChange={(value) => {
+                const val = parseInt(value, 10)
                 const nextId = val === 0 ? undefined : val
                 applyDisplayAssignment(role.id, nextId, { reopenAllOnEnable: true })
               }}
-              className="bg-background border border-border-subtle rounded-md px-2xs py-3xs text-xs text-text-primary focus:outline-none focus:border-border-strong w-[220px]"
             >
-              <option value={0}>
-                {role.id === 'stream'
-                  ? 'Operator capture window'
-                  : role.id === 'audience'
-                    ? 'This screen (windowed)'
-                    : 'Not Assigned'}
-              </option>
-              {screens.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label} ({s.bounds.width}×{s.bounds.height}){s.isPrimary ? ' (Primary)' : ''}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-[220px] h-8 text-xs" aria-label={`${role.label} display`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="0">{unassignedLabel(role.id)}</SelectItem>
+                {screens.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>
+                    {s.label} ({s.bounds.width}×{s.bounds.height}){s.isPrimary ? ' (Primary)' : ''}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         ))}
       </SettingsRow>
@@ -169,29 +173,33 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 {outputType.label}
                 {outputs?.[outputType.id]?.enabled ? ' · On' : ' · Off'}
               </label>
-              <select
-                className="bg-background border border-border-subtle rounded text-xs p-1 text-text-primary focus:outline-none"
-                value={outputs?.[outputType.id]?.displayId ?? 'unassigned'}
-                onChange={(e) => {
-                  const val = e.target.value
-                  const nextId = val === 'unassigned' ? undefined : Number(val)
+              <Select
+                value={
+                  outputs?.[outputType.id]?.displayId !== undefined
+                    ? String(outputs[outputType.id]?.displayId)
+                    : 'unassigned'
+                }
+                onValueChange={(value) => {
+                  const nextId = value === 'unassigned' ? undefined : Number(value)
                   applyDisplayAssignment(outputType.id, nextId, { reopenAudienceOnEnable: true })
                 }}
               >
-                <option value="unassigned">
-                  {outputType.id === 'stream'
-                    ? 'Operator capture window'
-                    : outputType.id === 'audience'
-                      ? 'This screen (windowed)'
-                      : 'Not Assigned'}
-                </option>
-                {screens.map((screen) => (
-                  <option key={screen.id} value={screen.id}>
-                    {screen.label} ({screen.bounds.width}×{screen.bounds.height})
-                    {screen.isPrimary ? ' (Primary)' : ''}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  className="h-8 text-xs"
+                  aria-label={`${outputType.label} assignment`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">{unassignedLabel(outputType.id)}</SelectItem>
+                  {screens.map((screen) => (
+                    <SelectItem key={screen.id} value={String(screen.id)}>
+                      {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                      {screen.isPrimary ? ' (Primary)' : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ))}
         </div>

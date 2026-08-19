@@ -1142,7 +1142,10 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         <div className="px-md py-xs bg-action-primary/10 border-b border-action-primary/20 flex items-center justify-between text-xs font-semibold text-action-primary select-none z-10">
           <span>{selectedIds.length} items selected</span>
           <div className="flex items-center gap-xs">
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={async () => {
                 const idsToDelete = [...selectedIds]
                 clearSelection()
@@ -1151,27 +1154,33 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 }
                 toast(`Deleted ${idsToDelete.length} items`, 'info')
               }}
-              className="px-xs py-[2px] bg-status-danger/20 hover:bg-status-danger/30 text-status-danger rounded border border-status-danger/40 text-[10px] flex items-center gap-1 cursor-pointer"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[2px] bg-status-danger/20 hover:bg-status-danger/30 text-status-danger rounded border border-status-danger/40 text-[10px] flex items-center gap-1 cursor-pointer"
             >
               <Trash size={11} weight="bold" />
               <span>Delete Selected</span>
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={clearSelection}
-              className="px-xs py-[2px] bg-background hover:bg-background-secondary text-text-muted rounded border border-border-subtle text-[10px] cursor-pointer"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[2px] bg-background hover:bg-background-secondary text-text-muted rounded border border-border-subtle text-[10px] cursor-pointer"
             >
               Clear Selection
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {/* Categories tab bar */}
       <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
         {TABS.map(({ id, label, Icon }) => (
-          <button
+          <Button
             key={id}
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setActiveCategory(id)}
-            className={`flex items-center gap-[5px] px-[10px] py-[7px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
+            className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-[10px] py-[7px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
               activeCategory === id
                 ? 'text-action-primary'
                 : 'text-text-muted hover:text-text-secondary'
@@ -1182,7 +1191,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             {activeCategory === id && (
               <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
             )}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -1192,23 +1201,25 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           <div className="relative flex-1 min-w-[140px] max-w-xs">
             <MagnifyingGlass
               size={12}
-              className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted"
+              className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted z-10"
             />
-            <input
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search slide decks..."
-              className="w-full pl-[24px] pr-xs py-[3px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
+              className="h-auto min-h-0 w-full pl-[24px] pr-xs py-[3px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
             />
           </div>
           <div className="flex items-center gap-[4px] overflow-x-auto scrollbar-none">
             {['All', 'Sermon', 'Announcement', 'Notice', 'Timer', 'General'].map((cat) => (
-              <button
+              <Button
                 key={cat}
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-2xs py-[2px] rounded text-[10px] font-semibold cursor-pointer border transition-colors ${
+                className={`h-auto min-h-0 [&_svg]:size-[unset] px-2xs py-[2px] rounded text-[10px] font-semibold cursor-pointer border transition-colors ${
                   categoryFilter === cat
                     ? 'bg-action-primary text-white border-action-primary'
                     : 'bg-background hover:bg-background-secondary text-text-muted border-border-subtle'
@@ -1216,7 +1227,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               >
                 <span className={PANE_DENSITY_CLASS.iconOnly}>{cat.charAt(0)}</span>
                 <span className={PANE_DENSITY_CLASS.labelVisible}>{cat}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -1227,13 +1238,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         <div className="px-md py-2xs border-b border-border-subtle bg-background-secondary/10 flex items-center justify-between text-xs">
           <div className="flex items-center gap-xs">
             {breadcrumbs.length > 1 && (
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={navigateUp}
-                className="p-1 rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center justify-center"
+                className="h-auto min-h-0 [&_svg]:size-[unset] p-1 rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center justify-center"
                 title="Go up one folder"
               >
                 <ArrowLeft size={10} weight="bold" />
-              </button>
+              </Button>
             )}
             <div className="flex items-center gap-1 font-mono text-[10px] text-text-secondary">
               {breadcrumbs.map((b, idx) => (
@@ -1252,31 +1266,40 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
           <div className="flex gap-xs">
             {missingIds.length > 0 && (
-              <button
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => setIsRecoveryOpen(true)}
-                className="px-sm py-[2px] rounded bg-status-warning/15 hover:bg-status-warning/25 text-status-warning border border-status-warning/40 cursor-pointer flex items-center gap-1 text-[10px] font-bold transition-colors select-none"
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-status-warning/15 hover:bg-status-warning/25 text-status-warning border border-status-warning/40 cursor-pointer flex items-center gap-1 text-[10px] font-bold transition-colors select-none"
                 title="Recover missing media files"
               >
                 <Warning size={12} weight="fill" />
                 <span className={PANE_DENSITY_CLASS.labelVisible}>
                   Missing ({missingIds.length})
                 </span>
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setModalState({ type: 'createFolder', value: '' })}
-              className="px-sm py-[2px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
             >
               <FolderPlus size={12} />
               <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>
-            </button>
-            <button
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
               onClick={handleImportTrigger}
-              className="px-sm py-[2px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
+              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
             >
               <UploadSimple size={12} weight="bold" />
               <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -1487,6 +1510,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                                 className="absolute inset-0 rounded-sm"
                                 style={{ backgroundColor: customSolidColor }}
                               />
+                              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
                               <input
                                 type="color"
                                 value={customSolidColor}
@@ -1672,155 +1696,187 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         >
           {contextMenu.type === 'deck' && contextMenu.deck && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('preview', { deck: contextMenu.deck })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
                 <BookOpen size={11} weight="bold" />
                 Preview Deck
-              </button>
+              </Button>
               {!isImportedDeck(contextMenu.deck) && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handleContextAction('edit', { deck: contextMenu.deck })}
-                  className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
                 >
                   <Pencil size={11} weight="bold" />
                   Edit Slide Deck
-                </button>
+                </Button>
               )}
               {isImportedDeck(contextMenu.deck) && !isPdfDeck(contextMenu.deck) && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => handleContextAction('convertToNative', { deck: contextMenu.deck })}
-                  className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
                 >
                   <ArrowsClockwise size={11} weight="bold" />
                   Convert to Native Deck
-                </button>
+                </Button>
               )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   void toggleSlideFavorite(contextMenu.deck!.id)
                   setContextMenu(null)
                 }}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
                 <Star size={11} weight={contextMenu.deck?.isFavorite ? 'fill' : 'bold'} />
                 {contextMenu.deck?.isFavorite ? 'Unpin' : 'Pin'} Slide Deck
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('clone', { deck: contextMenu.deck })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
                 <Copy size={11} weight="bold" />
                 Clone Slide Deck
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('add', { deck: contextMenu.deck })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Plus size={11} weight="bold" />
                 Add to Agenda
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('present', { deck: contextMenu.deck })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Play size={11} weight="fill" />
                 Present Live
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('delete', { deck: contextMenu.deck })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Trash size={11} weight="bold" />
                 Delete Slide Deck
-              </button>
+              </Button>
             </>
           )}
 
           {contextMenu.type === 'folder' && contextMenu.folder && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('rename', { folder: contextMenu.folder })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
                 <Pencil size={11} weight="bold" />
                 Rename Folder
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('delete', { folder: contextMenu.folder })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Trash size={11} weight="bold" />
                 Delete Folder
-              </button>
+              </Button>
             </>
           )}
 
           {contextMenu.type === 'media' && contextMenu.media && (
             <>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   void toggleFavorite(contextMenu.media!.id)
                   setContextMenu(null)
                 }}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
               >
                 <Star size={11} weight={contextMenu.media.isFavorite ? 'fill' : 'bold'} />
                 {contextMenu.media.isFavorite ? 'Unpin' : 'Pin'} Media
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('present', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-action-primary hover:bg-action-primary/10 cursor-pointer border-0 bg-transparent"
               >
                 <Play size={11} weight="fill" />
                 Present Live
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('add', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Plus size={11} weight="bold" />
                 Add to Agenda
-              </button>
+              </Button>
 
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('rename', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Pencil size={11} weight="bold" />
                 Rename File
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('reprocess', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <ArrowLeft size={11} weight="bold" />
                 Reprocess Metadata
-              </button>
+              </Button>
               {(contextMenu.media.mediaType === 'video' ||
                 contextMenu.media.mediaType === 'background' ||
                 contextMenu.media.mediaType === 'audio') && (
                 <>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => handleContextAction('toggle-loop', { media: contextMenu.media })}
-                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
                   >
                     <div className="flex items-center gap-xs">
                       <Repeat size={11} weight="bold" />
@@ -1829,13 +1885,15 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     {(contextMenu.media.loop !== null ? !!contextMenu.media.loop : true) && (
                       <Check size={11} weight="bold" className="text-action-primary" />
                     )}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() =>
                       handleContextAction('toggle-preload', { media: contextMenu.media })
                     }
-                    className="flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                    className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none flex items-center justify-between w-full px-lg py-xs text-xs font-semibold text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
                   >
                     <div className="flex items-center gap-xs">
                       <ClockCounterClockwise size={11} weight="bold" />
@@ -1844,25 +1902,29 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                     {contextMenu.media.preload !== 'none' && (
                       <Check size={11} weight="bold" className="text-action-primary" />
                     )}
-                  </button>
+                  </Button>
                 </>
               )}
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('relink', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-warning hover:bg-status-warning/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-warning hover:bg-status-warning/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Link size={11} weight="bold" />
                 Relink File...
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleContextAction('delete', { media: contextMenu.media })}
-                className="flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
+                className="h-auto min-h-0 [&_svg]:size-[unset] rounded-none justify-start flex items-center gap-xs w-full text-left px-lg py-xs text-xs font-semibold text-status-danger hover:bg-status-danger/10 cursor-pointer border-0 bg-transparent border-t border-border-subtle/50 mt-[2px] pt-xs"
               >
                 <Trash size={11} weight="bold" />
                 Delete File
-              </button>
+              </Button>
             </>
           )}
         </div>

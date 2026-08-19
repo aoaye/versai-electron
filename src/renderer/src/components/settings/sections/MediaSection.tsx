@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react'
-import { Button, useToast } from '../../ui'
+import { Button, SegmentedControl, useToast } from '../../ui'
 import { useBibleStore, useScriptureStore, useSettingsStore, useSongStore } from '../../../stores'
 import { parseImportedSong } from '../../../utils/songIO'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
@@ -285,26 +285,16 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         <label className="text-xs font-semibold text-text-secondary">
           Scripture Version Display Format
         </label>
-        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
-          {(
-            [
-              { id: 'id', label: 'Abbreviation (e.g. KJV)' },
-              { id: 'name', label: 'Full Name' }
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              onClick={() => updateSettings({ bibleVersionDisplay: mode.id })}
-              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
-                bibleVersionDisplay === mode.id
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Scripture version display format"
+          className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={bibleVersionDisplay}
+          onChange={(value) => updateSettings({ bibleVersionDisplay: value as 'id' | 'name' })}
+          items={[
+            { id: 'id', label: 'Abbreviation (e.g. KJV)' },
+            { id: 'name', label: 'Full Name' }
+          ]}
+        />
         <p className="text-[10px] text-text-muted mt-2xs">
           Choose whether the scripture viewer header displays the version abbreviation or the full
           translation name.
@@ -313,33 +303,30 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
 
       <SettingsRow id="scripture-browse-mode" visible={show('scripture-browse-mode')}>
         <label className="text-xs font-semibold text-text-secondary">Scripture Browse Mode</label>
-        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
-          {(
-            [
-              { id: 'chapter' as const, label: 'One chapter' },
-              { id: 'continuous' as const, label: 'Whole book' }
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() => {
-                void updateSettings({ scriptureBrowseMode: mode.id })
-                if (mode.id === 'chapter') {
-                  useScriptureStore.getState().clearBookVerses()
-                }
-              }}
-              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
-                scriptureBrowseMode === mode.id
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-              }`}
-              data-testid={`scripture-browse-mode-${mode.id}`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Scripture browse mode"
+          className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={scriptureBrowseMode}
+          onChange={(value) => {
+            const mode = value as 'chapter' | 'continuous'
+            void updateSettings({ scriptureBrowseMode: mode })
+            if (mode === 'chapter') {
+              useScriptureStore.getState().clearBookVerses()
+            }
+          }}
+          items={[
+            {
+              id: 'chapter',
+              label: 'One chapter',
+              'data-testid': 'scripture-browse-mode-chapter'
+            },
+            {
+              id: 'continuous',
+              label: 'Whole book',
+              'data-testid': 'scripture-browse-mode-continuous'
+            }
+          ]}
+        />
         <p className="text-[10px] text-text-muted mt-2xs">
           One chapter is the default. Whole-book scrolling is a trial list with sticky chapter
           headers; two columns are unavailable while it is on.
@@ -350,36 +337,31 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         <label className="text-xs font-semibold text-text-secondary">
           Scripture Viewer Columns
         </label>
-        <div className="bg-background-secondary border border-border-subtle p-3xs rounded-pill flex gap-4xs w-full max-w-sm mt-2xs">
-          {(
-            [
-              { id: 1 as const, label: 'One column' },
-              { id: 2 as const, label: 'Two columns' }
-            ] as const
-          ).map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              disabled={scriptureBrowseMode === 'continuous'}
-              onClick={() => {
-                if (scriptureBrowseMode === 'continuous') return
-                void updateSettings({ scriptureViewerColumns: mode.id })
-              }}
-              className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 ${
-                scriptureBrowseMode === 'continuous'
-                  ? 'cursor-not-allowed opacity-50'
-                  : 'cursor-pointer'
-              } ${
-                scriptureViewerColumns === mode.id
-                  ? 'bg-action-primary text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-              }`}
-              data-testid={`scripture-viewer-columns-${mode.id}`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          aria-label="Scripture viewer columns"
+          className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={String(scriptureViewerColumns)}
+          onChange={(value) => {
+            if (scriptureBrowseMode === 'continuous') return
+            void updateSettings({
+              scriptureViewerColumns: Number(value) as 1 | 2
+            })
+          }}
+          items={[
+            {
+              id: '1',
+              label: 'One column',
+              disabled: scriptureBrowseMode === 'continuous',
+              'data-testid': 'scripture-viewer-columns-1'
+            },
+            {
+              id: '2',
+              label: 'Two columns',
+              disabled: scriptureBrowseMode === 'continuous',
+              'data-testid': 'scripture-viewer-columns-2'
+            }
+          ]}
+        />
         <p className="text-[10px] text-text-muted mt-2xs">
           One column is the default so verses read top to bottom. Two columns keep the previous
           midpoint split for denser browsing.

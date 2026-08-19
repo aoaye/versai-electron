@@ -1,6 +1,7 @@
 import React from 'react'
 import type { KeyboardShortcuts, OutputProfile } from '../../../../shared/types'
 import { mergeWithDefaults } from '../../../../shared/keyboardShortcuts'
+import { Button } from '../ui'
 
 export interface WorkspaceFooterProps {
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
@@ -58,36 +59,45 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
 
       {/* Right: Quick Output Mode Toggles (exclusive group) */}
       <div className="flex gap-xs shrink-0">
-        <button
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onToggleClear()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
             isClear
-              ? 'bg-status-warning text-white border-transparent shadow-xs'
-              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              ? 'bg-status-warning text-white border-transparent shadow-xs hover:bg-status-warning hover:text-white'
+              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >
           Clear
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onToggleLogo()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
             isLogoOnly
-              ? 'bg-action-accent text-white border-transparent shadow-xs'
-              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              ? 'bg-action-accent text-white border-transparent shadow-xs hover:bg-action-accent hover:text-white'
+              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >
           Logo
-        </button>
-        <button
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => onToggleBlackout()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill border transition-all duration-fast cursor-pointer ${
+          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
             isBlackout
-              ? 'bg-status-recording text-white border-transparent shadow-xs'
-              : 'border-border text-text-secondary bg-transparent hover:text-text-primary hover:bg-background-secondary'
+              ? 'bg-status-recording text-white border-transparent shadow-xs hover:bg-status-recording hover:text-white'
+              : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >
           Blackout
-        </button>
+        </Button>
       </div>
     </footer>
   )

@@ -9,7 +9,7 @@ import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
-import { useToast, WorkspaceLayout, Tabs, PanelErrorBoundary } from './components/ui'
+import { useToast, WorkspaceLayout, Tabs, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
@@ -1863,19 +1863,25 @@ function App(): React.JSX.Element {
                 </span>
               </div>
               <div className="flex items-center gap-md font-bold shrink-0">
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={() => setIsNewProjectModalOpen(true)}
-                  className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                  className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent hover:text-action-warning"
                 >
                   Create Plan
-                </button>
+                </Button>
                 <span className="text-action-warning/30">|</span>
-                <button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
                   onClick={handleOpenPlan}
-                  className="hover:underline cursor-pointer bg-transparent border-0 p-0 text-action-warning"
+                  className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent hover:text-action-warning"
                 >
                   Open Plan
-                </button>
+                </Button>
               </div>
             </div>
           )}

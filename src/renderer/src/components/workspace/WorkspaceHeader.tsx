@@ -13,7 +13,7 @@ import {
 import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
-import { Button, Dropdown } from '../ui'
+import { Button, Dropdown, Input, SegmentedControl } from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { headerDensityFromWidth } from './headerDensity'
 import { useElementWidth } from '../../hooks/useElementWidth'
@@ -30,6 +30,18 @@ const getPresetLabel = (seconds: number): string => {
   if (secs === 0) return `${mins} Min`
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
+
+const TRANSITION_ITEMS = [
+  { id: 'cut', label: 'cut' },
+  { id: 'fade', label: 'fade' },
+  { id: 'dissolve', label: 'dissolve' }
+]
+
+const THEME_ITEMS = [
+  { id: 'dark', label: 'dark' },
+  { id: 'light', label: 'light' },
+  { id: 'system', label: 'system' }
+]
 
 export interface WorkspaceHeaderProps {
   hasActiveProject: boolean
@@ -198,48 +210,54 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
       <div className="flex items-center justify-center flex-1 min-w-0">
         {!overflowMenu && activeLibraryTab === 'songs' && (
           <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onNewSong}
               title="New Song"
               aria-label="New Song"
-              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
+              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
                 isNewSong && !isImportingSong
-                  ? 'bg-action-accent text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
+                  ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
+                  : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
               }`}
             >
               <Plus size={10} weight="bold" />
               {!iconOnly && 'New Song'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onImportSong}
               title="Import Song"
               aria-label="Import Song"
-              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs ${
+              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
                 isImportingSong
-                  ? 'bg-action-accent text-white shadow-xs'
-                  : 'text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary'
+                  ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
+                  : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
               }`}
             >
               <UploadSimple size={10} weight="bold" />
               {!iconOnly && 'Import Song'}
-            </button>
+            </Button>
           </div>
         )}
         {!overflowMenu && activeLibraryTab === 'scriptures' && (
           <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onOpenScriptureStyle}
               title="Style Settings"
               aria-label="Style Settings"
-              className="px-sm py-[3px] text-[10px] font-bold rounded-pill transition-all cursor-pointer border-0 flex items-center gap-2xs text-text-secondary bg-transparent hover:bg-action-accent/15 hover:text-text-primary"
+              className="px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
             >
               <Sliders size={10} weight="bold" />
               {!iconOnly && 'Style Settings'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -253,24 +271,13 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   Transition:
                 </span>
               )}
-              <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs shrink-0">
-                {(['cut', 'fade', 'dissolve'] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    title={t}
-                    aria-label={`Transition ${t}`}
-                    onClick={() => onTransitionChange(t)}
-                    className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                      defaultTransition === t
-                        ? 'bg-action-primary text-white shadow-xs'
-                        : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                aria-label="Transition"
+                items={TRANSITION_ITEMS}
+                value={defaultTransition}
+                onChange={(value) => onTransitionChange(value as 'cut' | 'fade' | 'dissolve')}
+                className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs shrink-0 capitalize"
+              />
             </div>
 
             <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
@@ -283,6 +290,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               Duration:
             </span>
           )}
+          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
           <input
             type="range"
             min="100"
@@ -374,17 +382,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                     Start {getPresetLabel(seconds)} Timer
                   </Button>
                   {seconds !== 300 && seconds !== 600 && (
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={(e) => {
                         e.stopPropagation()
                         onRemoveTimerPreset(seconds)
                       }}
-                      className="text-text-muted hover:text-status-recording transition-colors p-[2px] cursor-pointer"
+                      className="text-text-muted hover:text-status-recording h-auto p-[2px]"
                       title="Remove preset"
+                      aria-label="Remove preset"
                     >
                       <Trash size={11} />
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))}
@@ -395,26 +406,28 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               </div>
               <div className="flex items-center gap-xs px-2xs py-[2px]">
                 <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     max="599"
                     value={customMin}
                     onChange={(e) => setCustomMin(e.target.value)}
-                    className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
+                    className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
                     placeholder="Min"
+                    aria-label="Custom timer minutes"
                   />
                   <span className="text-[9px] text-text-muted ml-[2px]">m</span>
                 </div>
                 <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                  <input
+                  <Input
                     type="number"
                     min="0"
                     max="59"
                     value={customSec}
                     onChange={(e) => setCustomSec(e.target.value)}
-                    className="w-full bg-transparent text-[10px] text-text-primary text-center focus:outline-none border-0 p-0"
+                    className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
                     placeholder="Sec"
+                    aria-label="Custom timer seconds"
                   />
                   <span className="text-[9px] text-text-muted ml-[2px]">s</span>
                 </div>
@@ -503,36 +516,29 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           <Dropdown
             align="right"
             trigger={
-              <button
+              <Button
                 type="button"
-                title="More header actions"
+                variant="ghost"
+                size="sm"
                 aria-label="More header actions"
-                className="h-7 w-7 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+                title="More header actions"
+                className="h-7 w-7 p-0 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary"
               >
-                <DotsThree size={16} weight="bold" />
-              </button>
+                <DotsThree size={16} weight="bold" aria-hidden />
+              </Button>
             }
             items={overflowItems}
           />
         ) : (
           <>
             <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-            <div className="bg-background border border-border-subtle p-3xs rounded-pill flex gap-4xs max-w-[150px] shrink-0">
-              {(['dark', 'light', 'system'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => onThemeChange(t)}
-                  className={`px-xs py-[2px] text-[9px] font-bold capitalize rounded-pill transition-all duration-fast cursor-pointer border-0 ${
-                    theme === t
-                      ? 'bg-action-primary text-white shadow-xs'
-                      : 'text-text-secondary bg-transparent hover:bg-background-secondary hover:text-text-primary'
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              aria-label="Theme"
+              items={THEME_ITEMS}
+              value={theme}
+              onChange={(value) => onThemeChange(value as 'dark' | 'light' | 'system')}
+              className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs max-w-[150px] shrink-0 capitalize"
+            />
           </>
         )}
       </div>

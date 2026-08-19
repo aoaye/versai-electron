@@ -27,11 +27,20 @@ describe('NewProjectDialog', () => {
     jest.clearAllMocks()
   })
 
-  it('renders the create title and templates', () => {
+  it('renders the create title and selected template', () => {
     render(<NewProjectDialog {...baseProps} />)
     expect(screen.getByRole('heading', { name: 'Create New Worship Project' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Blank/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Full Church Service/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Order of service template' })).toHaveTextContent(
+      /Blank/
+    )
+  })
+
+  it('shows the selected template name when the template id changes', () => {
+    const { rerender } = render(<NewProjectDialog {...baseProps} />)
+    rerender(<NewProjectDialog {...baseProps} templateId="full" />)
+    expect(screen.getByRole('combobox', { name: 'Order of service template' })).toHaveTextContent(
+      /Full Church Service/
+    )
   })
 
   it('fires create, close, and browse callbacks', async () => {
