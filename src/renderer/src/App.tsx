@@ -583,7 +583,11 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
       setTransientPreviewSlides(scriptureSlides)
-      setActiveSlideId(scriptureSlides[0]?.id || '')
+      const currentActiveId = usePresentationStore.getState().activeSlideId
+      const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
+      if (!isAlreadyPreviewed) {
+        setActiveSlideId(scriptureSlides[0]?.id || '')
+      }
 
       const activeItem = items.find((it) => it.id === activeServiceId)
       if (scriptureSlides.length === 0) {

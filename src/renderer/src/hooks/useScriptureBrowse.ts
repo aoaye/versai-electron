@@ -75,21 +75,35 @@ export function useScriptureBrowse(listWidthPx = 0): {
     listRef.current?.scrollToRow({ index, align: 'start', behavior: 'auto' })
   }, [isContinuous, pendingBrowseChapter, rows])
 
+  useEffect(() => {
+    if (!isContinuous) return
+    const el = listRef.current?.element
+    if (!el) return
+    const abandonPending = (): void => {
+      if (useScriptureStore.getState().pendingBrowseChapter != null) {
+        consumePendingBrowseChapter()
+      }
+    }
+    el.addEventListener('wheel', abandonPending, { passive: true })
+    el.addEventListener('touchmove', abandonPending, { passive: true })
+    return () => {
+      el.removeEventListener('wheel', abandonPending)
+      el.removeEventListener('touchmove', abandonPending)
+    }
+  }, [consumePendingBrowseChapter, isContinuous, rows.length])
+
   const onRowsRendered = useCallback(
     (visibleRows: { startIndex: number }) => {
       const chapter = chapterAtBrowseRow(rows, visibleRows.startIndex)
       if (chapter == null) return
       const pending = useScriptureStore.getState().pendingBrowseChapter
       if (pending != null) {
-        if (pending === chapter) {
-          consumePendingBrowseChapter()
-        } else if (visibleRows.startIndex === 0) {
+        if (pending !== chapter) {
           const first = rows[visibleRows.startIndex]
           setStickyChapter(first?.type === 'verse' ? chapter : null)
           return
-        } else {
-          consumePendingBrowseChapter()
         }
+        consumePendingBrowseChapter()
       }
       setBrowseChapter(chapter)
       const first = rows[visibleRows.startIndex]

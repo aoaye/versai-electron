@@ -8,7 +8,8 @@ const ALLOWED = new Set([
   'main/store.ts',
   'renderer/src/stores/settingsStore.ts',
   'renderer/src/hooks/useScriptureBrowse.ts',
-  'renderer/src/components/settings/sections/MediaSection.tsx'
+  'renderer/src/components/settings/sections/MediaSection.tsx',
+  'renderer/src/components/workspace/ScriptureLibraryBrowser.tsx'
 ])
 
 function walk(dir: string, files: string[] = []): string[] {
@@ -24,7 +25,7 @@ function walk(dir: string, files: string[] = []): string[] {
 }
 
 describe('scriptureBrowseMode readers', () => {
-  it('is only named in settings persistence, the settings control, and useScriptureBrowse', () => {
+  it('is only named in settings persistence, the settings control, useScriptureBrowse, and the library chapter preserve path', () => {
     const hits = walk(SRC_ROOT)
       .map((file) => ({
         rel: path.relative(SRC_ROOT, file).replaceAll('\\', '/'),

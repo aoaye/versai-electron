@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-106
 **Epic:** 23 — Foundation Refactor + Layout
-**Status:** Complete
+**Status:** In review
 **Opened:** 2026-08-18
 
 ## Design Review
@@ -90,17 +90,108 @@ once through the live region; Playwright strict mode correctly rejected the ambi
 
 ## Verification
 
-- `npm run build` — PASS, including both TypeScript projects and all Electron/Vite targets.
 - `npm run typecheck` — PASS, 0 errors.
 - `npm run lint` — PASS, 0 warnings.
-- `npm test -- --runInBand` — PASS, 109 suites / 626 tests.
-- `npm run test:e2e` against the freshly built app — PASS, 10/10 tests.
+- `npm test -- --runInBand` — PASS, 111 suites / 650 tests.
 
-The first sandboxed E2E attempt could not launch Chromium because nested sandbox creation is prohibited. The
-suite was rerun outside the workspace sandbox without changing Electron security flags. An intermediate run used
-a stale `out/` build; rebuilding before the final run exercised the actual VRS-106 implementation.
+## Implementation Review (continued)
 
-## Completion
+### Iteration 8–9
 
-All acceptance criteria are covered by repository/store/shared utility/component tests plus the packaged-shape
-Electron E2E viewport and Go-Live suite. VRS-106 is complete.
+Independent 7-dimension review: **PASS**. Security: no medium+. Bugbot: **no bugs** after mode-based
+library preserve and wheel/touch abandon of pending browse scroll.
+
+Wheel/touchmove on the virtual list clears `pendingBrowseChapter` so a manual scroll can resync the
+chapter indicator; scrollbar-drag during an in-flight jump remains an accepted residual.
+
+## Implementation Review
+
+### Iteration 1–3
+
+Independent Bugbot and 7-dimension review. Security: no medium+ issues. Overall **CHANGES_REQUIRED**.
+
+Fixed: initial `onRowsRendered` jumping to chapter 1; mode switch leaving stale `pendingBrowseChapter`;
+ArrowDown without focus starting at book start; overlay sticky covering the first verse; App remounting the
+viewer on every `activeChapter` change; cache `loadPreviewVerses` leaving `loading: true`; IPC path using a
+stale chapter; recents/favorites following the browse-indicator chapter; column pills not tested as disabled.
+
+### Iteration 4
+
+Overall **CHANGES_REQUIRED**. Remaining P1: scroll-sync still retriggered preview/recents because the viewer
+effect depended on `activeChapter` / `versesCount` / `bookVerses`, and `onPreviewScripture` always reset
+`activeSlideId` to slide 1. Bugbot also flagged the chapter spinner gating the continuous list, stale
+`bookVerses` during a translation switch, and pending-scroll being consumed on any `startIndex > 0`.
+
+### Iteration 5
+
+Fixes applied before re-review:
+
+- Preview/recents effect depends on `currentSlides` / `selection.segments`, not browse-indicator fields.
+  `handlePreviewScripture` keeps the current slide when it still exists in the new set.
+- Continuous mode skips the chapter-empty spinner so the virtual list can mount.
+- `loadBookVerses` clears `bookVerses` when translation or book identity changes.
+- Pending scroll is consumed only when the visible chapter matches; mismatched rows do not follow the user
+  mid-flight.
+
+Accepted residuals: cross-chapter favorites still use VRS-104 `boundingRange` (first chapter); verse row
+height remains a width-aware estimate rather than measured wrap.
+
+Independent 7-dimension review: **PASS**. Security: no medium+ issues. Bugbot then flagged a high:
+`selectChapter` treated any book-verse cache hit as `preserveSelection`, so a leftover cache after leaving
+continuous mode could keep the old selection on a normal chapter pick.
+
+### Iteration 6
+
+- `selectChapter` preserves selection only when `preserveSelection: true`.
+- The library chapter click passes that flag when `bookVerses` is loaded (continuous browse).
+- Tests cover both the preserve path and the chapter-mode reset-with-stale-cache path.
+
+Bugbot mediums after iteration 6 PASS: scroll-sync cache path reordered `loadedVerses` when
+`activeChapter` led `chapterKeys`; library preserve still raced on a leftover cache until the
+browse hook's effect cleared it.
+
+### Iteration 7
+
+- Whole-book `loadPreviewVerses` cache path filters from `bookVerses` in book order so browse-indicator
+  changes keep `loadedVerses` identity for cross-chapter selections.
+- Choosing One chapter in Settings clears `bookVerses` synchronously so chapter picks cannot preserve
+  from a stale continuous cache.
+
+Bugbot medium after iteration 7: during `loadBookVerses` the cache is emptied while
+`bookVersesLoading` is true, so a chapter click used `preserveSelection: false` and wiped the
+selection.
+
+### Iteration 8
+
+- Library chapter click preserves selection when continuous mode is on (`scriptureBrowseMode ===
+'continuous'`), not via cache presence. That covers in-flight loads and the case where the viewer
+  (and `useScriptureBrowse` load effect) is unmounted while the scriptures library stays open.
+- Ticket AC updated: library may read the setting only for that preserve path; browse UI stays in
+  `useScriptureBrowse`.
+- Store test covers preserve while a whole-book load is in flight.
+
+Accepted residual (not blocking): scrollbar-drag during an in-flight library chapter scroll is not
+treated as user intent (wheel/touchmove clear `pendingBrowseChapter`). A distance heuristic was
+rejected because it also abandons the initial jump from row 0 to a far chapter.
+
+#### Implementation review (independent, iteration 7)
+
+**Overall: PASS**
+
+Bugbot mediums verified FIXED. Prior highs still FIXED. No new P1. Parent-reported gates:
+typecheck 0, lint 0, `npm test` 111 suites / 649 tests. Focused re-run: 4 suites / 37 tests PASS
+(`scriptureStore`, `MediaSection.scriptureBrowse`, `useScriptureBrowse`, `ScriptureViewer.browse`).
+
+| Dimension    | Verdict | Evidence                                                                                                                                                                                                                                                                                                                                       |
+| ------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | PASS    | Opt-in Whole book / One chapter; columns disabled while continuous; sticky headers + virtual list; mode switch clears cache so chapter picks reset selection.                                                                                                                                                                                  |
+| Correctness  | PASS    | Ticket ACs met. Mediums: cache path `filterVerses(bookVerses, …)` + `sameVerseIds` (`scriptureStore.ts` 452–468); Settings One-chapter `clearBookVerses()` (`MediaSection.tsx` 327–330). Tests: `keeps cross-chapter loadedVerses order when the browse indicator moves`; `clears cached book verses when switching back to one-chapter mode`. |
+| Edge cases   | PASS    | `preserveSelection === true` only; reset with stale cache; translation switch clears `bookVerses`; pending consume only on chapter match; continuous skips chapter-empty spinner.                                                                                                                                                              |
+| Performance  | PASS    | Whole-book cache avoids IPC on scroll-sync; identity preserve avoids slide rebuild; Psalms virtualised. Residual P2: estimated row heights.                                                                                                                                                                                                    |
+| Testing      | PASS    | New/updated store + MediaSection tests import production modules; focused suites green.                                                                                                                                                                                                                                                        |
+| Architecture | PASS    | Single runtime reader `useScriptureBrowse`; Settings only edits preference; `getVersesByRange` unchanged for preview/slides.                                                                                                                                                                                                                   |
+| Consistency  | PASS    | Reuses `VirtualList`, VRS-104 anchor/segments, settings alongside other scripture prefs.                                                                                                                                                                                                                                                       |
+
+**Prior highs (still fixed):** selectChapter preserve only with flag; preview effect deps on `currentSlides`/`selection.segments`; `isAlreadyPreviewed` in App + viewer; continuous spinner gate `!browse.isContinuous`; `loadBookVerses` clears on translation/book change; pending consume only when visible chapter matches.
+
+**Residual P2 (accepted):** cross-chapter favorites/recents still `boundingRange` first chapter; continuous row height is width-aware estimate, not measured wrap.

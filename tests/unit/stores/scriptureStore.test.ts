@@ -770,6 +770,30 @@ describe('ScriptureStore', () => {
     expect(useScriptureStore.getState().pendingBrowseChapter).toBe(11)
   })
 
+  it('clears book verses when loading a different translation', async () => {
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        bookVerses: [kingsVerse(11, 28)]
+      })
+    })
+    let resolveBook: (value: { success: boolean; data: ScriptureVerseInfo[] }) => void = () => {}
+    mockGetVersesByBook.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBook = resolve
+        })
+    )
+    const load = useScriptureStore.getState().loadBookVerses('ESV', 11)
+    expect(useScriptureStore.getState().bookVerses).toEqual([])
+    expect(useScriptureStore.getState().bookVersesLoading).toBe(true)
+    resolveBook({ success: true, data: [kingsVerse(11, 28)] })
+    await act(async () => {
+      await load
+    })
+  })
+
   it('shift-click across chapters from a book verse pool formats the spanned range', () => {
     const bookVerses = [
       kingsVerse(11, 28),
@@ -871,7 +895,44 @@ describe('ScriptureStore', () => {
     expect(mockGetVersesByRange).not.toHaveBeenCalled()
   })
 
-  it('preserves selection when selecting a cached book chapter', async () => {
+  it('keeps cross-chapter loadedVerses order when the browse indicator moves', async () => {
+    const bookVerses = [
+      kingsVerse(11, 28),
+      kingsVerse(11, 29),
+      kingsVerse(12, 1),
+      kingsVerse(12, 2)
+    ]
+    const segments = [
+      { bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 28, end: 29 },
+      { bookNumber: 11, bookName: '1 Kings', chapter: 12, start: 1, end: 2 }
+    ]
+    const loaded = [bookVerses[0], bookVerses[1], bookVerses[2], bookVerses[3]]
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        versesCount: 2,
+        bookVerses,
+        selection: { translationId: 'KJV', segments },
+        loadedVerses: loaded,
+        selectionVerses: bookVerses,
+        chapterVerses: [bookVerses[0], bookVerses[1]]
+      })
+    })
+    const loadedBefore = useScriptureStore.getState().loadedVerses
+    act(() => {
+      useScriptureStore.getState().setBrowseChapter(12)
+    })
+    await act(async () => {
+      await useScriptureStore.getState().loadPreviewVerses('KJV')
+    })
+    expect(useScriptureStore.getState().loadedVerses).toBe(loadedBefore)
+    expect(useScriptureStore.getState().loadedVerses.map((v) => `${v.chapter}:${v.verse}`)).toEqual(
+      ['11:28', '11:29', '12:1', '12:2']
+    )
+  })
+
+  it('preserves selection when selecting a cached book chapter with preserveSelection', async () => {
     const segments = [{ bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 28, end: 28 }]
     act(() => {
       useScriptureStore.setState({
@@ -883,12 +944,58 @@ describe('ScriptureStore', () => {
       })
     })
     await act(async () => {
-      await useScriptureStore.getState().selectChapter('KJV', 12)
+      await useScriptureStore.getState().selectChapter('KJV', 12, { preserveSelection: true })
     })
     expect(useScriptureStore.getState().activeChapter).toBe(12)
     expect(useScriptureStore.getState().pendingBrowseChapter).toBe(12)
     expect(useScriptureStore.getState().selection.segments).toEqual(segments)
     expect(mockGetVersesCount).not.toHaveBeenCalled()
+  })
+
+  it('resets selection on a normal chapter change even when book verses are still cached', async () => {
+    const segments = [{ bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 28, end: 28 }]
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        versesCount: 1,
+        bookVerses: [kingsVerse(11, 28), kingsVerse(12, 1)],
+        selection: { translationId: 'KJV', segments },
+        selectionAnchor: { bookNumber: 11, chapter: 11, verse: 28 },
+        selectionFocus: { bookNumber: 11, chapter: 11, verse: 28 },
+        loadedVerses: [kingsVerse(11, 28)],
+        selectionVerses: [kingsVerse(11, 28)]
+      })
+    })
+    await act(async () => {
+      await useScriptureStore.getState().selectChapter('KJV', 12)
+    })
+    expect(useScriptureStore.getState().activeChapter).toBe(12)
+    expect(useScriptureStore.getState().selection.segments).toEqual([])
+    expect(useScriptureStore.getState().chapterVerses).toEqual([kingsVerse(12, 1)])
+    expect(mockGetVersesCount).not.toHaveBeenCalled()
+  })
+
+  it('preserves selection while a whole-book load is in flight', async () => {
+    const segments = [{ bookNumber: 11, bookName: '1 Kings', chapter: 11, start: 28, end: 28 }]
+    act(() => {
+      useScriptureStore.setState({
+        activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
+        activeChapter: 11,
+        versesCount: 1,
+        bookVerses: [],
+        bookVersesLoading: true,
+        selection: { translationId: 'KJV', segments }
+      })
+    })
+    mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 3 })
+    await act(async () => {
+      await useScriptureStore.getState().selectChapter('KJV', 12, {
+        preserveSelection: true
+      })
+    })
+    expect(useScriptureStore.getState().selection.segments).toEqual(segments)
+    expect(useScriptureStore.getState().activeChapter).toBe(12)
   })
 
   it('clears a pending browse chapter when leaving the book list', () => {

@@ -83,8 +83,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     chapterVerses,
     loadedVerses,
     favorites,
-    versesCount,
-    bookVerses,
     toggleFavorite,
     loading,
     addRecentScripture,
@@ -176,10 +174,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     if (projectId && activeBook) {
       const bounds = boundingRange(selection.segments)
       if (bounds) {
+        const snapshot = useScriptureStore.getState()
         const chapterVerseCount =
-          bookVerses.filter(
+          snapshot.bookVerses.filter(
             (verse) => verse.bookNumber === bounds.bookNumber && verse.chapter === bounds.chapter
-          ).length || (bounds.chapter === activeChapter ? versesCount : 0)
+          ).length || (bounds.chapter === snapshot.activeChapter ? snapshot.versesCount : 0)
         addRecentScripture(
           projectId,
           bounds.bookNumber,
@@ -200,9 +199,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     versionSuffix,
     projectId,
     activeBook,
-    activeChapter,
-    versesCount,
-    bookVerses,
     selection.segments,
     addRecentScripture
   ])
@@ -277,7 +273,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     onAddScriptureToFlow(`${referenceTitle} (${versionSuffix})`, currentSlides)
   }
 
-  if (loading && chapterVerses.length === 0) {
+  if (loading && chapterVerses.length === 0 && !browse.isContinuous) {
     return (
       <div
         data-testid="scripture-viewer"

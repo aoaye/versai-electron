@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react'
 import { Button, useToast } from '../../ui'
-import { useBibleStore, useSettingsStore, useSongStore } from '../../../stores'
+import { useBibleStore, useScriptureStore, useSettingsStore, useSongStore } from '../../../stores'
 import { parseImportedSong } from '../../../utils/songIO'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
@@ -323,7 +323,12 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
             <button
               key={mode.id}
               type="button"
-              onClick={() => updateSettings({ scriptureBrowseMode: mode.id })}
+              onClick={() => {
+                void updateSettings({ scriptureBrowseMode: mode.id })
+                if (mode.id === 'chapter') {
+                  useScriptureStore.getState().clearBookVerses()
+                }
+              }}
               className={`flex-1 py-2xs text-[10px] font-semibold rounded-pill transition-all duration-fast border-0 cursor-pointer ${
                 scriptureBrowseMode === mode.id
                   ? 'bg-action-primary text-white shadow-xs'

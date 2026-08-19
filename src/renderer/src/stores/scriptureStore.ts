@@ -228,14 +228,13 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     }
 
     const cached = versesInChapter(bookVerses, activeBook.bookNumber, chapter)
-    const keep = keepSelection || cached.length > 0
     if (cached.length > 0) {
       set({
         activeChapter: chapter,
         versesCount: cached.length,
         chapterVerses: cached,
         pendingBrowseChapter: chapter,
-        ...(keep ? {} : selectionReset(translationId))
+        ...(keepSelection ? {} : selectionReset(translationId))
       })
       return
     }
@@ -398,7 +397,13 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   loadBookVerses: async (translationId, bookNumber) => {
     const generation = ++bookLoadGeneration
     try {
-      set({ bookVersesLoading: true })
+      const existing = get().bookVerses[0]
+      const sameBook =
+        existing?.translationId === translationId && existing?.bookNumber === bookNumber
+      set({
+        bookVersesLoading: true,
+        ...(sameBook ? {} : { bookVerses: [] })
+      })
       const res = await window.api.bible.getVersesByBook(translationId, bookNumber)
       if (generation !== bookLoadGeneration) return
       const { activeChapter, pendingBrowseChapter } = get()
@@ -439,40 +444,42 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       return
     }
 
-    const chapterKeys = new Map<string, { bookNumber: number; chapter: number }>()
-    chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
-      bookNumber: activeBook.bookNumber,
-      chapter: activeChapter
-    })
-    for (const segment of selection.segments) {
-      chapterKeys.set(`${segment.bookNumber}:${segment.chapter}`, {
-        bookNumber: segment.bookNumber,
-        chapter: segment.chapter
-      })
-    }
-
-    const cachedByChapter = [...chapterKeys.values()].map((target) => ({
-      target,
-      verses: versesInChapter(bookVerses, target.bookNumber, target.chapter)
-    }))
-    if (cachedByChapter.every((entry) => entry.verses.length > 0)) {
+    const bookCoversBrowse =
+      versesInChapter(bookVerses, activeBook.bookNumber, activeChapter).length > 0
+    const bookCoversSelection = selection.segments.every(
+      (segment) => versesInChapter(bookVerses, segment.bookNumber, segment.chapter).length > 0
+    )
+    // Whole-book cache: keep loaded/selection verse identity stable while only the browse
+    // chapter indicator moves. Prefacing collected with activeChapter reordered cross-chapter slides.
+    if (bookCoversBrowse && bookCoversSelection) {
       previewLoadGeneration += 1
-      const collected = cachedByChapter.flatMap((entry) => entry.verses)
       const current = get().selection
       const nextChapterVerses = versesInChapter(bookVerses, activeBook.bookNumber, activeChapter)
-      const nextLoaded = filterVerses(collected, current.segments)
+      const nextLoaded = filterVerses(bookVerses, current.segments)
       const prev = get()
       set({
         chapterVerses: nextChapterVerses,
-        selectionVerses: sameVerseIds(prev.selectionVerses, collected)
+        selectionVerses: sameVerseIds(prev.selectionVerses, bookVerses)
           ? prev.selectionVerses
-          : collected,
+          : bookVerses,
         loadedVerses: sameVerseIds(prev.loadedVerses, nextLoaded) ? prev.loadedVerses : nextLoaded,
         selection: { ...current, translationId },
         loading: false
       })
       return
     }
+
+    const chapterKeys = new Map<string, { bookNumber: number; chapter: number }>()
+    for (const segment of selection.segments) {
+      chapterKeys.set(`${segment.bookNumber}:${segment.chapter}`, {
+        bookNumber: segment.bookNumber,
+        chapter: segment.chapter
+      })
+    }
+    chapterKeys.set(`${activeBook.bookNumber}:${activeChapter}`, {
+      bookNumber: activeBook.bookNumber,
+      chapter: activeChapter
+    })
 
     const generation = ++previewLoadGeneration
     try {
