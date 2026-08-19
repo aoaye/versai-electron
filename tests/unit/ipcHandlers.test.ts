@@ -42,7 +42,9 @@ describe('IPC Handlers Registration', () => {
       'project:autosave',
       'project:autosave:probe',
       'project:autosave:discard',
-      'canonical:getBackfillStatus'
+      'canonical:getBackfillStatus',
+      'audio:get-stats',
+      'audio:set-consumer-paused'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])

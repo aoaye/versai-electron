@@ -1,0 +1,142 @@
+import React from 'react'
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch
+} from '../../ui'
+import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
+import { useAudioCaptureStore, useSettingsStore } from '../../../stores'
+import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import { isSettingsRowVisible } from '../settingsSearch'
+import { LevelMeter } from '../LevelMeter'
+
+export interface AudioSectionProps {
+  matchingIds: Set<string> | null
+}
+
+export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
+  const { audioCaptureEnabled, audioInputDeviceId, audioProcessingEnabled, updateSettings } =
+    useSettingsStore()
+  const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
+  const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
+  const enabled = Boolean(audioCaptureEnabled)
+  const processing = audioProcessingEnabled !== false
+  const selectedDevice = audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+
+  return (
+    <SettingsSectionChrome
+      title="Live Audio"
+      description="Microphone input for live transcription. Turning capture off does not uninstall models."
+    >
+      <SettingsRow id="live-audio-capture" visible={show('live-audio-capture')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-audio-capture-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Enable audio capture
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Starts the selected microphone. Disable anytime without removing transcription models.
+            </p>
+          </div>
+          <Switch
+            id="live-audio-capture-toggle"
+            checked={enabled}
+            onCheckedChange={(checked) => {
+              void updateSettings({ audioCaptureEnabled: checked })
+            }}
+            aria-label="Enable audio capture"
+            data-testid="live-audio-capture-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-device" visible={show('live-audio-device')}>
+        <Label className="text-xs font-semibold text-text-secondary">Input device</Label>
+        <p className="text-[10px] text-text-muted">
+          Choose the pulpit mic or mixer feed. Device names appear after microphone access is
+          granted.
+        </p>
+        <Select
+          value={selectedDevice}
+          onValueChange={(value) => {
+            void updateSettings({
+              audioInputDeviceId: value === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? '' : value
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="Input device"
+            data-testid="live-audio-device-select"
+          >
+            <SelectValue placeholder="System default" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SYSTEM_DEFAULT_AUDIO_DEVICE_ID}>System default</SelectItem>
+            {audioInputDeviceId &&
+            !devices.some((device) => device.deviceId === audioInputDeviceId) ? (
+              <SelectItem value={audioInputDeviceId}>Saved microphone</SelectItem>
+            ) : null}
+            {devices
+              .filter(
+                (device) => device.deviceId && device.deviceId !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+              )
+              .map((device) => (
+                <SelectItem key={device.deviceId} value={device.deviceId}>
+                  {device.label}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-meter" visible={show('live-audio-meter')}>
+        <span className="text-xs font-semibold text-text-secondary">Input level</span>
+        <LevelMeter
+          value={levelRms}
+          enabled={enabled}
+          capturing={isCapturing}
+          failed={Boolean(error)}
+        />
+        {error ? (
+          <p className="text-[10px] text-status-danger" data-testid="live-audio-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-processing" visible={show('live-audio-processing')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-audio-processing-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Microphone processing
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Echo cancellation, noise suppression, and automatic gain. Turn off for a clean mixer
+              or USB interface feed.
+            </p>
+          </div>
+          <Switch
+            id="live-audio-processing-toggle"
+            checked={processing}
+            onCheckedChange={(checked) => {
+              void updateSettings({ audioProcessingEnabled: checked })
+            }}
+            aria-label="Microphone processing"
+            data-testid="live-audio-processing-toggle"
+          />
+        </div>
+      </SettingsRow>
+    </SettingsSectionChrome>
+  )
+}

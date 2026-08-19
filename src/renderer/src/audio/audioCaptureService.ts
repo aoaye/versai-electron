@@ -1,0 +1,357 @@
+import workletUrl from './pcmCaptureProcessor.js?url'
+import {
+  AUDIO_FRAME_TARGET_SAMPLES,
+  SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
+  type AudioDeviceInfo
+} from '../../../shared/audioCapture'
+import { downsampleTo16kHz, floatToPcm16 } from '../../../shared/audioPcm'
+import { INPUT_DEVICE_DISCONNECTED_MESSAGE } from './missingInputDevice'
+
+export interface AudioCaptureStartOptions {
+  deviceId?: string
+  processingEnabled: boolean
+}
+
+export interface AudioCaptureStartResult {
+  generation: number
+  started: boolean
+  fallbackToDefault: boolean
+}
+
+export type AudioLevelListener = (rms: number) => void
+export type AudioErrorListener = (message: string) => void
+
+const PROCESSOR_NAME = 'pcm-capture-processor'
+
+const PROCESSING_CONSTRAINTS = new Set(['echoCancellation', 'noiseSuppression', 'autoGainControl'])
+
+function failedConstraintName(error: unknown): string | null {
+  if (!error || typeof error !== 'object' || !('constraint' in error)) return null
+  const constraint = (error as { constraint: unknown }).constraint
+  return typeof constraint === 'string' && constraint.length > 0 ? constraint : null
+}
+
+function isNotFoundDeviceError(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('name' in error)) return false
+  const name = String((error as { name: string }).name)
+  return name === 'NotFoundError' || name === 'DevicesNotFoundError'
+}
+
+function isOverconstrainedError(error: unknown): boolean {
+  if (!error || typeof error !== 'object' || !('name' in error)) return false
+  const name = String((error as { name: string }).name)
+  return name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError'
+}
+
+/** Exact deviceId failures (or unnamed Overconstrained with a selected id) may fall back. */
+function isMissingSelectedDevice(error: unknown): boolean {
+  if (isNotFoundDeviceError(error)) return true
+  if (!isOverconstrainedError(error)) return false
+  const constraint = failedConstraintName(error)
+  if (constraint === 'deviceId') return true
+  // Some Chromium builds omit `.constraint` when exact deviceId is gone.
+  return constraint === null
+}
+
+function isProcessingConstraintFailure(error: unknown): boolean {
+  if (!isOverconstrainedError(error)) return false
+  const constraint = failedConstraintName(error)
+  return constraint !== null && PROCESSING_CONSTRAINTS.has(constraint)
+}
+
+export function mapCaptureError(error: unknown): string {
+  if (error && typeof error === 'object' && 'name' in error) {
+    const name = String((error as { name: string }).name)
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+      return 'Microphone access was denied. Allow it in system settings to capture live audio.'
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No microphone was found. Connect an input device and try again.'
+    }
+    if (isProcessingConstraintFailure(error)) {
+      return 'This microphone rejected processing settings. Turn off Microphone processing and try again.'
+    }
+    if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+      return 'The selected input device is unavailable. Another device was not applied.'
+    }
+  }
+  const message = error instanceof Error ? error.message : String(error)
+  return message || 'Could not start audio capture.'
+}
+
+function audioConstraints(processingEnabled: boolean, deviceId?: string): MediaStreamConstraints {
+  const audio: MediaTrackConstraints = {
+    channelCount: 1,
+    echoCancellation: processingEnabled,
+    noiseSuppression: processingEnabled,
+    autoGainControl: processingEnabled
+  }
+  if (deviceId) {
+    audio.deviceId = { exact: deviceId }
+  }
+  return { audio }
+}
+
+export class AudioCaptureService {
+  private context: AudioContext | null = null
+  private source: MediaStreamAudioSourceNode | null = null
+  private worklet: AudioWorkletNode | null = null
+  private silentGain: GainNode | null = null
+  private stream: MediaStream | null = null
+  private nativeBuffer: Float32Array = new Float32Array(0)
+  private sampleRate = 48_000
+  private running = false
+  private opening = false
+  private startGeneration = 0
+  private levelListeners = new Set<AudioLevelListener>()
+  private errorListeners = new Set<AudioErrorListener>()
+
+  get isRunning(): boolean {
+    return this.running
+  }
+
+  get isOpening(): boolean {
+    return this.opening
+  }
+
+  get currentGeneration(): number {
+    return this.startGeneration
+  }
+
+  onLevel(listener: AudioLevelListener): () => void {
+    this.levelListeners.add(listener)
+    return () => {
+      this.levelListeners.delete(listener)
+    }
+  }
+
+  onError(listener: AudioErrorListener): () => void {
+    this.errorListeners.add(listener)
+    return () => {
+      this.errorListeners.delete(listener)
+    }
+  }
+
+  async listDevices(): Promise<AudioDeviceInfo[]> {
+    if (!navigator.mediaDevices?.enumerateDevices) return []
+    const devices = await navigator.mediaDevices.enumerateDevices()
+    return devices
+      .filter(
+        (device) =>
+          device.kind === 'audioinput' &&
+          device.deviceId !== '' &&
+          device.deviceId !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+      )
+      .map((device) => ({
+        deviceId: device.deviceId,
+        label: device.label.trim() || 'Microphone',
+        groupId: device.groupId
+      }))
+  }
+
+  async start(options: AudioCaptureStartOptions): Promise<AudioCaptureStartResult> {
+    const generation = ++this.startGeneration
+    this.opening = true
+    this.teardown()
+
+    try {
+      return await this.startSession(generation, options)
+    } finally {
+      if (generation === this.startGeneration) {
+        this.opening = false
+      }
+    }
+  }
+
+  private async startSession(
+    generation: number,
+    options: AudioCaptureStartOptions
+  ): Promise<AudioCaptureStartResult> {
+    let opened: { stream: MediaStream; fallbackToDefault: boolean }
+    try {
+      opened = await this.openStream(options)
+    } catch (error) {
+      if (generation !== this.startGeneration) {
+        return { generation, started: false, fallbackToDefault: false }
+      }
+      const message = mapCaptureError(error)
+      this.emitError(message)
+      throw new Error(message)
+    }
+
+    if (generation !== this.startGeneration) {
+      this.stopTracks(opened.stream)
+      return { generation, started: false, fallbackToDefault: false }
+    }
+
+    const context = new AudioContext()
+    try {
+      await context.audioWorklet.addModule(workletUrl)
+      if (generation !== this.startGeneration) {
+        this.stopTracks(opened.stream)
+        await context.close()
+        return { generation, started: false, fallbackToDefault: false }
+      }
+
+      const worklet = new AudioWorkletNode(context, PROCESSOR_NAME)
+      worklet.port.onmessage = (event: MessageEvent<{ rms?: number; samples?: Float32Array }>) => {
+        if (generation !== this.startGeneration) return
+        const rms = typeof event.data?.rms === 'number' ? event.data.rms : 0
+        this.emitLevel(rms)
+        if (event.data?.samples) {
+          this.ingestNative(event.data.samples)
+        }
+      }
+
+      const source = context.createMediaStreamSource(opened.stream)
+      const silentGain = context.createGain()
+      silentGain.gain.value = 0
+      source.connect(worklet)
+      worklet.connect(silentGain)
+      silentGain.connect(context.destination)
+      if (context.state === 'suspended') {
+        await context.resume()
+      }
+      if (generation !== this.startGeneration) {
+        worklet.port.onmessage = null
+        worklet.disconnect()
+        silentGain.disconnect()
+        source.disconnect()
+        this.stopTracks(opened.stream)
+        await context.close()
+        return { generation, started: false, fallbackToDefault: false }
+      }
+
+      this.stream = opened.stream
+      this.context = context
+      this.worklet = worklet
+      this.silentGain = silentGain
+      this.source = source
+      this.sampleRate = context.sampleRate
+      this.nativeBuffer = new Float32Array(0)
+      this.running = true
+      this.bindTrackEnded(opened.stream)
+      return { generation, started: true, fallbackToDefault: opened.fallbackToDefault }
+    } catch (error) {
+      this.stopTracks(opened.stream)
+      void context.close()
+      if (generation !== this.startGeneration) {
+        return { generation, started: false, fallbackToDefault: false }
+      }
+      const message = mapCaptureError(error)
+      this.emitError(message)
+      throw new Error(message)
+    }
+  }
+
+  stop(): void {
+    this.startGeneration += 1
+    this.opening = false
+    this.teardown()
+  }
+
+  stopIfGeneration(generation: number): void {
+    if (generation === this.startGeneration) {
+      this.stop()
+    }
+  }
+
+  private async openStream(
+    options: AudioCaptureStartOptions
+  ): Promise<{ stream: MediaStream; fallbackToDefault: boolean }> {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(
+        audioConstraints(options.processingEnabled, options.deviceId)
+      )
+      return { stream, fallbackToDefault: false }
+    } catch (error) {
+      if (options.deviceId && isMissingSelectedDevice(error)) {
+        const stream = await navigator.mediaDevices.getUserMedia(
+          audioConstraints(options.processingEnabled)
+        )
+        return { stream, fallbackToDefault: true }
+      }
+      throw error
+    }
+  }
+
+  private teardown(): void {
+    this.running = false
+    this.nativeBuffer = new Float32Array(0)
+
+    if (this.worklet) {
+      this.worklet.port.onmessage = null
+      this.worklet.disconnect()
+      this.worklet = null
+    }
+    if (this.silentGain) {
+      this.silentGain.disconnect()
+      this.silentGain = null
+    }
+    if (this.source) {
+      this.source.disconnect()
+      this.source = null
+    }
+    if (this.context) {
+      void this.context.close()
+      this.context = null
+    }
+    if (this.stream) {
+      this.stopTracks(this.stream)
+      this.stream = null
+    }
+  }
+
+  private bindTrackEnded(stream: MediaStream): void {
+    const tracks = stream.getAudioTracks?.() ?? stream.getTracks()
+    for (const track of tracks) {
+      if (track.readyState && track.readyState !== 'live') {
+        this.handleTrackEnded()
+        return
+      }
+      track.addEventListener('ended', this.handleTrackEnded)
+    }
+  }
+
+  private handleTrackEnded = (): void => {
+    if (!this.running) return
+    this.startGeneration += 1
+    this.teardown()
+    this.emitError(INPUT_DEVICE_DISCONNECTED_MESSAGE)
+  }
+
+  private stopTracks(stream: MediaStream): void {
+    for (const track of stream.getTracks()) {
+      track.removeEventListener?.('ended', this.handleTrackEnded)
+      track.stop()
+    }
+  }
+
+  private ingestNative(chunk: Float32Array): void {
+    const merged = new Float32Array(this.nativeBuffer.length + chunk.length)
+    merged.set(this.nativeBuffer)
+    merged.set(chunk, this.nativeBuffer.length)
+
+    const nativeFrame = Math.max(1, Math.round(this.sampleRate * 0.02))
+    let offset = 0
+    while (merged.length - offset >= nativeFrame) {
+      const slice = merged.subarray(offset, offset + nativeFrame)
+      const pcm16 = floatToPcm16(downsampleTo16kHz(slice, this.sampleRate))
+      if (pcm16.length >= AUDIO_FRAME_TARGET_SAMPLES / 2) {
+        window.api.audio?.pushFrame(pcm16)
+      }
+      offset += nativeFrame
+    }
+    this.nativeBuffer = merged.slice(offset)
+  }
+
+  private emitLevel(rms: number): void {
+    for (const listener of this.levelListeners) listener(rms)
+  }
+
+  private emitError(message: string): void {
+    for (const listener of this.errorListeners) listener(message)
+  }
+}
+
+export const audioCaptureService = new AudioCaptureService()

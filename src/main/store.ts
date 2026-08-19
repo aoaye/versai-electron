@@ -27,6 +27,9 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           performanceMode: 'balanced',
           churchLogoPath: '',
           defaultPresentationFont: 'sans',
+          audioCaptureEnabled: false,
+          audioInputDeviceId: '',
+          audioProcessingEnabled: true,
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

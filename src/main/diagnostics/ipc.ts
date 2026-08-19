@@ -20,7 +20,8 @@ function isLogArea(value: unknown): value is LogArea {
     value === 'database' ||
     value === 'files' ||
     value === 'settings' ||
-    value === 'system'
+    value === 'system' ||
+    value === 'audio'
   )
 }
 
