@@ -3,6 +3,7 @@ export type SettingsSectionId =
   | 'appearance'
   | 'outputs'
   | 'media'
+  | 'audio'
   | 'shortcuts'
   | 'backup'
   | 'diagnostics'
@@ -21,6 +22,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'outputs', label: 'Outputs & Displays' },
   { id: 'media', label: 'Media / Library / Import' },
+  { id: 'audio', label: 'Live Audio' },
   { id: 'shortcuts', label: 'Shortcuts' },
   { id: 'backup', label: 'Backup' },
   { id: 'diagnostics', label: 'Diagnostics' },
@@ -132,6 +134,30 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'media',
     label: 'Scripture Viewer Columns',
     keywords: ['scripture', 'columns', 'viewer', 'layout', 'two column']
+  },
+  {
+    id: 'live-audio-capture',
+    section: 'audio',
+    label: 'Enable audio capture',
+    keywords: ['microphone', 'mic', 'capture', 'live audio', 'transcription']
+  },
+  {
+    id: 'live-audio-device',
+    section: 'audio',
+    label: 'Input device',
+    keywords: ['device', 'microphone', 'mixer', 'usb', 'input']
+  },
+  {
+    id: 'live-audio-meter',
+    section: 'audio',
+    label: 'Input level',
+    keywords: ['level', 'meter', 'rms', 'volume', 'speech']
+  },
+  {
+    id: 'live-audio-processing',
+    section: 'audio',
+    label: 'Microphone processing',
+    keywords: ['echo cancellation', 'noise suppression', 'gain', 'mixer feed', 'processing']
   },
   {
     id: 'keyboard-shortcuts',

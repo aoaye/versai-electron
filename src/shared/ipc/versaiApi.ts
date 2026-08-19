@@ -1,3 +1,4 @@
+import type { AudioCaptureStats } from '../audioCapture'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   AppSettings,
@@ -60,6 +61,12 @@ export interface VersaiDisplayApi {
 export interface VersaiSettingsApi {
   get: () => Promise<IpcResponse<AppSettings>>
   update: (settings: Partial<AppSettings>) => Promise<IpcResponse<void>>
+}
+
+export interface VersaiAudioApi {
+  pushFrame: (pcm16: Int16Array) => void
+  getStats: () => Promise<IpcResponse<AudioCaptureStats>>
+  setConsumerPaused: (paused: boolean) => Promise<IpcResponse<void>>
 }
 
 export interface VersaiProjectApi {
@@ -363,6 +370,7 @@ export interface VersaiAPI {
   fs: VersaiFsApi
   display: VersaiDisplayApi
   settings: VersaiSettingsApi
+  audio: VersaiAudioApi
   project: VersaiProjectApi
   songs: VersaiSongsApi
   app: VersaiAppApi

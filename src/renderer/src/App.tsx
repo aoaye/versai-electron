@@ -5,6 +5,7 @@ import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
+import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
@@ -106,6 +107,7 @@ function clearForegroundPreviewBackgroundIfNeeded(
 function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
   const { toast } = useToast()
+  useLiveAudioCapture()
 
   const { fetchInstalled } = useBibleStore()
 

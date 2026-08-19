@@ -53,6 +53,9 @@ export interface SettingsState {
   timerPresets: number[]
   leftPanelOrder: string[]
   quickAccessCollapsed: Partial<Record<QuickAccessSection, boolean>>
+  audioCaptureEnabled: boolean
+  audioInputDeviceId: string
+  audioProcessingEnabled: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -135,6 +138,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   timerPresets: [300, 600],
   leftPanelOrder: ['service-flow', 'library-browser'],
   quickAccessCollapsed: { songs: true, slides: true, media: true },
+  audioCaptureEnabled: false,
+  audioInputDeviceId: '',
+  audioProcessingEnabled: true,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -229,6 +235,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           slides: quickAccessCollapsed?.slides ?? true,
           media: quickAccessCollapsed?.media ?? true
         },
+        audioCaptureEnabled: res.data.audioCaptureEnabled ?? false,
+        audioInputDeviceId: res.data.audioInputDeviceId ?? '',
+        audioProcessingEnabled: res.data.audioProcessingEnabled !== false,
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {

@@ -13,6 +13,7 @@ import { registerMediaHandlers } from './handlers/media'
 import { registerOutputHandlers } from './handlers/outputs'
 import { registerCanonicalHandlers } from './handlers/canonical'
 import { registerRetrievalHandlers } from './handlers/retrieval'
+import { registerAudioHandlers } from './handlers/audio'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -30,4 +31,5 @@ export function registerIpcHandlers(): void {
   registerOutputHandlers()
   registerCanonicalHandlers()
   registerRetrievalHandlers()
+  registerAudioHandlers()
 }
