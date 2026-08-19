@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { createMainWindow, createSplashWindow } from './windowManager'
 import { registerIpcHandlers } from './ipc/registerIpcHandlers'
+import { installMediaPermissionHandler } from './audio/mediaPermissions'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase, isDatabaseInitialized } from '../db'
@@ -72,6 +73,7 @@ app.whenReady().then(() => {
   ipcMain.on('ping', () => console.log('pong'))
   initAutoUpdater()
   registerIpcHandlers()
+  installMediaPermissionHandler()
   setupAppMenu()
   createWindow()
 

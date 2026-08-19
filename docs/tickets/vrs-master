@@ -613,8 +613,8 @@ The operator-facing search using the full retrieval stack, with filters and cali
 ### VRS-134 — Spike Transcription Backends Against Latency Targets
 Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Outcome: Moonshine tiny for v1 (VRS-137); whisper.cpp sidecar when spoken language is not English (VRS-149).** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
 
-### VRS-135 — Add Audio Capture and Device Selection
-Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds.
+### VRS-135 — Add Audio Capture and Device Selection (In review)
+Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds. See `docs/tickets/vrs-135.md` / `logs/vrs-135-log.md`.
 
 ### VRS-136 — Add Voice Activity Detection
 Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.

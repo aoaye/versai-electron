@@ -260,6 +260,12 @@ export interface AppSettings {
   leftPanelOrder?: string[]
   /** Quick Access strip collapse per library section */
   quickAccessCollapsed?: Partial<Record<'songs' | 'slides' | 'media', boolean>>
+  /** Runtime live-audio capture. Off by default; does not uninstall models. */
+  audioCaptureEnabled?: boolean
+  /** Empty string selects the system default input. */
+  audioInputDeviceId?: string
+  /** Echo cancellation / noise suppression / AGC. Off for clean mixer feeds. */
+  audioProcessingEnabled?: boolean
 }
 
 export interface AudiencePayload {
@@ -379,6 +385,7 @@ export interface StreamPayload {
 export type {
   VersaiAPI,
   VersaiAppApi,
+  VersaiAudioApi,
   VersaiAudienceApi,
   VersaiBibleApi,
   VersaiCanonicalApi,

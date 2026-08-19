@@ -1,0 +1,84 @@
+/**
+ * @jest-environment jsdom
+ */
+import { fireEvent, render, screen } from '@testing-library/react'
+import { AudioSection } from '../../../src/renderer/src/components/settings/sections/AudioSection'
+import { useAudioCaptureStore } from '../../../src/renderer/src/stores/audioCaptureStore'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
+
+describe('AudioSection', () => {
+  const updateSettings = jest.fn()
+
+  beforeEach(() => {
+    updateSettings.mockReset()
+    updateSettings.mockResolvedValue(undefined)
+    useSettingsStore.setState({
+      audioCaptureEnabled: false,
+      audioInputDeviceId: '',
+      audioProcessingEnabled: true,
+      updateSettings
+    })
+    useAudioCaptureStore.setState({
+      devices: [{ deviceId: 'mic-1', label: 'Pulpit', groupId: 'g1' }],
+      levelRms: 0.25,
+      isCapturing: false,
+      permission: 'unknown',
+      error: null
+    })
+  })
+
+  it('lets the operator enable capture without requiring a model install', () => {
+    render(<AudioSection matchingIds={null} />)
+    fireEvent.click(screen.getByTestId('live-audio-capture-toggle'))
+    expect(updateSettings).toHaveBeenCalledWith({ audioCaptureEnabled: true })
+  })
+
+  it('can disable microphone processing for a clean mixer feed', () => {
+    render(<AudioSection matchingIds={null} />)
+    fireEvent.click(screen.getByTestId('live-audio-processing-toggle'))
+    expect(updateSettings).toHaveBeenCalledWith({ audioProcessingEnabled: false })
+  })
+
+  it('shows a denied-permission error and an idle meter when capture is off', () => {
+    useAudioCaptureStore.setState({ permission: 'denied', error: 'Microphone access was denied.' })
+    render(<AudioSection matchingIds={null} />)
+    expect(screen.getByTestId('live-audio-error')).toHaveTextContent(
+      'Microphone access was denied.'
+    )
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
+  })
+
+  it('shows a failed meter state when enable stays on after denial', () => {
+    useSettingsStore.setState({ audioCaptureEnabled: true })
+    useAudioCaptureStore.setState({
+      permission: 'denied',
+      isCapturing: false,
+      error: 'Microphone access was denied. Allow it in system settings to capture live audio.'
+    })
+    render(<AudioSection matchingIds={null} />)
+    expect(screen.getByTestId('live-audio-error')).toBeInTheDocument()
+    expect(screen.getByText(/Microphone is not capturing/)).toBeInTheDocument()
+    expect(screen.queryByText(/Waiting for the microphone/)).toBeNull()
+  })
+
+  it('does not keep a denial alert after the error is cleared', () => {
+    useAudioCaptureStore.setState({ permission: 'denied', error: null })
+    render(<AudioSection matchingIds={null} />)
+    expect(screen.queryByTestId('live-audio-error')).toBeNull()
+  })
+
+  it('keeps a saved device selectable before names are available', () => {
+    useSettingsStore.setState({ audioInputDeviceId: 'mic-1' })
+    useAudioCaptureStore.setState({ devices: [] })
+    render(<AudioSection matchingIds={null} />)
+    expect(screen.getByTestId('live-audio-device-select')).toHaveTextContent('Saved microphone')
+  })
+
+  it('shows live level when capture is running', () => {
+    useSettingsStore.setState({ audioCaptureEnabled: true })
+    useAudioCaptureStore.setState({ isCapturing: true, levelRms: 0.5, permission: 'granted' })
+    render(<AudioSection matchingIds={null} />)
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '50')
+    expect(screen.getByTestId('live-audio-device-select')).toBeInTheDocument()
+  })
+})

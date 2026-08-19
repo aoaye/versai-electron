@@ -14,7 +14,8 @@ export default defineConfig(
       '**/.agents/**',
       'scripts/transcribe-spike/results/**',
       'scripts/transcribe-spike/vendor/**',
-      'scripts/transcribe-spike/.venv/**'
+      'scripts/transcribe-spike/.venv/**',
+      'src/renderer/src/audio/pcmCaptureProcessor.js'
     ]
   },
   tseslint.configs.recommended,
