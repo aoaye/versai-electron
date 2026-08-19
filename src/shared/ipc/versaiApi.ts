@@ -25,7 +25,10 @@ import type {
   CanonicalBackfillProgressEvent,
   TranslationBackfillStatus,
   PivotChunkGenerationStatus,
-  ChunkGenerationProgressEvent
+  ChunkGenerationProgressEvent,
+  ModelInstallProgressEvent,
+  EmbeddingModelTier,
+  RetrievalModelSnapshot
 } from '../types'
 
 export interface VersaiStreamApi {
@@ -367,6 +370,12 @@ export interface VersaiRetrievalApi {
   onChunkGenerationProgress: (
     callback: (payload: ChunkGenerationProgressEvent) => void
   ) => () => void
+  listModels: () => Promise<IpcResponse<RetrievalModelSnapshot>>
+  getModelStatus: () => Promise<IpcResponse<RetrievalModelSnapshot>>
+  installModel: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
+  activateModel: (modelId: string) => Promise<IpcResponse<RetrievalModelSnapshot>>
+  setDesiredTier: (tier: EmbeddingModelTier) => Promise<IpcResponse<RetrievalModelSnapshot>>
+  onModelInstallProgress: (callback: (payload: ModelInstallProgressEvent) => void) => () => void
 }
 
 export interface VersaiAPI {

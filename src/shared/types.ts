@@ -271,6 +271,8 @@ export interface AppSettings {
   audioInputDeviceId?: string
   /** Echo cancellation / noise suppression / AGC. Off for clean mixer feeds. */
   audioProcessingEnabled?: boolean
+  /** Desired embedding model tier (VRS-127). Default fast. */
+  desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
 }
 
 export interface AudiencePayload {
@@ -477,6 +479,45 @@ export interface PivotChunkGenerationStatus {
 export interface ChunkGenerationProgressEvent extends PivotChunkGenerationStatus {
   processedBooksDelta: number
   complete: boolean
+}
+
+export type EmbeddingModelTier = 'fast' | 'balanced' | 'accurate'
+
+export type ModelInstallPhase =
+  | 'not_installed'
+  | 'downloading'
+  | 'verifying'
+  | 'installed'
+  | 'failed'
+  | 'active'
+
+export interface ModelInstallProgressEvent {
+  modelId: string
+  phase: ModelInstallPhase
+  progress: number
+  error?: string
+  artifactKey?: string
+}
+
+/** Renderer-facing snapshot from ModelManager.list() (opaque manifest payload). */
+export interface RetrievalModelSnapshot {
+  desiredTier: EmbeddingModelTier
+  activeModelId: string | null
+  models: Array<{
+    phase: ModelInstallPhase
+    modelInstalled: boolean
+    artifactsInstalled: string[]
+    indexReady: boolean
+    isActive: boolean
+    isDesired: boolean
+    manifest: {
+      id: string
+      tier: EmbeddingModelTier
+      displayName: string
+      hfModelId: string
+      embeddingDimension: number
+    }
+  }>
 }
 
 export interface MediaFolder {

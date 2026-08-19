@@ -70,7 +70,9 @@ export async function runBenchmark(options: RunBenchmarkOptions): Promise<Benchm
     provided ??
     (chunkTypes ? generateChunks(verses, { types: chunkTypes }) : buildFullVerseChunks(verses))
   const passageInputs = chunks.map((chunk) =>
-    applyEmbeddingPrefix(chunk.text, 'passage', config.documentPrefix)
+    engine.appliesPrefixes
+      ? chunk.text
+      : applyEmbeddingPrefix(chunk.text, 'passage', config.documentPrefix)
   )
 
   const buildStarted = process.hrtime.bigint()
@@ -87,9 +89,11 @@ export async function runBenchmark(options: RunBenchmarkOptions): Promise<Benchm
 
   for (const query of queries) {
     const prepared = prepareQueryText(query.query, query.language)
-    const prefixed = applyEmbeddingPrefix(prepared, 'query', config.queryPrefix)
+    const queryInput = engine.appliesPrefixes
+      ? prepared
+      : applyEmbeddingPrefix(prepared, 'query', config.queryPrefix)
     const started = process.hrtime.bigint()
-    const embedded = await engine.embed([prefixed], 'query')
+    const embedded = await engine.embed([queryInput], 'query')
     const raw = embedded[0]
     if (!raw) {
       throw new Error(`EmbeddingEngine returned no vector for ${query.id}`)
