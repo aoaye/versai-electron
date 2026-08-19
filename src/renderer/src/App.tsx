@@ -43,7 +43,7 @@ import { startPerfTimer } from './boot/perfMetrics'
 import { useAppBoot } from './boot/useAppBoot'
 import { useOutputPayloadSync } from './outputs/useOutputPayloadSync'
 import { useDisplayHotplug } from './outputs/useDisplayHotplug'
-import { OutputPreview } from './components/workspace/OutputPreview'
+import { OutputPreviewColumn } from './components/workspace/OutputPreviewColumn'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor } from './components/workspace/SlideEditor'
 import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
@@ -2004,7 +2004,7 @@ function App(): React.JSX.Element {
             onLeftPaneChange={(patch) => updatePanelStates({ left: patch })}
             topCenter={
               <PanelErrorBoundary area="displays" onError={logPanelError}>
-                <OutputPreview />
+                <OutputPreviewColumn />
               </PanelErrorBoundary>
             }
             topCenterCollapsed={panelStates?.right.collapsed}

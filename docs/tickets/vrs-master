@@ -622,10 +622,10 @@ Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
 ### VRS-137 — Implement the Transcription Engine Abstraction (Complete)
 `TranscriptionEngine` plus **Moonshine tiny (Transformers.js ONNX)** as the v1 English live backend; whisper.cpp is not packaged here. All provider output normalised before entering the app. See `docs/tickets/vrs-137.md` / `logs/vrs-137-log.md`.
 
-### VRS-138 — Add Transcript Normalization and Stabilization (In review)
+### VRS-138 — Add Transcript Normalization and Stabilization (Complete)
 Committed text plus provisional tail, bounded rolling audio window, correction events.
 
-### VRS-139 — Ship the Live Transcript Panel
+### VRS-139 — Ship the Live Transcript Panel (In review)
 Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription.
 
 ### VRS-140 — Add Transcription Context Layers

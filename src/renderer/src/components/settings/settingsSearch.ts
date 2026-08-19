@@ -148,6 +148,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['microphone', 'mic', 'capture', 'live audio', 'transcription']
   },
   {
+    id: 'live-transcript-visible',
+    section: 'audio',
+    label: 'Show live transcript',
+    keywords: ['transcript', 'asr', 'hide', 'panel', 'provisional']
+  },
+  {
     id: 'live-audio-device',
     section: 'audio',
     label: 'Input device',
