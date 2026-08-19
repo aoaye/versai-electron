@@ -10,6 +10,7 @@ import { generateChunks, isChunkType } from '../main/retrieval/chunkGenerator'
 import { getDb } from './db'
 import { bibleTranslations, bibleVerses, canonicalTexts, retrievalChunks, settings } from './schema'
 import type * as schema from './schema'
+import { rebuildChunkFtsForPivot, deleteScriptureFtsChunksForPivot } from './scriptureFts'
 
 export const DEFAULT_CHUNK_BOOK_BATCH = 1
 
@@ -126,6 +127,20 @@ function loadBookVerses(
   })
 }
 
+function markChunkGenerationComplete(
+  db: BetterSQLite3Database<typeof schema>,
+  pivotId: string,
+  progress: ChunkGenerationProgress
+): void {
+  progress.status = 'complete'
+  writeProgress(db, pivotId, progress)
+  try {
+    rebuildChunkFtsForPivot(pivotId)
+  } catch (err) {
+    console.warn(`[scripture_fts] chunk rebuild failed for ${pivotId}:`, err)
+  }
+}
+
 function persistChunks(
   db: BetterSQLite3Database<typeof schema>,
   chunks: ReturnType<typeof generateChunks>
@@ -227,6 +242,11 @@ export function resetChunkGeneration(pivotId: string = DESIGNATED_PIVOT_ID): voi
   db.delete(settings)
     .where(eq(settings.key, progressSettingKey(pivotId)))
     .run()
+  try {
+    deleteScriptureFtsChunksForPivot(pivotId)
+  } catch (err) {
+    console.warn(`[scripture_fts] chunk FTS clear failed for ${pivotId}:`, err)
+  }
 }
 
 export function generateChunksForPivot(
@@ -288,8 +308,7 @@ export function generateChunksForPivot(
         writeProgress(db, pivotId, progress)
         return { processedBooks, chunkCount, complete: true }
       }
-      progress.status = 'complete'
-      writeProgress(db, pivotId, progress)
+      markChunkGenerationComplete(db, pivotId, progress)
       return { processedBooks, chunkCount, complete: true }
     }
 
@@ -312,8 +331,7 @@ export function generateChunksForPivot(
       writeProgress(db, pivotId, progress)
       return { processedBooks, chunkCount, complete: true }
     }
-    progress.status = 'complete'
-    writeProgress(db, pivotId, progress)
+    markChunkGenerationComplete(db, pivotId, progress)
     return { processedBooks, chunkCount, complete: true }
   }
   return { processedBooks, chunkCount, complete: false }

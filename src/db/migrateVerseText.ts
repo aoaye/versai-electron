@@ -4,6 +4,15 @@ import { normalizeVerseText, toSearchText } from '../shared/textNormalization'
 import { getDb } from './db'
 import { bibleTranslations, bibleVerses, settings } from './schema'
 import type * as schema from './schema'
+import { rebuildVerseFtsForTranslation } from './scriptureFts'
+
+function rebuildVerseFtsSafe(translationId: string): void {
+  try {
+    rebuildVerseFtsForTranslation(translationId)
+  } catch (err) {
+    console.warn(`[scripture_fts] verse rebuild failed for ${translationId}:`, err)
+  }
+}
 
 export const DEFAULT_DERIVATION_BATCH_SIZE = 500
 
@@ -137,6 +146,7 @@ export function deriveTranslation(
   if (batch.length === 0) {
     if (force) {
       writeProgress(db, translationId, { ...progress, status: 'complete' })
+      rebuildVerseFtsSafe(translationId)
       return { processed: 0, derived: 0, complete: true }
     }
 
@@ -151,6 +161,7 @@ export function deriveTranslation(
     }
 
     writeProgress(db, translationId, { ...progress, status: 'complete' })
+    rebuildVerseFtsSafe(translationId)
     return { processed: 0, derived: 0, complete: true }
   }
 
@@ -186,6 +197,10 @@ export function deriveTranslation(
   })
 
   const complete = force ? batch.length < batchSize : countPendingRows(db, translationId) === 0
+
+  if (complete) {
+    rebuildVerseFtsSafe(translationId)
+  }
 
   return {
     processed: batch.length,

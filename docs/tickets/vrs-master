@@ -588,7 +588,7 @@ Manifests + `ModelManager` under `userData/retrieval`: Fast MiniLM / Balanced BG
 Int8 in-memory `VectorIndex` with 64-byte `VRSI` sidecar matrix, SQLite `embedding_indexes`/`embedding_entries`, staged import/build from VRS-127 artifacts or VRS-126 WEB chunks, and search activation gated on index readiness. No sqlite-vec.
 
 ### VRS-129 — Add FTS5 Lexical Retrieval
-`LexicalSearchEngine` over verse and chunk search text; carries near-verbatim quotation.
+`scripture_fts` (porter unicode61) over verse + chunk `search_text`; `FtsLexicalSearchEngine` filters by translation and ranks with FTS5 `rank`. No search UI (VRS-132).
 
 ### VRS-130 — Implement the Reference Parser
 Canonical references from typed and spoken forms ("Romans chapter eight verse twenty-eight") using VRS-111 aliases plus spoken numbers. Deterministic; no LLM.
