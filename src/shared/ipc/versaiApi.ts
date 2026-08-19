@@ -7,6 +7,7 @@ import type {
 } from '../transcription'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
+import type { ReferenceParseResult } from '../referenceParser'
 import type {
   AppSettings,
   AudiencePayload,
@@ -249,6 +250,11 @@ export interface VersaiBibleApi {
     verseEnd: number
   ) => Promise<IpcResponse<FavoriteScriptureInfo>>
   deleteFavorite: (id: string) => Promise<IpcResponse<void>>
+  parseReference: (
+    input: string,
+    languageTag?: string | null,
+    mode?: 'typed' | 'spoken' | 'auto'
+  ) => Promise<IpcResponse<ReferenceParseResult>>
   onInstallProgress: (
     callback: (data: {
       taskId: string

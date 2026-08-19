@@ -1,7 +1,9 @@
 import { normalizeBookAlias } from './bookAliasNormalization'
 import type { ScriptureBookInfo, ScriptureRef, VerseAnchor, VerseSegment } from './types'
 
-export type BookResolver = (bookPart: string) => { bookNumber: number; bookName: string } | null
+export type BookResolver = (
+  bookPart: string
+) => { bookNumber: number; bookName: string; bookId?: string } | null
 
 export interface PointerMods {
   shift: boolean

@@ -186,6 +186,11 @@ const api: VersaiAPI = {
     ) =>
       ipcRenderer.invoke('bible:addFavorite', bookNumber, bookName, chapter, verseStart, verseEnd),
     deleteFavorite: (id: string) => ipcRenderer.invoke('bible:deleteFavorite', id),
+    parseReference: (
+      input: string,
+      languageTag?: string | null,
+      mode?: 'typed' | 'spoken' | 'auto'
+    ) => ipcRenderer.invoke('bible:parseReference', input, languageTag, mode),
     onInstallProgress: (
       callback: (data: {
         taskId: string
