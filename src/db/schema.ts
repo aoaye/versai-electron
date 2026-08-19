@@ -200,6 +200,59 @@ export const retrievalChunks = sqliteTable(
   })
 )
 
+export const embeddingIndexes = sqliteTable(
+  'embedding_indexes',
+  {
+    id: text('id').primaryKey(),
+    modelId: text('model_id').notNull(),
+    pivotId: text('pivot_id').notNull(),
+    dimension: integer('dimension').notNull(),
+    quantization: text('quantization').notNull(),
+    chunkProfileVersion: text('chunk_profile_version').notNull(),
+    formatVersion: integer('format_version').notNull(),
+    artifactPath: text('artifact_path').notNull(),
+    rawChecksum: text('raw_checksum').notNull(),
+    rowCount: integer('row_count').notNull(),
+    dtype: integer('dtype').notNull(),
+    headerByteCount: integer('header_byte_count').notNull(),
+    ready: integer('ready', { mode: 'boolean' }).notNull().default(false),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(false),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    keyUnique: uniqueIndex('embedding_indexes_key_unique').on(
+      table.modelId,
+      table.pivotId,
+      table.dimension,
+      table.quantization,
+      table.chunkProfileVersion,
+      table.formatVersion
+    )
+  })
+)
+
+export const embeddingEntries = sqliteTable(
+  'embedding_entries',
+  {
+    indexId: text('index_id')
+      .notNull()
+      .references(() => embeddingIndexes.id, { onDelete: 'cascade' }),
+    canonicalTextId: text('canonical_text_id')
+      .notNull()
+      .references(() => canonicalTexts.id, { onDelete: 'cascade' }),
+    rowOffset: integer('row_offset').notNull()
+  },
+  (table) => ({
+    textUnique: uniqueIndex('embedding_entries_text_unique').on(
+      table.indexId,
+      table.canonicalTextId
+    ),
+    offsetUnique: uniqueIndex('embedding_entries_offset_unique').on(table.indexId, table.rowOffset),
+    offsetIdx: index('embedding_entries_index_offset_idx').on(table.indexId, table.rowOffset)
+  })
+)
+
 // 12. Canonical Scripture Reference Tables (Epic 24 / VRS-107)
 export const canons = sqliteTable('canons', {
   id: text('id').primaryKey(),

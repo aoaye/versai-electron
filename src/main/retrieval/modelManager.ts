@@ -86,7 +86,7 @@ export class ModelManager {
   private readonly download: DownloadFn
   private readonly createEngine: EngineFactory
   private readonly onProgress?: (event: ModelInstallProgressEvent) => void
-  private readonly allowEngineOnlyActivate: boolean
+  private allowEngineOnlyActivate: boolean
   private state: ModelManagerPersistedState
   private engine: EmbeddingEngine | null = null
   private engineEpoch = 0
@@ -325,6 +325,24 @@ export class ModelManager {
     })
 
     return this.statusFor(manifest)
+  }
+
+  /**
+   * Load the embedding engine for local index builds without requiring indexReady.
+   * Does not change the search-activation gate for subsequent `activate` calls.
+   */
+  async loadEngineForIndexing(modelId: string): Promise<ModelStatusEntry> {
+    const previous = this.allowEngineOnlyActivate
+    this.allowEngineOnlyActivate = true
+    try {
+      return await this.activate(modelId)
+    } finally {
+      this.allowEngineOnlyActivate = previous
+    }
+  }
+
+  setAllowEngineOnlyActivate(value: boolean): void {
+    this.allowEngineOnlyActivate = value
   }
 
   async activateDesiredTier(): Promise<ModelStatusEntry | null> {

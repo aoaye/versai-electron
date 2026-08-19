@@ -1,0 +1,154 @@
+import { and, eq } from 'drizzle-orm'
+import { getDb } from '../../db/db'
+import * as schema from '../../db/schema'
+import {
+  DEFAULT_CHUNK_PROFILE_VERSION,
+  DESIGNATED_PIVOT_ID,
+  VECTOR_ARTIFACT_FORMAT_VERSION,
+  type IndexKey
+} from '../../shared/retrieval/types'
+import type { IndexService } from './indexActivation'
+import { findEmbeddingIndexByKey } from './indexStore'
+import type { ModelManager } from './modelManager'
+import { getModelManifest } from './modelManifest'
+import { InMemoryVectorIndex } from './vectorIndex'
+
+/**
+ * Stable v1 row order: FULL_VERSE WEB chunks ordered by min(canonical verse ordinal),
+ * then canonical_text_id. One row per unique canonical_text.
+ */
+export function listFullVerseCanonicalTextIds(pivotId: string = DESIGNATED_PIVOT_ID): string[] {
+  const db = getDb()
+  const rows = db
+    .select({
+      canonicalTextId: schema.retrievalChunks.canonicalTextId,
+      startVerseId: schema.retrievalChunks.startVerseId
+    })
+    .from(schema.retrievalChunks)
+    .where(
+      and(
+        eq(schema.retrievalChunks.pivotId, pivotId),
+        eq(schema.retrievalChunks.chunkType, 'FULL_VERSE')
+      )
+    )
+    .all()
+
+  const ordinalByVerse = new Map(
+    db
+      .select({
+        id: schema.canonicalVerses.id,
+        ordinal: schema.canonicalVerses.ordinal
+      })
+      .from(schema.canonicalVerses)
+      .all()
+      .map((row) => [row.id, row.ordinal] as const)
+  )
+
+  const best = new Map<string, number>()
+  for (const row of rows) {
+    const ordinal = ordinalByVerse.get(row.startVerseId) ?? Number.MAX_SAFE_INTEGER
+    const current = best.get(row.canonicalTextId)
+    if (current === undefined || ordinal < current) {
+      best.set(row.canonicalTextId, ordinal)
+    }
+  }
+
+  return [...best.entries()]
+    .sort((a, b) => {
+      if (a[1] !== b[1]) return a[1] - b[1]
+      return a[0].localeCompare(b[0])
+    })
+    .map(([id]) => id)
+}
+
+export function indexKeyForModel(modelId: string): IndexKey {
+  const manifest = getModelManifest(modelId)
+  if (!manifest) {
+    throw new Error(`Unknown model id: ${modelId}`)
+  }
+  return {
+    modelId: manifest.id,
+    pivotId: DESIGNATED_PIVOT_ID,
+    dimension: manifest.embeddingDimension,
+    quantization: 'int8',
+    chunkProfileVersion: DEFAULT_CHUNK_PROFILE_VERSION,
+    formatVersion: VECTOR_ARTIFACT_FORMAT_VERSION
+  }
+}
+
+export async function ensureIndexForModel(options: {
+  modelId: string
+  modelManager: ModelManager
+  indexService: IndexService
+  /** When true, allow engine load for indexing even if search-active is gated. */
+  loadEngineForIndexing?: () => Promise<void>
+}): Promise<void> {
+  const { modelId, modelManager, indexService } = options
+  const indexKey = indexKeyForModel(modelId)
+
+  if (findEmbeddingIndexByKey(indexKey)?.ready) {
+    await indexService.activate(indexKey)
+    await modelManager.setIndexReady(modelId, true)
+    return
+  }
+
+  const canonicalTextIds = listFullVerseCanonicalTextIds()
+  if (canonicalTextIds.length === 0) {
+    throw new Error('No FULL_VERSE WEB chunks available to build or map an embedding index')
+  }
+
+  const precomputedPath = modelManager.getInstalledArtifactPath(indexKey)
+  if (precomputedPath) {
+    try {
+      await indexService.importArtifact({
+        indexKey,
+        filePath: precomputedPath,
+        canonicalTextIds,
+        activate: true
+      })
+      return
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.warn(
+        `[retrieval] Precomputed artifact for ${modelId} failed validation (${message}); building locally`
+      )
+    }
+  }
+
+  await options.loadEngineForIndexing?.()
+  const engine = modelManager.getActiveEngine()
+  if (!engine) {
+    throw new Error(`No embedding engine available to build index for ${modelId}`)
+  }
+
+  const texts = loadCanonicalTexts(canonicalTextIds)
+  const vectors = await engine.embed(texts, 'passage')
+  if (vectors.length !== canonicalTextIds.length) {
+    throw new Error('EmbeddingEngine returned a different row count than canonical texts')
+  }
+
+  const builder = new InMemoryVectorIndex(indexKey)
+  builder.upsert(canonicalTextIds, vectors)
+  await indexService.sealAndInstall({ index: builder, activate: true })
+}
+
+function loadCanonicalTexts(ids: readonly string[]): string[] {
+  const db = getDb()
+  const byId = new Map(
+    db
+      .select({
+        id: schema.canonicalTexts.id,
+        normalizedText: schema.canonicalTexts.normalizedText
+      })
+      .from(schema.canonicalTexts)
+      .all()
+      .map((row) => [row.id, row.normalizedText] as const)
+  )
+  return ids.map((id) => {
+    const text = byId.get(id)
+    if (text === undefined) {
+      throw new Error(`Missing canonical_text ${id}`)
+    }
+    return text
+  })
+}

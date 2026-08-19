@@ -585,7 +585,7 @@ Five selectable generators (`FULL_VERSE` default; `SENTENCE` / `PHRASE` / `PHRAS
 Manifests + `ModelManager` under `userData/retrieval`: Fast MiniLM / Balanced BGE / Accurate Gemma 512 MRL with family prefixes, staged raw artifact install, atomic engine switch, and install/activate IPC. Transformers.js ONNX optional; precomputed artifact handoff for VRS-128.
 
 ### VRS-128 — Implement the VectorIndex Interface and First Backend
-Storage behind `VectorIndex`; the first backend keeps relational metadata and row offsets in SQLite, stores vectors in one raw versioned sidecar matrix, and loads only the active matrix into a typed-array view for exact cosine search. **VRS-125 met the §61 gate; do not ship `sqlite-vec` here.** Use int8.
+Int8 in-memory `VectorIndex` with 64-byte `VRSI` sidecar matrix, SQLite `embedding_indexes`/`embedding_entries`, staged import/build from VRS-127 artifacts or VRS-126 WEB chunks, and search activation gated on index readiness. No sqlite-vec.
 
 ### VRS-129 — Add FTS5 Lexical Retrieval
 `LexicalSearchEngine` over verse and chunk search text; carries near-verbatim quotation.
