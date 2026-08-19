@@ -113,6 +113,13 @@
       "when": 1787500000000,
       "tag": "0015_retrieval_chunks",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1787600000000,
+      "tag": "0016_embedding_indexes",
+      "breakpoints": true
     }
   ]
 }
