@@ -2,6 +2,11 @@ import type { ClassMetrics, QueryClass, QueryMetric, RankedHit } from './types'
 
 const K_VALUES = [1, 3, 5] as const
 
+function hitMatchesExpected(expected: ReadonlySet<string>, hit: RankedHit): boolean {
+  const ids = hit.canonicalVerseIds ?? [hit.canonicalVerseId]
+  return ids.some((id) => expected.has(id))
+}
+
 export function recallAtK(
   expected: ReadonlySet<string>,
   hits: readonly RankedHit[],
@@ -10,7 +15,7 @@ export function recallAtK(
   if (expected.size === 0) {
     return 0
   }
-  return hits.slice(0, k).some((hit) => expected.has(hit.canonicalVerseId)) ? 1 : 0
+  return hits.slice(0, k).some((hit) => hitMatchesExpected(expected, hit)) ? 1 : 0
 }
 
 export function precisionAtK(
@@ -22,7 +27,7 @@ export function precisionAtK(
   if (top.length === 0) {
     return 0
   }
-  const relevant = top.filter((hit) => expected.has(hit.canonicalVerseId)).length
+  const relevant = top.filter((hit) => hitMatchesExpected(expected, hit)).length
   return relevant / top.length
 }
 
@@ -30,7 +35,7 @@ export function meanReciprocalRank(
   expected: ReadonlySet<string>,
   hits: readonly RankedHit[]
 ): number {
-  const index = hits.findIndex((hit) => expected.has(hit.canonicalVerseId))
+  const index = hits.findIndex((hit) => hitMatchesExpected(expected, hit))
   if (index < 0) {
     return 0
   }
@@ -50,8 +55,8 @@ export function scoreQuery(
   const precisionAt5 = precisionAtK(expected, hits, 5)
   const recalled = hits
     .slice(0, Math.max(hits.length, 5))
-    .filter((hit) => expected.has(hit.canonicalVerseId))
-    .map((hit) => hit.canonicalVerseId)
+    .flatMap((hit) => hit.canonicalVerseIds ?? [hit.canonicalVerseId])
+    .filter((id) => expected.has(id))
   const recalledSet = new Set(recalled)
 
   return {

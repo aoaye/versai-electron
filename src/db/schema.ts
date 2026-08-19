@@ -152,6 +152,54 @@ export const bibleVerses = sqliteTable(
   })
 )
 
+export const canonicalTexts = sqliteTable(
+  'canonical_texts',
+  {
+    id: text('id').primaryKey(),
+    normalizedText: text('normalized_text').notNull(),
+    searchText: text('search_text').notNull(),
+    contentHash: text('content_hash').notNull()
+  },
+  (table) => ({
+    hashUnique: uniqueIndex('canonical_texts_content_hash_unique').on(table.contentHash)
+  })
+)
+
+export const retrievalChunks = sqliteTable(
+  'chunks',
+  {
+    id: text('id').primaryKey(),
+    canonicalTextId: text('canonical_text_id')
+      .notNull()
+      .references(() => canonicalTexts.id, { onDelete: 'cascade' }),
+    chunkType: text('chunk_type').notNull(),
+    pivotId: text('pivot_id')
+      .notNull()
+      .references(() => bibleTranslations.id, { onDelete: 'cascade' }),
+    startVerseId: text('start_verse_id')
+      .notNull()
+      .references(() => canonicalVerses.id),
+    endVerseId: text('end_verse_id')
+      .notNull()
+      .references(() => canonicalVerses.id),
+    startSegmentIndex: integer('start_segment_index'),
+    endSegmentIndex: integer('end_segment_index'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    occurrenceIdx: uniqueIndex('chunks_occurrence_unique').on(
+      table.pivotId,
+      table.chunkType,
+      table.startVerseId,
+      table.endVerseId,
+      table.startSegmentIndex,
+      table.endSegmentIndex
+    ),
+    pivotTypeIdx: index('chunks_pivot_type_idx').on(table.pivotId, table.chunkType),
+    canonicalTextIdx: index('chunks_canonical_text_idx').on(table.canonicalTextId)
+  })
+)
+
 // 12. Canonical Scripture Reference Tables (Epic 24 / VRS-107)
 export const canons = sqliteTable('canons', {
   id: text('id').primaryKey(),

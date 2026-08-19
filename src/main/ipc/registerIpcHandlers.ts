@@ -12,6 +12,7 @@ import { registerBibleHandlers } from './handlers/bible'
 import { registerMediaHandlers } from './handlers/media'
 import { registerOutputHandlers } from './handlers/outputs'
 import { registerCanonicalHandlers } from './handlers/canonical'
+import { registerRetrievalHandlers } from './handlers/retrieval'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -28,4 +29,5 @@ export function registerIpcHandlers(): void {
   registerMediaHandlers()
   registerOutputHandlers()
   registerCanonicalHandlers()
+  registerRetrievalHandlers()
 }

@@ -7,6 +7,7 @@ import { initAutoUpdater } from './updateManager'
 import { initDatabase, isDatabaseInitialized } from '../db'
 import { startCanonicalBackfill } from './canonicalBackfillDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
+import { startChunkGeneration } from './chunkGenerationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
@@ -32,6 +33,7 @@ function createWindow(): void {
     }
     startCanonicalBackfill()
     startVerseTextDerivation()
+    startChunkGeneration()
   })
 }
 

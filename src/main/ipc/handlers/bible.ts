@@ -24,6 +24,7 @@ import {
 import { getMainWindow } from '../../windowManager'
 import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
 import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
+import { scheduleChunkGeneration } from '../../chunkGenerationDriver'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
 
@@ -88,6 +89,7 @@ export function registerBibleHandlers(): void {
         .then(() => {
           scheduleCanonicalBackfill()
           scheduleVerseTextDerivation()
+          scheduleChunkGeneration()
         })
         .catch((err) => {
           const win = getMainWindow()

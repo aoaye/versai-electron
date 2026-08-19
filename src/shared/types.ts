@@ -382,6 +382,7 @@ export type {
   VersaiAudienceApi,
   VersaiBibleApi,
   VersaiCanonicalApi,
+  VersaiRetrievalApi,
   VersaiDiagnosticsApi,
   VersaiDisplayApi,
   VersaiFsApi,
@@ -445,6 +446,24 @@ export interface TranslationBackfillStatus {
 
 export interface CanonicalBackfillProgressEvent extends TranslationBackfillStatus {
   processed: number
+  complete: boolean
+}
+
+export type ChunkGenerationStatus = 'pending' | 'in_progress' | 'complete'
+
+export interface PivotChunkGenerationStatus {
+  pivotId: string
+  status: ChunkGenerationStatus
+  lastBookNumber: number
+  chunkCount: number
+  canonicalTextCount: number
+  processedBooks: number
+  pendingBooks: number
+  types: string[]
+}
+
+export interface ChunkGenerationProgressEvent extends PivotChunkGenerationStatus {
+  processedBooksDelta: number
   complete: boolean
 }
 

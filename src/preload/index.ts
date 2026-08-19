@@ -191,6 +191,18 @@ const api: VersaiAPI = {
       }
     }
   },
+  retrieval: {
+    getChunkGenerationStatus: () => ipcRenderer.invoke('retrieval:getChunkGenerationStatus'),
+    startChunkGeneration: (types) => ipcRenderer.invoke('retrieval:startChunkGeneration', types),
+    onChunkGenerationProgress: (callback) => {
+      const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
+        callback(payload)
+      ipcRenderer.on('retrieval:chunk-generation-progress', handler)
+      return () => {
+        ipcRenderer.removeListener('retrieval:chunk-generation-progress', handler)
+      }
+    }
+  },
   slides: {
     getAll: () => ipcRenderer.invoke('slides:getAll'),
     getById: (id) => ipcRenderer.invoke('slides:getById', id),
