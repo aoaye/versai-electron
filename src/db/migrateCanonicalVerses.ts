@@ -11,6 +11,15 @@ import {
   verseMapExceptions
 } from './schema'
 import type * as schema from './schema'
+import { rebuildVerseFtsForTranslation } from './scriptureFts'
+
+function rebuildVerseFtsSafe(translationId: string): void {
+  try {
+    rebuildVerseFtsForTranslation(translationId)
+  } catch (err) {
+    console.warn(`[scripture_fts] verse rebuild failed for ${translationId}:`, err)
+  }
+}
 
 export const PROTESTANT_CANON_ID = 'PROTESTANT'
 export const DEFAULT_BACKFILL_BATCH_SIZE = 500
@@ -163,6 +172,7 @@ export function backfillTranslation(
   if (pendingBefore === 0) {
     if (progress.status !== 'complete') {
       writeProgress(db, translationId, { ...progress, status: 'complete' })
+      rebuildVerseFtsSafe(translationId)
     }
     return { processed: 0, mapped: 0, exceptions: 0, complete: true }
   }
@@ -208,6 +218,7 @@ export function backfillTranslation(
       status: 'complete'
     }
     writeProgress(db, translationId, completed)
+    rebuildVerseFtsSafe(translationId)
     return { processed: 0, mapped: 0, exceptions: 0, complete: true }
   }
 
@@ -274,6 +285,9 @@ export function backfillTranslation(
   })
 
   const pendingAfterBatch = countPendingRows(db, translationId)
+  if (pendingAfterBatch === 0) {
+    rebuildVerseFtsSafe(translationId)
+  }
   return {
     processed: batch.length,
     mapped: batchMapped,

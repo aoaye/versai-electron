@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { getDb } from '../db'
 import { resetTranslationBackfillProgress } from '../migrateCanonicalVerses'
 import { resetTranslationDerivationProgress } from '../migrateVerseText'
+import { deleteScriptureFtsByTranslation } from '../scriptureFts'
 import { bibleTranslations, bibleVerses } from '../schema'
 import { getBookAbbreviationForNumber } from './bookAliasRepository'
 import { resolveAliasLanguageTag } from '../../shared/bookAliasNormalization'
@@ -31,6 +32,11 @@ export async function uninstallBible(id: string): Promise<void> {
   const db = getDb()
   resetTranslationBackfillProgress(id)
   resetTranslationDerivationProgress(id)
+  try {
+    deleteScriptureFtsByTranslation(id)
+  } catch (err) {
+    console.warn(`[scripture_fts] clear failed for ${id}:`, err)
+  }
   db.delete(bibleTranslations).where(eq(bibleTranslations.id, id)).run()
 }
 
@@ -50,6 +56,11 @@ export async function installBibleTranslationAsync(
   // 1. Delete existing translation if any (clean start)
   resetTranslationBackfillProgress(id)
   resetTranslationDerivationProgress(id)
+  try {
+    deleteScriptureFtsByTranslation(id)
+  } catch (err) {
+    console.warn(`[scripture_fts] clear failed for ${id}:`, err)
+  }
   db.delete(bibleTranslations).where(eq(bibleTranslations.id, id)).run()
 
   // 2. Insert the translation header

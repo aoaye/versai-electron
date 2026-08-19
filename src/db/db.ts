@@ -6,6 +6,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { count } from 'drizzle-orm'
 import * as schema from './schema'
 import { ensureSongsFtsReady } from './songFts'
+import { ensureScriptureFtsReady } from './scriptureFts'
 import { seedCanonicalScripture } from './seedCanonicalScripture'
 import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
@@ -140,6 +141,12 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     ensureSongsFtsReady()
   } catch (err) {
     console.warn('Failed to initialize songs_fts:', err)
+  }
+
+  try {
+    ensureScriptureFtsReady()
+  } catch (err) {
+    console.warn('Failed to initialize scripture_fts:', err)
   }
 
   return dbInstance
