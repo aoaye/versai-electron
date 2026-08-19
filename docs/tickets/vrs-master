@@ -739,6 +739,76 @@ re-anchor, and temporarily suppress automation.
 
 ---
 
+## EPIC 32: CANONICAL SONG & MUSIC MODEL
+
+> Added 2026-08-18 after auditing Epic 31. VRS-163 provides the derived lyric structure needed by adaptive
+> tracking but intentionally does not persist normalized song versions or musical data. This Core-Free epic
+> supplies the canonical sections, arrangements, lines, chord anchors, keys, notation, authoring, and loss-aware
+> interchange needed by musician displays and future collaboration without placing them on the AI critical path.
+
+### VRS-172 — Establish the Canonical Versioned Song and Chord Model
+Persist immutable song versions, section definitions and occurrences, arrangements, lyric lines, key/tempo metadata,
+and structured chord events with stable lyric anchors. Migrate legacy songs without changing their rendered output,
+and provide pure transposition plus letter/Nashville/Roman projections.
+
+### VRS-173 — Add Chord-Aware Song Authoring, Interchange, and Transposition
+Add a structured chord lane, key/capo/notation controls, predictable anchor editing and undo, and loss-aware
+ChordPro/OpenSong/OpenLyrics import/export. Song/chord editing and format round-trip remain fully offline Core Free.
+
+---
+
+## EPIC 33: PROFESSIONAL STAGE, BROADCAST & SYNCHRONIZED MEDIA
+
+> Added 2026-08-18. Unifies the first professional-output delivery wave: multi-role Stage displays, an app-owned
+> service clock with external time-code correlation, native NDI, channel-preserving recordings, and single-interface
+> multichannel routing. The internal service clock remains authoritative. Windows, macOS, and Linux NDI are all
+> attempted and benchmarked before any evidence-based deferral. Manual Audience presentation must survive every
+> optional-device failure. One ordinary Stage output remains Core Free; simultaneous Stage profiles and specialist
+> production transports use stable Production Pro capabilities.
+
+### VRS-174 — Establish the Authoritative Service Clock and Clock-Mapping Contract
+Own one monotonic clock per service run and append mapping segments for recording samples, media PTS, transcripts,
+wall time, and future frame sources. Discontinuities never rewrite history or allow an external source to replace
+service time.
+
+### VRS-175 — Ingest and Diagnose SMPTE LTC and MIDI Time Code
+Decode LTC and MTC across standard frame/drop-frame modes, map them onto service time, and expose lock, offset,
+drift, freewheel, loss, and reconnect diagnostics. First release is observational: time code cannot drive playback.
+
+### VRS-176 — Define Multi-Role Stage Profiles and the Stage Widget Model
+Add versioned profiles for current/next content, next section, notes, wall/service/countdown clocks, messages, and
+scripture, independent of Audience templates. Chords are explicitly deferred to VRS-183.
+
+### VRS-177 — Run Multiple Stage Outputs with Messages, Timers, and Safe Recovery
+Route different profiles to simultaneous isolated Stage/Aux windows, add targeted messages and service-clock timers,
+and recover disconnected displays without automatic reassignment or disruption to Audience output.
+
+### VRS-178 — Benchmark Native NDI Across Windows, macOS, and Linux
+Measure SDK/licensing/packaging, discovery, alpha, colour, frame pacing, audio sync, reconnect, sustained load, and
+installer impact on all three target operating systems before selecting per-platform production support.
+
+### VRS-179 — Implement Native NDI Output Profiles on Passing Platforms
+Add honest, bounded, recoverable NDI High Bandwidth SDR send profiles through the shared compositor, with transparent
+output, PCM audio, diagnostics, capability gating, and capture-window fallback.
+
+### VRS-180 — Preserve and Inspect Multichannel Audio Topology
+Retain media and selected-input channel count/order, metadata, names, sample clocks, and non-destructive audition;
+never silently downmix before recording or routing policy.
+
+### VRS-181 — Route Media Channels Through One Multichannel Output Interface
+Map Main/Click/Cue/stems through one physical multichannel interface with saved matrices, latency/sample-rate
+diagnostics, guarded test tones, and fail-silent device-loss behaviour. Multiple physical devices are deferred.
+
+### VRS-182 — Add Production Preflight and Verify the Professional Output Epic
+Check Stage, NDI, audio, recording, time code, entitlement, storage, and load before service start; then verify the
+combined packaged system across Windows, macOS, and Linux with sustained and fault-injection runs.
+
+### VRS-183 — Add the Deferred Chord-Aware Musician Stage Widget
+After VRS-172/173, render current/look-ahead chords from canonical anchors with key/capo/notation preferences and
+honest degraded states. This is an explicit post-v1 Stage follow-up, not part of the first profile release.
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
@@ -760,6 +830,10 @@ Feature wave after Epic 23 (added 2026-08-17):
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
 - **Epic 30** — multilingual and remote, deferred. Live ASR fallback is whisper.cpp sidecar when spoken language is not English (VRS-149); v1 remains Moonshine English (VRS-137).
 - **Epic 31** — adaptive lyric following, beginning with the authoritative service event stream in VRS-161.
+- **Epic 32** — canonical song/chord persistence and Core-Free authoring; VRS-163 remains usable before it, but
+  musician Stage chords wait for VRS-172/173.
+- **Epic 33** — first professional Stage/broadcast/synchronized-media wave. VRS-183 is the explicit post-v1
+  chord-widget follow-up; MIDI/DMX, local control API, and Planning Center remain separate later epics.
 
 Two gating tickets produce decisions rather than operator features: **VRS-125** selects the baseline embedding and index architecture before production retrieval modules; **VRS-131** selects the final retrieval profile after those modules exist. **VRS-134** selects the transcription backend and determines whether bounded re-decode is viable.
 

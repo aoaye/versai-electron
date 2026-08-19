@@ -151,6 +151,10 @@ the revised VRS-118–VRS-124 plus VRS-159; VRS-160 is the epic-level verificati
 - Operator-controlled temporary messages and countdown start/pause/reset.
 - Predictable degradation if a display disconnects; no automatic reassignment to the audience screen.
 
+**Ticketed 2026-08-18:** Local Epic E is included in **Epic 33 — Professional Stage, Broadcast &
+Synchronized Media** as VRS-176–177. The canonical chord model/editor is VRS-172–173; the musician
+chord widget is the explicit post-v1 follow-up VRS-183.
+
 ### Local Epic F — Local automation and external control API
 
 - Versioned localhost WebSocket API and optional HTTP discovery/health endpoint.
@@ -175,6 +179,10 @@ Build a shared action/cue/event model first, then independent adapters:
 
 Hardware failures must never block manual slide operation.
 
+**Partially ticketed 2026-08-18:** The authoritative clock and read-only LTC/MTC correlation are
+VRS-174–175 in Epic 33. Time-controlled playback, MIDI/DMX action mapping, and Planning Center remain
+for later automation/integration epics.
+
 ### Local Epic H — Broadcast and professional audio outputs
 
 - Feasibility spike for supported-platform NDI SDK/licensing, packaging size, CPU/GPU load, alpha/key-fill,
@@ -183,6 +191,10 @@ Hardware failures must never block manual slide operation.
 - Multi-track media inspection, channel naming, device/channel matrix, main/click/cue routing, saved profiles,
   device-loss behavior, resampling, latency measurement, test tones, and safe fallback.
 - Pre-service diagnostics for unavailable devices, incompatible sample rates, and excessive output load.
+
+**Ticketed 2026-08-18:** Local Epic H is included in Epic 33 as VRS-178–182. NDI is benchmarked on
+Windows, macOS, and Linux before any platform is deferred. Audio v1 preserves all channels from one
+selected input device and routes through one physical multichannel output interface.
 
 ### Local Epic I — Cloud workspace, collaboration, and organization UX
 
@@ -290,6 +302,17 @@ Recorded decisions:
 - Local AI belongs to Production Pro.
 - Paid capabilities use recurring tiered subscriptions rather than a perpetual Desktop Pro licence.
 - Organization administrators can publish governed resources to locations.
+- The internal monotonic service clock remains authoritative when external time code is connected.
+- Start Service is explicit, with a visible fallback on the first successful Live transition or an explicit
+  recording/transcription start; Preview never creates a service run.
+- Recording preserves every channel from one selected input device, may default on through organization policy,
+  and always exposes an operator-visible per-run override and active indicator.
+- NDI is attempted and benchmarked on Windows, macOS, and Linux before an evidence-based platform deferral.
+- Professional audio v1 routes multiple channels through one physical multichannel interface; aggregating
+  independently clocked devices is deferred.
+- One ordinary Stage profile remains Core Free; multiple simultaneous role-specific profiles use Production Pro.
+- Chord-aware song persistence, authoring, import/export, and transposition are Core Free. The chord Stage widget
+  is explicitly deferred until that model is complete.
 
 Remaining decisions:
 
@@ -299,7 +322,8 @@ Remaining decisions:
 4. When an organization publishes a resource, may a location override it, fork it, or only consume the
    organization-managed version?
 5. What limits apply to automatic location mirroring when a workstation lacks disk capacity?
-6. Which platforms must NDI, professional audio, MIDI/DMX, and time code support at first release?
+6. Which exact Linux distributions/architectures and production hardware form the minimum release certification
+   matrix beyond the three-OS commitment?
 
 ## 7. Recommended planning order
 
