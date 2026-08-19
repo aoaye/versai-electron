@@ -252,7 +252,8 @@ const api: VersaiAPI = {
       return () => {
         ipcRenderer.removeListener('retrieval:model-install-progress', handler)
       }
-    }
+    },
+    search: (query, options) => ipcRenderer.invoke('retrieval:search', query, options)
   },
   slides: {
     getAll: () => ipcRenderer.invoke('slides:getAll'),
