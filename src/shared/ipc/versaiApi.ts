@@ -5,6 +5,7 @@ import type {
   TranscriptionHypothesis,
   TranscriptionStatus
 } from '../transcription'
+import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   AppSettings,
@@ -85,6 +86,8 @@ export interface VersaiTranscriptionApi {
   stop: () => Promise<IpcResponse<TranscriptionStatus>>
   getStatus: () => Promise<IpcResponse<TranscriptionStatus>>
   onHypothesis: (callback: (hypothesis: TranscriptionHypothesis) => void) => () => void
+  getStabilized: () => Promise<IpcResponse<StabilizedTranscriptSnapshot>>
+  onStabilized: (callback: (snapshot: StabilizedTranscriptSnapshot) => void) => () => void
 }
 
 export interface VersaiProjectApi {

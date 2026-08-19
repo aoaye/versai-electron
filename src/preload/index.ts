@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
 import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
 import type { TranscriptionHypothesis } from '../shared/transcription'
+import type { StabilizedTranscriptSnapshot } from '../shared/transcriptStabilization'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
@@ -48,6 +49,15 @@ const api: VersaiAPI = {
       ipcRenderer.on('transcription:hypothesis', handler)
       return () => {
         ipcRenderer.removeListener('transcription:hypothesis', handler)
+      }
+    },
+    getStabilized: () => ipcRenderer.invoke('transcription:get-stabilized'),
+    onStabilized: (callback) => {
+      const handler = (_event: unknown, snapshot: StabilizedTranscriptSnapshot): void =>
+        callback(snapshot)
+      ipcRenderer.on('transcription:stabilized', handler)
+      return () => {
+        ipcRenderer.removeListener('transcription:stabilized', handler)
       }
     }
   },

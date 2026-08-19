@@ -3,7 +3,9 @@ import { z } from 'zod'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../../shared/transcription'
+import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
+import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -42,14 +44,27 @@ function broadcastHypothesis(hypothesis: TranscriptionHypothesis): void {
   }
 }
 
+function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
+  const main = getMainWindow()
+  if (main && !main.isDestroyed()) {
+    main.webContents.send('transcription:stabilized', snapshot)
+  }
+}
+
 export function registerTranscriptionHandlers(): void {
   const host = getTranscriptionHost()
-  host.onHypothesis(broadcastHypothesis)
+  const stabilizer = getTranscriptStabilizer()
+  host.onHypothesis((hypothesis) => {
+    broadcastHypothesis(hypothesis)
+    const snap = stabilizer.ingest(hypothesis)
+    if (snap) broadcastStabilized(snap)
+  })
 
   ipcMain.handle('transcription:start', async (event: IpcMainInvokeEvent, raw?: unknown) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
       await getTranscriptionHost().start(parseConfig(raw))
+      broadcastStabilized(getTranscriptStabilizer().reset())
       return getTranscriptionHost().getStatus()
     })(event)
   })
@@ -58,6 +73,7 @@ export function registerTranscriptionHandlers(): void {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
       await getTranscriptionHost().stop()
+      broadcastStabilized(getTranscriptStabilizer().reset())
       return getTranscriptionHost().getStatus()
     })(event)
   })
@@ -65,5 +81,10 @@ export function registerTranscriptionHandlers(): void {
   ipcMain.handle('transcription:get-status', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => getTranscriptionHost().getStatus())(event)
+  })
+
+  ipcMain.handle('transcription:get-stabilized', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => getTranscriptStabilizer().getSnapshot())(event)
   })
 }

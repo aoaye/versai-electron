@@ -4,8 +4,10 @@ import {
   setTranscriptionHostForTests,
   TranscriptionHost
 } from '../../../src/main/transcription/transcriptionHost'
+import { getMainWindow } from '../../../src/main/windowManager'
 import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
-import type { TranscriptionEngine } from '../../../src/shared/transcription'
+import type { TranscriptionHypothesis } from '../../../src/shared/transcription'
+import { setTranscriptStabilizerForTests } from '../../../src/main/transcription/transcriptStabilizer'
 
 jest.mock('electron', () => ({
   ipcMain: {
@@ -17,12 +19,15 @@ jest.mock('electron', () => ({
   }
 }))
 
-jest.mock('../../../src/main/windowManager', () => ({
-  getMainWindow: () => ({
-    isDestroyed: () => false,
-    webContents: { id: 1, send: jest.fn() }
-  })
-}))
+jest.mock('../../../src/main/windowManager', () => {
+  const send = jest.fn()
+  return {
+    getMainWindow: () => ({
+      isDestroyed: () => false,
+      webContents: { id: 1, send }
+    })
+  }
+})
 
 type HandleFn = (...args: unknown[]) => Promise<unknown>
 
@@ -32,28 +37,35 @@ function registeredHandle(channel: string): HandleFn {
   return call[1] as HandleFn
 }
 
-function fakeEngine(): TranscriptionEngine {
-  return {
-    id: 'inject',
-    capabilities: { languages: ['en'], contextPrompt: false },
-    start: async () => undefined,
-    pushAudio: () => undefined,
-    onHypothesis: () => () => undefined,
-    stop: async () => undefined
-  }
-}
-
 describe('transcription IPC handlers', () => {
+  let emitHypothesis: ((h: TranscriptionHypothesis) => void) | undefined
+
   beforeEach(() => {
     jest.clearAllMocks()
+    emitHypothesis = undefined
+    setTranscriptStabilizerForTests(null)
     setTranscriptionHostForTests(
-      new TranscriptionHost({ inProcess: true, createEngine: fakeEngine })
+      new TranscriptionHost({
+        inProcess: true,
+        createEngine: () => ({
+          id: 'inject',
+          capabilities: { languages: ['en'], contextPrompt: false },
+          start: async () => undefined,
+          pushAudio: () => undefined,
+          onHypothesis: (cb) => {
+            emitHypothesis = cb
+            return () => undefined
+          },
+          stop: async () => undefined
+        })
+      })
     )
     registerTranscriptionHandlers()
   })
 
   afterEach(() => {
     setTranscriptionHostForTests(null)
+    setTranscriptStabilizerForTests(null)
   })
 
   it('starts and reports status for the operator window', async () => {
@@ -69,13 +81,53 @@ describe('transcription IPC handlers', () => {
       success: true,
       data: expect.objectContaining({ phase: 'running' })
     })
+    const stabilized = registeredHandle('transcription:get-stabilized')
+    await expect(stabilized(operator)).resolves.toEqual({
+      success: true,
+      data: expect.objectContaining({
+        display: expect.objectContaining({ committedText: '', provisionalTail: '' })
+      })
+    })
   })
 
   it('rejects non-operator callers', async () => {
     const start = registeredHandle('transcription:start')
+    const stabilized = registeredHandle('transcription:get-stabilized')
     await expect(start({ sender: { id: 99 } })).resolves.toEqual({
       success: false,
       error: { message: 'Unauthorized' }
+    })
+    await expect(stabilized({ sender: { id: 99 } })).resolves.toEqual({
+      success: false,
+      error: { message: 'Unauthorized' }
+    })
+  })
+
+  it('broadcasts a stabilized snapshot when the host emits a hypothesis', async () => {
+    const start = registeredHandle('transcription:start')
+    await start({ sender: { id: 1 } }, defaultTranscriptionConfig({ windowMs: 500 }))
+    expect(emitHypothesis).toBeDefined()
+    emitHypothesis!({
+      text: 'hello there',
+      kind: 'partial',
+      audioTimeMs: 0,
+      wallTimeMs: 0,
+      backendId: 'inject'
+    })
+    expect(getMainWindow()?.webContents.send).toHaveBeenCalledWith(
+      'transcription:stabilized',
+      expect.objectContaining({
+        display: expect.objectContaining({ provisionalTail: 'hello there' })
+      })
+    )
+    const stop = registeredHandle('transcription:stop')
+    await stop({ sender: { id: 1 } })
+    const stabilized = registeredHandle('transcription:get-stabilized')
+    await expect(stabilized({ sender: { id: 1 } })).resolves.toEqual({
+      success: true,
+      data: expect.objectContaining({
+        display: expect.objectContaining({ committedText: '', provisionalTail: '' })
+      })
     })
   })
 })
