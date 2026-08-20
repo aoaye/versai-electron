@@ -12,6 +12,7 @@ import { startChunkGeneration } from './chunkGenerationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
+import { getRecordingStatus, stopRecording } from './recording/recordingService'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -100,6 +101,13 @@ app.on('window-all-closed', () => {
 // from re-dirtying the crash-recovery index after beforeunload.
 app.on('before-quit', () => {
   setAppQuitting(true)
+  try {
+    if (getRecordingStatus().active) {
+      stopRecording()
+    }
+  } catch {
+    // Best-effort finalize so WAV headers are valid after quit mid-recording.
+  }
   markCleanExitSync()
 })
 

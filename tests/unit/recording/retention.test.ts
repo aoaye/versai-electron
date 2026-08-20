@@ -68,4 +68,25 @@ describe('recording retention', () => {
     expect(result.deletedFiles.length).toBeGreaterThanOrEqual(4)
     expect(fs.readdirSync(dir)).toEqual([])
   })
+
+  it('never deletes excludePaths even when over age/size caps', () => {
+    const now = Date.parse('2026-08-20T12:00:00.000Z')
+    writePair('old', now - 40 * 24 * 60 * 60 * 1000, 500)
+    writePair('active', now - 1 * 24 * 60 * 60 * 1000, 500)
+    const activeWav = path.join(dir, 'active.wav')
+    const activeMeta = path.join(dir, 'active.json')
+
+    const result = pruneRecordings({
+      recordingsDir: dir,
+      retentionDays: 7,
+      maxBytes: 100,
+      nowMs: now,
+      excludePaths: [activeWav, activeMeta]
+    })
+
+    expect(fs.existsSync(activeWav)).toBe(true)
+    expect(fs.existsSync(activeMeta)).toBe(true)
+    expect(result.deletedFiles.some((f) => f.includes('active'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'old.wav'))).toBe(false)
+  })
 })

@@ -357,6 +357,10 @@ function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
+    void useServiceRecordingStore.getState().hydrateStatus()
+  }, [])
+
+  useEffect(() => {
     if (!recordingLastError) return
     toast(recordingLastError, 'danger')
     useServiceRecordingStore.getState().clearError()

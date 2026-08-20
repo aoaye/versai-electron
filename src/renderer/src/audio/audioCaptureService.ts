@@ -364,6 +364,10 @@ export class AudioCaptureService {
       this.source = source
       this.sampleRate = context.sampleRate
       this.nativeBuffer = new Float32Array(0)
+      const track = opened.stream.getAudioTracks?.()[0] ?? opened.stream.getTracks()[0]
+      if (track) {
+        this.recordingChannelCount = readChannelCount(track)
+      }
       this.running = true
       this.bindTrackEnded(opened.stream)
       return { generation, started: true, fallbackToDefault: opened.fallbackToDefault }
@@ -452,6 +456,9 @@ export class AudioCaptureService {
 
   private handleTrackEnded = (): void => {
     if (!this.running) return
+    if (this.recordingEnabled && window.api?.recording?.recordDiscontinuity) {
+      void window.api.recording.recordDiscontinuity('input_track_ended')
+    }
     this.startGeneration += 1
     this.teardown()
     this.emitError(INPUT_DEVICE_DISCONNECTED_MESSAGE)

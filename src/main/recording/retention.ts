@@ -10,6 +10,8 @@ export interface RetentionOptions {
   maxBytes: number
   /** Injected clock for tests. */
   nowMs?: number
+  /** Absolute paths that must never be deleted (active recording). */
+  excludePaths?: string[]
 }
 
 interface RecordingEntry {
@@ -78,8 +80,13 @@ export function pruneRecordings(options: RetentionOptions): RecordingRetentionRe
   const nowMs = options.nowMs ?? Date.now()
   const deletedFiles: string[] = []
   let freedBytes = 0
+  const excluded = new Set((options.excludePaths ?? []).map((p) => path.resolve(p)).filter(Boolean))
 
-  let entries = listRecordingEntries(options.recordingsDir)
+  let entries = listRecordingEntries(options.recordingsDir).filter((entry) => {
+    const wav = path.resolve(entry.wavPath)
+    const meta = entry.metaPath ? path.resolve(entry.metaPath) : null
+    return !excluded.has(wav) && (!meta || !excluded.has(meta))
+  })
 
   if (options.retentionDays > 0) {
     const cutoff = nowMs - options.retentionDays * 24 * 60 * 60 * 1000

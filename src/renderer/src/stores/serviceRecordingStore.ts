@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../shared/audioCapture'
+import { createAudioTopology } from '../../../shared/audioTopology'
 import { audioSampleAdapter } from '../../../shared/serviceClockAdapters'
 import type {
   ServiceRecordingMetadata,
@@ -112,6 +113,25 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         audioCaptureService.nativeSampleRate > 0
           ? audioCaptureService.nativeSampleRate
           : (topology.sampleRate ?? 48_000)
+      const channelCount =
+        audioCaptureService.captureChannelCount > 0
+          ? audioCaptureService.captureChannelCount
+          : topology.channelCount
+      if (channelCount !== topology.channelCount) {
+        topology = createAudioTopology({
+          channelCount,
+          provenance: topology.provenance,
+          idPrefix: `device:${deviceId || 'default'}`,
+          layout: channelCount === 1 ? 'mono' : channelCount === 2 ? 'stereo' : topology.layout,
+          sampleRate: topology.sampleRate ?? sampleRate,
+          sampleFormat: topology.sampleFormat,
+          warning:
+            channelCount !== topology.channelCount
+              ? `Live capture channel count (${channelCount}) differed from inspect (${topology.channelCount}).`
+              : topology.warning
+        })
+        useAudioTopologyStore.getState().setDeviceTopology(deviceId, topology)
+      }
 
       const snap = await window.api.serviceClock.getSnapshot()
       if (!snap.success || !snap.data?.active || !snap.data.runId) {
@@ -124,7 +144,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         deviceId,
         topology,
         sampleRate,
-        channelCount: topology.channelCount,
+        channelCount,
         serviceTimeOriginUs,
         clockMappingSegmentIds: []
       })

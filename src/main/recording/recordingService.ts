@@ -158,8 +158,13 @@ export function startRecording(input: StartServiceRecordingInput): ServiceRecord
 
 export function appendRecordingFloat32(interleaved: Float32Array): void {
   if (!active) return
-  active.writer.writeFloat32Interleaved(interleaved)
-  active.metadata.sampleCount = active.writer.sampleCount
+  try {
+    active.writer.writeFloat32Interleaved(interleaved)
+    active.metadata.sampleCount = active.writer.sampleCount
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    recordDiscontinuity(`append_frame_error:${message}`)
+  }
 }
 
 export function appendRecordingInt16(interleaved: Int16Array): void {
@@ -239,19 +244,13 @@ export function runRetention(options: {
   retentionDays: number
   maxGb: number
 }): RecordingRetentionResult {
-  if (active) {
-    // Do not delete the in-progress recording.
-    return pruneRecordings({
-      recordingsDir: getRecordingsDir(),
-      retentionDays: options.retentionDays,
-      maxBytes: Math.max(0, options.maxGb) * 1024 * 1024 * 1024,
-      nowMs: Date.now()
-    })
-  }
+  const excludePaths = active ? [active.wavPath, active.metaPath] : []
   return pruneRecordings({
     recordingsDir: getRecordingsDir(),
     retentionDays: options.retentionDays,
-    maxBytes: Math.max(0, options.maxGb) * 1024 * 1024 * 1024
+    maxBytes: Math.max(0, options.maxGb) * 1024 * 1024 * 1024,
+    nowMs: Date.now(),
+    excludePaths
   })
 }
 

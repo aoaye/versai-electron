@@ -69,3 +69,22 @@ automatically”) and keeps recording **off** by default.
   `audioSampleAdapter` mapping via `serviceClock:appendMapping`.
 - Retention prune by mtime age and/or max GB; unit-tested with temp dirs.
 - V1 rejects multi-device aggregation (`assertSingleRecordingDevice`).
+
+## Implementation review — iteration 1
+
+**Date:** 2026-08-20
+**Verdict:** **CHANGES_REQUIRED**
+
+Findings addressed in iteration 2:
+
+1. Active WAV/sidecar excluded from prune via `excludePaths`.
+2. Capture `ended` track path calls `recording.recordDiscontinuity('input_track_ended')`.
+3. `before-quit` best-effort `stopRecording()` so WAV headers finalize.
+4. Start path aligns writer `channelCount` to live `captureChannelCount` (track + worklet).
+5. Mismatched append frames soft-fail into discontinuities instead of throwing.
+6. Boot hydrates recording status; tests cover exclude, discontinuity, finalize, soft-fail.
+7. Soft-cap note: after `stop`, prune can delete the just-finished file if it alone exceeds
+   `maxGb` (oldest-first; a sole oversized file is removed). Operators should set max GB above
+   expected service length.
+
+## Implementation review — iteration 2 (pending independent agents)
