@@ -5,6 +5,7 @@ import type {
   TranscriptionHypothesis,
   TranscriptionStatus
 } from '../transcription'
+import type { TranscriptionContext, TranscriptionContextLayers } from '../transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type { ReferenceParseResult } from '../referenceParser'
@@ -90,6 +91,8 @@ export interface VersaiTranscriptionApi {
   onHypothesis: (callback: (hypothesis: TranscriptionHypothesis) => void) => () => void
   getStabilized: () => Promise<IpcResponse<StabilizedTranscriptSnapshot>>
   onStabilized: (callback: (snapshot: StabilizedTranscriptSnapshot) => void) => () => void
+  updateContext: (layers: TranscriptionContextLayers) => Promise<IpcResponse<TranscriptionContext>>
+  getContext: () => Promise<IpcResponse<TranscriptionContext>>
 }
 
 export interface VersaiProjectApi {

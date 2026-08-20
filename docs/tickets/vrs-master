@@ -625,10 +625,10 @@ Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
 ### VRS-138 — Add Transcript Normalization and Stabilization (Complete)
 Committed text plus provisional tail, bounded rolling audio window, correction events.
 
-### VRS-139 — Ship the Live Transcript Panel (In review)
+### VRS-139 — Ship the Live Transcript Panel (Complete)
 Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription.
 
-### VRS-140 — Add Transcription Context Layers
+### VRS-140 — Add Transcription Context Layers (In review)
 Global / session / mode / current / recent vocabulary biasing, mapped onto whatever the active provider supports.
 
 ### VRS-141 — Add Optional Local Service Recording

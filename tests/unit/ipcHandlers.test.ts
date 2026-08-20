@@ -68,7 +68,9 @@ describe('IPC Handlers Registration', () => {
       'transcription:start',
       'transcription:stop',
       'transcription:get-status',
-      'transcription:get-stabilized'
+      'transcription:get-stabilized',
+      'transcription:update-context',
+      'transcription:get-context'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])
