@@ -250,9 +250,8 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         active: stillActive,
         status: statusRes?.success && statusRes.data ? statusRes.data : get().status
       })
-      if (!stillActive) {
-        audioCaptureService.setRecordingEnabled(false)
-      }
+      // Keep tee aligned with main: on if still writing, off if finalized.
+      audioCaptureService.setRecordingEnabled(stillActive)
       return null
     }
   },

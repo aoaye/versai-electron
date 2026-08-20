@@ -12,6 +12,7 @@ import { createAudioTopology } from '../../../src/shared/audioTopology'
 import { assertSingleRecordingDevice } from '../../../src/shared/serviceRecording'
 import {
   appendRecordingFloat32,
+  appendRecordingInt16,
   getRecordingStatus,
   recordDiscontinuity,
   resetRecordingServiceForTests,
@@ -228,5 +229,29 @@ describe('service recording metadata + multi-device guard', () => {
     })
     expect(getRecordingStatus().active).toBe(true)
     stopRecording()
+  })
+
+  it('soft-fails mismatched Int16 append frames by recording a discontinuity', () => {
+    const topology = createAudioTopology({
+      channelCount: 2,
+      provenance: 'CAPTURE_DEVICE',
+      idPrefix: 'device:mic-1',
+      layout: 'stereo',
+      sampleRate: 48_000,
+      sampleFormat: 'f32'
+    })
+    startRecording({
+      serviceRunId: 'run-8',
+      deviceId: 'mic-1',
+      topology,
+      sampleRate: 48_000,
+      channelCount: 2,
+      serviceTimeOriginUs: 0
+    })
+    appendRecordingInt16(new Int16Array([1, 2, 3]))
+    const metadata = stopRecording()
+    expect(metadata.discontinuities.some((d) => d.reason.startsWith('append_frame_error:'))).toBe(
+      true
+    )
   })
 })

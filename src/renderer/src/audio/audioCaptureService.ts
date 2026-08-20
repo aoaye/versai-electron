@@ -271,6 +271,9 @@ export class AudioCaptureService {
   async start(options: AudioCaptureStartOptions): Promise<AudioCaptureStartResult> {
     const generation = ++this.startGeneration
     this.opening = true
+    if (this.recordingEnabled && this.running) {
+      void window.api?.recording?.recordDiscontinuity?.('capture_restart')
+    }
     this.teardown()
 
     try {
@@ -386,6 +389,7 @@ export class AudioCaptureService {
   stop(): void {
     this.startGeneration += 1
     this.opening = false
+    this.finalizeRecordingSessionIfActive('capture_stopped')
     this.teardown()
   }
 
@@ -393,6 +397,16 @@ export class AudioCaptureService {
     if (generation === this.startGeneration) {
       this.stop()
     }
+  }
+
+  private finalizeRecordingSessionIfActive(reason: string): void {
+    if (!this.recordingEnabled) return
+    void window.api?.recording?.recordDiscontinuity?.(reason)
+    this.recordingEnabled = false
+    if (!window.api?.recording?.stop) return
+    void window.api.recording.stop().then(() => {
+      window.dispatchEvent(new CustomEvent('versai:recording-interrupted'))
+    })
   }
 
   private async openStream(
@@ -456,19 +470,9 @@ export class AudioCaptureService {
 
   private handleTrackEnded = (): void => {
     if (!this.running) return
-    const wasRecording = this.recordingEnabled
-    if (wasRecording && window.api?.recording?.recordDiscontinuity) {
-      void window.api.recording.recordDiscontinuity('input_track_ended')
-    }
-    this.recordingEnabled = false
     this.startGeneration += 1
+    this.finalizeRecordingSessionIfActive('input_track_ended')
     this.teardown()
-    if (wasRecording && window.api?.recording?.stop) {
-      // Finalize the WAV; renderer hydrate/stop UI follows via status refresh.
-      void window.api.recording.stop().then(() => {
-        window.dispatchEvent(new CustomEvent('versai:recording-interrupted'))
-      })
-    }
     this.emitError(INPUT_DEVICE_DISCONNECTED_MESSAGE)
   }
 

@@ -104,3 +104,17 @@ Security review: no medium+ findings ([Security Review](7797a5ae-d1e6-4566-931c-
 Bugbot findings addressed as above ([Bugbot](3390cf6d-3d18-42c1-90ac-6a3c77c9e7d0)).
 
 ## Implementation review — iteration 3 (pending)
+
+## Implementation review — iteration 3
+
+**Date:** 2026-08-20
+**Verdict:** **CHANGES_REQUIRED** (stop/teardown while tee on; failed-stop tee mismatch)
+
+Addressed in iteration 4:
+
+1. `audioCaptureService.stop()` finalizes via `finalizeRecordingSessionIfActive`.
+2. Capture restart records `capture_restart` discontinuity without killing the writer.
+3. Failed `stopRecording` re-aligns tee with main `stillActive`.
+4. Int16 soft-fail unit test added.
+
+## Implementation review — iteration 4 (pending)
