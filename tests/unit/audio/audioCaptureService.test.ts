@@ -91,11 +91,10 @@ describe('AudioCaptureService', () => {
     ])
   })
 
-  it('requests getUserMedia with processing disabled for a clean mixer feed', async () => {
+  it('requests getUserMedia without forcing channelCount:1 (mono mix is in the worklet)', async () => {
     await audioCaptureService.start({ deviceId: 'mic-1', processingEnabled: false })
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledWith({
       audio: {
-        channelCount: 1,
         echoCancellation: false,
         noiseSuppression: false,
         autoGainControl: false,
@@ -204,7 +203,6 @@ describe('AudioCaptureService', () => {
     )
     expect(getUserMedia).toHaveBeenNthCalledWith(2, {
       audio: {
-        channelCount: 1,
         echoCancellation: true,
         noiseSuppression: true,
         autoGainControl: true
@@ -335,5 +333,36 @@ describe('AudioCaptureService', () => {
     expect(onError).toHaveBeenCalledWith(
       'The input device was disconnected. Choose another microphone and try again.'
     )
+  })
+
+  it('inspectDeviceTopology opens a short-lived stream without forcing mono', async () => {
+    const stop = jest.fn()
+    const getUserMedia = navigator.mediaDevices.getUserMedia as jest.Mock
+    getUserMedia.mockResolvedValueOnce({
+      getTracks: () => [{ stop }],
+      getAudioTracks: () => [
+        {
+          stop,
+          getSettings: () => ({ channelCount: 8, sampleRate: 48_000, deviceId: 'iface-1' }),
+          getCapabilities: () => ({ channelCount: { max: 8, min: 1 } })
+        }
+      ]
+    })
+
+    const topology = await audioCaptureService.inspectDeviceTopology('iface-1')
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        deviceId: { exact: 'iface-1' }
+      }
+    })
+    expect(topology.channelCount).toBe(8)
+    expect(topology.provenance).toBe('CAPTURE_DEVICE')
+    expect(topology.sampleRate).toBe(48_000)
+    expect(topology.channels).toHaveLength(8)
+    expect(stop).toHaveBeenCalled()
+    expect(audioCaptureService.isRunning).toBe(false)
   })
 })

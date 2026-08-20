@@ -27,6 +27,16 @@ import {
   toggleMediaFavorite
 } from '../../../db/repositories/usageRepository'
 import { processMediaFile } from '../../../media/ffmpegService'
+import { topologyFieldsFromProbe } from '../../../db/repositories/mediaTopology'
+import {
+  parseAudioTopologyJson,
+  serializeAudioTopology,
+  updateChannelLabel,
+  updateChannelRole,
+  audioTopologySchema,
+  asAudioTopology,
+  type AudioChannelRole
+} from '../../../shared/audioTopology'
 import { log } from '../../diagnostics/logger'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
@@ -170,6 +180,8 @@ export function registerMediaHandlers(): void {
               id
             )
 
+            const topologyFields = topologyFieldsFromProbe(metadata, null, null)
+
             const mediaData: MediaInfo = {
               id,
               title: baseName,
@@ -182,6 +194,9 @@ export function registerMediaHandlers(): void {
               height: metadata.height,
               loop: mediaType === 'background' ? 1 : 0,
               preload: 'auto',
+              audioTopologyJson: topologyFields.audioTopologyJson,
+              contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               createdAt: new Date(),
               updatedAt: new Date()
             }
@@ -290,6 +305,8 @@ export function registerMediaHandlers(): void {
               id
             )
 
+            const topologyFields = topologyFieldsFromProbe(metadata, null, null)
+
             const mediaData: MediaInfo = {
               id,
               title: baseName,
@@ -302,6 +319,9 @@ export function registerMediaHandlers(): void {
               height: metadata.height,
               loop: mediaType === 'background' ? 1 : 0,
               preload: 'auto',
+              audioTopologyJson: topologyFields.audioTopologyJson,
+              contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               createdAt: new Date(),
               updatedAt: new Date()
             }
@@ -384,6 +404,64 @@ export function registerMediaHandlers(): void {
   )
 
   ipcMain.handle(
+    'media:updateAudioTopology',
+    wrapHandler(
+      async (id: string, topologyJson: string) => {
+        const mediaItem = await getMediaById(id)
+        if (!mediaItem) {
+          throw new Error('Media item not found')
+        }
+        const parsed = audioTopologySchema.safeParse(JSON.parse(topologyJson))
+        if (!parsed.success) {
+          throw new Error(`Invalid audio topology: ${parsed.error.message}`)
+        }
+        await updateMedia(id, {
+          audioTopologyJson: serializeAudioTopology(asAudioTopology(parsed.data)),
+          updatedAt: new Date()
+        })
+        return (await getMediaById(id)) as MediaInfo
+      },
+      z.tuple([idSchema, z.string().min(2)])
+    )
+  )
+
+  ipcMain.handle(
+    'media:updateAudioChannel',
+    wrapHandler(
+      async (id: string, channelId: string, patch: { name?: string; role?: string }) => {
+        const mediaItem = await getMediaById(id)
+        if (!mediaItem) {
+          throw new Error('Media item not found')
+        }
+        const topology = parseAudioTopologyJson(mediaItem.audioTopologyJson)
+        if (!topology) {
+          throw new Error('Media has no audio topology to update')
+        }
+        let next = topology
+        if (typeof patch.name === 'string') {
+          next = updateChannelLabel(next, channelId, patch.name)
+        }
+        if (typeof patch.role === 'string') {
+          next = updateChannelRole(next, channelId, patch.role as AudioChannelRole)
+        }
+        await updateMedia(id, {
+          audioTopologyJson: serializeAudioTopology(next),
+          updatedAt: new Date()
+        })
+        return (await getMediaById(id)) as MediaInfo
+      },
+      z.tuple([
+        idSchema,
+        z.string().min(1),
+        z.object({
+          name: z.string().optional(),
+          role: z.string().optional()
+        })
+      ])
+    )
+  )
+
+  ipcMain.handle(
     'media:getRecent',
     wrapHandler(async (limit: number) => getRecentMedia(limit), z.tuple([z.number()]))
   )
@@ -437,11 +515,20 @@ export function registerMediaHandlers(): void {
           id
         )
 
+        const topologyFields = topologyFieldsFromProbe(
+          metadata,
+          mediaItem.audioTopologyJson,
+          mediaItem.contentFingerprint
+        )
+
         await updateMedia(id, {
           thumbnailPath: thumbnailPath ?? mediaItem.thumbnailPath,
           duration: metadata.duration,
           width: metadata.width,
           height: metadata.height,
+          audioTopologyJson: topologyFields.audioTopologyJson,
+          contentFingerprint: topologyFields.contentFingerprint,
+          audioProbeError: topologyFields.audioProbeError,
           updatedAt: new Date()
         })
 
@@ -480,11 +567,20 @@ export function registerMediaHandlers(): void {
             item.id
           )
 
+          const topologyFields = topologyFieldsFromProbe(
+            metadata,
+            item.audioTopologyJson,
+            item.contentFingerprint
+          )
+
           await updateMedia(item.id, {
             thumbnailPath: thumbnailPath ?? item.thumbnailPath,
             duration: metadata.duration ?? item.duration,
             width: metadata.width ?? item.width,
             height: metadata.height ?? item.height,
+            audioTopologyJson: topologyFields.audioTopologyJson,
+            contentFingerprint: topologyFields.contentFingerprint,
+            audioProbeError: topologyFields.audioProbeError,
             updatedAt: new Date()
           })
           reprocessedCount++
@@ -537,12 +633,21 @@ export function registerMediaHandlers(): void {
           id
         )
 
+        const topologyFields = topologyFieldsFromProbe(
+          metadata,
+          mediaItem.audioTopologyJson,
+          mediaItem.contentFingerprint
+        )
+
         await updateMedia(id, {
           filePath: newPath,
           thumbnailPath: thumbnailPath ?? mediaItem.thumbnailPath,
           duration: metadata.duration,
           width: metadata.width,
           height: metadata.height,
+          audioTopologyJson: topologyFields.audioTopologyJson,
+          contentFingerprint: topologyFields.contentFingerprint,
+          audioProbeError: topologyFields.audioProbeError,
           updatedAt: new Date()
         })
 
@@ -616,12 +721,20 @@ export function registerMediaHandlers(): void {
               thumbnailDir,
               item.id
             )
+            const topologyFields = topologyFieldsFromProbe(
+              metadata,
+              item.audioTopologyJson,
+              item.contentFingerprint
+            )
             await updateMedia(item.id, {
               filePath: matchedPath,
               thumbnailPath: thumbnailPath ?? item.thumbnailPath,
               duration: metadata.duration,
               width: metadata.width,
               height: metadata.height,
+              audioTopologyJson: topologyFields.audioTopologyJson,
+              contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               updatedAt: new Date()
             })
             relinkedCount++

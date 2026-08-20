@@ -1,5 +1,5 @@
 // ffmpegService.ts — Core media processing service using direct binary execution.
-// Probes files for duration/resolution and generates thumbnail PNGs for video/background media.
+// Probes files for duration/resolution/audio topology and generates thumbnail PNGs.
 // Bypasses fluent-ffmpeg to call static binaries directly via execFile for reliability.
 //
 // NOTE (Production / vrs-076): ffmpeg-static and ffprobe-static ship binary executables
@@ -9,9 +9,11 @@
 
 import path from 'path'
 import fs from 'fs/promises'
+import { createHash } from 'crypto'
 import { execFile } from 'child_process'
 import { promisify } from 'util'
 import { createRequire } from 'module'
+import { createAudioTopology, type AudioTopology } from '../shared/audioTopology'
 
 const cjsRequire =
   typeof require !== 'undefined' ? require : createRequire((0, eval)('import.meta.url'))
@@ -29,42 +31,217 @@ export interface MediaMetadata {
   duration: number | null // seconds (float), null for images
   width: number | null
   height: number | null
+  /** Exact decoded channel topology when audio streams are present; never invented stereo. */
+  audioTopology: AudioTopology | null
+  /** Actionable probe failure for audio topology; null when topology was built or no audio. */
+  audioProbeError: string | null
+  /** Content identity used to invalidate stored topology on replace/relink. */
+  contentFingerprint: string | null
+}
+
+interface FfprobeStream {
+  codec_type?: string
+  codec_name?: string
+  width?: number
+  height?: number
+  channels?: number
+  channel_layout?: string
+  sample_rate?: string | number
+  sample_fmt?: string
+  duration?: string | number
+  nb_frames?: string | number
+  bits_per_sample?: number
+  index?: number
+}
+
+interface FfprobeFormat {
+  duration?: string | number
+  format_name?: string
+}
+
+export interface FfprobeJson {
+  streams?: FfprobeStream[]
+  format?: FfprobeFormat
 }
 
 /**
- * Probe a media file directly using the ffprobe binary.
- * Returns null if probing fails (e.g. unsupported format, corrupt file).
+ * Lightweight content fingerprint: size + head sample.
+ * Invalidates topology when the file bytes or length change.
+ */
+export async function computeMediaContentFingerprint(filePath: string): Promise<string> {
+  const stat = await fs.stat(filePath)
+  const sampleSize = Math.min(65_536, stat.size)
+  const handle = await fs.open(filePath, 'r')
+  try {
+    const buf = Buffer.alloc(sampleSize)
+    if (sampleSize > 0) {
+      await handle.read(buf, 0, sampleSize, 0)
+    }
+    return createHash('sha256').update(`${stat.size}:`).update(buf).digest('hex')
+  } finally {
+    await handle.close()
+  }
+}
+
+function parsePositiveNumber(value: string | number | undefined): number | null {
+  if (value === undefined || value === null || value === '') return null
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+function parseNonNegativeNumber(value: string | number | undefined): number | null {
+  if (value === undefined || value === null || value === '') return null
+  const n = typeof value === 'number' ? value : Number(value)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+/**
+ * Build AudioTopology from ffprobe JSON. Uses the primary (first) audio stream only.
+ * Additional audio streams are reported as a warning — never summed into a fake interleaved layout.
+ * Does not invent stereo when channel count is missing.
+ */
+export function audioTopologyFromFfprobeJson(
+  data: FfprobeJson,
+  idPrefix: string
+): { topology: AudioTopology | null; error: string | null } {
+  const audioStreams = (data.streams ?? []).filter((s) => s.codec_type === 'audio')
+  if (audioStreams.length === 0) {
+    return { topology: null, error: null }
+  }
+
+  const primary = audioStreams[0]
+  const channels = primary.channels
+  if (typeof channels !== 'number' || !Number.isInteger(channels) || channels < 1) {
+    return {
+      topology: null,
+      error: `Audio stream #${primary.index ?? '?'} (${primary.codec_name ?? 'unknown'}) did not report channel count; refusing to invent stereo.`
+    }
+  }
+
+  const sampleRate = parsePositiveNumber(primary.sample_rate)
+  const sampleFormat = primary.sample_fmt ? String(primary.sample_fmt) : null
+  const layout = primary.channel_layout ? String(primary.channel_layout) : null
+  const durationSeconds =
+    parseNonNegativeNumber(data.format?.duration) ?? parseNonNegativeNumber(primary.duration)
+  let sampleCount: number | null = null
+  const frames = parsePositiveNumber(primary.nb_frames)
+  if (frames != null) {
+    sampleCount = Math.round(frames)
+  } else if (durationSeconds != null && sampleRate != null) {
+    sampleCount = Math.round(durationSeconds * sampleRate)
+  }
+
+  const warnings: string[] = []
+  if (audioStreams.length > 1) {
+    warnings.push(
+      `File has ${audioStreams.length} audio streams; using stream #${primary.index ?? 0} (${channels} ch). Additional streams are not interleaved into this topology.`
+    )
+  }
+
+  const originalNames = Array.from({ length: channels }, (_, i) =>
+    primary.channel_layout
+      ? `${primary.channel_layout}[${i}]`
+      : primary.codec_name
+        ? `${primary.codec_name} ch${i}`
+        : null
+  )
+
+  const topology = createAudioTopology({
+    channelCount: channels,
+    provenance: 'FILE',
+    idPrefix,
+    layout,
+    sampleRate,
+    sampleFormat,
+    durationSeconds,
+    sampleCount,
+    originalNames,
+    warning: warnings.length > 0 ? warnings.join(' ') : undefined
+  })
+
+  // Multiple streams → never claim a single known interleaved layout.
+  if (audioStreams.length > 1) {
+    topology.layoutKnown = false
+  }
+
+  return { topology, error: null }
+}
+
+/**
+ * Probe a media file using ffprobe across ALL streams (video + audio).
+ * Never invents stereo. Audio failures set `audioProbeError` with actionable detail.
  */
 export async function probeFile(filePath: string): Promise<MediaMetadata | null> {
+  let contentFingerprint: string | null = null
+  try {
+    contentFingerprint = await computeMediaContentFingerprint(filePath)
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn(`[ffmpegService] fingerprint failed for "${filePath}": ${msg}`)
+  }
+
   try {
     const { stdout } = await execFileAsync(ffprobePath, [
       '-v',
       'error',
-      '-select_streams',
-      'v:0',
       '-show_entries',
-      'stream=width,height',
+      'stream=index,codec_type,codec_name,width,height,channels,channel_layout,sample_rate,sample_fmt,duration,nb_frames,bits_per_sample',
       '-show_entries',
-      'format=duration',
+      'format=duration,format_name',
       '-of',
       'json',
       filePath
     ])
 
-    const data = JSON.parse(stdout)
-    const videoStream = data.streams?.[0]
-    const durationStr = data.format?.duration
-    const duration = durationStr ? Number(durationStr) : null
-
-    return {
-      duration: duration && !isNaN(duration) ? duration : null,
-      width: videoStream?.width ?? null,
-      height: videoStream?.height ?? null
-    }
+    return mediaMetadataFromFfprobeStdout(stdout, filePath, contentFingerprint)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     console.warn(`[ffmpegService] ffprobe failed for "${filePath}": ${msg}`)
-    return null
+    return {
+      duration: null,
+      width: null,
+      height: null,
+      audioTopology: null,
+      audioProbeError: `ffprobe failed: ${msg}. The file may use an unsupported codec or be corrupt.`,
+      contentFingerprint
+    }
+  }
+}
+
+/** Pure parser for unit tests (mock ffprobe stdout JSON). */
+export function mediaMetadataFromFfprobeStdout(
+  stdout: string,
+  filePathForId: string,
+  contentFingerprint: string | null = null
+): MediaMetadata {
+  let data: FfprobeJson
+  try {
+    data = JSON.parse(stdout) as FfprobeJson
+  } catch {
+    return {
+      duration: null,
+      width: null,
+      height: null,
+      audioTopology: null,
+      audioProbeError: 'ffprobe returned invalid JSON; cannot determine media topology.',
+      contentFingerprint
+    }
+  }
+
+  const streams = data.streams ?? []
+  const videoStream = streams.find((s) => s.codec_type === 'video')
+  const durationStr = data.format?.duration
+  const duration = durationStr !== undefined ? Number(durationStr) : null
+  const idPrefix = `file:${path.basename(filePathForId)}`
+  const { topology, error } = audioTopologyFromFfprobeJson(data, idPrefix)
+
+  return {
+    duration: duration !== null && !Number.isNaN(duration) ? duration : null,
+    width: videoStream?.width ?? null,
+    height: videoStream?.height ?? null,
+    audioTopology: topology,
+    audioProbeError: error,
+    contentFingerprint
   }
 }
 
@@ -129,6 +306,7 @@ export interface ProcessResult {
 /**
  * High-level entry point: probe metadata and (for video/background) generate a thumbnail.
  * Always resolves — failures return null fields rather than throwing.
+ * Audio topology errors are surfaced on metadata.audioProbeError (never silent stereo).
  */
 export async function processMediaFile(
   filePath: string,
@@ -136,7 +314,18 @@ export async function processMediaFile(
   thumbnailDir: string,
   thumbnailId: string
 ): Promise<ProcessResult> {
-  const metadata = (await probeFile(filePath)) ?? { duration: null, width: null, height: null }
+  const metadata = (await probeFile(filePath)) ?? {
+    duration: null,
+    width: null,
+    height: null,
+    audioTopology: null,
+    audioProbeError: 'Media probe returned no metadata.',
+    contentFingerprint: null
+  }
+
+  if (metadata.audioProbeError) {
+    console.warn(`[ffmpegService] Audio topology probe: ${metadata.audioProbeError}`)
+  }
 
   let thumbnailPath: string | null = null
 

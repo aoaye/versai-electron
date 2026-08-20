@@ -24,6 +24,9 @@ export interface MediaInfo {
   loop?: number | null
   preload?: string | null
   isFavorite?: boolean
+  audioTopologyJson?: string | null
+  contentFingerprint?: string | null
+  audioProbeError?: string | null
   createdAt: Date
   updatedAt: Date
 }

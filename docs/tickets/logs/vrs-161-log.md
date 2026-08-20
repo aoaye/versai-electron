@@ -102,4 +102,20 @@ Findings addressed:
 
 ### Iteration 2 — re-verify after fixes
 
-Quality gates re-run on focused suites (pass). Full suite + PR CI next.
+Quality gates: focused suites + full `npm test` (919 passed) + CI on PR #62 green.
+
+**Overall:** PASS after fixes. Merged to `main` as PR #62 (`d7a37c6`).
+
+## Completion summary
+
+Shipped the authoritative service event stream for live services:
+
+- SQLite `service_runs` / `service_events` with migration `0018`, transactional sequencing, interrupt-on-startup, and discard cascade.
+- Operator IPC + preload API; WorkspaceHeader Start/End/Discard with elapsed time and fallback notices.
+- Live instrumentation for takes, slide advances, song boundaries, and output modes (preview remains silent).
+- Single-open-run invariant (ACTIVE or INTERRUPTED); interrupted end stamps use last archived `start_ms`.
+- Unit/IPC/instrumentation coverage plus e2e start→live→end→restart persistence.
+
+Issues resolved during implementation review: dual open runs after interrupt, inflated interrupted end timestamps, dropped early slide events, and clear→live mode omission.
+
+PR: https://github.com/aoaye/versai-electron/pull/62

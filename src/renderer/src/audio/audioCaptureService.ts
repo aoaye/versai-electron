@@ -4,6 +4,11 @@ import {
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
   type AudioDeviceInfo
 } from '../../../shared/audioCapture'
+import {
+  createAudioTopology,
+  summarizeAudioTopology,
+  type AudioTopology
+} from '../../../shared/audioTopology'
 import { downsampleTo16kHz, floatToPcm16 } from '../../../shared/audioPcm'
 import { INPUT_DEVICE_DISCONNECTED_MESSAGE } from './missingInputDevice'
 
@@ -79,9 +84,13 @@ export function mapCaptureError(error: unknown): string {
   return message || 'Could not start audio capture.'
 }
 
+/**
+ * Live ASR capture constraints.
+ * Do NOT force channelCount:1 here — that would misrepresent multichannel devices.
+ * Mono PCM for transcription is produced by the worklet's explicit mono mix tap.
+ */
 function audioConstraints(processingEnabled: boolean, deviceId?: string): MediaStreamConstraints {
   const audio: MediaTrackConstraints = {
-    channelCount: 1,
     echoCancellation: processingEnabled,
     noiseSuppression: processingEnabled,
     autoGainControl: processingEnabled
@@ -90,6 +99,48 @@ function audioConstraints(processingEnabled: boolean, deviceId?: string): MediaS
     audio.deviceId = { exact: deviceId }
   }
   return { audio }
+}
+
+/** Inspection constraints: never force mono; read native channelCount/sampleRate. */
+function inspectConstraints(deviceId?: string): MediaStreamConstraints {
+  const audio: MediaTrackConstraints = {
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false
+  }
+  if (deviceId) {
+    audio.deviceId = { exact: deviceId }
+  }
+  return { audio }
+}
+
+function readChannelCount(track: MediaStreamTrack): number {
+  const settings = track.getSettings?.() ?? {}
+  const caps = track.getCapabilities?.() as
+    | { channelCount?: { max?: number; min?: number } }
+    | undefined
+  const fromSettings =
+    typeof settings.channelCount === 'number' && settings.channelCount > 0
+      ? settings.channelCount
+      : null
+  const fromCaps =
+    typeof caps?.channelCount?.max === 'number' && caps.channelCount.max > 0
+      ? caps.channelCount.max
+      : null
+  const count = fromSettings ?? fromCaps
+  if (count == null) {
+    throw new Error(
+      'This input device did not report a channel count. Topology inspection cannot invent mono.'
+    )
+  }
+  return count
+}
+
+function readSampleRate(track: MediaStreamTrack): number | null {
+  const settings = track.getSettings?.() ?? {}
+  return typeof settings.sampleRate === 'number' && settings.sampleRate > 0
+    ? settings.sampleRate
+    : null
 }
 
 export class AudioCaptureService {
@@ -147,6 +198,49 @@ export class AudioCaptureService {
         label: device.label.trim() || 'Microphone',
         groupId: device.groupId
       }))
+  }
+
+  /**
+   * Open a short-lived stream WITHOUT forcing channelCount:1, read topology, then close.
+   * Does not start the live ASR pipeline.
+   */
+  async inspectDeviceTopology(deviceId?: string): Promise<AudioTopology> {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      throw new Error('Microphone APIs are unavailable in this environment.')
+    }
+
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(inspectConstraints(deviceId))
+    } catch (error) {
+      throw new Error(mapCaptureError(error))
+    }
+
+    try {
+      const track = stream.getAudioTracks?.()[0] ?? stream.getTracks()[0]
+      if (!track) {
+        throw new Error('No audio track was returned by the selected input device.')
+      }
+      const channelCount = readChannelCount(track)
+      const sampleRate = readSampleRate(track)
+      const idPrefix = `device:${deviceId || track.getSettings?.().deviceId || 'default'}`
+      return createAudioTopology({
+        channelCount,
+        provenance: 'CAPTURE_DEVICE',
+        idPrefix,
+        layout: channelCount === 1 ? 'mono' : channelCount === 2 ? 'stereo' : null,
+        sampleRate,
+        sampleFormat: 'f32',
+        warning:
+          channelCount > 2
+            ? 'Device channel layout is not standardized — channels are numbered for this session.'
+            : null
+      })
+    } finally {
+      for (const track of stream.getTracks()) {
+        track.stop()
+      }
+    }
   }
 
   async start(options: AudioCaptureStartOptions): Promise<AudioCaptureStartResult> {
@@ -356,3 +450,6 @@ export class AudioCaptureService {
 }
 
 export const audioCaptureService = new AudioCaptureService()
+
+/** Re-export for callers attaching topology summaries to device list entries. */
+export { summarizeAudioTopology }

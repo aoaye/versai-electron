@@ -15,6 +15,7 @@ import {
   type LiveAudioCycleResult
 } from '../audio/runLiveAudioCaptureCycle'
 import { useAudioCaptureStore } from '../stores/audioCaptureStore'
+import { useAudioTopologyStore } from '../stores/audioTopologyStore'
 import { useSettingsStore } from '../stores/settingsStore'
 
 const LEVEL_THROTTLE_MS = 100
@@ -81,6 +82,9 @@ export function useLiveAudioCapture(): void {
           })
         ) {
           ui.setDevices(devices)
+        }
+        if (source === 'devicechange') {
+          useAudioTopologyStore.getState().invalidateDeviceTopology()
         }
         const selected = useSettingsStore.getState().audioInputDeviceId
         if (

@@ -686,7 +686,7 @@ Development/test transport proving transcript and suggestion event parity, recon
 > with VRS-161 supplying the event foundation. VRS-170 is an optional measured enhancement; VRS-171 enables only
 > the automation levels that VRS-169 explicitly passes.
 
-### VRS-161 — Establish an Authoritative Service Event Stream (In review)
+### VRS-161 — Establish an Authoritative Service Event Stream (Complete)
 Add explicit service-run boundaries and an append-only, typed event stream for operator actions and resulting
 Live presentation facts. Persist deterministic ordering, corrections, interruption recovery, and responsive
 Start/End Service controls without placing database work on the render path. This is the measurement and
