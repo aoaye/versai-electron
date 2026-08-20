@@ -84,3 +84,22 @@ SQLite service_runs / service_events
 - Quality gates: typecheck OK; jest 915 passed; e2e `service-events` passed after build.
 
 ## Implementation Review
+
+### Iteration 1 — Bugbot + independent seven-dimension review
+
+**Verdict:** CHANGES_REQUIRED
+
+Findings addressed:
+
+1. `startRun` now rejects existing `ACTIVE` **or** `INTERRUPTED` open runs (single-open invariant).
+2. `ensureServiceRunForLive` refuses to start over `INTERRUPTED` and surfaces the recovery notice.
+3. Ending an `INTERRUPTED` run stamps `SERVICE_ENDED.start_ms` at the last archived event `start_ms` (no downtime inflation).
+4. `recordLiveSlideChange` awaits `ensureServiceRunForLive` so early next/prev after FIRST_LIVE is not dropped.
+5. `setLiveOutputText` records clear→live `OUTPUT_MODE_CHANGED`.
+6. Concurrent append + interrupted-gate regression tests added.
+
+**Design note (not wired):** auto `transcription.start` on capture enable is not an explicit service boundary; `ensureServiceRunForFallback('TRANSCRIPTION'|'RECORDING')` remains for VRS-141 / an explicit start path so rehearsal capture does not silently open runs.
+
+### Iteration 2 — re-verify after fixes
+
+Quality gates re-run on focused suites (pass). Full suite + PR CI next.

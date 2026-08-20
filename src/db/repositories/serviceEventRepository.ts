@@ -100,12 +100,16 @@ export async function getOpenRun(): Promise<ServiceRun | null> {
 export async function startRun(input: StartServiceRunInput): Promise<ServiceRun> {
   const db = getDb()
   const existing = db
-    .select({ id: serviceRuns.id })
+    .select({ id: serviceRuns.id, status: serviceRuns.status })
     .from(serviceRuns)
-    .where(eq(serviceRuns.status, 'ACTIVE'))
+    .where(inArray(serviceRuns.status, ['ACTIVE', 'INTERRUPTED']))
     .get()
   if (existing) {
-    throw new Error('A service run is already active. End or discard it before starting another.')
+    throw new Error(
+      existing.status === 'INTERRUPTED'
+        ? 'An interrupted service run must be ended or discarded before starting another.'
+        : 'A service run is already active. End or discard it before starting another.'
+    )
   }
 
   const now = input.startedAt ?? new Date()
@@ -165,7 +169,16 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
   if (run.status === 'ENDED') throw new Error('Service run is already ended')
 
   const when = endedAt ?? new Date()
-  const startMs = resolveStartMs(run.startedAt)
+  // Interrupted runs must not invent monotonic continuity across downtime: stamp
+  // SERVICE_ENDED at the last archived start_ms (or 0), never wall-elapsed since crash.
+  const startMs =
+    run.status === 'INTERRUPTED'
+      ? (db
+          .select({ maxStart: max(serviceEvents.startMs) })
+          .from(serviceEvents)
+          .where(eq(serviceEvents.serviceRunId, runId))
+          .get()?.maxStart ?? 0)
+      : resolveStartMs(run.startedAt)
 
   db.transaction((tx) => {
     const seqRow = tx

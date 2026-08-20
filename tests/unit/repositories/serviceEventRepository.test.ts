@@ -157,6 +157,54 @@ describe('serviceEventRepository', () => {
     expect(page[0].sequence).toBe(2)
   })
 
+  it('rejects starting while an INTERRUPTED run is still open', async () => {
+    const run = await startRun({ title: 'Crash', startSource: 'EXPLICIT' })
+    markInterruptedOnStartup()
+    await expect(startRun({ title: 'New', startSource: 'FIRST_LIVE' })).rejects.toThrow(
+      /interrupted/i
+    )
+    const open = await getOpenRun()
+    expect(open?.id).toBe(run.id)
+    expect(open?.status).toBe('INTERRUPTED')
+  })
+
+  it('ends an INTERRUPTED run at the last archived start_ms, not wall downtime', async () => {
+    const startedAt = new Date(Date.now() - 60 * 60 * 1000)
+    const run = await startRun({
+      title: 'Ended later',
+      startSource: 'EXPLICIT',
+      startedAt
+    })
+    await append(run.id, {
+      eventType: 'OPERATOR_ACTION',
+      source: 'OPERATOR',
+      startMs: 1_200,
+      payload: { payloadVersion: 1, action: 'take' }
+    })
+    markInterruptedOnStartup()
+    await endRun(run.id)
+    const events = await list(run.id)
+    const ended = events[events.length - 1]
+    expect(ended.eventType).toBe('SERVICE_ENDED')
+    expect(ended.startMs).toBe(1_200)
+  })
+
+  it('concurrent appends produce a gap-free unique sequence', async () => {
+    const run = await startRun({ title: 'Concurrent', startSource: 'EXPLICIT' })
+    const batches = Array.from({ length: 20 }, (_, i) =>
+      append(run.id, {
+        eventType: 'OPERATOR_ACTION',
+        source: 'OPERATOR',
+        payload: { payloadVersion: 1, action: 'next', detail: String(i) }
+      })
+    )
+    await Promise.all(batches)
+    const events = await list(run.id)
+    const sequences = events.map((e) => e.sequence)
+    expect(sequences).toEqual(Array.from({ length: sequences.length }, (_, i) => i + 1))
+    expect(new Set(sequences).size).toBe(sequences.length)
+  })
+
   it('migrates atop preexisting bible rows without altering them', async () => {
     createTestDatabase({ seedCanonical: false, preexistingBible: true })
     const db = getDb()

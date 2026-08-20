@@ -21,6 +21,12 @@ export async function ensureServiceRunForLive(options?: {
   if (store.openRun?.status === 'ACTIVE') {
     return store.openRun.id
   }
+  if (store.openRun?.status === 'INTERRUPTED') {
+    store.setFallbackNotice(
+      'A previous service was interrupted. End or discard it before starting a new one.'
+    )
+    return null
+  }
 
   const startSource = options?.startSource ?? 'FIRST_LIVE'
   const title =
@@ -47,15 +53,24 @@ export async function ensureServiceRunForLive(options?: {
     return run.id
   }
 
-  // Store may be desynced from main (e.g. IPC start elsewhere) — hydrate and reuse.
+  // Store may be desynced from main (e.g. IPC start elsewhere) — hydrate and reuse ACTIVE only.
   const hydrated = await store.hydrateOpenRun()
   if (hydrated?.status === 'ACTIVE') {
     return hydrated.id
   }
+  if (hydrated?.status === 'INTERRUPTED') {
+    store.setFallbackNotice(
+      'A previous service was interrupted. End or discard it before starting a new one.'
+    )
+  }
   return null
 }
 
-/** Fallback boundary for explicit recording / transcription starts (VRS-141 / VRS-138). */
+/**
+ * Fallback boundary for explicit recording / transcription starts (VRS-141 / later explicit
+ * transcription start). Do not call from automatic capture-boot ASR — that is not an explicit
+ * service boundary.
+ */
 export function ensureServiceRunForFallback(startSource: 'RECORDING' | 'TRANSCRIPTION'): void {
   void ensureServiceRunForLive({ startSource })
 }
@@ -185,22 +200,27 @@ export function recordLiveSlideChange(args: {
   liveId: string
   slide: ProjectSlide
 }): void {
-  const store = useServiceEventStore.getState()
-  if (store.openRun?.status !== 'ACTIVE') return
-  const item = findItem(args.liveId)
-  store.appendBatch([
-    operatorAction(args.action),
-    {
-      eventType: 'SLIDE_DISPLAYED',
-      source: 'OPERATOR',
-      payload: {
-        payloadVersion: 1,
-        slideId: args.slide.id,
-        itemId: item?.id,
-        textPreview: textPreview(args.slide.text)
-      }
-    }
-  ])
+  void (async () => {
+    const runId = await ensureServiceRunForLive()
+    if (!runId) return
+    const item = findItem(args.liveId)
+    useServiceEventStore.getState().appendBatch(
+      [
+        operatorAction(args.action),
+        {
+          eventType: 'SLIDE_DISPLAYED',
+          source: 'OPERATOR',
+          payload: {
+            payloadVersion: 1,
+            slideId: args.slide.id,
+            itemId: item?.id,
+            textPreview: textPreview(args.slide.text)
+          }
+        }
+      ],
+      runId
+    )
+  })()
 }
 
 export function recordOutputModeChange(args: {

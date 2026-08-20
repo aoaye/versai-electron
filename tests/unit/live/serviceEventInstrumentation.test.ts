@@ -169,9 +169,41 @@ describe('service event instrumentation', () => {
     expect(types.indexOf('SONG_ENDED')).toBeLessThan(types.indexOf('SONG_STARTED'))
   })
 
-  it('recordLiveSlideChange is a no-op without an ACTIVE run', () => {
-    const { appendBatch } = mockServiceEventsApi()
-    recordLiveSlideChange({ action: 'next', liveId: 'song-a', slide: slides[1] })
+  it('recordLiveSlideChange awaits ensure and still emits when run starts async', async () => {
+    const { startRun, appendBatch } = mockServiceEventsApi()
+    act(() => {
+      recordLiveSlideChange({ action: 'next', liveId: 'song-a', slide: slides[1] })
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(startRun).toHaveBeenCalled()
+    expect(appendBatch).toHaveBeenCalled()
+  })
+
+  it('recordLiveSlideChange does not start over an INTERRUPTED open run', async () => {
+    const { startRun, appendBatch } = mockServiceEventsApi()
+    act(() => {
+      useServiceEventStore.setState({
+        openRun: {
+          id: 'run-interrupted',
+          planId: null,
+          title: 'Old',
+          startedAt: new Date(),
+          endedAt: null,
+          startSource: 'EXPLICIT',
+          status: 'INTERRUPTED',
+          createdAt: new Date()
+        }
+      })
+      recordLiveSlideChange({ action: 'next', liveId: 'song-a', slide: slides[1] })
+    })
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(startRun).not.toHaveBeenCalled()
     expect(appendBatch).not.toHaveBeenCalled()
   })
 

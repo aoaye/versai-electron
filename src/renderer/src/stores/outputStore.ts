@@ -103,18 +103,24 @@ export const useOutputStore = create<OutputState>((set, get) => ({
     }
   },
 
-  setLiveOutputText: (liveOutputText) =>
-    set((state) => {
-      // Returning from clear to live when new text is pushed
-      const returningToLive = state.outputMode === 'clear'
-      return {
-        liveOutputText,
-        outputMode: returningToLive ? 'live' : state.outputMode,
-        isBlackout: state.outputMode === 'blackout',
-        isLogoOnly: state.outputMode === 'logo',
-        isClear: returningToLive ? false : state.isClear
-      }
-    }),
+  setLiveOutputText: (liveOutputText) => {
+    const previousMode = get().outputMode
+    const returningToLive = previousMode === 'clear'
+    set({
+      liveOutputText,
+      outputMode: returningToLive ? 'live' : previousMode,
+      isBlackout: previousMode === 'blackout',
+      isLogoOnly: previousMode === 'logo',
+      isClear: returningToLive ? false : get().isClear
+    })
+    if (returningToLive) {
+      recordOutputModeChange({
+        action: 'output-mode',
+        mode: 'live',
+        previousMode: 'clear'
+      })
+    }
+  },
 
   setNdiConnected: (isNdiConnected) => set({ isNdiConnected })
 }))
