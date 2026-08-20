@@ -87,4 +87,20 @@ Findings addressed in iteration 2:
    `maxGb` (oldest-first; a sole oversized file is removed). Operators should set max GB above
    expected service length.
 
-## Implementation review — iteration 2 (pending independent agents)
+## Implementation review — iteration 2
+
+**Date:** 2026-08-20
+**Verdict:** **CHANGES_REQUIRED** (start-path orphan writer; hydrate/tee ordering)
+
+Addressed in iteration 3:
+
+1. Tee enabled only after main `recording.start` succeeds; catch rollbacks with `recording.stop()`.
+2. `hydrateStatus` re-arms capture+tee or finalizes orphan writers after reload.
+3. Track-end finalizes via `recording.stop` + `versai:recording-interrupted` UI hydrate.
+4. Stop failure reconciles UI against main `recording:status`.
+5. Int16 append soft-fails like Float32.
+
+Security review: no medium+ findings ([Security Review](7797a5ae-d1e6-4566-931c-038bf2506fa9)).
+Bugbot findings addressed as above ([Bugbot](3390cf6d-3d18-42c1-90ac-6a3c77c9e7d0)).
+
+## Implementation review — iteration 3 (pending)

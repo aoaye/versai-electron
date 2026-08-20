@@ -169,8 +169,13 @@ export function appendRecordingFloat32(interleaved: Float32Array): void {
 
 export function appendRecordingInt16(interleaved: Int16Array): void {
   if (!active) return
-  active.writer.writeInt16Interleaved(interleaved)
-  active.metadata.sampleCount = active.writer.sampleCount
+  try {
+    active.writer.writeInt16Interleaved(interleaved)
+    active.metadata.sampleCount = active.writer.sampleCount
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    recordDiscontinuity(`append_frame_error:${message}`)
+  }
 }
 
 export function recordDiscontinuity(reason: string): void {

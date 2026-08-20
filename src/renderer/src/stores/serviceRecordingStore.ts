@@ -70,8 +70,32 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
 
   hydrateStatus: async () => {
     const res = await window.api.recording?.status?.()
-    if (res?.success && res.data) {
-      set({ active: res.data.active, status: res.data })
+    if (!res?.success || !res.data) return
+    if (!res.data.active) {
+      set({ active: false, status: res.data })
+      audioCaptureService.setRecordingEnabled(false)
+      return
+    }
+
+    // Re-arm capture tee after renderer reload, or finalize an orphan writer.
+    try {
+      const settings = useSettingsStore.getState()
+      const deviceId = settings.audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+      await ensureCaptureForRecording(deviceId)
+      audioCaptureService.setRecordingEnabled(true)
+      set({ active: true, status: res.data })
+    } catch {
+      try {
+        await window.api.recording.stop()
+      } catch {
+        // ignore
+      }
+      audioCaptureService.setRecordingEnabled(false)
+      set({
+        active: false,
+        status: idleStatus(),
+        lastError: 'Active recording could not be resumed after reload and was finalized.'
+      })
     }
   },
 
@@ -82,6 +106,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       return false
     }
 
+    let writerStarted = false
     try {
       // Await fallback so we have an ACTIVE run id before starting the writer.
       const runId = await ensureServiceRunForLive({ startSource: 'RECORDING' })
@@ -105,8 +130,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         useAudioTopologyStore.getState().setDeviceTopology(deviceId, topology)
       }
 
-      // Enable tee before ensureCapture so a concurrent settings cycle does not stop us.
-      audioCaptureService.setRecordingEnabled(true)
+      // Open capture first; enable the tee only after the main writer is ready.
       await ensureCaptureForRecording(deviceId)
 
       const sampleRate =
@@ -151,6 +175,7 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       if (!startRes.success || !startRes.data) {
         throw new Error(startRes.error?.message || 'Failed to start recording writer.')
       }
+      writerStarted = true
 
       const mapping = await window.api.serviceClock.appendMapping(
         audioSampleAdapter({
@@ -178,8 +203,15 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       return true
     } catch (error) {
       audioCaptureService.setRecordingEnabled(false)
+      if (writerStarted) {
+        try {
+          await window.api.recording.stop()
+        } catch {
+          // best-effort rollback so the next start is not blocked
+        }
+      }
       const message = error instanceof Error ? error.message : String(error)
-      set({ lastError: message, active: false, preflightOpen: false })
+      set({ lastError: message, active: false, status: idleStatus(), preflightOpen: false })
       return false
     }
   },
@@ -211,7 +243,16 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       return res.data
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      set({ lastError: message })
+      const statusRes = await window.api.recording?.status?.()
+      const stillActive = Boolean(statusRes?.success && statusRes.data?.active)
+      set({
+        lastError: message,
+        active: stillActive,
+        status: statusRes?.success && statusRes.data ? statusRes.data : get().status
+      })
+      if (!stillActive) {
+        audioCaptureService.setRecordingEnabled(false)
+      }
       return null
     }
   },

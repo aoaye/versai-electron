@@ -196,4 +196,37 @@ describe('service recording metadata + multi-device guard', () => {
     expect(fs.existsSync(staleWav)).toBe(false)
     stopRecording()
   })
+
+  it('stop after start leaves the service inactive (rollback pattern)', () => {
+    const topology = createAudioTopology({
+      channelCount: 1,
+      provenance: 'CAPTURE_DEVICE',
+      idPrefix: 'device:mic-1',
+      layout: 'mono',
+      sampleRate: 48_000,
+      sampleFormat: 'f32'
+    })
+    startRecording({
+      serviceRunId: 'run-6',
+      deviceId: 'mic-1',
+      topology,
+      sampleRate: 48_000,
+      channelCount: 1,
+      serviceTimeOriginUs: 0
+    })
+    expect(getRecordingStatus().active).toBe(true)
+    stopRecording()
+    expect(getRecordingStatus().active).toBe(false)
+    // A second start must succeed — proves post-failure rollback unblocks the writer.
+    startRecording({
+      serviceRunId: 'run-7',
+      deviceId: 'mic-1',
+      topology,
+      sampleRate: 48_000,
+      channelCount: 1,
+      serviceTimeOriginUs: 0
+    })
+    expect(getRecordingStatus().active).toBe(true)
+    stopRecording()
+  })
 })

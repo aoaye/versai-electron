@@ -456,11 +456,19 @@ export class AudioCaptureService {
 
   private handleTrackEnded = (): void => {
     if (!this.running) return
-    if (this.recordingEnabled && window.api?.recording?.recordDiscontinuity) {
+    const wasRecording = this.recordingEnabled
+    if (wasRecording && window.api?.recording?.recordDiscontinuity) {
       void window.api.recording.recordDiscontinuity('input_track_ended')
     }
+    this.recordingEnabled = false
     this.startGeneration += 1
     this.teardown()
+    if (wasRecording && window.api?.recording?.stop) {
+      // Finalize the WAV; renderer hydrate/stop UI follows via status refresh.
+      void window.api.recording.stop().then(() => {
+        window.dispatchEvent(new CustomEvent('versai:recording-interrupted'))
+      })
+    }
     this.emitError(INPUT_DEVICE_DISCONNECTED_MESSAGE)
   }
 

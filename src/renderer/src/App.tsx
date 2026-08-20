@@ -361,6 +361,14 @@ function App(): React.JSX.Element {
   }, [])
 
   useEffect(() => {
+    const onInterrupted = (): void => {
+      void useServiceRecordingStore.getState().hydrateStatus()
+    }
+    window.addEventListener('versai:recording-interrupted', onInterrupted)
+    return () => window.removeEventListener('versai:recording-interrupted', onInterrupted)
+  }, [])
+
+  useEffect(() => {
     if (!recordingLastError) return
     toast(recordingLastError, 'danger')
     useServiceRecordingStore.getState().clearError()
