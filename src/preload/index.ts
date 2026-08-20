@@ -72,6 +72,13 @@ const api: VersaiAPI = {
     getOpenRun: () => ipcRenderer.invoke('serviceEvents:getOpenRun'),
     list: (runId, options) => ipcRenderer.invoke('serviceEvents:list', runId, options)
   },
+  serviceClock: {
+    getSnapshot: () => ipcRenderer.invoke('serviceClock:getSnapshot'),
+    listMappings: (runId) => ipcRenderer.invoke('serviceClock:listMappings', runId),
+    appendMapping: (input) => ipcRenderer.invoke('serviceClock:appendMapping', input),
+    closeMapping: (segmentId, observationEndUs, closedAt) =>
+      ipcRenderer.invoke('serviceClock:closeMapping', segmentId, observationEndUs, closedAt)
+  },
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),
     open: (path) => ipcRenderer.invoke('project:open', path),

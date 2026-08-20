@@ -77,7 +77,11 @@ describe('IPC Handlers Registration', () => {
       'serviceEvents:append',
       'serviceEvents:appendBatch',
       'serviceEvents:getOpenRun',
-      'serviceEvents:list'
+      'serviceEvents:list',
+      'serviceClock:getSnapshot',
+      'serviceClock:listMappings',
+      'serviceClock:appendMapping',
+      'serviceClock:closeMapping'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])

@@ -1,10 +1,17 @@
 /**
- * Re-export the repository-owned service clock for main-process callers.
- * VRS-174 will add mapping segments without replacing this integer start_ms owner.
+ * Re-export the repository-owned service clock for main-process callers (VRS-174).
  */
 export {
+  assertActiveServiceMs,
   clearServiceClock,
+  getActiveServiceRunId,
+  getServiceClockSnapshot,
   getServiceClockStartMs,
   getServiceClockStartedAt,
-  setServiceClockStartedAt
+  nowServiceMs,
+  nowServiceUs,
+  setServiceClockPerfNow,
+  setServiceClockStartedAt,
+  startServiceClock,
+  type ServiceClockSnapshot
 } from '../../db/serviceClock'

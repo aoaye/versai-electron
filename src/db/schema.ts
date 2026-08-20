@@ -457,3 +457,45 @@ export const serviceEvents = sqliteTable(
     runStartMsIdx: index('service_events_run_start_ms_idx').on(table.serviceRunId, table.startMs)
   })
 )
+
+// 16. Append-only clock mapping segments (VRS-174 / Epic 33)
+export const clockMappingSegments = sqliteTable(
+  'clock_mapping_segments',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    sourceKind: text('source_kind').notNull(),
+    sourceId: text('source_id').notNull(),
+    sourceUnit: text('source_unit').notNull(),
+    sourceAnchor: real('source_anchor').notNull(),
+    serviceUsAnchor: integer('service_us_anchor').notNull(),
+    rate: real('rate'),
+    sampleRate: real('sample_rate'),
+    frameRate: real('frame_rate'),
+    dropFrame: integer('drop_frame', { mode: 'boolean' }),
+    offsetUs: integer('offset_us').notNull(),
+    driftEstimate: real('drift_estimate').notNull(),
+    uncertaintyUs: integer('uncertainty_us').notNull(),
+    observationStartUs: integer('observation_start_us').notNull(),
+    observationEndUs: integer('observation_end_us'),
+    quality: real('quality').notNull(),
+    discontinuityReason: text('discontinuity_reason'),
+    supersedesSegmentId: text('supersedes_segment_id'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    closedAt: integer('closed_at', { mode: 'timestamp' })
+  },
+  (table) => ({
+    runSourceIdx: index('clock_mapping_segments_run_source_idx').on(
+      table.serviceRunId,
+      table.sourceKind,
+      table.sourceId
+    ),
+    runOpenIdx: index('clock_mapping_segments_run_open_idx').on(
+      table.serviceRunId,
+      table.observationEndUs
+    )
+  })
+)

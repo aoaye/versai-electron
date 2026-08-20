@@ -791,7 +791,7 @@ installer impact on all three target operating systems before selecting per-plat
 Add honest, bounded, recoverable NDI High Bandwidth SDR send profiles through the shared compositor, with transparent
 output, PCM audio, diagnostics, capability gating, and capture-window fallback.
 
-### VRS-180 — Preserve and Inspect Multichannel Audio Topology
+### VRS-180 — Preserve and Inspect Multichannel Audio Topology (Complete)
 Retain media and selected-input channel count/order, metadata, names, sample clocks, and non-destructive audition;
 never silently downmix before recording or routing policy.
 

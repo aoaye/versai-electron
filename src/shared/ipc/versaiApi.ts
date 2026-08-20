@@ -14,6 +14,11 @@ import type {
   ServiceRun,
   StartServiceRunInput
 } from '../serviceEvents'
+import type {
+  ClockMappingSegment,
+  ClockMappingSegmentInput,
+  ServiceClockSnapshot
+} from '../serviceClockMapping'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
@@ -111,6 +116,17 @@ export interface VersaiServiceEventsApi {
   appendBatch: (runId: string, events: ServiceEventInput[]) => Promise<IpcResponse<ServiceEvent[]>>
   getOpenRun: () => Promise<IpcResponse<ServiceRun | null>>
   list: (runId: string, options?: ListServiceEventsOptions) => Promise<IpcResponse<ServiceEvent[]>>
+}
+
+export interface VersaiServiceClockApi {
+  getSnapshot: () => Promise<IpcResponse<ServiceClockSnapshot>>
+  listMappings: (runId: string) => Promise<IpcResponse<ClockMappingSegment[]>>
+  appendMapping: (input: ClockMappingSegmentInput) => Promise<IpcResponse<ClockMappingSegment>>
+  closeMapping: (
+    segmentId: string,
+    observationEndUs: number,
+    closedAt?: Date | string | number
+  ) => Promise<IpcResponse<ClockMappingSegment>>
 }
 
 export interface VersaiProjectApi {
@@ -458,6 +474,7 @@ export interface VersaiAPI {
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi
+  serviceClock: VersaiServiceClockApi
   project: VersaiProjectApi
   songs: VersaiSongsApi
   app: VersaiAppApi
