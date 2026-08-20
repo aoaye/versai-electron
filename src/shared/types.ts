@@ -572,6 +572,8 @@ export interface MediaInfo {
   audioTopologyJson?: string | null
   /** Content fingerprint for topology invalidation (VRS-180). */
   contentFingerprint?: string | null
+  /** Last actionable audio probe error for operators (VRS-180). */
+  audioProbeError?: string | null
   createdAt: Date
   updatedAt: Date
 }

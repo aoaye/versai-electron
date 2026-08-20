@@ -42,8 +42,8 @@ function roleLabel(role: string): string {
 }
 
 /**
- * Compact channel list for inspection / audition.
- * Solo and mute affect audition state only — never Live routing, presentation, or output stores.
+ * Compact channel list for inspection.
+ * Solo/mute flags are inspection markers only (no listen graph here; Live routing untouched).
  */
 export const ChannelTopologyInspector: React.FC<ChannelTopologyInspectorProps> = ({
   topology,
@@ -159,28 +159,28 @@ export const ChannelTopologyInspector: React.FC<ChannelTopologyInspectorProps> =
                 variant="ghost"
                 size="sm"
                 aria-pressed={solo}
-                aria-label={`Solo channel ${channel.index + 1} (audition only)`}
+                aria-label={`Flag solo channel ${channel.index + 1} (inspection only)`}
                 onClick={() => audition.onToggleSolo(channel.id)}
                 className={`h-7 min-h-0 px-2 text-[10px] ${
                   solo ? 'bg-action-primary/20 text-action-primary' : 'text-text-muted'
                 }`}
                 data-testid={`channel-solo-${channel.index}`}
               >
-                Solo
+                Flag solo
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 aria-pressed={muted}
-                aria-label={`Mute channel ${channel.index + 1} (audition only)`}
+                aria-label={`Flag mute channel ${channel.index + 1} (inspection only)`}
                 onClick={() => audition.onToggleMute(channel.id)}
                 className={`h-7 min-h-0 px-2 text-[10px] ${
                   muted ? 'bg-status-danger/20 text-status-danger' : 'text-text-muted'
                 }`}
                 data-testid={`channel-mute-${channel.index}`}
               >
-                Mute
+                Flag mute
               </Button>
             </li>
           )
@@ -188,7 +188,8 @@ export const ChannelTopologyInspector: React.FC<ChannelTopologyInspectorProps> =
       </ul>
 
       <p className="mt-1 text-[9px] text-text-muted">
-        Solo/mute are audition-only and do not change Live output routing.
+        Flag solo/mute mark channels for inspection only — they do not change Live output or play
+        audio here (listen/routing matrix is VRS-181).
       </p>
     </div>
   )

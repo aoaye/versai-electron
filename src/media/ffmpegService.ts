@@ -96,8 +96,9 @@ function parseNonNegativeNumber(value: string | number | undefined): number | nu
 }
 
 /**
- * Build AudioTopology from ffprobe JSON. Does not invent stereo when channel count is missing.
- * Exported for unit tests with fixture stdout.
+ * Build AudioTopology from ffprobe JSON. Uses the primary (first) audio stream only.
+ * Additional audio streams are reported as a warning — never summed into a fake interleaved layout.
+ * Does not invent stereo when channel count is missing.
  */
 export function audioTopologyFromFfprobeJson(
   data: FfprobeJson,
@@ -108,68 +109,45 @@ export function audioTopologyFromFfprobeJson(
     return { topology: null, error: null }
   }
 
-  let totalChannels = 0
-  const originalNames: Array<string | null> = []
-  let sampleRate: number | null = null
-  let sampleFormat: string | null = null
-  let layout: string | null = null
-  let durationSeconds: number | null = parseNonNegativeNumber(data.format?.duration)
-  let sampleCount: number | null = null
-  const issues: string[] = []
-
-  for (const stream of audioStreams) {
-    const channels = stream.channels
-    if (typeof channels !== 'number' || !Number.isInteger(channels) || channels < 1) {
-      issues.push(
-        `Audio stream #${stream.index ?? '?'} (${stream.codec_name ?? 'unknown'}) did not report channel count; refusing to invent stereo.`
-      )
-      continue
-    }
-
-    for (let i = 0; i < channels; i++) {
-      originalNames.push(
-        stream.channel_layout
-          ? `${stream.channel_layout}[${i}]`
-          : stream.codec_name
-            ? `${stream.codec_name} ch${totalChannels + i}`
-            : null
-      )
-    }
-    totalChannels += channels
-
-    if (sampleRate == null) {
-      sampleRate = parsePositiveNumber(stream.sample_rate)
-    }
-    if (!sampleFormat && stream.sample_fmt) {
-      sampleFormat = String(stream.sample_fmt)
-    }
-    if (!layout && stream.channel_layout) {
-      layout = String(stream.channel_layout)
-    }
-    if (durationSeconds == null) {
-      durationSeconds = parseNonNegativeNumber(stream.duration)
-    }
-    const frames = parsePositiveNumber(stream.nb_frames)
-    if (frames != null && sampleRate != null && sampleCount == null) {
-      sampleCount = Math.round(frames)
-    }
-  }
-
-  if (totalChannels < 1) {
+  const primary = audioStreams[0]
+  const channels = primary.channels
+  if (typeof channels !== 'number' || !Number.isInteger(channels) || channels < 1) {
     return {
       topology: null,
-      error:
-        issues[0] ??
-        'Could not determine audio channel topology from this file. Check codec support and re-import.'
+      error: `Audio stream #${primary.index ?? '?'} (${primary.codec_name ?? 'unknown'}) did not report channel count; refusing to invent stereo.`
     }
   }
 
-  if (sampleCount == null && durationSeconds != null && sampleRate != null) {
+  const sampleRate = parsePositiveNumber(primary.sample_rate)
+  const sampleFormat = primary.sample_fmt ? String(primary.sample_fmt) : null
+  const layout = primary.channel_layout ? String(primary.channel_layout) : null
+  const durationSeconds =
+    parseNonNegativeNumber(data.format?.duration) ?? parseNonNegativeNumber(primary.duration)
+  let sampleCount: number | null = null
+  const frames = parsePositiveNumber(primary.nb_frames)
+  if (frames != null) {
+    sampleCount = Math.round(frames)
+  } else if (durationSeconds != null && sampleRate != null) {
     sampleCount = Math.round(durationSeconds * sampleRate)
   }
 
+  const warnings: string[] = []
+  if (audioStreams.length > 1) {
+    warnings.push(
+      `File has ${audioStreams.length} audio streams; using stream #${primary.index ?? 0} (${channels} ch). Additional streams are not interleaved into this topology.`
+    )
+  }
+
+  const originalNames = Array.from({ length: channels }, (_, i) =>
+    primary.channel_layout
+      ? `${primary.channel_layout}[${i}]`
+      : primary.codec_name
+        ? `${primary.codec_name} ch${i}`
+        : null
+  )
+
   const topology = createAudioTopology({
-    channelCount: totalChannels,
+    channelCount: channels,
     provenance: 'FILE',
     idPrefix,
     layout,
@@ -178,10 +156,15 @@ export function audioTopologyFromFfprobeJson(
     durationSeconds,
     sampleCount,
     originalNames,
-    warning: issues.length > 0 ? issues.join(' ') : undefined
+    warning: warnings.length > 0 ? warnings.join(' ') : undefined
   })
 
-  return { topology, error: issues.length > 0 && topology.channelCount === 0 ? issues[0] : null }
+  // Multiple streams → never claim a single known interleaved layout.
+  if (audioStreams.length > 1) {
+    topology.layoutKnown = false
+  }
+
+  return { topology, error: null }
 }
 
 /**

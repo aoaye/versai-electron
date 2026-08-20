@@ -60,6 +60,24 @@ ChannelTopologyInspector (rename/solo/mute audition only)
 
 ## Implementation notes
 
+Committed on `vrs-180` with probe persistence, capture inspect, and ChannelTopologyInspector.
+
+## Implementation Review
+
+### Iteration 1 — CHANGES_REQUIRED
+
+Findings fixed:
+
+1. Primary audio stream only (no summed fake interleaved layout).
+2. `devicechange` calls `invalidateDeviceTopology`.
+3. Unknown device channel count fails inspection (no invent-mono).
+4. `audioProbeError` persisted and shown in MediaBrowser.
+5. Solo/mute renamed to inspection flags; listen/routing deferred to VRS-181 in AC.
+6. `isTopologyStale(null, fp)` requires remap when fingerprint newly appears.
+7. Isolation test via real `audioTopologyStore`.
+
+## Implementation notes
+
 **Date:** 2026-08-20
 
 - Added `src/shared/audioTopology.ts` (roles, fingerprints, invalidate/merge helpers, Zod persistence).

@@ -196,6 +196,7 @@ export function registerMediaHandlers(): void {
               preload: 'auto',
               audioTopologyJson: topologyFields.audioTopologyJson,
               contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               createdAt: new Date(),
               updatedAt: new Date()
             }
@@ -320,6 +321,7 @@ export function registerMediaHandlers(): void {
               preload: 'auto',
               audioTopologyJson: topologyFields.audioTopologyJson,
               contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               createdAt: new Date(),
               updatedAt: new Date()
             }
@@ -526,6 +528,7 @@ export function registerMediaHandlers(): void {
           height: metadata.height,
           audioTopologyJson: topologyFields.audioTopologyJson,
           contentFingerprint: topologyFields.contentFingerprint,
+          audioProbeError: topologyFields.audioProbeError,
           updatedAt: new Date()
         })
 
@@ -577,6 +580,7 @@ export function registerMediaHandlers(): void {
             height: metadata.height ?? item.height,
             audioTopologyJson: topologyFields.audioTopologyJson,
             contentFingerprint: topologyFields.contentFingerprint,
+            audioProbeError: topologyFields.audioProbeError,
             updatedAt: new Date()
           })
           reprocessedCount++
@@ -643,6 +647,7 @@ export function registerMediaHandlers(): void {
           height: metadata.height,
           audioTopologyJson: topologyFields.audioTopologyJson,
           contentFingerprint: topologyFields.contentFingerprint,
+          audioProbeError: topologyFields.audioProbeError,
           updatedAt: new Date()
         })
 
@@ -729,6 +734,7 @@ export function registerMediaHandlers(): void {
               height: metadata.height,
               audioTopologyJson: topologyFields.audioTopologyJson,
               contentFingerprint: topologyFields.contentFingerprint,
+              audioProbeError: topologyFields.audioProbeError,
               updatedAt: new Date()
             })
             relinkedCount++

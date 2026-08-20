@@ -108,6 +108,8 @@ export const media = sqliteTable('media', {
   audioTopologyJson: text('audio_topology_json'),
   /** Content identity for topology invalidation on reprocess/relink (VRS-180). */
   contentFingerprint: text('content_fingerprint'),
+  /** Last actionable audio probe error (VRS-180); null when probe succeeded or N/A. */
+  audioProbeError: text('audio_probe_error'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

@@ -1217,7 +1217,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             ) : (
               <div className="flex items-center justify-between gap-sm">
                 <p className="text-[10px] text-text-muted">
-                  No channel topology stored yet. Reprocess metadata to probe audio streams.
+                  {selectedMediaItem.audioProbeError
+                    ? selectedMediaItem.audioProbeError
+                    : 'No channel topology stored yet. Reprocess metadata to probe audio streams.'}
                 </p>
                 <Button
                   type="button"

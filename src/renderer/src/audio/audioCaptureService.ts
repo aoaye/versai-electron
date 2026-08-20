@@ -127,7 +127,13 @@ function readChannelCount(track: MediaStreamTrack): number {
     typeof caps?.channelCount?.max === 'number' && caps.channelCount.max > 0
       ? caps.channelCount.max
       : null
-  return fromSettings ?? fromCaps ?? 1
+  const count = fromSettings ?? fromCaps
+  if (count == null) {
+    throw new Error(
+      'This input device did not report a channel count. Topology inspection cannot invent mono.'
+    )
+  }
+  return count
 }
 
 function readSampleRate(track: MediaStreamTrack): number | null {

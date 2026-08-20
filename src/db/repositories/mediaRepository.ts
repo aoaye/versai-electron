@@ -26,6 +26,7 @@ export interface MediaInfo {
   isFavorite?: boolean
   audioTopologyJson?: string | null
   contentFingerprint?: string | null
+  audioProbeError?: string | null
   createdAt: Date
   updatedAt: Date
 }

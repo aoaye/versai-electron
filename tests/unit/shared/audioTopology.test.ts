@@ -74,7 +74,8 @@ describe('audioTopology helpers', () => {
 
     expect(isTopologyStale('abc', 'abc')).toBe(false)
     expect(isTopologyStale('abc', 'def')).toBe(true)
-    expect(isTopologyStale(null, 'def')).toBe(false)
+    expect(isTopologyStale(null, 'def')).toBe(true)
+    expect(isTopologyStale('abc', null)).toBe(false)
   })
 
   it('merges operator edits when channel count matches', () => {

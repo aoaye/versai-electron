@@ -11,6 +11,7 @@ import type { MediaMetadata } from '../../media/ffmpegService'
 export interface TopologyPersistFields {
   audioTopologyJson: string | null
   contentFingerprint: string | null
+  audioProbeError: string | null
 }
 
 /**
@@ -25,11 +26,13 @@ export function topologyFieldsFromProbe(
   const fingerprint = metadata.contentFingerprint
   const previous = parseAudioTopologyJson(previousTopologyJson ?? null)
   const stale = isTopologyStale(previousFingerprint, fingerprint)
+  const probeError = metadata.audioProbeError ?? null
 
   if (!metadata.audioTopology) {
     return {
       audioTopologyJson: null,
-      contentFingerprint: fingerprint
+      contentFingerprint: fingerprint,
+      audioProbeError: probeError
     }
   }
 
@@ -42,6 +45,7 @@ export function topologyFieldsFromProbe(
 
   return {
     audioTopologyJson: serializeAudioTopology(topology),
-    contentFingerprint: fingerprint
+    contentFingerprint: fingerprint,
+    audioProbeError: probeError
   }
 }

@@ -52,13 +52,14 @@ describe('ffmpegService audio topology probe parsing', () => {
     expect(topology?.channels.map((c) => c.role)).toEqual(['MAIN_L', 'MAIN_R'])
   })
 
-  it('sums channels across all audio streams for multichannel fixtures', () => {
-    const { topology } = audioTopologyFromFfprobeJson(
+  it('uses the primary audio stream only and warns when more streams exist', () => {
+    const { topology, error } = audioTopologyFromFfprobeJson(
       {
         streams: [
           { codec_type: 'video', width: 1920, height: 1080 },
           {
             codec_type: 'audio',
+            index: 1,
             channels: 6,
             channel_layout: '5.1',
             sample_rate: '48000',
@@ -66,6 +67,7 @@ describe('ffmpegService audio topology probe parsing', () => {
           },
           {
             codec_type: 'audio',
+            index: 2,
             channels: 2,
             channel_layout: 'stereo',
             sample_rate: '48000'
@@ -75,8 +77,10 @@ describe('ffmpegService audio topology probe parsing', () => {
       },
       'file:show'
     )
-    expect(topology?.channelCount).toBe(8)
-    expect(topology?.layoutKnown).toBe(true)
+    expect(error).toBeNull()
+    expect(topology?.channelCount).toBe(6)
+    expect(topology?.layoutKnown).toBe(false)
+    expect(topology?.warning).toMatch(/2 audio streams/i)
   })
 
   it('refuses to invent stereo when channel count is missing', () => {

@@ -271,7 +271,9 @@ export function isTopologyStale(
   storedFingerprint: string | null | undefined,
   currentFingerprint: string | null | undefined
 ): boolean {
-  if (!storedFingerprint || !currentFingerprint) return false
+  if (!currentFingerprint) return false
+  // Missing prior fingerprint with a new one means prior operator labels (if any) must remap.
+  if (!storedFingerprint) return true
   return storedFingerprint !== currentFingerprint
 }
 
