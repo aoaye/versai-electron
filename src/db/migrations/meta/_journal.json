@@ -141,6 +141,13 @@
       "when": 1787900000000,
       "tag": "0019_audio_topology",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1788000000000,
+      "tag": "0020_clock_mapping_segments",
+      "breakpoints": true
     }
   ]
 }

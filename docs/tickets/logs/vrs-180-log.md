@@ -76,6 +76,12 @@ Findings fixed:
 6. `isTopologyStale(null, fp)` requires remap when fingerprint newly appears.
 7. Isolation test via real `audioTopologyStore`.
 
+## Completion summary
+
+Shipped multichannel topology probe/persist/inspect for media and capture devices. Primary-stream topology with fingerprints, devicechange invalidation, operator labels/roles, and an explicit ASR mono mix tap. Listen/routing matrix deferred to VRS-181.
+
+PR: https://github.com/aoaye/versai-electron/pull/63
+
 ## Implementation notes
 
 **Date:** 2026-08-20

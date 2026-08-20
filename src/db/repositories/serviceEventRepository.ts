@@ -13,11 +13,7 @@ import {
   type ServiceRun,
   type StartServiceRunInput
 } from '../../shared/serviceEvents'
-import {
-  clearServiceClock,
-  getServiceClockStartMs,
-  setServiceClockStartedAt
-} from '../serviceClock'
+import { clearServiceClock, getServiceClockStartMs, startServiceClock } from '../serviceClock'
 
 function mapRun(row: typeof serviceRuns.$inferSelect): ServiceRun {
   return {
@@ -91,9 +87,9 @@ export async function getOpenRun(): Promise<ServiceRun | null> {
     .orderBy(desc(serviceRuns.startedAt))
     .get()
   if (!row) return null
-  if (row.status === 'ACTIVE') {
-    setServiceClockStartedAt(row.startedAt.getTime())
-  }
+  // Do not restart the performance.now origin from wall startedAt — the
+  // in-memory clock from startRun is authoritative for ACTIVE; INTERRUPTED
+  // runs must not fabricate monotonic continuity across restart (VRS-174).
   return mapRun(row)
 }
 
@@ -155,7 +151,7 @@ export async function startRun(input: StartServiceRunInput): Promise<ServiceRun>
       .run()
   })
 
-  setServiceClockStartedAt(now.getTime())
+  startServiceClock(id, now.getTime())
 
   const row = db.select().from(serviceRuns).where(eq(serviceRuns.id, id)).get()
   if (!row) throw new Error('Failed to create service run')
