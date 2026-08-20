@@ -6,13 +6,17 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Switch
+  Switch,
+  Button
 } from '../../ui'
 import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
-import { useAudioCaptureStore, useSettingsStore } from '../../../stores'
+import type { AudioChannelRole } from '../../../../../shared/audioTopology'
+import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { LevelMeter } from '../LevelMeter'
+import { ChannelTopologyInspector } from '../../audio/ChannelTopologyInspector'
+import { audioCaptureService } from '../../../audio/audioCaptureService'
 
 export interface AudioSectionProps {
   matchingIds: Set<string> | null
@@ -29,6 +33,18 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
+  const {
+    deviceTopology,
+    inspecting,
+    audition,
+    setDeviceTopology,
+    patchDeviceChannel,
+    toggleSolo,
+    toggleMute,
+    setInspecting
+  } = useAudioTopologyStore()
+  const [topologyError, setTopologyError] = React.useState<string | null>(null)
+  const [topologyLoading, setTopologyLoading] = React.useState(false)
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const enabled = Boolean(audioCaptureEnabled)
   const processing = audioProcessingEnabled !== false
@@ -36,6 +52,24 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const vadSensitivity =
     typeof audioVadSensitivity === 'number' ? Math.max(0, Math.min(1, audioVadSensitivity)) : 0.35
   const selectedDevice = audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+
+  const inspectSelectedDevice = React.useCallback(async () => {
+    setTopologyLoading(true)
+    setTopologyError(null)
+    try {
+      const deviceId =
+        selectedDevice === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? undefined : selectedDevice
+      const topology = await audioCaptureService.inspectDeviceTopology(deviceId)
+      setDeviceTopology(deviceId ?? SYSTEM_DEFAULT_AUDIO_DEVICE_ID, topology)
+      setInspecting(true)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      setTopologyError(message || 'Could not inspect device topology.')
+      setDeviceTopology(null, null)
+    } finally {
+      setTopologyLoading(false)
+    }
+  }, [selectedDevice, setDeviceTopology, setInspecting])
 
   return (
     <SettingsSectionChrome
@@ -104,6 +138,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             void updateSettings({
               audioInputDeviceId: value === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? '' : value
             })
+            setDeviceTopology(null, null)
           }}
         >
           <SelectTrigger
@@ -144,6 +179,54 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           <p className="text-[10px] text-status-danger" data-testid="live-audio-error" role="alert">
             {error}
           </p>
+        ) : null}
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-topology" visible={show('live-audio-topology')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg mb-2xs">
+          <div className="flex flex-col gap-2xs">
+            <span className="text-xs font-semibold text-text-secondary">
+              Input channel topology
+            </span>
+            <p className="text-[10px] text-text-muted">
+              Inspect every available channel without changing Live routing. Labels apply for this
+              session.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 text-[11px]"
+            disabled={topologyLoading}
+            onClick={() => {
+              void inspectSelectedDevice()
+            }}
+            data-testid="live-audio-inspect-topology"
+          >
+            {topologyLoading ? 'Inspecting…' : 'Inspect channels'}
+          </Button>
+        </div>
+        {topologyError ? (
+          <p className="text-[10px] text-status-danger" role="alert">
+            {topologyError}
+          </p>
+        ) : null}
+        {deviceTopology ? (
+          <ChannelTopologyInspector
+            topology={deviceTopology}
+            inspecting={inspecting}
+            audition={{
+              soloChannelIds: audition.soloChannelIds,
+              mutedChannelIds: audition.mutedChannelIds,
+              onToggleSolo: toggleSolo,
+              onToggleMute: toggleMute
+            }}
+            onRename={(channelId, name) => patchDeviceChannel(channelId, { name })}
+            onSetRole={(channelId, role) =>
+              patchDeviceChannel(channelId, { role: role as AudioChannelRole })
+            }
+          />
         ) : null}
       </SettingsRow>
 

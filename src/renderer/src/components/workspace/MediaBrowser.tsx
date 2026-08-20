@@ -30,9 +30,11 @@ import {
 } from '@phosphor-icons/react'
 import { useMediaStore, useSlideStore, usePresentationStore } from '../../stores'
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
+import { parseAudioTopologyJson } from '../../../../shared/audioTopology'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
 import { Modal, Input, Button } from '../ui'
+import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { usePresentLive } from '../../live/usePresentLive'
@@ -307,9 +309,21 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     favoriteMedia,
     fetchUsageLists,
     toggleFavorite,
-    logUsage
+    logUsage,
+    fetchCategoryContents
   } = useMediaStore()
   const { presentGeneratedSlides, presentMediaBackgroundOnly } = usePresentLive()
+
+  const selectedMediaItem = useMemo(() => {
+    if (selectedIds.length !== 1) return null
+    const id = selectedIds[0]
+    return mediaList.find((m) => m.id === id) || recentUploads.find((m) => m.id === id) || null
+  }, [selectedIds, mediaList, recentUploads])
+
+  const selectedMediaTopology = useMemo(
+    () => parseAudioTopologyJson(selectedMediaItem?.audioTopologyJson),
+    [selectedMediaItem?.audioTopologyJson]
+  )
 
   const [customSolidColor, setCustomSolidColor] = useState(() => {
     const fromPreview = parseSolidColorBackground(previewBackgroundMedia)
@@ -1171,6 +1185,56 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           </div>
         </div>
       )}
+
+      {selectedMediaItem &&
+        (selectedMediaTopology ||
+          selectedMediaItem.mediaType === 'audio' ||
+          selectedMediaItem.mediaType === 'video') && (
+          <div
+            className="px-md py-xs border-b border-border-subtle bg-background-secondary/20"
+            data-testid="media-channel-topology-panel"
+          >
+            {selectedMediaTopology ? (
+              <MediaTopologyAuditionPanel
+                key={selectedMediaItem.id}
+                mediaId={selectedMediaItem.id}
+                topology={selectedMediaTopology}
+                onRename={(channelId, name) => {
+                  void window.api.media
+                    .updateAudioChannel(selectedMediaItem.id, channelId, { name })
+                    .then((res) => {
+                      if (res.success) void fetchCategoryContents()
+                    })
+                }}
+                onSetRole={(channelId, role) => {
+                  void window.api.media
+                    .updateAudioChannel(selectedMediaItem.id, channelId, { role })
+                    .then((res) => {
+                      if (res.success) void fetchCategoryContents()
+                    })
+                }}
+              />
+            ) : (
+              <div className="flex items-center justify-between gap-sm">
+                <p className="text-[10px] text-text-muted">
+                  No channel topology stored yet. Reprocess metadata to probe audio streams.
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-[11px]"
+                  onClick={() => {
+                    void reprocessMetadata(selectedMediaItem.id)
+                  }}
+                >
+                  Probe channels
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
       {/* Categories tab bar */}
       <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
         {TABS.map(({ id, label, Icon }) => (

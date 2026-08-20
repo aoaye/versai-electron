@@ -314,6 +314,10 @@ const api: VersaiAPI = {
     reprocessMissingThumbnails: () => ipcRenderer.invoke('media:reprocessMissingThumbnails'),
     updateOptions: (id, loop, preload) =>
       ipcRenderer.invoke('media:updateOptions', id, loop, preload),
+    updateAudioTopology: (id, topologyJson) =>
+      ipcRenderer.invoke('media:updateAudioTopology', id, topologyJson),
+    updateAudioChannel: (id, channelId, patch) =>
+      ipcRenderer.invoke('media:updateAudioChannel', id, channelId, patch),
     checkMissing: () => ipcRenderer.invoke('media:checkMissing'),
     relinkItem: (id, newPath) => ipcRenderer.invoke('media:relinkFile', id, newPath),
     autoRelinkFolder: (folderPath) => ipcRenderer.invoke('media:autoRelinkFolder', folderPath),

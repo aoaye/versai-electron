@@ -568,6 +568,10 @@ export interface MediaInfo {
   loop?: boolean | null
   preload?: 'auto' | 'metadata' | 'none' | null
   isFavorite?: boolean
+  /** Serialized AudioTopology JSON (VRS-180). */
+  audioTopologyJson?: string | null
+  /** Content fingerprint for topology invalidation (VRS-180). */
+  contentFingerprint?: string | null
   createdAt: Date
   updatedAt: Date
 }

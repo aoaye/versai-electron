@@ -166,6 +166,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['level', 'meter', 'rms', 'volume', 'speech']
   },
   {
+    id: 'live-audio-topology',
+    section: 'audio',
+    label: 'Input channel topology',
+    keywords: ['channels', 'topology', 'multichannel', 'click', 'stem', 'ltc', 'inspect']
+  },
+  {
     id: 'live-audio-processing',
     section: 'audio',
     label: 'Microphone processing',

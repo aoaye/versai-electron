@@ -104,6 +104,10 @@ export const media = sqliteTable('media', {
   loop: integer('loop').default(1), // boolean flag (1 = loop, 0 = play once)
   preload: text('preload').default('auto'), // HTML5 preload option ('auto' | 'metadata' | 'none')
   isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
+  /** Serialized AudioTopology JSON (VRS-180); null when no audio or not yet probed. */
+  audioTopologyJson: text('audio_topology_json'),
+  /** Content identity for topology invalidation on reprocess/relink (VRS-180). */
+  contentFingerprint: text('content_fingerprint'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })

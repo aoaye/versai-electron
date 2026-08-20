@@ -400,6 +400,13 @@ export interface VersaiMediaApi {
     loop: boolean,
     preload: 'auto' | 'metadata' | 'none'
   ) => Promise<IpcResponse<void>>
+  /** Persist operator channel label/role edits (VRS-180). */
+  updateAudioTopology: (id: string, topologyJson: string) => Promise<IpcResponse<MediaInfo>>
+  updateAudioChannel: (
+    id: string,
+    channelId: string,
+    patch: { name?: string; role?: string }
+  ) => Promise<IpcResponse<MediaInfo>>
   checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
   relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
   autoRelinkFolder: (folderPath?: string) => Promise<IpcResponse<{ relinkedCount: number }>>

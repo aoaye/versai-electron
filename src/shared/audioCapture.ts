@@ -1,5 +1,7 @@
 /** Live capture constants and IPC/shared types (VRS-135). */
 
+import type { AudioTopologySummary } from './audioTopology'
+
 export const AUDIO_SAMPLE_RATE = 16_000
 export const AUDIO_QUEUE_CAPACITY_MS = 2_000
 export const AUDIO_QUEUE_CAPACITY_SAMPLES = (AUDIO_SAMPLE_RATE * AUDIO_QUEUE_CAPACITY_MS) / 1000
@@ -13,6 +15,8 @@ export interface AudioDeviceInfo {
   deviceId: string
   label: string
   groupId: string
+  /** Optional multichannel summary from inspectDeviceTopology (VRS-180). */
+  topology?: AudioTopologySummary | null
 }
 
 export interface AudioCaptureStats {
