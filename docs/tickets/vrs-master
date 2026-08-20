@@ -610,13 +610,13 @@ Scripture library Semantic search uses `retrieval.search` + hydrate; Low/Normal/
 > diagnostics, transparency into what was heard, and the foundation for captions and archive search — before any
 > suggestion depends on it.
 
-### VRS-134 — Spike Transcription Backends Against Latency Targets
+### VRS-134 — Spike Transcription Backends Against Latency Targets (Complete)
 Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Outcome: Moonshine tiny for v1 (VRS-137); whisper.cpp sidecar when spoken language is not English (VRS-149).** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
 
 ### VRS-135 — Add Audio Capture and Device Selection (Complete)
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds. See `docs/tickets/vrs-135.md` / `logs/vrs-135-log.md`.
 
-### VRS-136 — Add Voice Activity Detection (In review)
+### VRS-136 — Add Voice Activity Detection (Complete)
 Speech/non-speech timing evidence only; VAD does not decide semantic boundaries. See `docs/tickets/vrs-136.md` / `logs/vrs-136-log.md`.
 
 ### VRS-137 — Implement the Transcription Engine Abstraction (Complete)
@@ -631,7 +631,7 @@ Optional, compact, recent-lines view distinguishing provisional from committed t
 ### VRS-140 — Add Transcription Context Layers (Complete)
 Global / session / mode / current / recent vocabulary biasing, mapped onto whatever the active provider supports.
 
-### VRS-141 — Add Optional Local Service Recording
+### VRS-141 — Add Optional Local Service Recording (Complete)
 Explicit opt-in, obvious recording state, retention controls. Needs a consent and retention policy decision, not just UI indication.
 
 ---
