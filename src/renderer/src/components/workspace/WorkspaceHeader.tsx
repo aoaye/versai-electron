@@ -80,6 +80,14 @@ export interface WorkspaceHeaderProps {
   onOpenSettings: () => void
   theme: 'dark' | 'light' | 'system'
   onThemeChange: (theme: 'dark' | 'light' | 'system') => void
+  /** VRS-161 service run controls */
+  serviceRunStatus?: 'ACTIVE' | 'ENDED' | 'INTERRUPTED' | null
+  serviceElapsedLabel?: string
+  serviceFallbackNotice?: string | null
+  onStartService?: () => void
+  onEndService?: () => void
+  onDiscardService?: () => void
+  onDismissServiceFallbackNotice?: () => void
 }
 
 export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
@@ -118,7 +126,14 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onNotify,
   onOpenSettings,
   theme,
-  onThemeChange
+  onThemeChange,
+  serviceRunStatus = null,
+  serviceElapsedLabel = '00:00',
+  serviceFallbackNotice = null,
+  onStartService,
+  onEndService,
+  onDiscardService,
+  onDismissServiceFallbackNotice
 }) => {
   const headerRef = useRef<HTMLElement>(null)
   const headerWidth = useElementWidth(headerRef)
@@ -149,6 +164,34 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick: onOpenScriptureStyle
           }
         ]),
+    ...(serviceRunStatus === 'ACTIVE'
+      ? [
+          {
+            id: 'end-service',
+            label: `End Service (${serviceElapsedLabel})`,
+            onClick: () => onEndService?.()
+          }
+        ]
+      : serviceRunStatus === 'INTERRUPTED'
+        ? [
+            {
+              id: 'end-interrupted-service',
+              label: 'End Interrupted Service',
+              onClick: () => onEndService?.()
+            },
+            {
+              id: 'discard-service',
+              label: 'Discard Interrupted Service',
+              onClick: () => onDiscardService?.()
+            }
+          ]
+        : [
+            {
+              id: 'start-service',
+              label: 'Start Service',
+              onClick: () => onStartService?.()
+            }
+          ]),
     { id: 'theme-dark', label: 'Theme: Dark', onClick: () => onThemeChange('dark') },
     { id: 'theme-light', label: 'Theme: Light', onClick: () => onThemeChange('light') },
     { id: 'theme-system', label: 'Theme: System', onClick: () => onThemeChange('system') },
@@ -162,386 +205,485 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   ]
 
   return (
-    <header
-      ref={headerRef}
-      data-testid="workspace-header"
-      className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
-    >
-      <div className="flex items-center gap-md min-w-0">
-        {hasActiveProject ? (
-          <span
-            className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none shrink-0 transition-all duration-normal ${
-              autosaveStatus === 'saving'
-                ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
-                : hasUnsavedChanges || autosaveStatus === 'error'
-                  ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
-                  : 'bg-action-success/10 text-action-success border-action-success/20'
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                autosaveStatus === 'saving'
-                  ? 'bg-action-primary animate-pulse'
-                  : hasUnsavedChanges || autosaveStatus === 'error'
-                    ? 'bg-action-warning animate-pulse'
-                    : 'bg-action-success'
-              }`}
-            />
-            {iconOnly ? saveStatus.charAt(0) : saveStatus}
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
-            {iconOnly ? '—' : 'No Plan Loaded'}
-          </span>
-        )}
-
-        <GlobalSearchBar
-          inputRef={searchInputRef}
-          query={searchQuery}
-          onQueryChange={onSearchQueryChange}
-          onFocusChange={onSearchFocusChange}
-          onSearch={onSearch}
-          onSelectResult={onSelectResult}
-          onResultAction={onResultAction}
-          collapsed={searchCollapsed}
-        />
-      </div>
-
-      <div className="flex items-center justify-center flex-1 min-w-0">
-        {!overflowMenu && activeLibraryTab === 'songs' && (
-          <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onNewSong}
-              title="New Song"
-              aria-label="New Song"
-              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
-                isNewSong && !isImportingSong
-                  ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
-                  : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
-              }`}
-            >
-              <Plus size={10} weight="bold" />
-              {!iconOnly && 'New Song'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onImportSong}
-              title="Import Song"
-              aria-label="Import Song"
-              className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
-                isImportingSong
-                  ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
-                  : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
-              }`}
-            >
-              <UploadSimple size={10} weight="bold" />
-              {!iconOnly && 'Import Song'}
-            </Button>
-          </div>
-        )}
-        {!overflowMenu && activeLibraryTab === 'scriptures' && (
-          <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={onOpenScriptureStyle}
-              title="Style Settings"
-              aria-label="Style Settings"
-              className="px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
-            >
-              <Sliders size={10} weight="bold" />
-              {!iconOnly && 'Style Settings'}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-xs shrink-0 min-w-0">
-        {!overflowMenu && (
-          <>
-            <div className="flex items-center gap-xs">
-              {!iconOnly && (
-                <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-                  Transition:
-                </span>
-              )}
-              <SegmentedControl
-                aria-label="Transition"
-                items={TRANSITION_ITEMS}
-                value={defaultTransition}
-                onChange={(value) => onTransitionChange(value as 'cut' | 'fade' | 'dissolve')}
-                className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs shrink-0 capitalize"
-              />
-            </div>
-
-            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-          </>
-        )}
-
-        <div className="flex items-center gap-xs">
-          {!iconOnly && !overflowMenu && (
-            <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
-              Duration:
-            </span>
-          )}
-          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
-          <input
-            type="range"
-            min="100"
-            max="2000"
-            step="50"
-            value={defaultTransitionDuration}
-            onChange={(e) => onDurationChange(parseInt(e.target.value))}
-            className="w-20 accent-action-primary cursor-pointer animate-fade-in"
-            title="Transition duration"
-            aria-label="Transition duration"
-          />
-          <span className="text-[10px] font-semibold text-text-secondary w-10">
-            {defaultTransitionDuration}ms
-          </span>
-        </div>
-
-        {!overflowMenu && <div className="h-4 w-[1px] bg-border-subtle mx-xs" />}
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleOutput}
-          title="Toggle Output Display Panel"
-          aria-label="Toggle Output Display Panel"
-          className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-            isOutputVisible
-              ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
-              : 'text-text-secondary hover:text-text-primary'
-          }`}
+    <>
+      {serviceFallbackNotice ? (
+        <div
+          role="status"
+          data-testid="service-fallback-notice"
+          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-[11px] text-action-warning flex items-center justify-between gap-md"
         >
-          <Monitor size={13} weight="bold" />
-          {!iconOnly && <span>Monitor</span>}
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleEditorFocus}
-          title="Toggle Full-Screen Editor View"
-          aria-label="Toggle Full-Screen Editor View"
-          className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
-            isEditorFocused
-              ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
-              : 'text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <TextT size={13} weight="bold" />
-          {!iconOnly && <span>Editor Focus</span>}
-        </Button>
-
-        <div className="relative">
+          <span className="min-w-0 truncate font-semibold">{serviceFallbackNotice}</span>
           <Button
+            type="button"
             variant="ghost"
             size="sm"
-            onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
-            title="Worship Service Countdown Timer"
-            aria-label="Worship Service Countdown Timer"
-            className={`text-[11px] font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
-              isTimerActive
-                ? 'text-status-live bg-background-secondary font-bold'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
+            className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent"
+            onClick={() => onDismissServiceFallbackNotice?.()}
+            aria-label="Dismiss service fallback notice"
           >
-            <Timer size={13} weight="bold" />
-            {!timerCollapsed && (
-              <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
-            )}
+            Dismiss
           </Button>
-          {isTimerDropdownOpen && (
-            <div className="absolute top-[34px] right-0 bg-background-elevated border border-border rounded-md shadow-lg p-xs z-50 w-[180px] flex flex-col gap-2xs animate-fade-in">
-              <div className="text-[10px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-                Countdown Timer
-              </div>
-
-              {timerPresets.map((seconds) => (
-                <div
-                  key={seconds}
-                  className="flex items-center justify-between hover:bg-background-secondary rounded-sm pr-xs text-[10px] h-6 group"
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      onStartTimer(seconds)
-                      setIsTimerDropdownOpen(false)
-                    }}
-                    className="text-left text-[10px] h-6 justify-start flex-1 hover:bg-transparent px-2xs"
-                  >
-                    Start {getPresetLabel(seconds)} Timer
-                  </Button>
-                  {seconds !== 300 && seconds !== 600 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        onRemoveTimerPreset(seconds)
-                      }}
-                      className="text-text-muted hover:text-status-recording h-auto p-[2px]"
-                      title="Remove preset"
-                      aria-label="Remove preset"
-                    >
-                      <Trash size={11} />
-                    </Button>
-                  )}
-                </div>
-              ))}
-
-              <div className="h-[1px] bg-border-subtle my-[2px]" />
-              <div className="text-[9px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-                Custom Duration
-              </div>
-              <div className="flex items-center gap-xs px-2xs py-[2px]">
-                <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="599"
-                    value={customMin}
-                    onChange={(e) => setCustomMin(e.target.value)}
-                    className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
-                    placeholder="Min"
-                    aria-label="Custom timer minutes"
-                  />
-                  <span className="text-[9px] text-text-muted ml-[2px]">m</span>
-                </div>
-                <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="59"
-                    value={customSec}
-                    onChange={(e) => setCustomSec(e.target.value)}
-                    className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
-                    placeholder="Sec"
-                    aria-label="Custom timer seconds"
-                  />
-                  <span className="text-[9px] text-text-muted ml-[2px]">s</span>
-                </div>
-              </div>
-              <div className="flex gap-xs px-2xs py-[2px] mt-2xs">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const m = parseInt(customMin) || 0
-                    const s = parseInt(customSec) || 0
-                    const totalSeconds = m * 60 + s
-                    if (totalSeconds > 0) {
-                      onStartTimer(totalSeconds)
-                      setIsTimerDropdownOpen(false)
-                    } else {
-                      onNotify('Please enter a duration greater than 0', 'danger')
-                    }
-                  }}
-                  className="flex-1 text-[9px] h-5 py-0"
-                >
-                  Start
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const m = parseInt(customMin) || 0
-                    const s = parseInt(customSec) || 0
-                    const totalSeconds = m * 60 + s
-                    if (totalSeconds > 0) {
-                      onAddTimerPreset(totalSeconds)
-                      onNotify('Preset saved!', 'success')
-                    } else {
-                      onNotify('Please enter a duration greater than 0', 'danger')
-                    }
-                  }}
-                  className="flex-1 text-[9px] h-5 py-0"
-                >
-                  Save
-                </Button>
-              </div>
-
-              <div className="h-[1px] bg-border-subtle my-[2px]" />
-              <div className="flex gap-2xs">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    onStopTimer()
-                    setIsTimerDropdownOpen(false)
-                  }}
-                  className="flex-1 text-[10px] h-6"
-                >
-                  Stop
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    onResetTimer()
-                    setIsTimerDropdownOpen(false)
-                  }}
-                  className="flex-1 text-[10px] h-6"
-                >
-                  Reset
-                </Button>
-              </div>
-            </div>
+        </div>
+      ) : null}
+      <header
+        ref={headerRef}
+        data-testid="workspace-header"
+        className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
+      >
+        <div className="flex items-center gap-md min-w-0">
+          {hasActiveProject ? (
+            <span
+              className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none shrink-0 transition-all duration-normal ${
+                autosaveStatus === 'saving'
+                  ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
+                  : hasUnsavedChanges || autosaveStatus === 'error'
+                    ? 'bg-action-warning/10 text-action-warning border-action-warning/20'
+                    : 'bg-action-success/10 text-action-success border-action-success/20'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  autosaveStatus === 'saving'
+                    ? 'bg-action-primary animate-pulse'
+                    : hasUnsavedChanges || autosaveStatus === 'error'
+                      ? 'bg-action-warning animate-pulse'
+                      : 'bg-action-success'
+                }`}
+              />
+              {iconOnly ? saveStatus.charAt(0) : saveStatus}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
+              {iconOnly ? '—' : 'No Plan Loaded'}
+            </span>
           )}
+
+          <GlobalSearchBar
+            inputRef={searchInputRef}
+            query={searchQuery}
+            onQueryChange={onSearchQueryChange}
+            onFocusChange={onSearchFocusChange}
+            onSearch={onSearch}
+            onSelectResult={onSelectResult}
+            onResultAction={onResultAction}
+            collapsed={searchCollapsed}
+          />
         </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onOpenSettings}
-          title="Settings"
-          aria-label="Settings"
-          className="text-[11px] font-semibold h-7"
-        >
-          <Gear size={13} weight="bold" />
-          {!iconOnly && <span>Settings</span>}
-        </Button>
-
-        {overflowMenu ? (
-          <Dropdown
-            align="right"
-            trigger={
+        <div className="flex items-center justify-center flex-1 min-w-0">
+          {!overflowMenu && activeLibraryTab === 'songs' && (
+            <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="More header actions"
-                title="More header actions"
-                className="h-7 w-7 p-0 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary"
+                onClick={onNewSong}
+                title="New Song"
+                aria-label="New Song"
+                className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
+                  isNewSong && !isImportingSong
+                    ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
+                    : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
+                }`}
               >
-                <DotsThree size={16} weight="bold" aria-hidden />
+                <Plus size={10} weight="bold" />
+                {!iconOnly && 'New Song'}
               </Button>
-            }
-            items={overflowItems}
-          />
-        ) : (
-          <>
-            <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
-            <SegmentedControl
-              aria-label="Theme"
-              items={THEME_ITEMS}
-              value={theme}
-              onChange={(value) => onThemeChange(value as 'dark' | 'light' | 'system')}
-              className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs max-w-[150px] shrink-0 capitalize"
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onImportSong}
+                title="Import Song"
+                aria-label="Import Song"
+                className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
+                  isImportingSong
+                    ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
+                    : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
+                }`}
+              >
+                <UploadSimple size={10} weight="bold" />
+                {!iconOnly && 'Import Song'}
+              </Button>
+            </div>
+          )}
+          {!overflowMenu && activeLibraryTab === 'scriptures' && (
+            <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onOpenScriptureStyle}
+                title="Style Settings"
+                aria-label="Style Settings"
+                className="px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
+              >
+                <Sliders size={10} weight="bold" />
+                {!iconOnly && 'Style Settings'}
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-xs shrink-0 min-w-0">
+          {!overflowMenu && (
+            <>
+              <div className="flex items-center gap-2xs shrink-0">
+                {serviceRunStatus === 'ACTIVE' ? (
+                  <>
+                    <span
+                      className="text-[10px] font-bold tabular-nums text-action-success"
+                      aria-live="polite"
+                      data-testid="service-elapsed"
+                    >
+                      {serviceElapsedLabel}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEndService?.()}
+                      aria-label="End Service"
+                      title="End Service"
+                      aria-pressed={true}
+                      data-testid="end-service"
+                      className="text-[11px] font-semibold h-7 px-sm text-action-danger hover:text-action-danger"
+                    >
+                      End Service
+                    </Button>
+                  </>
+                ) : serviceRunStatus === 'INTERRUPTED' ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEndService?.()}
+                      aria-label="End Interrupted Service"
+                      title="End Interrupted Service"
+                      data-testid="end-service"
+                      className="text-[11px] font-semibold h-7 px-sm text-action-warning"
+                    >
+                      End Service
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onDiscardService?.()}
+                      aria-label="Discard Interrupted Service"
+                      title="Discard Interrupted Service"
+                      data-testid="discard-service"
+                      className="text-[11px] font-semibold h-7 px-sm text-text-secondary"
+                    >
+                      Discard
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onStartService?.()}
+                    aria-label="Start Service"
+                    title="Start Service"
+                    aria-pressed={false}
+                    data-testid="start-service"
+                    className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+                  >
+                    Start Service
+                  </Button>
+                )}
+              </div>
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+              <div className="flex items-center gap-xs">
+                {!iconOnly && (
+                  <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                    Transition:
+                  </span>
+                )}
+                <SegmentedControl
+                  aria-label="Transition"
+                  items={TRANSITION_ITEMS}
+                  value={defaultTransition}
+                  onChange={(value) => onTransitionChange(value as 'cut' | 'fade' | 'dissolve')}
+                  className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs shrink-0 capitalize"
+                />
+              </div>
+
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+            </>
+          )}
+
+          {overflowMenu && serviceRunStatus === 'ACTIVE' && (
+            <span
+              className="text-[10px] font-bold tabular-nums text-action-success shrink-0"
+              aria-live="polite"
+              data-testid="service-elapsed"
+            >
+              {serviceElapsedLabel}
+            </span>
+          )}
+
+          <div className="flex items-center gap-xs">
+            {!iconOnly && !overflowMenu && (
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">
+                Duration:
+              </span>
+            )}
+            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
+            <input
+              type="range"
+              min="100"
+              max="2000"
+              step="50"
+              value={defaultTransitionDuration}
+              onChange={(e) => onDurationChange(parseInt(e.target.value))}
+              className="w-20 accent-action-primary cursor-pointer animate-fade-in"
+              title="Transition duration"
+              aria-label="Transition duration"
             />
-          </>
-        )}
-      </div>
-    </header>
+            <span className="text-[10px] font-semibold text-text-secondary w-10">
+              {defaultTransitionDuration}ms
+            </span>
+          </div>
+
+          {!overflowMenu && <div className="h-4 w-[1px] bg-border-subtle mx-xs" />}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onToggleOutput}
+            title="Toggle Output Display Panel"
+            aria-label="Toggle Output Display Panel"
+            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+              isOutputVisible
+                ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <Monitor size={13} weight="bold" />
+            {!iconOnly && <span>Monitor</span>}
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onToggleEditorFocus}
+            title="Toggle Full-Screen Editor View"
+            aria-label="Toggle Full-Screen Editor View"
+            className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+              isEditorFocused
+                ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <TextT size={13} weight="bold" />
+            {!iconOnly && <span>Editor Focus</span>}
+          </Button>
+
+          <div className="relative">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
+              title="Worship Service Countdown Timer"
+              aria-label="Worship Service Countdown Timer"
+              className={`text-[11px] font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
+                isTimerActive
+                  ? 'text-status-live bg-background-secondary font-bold'
+                  : 'text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              <Timer size={13} weight="bold" />
+              {!timerCollapsed && (
+                <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
+              )}
+            </Button>
+            {isTimerDropdownOpen && (
+              <div className="absolute top-[34px] right-0 bg-background-elevated border border-border rounded-md shadow-lg p-xs z-50 w-[180px] flex flex-col gap-2xs animate-fade-in">
+                <div className="text-[10px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
+                  Countdown Timer
+                </div>
+
+                {timerPresets.map((seconds) => (
+                  <div
+                    key={seconds}
+                    className="flex items-center justify-between hover:bg-background-secondary rounded-sm pr-xs text-[10px] h-6 group"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        onStartTimer(seconds)
+                        setIsTimerDropdownOpen(false)
+                      }}
+                      className="text-left text-[10px] h-6 justify-start flex-1 hover:bg-transparent px-2xs"
+                    >
+                      Start {getPresetLabel(seconds)} Timer
+                    </Button>
+                    {seconds !== 300 && seconds !== 600 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onRemoveTimerPreset(seconds)
+                        }}
+                        className="text-text-muted hover:text-status-recording h-auto p-[2px]"
+                        title="Remove preset"
+                        aria-label="Remove preset"
+                      >
+                        <Trash size={11} />
+                      </Button>
+                    )}
+                  </div>
+                ))}
+
+                <div className="h-[1px] bg-border-subtle my-[2px]" />
+                <div className="text-[9px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
+                  Custom Duration
+                </div>
+                <div className="flex items-center gap-xs px-2xs py-[2px]">
+                  <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
+                    <Input
+                      type="number"
+                      min="0"
+                      max="599"
+                      value={customMin}
+                      onChange={(e) => setCustomMin(e.target.value)}
+                      className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
+                      placeholder="Min"
+                      aria-label="Custom timer minutes"
+                    />
+                    <span className="text-[9px] text-text-muted ml-[2px]">m</span>
+                  </div>
+                  <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
+                    <Input
+                      type="number"
+                      min="0"
+                      max="59"
+                      value={customSec}
+                      onChange={(e) => setCustomSec(e.target.value)}
+                      className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
+                      placeholder="Sec"
+                      aria-label="Custom timer seconds"
+                    />
+                    <span className="text-[9px] text-text-muted ml-[2px]">s</span>
+                  </div>
+                </div>
+                <div className="flex gap-xs px-2xs py-[2px] mt-2xs">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const m = parseInt(customMin) || 0
+                      const s = parseInt(customSec) || 0
+                      const totalSeconds = m * 60 + s
+                      if (totalSeconds > 0) {
+                        onStartTimer(totalSeconds)
+                        setIsTimerDropdownOpen(false)
+                      } else {
+                        onNotify('Please enter a duration greater than 0', 'danger')
+                      }
+                    }}
+                    className="flex-1 text-[9px] h-5 py-0"
+                  >
+                    Start
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const m = parseInt(customMin) || 0
+                      const s = parseInt(customSec) || 0
+                      const totalSeconds = m * 60 + s
+                      if (totalSeconds > 0) {
+                        onAddTimerPreset(totalSeconds)
+                        onNotify('Preset saved!', 'success')
+                      } else {
+                        onNotify('Please enter a duration greater than 0', 'danger')
+                      }
+                    }}
+                    className="flex-1 text-[9px] h-5 py-0"
+                  >
+                    Save
+                  </Button>
+                </div>
+
+                <div className="h-[1px] bg-border-subtle my-[2px]" />
+                <div className="flex gap-2xs">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onStopTimer()
+                      setIsTimerDropdownOpen(false)
+                    }}
+                    className="flex-1 text-[10px] h-6"
+                  >
+                    Stop
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      onResetTimer()
+                      setIsTimerDropdownOpen(false)
+                    }}
+                    className="flex-1 text-[10px] h-6"
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onOpenSettings}
+            title="Settings"
+            aria-label="Settings"
+            className="text-[11px] font-semibold h-7"
+          >
+            <Gear size={13} weight="bold" />
+            {!iconOnly && <span>Settings</span>}
+          </Button>
+
+          {overflowMenu ? (
+            <Dropdown
+              align="right"
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="More header actions"
+                  title="More header actions"
+                  className="h-7 w-7 p-0 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary"
+                >
+                  <DotsThree size={16} weight="bold" aria-hidden />
+                </Button>
+              }
+              items={overflowItems}
+            />
+          ) : (
+            <>
+              <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+              <SegmentedControl
+                aria-label="Theme"
+                items={THEME_ITEMS}
+                value={theme}
+                onChange={(value) => onThemeChange(value as 'dark' | 'light' | 'system')}
+                className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs max-w-[150px] shrink-0 capitalize"
+              />
+            </>
+          )}
+        </div>
+      </header>
+    </>
   )
 }

@@ -16,7 +16,8 @@ import {
   usePresentationStore,
   useScriptureStore,
   useServiceFlowStore,
-  useSettingsStore
+  useSettingsStore,
+  useServiceEventStore
 } from '../stores'
 
 /** Shared boot clock for VRS-067 timing diagnostics (signalReady vs last-project). */
@@ -140,6 +141,16 @@ export function useAppBoot(opts: {
         boot_settings_ms: settingsMs,
         ...(mem ? formatMemorySample({ ...mem, ...readJsHeapMemory() }) : {})
       })
+
+      const openRun = await useServiceEventStore.getState().hydrateOpenRun()
+      if (openRun?.status === 'INTERRUPTED') {
+        useServiceEventStore
+          .getState()
+          .setFallbackNotice(
+            'A previous service was interrupted. End or discard it before starting a new one.'
+          )
+        toast('Interrupted service recovered — end or discard it from the header.', 'warning')
+      }
 
       scheduleDeferredEnabledOutputs()
 

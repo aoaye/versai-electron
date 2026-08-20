@@ -127,6 +127,13 @@
       "when": 1787700000000,
       "tag": "0017_scripture_fts",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1787800000000,
+      "tag": "0018_service_events",
+      "breakpoints": true
     }
   ]
 }

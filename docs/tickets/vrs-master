@@ -413,7 +413,7 @@ Extract seven App effects into colocated hooks. Slide-bridge stays; no dialog un
 ### VRS-097 — Unify All Output Rendering Through One Compositor
 Stage, stream, and media overlay stop reimplementing slide rendering; resolve unimplemented `OutputProfile` layouts and unused `margins`.
 
-### VRS-098 — Split IPC into Domain Modules and Retire Raw SQL Channels
+### VRS-098 — Split IPC into Domain Modules and Retire Raw SQL Channels (Complete)
 Per-domain `Versai*Api` interfaces (absorbed from VRS-092), handler modules, `wrapHandler()` envelope + validation, remove `db:query`/`db:execute`. **Takes the raw SQL/FS bullet from VRS-082.**
 
 ### VRS-099 — Establish Single Ownership for Slides and Settings State
@@ -613,7 +613,7 @@ Scripture library Semantic search uses `retrieval.search` + hydrate; Low/Normal/
 ### VRS-134 — Spike Transcription Backends Against Latency Targets
 Three axes measured separately — model family (Whisper, Moonshine v2, and feasibility-gated Qwen3-ASR 0.6B), decode policy (LocalAgreement-2 re-decode, **AlignAtt**, VAD-gated decode-once, native increments, and Qwen prefix rollback), and runtime/process placement — on low / mid / high-end hardware against the §61 targets. Adds worship/singing-with-BGM cases, cold load/warm-up/first-hypothesis timing, context-prompt A/B tests, and a Windows/macOS/Linux packaging matrix. **Outcome: Moonshine tiny for v1 (VRS-137); whisper.cpp sidecar when spoken language is not English (VRS-149).** Qwen's official `streaming` path still re-feeds accumulated audio and MLX is Apple-Silicon-specific; labels do not bypass sustained RTF and packaging evidence.
 
-### VRS-135 — Add Audio Capture and Device Selection (In review)
+### VRS-135 — Add Audio Capture and Device Selection (Complete)
 Device enumeration, permissions, AudioWorklet PCM pipeline, level meter, and configurable processing that can be disabled for clean mixer feeds. See `docs/tickets/vrs-135.md` / `logs/vrs-135-log.md`.
 
 ### VRS-136 — Add Voice Activity Detection (In review)
@@ -628,7 +628,7 @@ Committed text plus provisional tail, bounded rolling audio window, correction e
 ### VRS-139 — Ship the Live Transcript Panel (Complete)
 Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription.
 
-### VRS-140 — Add Transcription Context Layers (In review)
+### VRS-140 — Add Transcription Context Layers (Complete)
 Global / session / mode / current / recent vocabulary biasing, mapped onto whatever the active provider supports.
 
 ### VRS-141 — Add Optional Local Service Recording
@@ -686,7 +686,7 @@ Development/test transport proving transcript and suggestion event parity, recon
 > with VRS-161 supplying the event foundation. VRS-170 is an optional measured enhancement; VRS-171 enables only
 > the automation levels that VRS-169 explicitly passes.
 
-### VRS-161 — Establish an Authoritative Service Event Stream
+### VRS-161 — Establish an Authoritative Service Event Stream (In review)
 Add explicit service-run boundaries and an append-only, typed event stream for operator actions and resulting
 Live presentation facts. Persist deterministic ordering, corrections, interruption recovery, and responsive
 Start/End Service controls without placing database work on the render path. This is the measurement and

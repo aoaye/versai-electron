@@ -1,0 +1,155 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import { wrapHandler } from '../wrapHandler'
+import { getMainWindow } from '../../windowManager'
+import {
+  SERVICE_EVENT_TYPES,
+  parseServiceEventPayload,
+  type ServiceEventInput,
+  type ServiceEventType,
+  type StartServiceRunInput
+} from '../../../shared/serviceEvents'
+import * as serviceEventRepository from '../../../db/repositories/serviceEventRepository'
+
+function isOperatorSender(event: { sender: { id: number } }): boolean {
+  const main = getMainWindow()
+  return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
+}
+
+function unauthorized(): { success: false; error: { message: string } } {
+  return { success: false, error: { message: 'Unauthorized' } }
+}
+
+const startSourceSchema = z.enum(['EXPLICIT', 'FIRST_LIVE', 'RECORDING', 'TRANSCRIPTION'])
+
+const startRunSchema = z.tuple([
+  z.object({
+    title: z.string().min(1),
+    planId: z.string().nullable().optional(),
+    startSource: startSourceSchema,
+    startedAt: z.union([z.date(), z.string(), z.number()]).optional()
+  })
+])
+
+const endRunSchema = z.tuple([
+  z.string().min(1),
+  z.union([z.date(), z.string(), z.number()]).optional()
+])
+
+const discardRunSchema = z.tuple([z.string().min(1)])
+
+const eventInputSchema = z.object({
+  eventType: z.enum(SERVICE_EVENT_TYPES as unknown as [ServiceEventType, ...ServiceEventType[]]),
+  dataLevel: z.enum(['FACTUAL', 'INTERPRETED', 'SYNTHESIZED']).optional(),
+  source: z.enum(['OPERATOR', 'SYSTEM', 'FALLBACK']),
+  startMs: z.number().int().nonnegative().optional(),
+  endMs: z.number().int().nonnegative().nullable().optional(),
+  observedAt: z.union([z.date(), z.string(), z.number()]).optional(),
+  confidence: z.number().nullable().optional(),
+  payload: z.unknown(),
+  parentEventId: z.string().nullable().optional(),
+  supersedesEventId: z.string().nullable().optional()
+})
+
+const appendSchema = z.tuple([z.string().min(1), eventInputSchema])
+const appendBatchSchema = z.tuple([z.string().min(1), z.array(eventInputSchema).min(1)])
+const listSchema = z.tuple([
+  z.string().min(1),
+  z
+    .object({
+      afterSequence: z.number().int().nonnegative().optional(),
+      limit: z.number().int().positive().optional()
+    })
+    .optional()
+])
+
+function toDate(value: Date | string | number | undefined): Date | undefined {
+  if (value === undefined) return undefined
+  if (value instanceof Date) return value
+  return new Date(value)
+}
+
+function normalizeEventInput(raw: z.infer<typeof eventInputSchema>): ServiceEventInput {
+  const eventType = raw.eventType
+  const payload = parseServiceEventPayload(eventType, raw.payload)
+  return {
+    eventType,
+    dataLevel: raw.dataLevel,
+    source: raw.source,
+    startMs: raw.startMs,
+    endMs: raw.endMs,
+    observedAt: toDate(raw.observedAt),
+    confidence: raw.confidence,
+    payload,
+    parentEventId: raw.parentEventId,
+    supersedesEventId: raw.supersedesEventId
+  }
+}
+
+export function registerServiceEventsHandlers(): void {
+  ipcMain.handle('serviceEvents:startRun', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async (input) => {
+      const startedAt = toDate(input.startedAt as Date | string | number | undefined)
+      const body: StartServiceRunInput = {
+        title: input.title,
+        planId: input.planId,
+        startSource: input.startSource,
+        startedAt
+      }
+      return serviceEventRepository.startRun(body)
+    }, startRunSchema)(event, ...raw)
+  })
+
+  ipcMain.handle('serviceEvents:endRun', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
+      return serviceEventRepository.endRun(runId, toDate(endedAt))
+    }, endRunSchema)(event, ...raw)
+  })
+
+  ipcMain.handle(
+    'serviceEvents:discardRun',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (runId) => {
+        await serviceEventRepository.discardRun(runId)
+      }, discardRunSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle('serviceEvents:append', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async (runId, eventInput) => {
+      return serviceEventRepository.append(runId, normalizeEventInput(eventInput))
+    }, appendSchema)(event, ...raw)
+  })
+
+  ipcMain.handle(
+    'serviceEvents:appendBatch',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (runId, events) => {
+        return serviceEventRepository.appendBatch(
+          runId,
+          events.map((e) => normalizeEventInput(e))
+        )
+      }, appendBatchSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle('serviceEvents:getOpenRun', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => serviceEventRepository.getOpenRun())(event)
+  })
+
+  ipcMain.handle('serviceEvents:list', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(
+      async (runId: string, options?: { afterSequence?: number; limit?: number }) => {
+        return serviceEventRepository.list(runId, options ?? {})
+      },
+      listSchema
+    )(event, ...raw)
+  })
+}

@@ -5,7 +5,7 @@ import { registerIpcHandlers } from './ipc/registerIpcHandlers'
 import { installMediaPermissionHandler } from './audio/mediaPermissions'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
-import { initDatabase, isDatabaseInitialized } from '../db'
+import { initDatabase, isDatabaseInitialized, markInterruptedOnStartup } from '../db'
 import { startCanonicalBackfill } from './canonicalBackfillDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
@@ -52,6 +52,7 @@ app.whenReady().then(() => {
   // Initialize SQLite database and run migrations
   try {
     initDatabase()
+    markInterruptedOnStartup()
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)

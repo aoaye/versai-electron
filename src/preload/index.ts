@@ -63,6 +63,15 @@ const api: VersaiAPI = {
     updateContext: (layers) => ipcRenderer.invoke('transcription:update-context', layers),
     getContext: () => ipcRenderer.invoke('transcription:get-context')
   },
+  serviceEvents: {
+    startRun: (input) => ipcRenderer.invoke('serviceEvents:startRun', input),
+    endRun: (runId, endedAt) => ipcRenderer.invoke('serviceEvents:endRun', runId, endedAt),
+    discardRun: (runId) => ipcRenderer.invoke('serviceEvents:discardRun', runId),
+    append: (runId, event) => ipcRenderer.invoke('serviceEvents:append', runId, event),
+    appendBatch: (runId, events) => ipcRenderer.invoke('serviceEvents:appendBatch', runId, events),
+    getOpenRun: () => ipcRenderer.invoke('serviceEvents:getOpenRun'),
+    list: (runId, options) => ipcRenderer.invoke('serviceEvents:list', runId, options)
+  },
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),
     open: (path) => ipcRenderer.invoke('project:open', path),

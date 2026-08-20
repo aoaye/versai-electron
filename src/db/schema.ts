@@ -1,4 +1,12 @@
-import { sqliteTable, text, integer, primaryKey, index, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  primaryKey,
+  index,
+  uniqueIndex
+} from 'drizzle-orm/sqlite-core'
 
 // 1. Songs Table
 export const songs = sqliteTable('songs', {
@@ -401,3 +409,45 @@ export const favoriteScriptures = sqliteTable('favorite_scriptures', {
   verseEnd: integer('verse_end').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
 })
+
+// 15. Service runs + factual event stream (VRS-161 / Epic 31)
+export const serviceRuns = sqliteTable('service_runs', {
+  id: text('id').primaryKey(),
+  /** Opaque optional association to ProjectMetadata.id — not a FK (VRS-083 owns plan reconciliation). */
+  planId: text('plan_id'),
+  title: text('title').notNull(),
+  startedAt: integer('started_at', { mode: 'timestamp' }).notNull(),
+  endedAt: integer('ended_at', { mode: 'timestamp' }),
+  startSource: text('start_source').notNull(),
+  status: text('status').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+})
+
+export const serviceEvents = sqliteTable(
+  'service_events',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    eventType: text('event_type').notNull(),
+    dataLevel: text('data_level').notNull(),
+    source: text('source').notNull(),
+    startMs: integer('start_ms').notNull(),
+    endMs: integer('end_ms'),
+    observedAt: integer('observed_at', { mode: 'timestamp' }).notNull(),
+    confidence: real('confidence'),
+    payloadJson: text('payload_json').notNull(),
+    parentEventId: text('parent_event_id'),
+    supersedesEventId: text('supersedes_event_id'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runSequenceUnique: uniqueIndex('service_events_run_sequence_unique').on(
+      table.serviceRunId,
+      table.sequence
+    ),
+    runStartMsIdx: index('service_events_run_start_ms_idx').on(table.serviceRunId, table.startMs)
+  })
+)
