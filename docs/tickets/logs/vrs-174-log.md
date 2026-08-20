@@ -75,3 +75,12 @@ Internal clock: `performance.now()` origin at run start → integer µs; ms proj
 - LTC/MTC decode and live adapters → VRS-175.
 - No renderer UI for mapping inspection yet (API only).
 - Implementation review gate still required before PR/merge.
+
+## Completion
+
+**Date:** 2026-08-20
+**Status:** Complete
+
+VRS-174 shipped the authoritative service clock (`performance.now()` origin), append-only
+`clock_mapping_segments`, pure mapping helpers, adapters (including `audioSampleAdapter`), and
+operator-gated `serviceClock:*` IPC. Unblocks VRS-141 recording sample→service-time alignment.

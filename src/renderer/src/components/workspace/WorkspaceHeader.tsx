@@ -88,6 +88,10 @@ export interface WorkspaceHeaderProps {
   onEndService?: () => void
   onDiscardService?: () => void
   onDismissServiceFallbackNotice?: () => void
+  /** VRS-141 optional local service recording */
+  recordingActive?: boolean
+  onOpenRecordingPreflight?: () => void
+  onStopRecording?: () => void
 }
 
 export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
@@ -133,7 +137,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onStartService,
   onEndService,
   onDiscardService,
-  onDismissServiceFallbackNotice
+  onDismissServiceFallbackNotice,
+  recordingActive = false,
+  onOpenRecordingPreflight,
+  onStopRecording
 }) => {
   const headerRef = useRef<HTMLElement>(null)
   const headerWidth = useElementWidth(headerRef)
@@ -192,6 +199,21 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               onClick: () => onStartService?.()
             }
           ]),
+    ...(recordingActive
+      ? [
+          {
+            id: 'stop-recording',
+            label: 'Stop Recording',
+            onClick: () => onStopRecording?.()
+          }
+        ]
+      : [
+          {
+            id: 'start-recording',
+            label: 'Start Recording…',
+            onClick: () => onOpenRecordingPreflight?.()
+          }
+        ]),
     { id: 'theme-dark', label: 'Theme: Dark', onClick: () => onThemeChange('dark') },
     { id: 'theme-light', label: 'Theme: Light', onClick: () => onThemeChange('light') },
     { id: 'theme-system', label: 'Theme: System', onClick: () => onThemeChange('system') },
@@ -222,6 +244,30 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             aria-label="Dismiss service fallback notice"
           >
             Dismiss
+          </Button>
+        </div>
+      ) : null}
+      {recordingActive ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="recording-active-banner"
+          className="px-md py-xs bg-status-recording/15 border-b border-status-recording/40 text-[11px] text-status-recording flex items-center justify-between gap-md"
+        >
+          <span className="min-w-0 truncate font-bold tracking-wide uppercase flex items-center gap-2xs">
+            <span className="h-2 w-2 rounded-full bg-status-recording animate-pulse" aria-hidden />
+            Recording in progress — local archive
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto p-0 text-status-recording hover:underline hover:bg-transparent font-bold"
+            onClick={() => onStopRecording?.()}
+            aria-label="Stop recording"
+            data-testid="recording-banner-stop"
+          >
+            Stop
           </Button>
         </div>
       ) : null}
@@ -392,6 +438,39 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                     className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
                   >
                     Start Service
+                  </Button>
+                )}
+                {recordingActive ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onStopRecording?.()}
+                    aria-label="Stop Recording"
+                    title="Stop Recording"
+                    aria-pressed={true}
+                    data-testid="stop-recording"
+                    className="text-[11px] font-semibold h-7 px-sm text-status-recording hover:text-status-recording"
+                  >
+                    <span
+                      className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
+                      aria-hidden
+                    />
+                    REC
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onOpenRecordingPreflight?.()}
+                    aria-label="Start Recording"
+                    title="Start Recording"
+                    aria-pressed={false}
+                    data-testid="start-recording"
+                    className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+                  >
+                    Record
                   </Button>
                 )}
               </div>

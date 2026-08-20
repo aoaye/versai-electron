@@ -766,7 +766,7 @@ ChordPro/OpenSong/OpenLyrics import/export. Song/chord editing and format round-
 > optional-device failure. One ordinary Stage output remains Core Free; simultaneous Stage profiles and specialist
 > production transports use stable Production Pro capabilities.
 
-### VRS-174 — Establish the Authoritative Service Clock and Clock-Mapping Contract
+### VRS-174 — Establish the Authoritative Service Clock and Clock-Mapping Contract (Complete)
 Own one monotonic clock per service run and append mapping segments for recording samples, media PTS, transcripts,
 wall time, and future frame sources. Discontinuities never rewrite history or allow an external source to replace
 service time.

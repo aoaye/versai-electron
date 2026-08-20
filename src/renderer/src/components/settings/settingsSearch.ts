@@ -190,6 +190,30 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['vad', 'sensitivity', 'threshold', 'noise', 'conservative']
   },
   {
+    id: 'service-recording-default',
+    section: 'audio',
+    label: 'Record services by default',
+    keywords: ['recording', 'record', 'archive', 'consent', 'policy', 'default']
+  },
+  {
+    id: 'service-recording-retention-days',
+    section: 'audio',
+    label: 'Recording retention days',
+    keywords: ['recording', 'retention', 'days', 'delete', 'expire']
+  },
+  {
+    id: 'service-recording-max-gb',
+    section: 'audio',
+    label: 'Recording storage cap',
+    keywords: ['recording', 'storage', 'gb', 'disk', 'quota', 'cap']
+  },
+  {
+    id: 'service-recording-wipe',
+    section: 'audio',
+    label: 'Delete all recordings',
+    keywords: ['recording', 'wipe', 'delete', 'clear', 'archive']
+  },
+  {
     id: 'keyboard-shortcuts',
     section: 'shortcuts',
     label: 'Custom Keyboard Shortcuts',

@@ -21,6 +21,10 @@ export async function runLiveAudioCaptureCycle(
   const settings = useSettingsStore.getState()
   const processing = settings.audioProcessingEnabled !== false
   if (!settings.audioCaptureEnabled) {
+    // Keep the MediaStream alive while an optional service recording tee is active (VRS-141).
+    if (audioCaptureService.isRecordingTeeEnabled) {
+      return null
+    }
     audioCaptureService.stop()
     store.setIsCapturing(false)
     store.setLevelRms(0)
