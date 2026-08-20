@@ -1,4 +1,5 @@
 import { AUDIO_SAMPLE_RATE } from './audioCapture'
+import type { TranscriptionContext } from './transcriptionContext'
 
 /** Live transcription types (VRS-137). Timing evidence only — not verse search. */
 
@@ -50,6 +51,8 @@ export interface TranscriptionEngine {
   notifySpeechEnd?(): void
   /** Discard pending PCM (VAD session reset / capture pause). */
   resetBuffer?(): void
+  /** Apply biasing context when `capabilities.contextPrompt` (or similar) is supported. */
+  updateContext?(context: TranscriptionContext): Promise<void>
   onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void
   stop(): Promise<void>
 }

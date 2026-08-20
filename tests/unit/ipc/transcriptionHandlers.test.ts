@@ -8,6 +8,7 @@ import { getMainWindow } from '../../../src/main/windowManager'
 import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
 import type { TranscriptionHypothesis } from '../../../src/shared/transcription'
 import { setTranscriptStabilizerForTests } from '../../../src/main/transcription/transcriptStabilizer'
+import { TranscriptionContextStack } from '../../../src/main/transcription/transcriptionContextStack'
 
 jest.mock('electron', () => ({
   ipcMain: {
@@ -47,6 +48,9 @@ describe('transcription IPC handlers', () => {
     setTranscriptionHostForTests(
       new TranscriptionHost({
         inProcess: true,
+        contextStack: new TranscriptionContextStack({
+          listBookDisplayNames: () => ['John']
+        }),
         createEngine: () => ({
           id: 'inject',
           capabilities: { languages: ['en'], contextPrompt: false },
@@ -101,6 +105,32 @@ describe('transcription IPC handlers', () => {
       success: false,
       error: { message: 'Unauthorized' }
     })
+    const updateContext = registeredHandle('transcription:update-context')
+    await expect(updateContext({ sender: { id: 99 } }, { mode: 'scripture' })).resolves.toEqual({
+      success: false,
+      error: { message: 'Unauthorized' }
+    })
+  })
+
+  it('updates context for the operator without requiring an engine restart', async () => {
+    const start = registeredHandle('transcription:start')
+    const updateContext = registeredHandle('transcription:update-context')
+    const getContext = registeredHandle('transcription:get-context')
+    const operator = { sender: { id: 1 } }
+    await start(operator)
+    const result = await updateContext(operator, {
+      mode: 'scripture',
+      session: ['Easter']
+    })
+    expect(result.success).toBe(true)
+    await expect(getContext(operator)).resolves.toEqual(
+      expect.objectContaining({
+        success: true,
+        data: expect.objectContaining({
+          vocabulary: expect.arrayContaining(['Easter', 'Bible scripture', 'John'])
+        })
+      })
+    )
   })
 
   it('broadcasts a stabilized snapshot when the host emits a hypothesis', async () => {

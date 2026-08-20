@@ -6,6 +6,7 @@ import {
   setTranscriptionHostForTests,
   type UtilityChild
 } from '../../../src/main/transcription/transcriptionHost'
+import { TranscriptionContextStack } from '../../../src/main/transcription/transcriptionContextStack'
 import { withMlLock } from '../../../src/main/transcription/mlSerialize'
 import {
   createTranscriptionBackend,
@@ -66,6 +67,40 @@ describe('TranscriptionHost', () => {
     expect(texts).toContain('fixture')
     await host.stop()
     expect(host.getStatus().phase).toBe('idle')
+  })
+
+  it('updates session context without restarting and no-ops when the engine ignores prompts', async () => {
+    const start = jest.fn(async () => undefined)
+    const host = new TranscriptionHost({
+      inProcess: true,
+      contextStack: new TranscriptionContextStack({
+        listBookDisplayNames: () => ['John']
+      }),
+      createEngine: () => ({
+        id: 'inject',
+        capabilities: { languages: ['en'], contextPrompt: false },
+        start,
+        pushAudio: () => undefined,
+        onHypothesis: () => () => undefined,
+        stop: async () => undefined
+      })
+    })
+    await host.start()
+    expect(start).toHaveBeenCalledTimes(1)
+    await expect(host.updateContext({ mode: 'scripture', session: ['Plan A'] })).resolves.toEqual(
+      expect.objectContaining({
+        vocabulary: expect.arrayContaining(['John', 'Plan A'])
+      })
+    )
+    await host.updateContext({ session: ['Plan B'] })
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(host.getContext().vocabulary).toContain('Plan B')
+    expect(host.getContext().vocabulary).not.toContain('Plan A')
+    await host.updateContext({ recent: ['stale'] })
+    expect(host.getContext().previousTranscript).toBe('stale')
+    await host.stop()
+    expect(host.getContext().previousTranscript).toBeUndefined()
+    expect(host.getContext().vocabulary).toContain('Plan B')
   })
 
   it('forks a utility child on start, kills it on stop, and rejects start errors immediately', async () => {

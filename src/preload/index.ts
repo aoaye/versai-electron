@@ -59,7 +59,9 @@ const api: VersaiAPI = {
       return () => {
         ipcRenderer.removeListener('transcription:stabilized', handler)
       }
-    }
+    },
+    updateContext: (layers) => ipcRenderer.invoke('transcription:update-context', layers),
+    getContext: () => ipcRenderer.invoke('transcription:get-context')
   },
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),

@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-139
 **Epic:** 28 — Live Audio & Transcription
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-19
 
 ## Design Review
@@ -109,3 +109,9 @@ Security: no medium+ issues (operator-only existing IPC; hide does not stop ASR)
 **Overall:** **PASS** (worst dimension = PASS)
 
 No remaining iteration-1 defects. No Epic 29 expansion.
+
+## Completion Summary
+
+**Merged:** 2026-08-19 — PR #58 (`d0d8994`)
+
+Shipped an optional live transcript panel in the existing resizable right/output column (`OutputPreviewColumn` + `LiveTranscriptPanel`). Committed vs provisional text are visually and aria-distinct; hide persists as `liveTranscriptVisible` and does not stop capture/ASR. `OutputPreview` stays mounted across hide toggles; `useStabilizedTranscript` ignores a late `getStabilized` after live events. Restored from Live Audio settings. Quality gates green; implementation review PASS after one CHANGES_REQUIRED iteration.

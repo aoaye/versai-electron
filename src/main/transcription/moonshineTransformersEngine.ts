@@ -5,6 +5,7 @@ import {
   type TranscriptionConfig,
   defaultTranscriptionConfig
 } from '../../shared/transcription'
+import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { withMlLock } from './mlSerialize'
 
 export type AsrFn = (pcm: Float32Array, sampleRate: number) => Promise<string>
@@ -67,6 +68,11 @@ export class MoonshineTransformersEngine {
     await this.stop()
     this.config = defaultTranscriptionConfig(config)
     this.asr = await this.createAsr(this.config)
+  }
+
+  /** Moonshine tiny Transformers path has no prompt API in v1 — intentional no-op. */
+  async updateContext(context: TranscriptionContext): Promise<void> {
+    void context
   }
 
   async decodeWindow(pcm: Float32Array): Promise<string> {

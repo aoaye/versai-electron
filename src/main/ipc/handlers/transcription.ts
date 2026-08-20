@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../../shared/transcription'
+import type { TranscriptionContextLayers } from '../../../shared/transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
@@ -33,6 +34,24 @@ function parseConfig(raw: unknown): Partial<TranscriptionConfig> | undefined {
   const parsed = configSchema.safeParse(raw)
   if (!parsed.success) {
     throw new Error('Invalid transcription config')
+  }
+  return parsed.data
+}
+
+const stringList = z.array(z.string()).optional()
+const layersSchema = z.object({
+  global: stringList,
+  session: stringList,
+  mode: z.enum(['scripture', 'song', 'sermon', 'general']).optional(),
+  current: stringList,
+  recent: stringList,
+  language: z.string().optional()
+})
+
+function parseContextLayers(raw: unknown): TranscriptionContextLayers {
+  const parsed = layersSchema.safeParse(raw ?? {})
+  if (!parsed.success) {
+    throw new Error('Invalid transcription context')
   }
   return parsed.data
 }
@@ -86,5 +105,20 @@ export function registerTranscriptionHandlers(): void {
   ipcMain.handle('transcription:get-stabilized', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => getTranscriptStabilizer().getSnapshot())(event)
+  })
+
+  ipcMain.handle(
+    'transcription:update-context',
+    async (event: IpcMainInvokeEvent, raw?: unknown) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async () => getTranscriptionHost().updateContext(parseContextLayers(raw)))(
+        event
+      )
+    }
+  )
+
+  ipcMain.handle('transcription:get-context', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => getTranscriptionHost().getContext())(event)
   })
 }

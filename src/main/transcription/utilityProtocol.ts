@@ -1,4 +1,5 @@
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../shared/transcription'
+import type { TranscriptionContext } from '../../shared/transcriptionContext'
 
 export type UtilityToHost =
   | { type: 'ready' }
@@ -14,4 +15,5 @@ export type HostToUtility =
   | { type: 'speech-end' }
   | { type: 'reset' }
   | { type: 'ml-lock-ack' }
+  | { type: 'update-context'; context: TranscriptionContext }
   | { type: 'stop' }

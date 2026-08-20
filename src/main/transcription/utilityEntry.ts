@@ -1,6 +1,7 @@
 import { parentPort } from 'node:worker_threads'
 import { DecodeScheduler } from './decodeScheduler'
 import { MoonshineTransformersEngine } from './moonshineTransformersEngine'
+import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import type { HostToUtility, UtilityToHost } from './utilityProtocol'
 
 interface ParentPort {
@@ -37,8 +38,10 @@ async function withHostMlLock<T>(fn: () => Promise<T>): Promise<T> {
 const inner = new MoonshineTransformersEngine()
 const decoder = {
   id: inner.id,
+  capabilities: inner.capabilities,
   decodeWindow: (pcm: Float32Array) => withHostMlLock(() => inner.decodeWindow(pcm)),
-  stop: () => inner.stop()
+  stop: () => inner.stop(),
+  updateContext: (context: TranscriptionContext) => inner.updateContext(context)
 }
 const scheduler = new DecodeScheduler(decoder, (error) => {
   send({
@@ -81,6 +84,10 @@ async function handle(message: HostToUtility): Promise<void> {
     }
     if (message.type === 'reset') {
       scheduler.resetBuffer()
+      return
+    }
+    if (message.type === 'update-context') {
+      await scheduler.updateContext(message.context)
       return
     }
     if (message.type === 'stop') {

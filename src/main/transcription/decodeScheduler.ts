@@ -1,16 +1,20 @@
 import { AUDIO_QUEUE_CAPACITY_MS } from '../../shared/audioCapture'
 import type { VadEvent } from '../../shared/audioVad'
 import {
+  type TranscriptionCapabilities,
   type TranscriptionConfig,
   type TranscriptionEngine,
   type TranscriptionHypothesis,
   defaultTranscriptionConfig
 } from '../../shared/transcription'
+import type { TranscriptionContext } from '../../shared/transcriptionContext'
 
 export type WindowDecoder = {
   readonly id: string
+  readonly capabilities?: TranscriptionCapabilities
   decodeWindow: (pcm: Float32Array) => Promise<string>
   stop: () => Promise<void>
+  updateContext?: (context: TranscriptionContext) => Promise<void>
 }
 
 /**
@@ -18,7 +22,6 @@ export type WindowDecoder = {
  * inputs — they never become `shouldDecode` on the engine interface.
  */
 export class DecodeScheduler implements TranscriptionEngine {
-  readonly capabilities = { languages: ['en'], contextPrompt: false }
   private config = defaultTranscriptionConfig()
   private buffer = new Float32Array(0)
   private audioTimeMs = 0
@@ -37,6 +40,10 @@ export class DecodeScheduler implements TranscriptionEngine {
     return this.decoder.id
   }
 
+  get capabilities(): TranscriptionCapabilities {
+    return this.decoder.capabilities ?? { languages: ['en'], contextPrompt: false }
+  }
+
   async start(config: TranscriptionConfig): Promise<void> {
     this.config = defaultTranscriptionConfig(config)
     this.buffer = new Float32Array(0)
@@ -44,6 +51,10 @@ export class DecodeScheduler implements TranscriptionEngine {
     this.bufferStartMs = 0
     this.decoding = false
     this.running = true
+  }
+
+  async updateContext(context: TranscriptionContext): Promise<void> {
+    await this.decoder.updateContext?.(context)
   }
 
   pushAudio(pcm: Float32Array): void {

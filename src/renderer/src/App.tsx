@@ -7,6 +7,7 @@ import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
+import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
@@ -110,6 +111,7 @@ function App(): React.JSX.Element {
   const { toast } = useToast()
   useLiveAudioCapture()
   useLiveTranscription()
+  useTranscriptionContext()
 
   const { fetchInstalled } = useBibleStore()
 

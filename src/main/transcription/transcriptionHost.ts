@@ -19,6 +19,11 @@ import { DecodeScheduler } from './decodeScheduler'
 import { MoonshineTransformersEngine, type CreateAsrFn } from './moonshineTransformersEngine'
 import { withMlLock } from './mlSerialize'
 import type { HostToUtility, UtilityToHost } from './utilityProtocol'
+import type {
+  TranscriptionContext,
+  TranscriptionContextLayers
+} from '../../shared/transcriptionContext'
+import { TranscriptionContextStack } from './transcriptionContextStack'
 
 export type UtilityChild = {
   postMessage: (message: HostToUtility) => void
@@ -33,6 +38,7 @@ export interface TranscriptionHostOptions {
   fork?: ForkFn
   utilityModulePath?: string
   createEngine?: () => TranscriptionEngine
+  contextStack?: TranscriptionContextStack
 }
 
 export function createMoonshineTranscriptionEngine(options?: {
@@ -40,7 +46,16 @@ export function createMoonshineTranscriptionEngine(options?: {
   onDecodeError?: (error: unknown) => void
 }): TranscriptionEngine {
   const decoder = new MoonshineTransformersEngine(options)
-  const scheduler = new DecodeScheduler(decoder, options?.onDecodeError)
+  const scheduler = new DecodeScheduler(
+    {
+      id: decoder.id,
+      capabilities: decoder.capabilities,
+      decodeWindow: (pcm) => decoder.decodeWindow(pcm),
+      stop: () => decoder.stop(),
+      updateContext: (context) => decoder.updateContext(context)
+    },
+    options?.onDecodeError
+  )
   return {
     id: decoder.id,
     capabilities: decoder.capabilities,
@@ -51,6 +66,7 @@ export function createMoonshineTranscriptionEngine(options?: {
     pushAudio: (pcm) => scheduler.pushAudio(pcm),
     notifySpeechEnd: () => scheduler.notifySpeechEnd(),
     resetBuffer: () => scheduler.resetBuffer(),
+    updateContext: (context) => scheduler.updateContext(context),
     onHypothesis: (cb) => scheduler.onHypothesis(cb),
     stop: () => scheduler.stop()
   }
@@ -69,9 +85,21 @@ export class TranscriptionHost {
   private mlLockDepth = 0
   private mlLockRelease: (() => void) | null = null
   private startGeneration = 0
+  private readonly contextStack: TranscriptionContextStack
 
   constructor(options: TranscriptionHostOptions = {}) {
     this.options = options
+    this.contextStack = options.contextStack ?? new TranscriptionContextStack()
+  }
+
+  getContext(): TranscriptionContext {
+    return this.contextStack.getContext()
+  }
+
+  async updateContext(patch: TranscriptionContextLayers): Promise<TranscriptionContext> {
+    const context = this.contextStack.applyLayers(patch)
+    await this.forwardContext(context)
+    return context
   }
 
   getStatus(): TranscriptionStatus {
@@ -117,6 +145,7 @@ export class TranscriptionHost {
       }
       this.attachCapture()
       this.phase = 'running'
+      await this.forwardContext(this.contextStack.getContext())
     } catch (error: unknown) {
       if (generation !== this.startGeneration) return
       this.phase = 'error'
@@ -128,8 +157,17 @@ export class TranscriptionHost {
 
   async stop(): Promise<void> {
     this.startGeneration += 1
+    this.contextStack.applyLayers({ recent: [] })
     await this.detach()
     if (this.phase !== 'error') this.phase = 'idle'
+  }
+
+  private async forwardContext(context: TranscriptionContext): Promise<void> {
+    if (this.engine?.updateContext) {
+      await this.engine.updateContext(context)
+      return
+    }
+    this.child?.postMessage({ type: 'update-context', context })
   }
 
   resetSession(): void {

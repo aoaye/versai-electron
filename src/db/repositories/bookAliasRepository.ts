@@ -166,6 +166,20 @@ export function getBookAbbreviationForNumber(bookNumber: number, languageTag = '
   return abbrev ?? bookId
 }
 
+/** Display names for all books that have DISPLAY_NAME aliases (VRS-111 / VRS-140). */
+export function listBookDisplayNames(languageTag = 'en'): string[] {
+  ensureDisplayNameCache(languageTag)
+  const prefix = `${languageTag}:`
+  const names: string[] = []
+  for (const [key, alias] of displayNameCache ?? []) {
+    if (key.startsWith(prefix) && alias.trim()) names.push(alias.trim())
+  }
+  if (names.length === 0 && languageTag !== 'en') {
+    return listBookDisplayNames('en')
+  }
+  return names.sort((a, b) => a.localeCompare(b))
+}
+
 /** Reset caches — for unit tests only. */
 export function resetBookAliasCaches(): void {
   bookNumberToIdCache = null
