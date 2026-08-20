@@ -23,7 +23,10 @@ describe('AudioCaptureService', () => {
 
     Object.defineProperty(window, 'api', {
       configurable: true,
-      value: { audio: { pushFrame, resetVadSession } }
+      value: {
+        audio: { pushFrame, resetVadSession },
+        recording: { pushFrame: jest.fn() }
+      }
     })
 
     Object.defineProperty(navigator, 'mediaDevices', {

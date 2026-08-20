@@ -7,11 +7,13 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
-  Button
+  Button,
+  Input
 } from '../../ui'
 import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
+import { useServiceRecordingStore } from '../../../stores/serviceRecordingStore'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { LevelMeter } from '../LevelMeter'
@@ -30,9 +32,14 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioVadEnabled,
     audioVadSensitivity,
     liveTranscriptVisible,
+    recordingEnabledDefault,
+    recordingRetentionDays,
+    recordingMaxGb,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
+  const wipeAllRecordings = useServiceRecordingStore((s) => s.wipeAll)
+  const recordingError = useServiceRecordingStore((s) => s.lastError)
   const {
     deviceTopology,
     inspecting,
@@ -313,6 +320,120 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         >
           {Math.round(vadSensitivity * 100)}%
         </p>
+      </SettingsRow>
+
+      <SettingsRow id="service-recording-default" visible={show('service-recording-default')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="service-recording-default-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Record services by default
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Local preference only. A preflight dialog discloses this before each recording; you
+              can override for that run without changing this setting. Off by default.
+            </p>
+          </div>
+          <Switch
+            id="service-recording-default-toggle"
+            checked={recordingEnabledDefault === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ recordingEnabledDefault: checked })
+            }}
+            aria-label="Record services by default"
+            data-testid="service-recording-default-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow
+        id="service-recording-retention-days"
+        visible={show('service-recording-retention-days')}
+      >
+        <Label
+          htmlFor="service-recording-retention-days"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Recording retention (days)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Delete local recordings older than this many days. Set 0 to disable age-based deletion.
+        </p>
+        <Input
+          id="service-recording-retention-days"
+          type="number"
+          min={0}
+          max={3650}
+          value={recordingRetentionDays}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ recordingRetentionDays: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="Recording retention days"
+          data-testid="service-recording-retention-days"
+          className="mt-2xs max-w-[8rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="service-recording-max-gb" visible={show('service-recording-max-gb')}>
+        <Label
+          htmlFor="service-recording-max-gb"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Recording storage cap (GB)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Soft cap on total recording size. Oldest files are removed first. Set 0 to disable.
+        </p>
+        <Input
+          id="service-recording-max-gb"
+          type="number"
+          min={0}
+          max={1000}
+          step={1}
+          value={recordingMaxGb}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ recordingMaxGb: Math.max(0, value) })
+          }}
+          aria-label="Recording storage cap in gigabytes"
+          data-testid="service-recording-max-gb"
+          className="mt-2xs max-w-[8rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="service-recording-wipe" visible={show('service-recording-wipe')}>
+        <div className="flex flex-col gap-2xs max-w-lg">
+          <Label className="text-xs font-semibold text-text-secondary">Delete all recordings</Label>
+          <p className="text-[10px] text-text-muted">
+            Permanently removes every local service recording and its metadata sidecar from this
+            computer. Stop any active recording first.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2xs w-fit text-action-danger"
+            data-testid="service-recording-wipe"
+            onClick={() => {
+              const ok = window.confirm(
+                'Delete all local service recordings? This cannot be undone.'
+              )
+              if (!ok) return
+              void wipeAllRecordings().then((success) => {
+                if (!success && recordingError) {
+                  window.alert(recordingError)
+                }
+              })
+            }}
+          >
+            Wipe recordings
+          </Button>
+        </div>
       </SettingsRow>
     </SettingsSectionChrome>
   )

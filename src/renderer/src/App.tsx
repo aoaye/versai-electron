@@ -72,8 +72,10 @@ import {
   useBibleStore,
   useScriptureStore,
   useSlideStore,
-  useServiceEventStore
+  useServiceEventStore,
+  useServiceRecordingStore
 } from './stores'
+import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
 import { scriptureRefsMatch, toScriptureRef } from '../../shared/scriptureReference'
@@ -289,6 +291,8 @@ function App(): React.JSX.Element {
   const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)
   const serviceFallbackNotice = useServiceEventStore((s) => s.fallbackNotice)
   const serviceLastError = useServiceEventStore((s) => s.lastError)
+  const recordingActive = useServiceRecordingStore((s) => s.active)
+  const recordingLastError = useServiceRecordingStore((s) => s.lastError)
 
   useEffect(() => {
     useServiceEventStore
@@ -343,6 +347,20 @@ function App(): React.JSX.Element {
     if (!ok) return
     void useServiceEventStore.getState().discardRun()
   }, [])
+
+  const handleOpenRecordingPreflight = useCallback(() => {
+    useServiceRecordingStore.getState().openPreflight()
+  }, [])
+
+  const handleStopRecording = useCallback(() => {
+    void useServiceRecordingStore.getState().stopRecording()
+  }, [])
+
+  useEffect(() => {
+    if (!recordingLastError) return
+    toast(recordingLastError, 'danger')
+    useServiceRecordingStore.getState().clearError()
+  }, [recordingLastError, toast])
 
   const previewSlides = useMemo(
     () => selectPreviewSlides(transientPreviewSlides, activeServiceId, slidesByItemId),
@@ -1922,7 +1940,12 @@ function App(): React.JSX.Element {
           onDismissServiceFallbackNotice={() =>
             useServiceEventStore.getState().clearFallbackNotice()
           }
+          recordingActive={recordingActive}
+          onOpenRecordingPreflight={handleOpenRecordingPreflight}
+          onStopRecording={handleStopRecording}
         />
+
+        <RecordingPreflightDialog />
 
         {/* 2. Main Workspace Layout */}
         <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">

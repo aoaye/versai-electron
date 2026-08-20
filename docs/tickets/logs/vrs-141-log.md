@@ -1,0 +1,71 @@
+# VRS-141 — Add optional local service recording
+
+**Ticket:** VRS-141
+**Epic:** 28 — Live Audio & Transcription
+**Status:** In progress
+**Opened:** 2026-08-20
+
+## Design Review
+
+**Date:** 2026-08-20
+**Tree:** `vrs-141`
+**Verdict:** **Proceed** (blockers VRS-161/174/180 now Complete)
+
+### Blast radius
+
+| Module                           | Why                                                       |
+| -------------------------------- | --------------------------------------------------------- |
+| Settings                         | `recordingEnabledDefault`, retention days/GB, wipe        |
+| **New** recording service (main) | WAV/FLAC writer, multichannel PCM, retention job          |
+| Sidecar / DB row                 | serviceRunId, topology, sample count, clock mapping refs  |
+| Renderer                         | Preflight disclosure, start/stop, persistent indicator    |
+| Capture path                     | Tee multichannel frames to recorder; ASR remains mono tap |
+| VRS-161                          | `ensureServiceRunForFallback('RECORDING')` on start       |
+| VRS-174                          | Append AUDIO_SAMPLES mapping segment for recording        |
+| VRS-180                          | Persist device topology into recording metadata           |
+
+### Decisions
+
+- Default off; local userData only; one device; lossless WAV for v1 simplicity unless FLAC already available.
+- Consent/policy text logged as open question for user/legal.
+- No silent downmix of recorded channels.
+
+**Verdict:** Proceed.
+
+## Open consent / policy question (user / legal sign-off)
+
+**Date:** 2026-08-20
+
+Technical controls in this ticket do **not** constitute congregational consent or a retention
+policy. Before shipping recording to operators, confirm with product/legal:
+
+1. What disclosure text must appear in the preflight dialog (and any first-run notice)?
+2. Is a local “record by default” preference allowed for unmanaged installs, or only under an
+   organization policy?
+3. Who may wipe recordings, and must wipe be logged?
+4. Retention defaults (days / max GB) and whether they may be raised without admin approval.
+
+Until sign-off, the UI uses plain technical language (“local archive”, “never uploaded
+automatically”) and keeps recording **off** by default.
+
+## Implementation notes
+
+**Date:** 2026-08-20
+**Tree:** `vrs-141`
+
+### What shipped
+
+- Main-process WAV writer (`pcm_s16le`, interleaved, channel-preserving) under
+  `userData/recordings/` with JSON sidecars (serviceRunId, deviceId, AudioTopology, sampleRate,
+  sampleCount, serviceTimeOriginUs, clock mapping segment ids, discontinuities).
+- IPC `recording:start|stop|status|list|wipe|prune|addMappingSegment|recordDiscontinuity` +
+  `recording:push-frame`.
+- Worklet tee: mono mix remains ASR-only; when recording is enabled, interleaved Float32 is posted
+  without downmix.
+- Preflight dialog discloses local default and supports per-run override; persistent REC banner +
+  header control while active.
+- Settings: `recordingEnabledDefault` (false), retention days/GB, wipe-all.
+- Start path awaits `ensureServiceRunForLive({ startSource: 'RECORDING' })` and appends
+  `audioSampleAdapter` mapping via `serviceClock:appendMapping`.
+- Retention prune by mtime age and/or max GB; unit-tested with temp dirs.
+- V1 rejects multi-device aggregation (`assertSingleRecordingDevice`).

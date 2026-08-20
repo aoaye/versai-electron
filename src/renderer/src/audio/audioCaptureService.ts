@@ -156,6 +156,8 @@ export class AudioCaptureService {
   private startGeneration = 0
   private levelListeners = new Set<AudioLevelListener>()
   private errorListeners = new Set<AudioErrorListener>()
+  private recordingEnabled = false
+  private recordingChannelCount = 1
 
   get isRunning(): boolean {
     return this.running
@@ -167,6 +169,29 @@ export class AudioCaptureService {
 
   get currentGeneration(): number {
     return this.startGeneration
+  }
+
+  /** Native AudioContext sample rate of the active capture session (0 if stopped). */
+  get nativeSampleRate(): number {
+    return this.running ? this.sampleRate : 0
+  }
+
+  /** Channel count observed from the worklet while running (1+). */
+  get captureChannelCount(): number {
+    return this.running ? this.recordingChannelCount : 0
+  }
+
+  get isRecordingTeeEnabled(): boolean {
+    return this.recordingEnabled
+  }
+
+  /**
+   * Enable/disable the multichannel recording tee on the worklet.
+   * Does not start/stop capture — caller owns the MediaStream lifecycle.
+   */
+  setRecordingEnabled(enabled: boolean): void {
+    this.recordingEnabled = enabled
+    this.worklet?.port.postMessage({ recordingEnabled: enabled })
   }
 
   onLevel(listener: AudioLevelListener): () => void {
@@ -288,13 +313,29 @@ export class AudioCaptureService {
       }
 
       const worklet = new AudioWorkletNode(context, PROCESSOR_NAME)
-      worklet.port.onmessage = (event: MessageEvent<{ rms?: number; samples?: Float32Array }>) => {
+      worklet.port.onmessage = (
+        event: MessageEvent<{
+          rms?: number
+          samples?: Float32Array
+          interleaved?: Float32Array
+          channelCount?: number
+        }>
+      ) => {
         if (generation !== this.startGeneration) return
         const rms = typeof event.data?.rms === 'number' ? event.data.rms : 0
         this.emitLevel(rms)
+        if (typeof event.data?.channelCount === 'number' && event.data.channelCount > 0) {
+          this.recordingChannelCount = event.data.channelCount
+        }
         if (event.data?.samples) {
           this.ingestNative(event.data.samples)
         }
+        if (this.recordingEnabled && event.data?.interleaved) {
+          window.api.recording?.pushFrame(event.data.interleaved)
+        }
+      }
+      if (this.recordingEnabled) {
+        worklet.port.postMessage({ recordingEnabled: true })
       }
 
       const source = context.createMediaStreamSource(opened.stream)
@@ -371,6 +412,7 @@ export class AudioCaptureService {
 
   private teardown(): void {
     this.running = false
+    this.recordingChannelCount = 1
     this.nativeBuffer = new Float32Array(0)
     void window.api?.audio?.resetVadSession?.()
 

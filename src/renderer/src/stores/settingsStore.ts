@@ -61,6 +61,9 @@ export interface SettingsState {
   audioVadEnabled: boolean
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
+  recordingEnabledDefault: boolean
+  recordingRetentionDays: number
+  recordingMaxGb: number
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -150,6 +153,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioVadEnabled: true,
   audioVadSensitivity: 0.35,
   liveTranscriptVisible: true,
+  recordingEnabledDefault: false,
+  recordingRetentionDays: 30,
+  recordingMaxGb: 10,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -254,6 +260,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? Math.max(0, Math.min(1, res.data.audioVadSensitivity))
             : 0.35,
         liveTranscriptVisible: res.data.liveTranscriptVisible !== false,
+        recordingEnabledDefault: res.data.recordingEnabledDefault === true,
+        recordingRetentionDays:
+          typeof res.data.recordingRetentionDays === 'number'
+            ? Math.max(0, res.data.recordingRetentionDays)
+            : 30,
+        recordingMaxGb:
+          typeof res.data.recordingMaxGb === 'number' ? Math.max(0, res.data.recordingMaxGb) : 10,
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {

@@ -79,6 +79,17 @@ const api: VersaiAPI = {
     closeMapping: (segmentId, observationEndUs, closedAt) =>
       ipcRenderer.invoke('serviceClock:closeMapping', segmentId, observationEndUs, closedAt)
   },
+  recording: {
+    start: (input) => ipcRenderer.invoke('recording:start', input),
+    stop: () => ipcRenderer.invoke('recording:stop'),
+    status: () => ipcRenderer.invoke('recording:status'),
+    list: () => ipcRenderer.invoke('recording:list'),
+    wipe: () => ipcRenderer.invoke('recording:wipe'),
+    prune: () => ipcRenderer.invoke('recording:prune'),
+    addMappingSegment: (segmentId) => ipcRenderer.invoke('recording:addMappingSegment', segmentId),
+    recordDiscontinuity: (reason) => ipcRenderer.invoke('recording:recordDiscontinuity', reason),
+    pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
+  },
   project: {
     create: (name, path) => ipcRenderer.invoke('project:create', name, path),
     open: (path) => ipcRenderer.invoke('project:open', path),

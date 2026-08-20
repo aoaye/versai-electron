@@ -19,6 +19,14 @@ import type {
   ClockMappingSegmentInput,
   ServiceClockSnapshot
 } from '../serviceClockMapping'
+import type {
+  RecordingRetentionResult,
+  RecordingWipeResult,
+  ServiceRecordingListItem,
+  ServiceRecordingMetadata,
+  ServiceRecordingStatus,
+  StartServiceRecordingInput
+} from '../serviceRecording'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
@@ -127,6 +135,19 @@ export interface VersaiServiceClockApi {
     observationEndUs: number,
     closedAt?: Date | string | number
   ) => Promise<IpcResponse<ClockMappingSegment>>
+}
+
+export interface VersaiRecordingApi {
+  start: (input: StartServiceRecordingInput) => Promise<IpcResponse<ServiceRecordingStatus>>
+  stop: () => Promise<IpcResponse<ServiceRecordingMetadata>>
+  status: () => Promise<IpcResponse<ServiceRecordingStatus>>
+  list: () => Promise<IpcResponse<ServiceRecordingListItem[]>>
+  wipe: () => Promise<IpcResponse<RecordingWipeResult>>
+  prune: () => Promise<IpcResponse<RecordingRetentionResult>>
+  addMappingSegment: (segmentId: string) => Promise<IpcResponse<ServiceRecordingStatus>>
+  recordDiscontinuity: (reason: string) => Promise<IpcResponse<ServiceRecordingStatus>>
+  /** Fire-and-forget interleaved Float32 (preferred) or Int16 PCM frames. */
+  pushFrame: (interleaved: Float32Array | Int16Array) => void
 }
 
 export interface VersaiProjectApi {
@@ -475,6 +496,7 @@ export interface VersaiAPI {
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi
   serviceClock: VersaiServiceClockApi
+  recording: VersaiRecordingApi
   project: VersaiProjectApi
   songs: VersaiSongsApi
   app: VersaiAppApi

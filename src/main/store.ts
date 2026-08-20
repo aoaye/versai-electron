@@ -34,6 +34,9 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioVadEnabled: true,
           audioVadSensitivity: 0.35,
           liveTranscriptVisible: true,
+          recordingEnabledDefault: false,
+          recordingRetentionDays: 30,
+          recordingMaxGb: 10,
           desiredEmbeddingTier: 'fast',
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
