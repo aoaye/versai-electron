@@ -11,11 +11,11 @@ describe('audioTopologyStore Live isolation', () => {
   beforeEach(() => {
     act(() => {
       useAudioTopologyStore.getState().clearAudition()
-      useAudioTopologyStore.setState({ deviceTopology: null })
+      useAudioTopologyStore.getState().setDeviceTopology(null, null)
     })
   })
 
-  it('invalidateDeviceTopology clears session topology without touching Live stores', () => {
+  it('invalidateDeviceTopology marks remap without touching Live stores', () => {
     const presentationBefore = usePresentationStore.getState()
     const outputBefore = useOutputStore.getState()
     const topology = createAudioTopology({
@@ -25,13 +25,14 @@ describe('audioTopologyStore Live isolation', () => {
     })
 
     act(() => {
-      useAudioTopologyStore.getState().setDeviceTopology(topology)
+      useAudioTopologyStore.getState().setDeviceTopology('input-1', topology)
       useAudioTopologyStore.getState().toggleSolo(topology.channels[0].id)
       useAudioTopologyStore.getState().invalidateDeviceTopology()
     })
 
-    expect(useAudioTopologyStore.getState().deviceTopology).toBeNull()
-    expect(useAudioTopologyStore.getState().audition.soloChannelIds).toEqual([])
+    const next = useAudioTopologyStore.getState()
+    expect(next.deviceTopology?.remapNeeded).toBe(true)
+    expect(next.audition.soloChannelIds).toEqual([])
     expect(usePresentationStore.getState()).toBe(presentationBefore)
     expect(useOutputStore.getState()).toBe(outputBefore)
   })
