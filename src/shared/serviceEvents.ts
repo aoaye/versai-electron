@@ -1,0 +1,219 @@
+import { z } from 'zod'
+
+/** Closed union for service run lifecycle. */
+export type ServiceRunStatus = 'ACTIVE' | 'ENDED' | 'INTERRUPTED'
+
+/** How the run boundary was created. */
+export type ServiceRunStartSource = 'EXPLICIT' | 'FIRST_LIVE' | 'RECORDING' | 'TRANSCRIPTION'
+
+/**
+ * Architecture data levels. This ticket emits FACTUAL only;
+ * INTERPRETED / SYNTHESIZED are reserved for later producers.
+ */
+export type ServiceEventDataLevel = 'FACTUAL' | 'INTERPRETED' | 'SYNTHESIZED'
+
+export type ServiceEventType =
+  | 'SERVICE_STARTED'
+  | 'SERVICE_ENDED'
+  | 'AGENDA_ITEM_DISPLAYED'
+  | 'SLIDE_DISPLAYED'
+  | 'SONG_STARTED'
+  | 'SONG_ENDED'
+  | 'OUTPUT_MODE_CHANGED'
+  | 'OPERATOR_ACTION'
+
+/** Who produced the observation. */
+export type ServiceEventSource = 'OPERATOR' | 'SYSTEM' | 'FALLBACK'
+
+export type OperatorActionKind =
+  | 'take'
+  | 'next'
+  | 'previous'
+  | 'hot-take'
+  | 'blackout'
+  | 'clear'
+  | 'logo'
+  | 'output-mode'
+  | 'start-service'
+  | 'end-service'
+
+export type ServiceClockMs = number
+
+export function serviceClockMsFromWall(nowMs: number, runStartedAtMs: number): ServiceClockMs {
+  return Math.max(0, Math.floor(nowMs - runStartedAtMs))
+}
+
+export function assertServiceClockMs(value: number): ServiceClockMs {
+  if (!Number.isInteger(value) || value < 0) {
+    throw new Error(`Invalid service clock ms: ${value}`)
+  }
+  return value
+}
+
+export interface ServiceRun {
+  id: string
+  planId: string | null
+  title: string
+  startedAt: Date
+  endedAt: Date | null
+  startSource: ServiceRunStartSource
+  status: ServiceRunStatus
+  createdAt: Date
+}
+
+const payloadVersionSchema = z.literal(1)
+
+export const serviceStartedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  startSource: z.enum(['EXPLICIT', 'FIRST_LIVE', 'RECORDING', 'TRANSCRIPTION']),
+  title: z.string().optional(),
+  planId: z.string().nullable().optional()
+})
+
+export const serviceEndedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  reason: z.enum(['EXPLICIT', 'DISCARD']).optional()
+})
+
+export const agendaItemDisplayedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  itemId: z.string().min(1),
+  itemType: z.enum(['song', 'scripture', 'presentation', 'media', 'other']),
+  title: z.string().optional()
+})
+
+export const slideDisplayedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  slideId: z.string().min(1),
+  itemId: z.string().optional(),
+  textPreview: z.string().optional()
+})
+
+export const songBoundaryPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  itemId: z.string().min(1),
+  title: z.string().optional()
+})
+
+export const outputModeChangedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  mode: z.enum(['live', 'blackout', 'logo', 'clear']),
+  previousMode: z.enum(['live', 'blackout', 'logo', 'clear']).optional()
+})
+
+export const operatorActionPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  action: z.enum([
+    'take',
+    'next',
+    'previous',
+    'hot-take',
+    'blackout',
+    'clear',
+    'logo',
+    'output-mode',
+    'start-service',
+    'end-service'
+  ]),
+  detail: z.string().optional()
+})
+
+export type ServiceStartedPayload = z.infer<typeof serviceStartedPayloadSchema>
+export type ServiceEndedPayload = z.infer<typeof serviceEndedPayloadSchema>
+export type AgendaItemDisplayedPayload = z.infer<typeof agendaItemDisplayedPayloadSchema>
+export type SlideDisplayedPayload = z.infer<typeof slideDisplayedPayloadSchema>
+export type SongBoundaryPayload = z.infer<typeof songBoundaryPayloadSchema>
+export type OutputModeChangedPayload = z.infer<typeof outputModeChangedPayloadSchema>
+export type OperatorActionPayload = z.infer<typeof operatorActionPayloadSchema>
+
+export type ServiceEventPayload =
+  | ServiceStartedPayload
+  | ServiceEndedPayload
+  | AgendaItemDisplayedPayload
+  | SlideDisplayedPayload
+  | SongBoundaryPayload
+  | OutputModeChangedPayload
+  | OperatorActionPayload
+
+const payloadSchemaByType: Record<ServiceEventType, z.ZodType<ServiceEventPayload>> = {
+  SERVICE_STARTED: serviceStartedPayloadSchema,
+  SERVICE_ENDED: serviceEndedPayloadSchema,
+  AGENDA_ITEM_DISPLAYED: agendaItemDisplayedPayloadSchema,
+  SLIDE_DISPLAYED: slideDisplayedPayloadSchema,
+  SONG_STARTED: songBoundaryPayloadSchema,
+  SONG_ENDED: songBoundaryPayloadSchema,
+  OUTPUT_MODE_CHANGED: outputModeChangedPayloadSchema,
+  OPERATOR_ACTION: operatorActionPayloadSchema
+}
+
+export function parseServiceEventPayload(
+  eventType: ServiceEventType,
+  payload: unknown
+): ServiceEventPayload {
+  const schema = payloadSchemaByType[eventType]
+  const parsed = schema.safeParse(payload)
+  if (!parsed.success) {
+    throw new Error(`Invalid payload for ${eventType}: ${parsed.error.message}`)
+  }
+  return parsed.data
+}
+
+export function validateServiceEventPayload(
+  eventType: ServiceEventType,
+  payload: unknown
+): payload is ServiceEventPayload {
+  return payloadSchemaByType[eventType].safeParse(payload).success
+}
+
+export interface ServiceEvent {
+  id: string
+  serviceRunId: string
+  sequence: number
+  eventType: ServiceEventType
+  dataLevel: ServiceEventDataLevel
+  source: ServiceEventSource
+  startMs: ServiceClockMs
+  endMs: ServiceClockMs | null
+  observedAt: Date
+  confidence: number | null
+  payload: ServiceEventPayload
+  parentEventId: string | null
+  supersedesEventId: string | null
+  createdAt: Date
+}
+
+export interface ServiceEventInput {
+  eventType: ServiceEventType
+  dataLevel?: ServiceEventDataLevel
+  source: ServiceEventSource
+  startMs?: ServiceClockMs
+  endMs?: ServiceClockMs | null
+  observedAt?: Date
+  confidence?: number | null
+  payload: ServiceEventPayload
+  parentEventId?: string | null
+  supersedesEventId?: string | null
+}
+
+export interface StartServiceRunInput {
+  title: string
+  planId?: string | null
+  startSource: ServiceRunStartSource
+  startedAt?: Date
+}
+
+export interface ListServiceEventsOptions {
+  afterSequence?: number
+  limit?: number
+}
+
+export const SERVICE_EVENT_TYPES = [
+  'SERVICE_STARTED',
+  'SERVICE_ENDED',
+  'AGENDA_ITEM_DISPLAYED',
+  'SLIDE_DISPLAYED',
+  'SONG_STARTED',
+  'SONG_ENDED',
+  'OUTPUT_MODE_CHANGED',
+  'OPERATOR_ACTION'
+] as const satisfies readonly ServiceEventType[]

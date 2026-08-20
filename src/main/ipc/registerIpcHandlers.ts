@@ -15,6 +15,7 @@ import { registerCanonicalHandlers } from './handlers/canonical'
 import { registerRetrievalHandlers } from './handlers/retrieval'
 import { registerAudioHandlers } from './handlers/audio'
 import { registerTranscriptionHandlers } from './handlers/transcription'
+import { registerServiceEventsHandlers } from './handlers/serviceEvents'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -34,4 +35,5 @@ export function registerIpcHandlers(): void {
   registerRetrievalHandlers()
   registerAudioHandlers()
   registerTranscriptionHandlers()
+  registerServiceEventsHandlers()
 }

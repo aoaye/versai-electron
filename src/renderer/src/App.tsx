@@ -71,7 +71,8 @@ import {
   useSongStore,
   useBibleStore,
   useScriptureStore,
-  useSlideStore
+  useSlideStore,
+  useServiceEventStore
 } from './stores'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
@@ -283,6 +284,65 @@ function App(): React.JSX.Element {
     defaultTransitionDuration,
     outputs
   } = useSettingsStore()
+
+  const serviceOpenRun = useServiceEventStore((s) => s.openRun)
+  const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)
+  const serviceFallbackNotice = useServiceEventStore((s) => s.fallbackNotice)
+  const serviceLastError = useServiceEventStore((s) => s.lastError)
+
+  useEffect(() => {
+    useServiceEventStore
+      .getState()
+      .setPlanHints(activeProject?.name ?? null, activeProject?.id ?? null)
+  }, [activeProject?.id, activeProject?.name])
+
+  useEffect(() => {
+    if (serviceOpenRun?.status !== 'ACTIVE') return
+    useServiceEventStore.getState().tickElapsed()
+    const id = window.setInterval(() => useServiceEventStore.getState().tickElapsed(), 1000)
+    return () => window.clearInterval(id)
+  }, [serviceOpenRun?.id, serviceOpenRun?.status])
+
+  useEffect(() => {
+    if (!serviceLastError) return
+    toast(serviceLastError, 'danger')
+    useServiceEventStore.getState().setLastError(null)
+  }, [serviceLastError, toast])
+
+  const formatServiceElapsed = (ms: number): string => {
+    const totalSec = Math.floor(ms / 1000)
+    const hours = Math.floor(totalSec / 3600)
+    const mins = Math.floor((totalSec % 3600) / 60)
+    const secs = totalSec % 60
+    if (hours > 0) {
+      return `${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+    }
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  }
+
+  const handleStartService = useCallback(() => {
+    const title =
+      activeProject?.name?.trim() ||
+      window.prompt('Enter a title for this service:', 'Untitled service')?.trim()
+    if (!title) return
+    void useServiceEventStore.getState().startRun({
+      title,
+      planId: activeProject?.id ?? null,
+      startSource: 'EXPLICIT'
+    })
+  }, [activeProject?.id, activeProject?.name])
+
+  const handleEndService = useCallback(() => {
+    void useServiceEventStore.getState().endRun()
+  }, [])
+
+  const handleDiscardService = useCallback(() => {
+    const ok = window.confirm(
+      'Discard this interrupted service run and permanently delete its events? This cannot be undone.'
+    )
+    if (!ok) return
+    void useServiceEventStore.getState().discardRun()
+  }, [])
 
   const previewSlides = useMemo(
     () => selectPreviewSlides(transientPreviewSlides, activeServiceId, slidesByItemId),
@@ -1853,6 +1913,15 @@ function App(): React.JSX.Element {
           onOpenSettings={() => setIsSettingsModalOpen(true)}
           theme={theme}
           onThemeChange={setTheme}
+          serviceRunStatus={serviceOpenRun?.status ?? null}
+          serviceElapsedLabel={formatServiceElapsed(serviceElapsedMs)}
+          serviceFallbackNotice={serviceFallbackNotice}
+          onStartService={handleStartService}
+          onEndService={handleEndService}
+          onDiscardService={handleDiscardService}
+          onDismissServiceFallbackNotice={() =>
+            useServiceEventStore.getState().clearFallbackNotice()
+          }
         />
 
         {/* 2. Main Workspace Layout */}

@@ -1,7 +1,9 @@
 import { usePresentationStore } from '../stores/presentationStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
+import { useServiceEventStore } from '../stores/serviceEventStore'
 import { syncLiveOutputText } from './liveOutputSync'
+import { recordLiveTransition } from './serviceEventInstrumentation'
 import type { ProjectSlide } from '../../../shared/types'
 
 /**
@@ -16,6 +18,7 @@ export function applyDoubleClickSlideLive(
   const targetSlide = slides.find((s) => s.id === slideId)
   if (!targetSlide) return
 
+  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slideId)
   syncLiveOutputText(targetSlide.text)
@@ -23,6 +26,13 @@ export function applyDoubleClickSlideLive(
     useServiceFlowStore.getState().setLiveId(activeServiceId)
   }
   useMediaStore.getState().goLiveBackgroundMedia()
+  recordLiveTransition({
+    action: 'take',
+    previousLiveId,
+    nextLiveId: activeServiceId || previousLiveId,
+    nextSlides: slides,
+    nextSlideId: slideId
+  })
 }
 
 /**
@@ -34,6 +44,7 @@ export function applyAgendaItemLive(
   itemId: string,
   hasPreviewBackground: boolean
 ): void {
+  const previousLiveId = useServiceFlowStore.getState().liveId
   const firstSlide = itemSlides[0]
   usePresentationStore.getState().setLiveSlides(itemSlides)
   useServiceFlowStore.getState().setLiveId(itemId)
@@ -47,12 +58,21 @@ export function applyAgendaItemLive(
   if (hasPreviewBackground) {
     useMediaStore.getState().goLiveBackgroundMedia()
   }
+  recordLiveTransition({
+    action: 'take',
+    previousLiveId,
+    nextLiveId: itemId,
+    nextSlides: itemSlides,
+    nextSlideId: firstSlide?.id ?? ''
+  })
 }
 
 /**
  * ScriptureLibraryBrowser 240–248 and MediaBrowser deck present 857–865.
  */
 export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
+  if (slides.length === 0) return
+  const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slides[0].id)
   syncLiveOutputText(slides[0].text)
@@ -62,6 +82,13 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
     useServiceFlowStore.getState().setLiveId(activeServiceId)
   }
   useMediaStore.getState().goLiveBackgroundMedia()
+  recordLiveTransition({
+    action: 'take',
+    previousLiveId,
+    nextLiveId: activeServiceId || previousLiveId,
+    nextSlides: slides,
+    nextSlideId: slides[0].id
+  })
 }
 
 /**
@@ -71,6 +98,16 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
 export function applyMediaHotTake(filePath: string): void {
   useMediaStore.getState().setPreviewBackgroundMedia(filePath)
   useMediaStore.getState().goLiveBackgroundMedia()
+  const serviceEvents = useServiceEventStore.getState()
+  if (serviceEvents.openRun?.status === 'ACTIVE') {
+    serviceEvents.appendBatch([
+      {
+        eventType: 'OPERATOR_ACTION',
+        source: 'OPERATOR',
+        payload: { payloadVersion: 1, action: 'hot-take', detail: filePath }
+      }
+    ])
+  }
 }
 
 /**
@@ -85,7 +122,15 @@ export function applyMediaBackgroundOnly(filePath: string): void {
  * agenda item live. Does not clear live slides.
  */
 export function applyAgendaMediaLive(filePath: string, itemId: string): void {
+  const previousLiveId = useServiceFlowStore.getState().liveId
   useMediaStore.getState().setPreviewBackgroundMedia(filePath)
   useMediaStore.getState().goLiveBackgroundMedia()
   useServiceFlowStore.getState().setLiveId(itemId)
+  recordLiveTransition({
+    action: 'hot-take',
+    previousLiveId,
+    nextLiveId: itemId,
+    nextSlides: usePresentationStore.getState().liveSlides,
+    nextSlideId: usePresentationStore.getState().liveSlideId
+  })
 }

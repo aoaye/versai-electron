@@ -7,6 +7,7 @@ import { selectPreviewSlides } from './previewSlides'
 import { syncLiveOutputText } from '../live/liveOutputSync'
 import { startPerfTimer } from '../boot/perfMetrics'
 import { logPerfMs } from '../diagnostics/log'
+import { recordLiveSlideChange, recordLiveTransition } from '../live/serviceEventInstrumentation'
 
 function resolvePreviewSlides(state: { transientPreviewSlides: ProjectSlide[] }): ProjectSlide[] {
   const { activeId, slidesByItemId } = useServiceFlowStore.getState()
@@ -70,18 +71,26 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const previewSlides = resolvePreviewSlides(get())
     const { activeSlideId } = get()
     const activePreviewText = previewSlides.find((slide) => slide.id === activeSlideId)?.text || ''
+    const previousLiveId = useServiceFlowStore.getState().liveId
+    const activeServiceId = useServiceFlowStore.getState().activeId
     set({
       liveSlides: previewSlides,
       liveSlideId: activeSlideId
     })
     syncLiveOutputText(activePreviewText)
-    const activeServiceId = useServiceFlowStore.getState().activeId
     if (activeServiceId) {
       useServiceFlowStore.getState().setLiveId(activeServiceId)
     }
     useMediaStore.getState().goLiveBackgroundMedia()
     get().setupAutoAdvance()
     logPerfMs('slide_transition_ms', timer.end(), { action: 'goLive', slideId: activeSlideId })
+    recordLiveTransition({
+      action: 'take',
+      previousLiveId,
+      nextLiveId: activeServiceId || previousLiveId,
+      nextSlides: previewSlides,
+      nextSlideId: activeSlideId
+    })
   },
   nextSlide: () => {
     const { liveSlides, liveSlideId, loop } = get()
@@ -103,6 +112,11 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       syncLiveOutputText(nextSlide.text)
       get().setupAutoAdvance()
       logPerfMs('slide_transition_ms', timer.end(), { action: 'nextSlide', slideId: nextSlide.id })
+      recordLiveSlideChange({
+        action: 'next',
+        liveId: useServiceFlowStore.getState().liveId,
+        slide: nextSlide
+      })
     }
   },
   prevSlide: () => {
@@ -118,6 +132,11 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
       set({ liveSlideId: prevSlide.id })
       syncLiveOutputText(prevSlide.text)
       get().setupAutoAdvance()
+      recordLiveSlideChange({
+        action: 'previous',
+        liveId: useServiceFlowStore.getState().liveId,
+        slide: prevSlide
+      })
     }
   },
   nextPreviewSlide: () => {

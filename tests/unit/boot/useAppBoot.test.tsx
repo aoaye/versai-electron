@@ -59,7 +59,16 @@ describe('useAppBoot', () => {
       audience: { openWindow: jest.fn() },
       stage: { openWindow: jest.fn() },
       stream: { openWindow: jest.fn() },
-      display: { getScreens: jest.fn().mockResolvedValue({ success: true, data: [] }) }
+      display: { getScreens: jest.fn().mockResolvedValue({ success: true, data: [] }) },
+      serviceEvents: {
+        getOpenRun: jest.fn().mockResolvedValue({ success: true, data: null }),
+        startRun: jest.fn(),
+        endRun: jest.fn(),
+        discardRun: jest.fn(),
+        append: jest.fn(),
+        appendBatch: jest.fn(),
+        list: jest.fn()
+      }
     } as unknown as typeof window.api
   })
 

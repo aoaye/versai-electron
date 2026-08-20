@@ -7,6 +7,13 @@ import type {
 } from '../transcription'
 import type { TranscriptionContext, TranscriptionContextLayers } from '../transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
+import type {
+  ListServiceEventsOptions,
+  ServiceEvent,
+  ServiceEventInput,
+  ServiceRun,
+  StartServiceRunInput
+} from '../serviceEvents'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
@@ -94,6 +101,16 @@ export interface VersaiTranscriptionApi {
   onStabilized: (callback: (snapshot: StabilizedTranscriptSnapshot) => void) => () => void
   updateContext: (layers: TranscriptionContextLayers) => Promise<IpcResponse<TranscriptionContext>>
   getContext: () => Promise<IpcResponse<TranscriptionContext>>
+}
+
+export interface VersaiServiceEventsApi {
+  startRun: (input: StartServiceRunInput) => Promise<IpcResponse<ServiceRun>>
+  endRun: (runId: string, endedAt?: Date | string | number) => Promise<IpcResponse<ServiceRun>>
+  discardRun: (runId: string) => Promise<IpcResponse<void>>
+  append: (runId: string, event: ServiceEventInput) => Promise<IpcResponse<ServiceEvent>>
+  appendBatch: (runId: string, events: ServiceEventInput[]) => Promise<IpcResponse<ServiceEvent[]>>
+  getOpenRun: () => Promise<IpcResponse<ServiceRun | null>>
+  list: (runId: string, options?: ListServiceEventsOptions) => Promise<IpcResponse<ServiceEvent[]>>
 }
 
 export interface VersaiProjectApi {
@@ -433,6 +450,7 @@ export interface VersaiAPI {
   settings: VersaiSettingsApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
+  serviceEvents: VersaiServiceEventsApi
   project: VersaiProjectApi
   songs: VersaiSongsApi
   app: VersaiAppApi

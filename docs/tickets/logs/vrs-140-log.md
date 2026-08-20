@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-140
 **Epic:** 28 — Live Audio & Transcription
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-08-19
 
 ## Design Review
@@ -107,3 +107,9 @@ Security: no medium+ issues. Bugbot: no bugs after liveId fix.
 ## Summary (ready for merge)
 
 Shipped layered `TranscriptionContext` (global/session/mode/current/recent) with VRS-111 book display names in scripture mode, IPC update/get without engine restart, Moonshine no-op when unsupported, and renderer push from agenda + committed revisions. Context follows live agenda item over preview selection.
+
+## Completion Summary
+
+**Merged:** 2026-08-20 — PR #61 (`b5dec2f`)
+
+Layered transcription context with scripture book aliases, session updates without ASR restart, Moonshine no-op, liveId-preferred mode/current, revision-gated recent tokens. Implementation review PASS after several defect iterations.

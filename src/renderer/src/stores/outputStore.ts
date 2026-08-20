@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { OutputMode } from '../../../shared/types'
+import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
 export interface OutputState {
   // Single canonical mode
@@ -20,7 +21,7 @@ export interface OutputState {
   setNdiConnected: (connected: boolean) => void
 }
 
-export const useOutputStore = create<OutputState>((set) => ({
+export const useOutputStore = create<OutputState>((set, get) => ({
   outputMode: 'live',
   isBlackout: false,
   isLogoOnly: false,
@@ -29,40 +30,78 @@ export const useOutputStore = create<OutputState>((set) => ({
   isNdiConnected: false,
 
   // Canonical setter — syncs all derived booleans
-  setOutputMode: (mode) =>
+  setOutputMode: (mode) => {
+    const previousMode = get().outputMode
     set({
       outputMode: mode,
       isBlackout: mode === 'blackout',
       isLogoOnly: mode === 'logo',
       isClear: mode === 'clear'
-    }),
+    })
+    if (previousMode !== mode) {
+      recordOutputModeChange({
+        action: 'output-mode',
+        mode,
+        previousMode
+      })
+    }
+  },
 
   // Toggle helpers — mutually exclusive by design
-  setBlackout: (active) =>
+  setBlackout: (active) => {
+    const previousMode = get().outputMode
+    const mode = active ? 'blackout' : 'live'
     set({
-      outputMode: active ? 'blackout' : 'live',
+      outputMode: mode,
       isBlackout: active,
       isLogoOnly: false,
       isClear: false
-    }),
+    })
+    if (previousMode !== mode) {
+      recordOutputModeChange({
+        action: 'blackout',
+        mode,
+        previousMode
+      })
+    }
+  },
 
-  setLogoOnly: (active) =>
+  setLogoOnly: (active) => {
+    const previousMode = get().outputMode
+    const mode = active ? 'logo' : 'live'
     set({
-      outputMode: active ? 'logo' : 'live',
+      outputMode: mode,
       isBlackout: false,
       isLogoOnly: active,
       isClear: false
-    }),
+    })
+    if (previousMode !== mode) {
+      recordOutputModeChange({
+        action: 'logo',
+        mode,
+        previousMode
+      })
+    }
+  },
 
   // Clear: wipes live text AND sets mode (live display only)
-  setClear: () =>
+  setClear: () => {
+    const previousMode = get().outputMode
     set({
       outputMode: 'clear',
       isBlackout: false,
       isLogoOnly: false,
       isClear: true,
       liveOutputText: ''
-    }),
+    })
+    if (previousMode !== 'clear') {
+      recordOutputModeChange({
+        action: 'clear',
+        mode: 'clear',
+        previousMode
+      })
+    }
+  },
 
   setLiveOutputText: (liveOutputText) =>
     set((state) => {

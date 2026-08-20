@@ -40,6 +40,15 @@ export async function dismissLaunchOverlay(page: Page): Promise<void> {
   } catch {
     return
   }
-  await page.getByLabel('Close').click()
+  // Prefer the dialog dismiss control; title-bar also exposes aria-label="Close".
+  const dialogClose = page
+    .getByRole('heading', { name: 'Welcome to VersAI' })
+    .locator('..')
+    .getByRole('button', { name: 'Close' })
+  if (await dialogClose.count()) {
+    await dialogClose.click()
+  } else {
+    await page.getByRole('button', { name: 'Close' }).last().click()
+  }
   await welcome.waitFor({ state: 'hidden' })
 }

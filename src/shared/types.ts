@@ -408,6 +408,7 @@ export type {
   VersaiFsApi,
   VersaiMediaApi,
   VersaiProjectApi,
+  VersaiServiceEventsApi,
   VersaiSettingsApi,
   VersaiSlidesApi,
   VersaiSongsApi,
