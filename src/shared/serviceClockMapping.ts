@@ -193,8 +193,9 @@ function usDeltaToSource(segment: ClockMappingSegment, usDelta: number): number 
 }
 
 function coversServiceUs(segment: ClockMappingSegment, serviceUs: number): boolean {
+  // Half-open [observationStartUs, observationEndUs) so discontinuity joins are unambiguous.
   if (serviceUs < segment.observationStartUs) return false
-  if (segment.observationEndUs != null && serviceUs > segment.observationEndUs) return false
+  if (segment.observationEndUs != null && serviceUs >= segment.observationEndUs) return false
   return true
 }
 
@@ -216,7 +217,7 @@ function classifyMiss(
       latest,
       latest.observationEndUs - latest.serviceUsAnchor - latest.offsetUs
     )
-    if (endDelta != null && sourcePosition > latest.sourceAnchor + endDelta) {
+    if (endDelta != null && sourcePosition >= latest.sourceAnchor + endDelta) {
       return 'OUT_OF_RANGE'
     }
   }
@@ -284,7 +285,7 @@ export function sourceFromServiceUs(
     const maxEnd = ends.length > 0 ? Math.max(...ends) : null
     const hasOpen = all.some((s) => s.observationEndUs == null)
     if (serviceUs < minStart) return { ok: false, reason: 'OUT_OF_RANGE' }
-    if (!hasOpen && maxEnd != null && serviceUs > maxEnd) {
+    if (!hasOpen && maxEnd != null && serviceUs >= maxEnd) {
       return { ok: false, reason: 'OUT_OF_RANGE' }
     }
     return { ok: false, reason: 'GAP' }

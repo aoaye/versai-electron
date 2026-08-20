@@ -131,6 +131,32 @@ describe('serviceClockMapping converters', () => {
     expect(opened.sourceAnchor).toBe(10)
   })
 
+  it('discontinuity join converts on the successor (half-open coverage)', () => {
+    const current = asSegment(
+      audioSampleAdapter({
+        serviceRunId: 'r1',
+        sourceId: 'mic',
+        sampleAnchor: 0,
+        sampleRate: 48_000,
+        serviceUsAnchor: 0
+      })
+    )
+    const { closed, opened } = closeAndOpenSegment(current, {
+      closedAtServiceUs: 1_000_000,
+      next: {
+        sourceAnchor: 48_000,
+        serviceUsAnchor: 1_000_000,
+        discontinuityReason: 'SAMPLE_DROP'
+      }
+    })
+    const segs = [closed, asSegment(opened, { id: 'next' })]
+    const atJoin = serviceUsFromSource(segs, 'AUDIO_SAMPLES', 'mic', 48_000)
+    expect(atJoin).toEqual({ ok: true, serviceUs: 1_000_000, uncertaintyUs: opened.uncertaintyUs })
+    const fromService = sourceFromServiceUs(segs, 'AUDIO_SAMPLES', 'mic', 1_000_000)
+    expect(fromService.ok).toBe(true)
+    if (fromService.ok) expect(fromService.source).toBe(48_000)
+  })
+
   it('media PTS adapter uses rate ticks/sec', () => {
     const seg = asSegment(
       mediaPtsAdapter({

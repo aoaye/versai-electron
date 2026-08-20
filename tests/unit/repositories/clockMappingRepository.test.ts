@@ -73,6 +73,30 @@ describe('clockMappingRepository', () => {
     expect(active?.id).toBe(second.id)
   })
 
+  it('rejects a second open segment for the same source', async () => {
+    const run = await startRun({ title: 'One open', startSource: 'EXPLICIT' })
+    await appendSegment(
+      audioSampleAdapter({
+        serviceRunId: run.id,
+        sourceId: 'bus-a',
+        sampleAnchor: 0,
+        sampleRate: 48_000,
+        serviceUsAnchor: 0
+      })
+    )
+    await expect(
+      appendSegment(
+        audioSampleAdapter({
+          serviceRunId: run.id,
+          sourceId: 'bus-a',
+          sampleAnchor: 1000,
+          sampleRate: 48_000,
+          serviceUsAnchor: 1_000_000
+        })
+      )
+    ).rejects.toThrow(/open mapping segment already exists/i)
+  })
+
   it('cascades mapping rows when a service run is discarded', async () => {
     const run = await startRun({ title: 'Discard maps', startSource: 'EXPLICIT' })
     await appendSegment(

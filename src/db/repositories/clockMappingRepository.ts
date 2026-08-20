@@ -78,6 +78,26 @@ export async function appendSegment(input: ClockMappingSegmentInput): Promise<Cl
   const closedAt = parsed.closedAt ?? (observationEndUs != null ? createdAt : null)
 
   const db = getDb()
+  if (observationEndUs == null) {
+    const openExisting = db
+      .select({ id: clockMappingSegments.id })
+      .from(clockMappingSegments)
+      .where(
+        and(
+          eq(clockMappingSegments.serviceRunId, parsed.serviceRunId),
+          eq(clockMappingSegments.sourceKind, parsed.sourceKind),
+          eq(clockMappingSegments.sourceId, parsed.sourceId),
+          isNull(clockMappingSegments.observationEndUs)
+        )
+      )
+      .get()
+    if (openExisting) {
+      throw new Error(
+        'An open mapping segment already exists for this source. Close it before appending another.'
+      )
+    }
+  }
+
   db.insert(clockMappingSegments)
     .values({
       id,
