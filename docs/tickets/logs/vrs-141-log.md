@@ -118,3 +118,23 @@ Addressed in iteration 4:
 4. Int16 soft-fail unit test added.
 
 ## Implementation review — iteration 4 (pending)
+
+## Implementation review — iteration 4
+
+**Date:** 2026-08-20
+**Verdict:** **CHANGES_REQUIRED** (capture unit mocks lacked channelCount)
+
+Addressed:
+
+1. `audioCaptureService` test mocks include `getSettings`/`getCapabilities` channelCount.
+2. Unit tests for stop-finalize and `capture_restart` discontinuity.
+
+## Completion summary
+
+**Date:** 2026-08-20
+
+Shipped optional local multichannel service recording (WAV + sidecar under `userData/recordings`),
+IPC, worklet tee, preflight/REC UI, retention, and clock-mapping anchors. Follow-up hardening
+covered active-file prune exclusion, quit finalize, live channel alignment, start rollback,
+hydrate re-arm, and capture-stop finalize. Consent/policy text remains an open product/legal
+sign-off (technical default remains off).

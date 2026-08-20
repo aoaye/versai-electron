@@ -12,6 +12,25 @@ describe('AudioCaptureService', () => {
   const disconnect = jest.fn()
   let portHandler: ((event: MessageEvent) => void) | null = null
 
+  function mockTrack(overrides: Record<string, unknown> = {}): {
+    stop: jest.Mock
+    readyState: string
+    addEventListener: jest.Mock | ((event: string, handler: () => void) => void)
+    removeEventListener: jest.Mock
+    getSettings: () => { channelCount: number; sampleRate: number; deviceId: string }
+    getCapabilities: () => { channelCount: { max: number; min: number } }
+  } {
+    return {
+      stop: stopTrack,
+      readyState: 'live',
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      getSettings: () => ({ channelCount: 1, sampleRate: 48_000, deviceId: 'mic-1' }),
+      getCapabilities: () => ({ channelCount: { max: 1, min: 1 } }),
+      ...overrides
+    }
+  }
+
   beforeEach(() => {
     pushFrame.mockReset()
     resetVadSession.mockClear()
@@ -25,7 +44,11 @@ describe('AudioCaptureService', () => {
       configurable: true,
       value: {
         audio: { pushFrame, resetVadSession },
-        recording: { pushFrame: jest.fn() }
+        recording: {
+          pushFrame: jest.fn(),
+          recordDiscontinuity: jest.fn().mockResolvedValue({ success: true }),
+          stop: jest.fn().mockResolvedValue({ success: true, data: {} })
+        }
       }
     })
 
@@ -39,21 +62,21 @@ describe('AudioCaptureService', () => {
           { kind: 'videoinput', deviceId: 'cam', label: 'Cam', groupId: 'g' }
         ]),
         getUserMedia: jest.fn().mockResolvedValue({
-          getTracks: () => [
-            { stop: stopTrack, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-          ],
-          getAudioTracks: () => [
-            { stop: stopTrack, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-          ]
+          getTracks: () => [mockTrack()],
+          getAudioTracks: () => [mockTrack()]
         })
       }
     })
 
     class FakeWorklet {
-      port: { onmessage: ((event: MessageEvent) => void) | null }
+      port: {
+        onmessage: ((event: MessageEvent) => void) | null
+        postMessage: jest.Mock
+      }
       constructor() {
         this.port = {
-          onmessage: null
+          onmessage: null,
+          postMessage: jest.fn()
         }
         Object.defineProperty(this.port, 'onmessage', {
           set(handler: ((event: MessageEvent) => void) | null) {
@@ -137,12 +160,8 @@ describe('AudioCaptureService', () => {
           })
       )
       .mockResolvedValueOnce({
-        getTracks: () => [
-          { stop: liveStop, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-        ],
-        getAudioTracks: () => [
-          { stop: liveStop, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-        ]
+        getTracks: () => [mockTrack({ stop: liveStop })],
+        getAudioTracks: () => [mockTrack({ stop: liveStop })]
       })
 
     const first = audioCaptureService.start({ processingEnabled: true })
@@ -167,12 +186,8 @@ describe('AudioCaptureService', () => {
           })
       )
       .mockResolvedValueOnce({
-        getTracks: () => [
-          { stop: liveStop, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-        ],
-        getAudioTracks: () => [
-          { stop: liveStop, addEventListener: jest.fn(), removeEventListener: jest.fn() }
-        ]
+        getTracks: () => [mockTrack({ stop: liveStop })],
+        getAudioTracks: () => [mockTrack({ stop: liveStop })]
       })
 
     const first = audioCaptureService.start({ processingEnabled: true })
@@ -273,22 +288,18 @@ describe('AudioCaptureService', () => {
     const getUserMedia = navigator.mediaDevices.getUserMedia as jest.Mock
     getUserMedia.mockResolvedValueOnce({
       getTracks: () => [
-        {
-          stop: stopTrack,
+        mockTrack({
           addEventListener: (event: string, handler: () => void) => {
             if (event === 'ended') endedHandler = handler
-          },
-          removeEventListener: jest.fn()
-        }
+          }
+        })
       ],
       getAudioTracks: () => [
-        {
-          stop: stopTrack,
+        mockTrack({
           addEventListener: (event: string, handler: () => void) => {
             if (event === 'ended') endedHandler = handler
-          },
-          removeEventListener: jest.fn()
-        }
+          }
+        })
       ]
     })
 
@@ -310,22 +321,8 @@ describe('AudioCaptureService', () => {
     const onError = jest.fn()
     const getUserMedia = navigator.mediaDevices.getUserMedia as jest.Mock
     getUserMedia.mockResolvedValueOnce({
-      getTracks: () => [
-        {
-          readyState: 'ended',
-          stop: stopTrack,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn()
-        }
-      ],
-      getAudioTracks: () => [
-        {
-          readyState: 'ended',
-          stop: stopTrack,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn()
-        }
-      ]
+      getTracks: () => [mockTrack({ readyState: 'ended' })],
+      getAudioTracks: () => [mockTrack({ readyState: 'ended' })]
     })
 
     audioCaptureService.onError(onError)
@@ -367,5 +364,25 @@ describe('AudioCaptureService', () => {
     expect(topology.channels).toHaveLength(8)
     expect(stop).toHaveBeenCalled()
     expect(audioCaptureService.isRunning).toBe(false)
+  })
+
+  it('finalizes an active recording when capture stop is called', async () => {
+    await audioCaptureService.start({ processingEnabled: true })
+    audioCaptureService.setRecordingEnabled(true)
+    audioCaptureService.stop()
+    expect(window.api.recording.recordDiscontinuity).toHaveBeenCalledWith('capture_stopped')
+    expect(window.api.recording.stop).toHaveBeenCalled()
+    expect(audioCaptureService.isRecordingTeeEnabled).toBe(false)
+  })
+
+  it('records capture_restart on start overlap without stopping the writer', async () => {
+    await audioCaptureService.start({ processingEnabled: true })
+    audioCaptureService.setRecordingEnabled(true)
+    ;(window.api.recording.recordDiscontinuity as jest.Mock).mockClear()
+    ;(window.api.recording.stop as jest.Mock).mockClear()
+    await audioCaptureService.start({ processingEnabled: true })
+    expect(window.api.recording.recordDiscontinuity).toHaveBeenCalledWith('capture_restart')
+    expect(window.api.recording.stop).not.toHaveBeenCalled()
+    expect(audioCaptureService.isRecordingTeeEnabled).toBe(true)
   })
 })
