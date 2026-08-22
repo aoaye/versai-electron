@@ -25,12 +25,19 @@ export default defineConfig({
           index: resolve(__dirname, 'src/main/index.ts'),
           transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts')
         },
-        // Keep WASM / CJS toolkit outside the main bundle
+        // Keep WASM / CJS toolkit outside the main bundle.
+        // Transformers + ONNX must stay external: bundling breaks
+        // onnxruntime-node's dynamic require of the native addon
+        // (utility process then reports "transformers is not installed").
         external: [
           'pptx-glimpse',
           '@resvg/resvg-wasm',
           '@pptx-glimpse/document',
-          '@pptx-glimpse/editor'
+          '@pptx-glimpse/editor',
+          '@huggingface/transformers',
+          'onnxruntime-node',
+          'onnxruntime-web',
+          'sharp'
         ]
       }
     }

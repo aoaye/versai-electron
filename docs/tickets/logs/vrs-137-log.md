@@ -102,3 +102,19 @@ Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm tes
 ## Implementation summary
 
 Shipped `TranscriptionEngine` and Moonshine tiny (`onnx-community/moonshine-tiny-ONNX`) via `@huggingface/transformers` in an Electron utility process. The decode scheduler owns 500 ms windowed policy (default) and VAD-gated decode-once; VAD is an input, not `shouldDecode`. Main holds `withMlLock` until the utility receives `ml-lock-ack` so embeddings wait during ASR. Operator IPC `transcription:start|stop|get-status` broadcasts hypotheses to the main window only. Capture enables ASR through `useLiveTranscription` with no panel (VRS-139). A backend registry is the VRS-149 seam. CI uses the production adapter with an injected pipeline; live HF download is opt-in.
+
+## Follow-up — 2026-08-22 — ASR never produced text
+
+**Symptom:** Live Audio meter moved; Live Transcript panel stayed on “Waiting for speech…”.
+
+**Evidence:** `~/.config/versai-electron/logs/versai-2026-08-22.log` recorded
+`Transcription runtime unavailable: @huggingface/transformers is not installed` even though the
+optional package is present. Requiring the Vite-bundled
+`out/main/chunks/transformers.node-*.js` throws
+`Could not dynamically require "../bin/napi-v3/linux/x64/onnxruntime_binding.node"`. The catch
+in `createTransformersMoonshineAsr` mapped every load failure to “not installed”, so the
+operator UI never showed the real failure.
+
+**Fix:** keep `@huggingface/transformers` / `onnxruntime-node` / `onnxruntime-web` / `sharp`
+external in `electron.vite.config.ts`; unpack those packages (and utility chunks) in
+`electron-builder.yml`; surface the underlying error in the transcript panel.

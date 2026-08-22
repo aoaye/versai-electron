@@ -9,11 +9,13 @@ interface AudioCaptureUiState {
   isCapturing: boolean
   permission: AudioPermissionState
   error: string | null
+  transcriptionError: string | null
   setDevices: (devices: AudioDeviceInfo[]) => void
   setLevelRms: (levelRms: number) => void
   setIsCapturing: (isCapturing: boolean) => void
   setPermission: (permission: AudioPermissionState) => void
   setError: (error: string | null) => void
+  setTranscriptionError: (transcriptionError: string | null) => void
 }
 
 export const useAudioCaptureStore = create<AudioCaptureUiState>((set) => ({
@@ -22,9 +24,11 @@ export const useAudioCaptureStore = create<AudioCaptureUiState>((set) => ({
   isCapturing: false,
   permission: 'unknown',
   error: null,
+  transcriptionError: null,
   setDevices: (devices) => set({ devices }),
   setLevelRms: (levelRms) => set({ levelRms }),
   setIsCapturing: (isCapturing) => set({ isCapturing }),
   setPermission: (permission) => set({ permission }),
-  setError: (error) => set({ error })
+  setError: (error) => set({ error }),
+  setTranscriptionError: (transcriptionError) => set({ transcriptionError })
 }))

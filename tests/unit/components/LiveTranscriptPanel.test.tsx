@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { LiveTranscriptPanel } from '../../../src/renderer/src/components/workspace/LiveTranscriptPanel'
 import { useLiveTranscription } from '../../../src/renderer/src/hooks/useLiveTranscription'
+import { useAudioCaptureStore } from '../../../src/renderer/src/stores/audioCaptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import {
   emptyStabilizedSnapshot,
@@ -54,6 +55,7 @@ describe('LiveTranscriptPanel', () => {
       liveTranscriptVisible: true,
       updateSettings: jest.fn().mockResolvedValue(undefined)
     })
+    useAudioCaptureStore.setState({ transcriptionError: null })
   })
 
   it('renders committed and provisional text with distinct kind and aria labels', async () => {
@@ -155,5 +157,20 @@ describe('LiveTranscriptPanel', () => {
     })
     render(<LiveTranscriptPanel />)
     expect(await screen.findByText('Waiting for speech…')).toBeInTheDocument()
+  })
+
+  it('shows the transcription runtime error instead of idle copy', async () => {
+    ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
+      success: true,
+      data: emptyStabilizedSnapshot()
+    })
+    useAudioCaptureStore.setState({
+      transcriptionError: 'Could not dynamically require onnxruntime_binding.node'
+    })
+    render(<LiveTranscriptPanel />)
+    expect(await screen.findByTestId('live-transcript-error')).toHaveTextContent(
+      'onnxruntime_binding.node'
+    )
+    expect(screen.queryByText('Waiting for speech…')).toBeNull()
   })
 })

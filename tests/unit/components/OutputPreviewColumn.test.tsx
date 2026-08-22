@@ -15,6 +15,10 @@ jest.mock('../../../src/renderer/src/components/workspace/OutputPreview', () => 
   }
 }))
 
+jest.mock('../../../src/renderer/src/components/suggestions/SuggestionCardStrip', () => ({
+  SuggestionCardStrip: () => null
+}))
+
 jest.mock('../../../src/renderer/src/components/workspace/LiveTranscriptPanel', () => ({
   LiveTranscriptPanel: () => (
     <div data-testid="live-transcript-panel">
@@ -43,7 +47,7 @@ describe('OutputPreviewColumn', () => {
   })
 
   it('keeps OutputPreview mounted when the transcript is hidden', () => {
-    render(<OutputPreviewColumn />)
+    render(<OutputPreviewColumn onAcceptSuggestion={jest.fn()} />)
     expect(screen.getByTestId('output-preview-stub')).toBeInTheDocument()
     expect(screen.getByTestId('live-transcript-panel')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('live-transcript-hide'))
