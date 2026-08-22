@@ -12,6 +12,11 @@ import {
 } from '../../ui'
 import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
+import {
+  AUTOMATION_LEVELS,
+  automationLevelLabel,
+  type AutomationLevel
+} from '../../../../../shared/liveSuggestions/automation'
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
 import { useServiceRecordingStore } from '../../../stores/serviceRecordingStore'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
@@ -35,6 +40,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     recordingEnabledDefault,
     recordingRetentionDays,
     recordingMaxGb,
+    automationLevel,
+    liveSuggestionDiagnosticsEnabled,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
@@ -59,6 +66,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const vadSensitivity =
     typeof audioVadSensitivity === 'number' ? Math.max(0, Math.min(1, audioVadSensitivity)) : 0.35
   const selectedDevice = audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+  const selectedAutomationLevel = automationLevel ?? 'suggestions_only'
 
   const inspectSelectedDevice = React.useCallback(async () => {
     setTopologyLoading(true)
@@ -129,6 +137,70 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             }}
             aria-label="Show live transcript"
             data-testid="live-transcript-visible-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
+        <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
+        <p className="text-[10px] text-text-muted">
+          Controls how much VersAI acts on live speech. Only Suggestions only is enabled in this
+          release; higher levels appear for roadmap visibility and internal testing.
+        </p>
+        <Select
+          value={selectedAutomationLevel}
+          onValueChange={(value) => {
+            void updateSettings({ automationLevel: value as AutomationLevel })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="Automation level"
+            data-testid="live-automation-level-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {AUTOMATION_LEVELS.map((level) => {
+              const enabled = level === 'suggestions_only'
+              return (
+                <SelectItem
+                  key={level}
+                  value={level}
+                  disabled={!enabled}
+                  data-testid={`live-automation-level-${level}`}
+                >
+                  {automationLevelLabel(level)}
+                  {!enabled ? ' (coming soon)' : ''}
+                </SelectItem>
+              )
+            })}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="live-suggestion-diagnostics" visible={show('live-suggestion-diagnostics')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-suggestion-diagnostics-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Live suggestion diagnostics
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Shows trigger history, retrieval stats, and tracker state under the output column.
+              Export JSON for support or tuning sessions.
+            </p>
+          </div>
+          <Switch
+            id="live-suggestion-diagnostics-toggle"
+            checked={liveSuggestionDiagnosticsEnabled === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ liveSuggestionDiagnosticsEnabled: checked })
+            }}
+            aria-label="Live suggestion diagnostics"
+            data-testid="live-suggestion-diagnostics-toggle"
           />
         </div>
       </SettingsRow>

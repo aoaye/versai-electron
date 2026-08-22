@@ -1,4 +1,10 @@
-export const KEYBOARD_SCOPE_IDS = ['text-entry', 'media-grid', 'verse-grid', 'result-list'] as const
+export const KEYBOARD_SCOPE_IDS = [
+  'text-entry',
+  'media-grid',
+  'verse-grid',
+  'result-list',
+  'suggestion-strip'
+] as const
 
 export type KeyboardScopeId = (typeof KEYBOARD_SCOPE_IDS)[number]
 

@@ -38,6 +38,8 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           recordingRetentionDays: 30,
           recordingMaxGb: 10,
           desiredEmbeddingTier: 'fast',
+          automationLevel: 'suggestions_only',
+          liveSuggestionDiagnosticsEnabled: false,
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

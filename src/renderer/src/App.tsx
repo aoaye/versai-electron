@@ -7,6 +7,7 @@ import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
+import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
@@ -75,6 +76,8 @@ import {
   useServiceEventStore,
   useServiceRecordingStore
 } from './stores'
+import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
+import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
@@ -114,6 +117,7 @@ function App(): React.JSX.Element {
   const { toast } = useToast()
   useLiveAudioCapture()
   useLiveTranscription()
+  useLiveSuggestions()
   useTranscriptionContext()
 
   const { fetchInstalled } = useBibleStore()
@@ -712,6 +716,15 @@ function App(): React.JSX.Element {
       setActiveServiceId,
       setPreviewBackgroundMedia
     ]
+  )
+
+  const handleAcceptSuggestion = useCallback(
+    (card: HydratedSuggestion) => {
+      void useLiveSuggestionStore
+        .getState()
+        .acceptCard(card, (title, slides) => handlePreviewScripture(title, slides))
+    },
+    [handlePreviewScripture]
   )
 
   const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
@@ -2110,7 +2123,7 @@ function App(): React.JSX.Element {
             onLeftPaneChange={(patch) => updatePanelStates({ left: patch })}
             topCenter={
               <PanelErrorBoundary area="displays" onError={logPanelError}>
-                <OutputPreviewColumn />
+                <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
               </PanelErrorBoundary>
             }
             topCenterCollapsed={panelStates?.right.collapsed}

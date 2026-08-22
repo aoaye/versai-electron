@@ -1,0 +1,312 @@
+import { create } from 'zustand'
+import { SuggestionTracker } from '../../../shared/liveSuggestions/suggestionTracker'
+import { UtteranceAssembler } from '../../../shared/liveSuggestions/utteranceAssembler'
+import type {
+  HydratedSuggestion,
+  LiveSuggestionDiagnosticsSnapshot,
+  SearchTrigger
+} from '../../../shared/liveSuggestions/types'
+import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
+import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
+import { buildScriptureSlides, verseBoundsFromList } from '../utils/scriptureSlides'
+import { useBibleStore } from './bibleStore'
+import { usePresentationStore } from './presentationStore'
+import { useSettingsStore } from './settingsStore'
+
+const assembler = new UtteranceAssembler()
+const tracker = new SuggestionTracker()
+
+let searchGeneration = 0
+const MAX_TRIGGER_HISTORY = 20
+
+function formatRefLabel(ref: HydratedCanonicalRef): string {
+  if (ref.verseStart === ref.verseEnd) {
+    return `${ref.bookName} ${ref.chapter}:${ref.verseStart}`
+  }
+  if (ref.endChapter && ref.endChapter !== ref.chapter) {
+    return `${ref.bookName} ${ref.chapter}:${ref.verseStart}–${ref.endChapter}:${ref.verseEnd}`
+  }
+  return `${ref.bookName} ${ref.chapter}:${ref.verseStart}-${ref.verseEnd}`
+}
+
+async function loadVersesForHydrated(
+  translationId: string,
+  ref: HydratedCanonicalRef
+): Promise<import('../../../shared/types').ScriptureVerseInfo[]> {
+  const endChapter = ref.endChapter ?? ref.chapter
+  const verses: import('../../../shared/types').ScriptureVerseInfo[] = []
+  for (let chapter = ref.chapter; chapter <= endChapter; chapter += 1) {
+    const start = chapter === ref.chapter ? ref.verseStart : 1
+    const end = chapter === endChapter ? ref.verseEnd : undefined
+    const res = await window.api.bible.getVersesByRange(
+      translationId,
+      ref.bookNumber,
+      chapter,
+      start,
+      end
+    )
+    if (res.success && res.data) {
+      verses.push(...res.data)
+    }
+  }
+  return verses
+}
+
+async function runLiveSearch(
+  trigger: SearchTrigger,
+  generation: number
+): Promise<{
+  hydratedCards: HydratedSuggestion[]
+  error: string | null
+  diagnosticsPatch: Partial<LiveSuggestionDiagnosticsSnapshot>
+}> {
+  const translationId = useBibleStore.getState().activeTranslationId
+  if (!translationId) {
+    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+  }
+
+  const res = await window.api.retrieval.search(trigger.queryText, {
+    translationIds: [translationId],
+    surface: 'live'
+  })
+  if (generation !== searchGeneration) {
+    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+  }
+  if (!res.success || !res.data) {
+    return {
+      hydratedCards: [],
+      error: res.error?.message ?? 'Live search failed.',
+      diagnosticsPatch: {}
+    }
+  }
+
+  const hydrate = await window.api.bible.hydrateCanonicalRefs(
+    translationId,
+    res.data.candidates.map((candidate) => ({
+      canonicalVerseId: candidate.canonicalVerseId,
+      spanEndVerseId: candidate.spanEndVerseId,
+      score: candidate.score,
+      sources: candidate.sources
+    }))
+  )
+  if (generation !== searchGeneration) {
+    return { hydratedCards: [], error: null, diagnosticsPatch: {} }
+  }
+  if (!hydrate.success || !hydrate.data) {
+    return {
+      hydratedCards: [],
+      error: 'Could not hydrate live suggestion verses.',
+      diagnosticsPatch: {}
+    }
+  }
+
+  const labels: Record<string, string> = {}
+  const snippets: Record<string, string> = {}
+  for (const ref of hydrate.data) {
+    labels[ref.canonicalVerseId] = formatRefLabel(ref)
+    snippets[ref.canonicalVerseId] = ref.text.slice(0, 160)
+  }
+
+  const ranked = tracker.ingest({
+    candidates: res.data.candidates,
+    referenceLabels: labels,
+    snippets
+  })
+
+  const hydratedCards: HydratedSuggestion[] = ranked
+    .map((card) => {
+      const ref = hydrate.data!.find((r) => r.canonicalVerseId === card.canonicalVerseId)
+      if (!ref) return null
+      return { ...card, hydrated: ref }
+    })
+    .filter((card): card is HydratedSuggestion => card != null)
+
+  return {
+    hydratedCards,
+    error: null,
+    diagnosticsPatch: {
+      atMs: Date.now(),
+      lastSearchMs: Date.now(),
+      lastCandidateCount: res.data.candidates.length,
+      retrievalPartialSemantic: res.data.partial.semantic,
+      tracker: tracker.snapshot()
+    }
+  }
+}
+
+function mergeCardsForFreeze(
+  hydratedCards: HydratedSuggestion[],
+  frozenRefId: string | null,
+  currentCards: HydratedSuggestion[]
+): HydratedSuggestion[] {
+  if (frozenRefId == null) return hydratedCards
+  return currentCards.map((existing) =>
+    existing.canonicalVerseId === frozenRefId
+      ? existing
+      : (hydratedCards.find((c) => c.canonicalVerseId === existing.canonicalVerseId) ?? existing)
+  )
+}
+
+const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
+  atMs: Date.now(),
+  lastTrigger: null,
+  triggers: [],
+  lastSearchMs: null,
+  lastCandidateCount: 0,
+  tracker: { cards: [], trackerByRef: {} },
+  retrievalPartialSemantic: false
+})
+
+export interface LiveSuggestionState {
+  enabled: boolean
+  cards: HydratedSuggestion[]
+  recentCards: HydratedSuggestion[]
+  frozenRefId: string | null
+  lastError: string | null
+  diagnostics: LiveSuggestionDiagnosticsSnapshot
+  setEnabled: (enabled: boolean) => void
+  ingestSnapshot: (snapshot: StabilizedTranscriptSnapshot) => void
+  reset: () => void
+  reanchor: () => void
+  acceptCard: (
+    card: HydratedSuggestion,
+    onPreview: (title: string, slides: ProjectSlide[]) => void
+  ) => Promise<boolean>
+  setFrozenRefId: (refId: string | null) => void
+  recallRecent: (card: HydratedSuggestion) => void
+  exportDiagnosticsJson: () => string
+}
+
+export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => ({
+  enabled: false,
+  cards: [],
+  recentCards: [],
+  frozenRefId: null,
+  lastError: null,
+  diagnostics: emptyDiagnostics(),
+
+  setEnabled: (enabled) => {
+    if (!enabled) {
+      assembler.reset()
+      tracker.reset()
+      searchGeneration += 1
+      set({
+        enabled: false,
+        cards: [],
+        frozenRefId: null,
+        lastError: null,
+        diagnostics: emptyDiagnostics()
+      })
+      return
+    }
+    set({ enabled: true, lastError: null })
+  },
+
+  reset: () => {
+    assembler.reset()
+    tracker.reset()
+    searchGeneration += 1
+    set({
+      cards: [],
+      frozenRefId: null,
+      diagnostics: emptyDiagnostics()
+    })
+  },
+
+  reanchor: () => {
+    tracker.reanchor()
+    set((state) => ({
+      cards: state.cards.map((card) => ({ ...card, score: card.score * 0.35 }))
+    }))
+  },
+
+  setFrozenRefId: (frozenRefId) => set({ frozenRefId }),
+
+  recallRecent: (card) => {
+    set((state) => ({
+      cards: [card, ...state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)],
+      recentCards: state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
+    }))
+  },
+
+  ingestSnapshot: (snapshot) => {
+    if (!get().enabled) return
+    const trigger = assembler.ingest(snapshot)
+    if (!trigger) return
+
+    const triggers = [...get().diagnostics.triggers, trigger].slice(-MAX_TRIGGER_HISTORY)
+    set((state) => ({
+      diagnostics: {
+        ...state.diagnostics,
+        atMs: trigger.atMs,
+        lastTrigger: trigger,
+        triggers
+      }
+    }))
+
+    void (async () => {
+      const generation = ++searchGeneration
+      const result = await runLiveSearch(trigger, generation)
+      if (generation !== searchGeneration) return
+      if (result.error) {
+        set({ lastError: result.error })
+        return
+      }
+      set((state) => ({
+        cards: mergeCardsForFreeze(result.hydratedCards, state.frozenRefId, state.cards),
+        lastError: null,
+        diagnostics: { ...state.diagnostics, ...result.diagnosticsPatch }
+      }))
+    })()
+  },
+
+  acceptCard: async (card, onPreview) => {
+    const translationId = useBibleStore.getState().activeTranslationId
+    if (!translationId) return false
+
+    const verses = await loadVersesForHydrated(translationId, card.hydrated)
+    if (verses.length === 0) {
+      set({ lastError: 'Could not load verses for the selected suggestion.' })
+      return false
+    }
+
+    const settings = useSettingsStore.getState()
+    const activeTranslation = useBibleStore
+      .getState()
+      .installedBibles.find((b) => b.id === translationId)
+    const versionSuffix =
+      settings.bibleVersionDisplay === 'name' && activeTranslation
+        ? activeTranslation.name
+        : translationId
+
+    const bounds = verseBoundsFromList(verses)
+    const slides = buildScriptureSlides(verses, {
+      layout: settings.scriptureVerseLayout,
+      versionSuffix,
+      rangeStart: bounds.rangeStart,
+      rangeEnd: bounds.rangeEnd,
+      referenceLabel: card.referenceLabel
+    })
+
+    const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
+    onPreview(`${card.referenceLabel} (${versionSuffix})`, slides)
+    const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
+    if (liveSlideIdBefore !== liveSlideIdAfter) {
+      set({ lastError: 'Accept must not change the live slide.' })
+      return false
+    }
+
+    searchGeneration += 1
+    get().reanchor()
+    set((state) => ({
+      recentCards: [
+        card,
+        ...state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
+      ].slice(0, 12),
+      cards: state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
+    }))
+    return true
+  },
+
+  exportDiagnosticsJson: () => JSON.stringify(get().diagnostics, null, 2)
+}))

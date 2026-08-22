@@ -64,6 +64,8 @@ export interface SettingsState {
   recordingEnabledDefault: boolean
   recordingRetentionDays: number
   recordingMaxGb: number
+  automationLevel: AppSettings['automationLevel']
+  liveSuggestionDiagnosticsEnabled: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -156,6 +158,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   recordingEnabledDefault: false,
   recordingRetentionDays: 30,
   recordingMaxGb: 10,
+  automationLevel: 'suggestions_only',
+  liveSuggestionDiagnosticsEnabled: false,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -267,6 +271,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 30,
         recordingMaxGb:
           typeof res.data.recordingMaxGb === 'number' ? Math.max(0, res.data.recordingMaxGb) : 10,
+        automationLevel: res.data.automationLevel ?? 'suggestions_only',
+        liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         outputs: normalizeOutputs(
           res.data.outputs,
           get().outputs || {
