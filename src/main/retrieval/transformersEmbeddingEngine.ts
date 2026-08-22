@@ -1,5 +1,9 @@
 import type { EmbeddingRole } from '../../shared/retrieval/types'
 import type { EmbeddingEngine } from './embeddingEngine'
+import {
+  importHuggingfaceTransformers,
+  wrapTransformersLoadError
+} from '../ml/huggingfaceTransformers'
 
 interface FeatureExtractionOutput {
   data: Float32Array | number[]
@@ -48,18 +52,10 @@ export async function createTransformersEmbeddingEngine(
     options?: { dtype?: string }
   ) => Promise<FeatureExtractionPipeline>
   try {
-    const transformers = (await import('@huggingface/transformers')) as {
-      pipeline: (
-        task: string,
-        model: string,
-        options?: { dtype?: string }
-      ) => Promise<FeatureExtractionPipeline>
-    }
-    pipeline = transformers.pipeline
-  } catch {
-    throw new Error(
-      'Embedding runtime unavailable: @huggingface/transformers is not installed. Install it to activate neural tiers.'
-    )
+    const transformers = await importHuggingfaceTransformers()
+    pipeline = transformers.pipeline as typeof pipeline
+  } catch (error: unknown) {
+    throw wrapTransformersLoadError('Embedding', error)
   }
 
   const extractor = await pipeline('feature-extraction', modelId, { dtype: 'q8' })

@@ -14,7 +14,9 @@ export function useLiveTranscription(): void {
       void window.api.transcription.stop()
       return
     }
+    let cancelled = false
     void window.api.transcription.start({ policy: 'windowed', windowMs: 500 }).then((result) => {
+      if (cancelled) return
       if (result && result.success === false) {
         const message = result.error?.message ?? 'Transcription failed to start'
         diagLog.error('transcription', message)
@@ -30,6 +32,7 @@ export function useLiveTranscription(): void {
       useAudioCaptureStore.getState().setTranscriptionError(null)
     })
     return () => {
+      cancelled = true
       void window.api.transcription?.stop()
     }
   }, [audioCaptureEnabled])

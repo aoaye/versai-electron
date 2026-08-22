@@ -118,3 +118,50 @@ operator UI never showed the real failure.
 **Fix:** keep `@huggingface/transformers` / `onnxruntime-node` / `onnxruntime-web` / `sharp`
 external in `electron.vite.config.ts`; unpack those packages (and utility chunks) in
 `electron-builder.yml`; surface the underlying error in the transcript panel.
+
+**Follow-up 2 — 2026-08-22 — `npm run start` blocked the PCM worklet**
+
+`electron-vite preview` inlined `pcmCaptureProcessor.js` as a `data:text/javascript` URL
+(`assetsInlineLimit`). Chromium then blocked `audioWorklet.addModule` under
+`script-src 'self'` (terminal 31, production preview). Capture, ASR, and live suggestions
+therefore received no PCM even after Transformers was externalized. Semantic search uses the
+same Transformers load path; import failures now keep the underlying message instead of
+“not installed”.
+
+### Iteration 6 — 2026-08-22 (follow-up `0424c4a`) — **CHANGES_REQUIRED**
+
+Independent reviewers: [Bugbot](fe0d5c6e-4788-4d37-8bc7-094dd3891e02), [implementation dimensions](32e83b56-c5a8-4fc8-b015-72a3ea36d596). Security review not re-run (no IPC surface change).
+
+| Dimension    | Verdict           | Notes                                                                                                                                                                                                                                                                                                                |
+| ------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | PASS              | Real ASR errors replace misleading idle copy; transcript gets more space when suggestions empty (`OutputPreviewColumn.tsx:32–69`).                                                                                                                                                                                   |
+| Correctness  | PASS (unverified) | Externalize + unpack matches root cause (`electron.vite.config.ts:28–40`, `electron-builder.yml:18–21`); error chain wired (`moonshineTransformersEngine.ts:35–39` → `useLiveTranscription.ts:17–30` → `LiveTranscriptPanel.tsx:51–58`). Packaged native-addon load **unverified** without a built AppImage/deb run. |
+| Edge cases   | CHANGES_REQUIRED  | [Bugbot] `useLiveTranscription.ts:17–31` — in-flight `transcription.start()` `.then()` has no generation guard; rapid capture off/on can apply a stale error or clear a real one.                                                                                                                                    |
+| Performance  | PASS              | No new live-path work; unpack is required for native addons.                                                                                                                                                                                                                                                         |
+| Testing      | CHANGES_REQUIRED  | Panel error display tested (`LiveTranscriptPanel.test.tsx:162–175`); hook IPC→store propagation and `createTransformersMoonshineAsr` import-error detail untested.                                                                                                                                                   |
+| Architecture | PASS              | Error state in hook/store; display in component; build config at correct layer.                                                                                                                                                                                                                                      |
+| Consistency  | PASS              | Mirrors `ffmpeg-static` unpack and existing `pptx-glimpse` externalization.                                                                                                                                                                                                                                          |
+
+**Required before PASS:**
+
+1. Guard `useLiveTranscription` start callback with a generation/cancelled flag so stale `transcription.start()` responses cannot mutate `transcriptionError` after capture stops or a newer start begins.
+2. Add `tests/unit/hooks/useLiveTranscription.test.tsx` covering start failure → store error and successful start → error cleared.
+3. Add unit test in `moonshineTransformersEngine.test.ts` asserting a failed `@huggingface/transformers` import preserves the underlying message in the thrown error.
+
+Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 983 passed / 1 skipped.
+
+### Iteration 7 — 2026-08-22 — **PASS**
+
+Independent reviewers: [Bugbot](82df6cac-fbf4-45d0-9039-ccc3161e1442) (no bugs), [implementation dimensions](1dc92811-4343-47da-bfdf-653b71518560). Security review not re-run (no IPC / preload / path / SQL change; CSP is stricter by dropping the `data:` worklet).
+
+| Dimension    | Verdict | Notes                                                                                                                                                                                                                 |
+| ------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | PASS    | Stale start failures no longer paint after capture off; worklet load restores PCM to the meter and transcript.                                                                                                        |
+| Correctness  | PASS    | `?url&no-inline` + `assetsInlineLimit` emit `pcmCaptureProcessor-*.js`; bundle is `new URL(..., import.meta.url)` not a `data:` URL. Iteration 6 items 1–3 implemented. Packaged AppImage ONNX load still unverified. |
+| Edge cases   | PASS    | `cancelled` flag in `useLiveTranscription.ts:17–36` ignores in-flight `start()` after disable/restart.                                                                                                                |
+| Performance  | PASS    | One extra same-origin worklet fetch at capture start.                                                                                                                                                                 |
+| Testing      | PASS    | `useLiveTranscription.test.tsx` (failure / clear / stale); `moonshineTransformersEngine.test.ts` import-error detail; capture `addModule` is not `data:`.                                                             |
+| Architecture | PASS    | Shared `src/main/ml/huggingfaceTransformers.ts` for ASR and embeddings.                                                                                                                                               |
+| Consistency  | PASS    | Externalize + unpack still follow ffmpeg / pptx-glimpse; Jest `?url` mapper covers `no-inline`.                                                                                                                       |
+
+Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 987 passed / 1 skipped.
