@@ -1,8 +1,10 @@
 # VersAI AI-Assisted Authoring Ideas and Local SLM Architecture
 
-**Status:** Planning note — shelved except for the proposed first lyric-formatting slice
+**Status:** Epic 37 scoped; later intelligence and image-generation ideas remain shelved
 
 **Recorded:** 2026-08-18
+
+**Scoped:** 2026-08-20
 
 **Purpose:** Preserve the authoring ideas, define a safe reusable local language-model boundary, and
 prevent early experiments from coupling product features to one model or runtime.
@@ -31,17 +33,16 @@ scheduling, provenance, and resource-governance infrastructure but a separate im
 
 The relevant layers have different responsibilities:
 
-| Layer                  | Owner                                             | Responsibility                                                                                                                                 |
-| ---------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live tracking          | Epic 31 / VRS-163–171                             | Derive and follow song position during a service. It consumes trusted lyric structure but does not author songs.                               |
-| Canonical song editing | Epic 32 / VRS-172–173                             | Persist song versions, sections, arrangements, lyric lines, chords, and ordinary manual edits. Remains fully offline and Core Free without AI. |
-| AI-assisted authoring  | VRS-072 replacement scope / future authoring epic | Produce optional reviewed proposals over the canonical editor model. AI is an accelerator, never the source of truth.                          |
-| Service intelligence   | Future epic                                       | Reuse the structured-generation platform for classification, extraction, consolidation, and summaries over factual service evidence.           |
+| Layer                  | Owner                 | Responsibility                                                                                                                                 |
+| ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live tracking          | Epic 31 / VRS-163–171 | Derive and follow song position during a service. It consumes trusted lyric structure but does not author songs.                               |
+| Canonical song editing | Epic 32 / VRS-172–173 | Persist song versions, sections, arrangements, lyric lines, chords, and ordinary manual edits. Remains fully offline and Core Free without AI. |
+| AI-assisted authoring  | Epic 37 / VRS-209–215 | Produce optional reviewed proposals over the canonical editor model. AI is an accelerator, never the source of truth.                          |
+| Service intelligence   | Epic 38 / VRS-218–227 | Reuse the structured-generation platform for bounded topic consolidation, extraction, and reviewed notes over factual service evidence.        |
 
-VRS-072 currently says only “Convert pasted raw lyrics into structured sections.” When unshelved, it
-should be rewritten to the reviewed structure-and-formatting feature described here. It should target
-VRS-173's editor commands and VRS-172's canonical song model rather than inventing a temporary AI-only
-song format.
+VRS-072's original one-line scope was superseded on 2026-08-20 by VRS-211, the reviewed
+structure-and-formatting feature described here. It targets VRS-173's editor commands and VRS-172's
+canonical song model rather than inventing a temporary AI-only song format.
 
 ## 3. First delivery: reviewed lyric structure and formatting
 
@@ -282,6 +283,10 @@ assistant and keep the SLM optional.
 The platform can be reused, but “one small model for everything” should not become a product promise.
 Each task declares a capability and evaluation tier:
 
+Epic 38 is the first scoped reuse wave. Its service-phase recognizer starts with deterministic and
+embedding evidence; VRS-210 structured generation is reserved for bounded topic consolidation,
+ambiguous evidence extraction, and hierarchical reviewed notes in VRS-223–VRS-225.
+
 | Later task                 | Suitable small-model role                                                  | Required deterministic guard                                                                |
 | -------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | Service-state recognition  | Classify among a closed set with evidence spans.                           | Allowed-state schema, temporal smoothing, and confidence/abstention policy.                 |
@@ -295,17 +300,17 @@ Long-form notes, nuanced theological summaries, or cross-service synthesis may r
 tier or an explicitly consented remote provider. The task registry must be able to say “unsupported on
 this installed model” rather than silently lowering quality.
 
-## 8. Shelved small AI-assisted authoring ideas
+## 8. First-wave and shelved AI-assisted authoring ideas
 
 | Idea                               | Recommended shape                                                                                   | Risk posture / prerequisite                                                               |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Lyric structure assistant          | Combined with Smart Lyric Formatting as the first reviewed proposal feature.                        | Pull forward first; strict content-conservation validator.                                |
-| Projection formatting coach        | Suggest semantic slide groups and explain overflow/readability issues.                              | Use deterministic measured layout from VRS-120/121 as final authority.                    |
-| Lyric anomaly checker              | Flag inconsistent section labels, suspicious duplicates/variants, long lines, and likely omissions. | Advisory only; never “repair” missing copyrighted text.                                   |
+| Lyric structure assistant          | Combined with Smart Lyric Formatting as the first reviewed proposal feature.                        | Scoped in VRS-211; strict content-conservation validator.                                 |
+| Projection formatting coach        | Suggest semantic slide groups and explain overflow/readability issues.                              | Scoped in VRS-212; VRS-120/121 measurements remain authoritative.                         |
+| Lyric anomaly checker              | Flag inconsistent section labels, suspicious duplicates/variants, long lines, and likely omissions. | Scoped with version assistance in VRS-213; never “repair” missing copyrighted text.       |
 | Local background recommender       | Rank existing local media by theme, palette, aspect ratio, safe area, and contrast.                 | Prefer before generation; no new content or remote upload.                                |
 | Contrast/readability coach         | Evaluate selected background/template/text combinations and suggest deterministic fixes.            | Low risk; compositor measurements remain authoritative.                                   |
-| Song duplicate/version detector    | Suggest near-duplicate songs, chorus variants, and likely alternate versions.                       | Manual merge/version decision; preserve originals and provenance.                         |
-| Metadata/tag suggestions           | Propose song themes, scripture/topic tags, media tags, and aliases.                                 | Bounded taxonomies and explicit acceptance.                                               |
+| Song duplicate/version detector    | Suggest near-duplicate songs, chorus variants, and likely alternate versions.                       | Scoped in VRS-213; manual decisions preserve originals and provenance.                    |
+| Metadata/tag suggestions           | Propose song themes, scripture/topic tags, media tags, and aliases.                                 | Scoped in VRS-214 with bounded taxonomies and explicit acceptance.                        |
 | Accessibility metadata             | Draft image alt text and media descriptions.                                                        | Human review; never infer sensitive identity attributes.                                  |
 | Transcription context-pack builder | Derive names, songs, scriptures, and vocabulary from the service plan.                              | Largely owned by VRS-140; deterministic extraction first, SLM only for ambiguous context. |
 | Automatic background generation    | Generate draft still assets from an explicit prompt/context selection.                              | Shelved behind the controls in §9; separate image model/runtime.                          |
@@ -333,24 +338,24 @@ A text SLM may help structure a safe image prompt, but it does not generate the 
 requires a separately evaluated diffusion/image model, distribution/licensing decision, and much larger
 resource budget.
 
-## 10. Proposed delivery split when unshelved
+## 10. Scoped delivery split
 
-1. **Local structured-generation runtime gate**
+1. **Local structured-generation runtime gate — VRS-209/VRS-210**
    - benchmark the model/runtime matrix;
    - implement manifests, isolated inference, schema-constrained generation, scheduling, cancellation,
      provenance, and task registration;
    - select minimum and balanced text-generation tiers.
-2. **Reviewed Smart Lyric Formatting + Structure Assistant**
-   - rewrite VRS-072 to the §3 workflow;
+2. **Reviewed Smart Lyric Formatting + Structure Assistant — VRS-211**
+   - supersede VRS-072 with the §3 workflow;
    - depend on the canonical song/editor path rather than create temporary storage;
    - ship Structure-only with deterministic conservation, diff review, normal undo, and the §6 gate.
-3. **Low-risk authoring assistants**
-   - background recommendation, contrast coaching, anomaly checks, duplicates, and metadata;
-   - scope each only after evidence of operator value.
+3. **Low-risk authoring assistants — VRS-212–VRS-214**
+   - projection/readability coaching, anomaly/version checks, and bounded metadata/theme suggestions;
+   - local background recommendation remains shelved pending evidence of operator value.
 4. **Service-intelligence tasks**
    - reuse the same runtime one versioned structured task at a time;
    - classification/extraction before generative summaries.
-5. **Automatic background generation**
+5. **Automatic background generation — still shelved**
    - remain shelved until resource, privacy, safety, licensing, and review requirements have a separate
      approved ticket and benchmark.
 

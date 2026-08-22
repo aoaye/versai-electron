@@ -396,6 +396,13 @@ The Service Intelligence layer maintains a persistent understanding of what is h
 
 This is the bridge between real-time AI and the long-term knowledge system.
 
+> **Scoped 2026-08-22 → Epic 38 / VRS-218–VRS-227.** The first delivery covers retained transcript
+> evidence, replay/evaluation, service-phase recognition, a correctable actual timeline, planned-versus-
+> actual alignment, temporal sermon topics, evidence-linked facts/moments, reviewed hierarchical notes,
+> a Service Review workspace, and a combined release gate. Speaker diarization, recognition, and
+> adaptation remain a later identity-aware epic; cross-service search and the knowledge graph consume
+> Epic 38 outputs later.
+
 ---
 
 ## 5.1 Service State Recognition

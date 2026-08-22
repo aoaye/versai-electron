@@ -297,10 +297,13 @@ Remap keyboard shortcuts, add useful keys (e.g. 1–9 slide jump), conflicts, re
 ## EPIC 18: AI FEATURES (POST-MVP)
 
 ### VRS-072 — Implement Smart Lyric Parsing
-Convert pasted raw lyrics into structured sections.
+Convert pasted raw lyrics into structured sections. **Superseded 2026-08-20 → Epic 37 / VRS-211**
+for reviewed, content-conserving lyric formatting over the canonical song/editor model.
 
-### VRS-073 — Add Semantic Search
-Search meaning-based queries across songs and scripture. **Superseded 2026-08-17 for scripture → Epic 27 (VRS-125–133). Song semantic search remains here.**
+### VRS-073 — Add Semantic Song-Library Search
+Hybrid lexical/semantic search over canonical song versions with a separate exact in-memory vector
+artifact, incremental indexing, honest fallback, and ordinary preview/edit/agenda actions. Scripture
+was superseded 2026-08-17 → Epic 27 (VRS-125–133).
 
 ### VRS-074 — Add Live Scripture Suggestions
 Speech/transcript driven verse suggestions during preaching. **Superseded 2026-08-17 → Epics 28 and 29 (VRS-134–148).**
@@ -663,17 +666,54 @@ Suggestions Only / Auto-select / Auto-display (lyrics and scripture separately) 
 ### VRS-148 — Add a Live Diagnostics Panel (Complete)
 Development-facing view of audio, VAD, hypotheses, query windows, matches, fusion, promotion, and decay. Production UI stays simple.
 
+### VRS-216 — Calibrate Live Scripture Suggestion and Automation Thresholds
+Trace suggestion evidence through operator decisions and factual Preview/Live outcomes; calibrate Suggestions,
+Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capability policies.
+
+### VRS-217 — Enable Calibrated Scripture Automation
+Enable only VRS-216-approved Auto-select/Auto-display capabilities through existing Preview/Take commands with
+manual override, stale/degraded fail-closed guards, and separate interpreted versus factual events.
+
 ---
 
 ## EPIC 30: MULTILINGUAL & REMOTE INTELLIGENCE (DEFERRED)
 
-> Added 2026-08-17. Feature 3, phases 13–14. Deferred until the local English path is mature.
+> Added 2026-08-17 and expanded 2026-08-20. Deferred until the local English path is mature. Language roles,
+> multilingual ASR, localized spoken references, cross-lingual retrieval, and end-to-end verification are separate
+> gates. VRS-134's whisper.cpp base / 2000 ms / `audio_ctx=768` result is a measured starting point, not a universal
+> default. VRS-203 explicitly evaluates AlignAtt feasibility and tunes `audio_ctx` by language/hardware.
 
-### VRS-149 — Establish Multilingual Foundations
-BCP 47 throughout, model language metadata and compatibility enforcement, localized number/range parsing, smoothed language state, separate UI / spoken / translation / model languages. **When default spoken language is not English, switch live ASR from Moonshine to a whisper.cpp `whisper-server` sidecar** (multilingual base, 2000 ms, `audio_ctx` 768); UI locale alone must not force the switch.
+### VRS-149 — Establish Multilingual Language Contracts and Session Policy
+Separate UI, configured/observed spoken, ASR, scripture, query, and pivot languages with BCP 47 contracts,
+manifest compatibility, and run-scoped backend selection; no UI-locale switching or automatic live model churn.
+
+### VRS-203 — Benchmark and Tune Multilingual Live Transcription
+Measure multilingual/code-switch accuracy, chunk/hop, `audio_ctx` default/1280/1024/768, LocalAgreement-2,
+VAD-gated decode, AlignAtt capability, accelerators, packaging, latency, sustained RTF, memory, and contention.
+
+### VRS-204 — Integrate the Selected Multilingual Transcription Backend
+Ship the exact approved profiles through a supervised persistent backend, signed runtime binaries, checksummed
+on-demand models, run-scoped selection, preflight, bounded queues, cancellation, and honest failure states.
+
+### VRS-205 — Parse Localized Spoken Scripture References
+Add BCP-47 language packs for spoken book names, numbers, ordinals, chapter/verse and ranges with canonical
+evidence-bearing outputs, ambiguity abstention, and no silent English fallback.
+
+### VRS-206 — Select the Cross-Lingual Scripture Retrieval Profile
+Benchmark native-language and ASR-degraded queries against the WEB pivot, select approved per-language embedding/
+fusion profiles or explicit unsupported states, and preserve the English non-regression and exact-index gates.
+
+### VRS-207 — Add Multilingual Scripture Retrieval and Live Suggestions
+Route manual/live queries through localized parsing and approved semantic profiles in the shared retrieval engine,
+hydrate installed display translations, and expose lexical/reference-only or unsupported fallbacks honestly.
+
+### VRS-208 — Verify Multilingual Transcription and Scripture Suggestions
+Close the local multilingual path with replay, consented rehearsal, packaged-platform, code-switch, fault, privacy,
+long-session, resource, suggestion-quality, and operator-outcome evidence per advertised language/platform pair.
 
 ### VRS-150 — Scaffold Remote Intelligence Provider Contracts and Consent UX
-Development/test transport proving transcript and suggestion event parity, reconnect lifecycle, explicit consent, and local/remote switching. A production endpoint, hosting controls, and remote recording storage require separate product/ops work.
+After VRS-208, prove local/remote transcript and suggestion event parity, reconnect lifecycle, explicit consent, and
+switching. A production endpoint, hosting controls, and remote recording storage require separate product/ops work.
 
 ---
 
@@ -809,6 +849,201 @@ honest degraded states. This is an explicit post-v1 Stage follow-up, not part of
 
 ---
 
+## EPIC 34: CAPABILITIES, ENTITLEMENTS & LIVE-SAFE FEATURE GATING
+
+> Added 2026-08-20 before further paid production and integration work. Core remains a complete account-free local
+> authoring and presentation product. Stable capability keys, signed offline entitlement snapshots, centralized
+> owning-layer enforcement, run-scoped live safety, privacy-minimal allowance UX, and downgrade compatibility let
+> commercial packaging evolve without scattering plan names through the app. The default maximum offline grace is
+> 60 days. Payment processing and the hosted entitlement issuer remain separate server-side work.
+
+### VRS-184 — Define the Capability Catalogue and Entitlement Decision Contract
+Create stable namespaced capability/value/scope contracts, structured decision reasons, a pure evaluator, and an
+irreducible compiled Core-Free baseline independent of product names and downloaded packaging.
+
+### VRS-185 — Add Entitlement Providers, Resolution, and Context Isolation
+Resolve account-free Core, development fixtures, and a future hosted provider through one main-process boundary;
+isolate user/device/location/organization contexts and reject stale or out-of-order results.
+
+### VRS-186 — Cache Signed Entitlements for Safe Offline Operation
+Verify and atomically cache signed snapshots with key rotation, context binding, clock-skew protection, refresh, and
+a client-capped 60-day offline grace while keeping Core independent of network/licensing failures.
+
+### VRS-187 — Centralize Capability Enforcement and Explanatory UI
+Enforce premium commands in owning layers, normalize IPC errors, provide accessible reason/limit/upgrade UI, migrate
+ad-hoc gates, and prove native authoring plus emergency/manual presentation remain Core Free.
+
+### VRS-188 — Freeze Live-Run Capabilities and Preserve Downgrade Compatibility
+Snapshot local capabilities at service-run start so refresh/expiry/revocation cannot interrupt Live; apply changes to
+the next run and preserve premium-created data for faithful opening, export, playback, and later renewal.
+
+### VRS-189 — Add Plan, Allowance, and Entitlement-Status Experiences
+Show context, freshness, grace, role/device/quota reasons, and privacy-minimal remote-AI/storage usage without
+hard-coded packaging, in-app checkout, content telemetry, or disruptive live upsells.
+
+### VRS-190 — Verify Entitlement Safety, Privacy, Compatibility, and Recovery
+Close the epic with signed-cache, virtual-clock, context-isolation, bypass, Core invariant, downgrade, live-run,
+privacy, old-client, and packaged Windows/macOS/Linux verification.
+
+---
+
+## EPIC 35: DOCKABLE WORKSPACE & UI REFRESH
+
+> Added 2026-08-20. Replace the fixed nested pane shell and separate left-stack reorder system with one controlled
+> Dockview workspace. Agenda, Library, Editor/Viewer, Output Preview, and Media Browser remain singleton tools while
+> gaining docking, tabbing, in-window floating, maximize, versioned persistence, workflow layouts, and managed
+> cross-monitor pop-outs. Layout operations never change project content, Preview, Live, timers, or dedicated
+> Audience/Stage/Stream outputs. The epic also retires the legacy pane implementation and completes the responsive,
+> accessibility, keyboard, recovery, packaging, and long-session verification required for live use.
+
+### VRS-191 — Establish the Dockview Workspace Foundation
+Add `dockview-react`, a typed singleton panel registry, VersAI theme adapter, stable panel hosts, and the current
+workspace arrangement as the deterministic first-run layout without changing feature or Preview/Live behavior.
+
+### VRS-192 — Enable Controlled Docking, Tabbing, Floating, and Maximize
+Expose recoverable grid/tab movement, bounded in-window floating, maximize/restore, hide/show, panel focus, and
+Workspace commands through operator-safe policy and custom headers; dedicated presentation outputs remain separate.
+
+### VRS-193 — Persist, Migrate, Recover, and Reset Workspace Layouts
+Make one versioned validated Dockview snapshot authoritative in settings and autosave, migrate legacy pane sizes,
+collapse flags, and left order once, recover corrupt/future state safely, and add layout-only reset.
+
+### VRS-194 — Ship Workflow Layouts and User Presets
+Add Default/Live Operation, Planning & Editing, Scripture, Media, and exact-restoring Editor Focus layouts plus
+named user preset CRUD. Applying a layout changes placement and visibility only, never working content.
+
+### VRS-195 — Pop Workspace Groups Out Across Monitors Safely
+Integrate Dockview pop-outs through managed allowlisted Electron child windows, owner-document-aware UI, persisted
+and clamped display bounds, hotplug/open-failure recovery, safe redocking, and strict separation from output windows.
+
+### VRS-196 — Unify Workspace Chrome, Responsive Behavior, and Commands
+Standardize compact panel/tab chrome, actions, density, overflow, menus, shortcuts, focus, and accessibility across
+grid, tabbed, maximized, floating, and pop-out locations while removing duplicate feature/layout affordances.
+
+### VRS-197 — Retire the Legacy Pane Engine and Verify the Dockable Workspace
+Remove superseded pane components/state/dependencies after a usage audit and close the epic with viewport,
+relaunch/crash, preset, pop-out/display-failure, dirty-editor, media, accessibility, memory, and packaged-OS evidence.
+
+---
+
+## EPIC 36: MULTI-DOCUMENT WORKSPACE
+
+> Added 2026-08-20 as the deliberate follow-up to Epic 35. Replace the singular song/deck editing context with real
+> independently owned Dockview document sessions. Tool tabs remain singleton; saved and unsaved song/native-deck/
+> imported-deck documents receive stable identity, dirty/save/close/history state, active-command routing, explicit
+> Preview/Live bridges, and crash-safe recovery. Cosmetic tabs backed by one shared editor are explicitly rejected.
+
+### VRS-198 — Define the Multi-Document Workspace Session Model
+Introduce typed document registries, stable saved/unsaved session identity, active-document command routing,
+asynchronous dirty-close interception, and separate layout versus recoverable-session serialization contracts.
+
+### VRS-199 — Open and Edit Multiple Songs Independently
+Move Song Editor drafts, validation, history, dirty/save/close state, selection, import, and conflict handling into
+independent sessions; duplicate saved-song opens focus the existing document and tab focus never changes Preview/Live.
+
+### VRS-200 — Open and Edit Multiple Slide Decks Independently
+Support simultaneous native editable and imported read-only deck sessions with independent slide selection, history,
+dirty/capability state, conversion identity, resource-conflict handling, and no implicit Preview/Live mutation.
+
+### VRS-201 — Coordinate Documents with Preview, Live, Persistence, and Recovery
+Separate active document, document-local slide, Preview source, and immutable Live payload; add explicit bridges and
+bounded autosave recovery of multiple unsaved sessions without placing raw drafts in ordinary layout settings.
+
+### VRS-202 — Verify Multi-Document Safety, Usability, and Performance
+Close the epic with mixed-document loss/conflict/failure, command-target, Preview/Live, layout/pop-out, recovery,
+accessibility, bounded-resource, long-session, and packaged Windows/macOS/Linux evidence.
+
+---
+
+## EPIC 37: AI-ASSISTED AUTHORING & LOCAL STRUCTURED GENERATION
+
+> Added 2026-08-20. Establish one isolated, versioned, schema-constrained local generation platform and validate it
+> first on reviewed offline authoring work. Models propose typed changes; deterministic validators and existing
+> domain commands remain authoritative. Manual/Core-Free editing never depends on AI, raw renderer prompts are
+> prohibited, live workloads preempt authoring, and automatic background generation remains shelved.
+
+### VRS-209 — Select the Local Structured-Generation Model and Runtime
+Benchmark the exact lyric/grouping/anomaly/taxonomy tasks across small local models and llama.cpp/Transformers.js,
+including schema/task validity, quality, licence, package, latency, memory, cancellation, crash, and live contention.
+
+### VRS-210 — Implement the Local Structured-Generation Service
+Add registered typed tasks, schemas, deterministic validators, manifests, atomic installs, an isolated inference
+host, cancellation/timeouts, provenance, narrow IPC, and a resource governor that gives live workloads priority.
+
+### VRS-211 — Ship Reviewed Lyric Formatting and Structure Proposals
+Supersede VRS-072 with source-span-only section/repeat/line/slide proposals, exact content-conservation validation,
+review/diff actions, stale rejection, and one ordinary undoable canonical song-editor transaction.
+
+### VRS-212 — Add a Projection Formatting and Readability Coach
+Suggest alternative semantic slide groups over validated spans, but accept only content-conserving proposals that
+pass the real measured fit/pagination pipeline; the SLM never overrules compositor measurements.
+
+### VRS-213 — Add Reviewed Song Anomaly and Version Suggestions
+Use deterministic signals first and bounded classification for ambiguous duplicate/version/section anomalies;
+link exact evidence and never merge, delete, rewrite, or complete lyrics automatically.
+
+### VRS-214 — Add Reviewed Song Metadata and Theme Suggestions
+Return only registered taxonomy IDs with evidence for explicit Accept/Dismiss/Edit; prohibit sensitive, doctrinal,
+copyright, and licence inference and limit media use to searching existing local assets.
+
+### VRS-215 — Verify AI-Assisted Authoring Safety and Performance
+Close the epic with 100% conservation for applyable structure proposals, task/model/platform gates, operator review,
+fault/recovery/privacy, package/resource, and concurrent-ASR/embedding/output evidence with manual fallbacks intact.
+
+---
+
+## EPIC 38: SERVICE UNDERSTANDING & REVIEWED NOTES
+
+> Added 2026-08-22 as the bridge from live assistance to the later searchable archive. Persist retained factual
+> transcript evidence, evaluate before selecting algorithms, infer cautious service phases, derive a correctable
+> actual timeline, compare plan versus actual, segment topics, extract evidence-linked facts/moments, and draft
+> reviewed hierarchical notes. Factual, interpreted, and synthesized records remain distinct and regenerable.
+> Inferred state cannot control live systems in this epic. Speaker identity/adaptation and cross-service knowledge
+> remain later work. Core path: VRS-218 → VRS-219 → VRS-220 → VRS-221, then VRS-222/VRS-223 → VRS-224 →
+> VRS-225 → VRS-226 → VRS-227.
+
+### VRS-218 — Persist Service Transcripts and Analysis Provenance
+Store immutable committed transcript segments and versioned analysis runs against the factual service event/clock
+foundation, with explicit Off/Session-only/Save-local retention, corrections, cleanup, and no upload.
+
+### VRS-219 — Build the Service Understanding Replay and Evaluation Harness
+Replay production events, transcripts, corrections, and plans under a virtual clock; report phase/topic/extraction/
+note evidence, boundary, calibration, latency, and resource metrics over licence-safe or consented fixtures.
+
+### VRS-220 — Infer Evidence-Linked Service Phases
+Recognize a closed service-phase set through deterministic/embedding evidence plus a replayable temporal state
+machine with confidence, hysteresis, abstention, manual anchors, and no authority over live subsystems.
+
+### VRS-221 — Build a Correctable Actual-Service Timeline
+Project factual events and phase interpretations into versioned time segments with explicit gaps/uncertainty,
+attached resource occurrences, append-only corrections, regeneration, and conflict reporting.
+
+### VRS-222 — Align Planned and Actual Service Structure
+Map the run-start plan snapshot to actual occurrences with stable IDs and bounded sequence evidence; expose skipped,
+repeated, added, reordered, duration, unresolved, and manually corrected outcomes without mutating either source.
+
+### VRS-223 — Detect Evidence-Linked Sermon Topics
+Combine bounded transcript embeddings, change/repetition, scriptures, and taxonomy evidence into temporal topic
+occurrences; use constrained SLM consolidation only for ambiguity and prohibit identity/doctrinal inference.
+
+### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments
+Separate factual displayed songs/scriptures from evidence-linked mentions, exact quotes, decisions, and proposed
+actions; require resolvable spans and review, and never create external tasks or model-generated facts.
+
+### VRS-225 — Draft Reviewed Hierarchical Service Notes
+Generate bounded chunk/topic/sermon/service note drafts with complete evidence citations, factual lists from VRS-224,
+manual block preservation, immutable versions, review/regeneration/revert, and local Markdown/JSON export.
+
+### VRS-226 — Ship the Service Review Workspace
+Present synchronized timeline, plan comparison, topics, facts, transcript evidence, provenance, and note versions with
+corrections, selective rerun/staleness, retention/delete/export, accessibility, and no Preview/Live mutation.
+
+### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery
+Close the epic with per-capability PASS/BLOCKED gates for quality/evidence, corrections/regeneration, privacy/deletion,
+fault recovery, long sessions, packaged platforms, and concurrent live workloads with factual fallback intact.
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
@@ -828,14 +1063,29 @@ Feature wave after Epic 23 (added 2026-08-17):
   generated-content spillover. The authoring/document track can run beside scripture data work; dual-translation
   measurement still waits for VRS-115. Complete before Epic 29 so suggested passages use the final page model.
 - **Epic 27 → Epic 28 → Epic 29** — retrieval platform (manual semantic search, no audio), then live audio and transcript, then live suggestions. Epics 27 and 28 each ship user-visible value alone.
-- **Epic 30** — multilingual and remote, deferred. Live ASR fallback is whisper.cpp sidecar when spoken language is not English (VRS-149); v1 remains Moonshine English (VRS-137).
+- **Epic 30** — multilingual local intelligence before remote: explicit language contracts, a measured ASR policy
+  including AlignAtt/`audio_ctx` tuning, packaged fallback, localized references, cross-lingual retrieval, and
+  end-to-end verification. Remote provider parity remains last and deferred.
 - **Epic 31** — adaptive lyric following, beginning with the authoritative service event stream in VRS-161.
 - **Epic 32** — canonical song/chord persistence and Core-Free authoring; VRS-163 remains usable before it, but
   musician Stage chords wait for VRS-172/173.
 - **Epic 33** — first professional Stage/broadcast/synchronized-media wave. VRS-183 is the explicit post-v1
   chord-widget follow-up; MIDI/DMX, local control API, and Planning Center remain separate later epics.
+- **Epic 34** — local capabilities and live-safe entitlement foundation. It precedes paid production enforcement and
+  later automation/cloud client epics; hosted billing and entitlement issuance are intentionally separate.
+- **Epic 35** — controlled dockable workspace and UI refresh, including layouts and managed multi-monitor pop-outs.
+- **Epic 36** — optional follow-up for true multi-document song/deck editing after the Dockview workspace is stable.
+- **Epic 37** — local structured-generation foundation followed by reviewed lyric formatting, projection coaching,
+  song quality/metadata assistance, and a combined safety/performance release gate.
+- **Epic 38** — first whole-service intelligence wave: retained transcript evidence, replay-gated service phases,
+  correctable actual timeline, plan comparison, topics, factual/notable extraction, reviewed notes, and Service Review.
+  Speaker identity/adaptation and the searchable cross-service archive remain later epics.
 
-Two gating tickets produce decisions rather than operator features: **VRS-125** selects the baseline embedding and index architecture before production retrieval modules; **VRS-131** selects the final retrieval profile after those modules exist. **VRS-134** selects the transcription backend and determines whether bounded re-decode is viable.
+Decision gates precede production features: **VRS-125/VRS-131** select the English retrieval architecture/profile;
+**VRS-134** selects English ASR; **VRS-203** selects multilingual ASR policy including AlignAtt and `audio_ctx`;
+**VRS-206** selects cross-lingual retrieval; **VRS-209** selects local structured generation; and **VRS-216**
+calibrates scripture automation before VRS-217 may enable it. **VRS-219** is the evaluation gate for Service
+Understanding before VRS-220/VRS-223 select production interpretation policies.
 
 # CRITICAL PATH TO FIRST LIVE SERVICE
 

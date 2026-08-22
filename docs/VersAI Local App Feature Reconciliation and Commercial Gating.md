@@ -226,6 +226,11 @@ selected input device and routes through one physical multichannel output interf
 - Test matrix for fresh install, offline launch, grace expiry, subscription change, revoked device, organization
   switch, server outage, and old desktop versions.
 
+**Ticketed 2026-08-20:** Local Epic K is now **Epic 34 — Capabilities, Entitlements & Live-Safe Feature
+Gating** as VRS-184–190. It establishes stable capability contracts, isolated providers, signed offline leases,
+owning-layer enforcement, run-scoped safety, plan/allowance UX, and epic-level verification. The desktop default
+maximum offline grace is 60 days. Checkout, payment processing, and the hosted entitlement issuer remain server work.
+
 ## 4. Commercial model options
 
 ### Recommended hybrid model
@@ -313,16 +318,17 @@ Recorded decisions:
 - One ordinary Stage profile remains Core Free; multiple simultaneous role-specific profiles use Production Pro.
 - Chord-aware song persistence, authoring, import/export, and transposition are Core Free. The chord Stage widget
   is explicitly deferred until that model is complete.
+- The desktop entitlement cache uses a 60-day maximum offline grace by default; a signed policy may grant less but
+  cannot silently extend beyond the client maximum.
 
 Remaining decisions:
 
 1. Is Production Pro an independent subscription, or included automatically with Cloud Team and Organization?
 2. Is Cloud Team priced primarily per location, by storage band, or by a base organization fee plus locations?
-3. What offline entitlement grace period is acceptable for churches: 30, 60, or 90 days?
-4. When an organization publishes a resource, may a location override it, fork it, or only consume the
+3. When an organization publishes a resource, may a location override it, fork it, or only consume the
    organization-managed version?
-5. What limits apply to automatic location mirroring when a workstation lacks disk capacity?
-6. Which exact Linux distributions/architectures and production hardware form the minimum release certification
+4. What limits apply to automatic location mirroring when a workstation lacks disk capacity?
+5. Which exact Linux distributions/architectures and production hardware form the minimum release certification
    matrix beyond the three-OS commitment?
 
 ## 7. Recommended planning order
@@ -330,7 +336,7 @@ Remaining decisions:
 1. Correct the display-template epic and define the native slide editor scope.
 2. Audit VRS-039 export and current editor selection behavior against the running app.
 3. Add local acquisition/update foundations and stable UUID/event foundations.
-4. Define capabilities and offline entitlement behavior before premium UI is scattered across features.
+4. Implement the Epic 34 capability and offline-entitlement foundation before premium UI is scattered across features.
 5. Plan multi-stage, local API, and hardware/broadcast epics behind measured feasibility spikes.
 6. Define cloud shared-resource rules, then write client sync/collaboration tickets using the decisions already
    recorded.

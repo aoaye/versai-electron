@@ -1,16 +1,16 @@
 # VersAI Hosted Platform, Collaboration, and Distribution Requirements
 
 **Status:** Planning draft  
-**Date:** 2026-08-17  
+**Date:** 2026-08-20
 **Purpose:** Define the hosted systems VersAI will eventually require without mixing their server-side
 implementation into the current desktop backlog.
 
 ## 1. Product boundary
 
-VersAI remains a local-first desktop application. A church must be able to prepare and run a service after
-sign-in or network loss when all required content is already on the device. Hosted services add distribution,
-remote storage, collaboration, organization administration, and optional remote AI; they must not become a
-hidden dependency in the live presentation path.
+VersAI remains a local-first desktop application. A church must be able to prepare and run a service after sign-in
+or network loss when all required content is already on the device. Hosted services add accounts and billing,
+distribution, remote storage, collaboration, organization administration, and optional remote AI; they must not
+become a hidden dependency in the live presentation path.
 
 The future hosted platform is not one monolithic feature. It consists of independently deployable capabilities:
 
@@ -20,7 +20,8 @@ The future hosted platform is not one monolithic feature. It consists of indepen
 4. durable remote storage and synchronization;
 5. real-time collaborative editing;
 6. remote AI sessions and asynchronous AI jobs;
-7. operational, security, privacy, and support controls.
+7. customer billing, subscriptions, metering, and signed entitlement issuance;
+8. operational, security, privacy, and support controls.
 
 The LoveWorld scraper is deliberately outside the desktop application and outside its release process. If it
 is pursued, it should be a small scheduled ingestion service that publishes a validated, versioned content
@@ -33,6 +34,8 @@ artifact. The app consumes only the signed manifest and artifact API.
 - **Explicit cloud state:** the UI distinguishes local-only, syncing, synced, offline, conflicted, and failed.
 - **Stable identities:** synchronizable entities use UUIDs and organization scoping from creation.
 - **Server-authoritative access:** clients may work offline, but the server enforces tenancy and permissions.
+- **Website-authoritative commerce:** checkout, payment methods, invoices, cancellation, and subscription management
+  live on the customer website; the desktop never handles card details or becomes the billing source of truth.
 - **Content and binaries are separate:** relational metadata and collaboration state do not carry large media
   blobs; assets live in object storage and are addressed by immutable hash.
 - **Versioned contracts:** desktop releases, website, content pipeline, synchronization, and AI endpoints can
@@ -44,7 +47,8 @@ artifact. The app consumes only the signed manifest and artifact API.
 
 ## 3. Proposed product epics
 
-These are scope groups, not ticket numbers. Number them only after the current VRS-151 backlog is reconciled.
+These are hosted scope groups, not desktop ticket numbers. Number server implementation work only in the repository
+that will own the services, after the decision records in Section 8 are resolved.
 
 ### Epic A — Public website, documentation, and download experience
 
@@ -70,14 +74,21 @@ approved songbooks, Bible packages, model artifacts, and optional template packs
 
 Requirements:
 
+- browsable, searchable catalogues with package descriptions, provenance, licence/territory requirements,
+  compatibility, versions, sizes, and release notes;
 - immutable artifacts in object storage behind a CDN;
 - signed manifests containing artifact id, semantic/content version, compatibility range, size, checksum,
   publication time, channel, and revocation state;
 - stable and preview release channels;
 - conditional requests and small manifest polling rather than redownloading catalogues;
+- explicit manual download/install for every available package, including a direct authenticated website download
+  when the desktop client is unavailable;
 - resumable downloads, integrity verification, atomic installation, rollback, and disk-space preflight;
 - update notifications that never interrupt a live service;
+- separate per-package/per-channel update policies: manual only, notify and approve, automatic, pinned version, or
+  disabled; organization policy may constrain but must be visible to the affected location;
 - entitlement and territory fields where licensed content requires them;
+- short-lived authorized download URLs and server-side entitlement checks for restricted artifacts;
 - kill/revocation mechanism for unsafe or legally withdrawn artifacts;
 - download telemetry that does not expose church content.
 
@@ -107,6 +118,8 @@ Create the tenancy boundary required by all remote features.
 Requirements:
 
 - optional account for local-only operation; account required only when hosted features are enabled;
+- browser-based desktop sign-in using Authorization Code with PKCE or a similarly secure public-client flow; the
+  desktop never receives a website password or payment credential;
 - users, organizations, locations/campuses, memberships, invitations, and service accounts;
 - roles initially covering organization owner, administrator, content editor, service operator, viewer, and
   billing/support administration, with resource-level checks where needed;
@@ -128,6 +141,15 @@ settings, tags, comments, and media metadata. Large media binaries are opt-in an
 Requirements:
 
 - organization-scoped resource identifiers and schema versions;
+- location-scoped libraries automatically mirrored to authorized devices at that church, subject to visible storage,
+  bandwidth, offline-availability, and administrator policy;
+- organization administrators can discover and access every location's synchronized data, while non-admin access
+  remains explicitly granted; every cross-location administrative access is visible and audited;
+- organization administrators can publish a governed resource version to selected locations or the whole
+  organization with provenance, target set, update policy, effective time, and withdrawal state;
+- published resources define whether a location must consume the managed version, may override selected fields, or
+  may fork an independent local copy; unresolved conflicts never silently replace local work;
+- devices report mirror/download state and insufficient-disk failures without deleting the last usable local version;
 - local outbox/inbox with idempotency keys, cursors, retries, and tombstones;
 - per-resource version or causal metadata and deterministic merge rules;
 - bootstrap snapshot plus incremental changes;
@@ -142,9 +164,9 @@ ownership, visibility, merge, deletion, and compatibility policy.
 
 ### Epic E — Real-time collaborative preparation
 
-Provide Google-Docs-style multi-user editing for preparation workflows. The first collaborative aggregate
-should be the service plan/agenda; expanding to songs, slides, templates, and notes follows only after that
-model is proven.
+Provide Google-Docs-style multi-user editing for preparation workflows. The first implementation milestone should be
+the service plan/agenda, but full native-slide collaboration is a committed capability, followed by songs, templates,
+and notes on the same durable synchronization foundation.
 
 Requirements:
 
@@ -158,7 +180,9 @@ Requirements:
 - permission changes and removal taking effect in active sessions;
 - bounded document/session size, backpressure, rate limits, and abuse controls;
 - tests for reordering, concurrent insertion/deletion, rename collisions, reconnect, stale clients, and duplicate
-  delivery.
+  delivery;
+- native-slide tests for simultaneous element creation, rich-text edits, move/resize, layering, deletion, undo intent,
+  selection/presence, asset references, and reconnection without flattening the structured slide model.
 
 Real-time collaboration is a preparation feature, not a distributed live-control feature. Exactly one device
 should own each live output session unless a later, separately safety-reviewed handover protocol is introduced.
@@ -169,7 +193,7 @@ Keep client concerns separate from the server epics while giving users a coheren
 
 Requirements:
 
-- sign-in, organization/location selection, and device naming;
+- browser-based sign-in, organization/location selection, and device naming;
 - local-only and cloud-backed project creation;
 - sync status, pending changes, conflict/recovery surfaces, and manual retry;
 - safe open behavior when cloud content is unavailable;
@@ -177,6 +201,9 @@ Requirements:
 - no forced sign-in at startup for existing local users;
 - local cache isolation between organizations and secure credential storage;
 - feature/capability negotiation with older server and desktop versions;
+- signed entitlement refresh and offline status using the Epic 34 desktop contracts;
+- website account, upgrade, billing, and subscription-management links opened through the safe external-navigation
+  boundary rather than an embedded card/payment form;
 - export/detach a cloud project into a complete local project.
 
 ### Epic G — Remote AI gateway and streaming sessions
@@ -216,8 +243,46 @@ Requirements:
 - encryption in transit and at rest with documented key-management boundaries;
 - tenant-aware support console with time-bounded, audited impersonation or data access;
 - data inventory, subprocessors, retention schedules, export/deletion workflows, and regional requirements;
-- billing/entitlement integration only after packaging is decided;
+- payment-webhook, entitlement-issuer, and usage-meter observability without storing payment credentials in VersAI;
 - load, soak, failover, backup-restore, and tenant-isolation tests.
+
+### Epic I — Customer accounts, billing, subscriptions, and entitlement issuance
+
+Make the hosted account system the commercial source of truth while keeping payment collection out of the desktop
+application. The customer website owns checkout and account management; the desktop consumes account context and
+signed capability snapshots through the contracts defined by Epic 34.
+
+Requirements:
+
+- website account portal for profile, organizations/locations, invitations, registered devices, security sessions,
+  subscription status, payment methods, invoices/receipts, plan changes, cancellation, and data-export/deletion links;
+- hosted checkout through a PCI-compliant payment provider; card or bank details never pass through or persist in the
+  desktop application or VersAI application database beyond provider-issued references and safe display metadata;
+- products, prices, currencies, billing intervals, trials, coupons/credits, taxes, refunds, cancellation timing,
+  dunning, and renewal policy represented explicitly rather than inferred from UI labels;
+- subscription ownership at user/location/organization scope, including billing administrators and auditable transfer
+  of billing responsibility;
+- idempotent, authenticated payment webhooks and a durable subscription state machine covering trial, active,
+  payment issue, grace, cancelled-at-period-end, expired, refunded, disputed, and administratively suspended states;
+- a versioned server-side product catalogue mapping commercial products to the stable capability keys, limits, and
+  allowances defined by VRS-184; desktop code never branches on payment-provider price IDs or plan names;
+- signed, context-bound entitlement snapshots containing catalogue revision, grants/limits, account/organization/
+  location/device subject, refresh/expiry/offline-valid-until times, and key identity, compatible with VRS-185/186;
+- signing-key rotation, device registration/revocation, organization/location switching, old-client negotiation, and
+  an audit trail for every material entitlement transition;
+- authoritative remote-AI, storage, device, and concurrency usage meters with allowances, administrator budgets,
+  alerts, and hard caps; usage records exclude prompts, transcripts, song/scripture text, file paths, and private
+  content identifiers;
+- authenticated website deep links from the desktop for upgrade/manage actions, returning refreshed entitlements
+  through the normal provider flow rather than trusting query-string success flags;
+- support/admin correction workflows with least privilege, reason capture, time bounds, audit, and customer-visible
+  history where appropriate;
+- reconciliation jobs and alerts for missed/duplicated/out-of-order webhooks, provider outages, entitlement drift,
+  invoice/payment mismatch, and usage-meter lag.
+
+The website/payment provider owns financial interaction; the VersAI account and entitlement services own product
+access. A successful checkout is not itself authorization until the authenticated webhook/state transition produces a
+new signed entitlement. Local-only Core use remains account-free.
 
 ## 4. Suggested delivery sequence
 
@@ -227,11 +292,12 @@ The smallest coherent hosted path is:
 2. define versioned API, event, and artifact contracts;
 3. ship public website/downloads and generic release/content manifests;
 4. build identity/organization foundations;
-5. build durable service-plan storage and offline synchronization;
-6. add real-time service-plan collaboration on the same durable model;
-7. add broader library/assets synchronization;
-8. productionize the remote AI gateway independently;
-9. add advanced history, comments, organization knowledge, and administration.
+5. build website billing, subscription state, product catalogue, and signed entitlement issuance;
+6. build durable service-plan storage, automatic location mirroring, and offline synchronization;
+7. add real-time service-plan collaboration on the same durable model, then native-slide collaboration;
+8. add governed organization publishing and broader library/assets synchronization;
+9. productionize the remote AI gateway independently;
+10. add advanced history, comments, organization knowledge, and administration.
 
 The website and generic artifact distribution can begin before collaboration. Collaboration must not begin as
 a peer-to-peer-only experiment if durable remote collaboration is the agreed product outcome.
@@ -251,23 +317,35 @@ a peer-to-peer-only experiment if durable remote collaboration is the agreed pro
 7. **Keep remote AI optional and explicit.** Local AI remains available where hardware and language support it.
 8. **Keep live-output authority on one device.** Remote collaborators prepare content; they do not race the live
    operator.
+9. **Keep payments on the website.** The desktop signs in through the browser, consumes signed entitlements, and
+   opens authenticated management links; it never collects payment credentials or treats checkout UI as authorization.
+10. **Mirror at location scope and govern at organization scope.** Authorized church devices automatically mirror
+    their location library; organization administrators alone receive organization-wide discovery/access and can
+    publish governed resources to selected or all locations, with every administrative access audited.
+11. **Commit to native-slide collaboration.** Service-plan collaboration may establish the transport and convergence
+    model first, but structured native slides are part of the required Google-Docs-style outcome.
+12. **Do not plan self-hosting.** The initial and currently intended product is the VersAI-hosted service; self-hosting
+    is not a launch or near-term requirement.
 
-## 6. Product decisions required before tickets are numbered
+## 6. Product decisions required before hosted tickets are numbered
 
 ### Collaboration and storage
 
 - Is the first shared unit an entire organization library, a location library, or an individual project?
-- Which resources are in collaboration v1: agenda structure only, agenda plus notes, or native slide editing?
+- Does the first collaboration release include native slides, or ship agenda/notes first with native slides as the
+  next required milestone?
 - Are comments and named history required in v1, or immediately after convergent editing?
 - Should media binaries sync automatically, on demand, or never in the first release?
 - What is the offline edit window and how long must tombstones/history be retained?
-- Is self-hosting a product requirement, a future option, or explicitly unsupported?
 
 ### Identity and commercial model
 
 - Can a user belong to multiple organizations and locations at launch?
 - Which roles are required, and may operators edit shared libraries?
-- Is hosted service included, subscription-based, usage-based, or undecided?
+- Is Production Pro independent, bundled into Cloud Team/Organization, or available both ways?
+- Is Cloud Team priced per location, by storage band, or by organization base plus locations?
+- Does a location or its parent organization own and pay for each subscription by default?
+- Which launch currencies, tax regions, payment methods, refund policy, trial policy, and dunning/grace rules apply?
 - Are SSO, domain claiming, and SCIM launch requirements or enterprise follow-ups?
 
 ### Managed songbook and downloads
@@ -275,6 +353,9 @@ a peer-to-peer-only experiment if durable remote collaboration is the agreed pro
 - Does VersAI have permission to redistribute the target songbook, or may it only help users import it?
 - Are updates automatic, notify-and-approve, or controlled by an organization administrator?
 - Must admins pin a content version for all church devices?
+- May locations override, fork, or only consume an organization-published songbook/content resource?
+- Must every managed package also be downloadable manually from the website, or only packages compatible with the
+  signed-in user's registered platforms?
 - Which desktop platforms and release channels are supported first?
 
 ### Remote AI and data governance
@@ -293,6 +374,8 @@ a peer-to-peer-only experiment if durable remote collaboration is the agreed pro
 - VRS-150 correctly limits itself to remote-provider client contracts and consent UX. Production remote AI is
   Epic G above.
 - VRS-008 is too small to represent a production release service; it remains a desktop foundation ticket.
+- VRS-184–190 define the desktop capability/entitlement consumer and offline-live contract. Epic I above owns the
+  synchronized account, website-payment, subscription, metering, and signed-issuer services it will eventually consume.
 - No current ticket set provides durable Google-Docs-style collaboration or organization-wide storage.
 - The pasted LoveWorld scraper/update tickets should not be restored as desktop tickets. Their generic client
   consumer belongs under Epic B/F; the legally gated ingestion job belongs in the hosted/service backlog.
@@ -301,12 +384,14 @@ a peer-to-peer-only experiment if durable remote collaboration is the agreed pro
 
 ## 8. Ticket-writing gate
 
-Before creating implementation tickets, produce four short decision records:
+Before creating hosted implementation tickets, produce six short decision records:
 
 1. tenancy and role model;
 2. synchronized resource matrix (owner, visibility, merge, delete, asset policy);
 3. collaboration document model and live-output ownership rule;
-4. remote-data retention, region, and consent policy.
+4. remote-data retention, region, and consent policy;
+5. billing ownership, subscription states, refund/dunning policy, and product-to-capability mapping;
+6. managed-resource publication, override/fork, mirroring, pinning, and manual-download policy.
 
 After those decisions, split each epic into contract/design, server implementation, desktop integration,
 operational readiness, and end-to-end verification tickets. Server tickets should live in the repository that
