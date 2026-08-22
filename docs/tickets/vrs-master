@@ -642,25 +642,25 @@ Explicit opt-in, obvious recording state, retention controls. Needs a consent an
 > §4.7: *AI anticipates; the operator remains authoritative.* First release ships **Suggestions Only**; auto-select
 > and auto-display are separate tickets gated on thresholds calibrated against real services (decision 2026-08-17).
 
-### VRS-142 — Implement Utterance Assembly and Adaptive Search Triggering
+### VRS-142 — Implement Utterance Assembly and Adaptive Search Triggering (Complete)
 Adaptive pause estimation replacing fixed thresholds; trigger on new meaningful text, pause, segment finality, or max interval, then throttle.
 
-### VRS-143 — Wire Live Retrieval Through the Shared Engine
+### VRS-143 — Wire Live Retrieval Through the Shared Engine (Complete)
 The live transcript becomes another producer of text queries into the Epic 27 engine — not a second search architecture.
 
-### VRS-144 — Add Temporal Ranking, Hysteresis, and Dwell
+### VRS-144 — Add Temporal Ranking, Hysteresis, and Dwell (Complete)
 Persistent per-reference candidate state, smoothed scores, separate promotion and removal thresholds, minimum dwell, incumbency to stop rank churn.
 
-### VRS-145 — Ship the Suggestion Card Surface
+### VRS-145 — Ship the Suggestion Card Surface (Complete)
 Cards with freshness/decay bar, interaction protection, recent-suggestions escape hatch, and no key-stealing (respects VRS-102 scoping).
 
-### VRS-146 — Integrate Suggestions with Preview and the Take Model
+### VRS-146 — Integrate Suggestions with Preview and the Take Model (Complete)
 Accepting a suggestion produces a `VerseSegment[]` selection through `buildScriptureSlides` into **preview**; reaching Live still requires an explicit take (VRS-088).
 
-### VRS-147 — Scaffold the Automation Level Setting
+### VRS-147 — Scaffold the Automation Level Setting (Complete)
 Suggestions Only / Auto-select / Auto-display (lyrics and scripture separately) / Fully automatic. Only Suggestions Only ships enabled; manual action always overrides and temporarily re-anchors the tracker.
 
-### VRS-148 — Add a Live Diagnostics Panel
+### VRS-148 — Add a Live Diagnostics Panel (Complete)
 Development-facing view of audio, VAD, hypotheses, query windows, matches, fusion, promotion, and decay. Production UI stays simple.
 
 ---

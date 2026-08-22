@@ -109,7 +109,9 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
-  if (activeScope === 'text-entry' || activeScope === 'result-list') return
+  if (activeScope === 'text-entry' || activeScope === 'result-list') {
+    return
+  }
 
   if (matchShortcut(e, activeShortcuts.clear)) {
     if (isSearchFocused || searchQuery) {

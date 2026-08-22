@@ -154,6 +154,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['transcript', 'asr', 'hide', 'panel', 'provisional']
   },
   {
+    id: 'live-automation-level',
+    section: 'audio',
+    label: 'Automation level',
+    keywords: ['automation', 'suggestions', 'auto display', 'fully automatic', 'live scripture']
+  },
+  {
+    id: 'live-suggestion-diagnostics',
+    section: 'audio',
+    label: 'Live suggestion diagnostics',
+    keywords: ['diagnostics', 'suggestions', 'tracker', 'retrieval', 'export json']
+  },
+  {
     id: 'live-audio-device',
     section: 'audio',
     label: 'Input device',

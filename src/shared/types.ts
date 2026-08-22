@@ -288,6 +288,15 @@ export interface AppSettings {
   recordingMaxGb?: number
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
+  /** Live suggestion automation ladder (VRS-147). Only suggestions_only is enabled in v1. */
+  automationLevel?:
+    | 'suggestions_only'
+    | 'auto_select_slides'
+    | 'auto_display_lyrics'
+    | 'auto_display_scripture'
+    | 'fully_automatic'
+  /** Dev/beta live suggestion diagnostics panel (VRS-148). Default false. */
+  liveSuggestionDiagnosticsEnabled?: boolean
 }
 
 export interface AudiencePayload {
