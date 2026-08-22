@@ -407,7 +407,7 @@ One `buildScriptureSlides` / `lyricsToSlides` / `parseSlideDeckContent`; replace
 ### VRS-095 — Decompose App.tsx Part 1: Chrome, Dialogs, Data
 Extract footer, 9 inline dialogs, and `PRESET_TEMPLATES` from App.tsx. Header is already `WorkspaceHeader`.
 
-### VRS-096 — Decompose App.tsx Part 2: Extract Behavioural Hooks
+### VRS-096 — Decompose App.tsx Part 2: Extract Behavioural Hooks (Complete)
 Extract seven App effects into colocated hooks. Slide-bridge stays; no dialog union.
 
 ### VRS-097 — Unify All Output Rendering Through One Compositor
@@ -416,7 +416,7 @@ Stage, stream, and media overlay stop reimplementing slide rendering; resolve un
 ### VRS-098 — Split IPC into Domain Modules and Retire Raw SQL Channels (Complete)
 Per-domain `Versai*Api` interfaces (absorbed from VRS-092), handler modules, `wrapHandler()` envelope + validation, remove `db:query`/`db:execute`. **Takes the raw SQL/FS bullet from VRS-082.**
 
-### VRS-099 — Establish Single Ownership for Slides and Settings State
+### VRS-099 — Establish Single Ownership for Slides and Settings State (Complete)
 One owner for agenda slides, `liveOutputText`, settings, and `localStorage`. **Takes the settings source-of-truth portion of VRS-083.**
 
 ### VRS-100 — Adopt shadcn/ui as the Primitive Foundation
@@ -587,16 +587,16 @@ Manifests + `ModelManager` under `userData/retrieval`: Fast MiniLM / Balanced BG
 ### VRS-128 — Implement the VectorIndex Interface and First Backend
 Int8 in-memory `VectorIndex` with 64-byte `VRSI` sidecar matrix, SQLite `embedding_indexes`/`embedding_entries`, staged import/build from VRS-127 artifacts or VRS-126 WEB chunks, and search activation gated on index readiness. No sqlite-vec.
 
-### VRS-129 — Add FTS5 Lexical Retrieval
+### VRS-129 — Add FTS5 Lexical Retrieval (Complete)
 `scripture_fts` (porter unicode61) over verse + chunk `search_text`; `FtsLexicalSearchEngine` filters by translation and ranks with FTS5 `rank`. No search UI (VRS-132).
 
-### VRS-130 — Implement the Reference Parser
+### VRS-130 — Implement the Reference Parser (Complete)
 Typed + English spoken parser wrapping VRS-104 grammar; `book_aliases` in main; `bible:parseReference` IPC. Fusion ranking stays VRS-131.
 
 ### VRS-131 — Add Fusion and Expansion, Then Select the V1 Retrieval Profile
 RRF fusion (`k=60`) + ordinal span expansion; versioned manual/live profiles (`FULL_VERSE`, expansion not `VERSE_SPAN`, `PHRASE` off). IPC `retrieval:search`. Search UI stays VRS-132.
 
-### VRS-132 — Ship Manual Semantic Scripture Search
+### VRS-132 — Ship Manual Semantic Scripture Search (Complete)
 Scripture library Semantic search uses `retrieval.search` + hydrate; Low/Normal/High sensitivity; LIKE fallback; `result-list` scope. Live suggestions stay Epic 29.
 
 ### VRS-133 — Add Multi-Translation Retrieval
