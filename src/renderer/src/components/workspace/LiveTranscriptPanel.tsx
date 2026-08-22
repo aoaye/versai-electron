@@ -1,6 +1,7 @@
 import React from 'react'
 import { EyeSlash } from '@phosphor-icons/react'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
+import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 import { PANE_DENSITY_CLASS } from './paneDensity'
@@ -9,6 +10,7 @@ import { recentCommittedLines } from './liveTranscriptText'
 export const LiveTranscriptPanel: React.FC = () => {
   const snapshot = useStabilizedTranscript()
   const updateSettings = useSettingsStore((state) => state.updateSettings)
+  const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
   const lines = recentCommittedLines(snapshot.display.committedText)
   const provisional = snapshot.display.provisionalTail.trim()
   const idle = lines.length === 0 && provisional.length === 0
@@ -46,7 +48,15 @@ export const LiveTranscriptPanel: React.FC = () => {
         className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words ${PANE_DENSITY_CLASS.padding}`}
         data-testid="live-transcript-body"
       >
-        {idle ? (
+        {transcriptionError ? (
+          <p
+            className="text-[11px] text-status-danger"
+            data-testid="live-transcript-error"
+            role="alert"
+          >
+            {transcriptionError}
+          </p>
+        ) : idle ? (
           <p className="text-[11px] text-text-muted">Waiting for speech…</p>
         ) : (
           <>

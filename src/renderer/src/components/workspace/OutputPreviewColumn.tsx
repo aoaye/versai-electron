@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useMemo } from 'react'
+import { isAutomationEnabled } from '../../../../shared/liveSuggestions/automation'
+import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../ui'
 import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
@@ -7,41 +9,68 @@ import { LiveTranscriptPanel } from './LiveTranscriptPanel'
 import { OutputPreview } from './OutputPreview'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 
-const COLUMN_LAYOUT = { 'output-preview': 58, 'live-transcript': 22, suggestions: 20 } as const
+const LAYOUT_PREVIEW_TRANSCRIPT = { 'output-preview': 68, 'live-transcript': 32 } as const
+const LAYOUT_WITH_SUGGESTIONS = {
+  'output-preview': 55,
+  suggestions: 15,
+  'live-transcript': 30
+} as const
 
 export interface OutputPreviewColumnProps {
   onAcceptSuggestion: (card: HydratedSuggestion) => void
 }
 
-/** Right workspace column: preview, suggestions, optional transcript and diagnostics. */
+/** Right workspace column: preview, optional suggestions, optional transcript and diagnostics. */
 export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcceptSuggestion }) => {
   const liveTranscriptVisible = useSettingsStore((state) => state.liveTranscriptVisible)
   const diagnosticsEnabled = useSettingsStore((state) => state.liveSuggestionDiagnosticsEnabled)
   const audioCaptureEnabled = useSettingsStore((state) => state.audioCaptureEnabled)
+  const automationLevel = useSettingsStore((state) => state.automationLevel)
+  const suggestionCards = useLiveSuggestionStore((state) => state.cards.length)
+  const recentSuggestionCards = useLiveSuggestionStore((state) => state.recentCards.length)
+
+  const suggestionsEnabled =
+    audioCaptureEnabled && isAutomationEnabled(automationLevel, 'suggestions')
+  const showSuggestionsPanel =
+    suggestionsEnabled && (suggestionCards > 0 || recentSuggestionCards > 0)
+
+  const defaultLayout = useMemo((): Record<string, number> => {
+    if (!liveTranscriptVisible) {
+      return showSuggestionsPanel
+        ? { 'output-preview': 85, suggestions: 15 }
+        : { 'output-preview': 100 }
+    }
+    return showSuggestionsPanel ? { ...LAYOUT_WITH_SUGGESTIONS } : { ...LAYOUT_PREVIEW_TRANSCRIPT }
+  }, [liveTranscriptVisible, showSuggestionsPanel])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ResizablePanelGroup
         id="output-preview-column"
         orientation="vertical"
-        className="min-h-0 flex-1"
-        defaultLayout={
-          liveTranscriptVisible
-            ? COLUMN_LAYOUT
-            : { 'output-preview': 72, 'live-transcript': 0, suggestions: 28 }
-        }
+        className="h-full min-h-0"
+        defaultLayout={defaultLayout}
       >
-        <ResizablePanel id="output-preview" minSize="35%" className="min-h-0 min-w-0">
+        <ResizablePanel id="output-preview" minSize="40%" className="min-h-0 min-w-0">
           <OutputPreview />
         </ResizablePanel>
-        <ResizableHandle id="suggestions-handle" withHandle className="bg-border-subtle" />
-        <ResizablePanel id="suggestions" minSize="12%" className="min-h-0 min-w-0">
-          <SuggestionCardStrip onAccept={onAcceptSuggestion} />
-        </ResizablePanel>
+        {showSuggestionsPanel ? (
+          <>
+            <ResizableHandle id="suggestions-handle" withHandle className="bg-border-subtle" />
+            <ResizablePanel
+              id="suggestions"
+              minSize="10%"
+              maxSize="28%"
+              className="min-h-0 min-w-0"
+            >
+              <SuggestionCardStrip onAccept={onAcceptSuggestion} />
+            </ResizablePanel>
+          </>
+        ) : null}
         {liveTranscriptVisible ? (
           <>
             <ResizableHandle id="live-transcript-handle" withHandle className="bg-border-subtle" />
-            <ResizablePanel id="live-transcript" minSize="12%" className="min-h-0 min-w-0">
+            <ResizablePanel id="live-transcript" minSize="18%" className="min-h-0 min-w-0">
               <LiveTranscriptPanel />
             </ResizablePanel>
           </>

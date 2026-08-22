@@ -32,9 +32,10 @@ export const createTransformersMoonshineAsr: CreateAsrFn = async (config) => {
   try {
     const transformers = await import('@huggingface/transformers')
     pipeline = transformers.pipeline as typeof pipeline
-  } catch {
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.message : String(error)
     throw new Error(
-      'Transcription runtime unavailable: @huggingface/transformers is not installed. Install the optional dependency to run Moonshine tiny.'
+      `Transcription runtime unavailable: ${detail}. Install the optional @huggingface/transformers dependency so onnxruntime-node can load.`
     )
   }
 
