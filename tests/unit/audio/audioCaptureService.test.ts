@@ -127,7 +127,8 @@ describe('AudioCaptureService', () => {
         deviceId: { exact: 'mic-1' }
       }
     })
-    expect(addModule).toHaveBeenCalled()
+    expect(addModule).toHaveBeenCalledWith('test-file-stub')
+    expect(String(addModule.mock.calls[0]?.[0])).not.toMatch(/^data:/)
     expect(connect).toHaveBeenCalled()
     expect(audioCaptureService.isRunning).toBe(true)
   })

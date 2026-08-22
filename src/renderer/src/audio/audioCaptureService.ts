@@ -1,4 +1,4 @@
-import workletUrl from './pcmCaptureProcessor.js?url'
+import workletUrl from './pcmCaptureProcessor.js?url&no-inline'
 import {
   AUDIO_FRAME_TARGET_SAMPLES,
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,

@@ -6,6 +6,10 @@ import {
   defaultTranscriptionConfig
 } from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
+import {
+  importHuggingfaceTransformers,
+  wrapTransformersLoadError
+} from '../ml/huggingfaceTransformers'
 import { withMlLock } from './mlSerialize'
 
 export type AsrFn = (pcm: Float32Array, sampleRate: number) => Promise<string>
@@ -30,13 +34,10 @@ export const createTransformersMoonshineAsr: CreateAsrFn = async (config) => {
     model: string
   ) => Promise<(audio: Float32Array, options?: { sampling_rate?: number }) => Promise<unknown>>
   try {
-    const transformers = await import('@huggingface/transformers')
+    const transformers = await importHuggingfaceTransformers()
     pipeline = transformers.pipeline as typeof pipeline
   } catch (error: unknown) {
-    const detail = error instanceof Error ? error.message : String(error)
-    throw new Error(
-      `Transcription runtime unavailable: ${detail}. Install the optional @huggingface/transformers dependency so onnxruntime-node can load.`
-    )
+    throw wrapTransformersLoadError('Transcription', error)
   }
 
   const asr = await pipeline('automatic-speech-recognition', config.modelId)

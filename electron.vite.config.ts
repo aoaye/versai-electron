@@ -20,6 +20,10 @@ export default defineConfig({
       }
     },
     build: {
+      // optionalDependencies are not in the default externalize list.
+      externalizeDeps: {
+        include: ['@huggingface/transformers', 'onnxruntime-node', 'onnxruntime-web', 'sharp']
+      },
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
@@ -59,6 +63,12 @@ export default defineConfig({
       }
     },
     build: {
+      // The PCM worklet is small enough that Vite would inline it as a data:
+      // URL, which production CSP (`script-src 'self'`) then blocks.
+      assetsInlineLimit: (filePath, content) => {
+        if (filePath.includes('pcmCaptureProcessor')) return false
+        return content.length < 4096
+      },
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),

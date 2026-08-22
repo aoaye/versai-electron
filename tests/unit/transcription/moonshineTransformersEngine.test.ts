@@ -1,6 +1,10 @@
 import { AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
 import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
-import { MoonshineTransformersEngine } from '../../../src/main/transcription/moonshineTransformersEngine'
+import * as hf from '../../../src/main/ml/huggingfaceTransformers'
+import {
+  createTransformersMoonshineAsr,
+  MoonshineTransformersEngine
+} from '../../../src/main/transcription/moonshineTransformersEngine'
 import { createMoonshineTranscriptionEngine } from '../../../src/main/transcription/transcriptionHost'
 
 function tone(ms: number, amplitude = 0.2): Float32Array {
@@ -39,6 +43,23 @@ describe('MoonshineTransformersEngine', () => {
     expect(live).toBe(2)
     await engine.stop()
     await expect(engine.decodeWindow(tone(50))).rejects.toThrow(/not started/)
+  })
+
+  it('preserves the underlying Transformers import error', async () => {
+    const spy = jest
+      .spyOn(hf, 'importHuggingfaceTransformers')
+      .mockRejectedValue(
+        new Error(
+          'Could not dynamically require "../bin/napi-v3/linux/x64/onnxruntime_binding.node"'
+        )
+      )
+    try {
+      await expect(createTransformersMoonshineAsr(defaultTranscriptionConfig())).rejects.toThrow(
+        /onnxruntime_binding\.node/
+      )
+    } finally {
+      spy.mockRestore()
+    }
   })
 })
 
