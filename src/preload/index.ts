@@ -205,6 +205,17 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('bible:getVersesByBook', translationId, bookNumber),
     getVersesForSelection: (translationId: string, selection) =>
       ipcRenderer.invoke('bible:getVersesForSelection', translationId, selection),
+    alignSecondaryForPrimaryVerses: (
+      primaryVerses,
+      secondaryTranslationId: string,
+      secondaryLabel: string
+    ) =>
+      ipcRenderer.invoke(
+        'bible:alignSecondaryForPrimaryVerses',
+        primaryVerses,
+        secondaryTranslationId,
+        secondaryLabel
+      ),
     getVersesByCanonicalIds: (translationId: string, refs) =>
       ipcRenderer.invoke('bible:getVersesByCanonicalIds', translationId, refs),
     search: (translationId: string, query: string, limit?: number) =>

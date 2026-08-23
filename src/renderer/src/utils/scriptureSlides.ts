@@ -5,6 +5,7 @@ import type {
   ScriptureSlideContent,
   ScriptureVerseInfo
 } from '../../../shared/types'
+import type { AlignedSecondarySlide } from '../../../shared/scriptureAlignment'
 
 export interface BuildScriptureSlidesOptions {
   layout: 'per-verse' | 'continuous'
@@ -13,7 +14,10 @@ export interface BuildScriptureSlidesOptions {
   rangeEnd: number
   /** Composed citation (VRS-104). Falls back to a contiguous range label. */
   referenceLabel?: string
+  /** @deprecated Prefer `alignedSecondaries` from the VRS-110 alignment pipeline. */
   secondaryVerses?: ScriptureVerseInfo[]
+  /** Canonical-aligned secondary blocks (one per primary verse). */
+  alignedSecondaries?: AlignedSecondarySlide[]
   secondaryTranslationLabel?: string
   arrangement?: ScriptureArrangement
 }
@@ -92,10 +96,21 @@ function verseBlock(
 function buildDualContent(
   primary: ScriptureSlideBlock,
   secondary: ScriptureSlideBlock | undefined,
-  arrangement: ScriptureArrangement
+  arrangement: ScriptureArrangement,
+  secondaryStatus?: AlignedSecondarySlide['status']
 ): ScriptureSlideContent | undefined {
-  if (!secondary) return undefined
-  return { arrangement, primary, secondary }
+  if (!secondary) {
+    if (secondaryStatus && secondaryStatus !== 'aligned') {
+      return { arrangement, primary, secondaryStatus }
+    }
+    return undefined
+  }
+  return {
+    arrangement,
+    primary,
+    secondary,
+    ...(secondaryStatus && secondaryStatus !== 'aligned' ? { secondaryStatus } : {})
+  }
 }
 
 function attachScriptureSlide(
@@ -121,9 +136,13 @@ export function buildScriptureSlides(
   if (verses.length === 0) return []
 
   const arrangement = options.arrangement ?? 'stacked'
+  const alignedSecondaries = options.alignedSecondaries
   const secondaryVerses = options.secondaryVerses
   const secondaryLabel =
-    options.secondaryTranslationLabel ?? secondaryVerses?.[0]?.translationId ?? ''
+    options.secondaryTranslationLabel ??
+    alignedSecondaries?.[0]?.block?.label ??
+    secondaryVerses?.[0]?.translationId ??
+    ''
 
   if (options.layout === 'continuous') {
     const first = verses[0]
@@ -136,18 +155,32 @@ export function buildScriptureSlides(
     const primary = verseBlock(first, options.translationLabel, rangeText)
     primary.text = combinedText
 
-    const secondaryCombined = secondaryVerses?.length
-      ? secondaryVerses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
-      : undefined
-    const secondary =
-      secondaryVerses?.[0] && secondaryCombined
-        ? verseBlock(secondaryVerses[0], secondaryLabel, rangeText)
+    const secondaryCombined = alignedSecondaries?.length
+      ? verses
+          .map((v, index) => {
+            const block = alignedSecondaries[index]?.block
+            return block ? `[${v.verse}] ${block.text}` : null
+          })
+          .filter((part): part is string => part != null)
+          .join(' ')
+      : secondaryVerses?.length
+        ? secondaryVerses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
         : undefined
+
+    const firstAligned = alignedSecondaries?.find((row) => row.block)
+    const secondary =
+      firstAligned?.block && secondaryCombined
+        ? { ...firstAligned.block, text: secondaryCombined, reference: rangeText }
+        : secondaryVerses?.[0] && secondaryCombined
+          ? verseBlock(secondaryVerses[0], secondaryLabel, rangeText)
+          : undefined
     if (secondary && secondaryCombined) {
       secondary.text = secondaryCombined
     }
 
-    const scripture = buildDualContent(primary, secondary, arrangement)
+    const degradedStatus = alignedSecondaries?.find((row) => row.status !== 'aligned')?.status
+
+    const scripture = buildDualContent(primary, secondary, arrangement, degradedStatus)
     return [
       attachScriptureSlide(
         {
@@ -167,12 +200,16 @@ export function buildScriptureSlides(
   }
 
   return verses.map((verse, index) => {
-    const secondaryVerse = secondaryVerses?.[index]
+    const aligned = alignedSecondaries?.[index]
+    const secondaryVerse = aligned?.block ? undefined : secondaryVerses?.[index]
     const primary = verseBlock(verse, verse.translationId)
-    const secondary = secondaryVerse
-      ? verseBlock(secondaryVerse, secondaryLabel || secondaryVerse.translationId)
-      : undefined
-    const scripture = buildDualContent(primary, secondary, arrangement)
+    const secondary = aligned?.block
+      ? aligned.block
+      : secondaryVerse
+        ? verseBlock(secondaryVerse, secondaryLabel || secondaryVerse.translationId)
+        : undefined
+    const secondaryStatus = aligned?.status
+    const scripture = buildDualContent(primary, secondary, arrangement, secondaryStatus)
     return attachScriptureSlide(
       {
         id: perVerseScriptureSlideId(verse),

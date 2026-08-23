@@ -492,7 +492,7 @@ Audience, stage, and stream each choose primary, secondary, or both, extending `
 ### VRS-115 — Implement Dual-Translation Slide Layouts ✅
 Stacked, side-by-side, and reference view (primary text, both references). Side-by-side owns the column axis and overrides `scriptureViewerColumns`.
 
-### VRS-116 — Handle Verses Missing or Misaligned in the Secondary Translation
+### VRS-116 — Handle Verses Missing or Misaligned in the Secondary Translation ✅
 Graceful behaviour when the secondary omits, merges, or splits the verse — never a blank half-slide. Builds on VRS-110.
 
 ### VRS-117 — Resolve Selections and Search Results in Both Translations

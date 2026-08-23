@@ -301,6 +301,11 @@ export interface VersaiBibleApi {
     translationId: string,
     selection: ScriptureSelection
   ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  alignSecondaryForPrimaryVerses: (
+    primaryVerses: ScriptureVerseInfo[],
+    secondaryTranslationId: string,
+    secondaryLabel: string
+  ) => Promise<IpcResponse<import('../scriptureAlignment').AlignedSecondarySlide[]>>
   getVersesByCanonicalIds: (
     translationId: string,
     refs: CanonicalRef[]

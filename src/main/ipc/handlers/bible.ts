@@ -31,6 +31,7 @@ import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
 import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
 import { scheduleChunkGeneration } from '../../chunkGenerationDriver'
 import { parseScriptureReferenceQuery } from '../../referenceParserService'
+import { alignSecondaryForPrimaryVerses } from '../../../db/repositories/scriptureAlignmentRepository'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
 import type { ScriptureSelection, CanonicalRef } from '../../../shared/types'
@@ -259,6 +260,35 @@ export function registerBibleHandlers(): void {
             ])
           )
           .max(50)
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:alignSecondaryForPrimaryVerses',
+    wrapHandler(
+      async (
+        primaryVerses: ScriptureVerseInfo[],
+        secondaryTranslationId: string,
+        secondaryLabel: string
+      ) => alignSecondaryForPrimaryVerses(primaryVerses, secondaryTranslationId, secondaryLabel),
+      z.tuple([
+        z
+          .array(
+            z.object({
+              id: z.string(),
+              translationId: z.string(),
+              bookNumber: z.number(),
+              bookName: z.string(),
+              bookAbbreviation: z.string(),
+              chapter: z.number(),
+              verse: z.number(),
+              text: z.string()
+            })
+          )
+          .max(500),
+        idSchema,
+        z.string().min(1)
       ])
     )
   )
