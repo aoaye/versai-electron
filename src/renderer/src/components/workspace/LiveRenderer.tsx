@@ -228,6 +228,7 @@ export function LiveRenderer({
         activeLiveSlide: slide,
         liveOutputText: textOverride,
         isLiveScripture: isScriptureOverride,
+        translationDisplay: payload.translationDisplay,
         scriptureLayout,
         scriptureFont,
         defaultPresentationFont,

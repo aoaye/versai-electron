@@ -1,4 +1,10 @@
-import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
+import type {
+  ProjectSlide,
+  ScriptureArrangement,
+  ScriptureSlideBlock,
+  ScriptureSlideContent,
+  ScriptureVerseInfo
+} from '../../../shared/types'
 
 export interface BuildScriptureSlidesOptions {
   layout: 'per-verse' | 'continuous'
@@ -7,6 +13,9 @@ export interface BuildScriptureSlidesOptions {
   rangeEnd: number
   /** Composed citation (VRS-104). Falls back to a contiguous range label. */
   referenceLabel?: string
+  secondaryVerses?: ScriptureVerseInfo[]
+  secondaryTranslationLabel?: string
+  arrangement?: ScriptureArrangement
 }
 
 export function perVerseScriptureSlideId(
@@ -60,6 +69,46 @@ export function continuousScriptureSlideId(input: {
   return `scripture-${input.translationId}-${input.bookNumber}-${input.chapter}-${span}-continuous`
 }
 
+function perVerseReference(verse: ScriptureVerseInfo): string {
+  return `${verse.bookName} ${verse.chapter}:${verse.verse}`
+}
+
+function perVerseLegacyText(verse: ScriptureVerseInfo): string {
+  return `${perVerseReference(verse)} (${verse.translationId})\n\n${verse.text}`
+}
+
+function verseBlock(
+  verse: ScriptureVerseInfo,
+  label: string,
+  reference?: string
+): ScriptureSlideBlock {
+  return {
+    label,
+    reference: reference ?? perVerseReference(verse),
+    text: verse.text
+  }
+}
+
+function buildDualContent(
+  primary: ScriptureSlideBlock,
+  secondary: ScriptureSlideBlock | undefined,
+  arrangement: ScriptureArrangement
+): ScriptureSlideContent | undefined {
+  if (!secondary) return undefined
+  return { arrangement, primary, secondary }
+}
+
+function attachScriptureSlide(
+  slide: ProjectSlide,
+  scripture?: ScriptureSlideContent
+): ProjectSlide {
+  return {
+    ...slide,
+    contentKind: 'scripture',
+    ...(scripture ? { scripture } : {})
+  }
+}
+
 /**
  * Complete scripture → slides conversion.
  * Per-verse body uses `translationId`; only the continuous layout uses `translationLabel`
@@ -71,6 +120,11 @@ export function buildScriptureSlides(
 ): ProjectSlide[] {
   if (verses.length === 0) return []
 
+  const arrangement = options.arrangement ?? 'stacked'
+  const secondaryVerses = options.secondaryVerses
+  const secondaryLabel =
+    options.secondaryTranslationLabel ?? secondaryVerses?.[0]?.translationId ?? ''
+
   if (options.layout === 'continuous') {
     const first = verses[0]
     const combinedText = verses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
@@ -79,23 +133,52 @@ export function buildScriptureSlides(
       (verses.length > 1
         ? `${first.bookName} ${first.chapter}:${options.rangeStart}-${options.rangeEnd}`
         : `${first.bookName} ${first.chapter}:${options.rangeStart}`)
+    const primary = verseBlock(first, options.translationLabel, rangeText)
+    primary.text = combinedText
+
+    const secondaryCombined = secondaryVerses?.length
+      ? secondaryVerses.map((v) => `[${v.verse}] ${v.text}`).join(' ')
+      : undefined
+    const secondary =
+      secondaryVerses?.[0] && secondaryCombined
+        ? verseBlock(secondaryVerses[0], secondaryLabel, rangeText)
+        : undefined
+    if (secondary && secondaryCombined) {
+      secondary.text = secondaryCombined
+    }
+
+    const scripture = buildDualContent(primary, secondary, arrangement)
     return [
-      {
-        id: continuousScriptureSlideId({
-          translationId: first.translationId,
-          bookNumber: first.bookNumber,
-          chapter: first.chapter,
-          rangeStart: options.rangeStart,
-          rangeEnd: options.rangeEnd,
-          verseKey: selectionHasGaps(verses) ? verseRunKey(verses) : undefined
-        }),
-        text: `${rangeText} (${options.translationLabel})\n\n${combinedText}`
-      }
+      attachScriptureSlide(
+        {
+          id: continuousScriptureSlideId({
+            translationId: first.translationId,
+            bookNumber: first.bookNumber,
+            chapter: first.chapter,
+            rangeStart: options.rangeStart,
+            rangeEnd: options.rangeEnd,
+            verseKey: selectionHasGaps(verses) ? verseRunKey(verses) : undefined
+          }),
+          text: `${rangeText} (${options.translationLabel})\n\n${combinedText}`
+        },
+        scripture
+      )
     ]
   }
 
-  return verses.map((v) => ({
-    id: perVerseScriptureSlideId(v),
-    text: `${v.bookName} ${v.chapter}:${v.verse} (${v.translationId})\n\n${v.text}`
-  }))
+  return verses.map((verse, index) => {
+    const secondaryVerse = secondaryVerses?.[index]
+    const primary = verseBlock(verse, verse.translationId)
+    const secondary = secondaryVerse
+      ? verseBlock(secondaryVerse, secondaryLabel || secondaryVerse.translationId)
+      : undefined
+    const scripture = buildDualContent(primary, secondary, arrangement)
+    return attachScriptureSlide(
+      {
+        id: perVerseScriptureSlideId(verse),
+        text: perVerseLegacyText(verse)
+      },
+      scripture
+    )
+  })
 }

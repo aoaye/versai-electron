@@ -88,9 +88,27 @@ export interface SlideElement {
   imagePath?: string
 }
 
+export type ScriptureArrangement = 'stacked' | 'side-by-side' | 'reference-view'
+
+export interface ScriptureSlideBlock {
+  label: string
+  reference: string
+  text: string
+}
+
+export interface ScriptureSlideContent {
+  arrangement: ScriptureArrangement
+  primary: ScriptureSlideBlock
+  secondary?: ScriptureSlideBlock
+}
+
+export type ProjectSlideContentKind = 'scripture' | 'default'
+
 export interface ProjectSlide {
   id: string
   text: string
+  contentKind?: ProjectSlideContentKind
+  scripture?: ScriptureSlideContent
   /** Solid color for slide text (native decks). Defaults to white in renderers. */
   textColor?: string
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
@@ -247,6 +265,8 @@ export interface AppSettings {
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  /** Layout when two translations appear on one slide (VRS-115). Default stacked. */
+  scriptureDualArrangement?: ScriptureArrangement
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
   scriptureViewerColumns?: 1 | 2
   /**

@@ -4,6 +4,7 @@ import {
   ProjectMetadata,
   AppSettings,
   KeyboardShortcuts,
+  ScriptureArrangement,
   ServiceTemplate,
   OutputProfile
 } from '../../../shared/types'
@@ -54,6 +55,7 @@ export interface SettingsState {
   scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
   scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
+  scriptureDualArrangement: ScriptureArrangement
   scriptureViewerColumns: 1 | 2
   scriptureBrowseMode: 'chapter' | 'continuous'
   churchLogoPath: string
@@ -136,6 +138,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureBackground: 'theme',
   scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
+  scriptureDualArrangement: 'stacked',
   scriptureViewerColumns: 1,
   scriptureBrowseMode: 'chapter',
   churchLogoPath: '',
@@ -258,6 +261,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureBackground: res.data.scriptureBackground || 'theme',
         scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
+        scriptureDualArrangement: res.data.scriptureDualArrangement || 'stacked',
         scriptureViewerColumns: normalizeScriptureViewerColumns(res.data.scriptureViewerColumns),
         scriptureBrowseMode: normalizeScriptureBrowseMode(res.data.scriptureBrowseMode),
         churchLogoPath: res.data.churchLogoPath || '',

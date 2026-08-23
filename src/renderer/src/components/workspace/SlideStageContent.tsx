@@ -1,12 +1,15 @@
 import React from 'react'
-import { ProjectSlide, SlideElement } from '../../../../shared/types'
+import { ProjectSlide, SlideElement, TranslationDisplayMode } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { renderStyledText } from '../../utils/slideText'
+import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
+import { ScriptureSlideBody } from './ScriptureSlideBody'
 
 export interface SlideStageContentProps {
   slide?: ProjectSlide | null
   text?: string
   isScripture?: boolean
+  translationDisplay?: TranslationDisplayMode
   scriptureLayout?: string
   fontClass: string
   /** Operator panes (Preview/Live mirrors) vs fullscreen audience */
@@ -23,6 +26,7 @@ export function SlideStageContent({
   slide,
   text: textOverride,
   isScripture,
+  translationDisplay = 'primary',
   scriptureLayout,
   fontClass,
   compact = false,
@@ -39,6 +43,36 @@ export function SlideStageContent({
   const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
   const pad = compact ? 'p-xs' : 'p-[5vw]'
   const padSm = compact ? 'p-xs' : 'p-[4vw]'
+
+  if (isScripture && slide?.scripture) {
+    const resolved = resolveScriptureBlocks(slide.scripture, translationDisplay)
+    const body = (
+      <ScriptureSlideBody
+        primary={resolved.primary}
+        secondary={resolved.secondary}
+        combinedReference={resolved.combinedReference}
+        arrangement={resolved.arrangement}
+        compact={compact}
+        lowerThird={layout === 'lower-third'}
+      />
+    )
+    if (layout === 'lower-third') {
+      return (
+        <div
+          className={`absolute bottom-0 left-0 right-0 z-10 flex flex-col items-center justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center ${fontClass} ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
+        >
+          {body}
+        </div>
+      )
+    }
+    return (
+      <div
+        className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${pad} ${fontClass}`}
+      >
+        {body}
+      </div>
+    )
+  }
 
   if (isScripture && layout === 'lower-third') {
     const parts = text.split('\n\n')
