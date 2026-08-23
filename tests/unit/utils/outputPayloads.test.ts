@@ -65,10 +65,16 @@ describe('output payload builders', () => {
         'scriptureBackgroundCustomColor',
         'scriptureFont',
         'scriptureLayout',
-        'scriptureVerseLayout'
+        'scriptureVerseLayout',
+        'translationDisplay'
       ].sort()
     )
-    expect(payload.profile).toEqual({ id: 'audience', layout: 'full', backgroundMode: 'theme' })
+    expect(payload.profile).toEqual({
+      id: 'audience',
+      layout: 'full',
+      backgroundMode: 'theme',
+      translationDisplay: 'primary'
+    })
     expect(payload.activeLiveSlide?.text).toBe('John 3:16')
     expect(payload.defaultTransition).toBe('fade')
     expect(payload).not.toHaveProperty('currentTime')
@@ -79,7 +85,13 @@ describe('output payload builders', () => {
     expect(payload.currentTime).toEqual(snapshot.currentTime)
     expect(payload).not.toHaveProperty('liveBackgroundMedia')
     expect(payload).not.toHaveProperty('defaultTransition')
-    expect(payload.profile).toEqual({ id: 'stage', layout: 'full', backgroundMode: 'black' })
+    expect(payload.translationDisplay).toBe('primary')
+    expect(payload.profile).toEqual({
+      id: 'stage',
+      layout: 'full',
+      backgroundMode: 'black',
+      translationDisplay: 'primary'
+    })
     expect(payload.scriptureFont).toBe('serif')
     expect(payload.scriptureLayout).toBe('fullscreen')
   })
@@ -89,11 +101,48 @@ describe('output payload builders', () => {
     expect(payload.liveBackgroundMedia).toBe('/media/bg.mp4')
     expect(payload).not.toHaveProperty('defaultTransition')
     expect(payload).not.toHaveProperty('currentTime')
+    expect(payload.translationDisplay).toBe('primary')
     expect(payload.profile).toEqual({
       id: 'stream',
       layout: 'lower-third',
-      backgroundMode: 'black'
+      backgroundMode: 'black',
+      translationDisplay: 'primary'
     })
+  })
+
+  it('resolves translation display from profile and secondary availability', () => {
+    const withOutputs: OutputSnapshot = {
+      ...snapshot,
+      secondaryTranslationId: null,
+      outputs: {
+        audience: {
+          id: 'audience',
+          layout: 'lower-third',
+          backgroundMode: 'black',
+          translationDisplay: 'both'
+        },
+        stage: {
+          id: 'stage',
+          layout: 'full',
+          backgroundMode: 'theme',
+          translationDisplay: 'secondary'
+        },
+        stream: {
+          id: 'stream',
+          layout: 'full',
+          backgroundMode: 'chroma',
+          translationDisplay: 'both'
+        }
+      }
+    }
+    expect(buildAudiencePayload(withOutputs).translationDisplay).toBe('primary')
+    expect(buildStagePayload(withOutputs).translationDisplay).toBe('primary')
+    expect(buildStreamPayload(withOutputs).translationDisplay).toBe('primary')
+
+    const dual: OutputSnapshot = { ...withOutputs, secondaryTranslationId: 'ESV' }
+    expect(buildAudiencePayload(dual).translationDisplay).toBe('both')
+    expect(buildStagePayload(dual).translationDisplay).toBe('secondary')
+    expect(buildStreamPayload(dual).translationDisplay).toBe('both')
   })
 
   it('uses configured profiles when outputs is set', () => {

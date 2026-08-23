@@ -103,6 +103,7 @@ function normalizeOutputs(
     ...profile,
     id,
     layout: normalizeOutputLayout(profile?.layout ?? fallback[id].layout),
+    translationDisplay: profile?.translationDisplay ?? fallback[id].translationDisplay ?? 'primary',
     // Audience defaults on for VideoSAM-like first-run; stage/stream stay opt-in
     enabled: profile?.enabled ?? id === 'audience'
   })
@@ -144,19 +145,22 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       id: 'audience',
       enabled: true,
       layout: 'full',
-      backgroundMode: 'theme'
+      backgroundMode: 'theme',
+      translationDisplay: 'primary'
     },
     stage: {
       id: 'stage',
       enabled: false,
       layout: 'full',
-      backgroundMode: 'black'
+      backgroundMode: 'black',
+      translationDisplay: 'primary'
     },
     stream: {
       id: 'stream',
       enabled: false,
       layout: 'lower-third',
-      backgroundMode: 'black'
+      backgroundMode: 'black',
+      translationDisplay: 'primary'
     }
   },
   timerPresets: [300, 600],

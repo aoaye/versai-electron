@@ -204,6 +204,8 @@ export interface ServiceTemplate {
   isCustom?: boolean
 }
 
+export type TranslationDisplayMode = 'primary' | 'secondary' | 'both'
+
 export interface OutputProfile {
   id: 'audience' | 'stage' | 'stream'
   /**
@@ -217,6 +219,8 @@ export interface OutputProfile {
   layout: 'full' | 'lower-third'
   backgroundMode: 'transparent' | 'chroma' | 'black' | 'theme' | 'custom'
   customBackgroundColor?: string
+  /** Which translation(s) this output shows when scripture is live. Default primary. */
+  translationDisplay?: TranslationDisplayMode
 }
 
 export interface AppSettings {
@@ -314,6 +318,8 @@ export interface AudiencePayload {
   scriptureVerseLayout?: 'per-verse' | 'continuous'
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  /** Resolved translation display for this output (VRS-114). */
+  translationDisplay: TranslationDisplayMode
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -375,6 +381,7 @@ export interface StagePayload {
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout?: 'fullscreen' | 'lower-third'
+  translationDisplay: TranslationDisplayMode
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -399,6 +406,7 @@ export interface StreamPayload {
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout?: 'fullscreen' | 'lower-third'
+  translationDisplay: TranslationDisplayMode
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
