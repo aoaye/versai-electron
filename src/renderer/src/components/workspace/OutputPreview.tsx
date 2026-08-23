@@ -13,6 +13,7 @@ import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
+import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -233,7 +234,8 @@ export const OutputPreview: React.FC = () => {
     scriptureBackgroundCustomColor,
     churchLogoPath,
     defaultPresentationFont,
-    outputs
+    outputs,
+    secondaryTranslationId
   } = useSettingsStore()
 
   const isPreviewScripture = activeSlideId?.startsWith('scripture-')
@@ -267,8 +269,13 @@ export const OutputPreview: React.FC = () => {
   const audienceProfile = outputs?.audience || {
     id: 'audience',
     layout: 'full' as const,
-    backgroundMode: 'theme' as const
+    backgroundMode: 'theme' as const,
+    translationDisplay: 'primary' as const
   }
+  const resolvedTranslationDisplay = resolveTranslationDisplay(
+    audienceProfile.translationDisplay,
+    Boolean(secondaryTranslationId)
+  )
 
   const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''
   const isLiveVideo = /\.(mp4|webm|mov|ogg)$/i.test(liveBackgroundNormalized)
@@ -312,6 +319,7 @@ export const OutputPreview: React.FC = () => {
                 scriptureVerseLayout,
                 churchLogoPath,
                 defaultPresentationFont,
+                translationDisplay: resolvedTranslationDisplay,
                 profile: audienceProfile,
                 playback: { ...playback, isMuted: true }
               }}
@@ -370,6 +378,7 @@ export const OutputPreview: React.FC = () => {
                 scriptureVerseLayout,
                 churchLogoPath,
                 defaultPresentationFont,
+                translationDisplay: resolvedTranslationDisplay,
                 profile: audienceProfile,
                 playback
               }}

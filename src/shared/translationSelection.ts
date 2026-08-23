@@ -1,3 +1,5 @@
+import type { TranslationDisplayMode } from './types'
+
 export interface TranslationSelection {
   primaryTranslationId: string | null
   secondaryTranslationId: string | null
@@ -40,4 +42,15 @@ export function readTranslationLabelFormat(settings: {
   bibleVersionDisplay?: TranslationLabelFormat
 }): TranslationLabelFormat {
   return settings.translationLabelFormat ?? settings.bibleVersionDisplay ?? 'id'
+}
+
+export function resolveTranslationDisplay(
+  profileMode: TranslationDisplayMode | undefined,
+  hasSecondary: boolean
+): TranslationDisplayMode {
+  const mode = profileMode ?? 'primary'
+  if (!hasSecondary && (mode === 'secondary' || mode === 'both')) {
+    return 'primary'
+  }
+  return mode
 }

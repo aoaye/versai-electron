@@ -1,6 +1,7 @@
 import {
   formatTranslationLabel,
   readTranslationLabelFormat,
+  resolveTranslationDisplay,
   resolveTranslationSelection
 } from '../../../src/shared/translationSelection'
 
@@ -59,6 +60,18 @@ describe('resolveTranslationSelection', () => {
         secondaryTranslationId: 'ESV'
       })
     ).toEqual({ primaryTranslationId: 'ESV', secondaryTranslationId: null })
+  })
+})
+
+describe('resolveTranslationDisplay', () => {
+  it('falls back to primary when secondary is not configured', () => {
+    expect(resolveTranslationDisplay('both', false)).toBe('primary')
+    expect(resolveTranslationDisplay('secondary', false)).toBe('primary')
+  })
+
+  it('preserves the profile mode when secondary exists', () => {
+    expect(resolveTranslationDisplay('both', true)).toBe('both')
+    expect(resolveTranslationDisplay('secondary', true)).toBe('secondary')
   })
 })
 

@@ -4,8 +4,10 @@ import type {
   OutputProfile,
   ProjectSlide,
   StagePayload,
-  StreamPayload
+  StreamPayload,
+  TranslationDisplayMode
 } from '../../../shared/types'
+import { resolveTranslationDisplay } from '../../../shared/translationSelection'
 import { normalizeOutputLayout } from './normalizeOutputLayout'
 
 export interface OutputSnapshot {
@@ -29,6 +31,7 @@ export interface OutputSnapshot {
   churchLogoPath?: string
   defaultPresentationFont?: AppSettings['defaultPresentationFont']
   outputs?: AppSettings['outputs']
+  secondaryTranslationId?: string | null
   currentTime: Date
 }
 
@@ -43,26 +46,41 @@ function isLiveScripture(liveSlideId: string): boolean {
 const DEFAULT_AUDIENCE_PROFILE: OutputProfile = {
   id: 'audience',
   layout: 'full',
-  backgroundMode: 'theme'
+  backgroundMode: 'theme',
+  translationDisplay: 'primary'
 }
 
 const DEFAULT_STAGE_PROFILE: OutputProfile = {
   id: 'stage',
   layout: 'full',
-  backgroundMode: 'black'
+  backgroundMode: 'black',
+  translationDisplay: 'primary'
 }
 
 const DEFAULT_STREAM_PROFILE: OutputProfile = {
   id: 'stream',
   layout: 'lower-third',
-  backgroundMode: 'black'
+  backgroundMode: 'black',
+  translationDisplay: 'primary'
 }
 
 function withNormalizedLayout(profile: OutputProfile): OutputProfile {
-  return { ...profile, layout: normalizeOutputLayout(profile.layout) }
+  return {
+    ...profile,
+    layout: normalizeOutputLayout(profile.layout),
+    translationDisplay: profile.translationDisplay ?? 'primary'
+  }
+}
+
+function resolvedDisplay(snapshot: OutputSnapshot, profile: OutputProfile): TranslationDisplayMode {
+  return resolveTranslationDisplay(
+    profile.translationDisplay,
+    Boolean(snapshot.secondaryTranslationId)
+  )
 }
 
 export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload {
+  const profile = withNormalizedLayout(snapshot.outputs?.audience || DEFAULT_AUDIENCE_PROFILE)
   return {
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
@@ -82,12 +100,14 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     scriptureVerseLayout: snapshot.scriptureVerseLayout,
     churchLogoPath: snapshot.churchLogoPath,
     defaultPresentationFont: snapshot.defaultPresentationFont,
-    profile: withNormalizedLayout(snapshot.outputs?.audience || DEFAULT_AUDIENCE_PROFILE),
+    translationDisplay: resolvedDisplay(snapshot, profile),
+    profile,
     playback: snapshot.playback
   }
 }
 
 export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
+  const profile = withNormalizedLayout(snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE)
   return {
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
@@ -102,12 +122,14 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     defaultPresentationFont: snapshot.defaultPresentationFont,
     scriptureFont: snapshot.scriptureFont,
     scriptureLayout: snapshot.scriptureLayout,
-    profile: withNormalizedLayout(snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE),
+    translationDisplay: resolvedDisplay(snapshot, profile),
+    profile,
     playback: snapshot.playback
   }
 }
 
 export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
+  const profile = withNormalizedLayout(snapshot.outputs?.stream || DEFAULT_STREAM_PROFILE)
   return {
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
@@ -122,7 +144,8 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     defaultPresentationFont: snapshot.defaultPresentationFont,
     scriptureFont: snapshot.scriptureFont,
     scriptureLayout: snapshot.scriptureLayout,
-    profile: withNormalizedLayout(snapshot.outputs?.stream || DEFAULT_STREAM_PROFILE),
+    translationDisplay: resolvedDisplay(snapshot, profile),
+    profile,
     playback: snapshot.playback
   }
 }

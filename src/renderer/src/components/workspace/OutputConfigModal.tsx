@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useSettingsStore } from '../../stores'
-import { DisplayInfo, OutputProfile } from '../../../../shared/types'
+import { DisplayInfo, OutputProfile, TranslationDisplayMode } from '../../../../shared/types'
 import { X, Monitor } from '@phosphor-icons/react'
 import {
   Button,
@@ -24,7 +24,7 @@ const PROFILE_TITLES: Record<'audience' | 'stage' | 'stream', string> = {
 }
 
 export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId, onClose }) => {
-  const { outputs, updateSettings } = useSettingsStore()
+  const { outputs, updateSettings, secondaryTranslationId } = useSettingsStore()
   const { toast } = useToast()
   const profile = outputs?.[profileId]
 
@@ -33,6 +33,10 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
   const [backgroundMode, setBackgroundMode] = useState<OutputProfile['backgroundMode']>(
     profile?.backgroundMode || 'black'
   )
+  const [translationDisplay, setTranslationDisplay] = useState<TranslationDisplayMode>(
+    profile?.translationDisplay || 'primary'
+  )
+  const hasSecondary = Boolean(secondaryTranslationId)
   const [displays, setDisplays] = useState<DisplayInfo[]>([])
 
   useEffect(() => {
@@ -70,7 +74,8 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
       ...outputs[profileId],
       displayId,
       layout,
-      backgroundMode
+      backgroundMode,
+      translationDisplay
     }
 
     // Stage (not audience) requires a display while enabled
@@ -225,6 +230,31 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
             </Select>
             <span className="text-[9px] text-text-muted/60 mt-2xs">
               Transparent mode recreates the stream window when applied.
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-xs">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+              Scripture Translation
+            </label>
+            <Select
+              value={translationDisplay}
+              disabled={!hasSecondary}
+              onValueChange={(value) => setTranslationDisplay(value as TranslationDisplayMode)}
+            >
+              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="primary">Primary only</SelectItem>
+                <SelectItem value="secondary">Secondary only</SelectItem>
+                <SelectItem value="both">Both translations</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="text-[9px] text-text-muted/60 mt-2xs">
+              {hasSecondary
+                ? 'Choose which translation(s) appear on this output when scripture is live.'
+                : 'Set a secondary translation in the scripture library to enable dual-output modes.'}
             </span>
           </div>
         </div>

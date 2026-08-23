@@ -30,7 +30,8 @@ export function useOutputPayloadSync(): void {
         scriptureVerseLayout,
         churchLogoPath,
         defaultPresentationFont,
-        outputs
+        outputs,
+        secondaryTranslationId
       } = useSettingsStore.getState()
 
       const snapshot: OutputSnapshot = {
@@ -54,6 +55,7 @@ export function useOutputPayloadSync(): void {
         churchLogoPath,
         defaultPresentationFont,
         outputs,
+        secondaryTranslationId,
         currentTime: new Date()
       }
 

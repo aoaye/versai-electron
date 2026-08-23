@@ -486,7 +486,7 @@ After VRS-109, VRS-110, and VRS-112, run guarded preflight and remove legacy den
 ### VRS-113 — Add Primary and Secondary Translation Selection ✅
 Secondary is optional; single-translation operation stays the default and must not gain new steps.
 
-### VRS-114 — Add Per-Output Translation Display Mode
+### VRS-114 — Add Per-Output Translation Display Mode ✅
 Audience, stage, and stream each choose primary, secondary, or both, extending `OutputProfile`.
 
 ### VRS-115 — Implement Dual-Translation Slide Layouts
