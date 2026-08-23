@@ -1,4 +1,6 @@
-import type { RetrievalCandidate } from '../retrieval/fusion'
+import type { RetrievalCandidate, RetrievalFusionDebug } from '../retrieval/fusion'
+import type { VadEvent } from '../audioVad'
+import type { TranscriptionHypothesis } from '../transcription'
 import type { HydratedCanonicalRef } from '../types'
 
 /** Why a live scripture search was triggered (VRS-142). */
@@ -51,7 +53,30 @@ export interface SuggestionTrackerSnapshot {
   >
 }
 
+export interface LiveAudioDiagnostics {
+  droppedFrames: number
+  queueLength: number
+  queueCapacity: number
+  levelRms: number
+  consumerPaused: boolean
+}
+
+export interface LiveVadDiagnostics {
+  enabled: boolean
+  inSpeech: boolean
+  audioTimeMs: number
+  recentEvents: VadEvent[]
+}
+
+export interface LiveTranscriptionDiagnostics {
+  lastHypothesis: TranscriptionHypothesis | null
+  displayCommitted: string
+  displayProvisional: string
+  retrievalCommitted: string
+}
+
 export interface LiveSuggestionDiagnosticsSnapshot {
+  schemaVersion: 2
   atMs: number
   lastTrigger: SearchTrigger | null
   triggers: SearchTrigger[]
@@ -59,7 +84,11 @@ export interface LiveSuggestionDiagnosticsSnapshot {
   lastCandidateCount: number
   tracker: SuggestionTrackerSnapshot
   retrievalPartialSemantic: boolean
-  droppedFrames?: number
+  audio: LiveAudioDiagnostics | null
+  vad: LiveVadDiagnostics | null
+  transcription: LiveTranscriptionDiagnostics | null
+  lastFusion: RetrievalFusionDebug | null
+  lastCandidates: RetrievalCandidate[]
 }
 
 export type LiveRetrievalResult = {

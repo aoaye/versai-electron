@@ -3,6 +3,23 @@ import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 
+function Section({
+  title,
+  children,
+  defaultOpen = false
+}: {
+  title: string
+  children: React.ReactNode
+  defaultOpen?: boolean
+}): React.ReactElement {
+  return (
+    <details className="border-border-subtle border-b py-1" open={defaultOpen}>
+      <summary className="cursor-pointer py-1 font-medium select-none">{title}</summary>
+      <div className="pb-2 pl-1">{children}</div>
+    </details>
+  )
+}
+
 export const LiveDiagnosticsPanel: React.FC = () => {
   const enabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled)
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
@@ -14,11 +31,16 @@ export const LiveDiagnosticsPanel: React.FC = () => {
   }
 
   const trackerEntries = Object.entries(diagnostics.tracker.trackerByRef)
+  const audio = diagnostics.audio
+  const vad = diagnostics.vad
+  const transcription = diagnostics.transcription
+  const fusion = diagnostics.lastFusion
 
   return (
     <aside
-      className="border-border-subtle bg-surface-muted/40 text-muted max-h-64 overflow-auto border-t p-3 text-xs"
+      className="border-border-subtle bg-surface-muted/40 text-muted max-h-80 overflow-auto border-t p-3 text-xs"
       aria-label="Live suggestion diagnostics"
+      data-testid="live-diagnostics-panel"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="text-foreground font-medium">Live diagnostics</span>
@@ -27,6 +49,7 @@ export const LiveDiagnosticsPanel: React.FC = () => {
           variant="ghost"
           size="sm"
           className="h-7 px-2"
+          data-testid="live-diagnostics-export"
           onClick={() => {
             const blob = new Blob([exportDiagnosticsJson()], { type: 'application/json' })
             const url = URL.createObjectURL(blob)
@@ -40,28 +63,140 @@ export const LiveDiagnosticsPanel: React.FC = () => {
           Export JSON
         </Button>
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt>Last trigger</dt>
-        <dd>{diagnostics.lastTrigger?.reason ?? '—'}</dd>
-        <dt>Query</dt>
-        <dd className="truncate">{diagnostics.lastTrigger?.queryText ?? '—'}</dd>
-        <dt>Candidates</dt>
-        <dd>{diagnostics.lastCandidateCount}</dd>
-        <dt>Partial semantic</dt>
-        <dd>{diagnostics.retrievalPartialSemantic ? 'yes' : 'no'}</dd>
-        <dt>Tracker refs</dt>
-        <dd>{trackerEntries.length}</dd>
-      </dl>
-      {trackerEntries.length > 0 ? (
-        <ul className="mt-2 space-y-1">
-          {trackerEntries.slice(0, 8).map(([ref, state]) => (
-            <li key={ref} className="font-mono">
-              {ref} score={state.smoothedScore.toFixed(4)} visible=
-              {state.visible ? 'y' : 'n'} rank={state.rank}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+
+      <Section title="Audio" defaultOpen>
+        {audio ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt>Dropped frames</dt>
+            <dd data-testid="live-diagnostics-dropped-frames">{audio.droppedFrames}</dd>
+            <dt>Queue</dt>
+            <dd>
+              {audio.queueLength}/{audio.queueCapacity}
+            </dd>
+            <dt>Level RMS</dt>
+            <dd>{audio.levelRms.toFixed(4)}</dd>
+            <dt>Consumer paused</dt>
+            <dd>{audio.consumerPaused ? 'yes' : 'no'}</dd>
+          </dl>
+        ) : (
+          <p>Waiting for audio stats…</p>
+        )}
+      </Section>
+
+      <Section title="VAD">
+        {vad ? (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+              <dt>Enabled</dt>
+              <dd>{vad.enabled ? 'yes' : 'no'}</dd>
+              <dt>In speech</dt>
+              <dd data-testid="live-diagnostics-vad-in-speech">{vad.inSpeech ? 'yes' : 'no'}</dd>
+              <dt>Audio clock</dt>
+              <dd>{vad.audioTimeMs} ms</dd>
+            </dl>
+            {vad.recentEvents.length > 0 ? (
+              <ul className="mt-2 space-y-0.5 font-mono" data-testid="live-diagnostics-vad-events">
+                {vad.recentEvents.slice(-6).map((event, index) => (
+                  <li key={`${event.type}-${event.audioTimeMs}-${index}`}>
+                    {event.type} @ {event.audioTimeMs} ms
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <p>Waiting for VAD snapshot…</p>
+        )}
+      </Section>
+
+      <Section title="Transcription">
+        {transcription ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            <dt>Raw (last)</dt>
+            <dd className="truncate" data-testid="live-diagnostics-raw-hypothesis">
+              {transcription.lastHypothesis?.text ?? '—'}
+            </dd>
+            <dt>Committed</dt>
+            <dd className="break-words" data-testid="live-diagnostics-committed">
+              {transcription.displayCommitted || '—'}
+            </dd>
+            <dt>Provisional</dt>
+            <dd className="italic break-words">{transcription.displayProvisional || '—'}</dd>
+            <dt>Retrieval tier</dt>
+            <dd className="break-words">{transcription.retrievalCommitted || '—'}</dd>
+          </dl>
+        ) : (
+          <p>Waiting for transcript…</p>
+        )}
+      </Section>
+
+      <Section title="Triggers" defaultOpen>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt>Last reason</dt>
+          <dd>{diagnostics.lastTrigger?.reason ?? '—'}</dd>
+          <dt>Last query</dt>
+          <dd className="truncate">{diagnostics.lastTrigger?.queryText ?? '—'}</dd>
+          <dt>History</dt>
+          <dd>{diagnostics.triggers.length}</dd>
+        </dl>
+        {diagnostics.triggers.length > 0 ? (
+          <ul className="mt-2 max-h-24 space-y-1 overflow-auto font-mono">
+            {[...diagnostics.triggers].reverse().map((trigger) => (
+              <li key={trigger.id} title={trigger.queryText}>
+                {trigger.reason}: {trigger.queryText.slice(0, 48)}
+                {trigger.queryText.length > 48 ? '…' : ''}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Section>
+
+      <Section title="Fusion">
+        {fusion ? (
+          <>
+            <p className="text-[10px]">
+              RRF k={fusion.rrfK}; ref {fusion.referenceHits.length} / lex{' '}
+              {fusion.lexicalHits.length} / sem {fusion.semanticHits.length}
+            </p>
+            <ul className="mt-2 space-y-1 font-mono" data-testid="live-diagnostics-fusion">
+              {fusion.fused.slice(0, 6).map((row) => (
+                <li key={row.canonicalVerseId}>
+                  {row.canonicalVerseId} score={row.fusedScore.toFixed(4)} [
+                  {row.contributions
+                    .map((c) => `${c.source}:${c.rank}=${c.rrfContribution.toFixed(4)}`)
+                    .join(', ')}
+                  ]
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p>No fusion debug yet — runs on the next live search.</p>
+        )}
+        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt>Candidates</dt>
+          <dd>{diagnostics.lastCandidateCount}</dd>
+          <dt>Partial semantic</dt>
+          <dd>{diagnostics.retrievalPartialSemantic ? 'yes' : 'no'}</dd>
+        </dl>
+      </Section>
+
+      <Section title="Tracker">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt>Tracked refs</dt>
+          <dd>{trackerEntries.length}</dd>
+        </dl>
+        {trackerEntries.length > 0 ? (
+          <ul className="mt-2 space-y-1 font-mono">
+            {trackerEntries.slice(0, 8).map(([ref, state]) => (
+              <li key={ref}>
+                {ref} score={state.smoothedScore.toFixed(4)} visible=
+                {state.visible ? 'y' : 'n'} rank={state.rank}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </Section>
     </aside>
   )
 }

@@ -666,6 +666,9 @@ Suggestions Only / Auto-select / Auto-display (lyrics and scripture separately) 
 ### VRS-148 — Add a Live Diagnostics Panel (Complete)
 Development-facing view of audio, VAD, hypotheses, query windows, matches, fusion, promotion, and decay. Production UI stays simple.
 
+### VRS-228 — Expand live diagnostics to full pipeline visibility (Complete)
+Surface audio drops, VAD timeline, raw vs committed transcript, trigger history, and per-source fusion breakdown in the settings-gated diagnostics panel.
+
 ### VRS-216 — Calibrate Live Scripture Suggestion and Automation Thresholds
 Trace suggestion evidence through operator decisions and factual Preview/Live outcomes; calibrate Suggestions,
 Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capability policies.

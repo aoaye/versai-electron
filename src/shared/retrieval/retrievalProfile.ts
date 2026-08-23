@@ -1,4 +1,4 @@
-import type { RetrievalCandidate } from './fusion'
+import type { RetrievalCandidate, RetrievalFusionDebug } from './fusion'
 import { DEFAULT_CHUNK_PROFILE, DESIGNATED_PIVOT_ID, type ChunkType } from './types'
 
 export const V1_RETRIEVAL_PROFILE_VERSION = 'v1.0.0'
@@ -54,4 +54,5 @@ export interface RetrievalSearchResult {
   surface: RetrievalSurface
   candidates: RetrievalCandidate[]
   partial: { semantic: boolean }
+  fusionDebug?: RetrievalFusionDebug
 }

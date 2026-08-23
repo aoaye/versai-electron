@@ -5,6 +5,7 @@ import { getIndexService, getModelManager } from '../modelManagerDriver'
 import { l2Normalize, quantizeInt8 } from '../../shared/retrieval/quantize'
 import { maybeTruncate } from './embeddingEngine'
 import {
+  buildFusionDebug,
   expandAdjacentCandidates,
   fuseSourceHits,
   sourceHitsFromCanonicalIds,
@@ -25,6 +26,7 @@ export interface RetrievalSearchOptions {
   surface?: RetrievalSurface
   limit?: number
   semanticK?: number
+  includeFusionDebug?: boolean
 }
 
 export interface RetrievalEngineDeps {
@@ -201,12 +203,18 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         profile.maxSpanVerses
       )
 
+      const allHits = [...referenceHits, ...lexicalHits, ...semanticHits]
+      const fusionDebug = options.includeFusionDebug
+        ? buildFusionDebug(allHits, profile.rrfK)
+        : undefined
+
       return {
         query,
         profileVersion: profile.version,
         surface,
         candidates: expanded.slice(0, limit),
-        partial: { semantic: semanticPartial }
+        partial: { semantic: semanticPartial },
+        ...(fusionDebug ? { fusionDebug } : {})
       }
     }
   }
