@@ -1,6 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { useScriptureBrowse } from '../../../src/renderer/src/hooks/useScriptureBrowse'
-import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useScriptureStore } from '../../../src/renderer/src/stores/scriptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 
@@ -22,8 +21,11 @@ describe('useScriptureBrowse', () => {
     mockGetVersesByBook.mockReset()
     mockGetVersesByBook.mockResolvedValue({ success: true, data: [] })
     act(() => {
-      useSettingsStore.setState({ scriptureBrowseMode: 'chapter', scriptureViewerColumns: 2 })
-      useBibleStore.setState({ activeTranslationId: 'KJV' })
+      useSettingsStore.setState({
+        scriptureBrowseMode: 'chapter',
+        scriptureViewerColumns: 2,
+        primaryTranslationId: 'KJV'
+      })
       useScriptureStore.setState({
         activeBook: { bookNumber: 19, bookName: 'Psalm', bookAbbreviation: 'Psa' },
         activeChapter: 23,

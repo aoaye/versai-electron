@@ -483,7 +483,7 @@ After VRS-109, VRS-110, and VRS-112, run guarded preflight and remove legacy den
 > Added 2026-08-17. Feature 1. Primary + optional secondary translation, with each output deciding whether it
 > shows A, B, or both. Depends on Epic 24 for canonical alignment and VRS-097 for one compositor.
 
-### VRS-113 — Add Primary and Secondary Translation Selection
+### VRS-113 — Add Primary and Secondary Translation Selection ✅
 Secondary is optional; single-translation operation stays the default and must not gain new steps.
 
 ### VRS-114 — Add Per-Output Translation Display Mode

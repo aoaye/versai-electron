@@ -47,6 +47,7 @@ export interface VerseSegment {
 
 export interface ScriptureSelection {
   translationId: string
+  secondaryTranslationId?: string | null
   segments: VerseSegment[]
 }
 
@@ -232,7 +233,11 @@ export interface AppSettings {
   defaultTransition?: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration?: number
   performanceMode?: 'quality' | 'balanced' | 'low-power'
+  /** @deprecated Read via `readTranslationLabelFormat`; written as `translationLabelFormat`. */
   bibleVersionDisplay?: 'id' | 'name'
+  translationLabelFormat?: 'id' | 'name'
+  primaryTranslationId?: string
+  secondaryTranslationId?: string | null
   scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout?: 'fullscreen' | 'lower-third'
   scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'

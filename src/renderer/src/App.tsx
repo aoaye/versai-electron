@@ -9,6 +9,7 @@ import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
 import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
+import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
@@ -389,7 +390,7 @@ function App(): React.JSX.Element {
   // Scripture viewer reactive hooks
   const activeBook = useScriptureStore((state) => state.activeBook)
   const selectedScripture = useScriptureStore((state) => state.selection)
-  const activeTranslationId = useBibleStore((state) => state.activeTranslationId)
+  const primaryTranslationId = usePrimaryTranslationId()
   const {
     presentPreview,
     presentClickedSlide,
@@ -697,7 +698,7 @@ function App(): React.JSX.Element {
         return
       }
       const storeSelection = {
-        translationId: activeTranslationId || selectedScripture.translationId || '',
+        translationId: primaryTranslationId || selectedScripture.translationId || '',
         segments: selectedScripture.segments
       }
       const isViewingActiveServiceScripture =
@@ -715,7 +716,7 @@ function App(): React.JSX.Element {
       items,
       activeServiceId,
       selectedScripture,
-      activeTranslationId,
+      primaryTranslationId,
       setTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
@@ -2242,7 +2243,7 @@ function App(): React.JSX.Element {
                   </div>
                 ) : activeLibraryTab === 'scriptures' ? (
                   <ScriptureViewer
-                    key={`${activeTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                    key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
                     onPreviewScripture={handlePreviewScripture}
                     onAddScriptureToFlow={handleAddScriptureToFlow}
                     projectId={activeProject?.id}

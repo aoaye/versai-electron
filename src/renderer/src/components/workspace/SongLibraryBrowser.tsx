@@ -14,7 +14,8 @@ import {
   Trash,
   DownloadSimple
 } from '@phosphor-icons/react'
-import { useSongStore, useScriptureStore, useBibleStore, useSettingsStore } from '../../stores'
+import { useSongStore, useScriptureStore, useSettingsStore } from '../../stores'
+import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
@@ -214,20 +215,13 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   } = useSongStore()
 
   const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
-  const { activeTranslationId, installedBibles } = useBibleStore()
-  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const { primaryLabel: translationLabel } = useTranslationSelection()
+  const { scriptureVerseLayout } = useSettingsStore()
 
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
     return formatReference(selection.segments) || `${activeBook.bookName} ${activeChapter}`
   })()
-
-  const activeTranslation = installedBibles.find((b) => b.id === activeTranslationId)
-  const versionSuffix = activeTranslationId
-    ? bibleVersionDisplay === 'name' && activeTranslation
-      ? activeTranslation.name
-      : activeTranslationId
-    : ''
 
   const isAddEnabled =
     activeTab === 'songs'
@@ -372,11 +366,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               onAddSelectedToFlow()
             } else {
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
-              const title = `${referenceTitle} (${versionSuffix})`
+              const title = `${referenceTitle} (${translationLabel})`
               const bounds = verseBoundsFromList(loadedVerses)
               const slides = buildScriptureSlides(loadedVerses, {
                 layout: scriptureVerseLayout,
-                versionSuffix,
+                translationLabel,
                 rangeStart: bounds.rangeStart,
                 rangeEnd: bounds.rangeEnd,
                 referenceLabel: formatReference(selection.segments) || undefined

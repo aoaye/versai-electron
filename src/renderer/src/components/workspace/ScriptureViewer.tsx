@@ -1,11 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Plus, Star, BookOpen } from '@phosphor-icons/react'
-import {
-  useScriptureStore,
-  useBibleStore,
-  usePresentationStore,
-  useSettingsStore
-} from '../../stores'
+import { useScriptureStore, usePresentationStore, useSettingsStore } from '../../stores'
 import { useToast } from '../ui/Toast'
 import { Button } from '../ui'
 import {
@@ -18,6 +13,8 @@ import {
 } from '../../utils/scriptureSlides'
 import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
+import { useTranslationSelection } from '../../hooks/useTranslationSelection'
+import { TranslationPicker } from './TranslationPicker'
 import { useScriptureBrowse } from '../../hooks/useScriptureBrowse'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { splitIntoViewerColumns } from '../../utils/scriptureViewerLayout'
@@ -71,8 +68,12 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   projectId
 }) => {
   const { toast } = useToast()
-  const { activeTranslationId, installedBibles, setActiveTranslationId } = useBibleStore()
-  const { bibleVersionDisplay, scriptureVerseLayout } = useSettingsStore()
+  const {
+    primaryTranslationId,
+    primaryLabel: translationLabel,
+    installed
+  } = useTranslationSelection()
+  const { scriptureVerseLayout } = useSettingsStore()
   const verseGridRef = useRef<HTMLDivElement>(null)
   const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
   const listWidth = useElementWidth(verseGridRef, hasPassage)
@@ -92,35 +93,23 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   const { activeSlideId, setActiveSlideId, setTransientPreviewSlides } = usePresentationStore()
 
-  const activeTranslation = useMemo(() => {
-    return installedBibles.find((bible) => bible.id === activeTranslationId)
-  }, [installedBibles, activeTranslationId])
-
-  const versionSuffix = useMemo(() => {
-    if (!activeTranslationId) return ''
-    if (bibleVersionDisplay === 'name' && activeTranslation) {
-      return activeTranslation.name
-    }
-    return activeTranslationId
-  }, [activeTranslationId, bibleVersionDisplay, activeTranslation])
-
   const onEnterPreview = useCallback((): void => {
     if (!onPreviewScripture) return
     const { selection: current, loadedVerses: verses } = useScriptureStore.getState()
-    if (verses.length === 0 || !activeTranslationId) return
+    if (verses.length === 0 || !primaryTranslationId) return
     const title = formatReference(current.segments)
     const bounds = verseBoundsFromList(verses)
     onPreviewScripture(
-      `${title} (${versionSuffix})`,
+      `${title} (${translationLabel})`,
       buildScriptureSlides(verses, {
         layout: scriptureVerseLayout,
-        versionSuffix,
+        translationLabel,
         rangeStart: bounds.rangeStart,
         rangeEnd: bounds.rangeEnd,
         referenceLabel: title || undefined
       })
     )
-  }, [activeTranslationId, onPreviewScripture, scriptureVerseLayout, versionSuffix])
+  }, [primaryTranslationId, onPreviewScripture, scriptureVerseLayout, translationLabel])
 
   const verseSelection = useVerseSelection({
     onEnterPreview,
@@ -130,10 +119,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   })
 
   useEffect(() => {
-    if (activeTranslationId && activeBook && activeChapter) {
-      void loadPreviewVerses(activeTranslationId)
+    if (primaryTranslationId && activeBook && activeChapter) {
+      void loadPreviewVerses(primaryTranslationId)
     }
-  }, [activeTranslationId, activeBook, activeChapter, loadPreviewVerses])
+  }, [primaryTranslationId, activeBook, activeChapter, loadPreviewVerses])
 
   useEffect(() => {
     if (browse.isContinuous) return
@@ -143,16 +132,16 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const referenceTitle = verseSelection.formattedReference
 
   const currentSlides = useMemo(() => {
-    if (loadedVerses.length === 0 || !activeTranslationId) return []
+    if (loadedVerses.length === 0 || !primaryTranslationId) return []
     const bounds = verseBoundsFromList(loadedVerses)
     return buildScriptureSlides(loadedVerses, {
       layout: scriptureVerseLayout,
-      versionSuffix,
+      translationLabel,
       rangeStart: bounds.rangeStart,
       rangeEnd: bounds.rangeEnd,
       referenceLabel: referenceTitle || undefined
     })
-  }, [loadedVerses, activeTranslationId, scriptureVerseLayout, versionSuffix, referenceTitle])
+  }, [loadedVerses, primaryTranslationId, scriptureVerseLayout, translationLabel, referenceTitle])
 
   useEffect(() => {
     if (currentSlides.length === 0) {
@@ -160,9 +149,9 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       else setTransientPreviewSlides([])
       return
     }
-    if (!activeTranslationId) return
+    if (!primaryTranslationId) return
     if (onPreviewScripture) {
-      onPreviewScripture(`${referenceTitle} (${versionSuffix})`, currentSlides)
+      onPreviewScripture(`${referenceTitle} (${translationLabel})`, currentSlides)
     } else {
       setTransientPreviewSlides(currentSlides)
       const currentActiveId = usePresentationStore.getState().activeSlideId
@@ -192,12 +181,12 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     }
   }, [
     currentSlides,
-    activeTranslationId,
+    primaryTranslationId,
     setTransientPreviewSlides,
     setActiveSlideId,
     onPreviewScripture,
     referenceTitle,
-    versionSuffix,
+    translationLabel,
     projectId,
     activeBook,
     selection.segments,
@@ -271,7 +260,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   const triggerAddToFlow = (): void => {
     if (currentSlides.length === 0 || !onAddScriptureToFlow) return
-    onAddScriptureToFlow(`${referenceTitle} (${versionSuffix})`, currentSlides)
+    onAddScriptureToFlow(`${referenceTitle} (${translationLabel})`, currentSlides)
   }
 
   if (loading && chapterVerses.length === 0 && !browse.isContinuous) {
@@ -343,7 +332,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         <div className="flex items-center gap-xs min-w-0">
           <span className="text-xs font-bold uppercase tracking-wider text-text-secondary truncate">
             Scripture Viewer: {referenceTitle || `${activeBook.bookName} ${activeChapter}`}{' '}
-            <span className="text-text-muted font-normal uppercase">({versionSuffix})</span>
+            <span className="text-text-muted font-normal uppercase">({translationLabel})</span>
           </span>
           <Button
             type="button"
@@ -358,30 +347,11 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             <Star size={12} weight={isFavorited ? 'fill' : 'bold'} />
           </Button>
 
-          {installedBibles.length > 1 && (
-            <div className="flex items-center gap-[2px] ml-sm border-l border-border-subtle pl-sm">
-              {installedBibles.map((bible) => {
-                const isActive = bible.id === activeTranslationId
-                return (
-                  <Button
-                    key={bible.id}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setActiveTranslationId(bible.id)}
-                    className={`px-[5px] py-[2px] h-auto min-h-0 rounded text-[9px] font-bold uppercase transition-all cursor-pointer border ${
-                      isActive
-                        ? 'bg-action-primary/15 border-action-primary text-action-primary shadow-xs'
-                        : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                    }`}
-                    title={`Switch to ${bible.name}`}
-                  >
-                    {bible.id}
-                  </Button>
-                )
-              })}
+          {installed.length > 1 ? (
+            <div className="ml-sm border-l border-border-subtle pl-sm min-w-0">
+              <TranslationPicker />
             </div>
-          )}
+          ) : null}
         </div>
 
         <div className="flex items-center gap-xs shrink-0">

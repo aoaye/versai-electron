@@ -2,7 +2,7 @@ import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
 
 export interface BuildScriptureSlidesOptions {
   layout: 'per-verse' | 'continuous'
-  versionSuffix: string
+  translationLabel: string
   rangeStart: number
   rangeEnd: number
   /** Composed citation (VRS-104). Falls back to a contiguous range label. */
@@ -62,7 +62,7 @@ export function continuousScriptureSlideId(input: {
 
 /**
  * Complete scripture → slides conversion.
- * Per-verse body uses `translationId`; only the continuous layout uses `versionSuffix`
+ * Per-verse body uses `translationId`; only the continuous layout uses `translationLabel`
  * in the slide text.
  */
 export function buildScriptureSlides(
@@ -89,7 +89,7 @@ export function buildScriptureSlides(
           rangeEnd: options.rangeEnd,
           verseKey: selectionHasGaps(verses) ? verseRunKey(verses) : undefined
         }),
-        text: `${rangeText} (${options.versionSuffix})\n\n${combinedText}`
+        text: `${rangeText} (${options.translationLabel})\n\n${combinedText}`
       }
     ]
   }

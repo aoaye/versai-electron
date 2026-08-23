@@ -121,7 +121,11 @@ export interface ScriptureState {
     chapter: number,
     options?: { preserveSelection?: boolean }
   ) => Promise<void>
-  setSelection: (segments: VerseSegment[], translationId?: string) => void
+  setSelection: (
+    segments: VerseSegment[],
+    translationId?: string,
+    secondaryTranslationId?: string | null
+  ) => void
   applyScriptureSelection: (selection: ScriptureSelection) => Promise<void>
   applyVersePointer: (
     bookNumber: number,
@@ -297,10 +301,15 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     }
   },
 
-  setSelection: (segments, translationId) => {
+  setSelection: (segments, translationId, secondaryTranslationId) => {
     const { selectionVerses, chapterVerses, bookVerses, selection, versesCount } = get()
     const next: ScriptureSelection = {
       translationId: translationId ?? selection.translationId,
+      ...(secondaryTranslationId !== undefined
+        ? { secondaryTranslationId }
+        : selection.secondaryTranslationId !== undefined
+          ? { secondaryTranslationId: selection.secondaryTranslationId }
+          : {}),
       segments
     }
     const cursors = selectionCursorsFromSegments(segments, versesCount)
@@ -334,7 +343,11 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       preserveSelection: true
     })
     set({ selectionVerses: [] })
-    get().setSelection(selection.segments, selection.translationId)
+    get().setSelection(
+      selection.segments,
+      selection.translationId,
+      selection.secondaryTranslationId
+    )
     await get().loadPreviewVerses(selection.translationId)
   },
 

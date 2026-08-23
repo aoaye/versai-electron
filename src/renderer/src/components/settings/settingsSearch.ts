@@ -126,8 +126,8 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'scripture-version-display',
     section: 'media',
-    label: 'Scripture Version Display Format',
-    keywords: ['version', 'abbreviation', 'kjv', 'bible display']
+    label: 'Translation label format',
+    keywords: ['version', 'translation', 'abbreviation', 'kjv', 'bible display', 'label']
   },
   {
     id: 'scripture-viewer-columns',
