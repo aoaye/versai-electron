@@ -49,6 +49,8 @@ import type {
   ScriptureBookInfo,
   ScriptureVerseInfo,
   ScriptureSelection,
+  ScriptureSelectionVerses,
+  ScriptureSearchHit,
   CanonicalRef,
   SlideInfo,
   SongWithTags,
@@ -301,6 +303,15 @@ export interface VersaiBibleApi {
     translationId: string,
     selection: ScriptureSelection
   ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  resolveSelectionVerses: (
+    selection: ScriptureSelection,
+    options?: { includeSecondary?: boolean }
+  ) => Promise<IpcResponse<ScriptureSelectionVerses>>
+  enrichSearchHitsWithSecondary: (
+    primaryTranslationId: string,
+    secondaryTranslationId: string,
+    hits: ScriptureVerseInfo[]
+  ) => Promise<IpcResponse<ScriptureSearchHit[]>>
   alignSecondaryForPrimaryVerses: (
     primaryVerses: ScriptureVerseInfo[],
     secondaryTranslationId: string,

@@ -1,9 +1,10 @@
-import { favoriteScriptures, bibleVerses } from '../../../src/db/schema'
+import { favoriteScriptures, bibleVerses, bibleTranslations } from '../../../src/db/schema'
 import {
   getVersesByBook,
   getVersesByRange,
   getFavoriteScriptures,
-  addFavoriteScripture
+  addFavoriteScripture,
+  resolveSelectionVerses
 } from '../../../src/db/repositories/scriptureRepository'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
 import { getDb } from '../../../src/db/db'
@@ -91,5 +92,117 @@ describe('favorite scriptures segments_json', () => {
     ])
     const row = getDb().select().from(favoriteScriptures).where().all()[0]
     expect(JSON.parse(row.segmentsJson ?? '[]')).toEqual(favorite.segments)
+  })
+})
+
+describe('resolveSelectionVerses', () => {
+  function insertTranslation(id: string): void {
+    const now = new Date()
+    getDb()
+      .insert(bibleTranslations)
+      .values({
+        id,
+        name: id,
+        language: 'English',
+        languageTag: 'en',
+        createdAt: now,
+        updatedAt: now
+      })
+      .run()
+  }
+
+  beforeEach(() => {
+    createTestDatabase({ seedCanonical: true, preexistingBible: false })
+  })
+
+  afterEach(() => {
+    closeActiveTestDatabase()
+  })
+
+  it('returns primary only when secondary is not requested', async () => {
+    insertTranslation('KJV')
+    insertTranslation('ESV')
+    getDb()
+      .insert(bibleVerses)
+      .values([
+        {
+          id: 'KJV-43-3-16',
+          translationId: 'KJV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'primary text',
+          canonicalVerseId: 'JHN.3.16'
+        },
+        {
+          id: 'ESV-43-3-16',
+          translationId: 'ESV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'secondary text',
+          canonicalVerseId: 'JHN.3.16'
+        }
+      ])
+      .run()
+
+    const result = await resolveSelectionVerses(
+      {
+        translationId: 'KJV',
+        secondaryTranslationId: 'ESV',
+        segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
+      },
+      { includeSecondary: false }
+    )
+    expect(result.primary).toHaveLength(1)
+    expect(result.primary[0]?.text).toBe('primary text')
+    expect(result.secondary).toBeUndefined()
+  })
+
+  it('returns primary and secondary in one resolution when requested', async () => {
+    insertTranslation('KJV')
+    insertTranslation('ESV')
+    getDb()
+      .insert(bibleVerses)
+      .values([
+        {
+          id: 'KJV-43-3-16',
+          translationId: 'KJV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'primary text',
+          canonicalVerseId: 'JHN.3.16'
+        },
+        {
+          id: 'ESV-43-3-16',
+          translationId: 'ESV',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verse: 16,
+          text: 'secondary text',
+          canonicalVerseId: 'JHN.3.16'
+        }
+      ])
+      .run()
+
+    const result = await resolveSelectionVerses(
+      {
+        translationId: 'KJV',
+        secondaryTranslationId: 'ESV',
+        segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
+      },
+      { includeSecondary: true }
+    )
+    expect(result.primary[0]?.text).toBe('primary text')
+    expect(result.secondary?.[0]?.text).toBe('secondary text')
   })
 })

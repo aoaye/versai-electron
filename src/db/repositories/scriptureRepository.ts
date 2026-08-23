@@ -9,11 +9,14 @@ import {
   getCanonicalVersesInRange
 } from './canonRepository'
 import { toCanonicalSpans } from './scriptureCanonicalRepository'
+import { toCanonical } from './alignmentRepository'
 import { boundingRange, normalizeSegments } from '../../shared/scriptureReference'
 import type {
   CanonicalRef,
   HydratedCanonicalRef,
   ScriptureSelection,
+  ScriptureSelectionVerses,
+  ScriptureSearchHit,
   VerseSegment
 } from '../../shared/types'
 import type { RetrievalSource } from '../../shared/retrieval/fusion'
@@ -256,14 +259,71 @@ export async function getVersesByCanonicalIds(
 }
 
 /**
- * Resolve a scripture selection to translation verse rows in segment order.
+ * Attach secondary translation snippets to keyword search hits via canonical ids.
  */
+export async function enrichSearchHitsWithSecondary(
+  primaryTranslationId: string,
+  secondaryTranslationId: string,
+  hits: readonly ScriptureVerseInfo[]
+): Promise<ScriptureSearchHit[]> {
+  const enriched: ScriptureSearchHit[] = []
+  for (const hit of hits) {
+    const resolution = toCanonical(primaryTranslationId, {
+      bookNumber: hit.bookNumber,
+      chapter: hit.chapter,
+      verse: hit.verse
+    })
+    let secondarySnippet: string | undefined
+    if (resolution) {
+      const canonicalId =
+        resolution.kind === 'MERGED'
+          ? resolution.canonicalSpan.startId
+          : resolution.kind === 'ONE_TO_ONE' ||
+              resolution.kind === 'OFFSET' ||
+              resolution.kind === 'SPLIT'
+            ? resolution.canonicalVerseId
+            : null
+      if (canonicalId) {
+        const rows = await getVersesByCanonicalIds(secondaryTranslationId, [
+          { canonicalVerseId: canonicalId }
+        ])
+        secondarySnippet = rows[0]?.text
+      }
+    }
+    enriched.push({ ...hit, secondarySnippet })
+  }
+  return enriched
+}
+
 export async function getVersesForSelection(
   translationId: string,
   selection: ScriptureSelection
 ): Promise<ScriptureVerseInfo[]> {
   const refs = await toCanonicalSpans({ ...selection, translationId })
   return getVersesByCanonicalIds(translationId, refs)
+}
+
+export interface ResolveSelectionVersesOptions {
+  includeSecondary?: boolean
+}
+
+/**
+ * Load primary (and optionally secondary) verse rows for a selection in one canonical pass.
+ */
+export async function resolveSelectionVerses(
+  selection: ScriptureSelection,
+  options?: ResolveSelectionVersesOptions
+): Promise<ScriptureSelectionVerses> {
+  const primary = await getVersesForSelection(selection.translationId, selection)
+  if (!options?.includeSecondary || !selection.secondaryTranslationId) {
+    return { primary }
+  }
+  const refs = await toCanonicalSpans({
+    ...selection,
+    translationId: selection.translationId
+  })
+  const secondary = await getVersesByCanonicalIds(selection.secondaryTranslationId, refs)
+  return { primary, secondary }
 }
 
 /**

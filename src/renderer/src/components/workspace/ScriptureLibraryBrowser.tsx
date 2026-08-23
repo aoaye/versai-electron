@@ -890,6 +890,11 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
                           {v.text}
                         </p>
+                        {v.secondarySnippet ? (
+                          <p className="text-[9px] text-text-secondary line-clamp-2 leading-snug mt-[2px] italic">
+                            {v.secondarySnippet}
+                          </p>
+                        ) : null}
                       </div>
                     ))
                   ) : retrievalResults.length > 0 ? (

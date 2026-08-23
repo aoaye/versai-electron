@@ -495,7 +495,7 @@ Stacked, side-by-side, and reference view (primary text, both references). Side-
 ### VRS-116 — Handle Verses Missing or Misaligned in the Secondary Translation ✅
 Graceful behaviour when the secondary omits, merges, or splits the verse — never a blank half-slide. Builds on VRS-110.
 
-### VRS-117 — Resolve Selections and Search Results in Both Translations
+### VRS-117 — Resolve Selections and Search Results in Both Translations ✅
 One selection yields text from both translations; the reference stays canonical.
 
 ---

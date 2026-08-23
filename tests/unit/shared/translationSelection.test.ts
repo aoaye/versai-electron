@@ -2,7 +2,8 @@ import {
   formatTranslationLabel,
   readTranslationLabelFormat,
   resolveTranslationDisplay,
-  resolveTranslationSelection
+  resolveTranslationSelection,
+  shouldFetchSecondaryVerses
 } from '../../../src/shared/translationSelection'
 
 describe('resolveTranslationSelection', () => {
@@ -72,6 +73,30 @@ describe('resolveTranslationDisplay', () => {
   it('preserves the profile mode when secondary exists', () => {
     expect(resolveTranslationDisplay('both', true)).toBe('both')
     expect(resolveTranslationDisplay('secondary', true)).toBe('secondary')
+  })
+})
+
+describe('shouldFetchSecondaryVerses', () => {
+  it('returns false without a secondary translation', () => {
+    expect(shouldFetchSecondaryVerses(null, [{ translationDisplay: 'both' }])).toBe(false)
+  })
+
+  it('returns true when any output requests secondary or both', () => {
+    expect(
+      shouldFetchSecondaryVerses('ESV', [
+        { translationDisplay: 'primary' },
+        { translationDisplay: 'both' }
+      ])
+    ).toBe(true)
+  })
+
+  it('returns false when all outputs are primary-only', () => {
+    expect(
+      shouldFetchSecondaryVerses('ESV', [
+        { translationDisplay: 'primary' },
+        { translationDisplay: 'primary' }
+      ])
+    ).toBe(false)
   })
 })
 

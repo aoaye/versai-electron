@@ -22,6 +22,8 @@ import {
   deleteFavoriteScripture,
   getVersesForSelection,
   getVersesByCanonicalIds,
+  resolveSelectionVerses,
+  enrichSearchHitsWithSecondary,
   type ScriptureVerseInfo,
   type FavoriteScriptureInfo,
   type HydratedCanonicalRef
@@ -241,6 +243,61 @@ export function registerBibleHandlers(): void {
             )
             .max(50)
         })
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:resolveSelectionVerses',
+    wrapHandler(
+      async (selection: ScriptureSelection, options?: { includeSecondary?: boolean }) =>
+        resolveSelectionVerses(selection, options),
+      z.tuple([
+        z.object({
+          translationId: z.string(),
+          secondaryTranslationId: z.string().nullable().optional(),
+          segments: z
+            .array(
+              z.object({
+                bookNumber: z.number(),
+                bookName: z.string(),
+                chapter: z.number(),
+                start: z.number().optional(),
+                end: z.number().optional()
+              })
+            )
+            .max(50)
+        }),
+        z.object({ includeSecondary: z.boolean().optional() }).optional()
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:enrichSearchHitsWithSecondary',
+    wrapHandler(
+      async (
+        primaryTranslationId: string,
+        secondaryTranslationId: string,
+        hits: ScriptureVerseInfo[]
+      ) => enrichSearchHitsWithSecondary(primaryTranslationId, secondaryTranslationId, hits),
+      z.tuple([
+        idSchema,
+        idSchema,
+        z
+          .array(
+            z.object({
+              id: z.string(),
+              translationId: z.string(),
+              bookNumber: z.number(),
+              bookName: z.string(),
+              bookAbbreviation: z.string(),
+              chapter: z.number(),
+              verse: z.number(),
+              text: z.string()
+            })
+          )
+          .max(100)
       ])
     )
   )

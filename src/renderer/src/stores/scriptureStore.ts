@@ -4,10 +4,12 @@ import type {
   HydratedCanonicalRef,
   ScriptureBookInfo,
   ScriptureSelection,
+  ScriptureSearchHit,
   ScriptureVerseInfo,
   VerseAnchor,
   VerseSegment
 } from '../../../shared/types'
+import { shouldFetchSecondaryVerses } from '../../../shared/translationSelection'
 import type { RetrievalSensitivity } from '../../../shared/retrieval/sensitivity'
 import { sensitivityOverrides } from '../../../shared/retrieval/sensitivity'
 import {
@@ -27,6 +29,7 @@ import {
   removeScriptureRecents
 } from '../storage/localPreferences'
 import { segmentsFromLegacyRange } from '../../../shared/scriptureReference'
+import { useSettingsStore } from './settingsStore'
 
 let previewLoadGeneration = 0
 let bookLoadGeneration = 0
@@ -43,13 +46,19 @@ function selectionReset(
   translationId = ''
 ): Pick<
   ScriptureState,
-  'selection' | 'selectionAnchor' | 'selectionFocus' | 'loadedVerses' | 'selectionVerses'
+  | 'selection'
+  | 'selectionAnchor'
+  | 'selectionFocus'
+  | 'loadedVerses'
+  | 'loadedSecondaryVerses'
+  | 'selectionVerses'
 > {
   return {
     selection: emptyScriptureSelection(translationId),
     selectionAnchor: null,
     selectionFocus: null,
     loadedVerses: [],
+    loadedSecondaryVerses: [],
     selectionVerses: []
   }
 }
@@ -89,7 +98,8 @@ export interface ScriptureState {
   pendingBrowseChapter: number | null
   selectionVerses: ScriptureVerseInfo[]
   loadedVerses: ScriptureVerseInfo[]
-  searchResults: ScriptureVerseInfo[]
+  loadedSecondaryVerses: ScriptureVerseInfo[]
+  searchResults: ScriptureSearchHit[]
   retrievalResults: HydratedCanonicalRef[]
   retrievalPartialSemantic: boolean
   retrievalSearchError: string | null
@@ -183,6 +193,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   pendingBrowseChapter: null,
   selectionVerses: [],
   loadedVerses: [],
+  loadedSecondaryVerses: [],
   searchResults: [],
   retrievalResults: [],
   retrievalPartialSemantic: false,
@@ -331,7 +342,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const { books } = get()
     const first = selection.segments[0]
     if (!first) {
-      set({ selection, loadedVerses: [], selectionVerses: [] })
+      set({ selection, loadedVerses: [], loadedSecondaryVerses: [], selectionVerses: [] })
       return
     }
     const book = books.find((entry) => entry.bookNumber === first.bookNumber) ?? {
@@ -438,7 +449,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       selection: emptyScriptureSelection(selection.translationId),
       selectionAnchor: null,
       selectionFocus: null,
-      loadedVerses: []
+      loadedVerses: [],
+      loadedSecondaryVerses: []
     })
   },
 
@@ -488,7 +500,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   loadPreviewVerses: async (translationId) => {
     const { activeBook, activeChapter, selection, bookVerses } = get()
     if (!activeBook || !activeChapter) {
-      set({ chapterVerses: [], selectionVerses: [], loadedVerses: [] })
+      set({ chapterVerses: [], selectionVerses: [], loadedVerses: [], loadedSecondaryVerses: [] })
       return
     }
 
@@ -534,12 +546,23 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       set({ loading: true })
       const activeSelection = get().selection
       if (activeSelection.segments.length > 0) {
-        const res = await window.api.bible.getVersesForSelection(translationId, {
-          translationId,
-          segments: activeSelection.segments
-        })
+        const { secondaryTranslationId, outputs } = useSettingsStore.getState()
+        const includeSecondary = shouldFetchSecondaryVerses(
+          activeSelection.secondaryTranslationId ?? secondaryTranslationId,
+          outputs ? Object.values(outputs) : undefined
+        )
+        const res = await window.api.bible.resolveSelectionVerses(
+          {
+            ...activeSelection,
+            translationId,
+            secondaryTranslationId:
+              activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
+          },
+          { includeSecondary }
+        )
         if (generation !== previewLoadGeneration) return
-        const loadedVerses = res.success && res.data ? res.data : []
+        const loadedVerses = res.success && res.data ? res.data.primary : []
+        const loadedSecondaryVerses = res.success && res.data?.secondary ? res.data.secondary : []
         const latest = get()
         const currentBook = latest.activeBook
         const currentChapter = latest.activeChapter
@@ -567,7 +590,13 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
           chapterVerses,
           selectionVerses: loadedVerses,
           loadedVerses,
-          selection: { ...activeSelection, translationId },
+          loadedSecondaryVerses,
+          selection: {
+            ...activeSelection,
+            translationId,
+            secondaryTranslationId:
+              activeSelection.secondaryTranslationId ?? secondaryTranslationId ?? null
+          },
           loading: false
         })
         return
@@ -611,7 +640,13 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     } catch (err) {
       if (generation !== previewLoadGeneration) return
       console.error('Failed to load verses range:', err)
-      set({ chapterVerses: [], selectionVerses: [], loadedVerses: [], loading: false })
+      set({
+        chapterVerses: [],
+        selectionVerses: [],
+        loadedVerses: [],
+        loadedSecondaryVerses: [],
+        loading: false
+      })
     }
   },
 
@@ -640,7 +675,24 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       const res = await window.api.bible.search(translationId, query)
       if (generation !== retrievalSearchGeneration) return
       if (res.success && res.data) {
-        set({ searchResults: res.data, loading: false, retrievalResults: [] })
+        const { secondaryTranslationId, outputs } = useSettingsStore.getState()
+        const includeSecondary = shouldFetchSecondaryVerses(
+          secondaryTranslationId,
+          outputs ? Object.values(outputs) : undefined
+        )
+        let searchResults: ScriptureSearchHit[] = res.data
+        if (includeSecondary && secondaryTranslationId) {
+          const enriched = await window.api.bible.enrichSearchHitsWithSecondary(
+            translationId,
+            secondaryTranslationId,
+            res.data
+          )
+          if (generation !== retrievalSearchGeneration) return
+          if (enriched.success && enriched.data) {
+            searchResults = enriched.data
+          }
+        }
+        set({ searchResults, loading: false, retrievalResults: [] })
       } else {
         set({
           searchResults: [],
