@@ -1,25 +1,14 @@
-jest.mock('electron', () => ({
-  ipcMain: {
-    handle: jest.fn(),
-    on: jest.fn()
-  },
-  dialog: {
-    showOpenDialog: jest.fn()
-  },
-  screen: {
-    getAllDisplays: jest.fn(),
-    getPrimaryDisplay: jest.fn(),
-    on: jest.fn()
-  },
-  app: {
-    getPath: jest.fn(),
-    isPackaged: false
-  }
-}))
-
+import { migrateScriptureProjectItems } from '../../src/shared/scriptureReference'
 import { isValidProjectData } from '../../src/main/ipc/handlers/project'
 import { buildAutosaveSnapshot } from '../../src/renderer/src/autosave/engine'
 import type { ProjectData, ProjectItem, ProjectSlide } from '../../src/shared/types'
+
+jest.mock('electron', () => ({
+  ipcMain: { handle: jest.fn(), on: jest.fn() },
+  dialog: { showOpenDialog: jest.fn() },
+  screen: { getAllDisplays: jest.fn(), getPrimaryDisplay: jest.fn(), on: jest.fn() },
+  app: { getPath: jest.fn(), isPackaged: false }
+}))
 
 const metadata = {
   id: 'proj-1',
@@ -37,13 +26,9 @@ const scriptureItem: ProjectItem = {
   mediaType: 'image',
   loop: false,
   preload: 'auto',
-  scriptureRef: {
-    bookNumber: 43,
-    bookName: 'John',
-    chapter: 3,
-    verseStart: 16,
-    verseEnd: 16,
-    translationId: 'KJV'
+  scriptureSelection: {
+    translationId: 'KJV',
+    segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
   }
 }
 
@@ -58,7 +43,7 @@ function persistProject(data: ProjectData): unknown {
 }
 
 describe('project save/load round-trip', () => {
-  it('preserves every declared ProjectItem field including scriptureRef', () => {
+  it('preserves every declared ProjectItem field including scriptureSelection', () => {
     const saved: ProjectData = {
       metadata,
       items: [scriptureItem],
@@ -71,7 +56,7 @@ describe('project save/load round-trip', () => {
     expect(parsed.slidesData['scripture-1'][0]).toEqual(slide)
   })
 
-  it('accepts a legacy item without scriptureRef', () => {
+  it('accepts a legacy item without scriptureSelection', () => {
     const saved: ProjectData = {
       metadata,
       items: [{ id: 'song-1', title: 'Grace', type: 'song' }],
@@ -80,9 +65,11 @@ describe('project save/load round-trip', () => {
     expect(isValidProjectData(persistProject(saved))).toBe(true)
   })
 
-  it('preserves scriptureRef.verseEnd null', () => {
-    const item: ProjectItem = {
-      ...scriptureItem,
+  it('migrates legacy scriptureRef on load', () => {
+    const legacy = {
+      id: 'scripture-1',
+      title: 'John 3:16 (KJV)',
+      type: 'scripture',
       scriptureRef: {
         bookNumber: 43,
         bookName: 'John',
@@ -92,12 +79,11 @@ describe('project save/load round-trip', () => {
         translationId: 'KJV'
       }
     }
-    const loaded = persistProject({
-      metadata,
-      items: [item],
-      slidesData: {}
-    }) as ProjectData
-    expect(loaded.items[0].scriptureRef?.verseEnd).toBeNull()
+    const migrated = migrateScriptureProjectItems([legacy as never])[0]
+    expect(migrated.scriptureSelection).toEqual({
+      translationId: 'KJV',
+      segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
+    })
   })
 
   it('round-trips the same item through an autosave snapshot', () => {

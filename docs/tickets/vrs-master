@@ -470,7 +470,7 @@ Merged, split, and omitted verses; verse spans. Defines what "the same verse" me
 ### VRS-111 — Add Data-Driven Localized Book Aliases ✅
 `book_aliases` (book, language tag, alias, alias type) replacing hardcoded book names. Data only; the parser is VRS-130.
 
-### VRS-112 — Express Verse Selections as Canonical References
+### VRS-112 — Express Verse Selections as Canonical References ✅
 Extend VRS-104's one `VerseSegment` / `ScriptureSelection` contract with canonical resolution; migrate slides, favourites, and agenda persistence without creating parallel selection types.
 
 ### VRS-151 — Finalize the Canonical Scripture Migration

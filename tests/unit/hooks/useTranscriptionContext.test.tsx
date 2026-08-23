@@ -32,7 +32,15 @@ describe('useTranscriptionContext', () => {
     useServiceFlowStore.setState({
       items: [
         { id: 'a', title: 'Opening', type: 'other' },
-        { id: 'b', title: 'John 3', type: 'scripture', scriptureRef: { bookName: 'John' } as never }
+        {
+          id: 'b',
+          title: 'John 3',
+          type: 'scripture',
+          scriptureSelection: {
+            translationId: 'KJV',
+            segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
+          }
+        }
       ],
       activeId: 'b',
       liveId: ''

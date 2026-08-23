@@ -18,7 +18,8 @@ export function useTranscriptionContext(): void {
     // Prefer live output over preview selection (activeId) for mode/current.
     const focusId = liveId || activeId
     const focus = items.find((item) => item.id === focusId)
-    const current = [focus?.title, focus?.scriptureRef?.bookName].filter((term): term is string =>
+    const bookName = focus?.scriptureSelection?.segments[0]?.bookName
+    const current = [focus?.title, bookName].filter((term): term is string =>
       Boolean(term && term.trim())
     )
     void window.api.transcription.updateContext({
