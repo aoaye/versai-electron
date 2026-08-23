@@ -7,6 +7,7 @@ import type {
   StreamPayload,
   TranslationDisplayMode
 } from '../../../shared/types'
+import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import { resolveTranslationDisplay } from '../../../shared/translationSelection'
 import { normalizeOutputLayout } from './normalizeOutputLayout'
 
@@ -39,8 +40,8 @@ function activeSlide(snapshot: OutputSnapshot): ProjectSlide | undefined {
   return snapshot.liveSlides.find((slide) => slide.id === snapshot.liveSlideId)
 }
 
-function isLiveScripture(liveSlideId: string): boolean {
-  return !!liveSlideId?.startsWith('scripture-')
+function isLiveScriptureFromSnapshot(snapshot: OutputSnapshot): boolean {
+  return isScriptureSlide(activeSlide(snapshot))
 }
 
 const DEFAULT_AUDIENCE_PROFILE: OutputProfile = {
@@ -87,7 +88,7 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     isClear: snapshot.isClear,
     activeLiveSlide: activeSlide(snapshot),
     liveOutputText: snapshot.liveOutputText,
-    isLiveScripture: isLiveScripture(snapshot.liveSlideId),
+    isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     liveBackgroundMedia: snapshot.liveBackgroundMedia,
     isTimerActive: snapshot.isTimerActive,
     countdownTimeLeft: snapshot.countdownTimeLeft,
@@ -114,7 +115,7 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     isClear: snapshot.isClear,
     activeLiveSlide: activeSlide(snapshot),
     liveOutputText: snapshot.liveOutputText,
-    isLiveScripture: isLiveScripture(snapshot.liveSlideId),
+    isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     isTimerActive: snapshot.isTimerActive,
     countdownTimeLeft: snapshot.countdownTimeLeft,
     currentTime: snapshot.currentTime,
@@ -136,7 +137,7 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     isClear: snapshot.isClear,
     activeLiveSlide: activeSlide(snapshot),
     liveOutputText: snapshot.liveOutputText,
-    isLiveScripture: isLiveScripture(snapshot.liveSlideId),
+    isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
     liveBackgroundMedia: snapshot.liveBackgroundMedia,
     isTimerActive: snapshot.isTimerActive,
     countdownTimeLeft: snapshot.countdownTimeLeft,

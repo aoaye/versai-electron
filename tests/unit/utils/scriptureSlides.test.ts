@@ -42,7 +42,8 @@ describe('buildScriptureSlides', () => {
     expect(slides).toHaveLength(2)
     expect(slides[0]).toEqual({
       id: 'scripture-KJV-43-3-16',
-      text: 'John 3:16 (KJV)\n\ntext 16'
+      text: 'John 3:16 (KJV)\n\ntext 16',
+      contentKind: 'scripture'
     })
     expect(slides[1].id).toBe('scripture-KJV-43-3-17')
     expect(slides[0].text).not.toContain('King James')
@@ -127,6 +128,29 @@ describe('buildScriptureSlides', () => {
     expect(contiguousSlide.id).toBe('scripture-KJV-43-3-12-18-continuous')
     expect(gappedSlide.id).toBe('scripture-KJV-43-3-12-14_16-18-continuous')
     expect(gappedSlide.id).not.toBe(contiguousSlide.id)
+  })
+
+  describe('dual-translation scripture slides', () => {
+    const dualVerses = [verse({ verse: 16 }), verse({ verse: 17 })]
+    const secondary = dualVerses.map((v) =>
+      verse({ verse: v.verse, translationId: 'NIV', text: `${v.text} (NIV)` })
+    )
+
+    it('embeds structured primary and secondary blocks without changing legacy text', () => {
+      const slides = buildScriptureSlides(dualVerses, {
+        layout: 'per-verse',
+        translationLabel: 'KJV',
+        rangeStart: 16,
+        rangeEnd: 17,
+        secondaryVerses: secondary,
+        secondaryTranslationLabel: 'NIV',
+        arrangement: 'side-by-side'
+      })
+      expect(slides[0].text).toBe('John 3:16 (KJV)\n\ntext 16')
+      expect(slides[0].scripture?.arrangement).toBe('side-by-side')
+      expect(slides[0].scripture?.secondary?.label).toBe('NIV')
+      expect(slides).toHaveLength(2)
+    })
   })
 })
 

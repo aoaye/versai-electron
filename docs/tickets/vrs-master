@@ -489,7 +489,7 @@ Secondary is optional; single-translation operation stays the default and must n
 ### VRS-114 — Add Per-Output Translation Display Mode ✅
 Audience, stage, and stream each choose primary, secondary, or both, extending `OutputProfile`.
 
-### VRS-115 — Implement Dual-Translation Slide Layouts
+### VRS-115 — Implement Dual-Translation Slide Layouts ✅
 Stacked, side-by-side, and reference view (primary text, both references). Side-by-side owns the column axis and overrides `scriptureViewerColumns`.
 
 ### VRS-116 — Handle Verses Missing or Misaligned in the Secondary Translation

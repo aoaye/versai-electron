@@ -14,6 +14,7 @@ import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
 import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
+import { isScriptureSlide } from '../../../../shared/scriptureSlide'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -238,10 +239,13 @@ export const OutputPreview: React.FC = () => {
     secondaryTranslationId
   } = useSettingsStore()
 
-  const isPreviewScripture = activeSlideId?.startsWith('scripture-')
-  const isLiveScripture = liveSlideId?.startsWith('scripture-')
+  const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
+  const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
+  const activePreviewText = activePreviewSlide?.text || ''
 
-  // Derive border/ring class based on active output mode
+  const isPreviewScripture = isScriptureSlide(activePreviewSlide)
+  const isLiveScripture = isScriptureSlide(activeLiveSlide)
+
   const liveRingClass = isBlackout
     ? 'border-status-recording/40 ring-1 ring-status-recording/20'
     : isLogoOnly
@@ -257,10 +261,6 @@ export const OutputPreview: React.FC = () => {
       : isClear
         ? 'bg-status-warning'
         : 'bg-status-live animate-pulse'
-
-  const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
-  const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
-  const activePreviewText = activePreviewSlide?.text || ''
 
   const handleGoLive = (): void => {
     presentPreview()

@@ -1,6 +1,18 @@
 import type { ProjectSlide } from '../../../shared/types'
+import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import { getPresentationFontClass } from './outputBranding'
 import type { SlideStageContentProps } from '../components/workspace/SlideStageContent'
+
+export function isLiveScriptureSlide(
+  activeLiveSlide?: ProjectSlide | null,
+  liveSlideId?: string,
+  liveSlides?: ProjectSlide[]
+): boolean {
+  if (isScriptureSlide(activeLiveSlide)) return true
+  if (!liveSlideId) return false
+  const slide = liveSlides?.find((entry) => entry.id === liveSlideId)
+  return isScriptureSlide(slide)
+}
 
 export function hasSlideVisualContent(
   liveOutputText: string | undefined,
@@ -34,20 +46,25 @@ export function getSlideStageContentProps(payload: {
   activeLiveSlide?: ProjectSlide | null
   liveOutputText?: string
   isLiveScripture?: boolean
+  translationDisplay?: SlideStageContentProps['translationDisplay']
   scriptureLayout?: string
   scriptureFont?: string
   defaultPresentationFont?: string
   profile?: { layout?: string }
   compact?: boolean
 }): SlideStageContentProps {
-  const fontClass = payload.isLiveScripture
+  const isScripture =
+    payload.isLiveScripture ?? isScriptureSlide(payload.activeLiveSlide ?? undefined)
+
+  const fontClass = isScripture
     ? getPresentationFontClass(payload.scriptureFont)
     : getPresentationFontClass(payload.defaultPresentationFont)
 
   return {
     slide: payload.activeLiveSlide ?? undefined,
     text: payload.liveOutputText || undefined,
-    isScripture: payload.isLiveScripture,
+    isScripture,
+    translationDisplay: payload.translationDisplay ?? 'primary',
     scriptureLayout: payload.scriptureLayout,
     fontClass,
     compact: payload.compact,

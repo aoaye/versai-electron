@@ -35,8 +35,13 @@ const snapshot: OutputSnapshot = {
 }
 
 describe('output payload builders', () => {
-  it('marks scripture by the scripture- id prefix', () => {
-    expect(buildAudiencePayload(snapshot).isLiveScripture).toBe(true)
+  it('marks scripture by contentKind on the active slide', () => {
+    const scriptureSnapshot = {
+      ...snapshot,
+      liveSlideId: 'custom-slide',
+      liveSlides: [{ id: 'custom-slide', text: 'John 3:16', contentKind: 'scripture' as const }]
+    }
+    expect(buildAudiencePayload(scriptureSnapshot).isLiveScripture).toBe(true)
     expect(buildAudiencePayload({ ...snapshot, liveSlideId: 'song-1-1' }).isLiveScripture).toBe(
       false
     )

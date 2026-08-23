@@ -73,7 +73,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     primaryLabel: translationLabel,
     installed
   } = useTranslationSelection()
-  const { scriptureVerseLayout } = useSettingsStore()
+  const { scriptureVerseLayout, scriptureDualArrangement } = useSettingsStore()
   const verseGridRef = useRef<HTMLDivElement>(null)
   const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
   const listWidth = useElementWidth(verseGridRef, hasPassage)
@@ -106,10 +106,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         translationLabel,
         rangeStart: bounds.rangeStart,
         rangeEnd: bounds.rangeEnd,
-        referenceLabel: title || undefined
+        referenceLabel: title || undefined,
+        arrangement: scriptureDualArrangement
       })
     )
-  }, [primaryTranslationId, onPreviewScripture, scriptureVerseLayout, translationLabel])
+  }, [
+    primaryTranslationId,
+    onPreviewScripture,
+    scriptureVerseLayout,
+    scriptureDualArrangement,
+    translationLabel
+  ])
 
   const verseSelection = useVerseSelection({
     onEnterPreview,
@@ -139,9 +146,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
       translationLabel,
       rangeStart: bounds.rangeStart,
       rangeEnd: bounds.rangeEnd,
-      referenceLabel: referenceTitle || undefined
+      referenceLabel: referenceTitle || undefined,
+      arrangement: scriptureDualArrangement
     })
-  }, [loadedVerses, primaryTranslationId, scriptureVerseLayout, translationLabel, referenceTitle])
+  }, [
+    loadedVerses,
+    primaryTranslationId,
+    scriptureVerseLayout,
+    scriptureDualArrangement,
+    translationLabel,
+    referenceTitle
+  ])
 
   useEffect(() => {
     if (currentSlides.length === 0) {
