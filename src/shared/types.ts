@@ -100,6 +100,8 @@ export interface ScriptureSlideContent {
   arrangement: ScriptureArrangement
   primary: ScriptureSlideBlock
   secondary?: ScriptureSlideBlock
+  /** Set when secondary alignment is not one-to-one (operator diagnostics). */
+  secondaryStatus?: import('./scriptureAlignment').SecondaryVerseStatus
 }
 
 export type ProjectSlideContentKind = 'scripture' | 'default'

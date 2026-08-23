@@ -4,13 +4,13 @@ import { useScriptureStore, usePresentationStore, useSettingsStore } from '../..
 import { useToast } from '../ui/Toast'
 import { Button } from '../ui'
 import {
-  buildScriptureSlides,
   continuousScriptureSlideId,
   perVerseScriptureSlideId,
   selectionHasGaps,
   verseBoundsFromList,
   verseRunKey
 } from '../../utils/scriptureSlides'
+import { useAlignedScriptureSlides } from '../../hooks/useAlignedScriptureSlides'
 import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
@@ -71,6 +71,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const {
     primaryTranslationId,
     primaryLabel: translationLabel,
+    secondaryTranslationId,
+    secondaryLabel,
     installed
   } = useTranslationSelection()
   const { scriptureVerseLayout, scriptureDualArrangement } = useSettingsStore()
@@ -93,29 +95,35 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   const { activeSlideId, setActiveSlideId, setTransientPreviewSlides } = usePresentationStore()
 
+  const selectionReference = useMemo(
+    () => (activeBook ? formatReference(selection.segments) : ''),
+    [activeBook, selection.segments]
+  )
+  const slideBounds = verseBoundsFromList(loadedVerses)
+
+  const { slides: currentSlides } = useAlignedScriptureSlides({
+    enabled: loadedVerses.length > 0 && Boolean(primaryTranslationId),
+    verses: loadedVerses,
+    layout: scriptureVerseLayout,
+    translationLabel,
+    rangeStart: slideBounds.rangeStart,
+    rangeEnd: slideBounds.rangeEnd,
+    referenceLabel: selectionReference || undefined,
+    arrangement: scriptureDualArrangement,
+    secondaryTranslationId,
+    secondaryTranslationLabel: secondaryLabel ?? undefined
+  })
+
   const onEnterPreview = useCallback((): void => {
     if (!onPreviewScripture) return
-    const { selection: current, loadedVerses: verses } = useScriptureStore.getState()
-    if (verses.length === 0 || !primaryTranslationId) return
-    const title = formatReference(current.segments)
-    const bounds = verseBoundsFromList(verses)
-    onPreviewScripture(
-      `${title} (${translationLabel})`,
-      buildScriptureSlides(verses, {
-        layout: scriptureVerseLayout,
-        translationLabel,
-        rangeStart: bounds.rangeStart,
-        rangeEnd: bounds.rangeEnd,
-        referenceLabel: title || undefined,
-        arrangement: scriptureDualArrangement
-      })
-    )
+    if (currentSlides.length === 0 || !primaryTranslationId) return
+    onPreviewScripture(`${selectionReference} (${translationLabel})`, currentSlides)
   }, [
-    primaryTranslationId,
+    currentSlides,
     onPreviewScripture,
-    scriptureVerseLayout,
-    scriptureDualArrangement,
-    translationLabel
+    translationLabel,
+    primaryTranslationId,
+    selectionReference
   ])
 
   const verseSelection = useVerseSelection({
@@ -137,26 +145,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   }, [activeChapter, browse.isContinuous])
 
   const referenceTitle = verseSelection.formattedReference
-
-  const currentSlides = useMemo(() => {
-    if (loadedVerses.length === 0 || !primaryTranslationId) return []
-    const bounds = verseBoundsFromList(loadedVerses)
-    return buildScriptureSlides(loadedVerses, {
-      layout: scriptureVerseLayout,
-      translationLabel,
-      rangeStart: bounds.rangeStart,
-      rangeEnd: bounds.rangeEnd,
-      referenceLabel: referenceTitle || undefined,
-      arrangement: scriptureDualArrangement
-    })
-  }, [
-    loadedVerses,
-    primaryTranslationId,
-    scriptureVerseLayout,
-    scriptureDualArrangement,
-    translationLabel,
-    referenceTitle
-  ])
 
   useEffect(() => {
     if (currentSlides.length === 0) {

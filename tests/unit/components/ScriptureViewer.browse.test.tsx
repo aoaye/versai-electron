@@ -27,7 +27,13 @@ beforeAll(() => {
     value: {
       bible: {
         getVersesByBook: jest.fn().mockResolvedValue({ success: true, data: bookVerses }),
-        getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [verse(11, 28)] })
+        getVersesByRange: jest.fn().mockResolvedValue({ success: true, data: [verse(11, 28)] }),
+        alignSecondaryForPrimaryVerses: jest
+          .fn()
+          .mockImplementation(async (primaryVerses: ScriptureVerseInfo[]) => ({
+            success: true,
+            data: primaryVerses.map(() => ({ status: 'aligned' as const }))
+          }))
       }
     }
   })

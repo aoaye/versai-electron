@@ -9,6 +9,7 @@ export function useTranslationSelection(): {
   secondaryTranslationId: string | null
   isDualActive: boolean
   primaryLabel: string
+  secondaryLabel: string
   setPrimary: (id: string) => Promise<void>
   setSecondary: (id: string | null) => Promise<void>
   swap: () => Promise<void>
@@ -23,7 +24,9 @@ export function useTranslationSelection(): {
   const swapTranslations = useSettingsStore((state) => state.swapTranslations)
 
   const primaryTranslation = installed.find((bible) => bible.id === primaryTranslationId)
+  const secondaryTranslation = installed.find((bible) => bible.id === secondaryTranslationId)
   const primaryLabel = formatTranslationLabel(primaryTranslation, translationLabelFormat)
+  const secondaryLabel = formatTranslationLabel(secondaryTranslation, translationLabelFormat)
 
   return {
     installed,
@@ -31,6 +34,7 @@ export function useTranslationSelection(): {
     secondaryTranslationId,
     isDualActive: Boolean(primaryTranslationId && secondaryTranslationId),
     primaryLabel,
+    secondaryLabel,
     setPrimary: (id) => setPrimaryTranslation(id, installedIds),
     setSecondary: (id) => setSecondaryTranslation(id, installedIds),
     swap: () => swapTranslations(installedIds)

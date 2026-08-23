@@ -15,6 +15,8 @@ import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
 import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
 import { isScriptureSlide } from '../../../../shared/scriptureSlide'
+import { findDegradedSecondaryStatus } from '../../../../shared/scriptureAlignment'
+import { AlignmentStatusChip } from './AlignmentStatusChip'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -245,6 +247,8 @@ export const OutputPreview: React.FC = () => {
 
   const isPreviewScripture = isScriptureSlide(activePreviewSlide)
   const isLiveScripture = isScriptureSlide(activeLiveSlide)
+  const previewAlignmentStatus = findDegradedSecondaryStatus(slides)
+  const showPreviewAlignmentChip = previewAlignmentStatus != null
 
   const liveRingClass = isBlackout
     ? 'border-status-recording/40 ring-1 ring-status-recording/20'
@@ -292,10 +296,13 @@ export const OutputPreview: React.FC = () => {
       <div className="flex-1 p-md flex flex-col items-center justify-start bg-background-secondary/40 gap-md overflow-y-auto min-h-0">
         {/* Top: Preview Display */}
         <div className="w-full flex flex-col items-center shrink-0">
-          <div className="w-full text-center mb-2xs">
+          <div className="w-full text-center mb-2xs flex flex-col items-center gap-2xs">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Preview
             </span>
+            {showPreviewAlignmentChip && previewAlignmentStatus ? (
+              <AlignmentStatusChip status={previewAlignmentStatus} />
+            ) : null}
           </div>
           <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden">
             {/* Same compositor as Live / Audience — only the cue bus differs */}

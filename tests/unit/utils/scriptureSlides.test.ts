@@ -151,6 +151,64 @@ describe('buildScriptureSlides', () => {
       expect(slides[0].scripture?.secondary?.label).toBe('NIV')
       expect(slides).toHaveLength(2)
     })
+
+    it('omits secondary block when alignment status is omitted', () => {
+      const slides = buildScriptureSlides([verse({ verse: 16 })], {
+        layout: 'per-verse',
+        translationLabel: 'KJV',
+        rangeStart: 16,
+        rangeEnd: 16,
+        arrangement: 'side-by-side',
+        alignedSecondaries: [{ status: 'omitted' }]
+      })
+      expect(slides[0].scripture?.secondary).toBeUndefined()
+      expect(slides[0].scripture?.secondaryStatus).toBe('omitted')
+    })
+
+    it('renders merged secondary with span citation', () => {
+      const slides = buildScriptureSlides([verse({ verse: 16 })], {
+        layout: 'per-verse',
+        translationLabel: 'KJV',
+        rangeStart: 16,
+        rangeEnd: 16,
+        arrangement: 'stacked',
+        alignedSecondaries: [
+          {
+            status: 'merged',
+            block: {
+              label: 'NIV',
+              reference: 'John 3:16-17',
+              text: 'merged body'
+            }
+          }
+        ]
+      })
+      expect(slides[0].scripture?.secondary?.reference).toBe('John 3:16-17')
+      expect(slides[0].scripture?.secondary?.text).toBe('merged body')
+      expect(slides[0].scripture?.secondaryStatus).toBe('merged')
+    })
+
+    it('renders split secondary text without empty column', () => {
+      const slides = buildScriptureSlides([verse({ verse: 16 })], {
+        layout: 'per-verse',
+        translationLabel: 'KJV',
+        rangeStart: 16,
+        rangeEnd: 16,
+        arrangement: 'side-by-side',
+        alignedSecondaries: [
+          {
+            status: 'split',
+            block: {
+              label: 'NIV',
+              reference: 'John 3:16-17',
+              text: 'split a split b'
+            }
+          }
+        ]
+      })
+      expect(slides[0].scripture?.secondary?.text).toBe('split a split b')
+      expect(slides[0].scripture?.secondaryStatus).toBe('split')
+    })
   })
 })
 
