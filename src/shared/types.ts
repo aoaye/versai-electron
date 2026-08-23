@@ -489,6 +489,15 @@ export interface ScriptureVerseInfo {
   text: string
 }
 
+export interface ScriptureSearchHit extends ScriptureVerseInfo {
+  secondarySnippet?: string
+}
+
+export interface ScriptureSelectionVerses {
+  primary: ScriptureVerseInfo[]
+  secondary?: ScriptureVerseInfo[]
+}
+
 /** Display row for a retrieval candidate hydrated against one translation. */
 export interface HydratedCanonicalRef {
   canonicalVerseId: string

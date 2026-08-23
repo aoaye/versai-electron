@@ -54,3 +54,15 @@ export function resolveTranslationDisplay(
   }
   return mode
 }
+
+/** True when dual preview/search should load secondary verse text (VRS-117). */
+export function shouldFetchSecondaryVerses(
+  secondaryTranslationId: string | null | undefined,
+  outputs: { translationDisplay?: TranslationDisplayMode }[] | undefined
+): boolean {
+  if (!secondaryTranslationId) return false
+  if (!outputs?.length) return true
+  return outputs.some(
+    (profile) => profile.translationDisplay === 'secondary' || profile.translationDisplay === 'both'
+  )
+}

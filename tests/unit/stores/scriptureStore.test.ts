@@ -15,6 +15,8 @@ const mockGetChaptersCount = jest.fn()
 const mockGetVersesCount = jest.fn()
 const mockGetVersesByRange = jest.fn()
 const mockGetVersesForSelection = jest.fn()
+const mockResolveSelectionVerses = jest.fn()
+const mockEnrichSearchHitsWithSecondary = jest.fn()
 const mockGetVersesByBook = jest.fn()
 const mockSearch = jest.fn()
 const mockHydrateCanonicalRefs = jest.fn()
@@ -34,6 +36,8 @@ beforeAll(() => {
         getVersesCount: mockGetVersesCount,
         getVersesByRange: mockGetVersesByRange,
         getVersesForSelection: mockGetVersesForSelection,
+        resolveSelectionVerses: mockResolveSelectionVerses,
+        enrichSearchHitsWithSecondary: mockEnrichSearchHitsWithSecondary,
         getVersesByBook: mockGetVersesByBook,
         search: mockSearch,
         hydrateCanonicalRefs: mockHydrateCanonicalRefs,
@@ -229,17 +233,23 @@ describe('ScriptureStore', () => {
         text: 'And God saw...'
       }
     ]
-    mockGetVersesForSelection.mockResolvedValue({ success: true, data: mockVerses.slice(0, 3) })
+    mockResolveSelectionVerses.mockResolvedValue({
+      success: true,
+      data: { primary: mockVerses.slice(0, 3) }
+    })
     mockGetVersesByRange.mockResolvedValue({ success: true, data: mockVerses })
 
     await act(async () => {
       await useScriptureStore.getState().loadPreviewVerses('KJV')
     })
 
-    expect(mockGetVersesForSelection).toHaveBeenCalledWith('KJV', {
-      translationId: 'KJV',
-      segments: [{ bookNumber: 1, bookName: 'Genesis', chapter: 1, start: 1, end: 3 }]
-    })
+    expect(mockResolveSelectionVerses).toHaveBeenCalledWith(
+      expect.objectContaining({
+        translationId: 'KJV',
+        segments: [{ bookNumber: 1, bookName: 'Genesis', chapter: 1, start: 1, end: 3 }]
+      }),
+      expect.objectContaining({ includeSecondary: expect.any(Boolean) })
+    )
     expect(mockGetVersesByRange).toHaveBeenCalledWith('KJV', 1, 1, null, null)
     expect(useScriptureStore.getState().chapterVerses).toHaveLength(4)
     expect(useScriptureStore.getState().loadedVerses.map((v) => v.verse)).toEqual([1, 2, 3])
@@ -270,30 +280,32 @@ describe('ScriptureStore', () => {
   })
 
   it('applyScriptureSelection restores a legacy range without segments', async () => {
-    mockGetVersesForSelection.mockResolvedValue({
+    mockResolveSelectionVerses.mockResolvedValue({
       success: true,
-      data: [
-        {
-          id: '1',
-          translationId: 'KJV',
-          bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
-          chapter: 3,
-          verse: 16,
-          text: 'For God so loved'
-        },
-        {
-          id: '2',
-          translationId: 'KJV',
-          bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
-          chapter: 3,
-          verse: 17,
-          text: 'For God sent not'
-        }
-      ]
+      data: {
+        primary: [
+          {
+            id: '1',
+            translationId: 'KJV',
+            bookNumber: 43,
+            bookName: 'John',
+            bookAbbreviation: 'Jhn',
+            chapter: 3,
+            verse: 16,
+            text: 'For God so loved'
+          },
+          {
+            id: '2',
+            translationId: 'KJV',
+            bookNumber: 43,
+            bookName: 'John',
+            bookAbbreviation: 'Jhn',
+            chapter: 3,
+            verse: 17,
+            text: 'For God sent not'
+          }
+        ]
+      }
     })
     act(() => {
       useScriptureStore.setState({
@@ -462,7 +474,7 @@ describe('ScriptureStore', () => {
     const book: ScriptureBookInfo = { bookNumber: 43, bookName: 'John', bookAbbreviation: 'Jhn' }
     mockGetChaptersCount.mockResolvedValueOnce({ success: true, data: 21 })
     mockGetVersesCount.mockResolvedValueOnce({ success: true, data: 36 })
-    mockGetVersesForSelection.mockResolvedValueOnce({ success: true, data: [] })
+    mockResolveSelectionVerses.mockResolvedValueOnce({ success: true, data: { primary: [] } })
     act(() => {
       useScriptureStore.setState({ books: [book] })
     })
@@ -507,9 +519,11 @@ describe('ScriptureStore', () => {
         text: 'ch3 v2'
       }
     ]
-    mockGetVersesForSelection.mockResolvedValue({
+    mockResolveSelectionVerses.mockResolvedValue({
       success: true,
-      data: [...chapter2, ...chapter3]
+      data: {
+        primary: [...chapter2, ...chapter3]
+      }
     })
     act(() => {
       useScriptureStore.setState({
@@ -761,12 +775,12 @@ describe('ScriptureStore', () => {
         }
       })
     })
-    mockGetVersesForSelection.mockResolvedValueOnce({ success: true, data: [] })
+    mockResolveSelectionVerses.mockResolvedValueOnce({ success: true, data: { primary: [] } })
     await act(async () => {
       await useScriptureStore.getState().loadPreviewVerses('KJV')
     })
     expect(mockGetVersesByBook).not.toHaveBeenCalled()
-    expect(mockGetVersesForSelection).toHaveBeenCalled()
+    expect(mockResolveSelectionVerses).toHaveBeenCalled()
   })
 
   it('loads book verses without clearing the current selection', async () => {
