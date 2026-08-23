@@ -7,8 +7,8 @@ import type {
   ScriptureSelection
 } from '../../../shared/types'
 import { useToast } from '../components/ui/Toast'
-import { useBibleStore } from '../stores/bibleStore'
 import { useScriptureStore } from '../stores/scriptureStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import {
   buildBlankAgendaItem,
@@ -70,7 +70,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   const addScripture = useCallback(
     (title: string, slides: ProjectSlide[], scriptureSelection?: ScriptureSelection): void => {
       const scriptureStore = useScriptureStore.getState()
-      const bibleStore = useBibleStore.getState()
+      const settings = useSettingsStore.getState()
       const plan = buildScriptureAgendaItem({
         now: Date.now(),
         title,
@@ -80,7 +80,8 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
           (scriptureStore.selection.segments.length > 0
             ? {
                 translationId:
-                  bibleStore.activeTranslationId || scriptureStore.selection.translationId,
+                  settings.primaryTranslationId || scriptureStore.selection.translationId,
+                secondaryTranslationId: settings.secondaryTranslationId,
                 segments: scriptureStore.selection.segments
               }
             : undefined)

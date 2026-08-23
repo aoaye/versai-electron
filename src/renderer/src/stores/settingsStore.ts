@@ -18,6 +18,11 @@ import {
 } from '../../../shared/panelStates'
 import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
 import {
+  readTranslationLabelFormat,
+  resolveTranslationSelection,
+  type TranslationLabelFormat
+} from '../../../shared/translationSelection'
+import {
   readLeftPanelOrderLegacy,
   clearLeftPanelOrderLegacy,
   readQuickAccessCollapsedLegacy,
@@ -41,7 +46,9 @@ export interface SettingsState {
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
   performanceMode: 'quality' | 'balanced' | 'low-power'
-  bibleVersionDisplay: 'id' | 'name'
+  translationLabelFormat: TranslationLabelFormat
+  primaryTranslationId: string | null
+  secondaryTranslationId: string | null
   scriptureFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   scriptureLayout: 'fullscreen' | 'lower-third'
   scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
@@ -81,6 +88,10 @@ export interface SettingsState {
   removeTimerPreset: (seconds: number) => Promise<void>
   setLeftPanelOrder: (order: string[]) => Promise<void>
   setQuickAccessCollapsed: (section: QuickAccessSection, collapsed: boolean) => Promise<void>
+  reconcileTranslations: (installedIds: readonly string[]) => Promise<void>
+  setPrimaryTranslation: (id: string, installedIds: readonly string[]) => Promise<void>
+  setSecondaryTranslation: (id: string | null, installedIds: readonly string[]) => Promise<void>
+  swapTranslations: (installedIds: readonly string[]) => Promise<void>
 }
 
 function normalizeOutputs(
@@ -116,7 +127,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
   performanceMode: 'balanced',
-  bibleVersionDisplay: 'id',
+  translationLabelFormat: 'id',
+  primaryTranslationId: null,
+  secondaryTranslationId: null,
   scriptureFont: 'sans',
   scriptureLayout: 'fullscreen',
   scriptureBackground: 'theme',
@@ -233,7 +246,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? res.data.defaultTransitionDuration
             : 300,
         performanceMode: res.data.performanceMode || 'balanced',
-        bibleVersionDisplay: res.data.bibleVersionDisplay || 'id',
+        translationLabelFormat: readTranslationLabelFormat(res.data),
+        primaryTranslationId: res.data.primaryTranslationId ?? null,
+        secondaryTranslationId: res.data.secondaryTranslationId ?? null,
         scriptureFont: res.data.scriptureFont || 'sans',
         scriptureLayout: res.data.scriptureLayout || 'fullscreen',
         scriptureBackground: res.data.scriptureBackground || 'theme',
@@ -357,5 +372,73 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const quickAccessCollapsed = { ...get().quickAccessCollapsed, [section]: collapsed }
     set({ quickAccessCollapsed })
     await window.api.settings.update({ quickAccessCollapsed })
+  },
+
+  reconcileTranslations: async (installedIds) => {
+    const resolved = resolveTranslationSelection(installedIds, {
+      primaryTranslationId: get().primaryTranslationId,
+      secondaryTranslationId: get().secondaryTranslationId
+    })
+    if (
+      resolved.primaryTranslationId === get().primaryTranslationId &&
+      resolved.secondaryTranslationId === get().secondaryTranslationId
+    ) {
+      return
+    }
+    set({
+      primaryTranslationId: resolved.primaryTranslationId,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+    await window.api.settings.update({
+      primaryTranslationId: resolved.primaryTranslationId ?? undefined,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+  },
+
+  setPrimaryTranslation: async (id, installedIds) => {
+    const resolved = resolveTranslationSelection(installedIds, {
+      primaryTranslationId: id,
+      secondaryTranslationId: get().secondaryTranslationId
+    })
+    set({
+      primaryTranslationId: resolved.primaryTranslationId,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+    await window.api.settings.update({
+      primaryTranslationId: resolved.primaryTranslationId ?? undefined,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+  },
+
+  setSecondaryTranslation: async (id, installedIds) => {
+    const resolved = resolveTranslationSelection(installedIds, {
+      primaryTranslationId: get().primaryTranslationId,
+      secondaryTranslationId: id
+    })
+    set({
+      primaryTranslationId: resolved.primaryTranslationId,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+    await window.api.settings.update({
+      primaryTranslationId: resolved.primaryTranslationId ?? undefined,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+  },
+
+  swapTranslations: async (installedIds) => {
+    const { primaryTranslationId, secondaryTranslationId } = get()
+    if (!primaryTranslationId || !secondaryTranslationId) return
+    const resolved = resolveTranslationSelection(installedIds, {
+      primaryTranslationId: secondaryTranslationId,
+      secondaryTranslationId: primaryTranslationId
+    })
+    set({
+      primaryTranslationId: resolved.primaryTranslationId,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
+    await window.api.settings.update({
+      primaryTranslationId: resolved.primaryTranslationId ?? undefined,
+      secondaryTranslationId: resolved.secondaryTranslationId
+    })
   }
 }))

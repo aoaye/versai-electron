@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import type { ListImperativeAPI } from '../components/ui/VirtualList'
-import { useBibleStore, useScriptureStore, useSettingsStore } from '../stores'
+import { usePrimaryTranslationId } from './useTranslationSelection'
+import { useScriptureStore, useSettingsStore } from '../stores'
 import type { ScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
 import {
   browseRowIndexForChapter,
@@ -32,7 +33,7 @@ export function useScriptureBrowse(listWidthPx = 0): {
   const isContinuous = scriptureBrowseMode === 'continuous'
   const effectiveColumns: ScriptureViewerColumns = isContinuous ? 1 : scriptureViewerColumns
 
-  const activeTranslationId = useBibleStore((s) => s.activeTranslationId)
+  const primaryTranslationId = usePrimaryTranslationId()
   const activeBook = useScriptureStore((s) => s.activeBook)
   const bookVerses = useScriptureStore((s) => s.bookVerses)
   const bookVersesLoading = useScriptureStore((s) => s.bookVersesLoading)
@@ -48,12 +49,12 @@ export function useScriptureBrowse(listWidthPx = 0): {
   const bookNumber = activeBook?.bookNumber ?? null
 
   useEffect(() => {
-    if (!isContinuous || !activeTranslationId || bookNumber == null) {
+    if (!isContinuous || !primaryTranslationId || bookNumber == null) {
       clearBookVerses()
       return
     }
-    void loadBookVerses(activeTranslationId, bookNumber)
-  }, [isContinuous, activeTranslationId, bookNumber, loadBookVerses, clearBookVerses])
+    void loadBookVerses(primaryTranslationId, bookNumber)
+  }, [isContinuous, primaryTranslationId, bookNumber, loadBookVerses, clearBookVerses])
 
   const rows = useMemo(
     () => (isContinuous ? buildScriptureBrowseRows(bookVerses) : []),

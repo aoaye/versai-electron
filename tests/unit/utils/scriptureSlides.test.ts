@@ -25,7 +25,7 @@ describe('buildScriptureSlides', () => {
     expect(
       buildScriptureSlides([], {
         layout: 'per-verse',
-        versionSuffix: 'KJV',
+        translationLabel: 'KJV',
         rangeStart: 1,
         rangeEnd: 1
       })
@@ -35,7 +35,7 @@ describe('buildScriptureSlides', () => {
   it('builds one slide per verse and uses translationId in the body', () => {
     const slides = buildScriptureSlides(verses, {
       layout: 'per-verse',
-      versionSuffix: 'King James',
+      translationLabel: 'King James',
       rangeStart: 16,
       rangeEnd: 17
     })
@@ -48,10 +48,10 @@ describe('buildScriptureSlides', () => {
     expect(slides[0].text).not.toContain('King James')
   })
 
-  it('builds a single continuous slide using versionSuffix in the body', () => {
+  it('builds a single continuous slide using translationLabel in the body', () => {
     const slides = buildScriptureSlides(verses, {
       layout: 'continuous',
-      versionSuffix: 'King James',
+      translationLabel: 'King James',
       rangeStart: 16,
       rangeEnd: 17
     })
@@ -63,7 +63,7 @@ describe('buildScriptureSlides', () => {
   it('uses a single-verse range label when only one verse is passed', () => {
     const slides = buildScriptureSlides([verse({ verse: 16 })], {
       layout: 'continuous',
-      versionSuffix: 'KJV',
+      translationLabel: 'KJV',
       rangeStart: 16,
       rangeEnd: 16
     })
@@ -75,7 +75,7 @@ describe('buildScriptureSlides', () => {
     const gapped = [12, 13, 14, 16, 17, 18].map((n) => verse({ verse: n }))
     const slides = buildScriptureSlides(gapped, {
       layout: 'per-verse',
-      versionSuffix: 'KJV',
+      translationLabel: 'KJV',
       rangeStart: 12,
       rangeEnd: 18
     })
@@ -114,13 +114,13 @@ describe('buildScriptureSlides', () => {
     const contiguous = [12, 13, 14, 15, 16, 17, 18].map((n) => verse({ verse: n }))
     const gappedSlide = buildScriptureSlides(gapped, {
       layout: 'continuous',
-      versionSuffix: 'KJV',
+      translationLabel: 'KJV',
       rangeStart: 12,
       rangeEnd: 18
     })[0]
     const contiguousSlide = buildScriptureSlides(contiguous, {
       layout: 'continuous',
-      versionSuffix: 'KJV',
+      translationLabel: 'KJV',
       rangeStart: 12,
       rangeEnd: 18
     })[0]
@@ -159,7 +159,7 @@ describe('gapped scripture slides', () => {
     )
     const slides = buildScriptureSlides(gapped, {
       layout: 'per-verse',
-      versionSuffix: 'KJV',
+      translationLabel: 'KJV',
       rangeStart: 12,
       rangeEnd: 18
     })
@@ -175,7 +175,7 @@ describe('song library call shape', () => {
   it('uses buildScriptureSlides continuous layout like the scripture viewer', () => {
     const slides = buildScriptureSlides(verses, {
       layout: 'continuous',
-      versionSuffix: 'King James',
+      translationLabel: 'King James',
       rangeStart: 16,
       rangeEnd: 17
     })

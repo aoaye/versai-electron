@@ -2,7 +2,6 @@ import { act, render, waitFor } from '@testing-library/react'
 import { KeyboardScopeProvider } from '../../../src/renderer/src/keyboard/KeyboardScopeProvider'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { ScriptureViewer } from '../../../src/renderer/src/components/workspace/ScriptureViewer'
-import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useScriptureStore } from '../../../src/renderer/src/stores/scriptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import type { ScriptureVerseInfo } from '../../../src/shared/types'
@@ -39,9 +38,9 @@ describe('ScriptureViewer continuous browse', () => {
     act(() => {
       useSettingsStore.setState({
         scriptureBrowseMode: 'continuous',
-        scriptureViewerColumns: 2
+        scriptureViewerColumns: 2,
+        primaryTranslationId: 'KJV'
       })
-      useBibleStore.setState({ activeTranslationId: 'KJV' })
       useScriptureStore.setState({
         activeBook: { bookNumber: 11, bookName: '1 Kings', bookAbbreviation: '1Ki' },
         activeChapter: 11,

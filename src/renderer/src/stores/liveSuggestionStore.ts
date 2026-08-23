@@ -9,6 +9,7 @@ import type {
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
 import { buildScriptureSlides, verseBoundsFromList } from '../utils/scriptureSlides'
+import { formatTranslationLabel } from '../../../shared/translationSelection'
 import { useBibleStore } from './bibleStore'
 import { usePresentationStore } from './presentationStore'
 import { useSettingsStore } from './settingsStore'
@@ -60,7 +61,7 @@ async function runLiveSearch(
   error: string | null
   diagnosticsPatch: Partial<LiveSuggestionDiagnosticsSnapshot>
 }> {
-  const translationId = useBibleStore.getState().activeTranslationId
+  const translationId = useSettingsStore.getState().primaryTranslationId
   if (!translationId) {
     return { hydratedCards: [], error: null, diagnosticsPatch: {} }
   }
@@ -261,7 +262,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
   },
 
   acceptCard: async (card, onPreview) => {
-    const translationId = useBibleStore.getState().activeTranslationId
+    const translationId = useSettingsStore.getState().primaryTranslationId
     if (!translationId) return false
 
     const verses = await loadVersesForHydrated(translationId, card.hydrated)
@@ -274,22 +275,22 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     const activeTranslation = useBibleStore
       .getState()
       .installedBibles.find((b) => b.id === translationId)
-    const versionSuffix =
-      settings.bibleVersionDisplay === 'name' && activeTranslation
-        ? activeTranslation.name
-        : translationId
+    const translationLabel = formatTranslationLabel(
+      activeTranslation,
+      settings.translationLabelFormat
+    )
 
     const bounds = verseBoundsFromList(verses)
     const slides = buildScriptureSlides(verses, {
       layout: settings.scriptureVerseLayout,
-      versionSuffix,
+      translationLabel,
       rangeStart: bounds.rangeStart,
       rangeEnd: bounds.rangeEnd,
       referenceLabel: card.referenceLabel
     })
 
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
-    onPreview(`${card.referenceLabel} (${versionSuffix})`, slides)
+    onPreview(`${card.referenceLabel} (${translationLabel})`, slides)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
     if (liveSlideIdBefore !== liveSlideIdAfter) {
       set({ lastError: 'Accept must not change the live slide.' })

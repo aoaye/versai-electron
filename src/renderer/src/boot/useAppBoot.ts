@@ -94,14 +94,13 @@ export function useAppBoot(opts: {
   } = opts
 
   useEffect(() => {
-    fetchInstalled()
     const timer = setTimeout(() => {
       const signalReadyMs = startupTiming.mark('signal_ready_ms')
       diagLog.info('system', 'signal_ready_ms', { signal_ready_ms: signalReadyMs })
       window.api.app.signalReady()
     }, 500)
     return () => clearTimeout(timer)
-  }, [fetchInstalled])
+  }, [])
 
   useEffect(() => {
     if (activeProjectId) {
@@ -132,6 +131,7 @@ export function useAppBoot(opts: {
 
     const initializeApp = async (): Promise<void> => {
       await useSettingsStore.getState().loadSettings()
+      await fetchInstalled()
       const currentSettings = useSettingsStore.getState()
       const settingsMs = startupTiming.mark('boot_settings_ms')
       const operatorReadyMs = startupTiming.mark('operator_ready_ms')
@@ -227,6 +227,7 @@ export function useAppBoot(opts: {
 
     void initializeApp()
   }, [
+    fetchInstalled,
     onProjectOpenSuccess,
     setItems,
     toast,

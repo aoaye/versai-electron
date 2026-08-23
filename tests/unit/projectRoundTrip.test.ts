@@ -86,6 +86,35 @@ describe('project save/load round-trip', () => {
     })
   })
 
+  it('round-trips secondaryTranslationId including null and absent', () => {
+    const withSecondary: ProjectItem = {
+      ...scriptureItem,
+      scriptureSelection: {
+        translationId: 'KJV',
+        secondaryTranslationId: 'ESV',
+        segments: scriptureItem.scriptureSelection!.segments
+      }
+    }
+    const withNull: ProjectItem = {
+      ...scriptureItem,
+      id: 'scripture-2',
+      scriptureSelection: {
+        translationId: 'KJV',
+        secondaryTranslationId: null,
+        segments: scriptureItem.scriptureSelection!.segments
+      }
+    }
+    for (const item of [withSecondary, withNull, scriptureItem]) {
+      const saved: ProjectData = {
+        metadata,
+        items: [item],
+        slidesData: { [item.id]: [slide] }
+      }
+      const loaded = persistProject(saved) as ProjectData
+      expect(loaded.items[0].scriptureSelection).toEqual(item.scriptureSelection)
+    }
+  })
+
   it('round-trips the same item through an autosave snapshot', () => {
     const snapshot = buildAutosaveSnapshot({
       project: metadata,

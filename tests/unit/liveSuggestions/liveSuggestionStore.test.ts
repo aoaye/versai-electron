@@ -105,10 +105,21 @@ describe('liveSuggestionStore', () => {
     jest.clearAllMocks()
     act(() => {
       useLiveSuggestionStore.getState().setEnabled(false)
-      useBibleStore.setState({ activeTranslationId: 'KJV', installedBibles: [] })
+      useBibleStore.setState({
+        installedBibles: [
+          {
+            id: 'KJV',
+            name: 'King James Version',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ]
+      })
       useSettingsStore.setState({
         scriptureVerseLayout: 'per-verse',
-        bibleVersionDisplay: 'id'
+        translationLabelFormat: 'id',
+        primaryTranslationId: 'KJV'
       })
       usePresentationStore.setState({
         liveSlideId: 'live-1',

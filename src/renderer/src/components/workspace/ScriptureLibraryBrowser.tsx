@@ -28,6 +28,9 @@ import {
   splitBookAndNumbers
 } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
+import { useTranslationSelection } from '../../hooks/useTranslationSelection'
+import { TranslationPicker } from './TranslationPicker'
+import { formatTranslationLabel } from '../../../../shared/translationSelection'
 import { useElementWidth } from '../../hooks/useElementWidth'
 import { getScripturePickerDensity } from './scripturePickerDensity'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
@@ -61,7 +64,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   onPreviewScripture,
   onAddScriptureToFlow
 }) => {
-  const { installedBibles, activeTranslationId, setActiveTranslationId } = useBibleStore()
+  const {
+    installed,
+    primaryTranslationId,
+    primaryLabel: translationLabel,
+    secondaryTranslationId
+  } = useTranslationSelection()
   const {
     books,
     activeBook,
@@ -99,7 +107,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   } = useScriptureStore()
 
   const { toast } = useToast()
-  const { bibleVersionDisplay, scriptureVerseLayout, scriptureBrowseMode } = useSettingsStore()
+  const { scriptureVerseLayout, scriptureBrowseMode } = useSettingsStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
   const verseSelection = useVerseSelection({
@@ -109,21 +117,17 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       if (loadedVerses.length === 0) return
       const title = formatReference(selection.segments)
       const bounds = verseBoundsFromList(loadedVerses)
-      const bible = useBibleStore.getState()
       const settings = useSettingsStore.getState()
+      const bible = useBibleStore.getState()
       const translation = bible.installedBibles.find(
-        (item) => item.id === bible.activeTranslationId
+        (item) => item.id === settings.primaryTranslationId
       )
-      const suffix = bible.activeTranslationId
-        ? settings.bibleVersionDisplay === 'name' && translation
-          ? translation.name
-          : bible.activeTranslationId
-        : ''
+      const suffix = formatTranslationLabel(translation, settings.translationLabelFormat)
       onPreviewScripture(
         `${title} (${suffix})`,
         buildScriptureSlides(loadedVerses, {
           layout: settings.scriptureVerseLayout,
-          versionSuffix: suffix,
+          translationLabel: suffix,
           rangeStart: bounds.rangeStart,
           rangeEnd: bounds.rangeEnd,
           referenceLabel: title || undefined
@@ -181,14 +185,6 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     })
   }
 
-  // Active translation details for versionSuffix
-  const activeTranslation = installedBibles.find((b) => b.id === activeTranslationId)
-  const versionSuffix = activeTranslationId
-    ? bibleVersionDisplay === 'name' && activeTranslation
-      ? activeTranslation.name
-      : activeTranslationId
-    : ''
-
   const handleContextAction = async (
     action: 'add' | 'present' | 'preview',
     item: {
@@ -200,7 +196,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       endChapter?: number
     }
   ): Promise<void> => {
-    if (!activeTranslationId) return
+    if (!primaryTranslationId) return
     await loadPassage(
       item.bookNumber,
       item.bookName,
@@ -228,19 +224,19 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     const bounds = verseBoundsFromList(verses)
     const slides = buildScriptureSlides(verses, {
       layout: scriptureVerseLayout,
-      versionSuffix,
+      translationLabel,
       rangeStart: bounds.rangeStart,
       rangeEnd: bounds.rangeEnd,
       referenceLabel: title
     })
 
     if (action === 'add') {
-      onAddScriptureToFlow?.(`${title} (${versionSuffix})`, slides)
+      onAddScriptureToFlow?.(`${title} (${translationLabel})`, slides)
       return
     }
 
     if (onPreviewScripture) {
-      onPreviewScripture(`${title} (${versionSuffix})`, slides)
+      onPreviewScripture(`${title} (${translationLabel})`, slides)
     } else {
       setTransientPreviewSlides(slides)
       setActiveSlideId(slides[0].id)
@@ -309,17 +305,17 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
 
   useEffect(() => {
-    if (activeTranslationId && activeBook && activeChapter) {
-      void loadPreviewVerses(activeTranslationId)
+    if (primaryTranslationId && activeBook && activeChapter) {
+      void loadPreviewVerses(primaryTranslationId)
     }
-  }, [activeTranslationId, activeBook, activeChapter, loadPreviewVerses])
+  }, [primaryTranslationId, activeBook, activeChapter, loadPreviewVerses])
 
   // Sync books when translation changes
   useEffect(() => {
-    if (activeTranslationId) {
-      fetchBooks(activeTranslationId)
+    if (primaryTranslationId) {
+      fetchBooks(primaryTranslationId)
     }
-  }, [activeTranslationId, fetchBooks])
+  }, [primaryTranslationId, fetchBooks])
 
   // Initial favorites & recents load
   useEffect(() => {
@@ -332,8 +328,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const openScriptureSegments = async (
     segments: ReturnType<typeof favoriteSegmentsFromInfo>
   ): Promise<void> => {
-    if (!activeTranslationId || segments.length === 0) return
-    await applyScriptureSelection({ translationId: activeTranslationId, segments })
+    if (!primaryTranslationId || segments.length === 0) return
+    await applyScriptureSelection({
+      translationId: primaryTranslationId,
+      secondaryTranslationId,
+      segments
+    })
     setRefInputFocused(false)
     setSubTab('lookup')
   }
@@ -349,15 +349,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   }
 
   const handleBookClick = async (book: ScriptureBookInfo): Promise<void> => {
-    if (activeTranslationId) {
-      await selectBook(activeTranslationId, book)
+    if (primaryTranslationId) {
+      await selectBook(primaryTranslationId, book)
     }
   }
 
   const handleChapterClick = async (chapter: number): Promise<void> => {
-    if (activeTranslationId) {
+    if (primaryTranslationId) {
       // Continuous browse keeps the passage and scrolls; chapter mode resets like VRS-105.
-      await selectChapter(activeTranslationId, chapter, {
+      await selectChapter(primaryTranslationId, chapter, {
         preserveSelection: scriptureBrowseMode === 'continuous'
       })
     }
@@ -366,16 +366,16 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   // Handle semantic retrieval search submit
   const handleSearchSubmit = (e: React.FormEvent): void => {
     e.preventDefault()
-    if (activeTranslationId && searchInput.trim()) {
+    if (primaryTranslationId && searchInput.trim()) {
       setHighlightedResult(0)
-      void performRetrievalSearch(activeTranslationId, searchInput)
+      void performRetrievalSearch(primaryTranslationId, searchInput)
     }
   }
 
   const handleLikeFallback = (): void => {
-    if (activeTranslationId && searchInput.trim()) {
+    if (primaryTranslationId && searchInput.trim()) {
       setHighlightedResult(0)
-      void performSearch(activeTranslationId, searchInput)
+      void performSearch(primaryTranslationId, searchInput)
     }
   }
 
@@ -394,18 +394,18 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     end: number,
     endChapter?: number
   ): Promise<void> => {
-    if (!activeTranslationId) return
+    if (!primaryTranslationId) return
     const book = books.find((b) => b.bookNumber === bookNumber) || {
       bookNumber,
       bookName,
       bookAbbreviation: bookName.substring(0, 3)
     }
-    await selectBook(activeTranslationId, book)
+    await selectBook(primaryTranslationId, book)
     const spanEndChapter = endChapter && endChapter > chapter ? endChapter : chapter
     let segments = segmentsFromLegacyRange(bookNumber, bookName, chapter, start, end)
     if (spanEndChapter !== chapter) {
       const countRes = await window.api.bible.getVersesCount(
-        activeTranslationId,
+        primaryTranslationId,
         bookNumber,
         chapter
       )
@@ -415,13 +415,17 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         { bookNumber, bookName, chapter: spanEndChapter, start: 1, end }
       ]
     }
-    await applyScriptureSelection({ translationId: activeTranslationId, segments })
+    await applyScriptureSelection({
+      translationId: primaryTranslationId,
+      secondaryTranslationId,
+      segments
+    })
     setRefInputFocused(false)
     setSubTab('lookup')
   }
 
   const applyTypedReference = async (raw: string): Promise<void> => {
-    if (!activeTranslationId) return
+    if (!primaryTranslationId) return
     const trimmed = raw.trim()
     if (!trimmed) return
 
@@ -435,10 +439,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           bookName: first.bookName,
           bookAbbreviation: first.bookName.substring(0, 3)
         }
-        await ensureBookAndChapter(activeTranslationId, book, first.chapter)
+        await ensureBookAndChapter(primaryTranslationId, book, first.chapter)
         return
       }
-      await applyScriptureSelection({ translationId: activeTranslationId, segments })
+      await applyScriptureSelection({
+        translationId: primaryTranslationId,
+        secondaryTranslationId,
+        segments
+      })
       return
     }
 
@@ -452,7 +460,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           bookName: first.bookName,
           bookAbbreviation: first.bookName.substring(0, 3)
         }
-        await selectBook(activeTranslationId, book)
+        await selectBook(primaryTranslationId, book)
       }
     }
   }
@@ -486,7 +494,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     await applyTypedReference(filtered)
   }
 
-  if (installedBibles.length === 0) {
+  if (installed.length === 0) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center p-md text-center bg-background-elevated">
         <BookOpen size={36} className="text-text-muted/40 mb-sm" />
@@ -501,36 +509,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden text-xs">
       {/* Translation Selector Bar */}
-      <div className="p-xs border-b border-border-subtle bg-background-secondary/35 shrink-0 flex flex-col gap-2xs">
-        {/* Horizontal scroll of versions */}
-        <div className="flex items-center gap-2xs overflow-x-auto pb-[2px] scrollbar-thin">
-          {installedBibles.map((bible) => {
-            const isSelected = activeTranslationId === bible.id
-            const abbreviation = bible.id.split(/[\s_-]+/)[0].toUpperCase()
-            return (
-              <Button
-                key={bible.id}
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setActiveTranslationId(bible.id)}
-                className={`px-sm py-[3px] h-auto min-h-0 text-[10px] font-bold rounded cursor-pointer transition-all border whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-action-primary border-action-primary text-white shadow-sm'
-                    : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                }`}
-              >
-                {abbreviation}
-              </Button>
-            )
-          })}
-        </div>
-        {/* Active translation full name */}
-        {activeTranslationId && (
-          <div className="px-xs text-[10px] font-semibold text-text-muted truncate">
-            {installedBibles.find((b) => b.id === activeTranslationId)?.name || activeTranslationId}
-          </div>
-        )}
+      <div className="p-xs border-b border-border-subtle bg-background-secondary/35 shrink-0">
+        <TranslationPicker />
       </div>
 
       {/* Sub tabs */}

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { ToastType, ToastItem } from '../components/ui/Toast'
+import { useSettingsStore } from './settingsStore'
 
 export interface BibleTranslation {
   id: string
@@ -12,7 +13,6 @@ export interface BibleTranslation {
 export interface BibleState {
   installedBibles: BibleTranslation[]
   loading: boolean
-  activeTranslationId: string | null
 
   fetchInstalled: () => Promise<void>
   installTranslation: (toastApi: {
@@ -23,7 +23,6 @@ export interface BibleState {
     id: string,
     toastApi: { toast: (message: string, type?: ToastType) => void }
   ) => Promise<void>
-  setActiveTranslationId: (id: string | null) => void
 }
 
 // Track active task toast IDs
@@ -43,7 +42,6 @@ export const useBibleStore = create<BibleState>((set, get) => {
   return {
     installedBibles: [],
     loading: false,
-    activeTranslationId: null,
 
     fetchInstalled: async () => {
       set({ loading: true })
@@ -53,9 +51,9 @@ export const useBibleStore = create<BibleState>((set, get) => {
           const list = res.data
           set({
             installedBibles: list,
-            activeTranslationId: get().activeTranslationId || (list[0]?.id ?? null),
             loading: false
           })
+          await useSettingsStore.getState().reconcileTranslations(list.map((bible) => bible.id))
         } else {
           set({ loading: false })
         }
@@ -139,15 +137,11 @@ export const useBibleStore = create<BibleState>((set, get) => {
         if (res.success) {
           toastApi.toast(`Uninstalled translation successfully`, 'success')
 
-          // Reset active translation if it was deleted
           const currentBibles = get().installedBibles.filter((b) => b.id !== id)
-          set({
-            installedBibles: currentBibles,
-            activeTranslationId:
-              get().activeTranslationId === id
-                ? (currentBibles[0]?.id ?? null)
-                : get().activeTranslationId
-          })
+          set({ installedBibles: currentBibles })
+          await useSettingsStore
+            .getState()
+            .reconcileTranslations(currentBibles.map((bible) => bible.id))
         } else {
           toastApi.toast(`Failed to uninstall: ${res.error?.message}`, 'danger')
         }
@@ -155,10 +149,6 @@ export const useBibleStore = create<BibleState>((set, get) => {
         const message = err instanceof Error ? err.message : String(err)
         toastApi.toast(`Uninstall error: ${message}`, 'danger')
       }
-    },
-
-    setActiveTranslationId: (id) => {
-      set({ activeTranslationId: id })
     }
   }
 })

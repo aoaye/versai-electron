@@ -11,7 +11,7 @@ export interface MediaSectionProps {
 
 export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
   const { toast, updateToast } = useToast()
-  const { bibleVersionDisplay, scriptureViewerColumns, scriptureBrowseMode, updateSettings } =
+  const { translationLabelFormat, scriptureViewerColumns, scriptureBrowseMode, updateSettings } =
     useSettingsStore()
   const { installedBibles, installTranslation, uninstallTranslation } = useBibleStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
@@ -283,21 +283,21 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
 
       <SettingsRow id="scripture-version-display" visible={show('scripture-version-display')}>
         <label className="text-xs font-semibold text-text-secondary">
-          Scripture Version Display Format
+          Translation label format
         </label>
         <SegmentedControl
-          aria-label="Scripture version display format"
+          aria-label="Translation label format"
           className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
-          value={bibleVersionDisplay}
-          onChange={(value) => updateSettings({ bibleVersionDisplay: value as 'id' | 'name' })}
+          value={translationLabelFormat}
+          onChange={(value) => updateSettings({ translationLabelFormat: value as 'id' | 'name' })}
           items={[
             { id: 'id', label: 'Abbreviation (e.g. KJV)' },
             { id: 'name', label: 'Full Name' }
           ]}
         />
         <p className="text-[10px] text-text-muted mt-2xs">
-          Choose whether the scripture viewer header displays the version abbreviation or the full
-          translation name.
+          Choose whether scripture headers and slide labels display the translation abbreviation or
+          the full translation name.
         </p>
       </SettingsRow>
 
