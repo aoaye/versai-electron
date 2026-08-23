@@ -80,9 +80,9 @@ export class DecodeScheduler implements TranscriptionEngine {
 
   notifySpeechEnd(): void {
     if (!this.running) return
-    if (this.config.policy === 'vad-gated-decode-once') {
-      this.queueFlush('final')
-    }
+    // Windowed live decode still needs a final flush so LocalAgreement-2 can
+    // commit the provisional tail after the speaker pauses.
+    this.queueFlush('final')
   }
 
   notifyVad(event: VadEvent): void {
