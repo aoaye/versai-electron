@@ -3,7 +3,10 @@ import { SuggestionTracker } from '../../../shared/liveSuggestions/suggestionTra
 import { UtteranceAssembler } from '../../../shared/liveSuggestions/utteranceAssembler'
 import type {
   HydratedSuggestion,
+  LiveAudioDiagnostics,
   LiveSuggestionDiagnosticsSnapshot,
+  LiveTranscriptionDiagnostics,
+  LiveVadDiagnostics,
   SearchTrigger
 } from '../../../shared/liveSuggestions/types'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
@@ -68,7 +71,8 @@ async function runLiveSearch(
 
   const res = await window.api.retrieval.search(trigger.queryText, {
     translationIds: [translationId],
-    surface: 'live'
+    surface: 'live',
+    includeFusionDebug: useSettingsStore.getState().liveSuggestionDiagnosticsEnabled === true
   })
   if (generation !== searchGeneration) {
     return { hydratedCards: [], error: null, diagnosticsPatch: {} }
@@ -130,6 +134,8 @@ async function runLiveSearch(
       lastSearchMs: Date.now(),
       lastCandidateCount: res.data.candidates.length,
       retrievalPartialSemantic: res.data.partial.semantic,
+      lastFusion: res.data.fusionDebug ?? null,
+      lastCandidates: res.data.candidates,
       tracker: tracker.snapshot()
     }
   }
@@ -149,13 +155,19 @@ function mergeCardsForFreeze(
 }
 
 const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
+  schemaVersion: 2,
   atMs: Date.now(),
   lastTrigger: null,
   triggers: [],
   lastSearchMs: null,
   lastCandidateCount: 0,
   tracker: { cards: [], trackerByRef: {} },
-  retrievalPartialSemantic: false
+  retrievalPartialSemantic: false,
+  audio: null,
+  vad: null,
+  transcription: null,
+  lastFusion: null,
+  lastCandidates: []
 })
 
 export interface LiveSuggestionState {
@@ -176,6 +188,11 @@ export interface LiveSuggestionState {
   setFrozenRefId: (refId: string | null) => void
   recallRecent: (card: HydratedSuggestion) => void
   exportDiagnosticsJson: () => string
+  patchRuntimeDiagnostics: (patch: {
+    audio?: LiveAudioDiagnostics | null
+    vad?: LiveVadDiagnostics | null
+    transcription?: LiveTranscriptionDiagnostics | null
+  }) => void
 }
 
 export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => ({
@@ -309,5 +326,17 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     return true
   },
 
-  exportDiagnosticsJson: () => JSON.stringify(get().diagnostics, null, 2)
+  exportDiagnosticsJson: () => JSON.stringify(get().diagnostics, null, 2),
+
+  patchRuntimeDiagnostics: (patch) => {
+    set((state) => ({
+      diagnostics: {
+        ...state.diagnostics,
+        atMs: Date.now(),
+        ...(patch.audio !== undefined ? { audio: patch.audio } : {}),
+        ...(patch.vad !== undefined ? { vad: patch.vad } : {}),
+        ...(patch.transcription !== undefined ? { transcription: patch.transcription } : {})
+      }
+    }))
+  }
 }))

@@ -1,4 +1,5 @@
 import {
+  buildFusionDebug,
   expandAdjacentCandidates,
   fuseSourceHits,
   reciprocalRankScore,
@@ -186,6 +187,54 @@ describe('fusion', () => {
     expect(result.profileVersion).toBe(V1_LIVE_RETRIEVAL_PROFILE.version)
     expect(result.surface).toBe('live')
     expect(result.candidates).toHaveLength(V1_LIVE_RETRIEVAL_PROFILE.limit)
+  })
+
+  it('returns fusion debug without changing candidate order when includeFusionDebug is set', async () => {
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_LIVE_RETRIEVAL_PROFILE,
+      parse: () => ({ ok: false, error: { code: 'empty', message: '', start: 0, end: 0 } }),
+      lexicalSearch: () => [
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 1 },
+        { source: 'lexical', canonicalVerseId: 'GEN.1.1', rank: 2 }
+      ],
+      semanticSearch: async () => [{ source: 'semantic', canonicalVerseId: JHN_16, rank: 3 }],
+      getOrdinal: () => null
+    })
+    const plain = await engine.search({ query: 'loved', surface: 'live' })
+    const debug = await engine.search({
+      query: 'loved',
+      surface: 'live',
+      includeFusionDebug: true
+    })
+    expect(debug.fusionDebug).toBeDefined()
+    expect(debug.fusionDebug?.fused[0]?.canonicalVerseId).toBe(JHN_16)
+    expect(debug.fusionDebug?.fused[0]?.contributions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ source: 'lexical', rank: 1 }),
+        expect.objectContaining({ source: 'semantic', rank: 3 })
+      ])
+    )
+    expect(debug.candidates.map((row) => row.canonicalVerseId)).toEqual(
+      plain.candidates.map((row) => row.canonicalVerseId)
+    )
+  })
+})
+
+describe('buildFusionDebug', () => {
+  it('lists per-source RRF contributions for each fused verse', () => {
+    const debug = buildFusionDebug(
+      [
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 1 },
+        { source: 'semantic', canonicalVerseId: JHN_16, rank: 2 }
+      ],
+      60
+    )
+    expect(debug.lexicalHits).toHaveLength(1)
+    expect(debug.semanticHits).toHaveLength(1)
+    expect(debug.fused[0]?.fusedScore).toBeCloseTo(
+      reciprocalRankScore(1, 60) + reciprocalRankScore(2, 60)
+    )
+    expect(debug.fused[0]?.contributions).toHaveLength(2)
   })
 })
 

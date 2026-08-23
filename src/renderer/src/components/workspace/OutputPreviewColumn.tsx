@@ -7,6 +7,8 @@ import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { LiveTranscriptPanel } from './LiveTranscriptPanel'
 import { OutputPreview } from './OutputPreview'
+import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
+import { useLiveDiagnosticsFeed } from '../../hooks/useLiveDiagnosticsFeed'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 
 const LAYOUT_PREVIEW_TRANSCRIPT = { 'output-preview': 68, 'live-transcript': 32 } as const
@@ -28,6 +30,8 @@ export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcce
   const automationLevel = useSettingsStore((state) => state.automationLevel)
   const suggestionCards = useLiveSuggestionStore((state) => state.cards.length)
   const recentSuggestionCards = useLiveSuggestionStore((state) => state.recentCards.length)
+  const stabilizedSnapshot = useStabilizedTranscript()
+  useLiveDiagnosticsFeed(stabilizedSnapshot)
 
   const suggestionsEnabled =
     audioCaptureEnabled && isAutomationEnabled(automationLevel, 'suggestions')

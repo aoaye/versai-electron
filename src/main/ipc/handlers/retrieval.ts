@@ -77,6 +77,7 @@ export function registerRetrievalHandlers(): void {
           surface?: RetrievalSurface
           limit?: number
           semanticK?: number
+          includeFusionDebug?: boolean
         }
       ) =>
         getRetrievalEngine().search({
@@ -85,7 +86,8 @@ export function registerRetrievalHandlers(): void {
           languageTag: options?.languageTag,
           surface: options?.surface,
           limit: options?.limit,
-          semanticK: options?.semanticK
+          semanticK: options?.semanticK,
+          includeFusionDebug: options?.includeFusionDebug
         }),
       z.tuple([
         z.string().min(1).max(2048),
@@ -95,7 +97,8 @@ export function registerRetrievalHandlers(): void {
             languageTag: z.string().nullable().optional(),
             surface: z.enum(['manual', 'live']).optional(),
             limit: z.number().int().positive().max(50).optional(),
-            semanticK: z.number().int().positive().max(50).optional()
+            semanticK: z.number().int().positive().max(50).optional(),
+            includeFusionDebug: z.boolean().optional()
           })
           .optional()
       ])

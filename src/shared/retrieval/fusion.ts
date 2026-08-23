@@ -17,6 +17,28 @@ export interface RetrievalCandidate {
   chunkIds: string[]
 }
 
+export interface RetrievalFusionSourceContribution {
+  source: RetrievalSource
+  rank: number
+  rrfContribution: number
+  chunkId?: string | null
+}
+
+export interface RetrievalFusionCandidateDebug {
+  canonicalVerseId: string
+  fusedScore: number
+  sources: RetrievalSource[]
+  contributions: RetrievalFusionSourceContribution[]
+}
+
+export interface RetrievalFusionDebug {
+  rrfK: number
+  referenceHits: SourceHit[]
+  lexicalHits: SourceHit[]
+  semanticHits: SourceHit[]
+  fused: RetrievalFusionCandidateDebug[]
+}
+
 export function reciprocalRankScore(rank: number, rrfK: number): number {
   if (rank < 1 || rrfK <= 0) return 0
   return 1 / (rrfK + rank)
@@ -97,6 +119,65 @@ export function fuseSourceHits(hits: readonly SourceHit[], rrfK: number): Retrie
         Number(hasReference(b)) - Number(hasReference(a)) ||
         a.canonicalVerseId.localeCompare(b.canonicalVerseId)
     )
+}
+
+/** Per-source RRF contributions for diagnostics (VRS-228). */
+export function buildFusionDebug(hits: readonly SourceHit[], rrfK: number): RetrievalFusionDebug {
+  const referenceHits = hits.filter((hit) => hit.source === 'reference')
+  const lexicalHits = hits.filter((hit) => hit.source === 'lexical')
+  const semanticHits = hits.filter((hit) => hit.source === 'semantic')
+  const { ranks } = bestRankBySourceVerse(hits)
+  const chunkBySourceVerse = new Map<string, string | null | undefined>()
+  for (const hit of hits) {
+    const key = `${hit.source}\0${hit.canonicalVerseId}`
+    if (!chunkBySourceVerse.has(key)) {
+      chunkBySourceVerse.set(key, hit.chunkId)
+    }
+  }
+  const contributionsByVerse = new Map<string, RetrievalFusionSourceContribution[]>()
+  const fusedScoreByVerse = new Map<string, number>()
+  const sourcesByVerse = new Map<string, RetrievalSource[]>()
+
+  for (const hit of ranks) {
+    const contribution = reciprocalRankScore(hit.rank, rrfK)
+    const list = contributionsByVerse.get(hit.canonicalVerseId) ?? []
+    list.push({
+      source: hit.source,
+      rank: hit.rank,
+      rrfContribution: contribution,
+      chunkId: chunkBySourceVerse.get(`${hit.source}\0${hit.canonicalVerseId}`)
+    })
+    contributionsByVerse.set(hit.canonicalVerseId, list)
+    fusedScoreByVerse.set(
+      hit.canonicalVerseId,
+      (fusedScoreByVerse.get(hit.canonicalVerseId) ?? 0) + contribution
+    )
+    const sources = sourcesByVerse.get(hit.canonicalVerseId) ?? []
+    sources.push(hit.source)
+    sourcesByVerse.set(hit.canonicalVerseId, sources)
+  }
+
+  const fused: RetrievalFusionCandidateDebug[] = [...fusedScoreByVerse.entries()]
+    .map(([canonicalVerseId, fusedScore]) => ({
+      canonicalVerseId,
+      fusedScore,
+      sources: uniqueSources(sourcesByVerse.get(canonicalVerseId) ?? []),
+      contributions: contributionsByVerse.get(canonicalVerseId) ?? []
+    }))
+    .sort(
+      (a, b) =>
+        b.fusedScore - a.fusedScore ||
+        Number(b.sources.includes('reference')) - Number(a.sources.includes('reference')) ||
+        a.canonicalVerseId.localeCompare(b.canonicalVerseId)
+    )
+
+  return {
+    rrfK,
+    referenceHits: [...referenceHits],
+    lexicalHits: [...lexicalHits],
+    semanticHits: [...semanticHits],
+    fused
+  }
 }
 
 export function expandAdjacentCandidates(
