@@ -19,6 +19,7 @@ const mockSearch = jest.fn()
 const mockHydrateCanonicalRefs = jest.fn()
 const mockRetrievalSearch = jest.fn()
 const mockGetModelStatus = jest.fn()
+const mockActivateModel = jest.fn()
 const mockGetFavorites = jest.fn()
 const mockAddFavorite = jest.fn()
 const mockDeleteFavorite = jest.fn()
@@ -40,7 +41,8 @@ beforeAll(() => {
       },
       retrieval: {
         search: mockRetrievalSearch,
-        getModelStatus: mockGetModelStatus
+        getModelStatus: mockGetModelStatus,
+        activateModel: mockActivateModel
       }
     }
   } as unknown as Window & typeof globalThis
@@ -1243,5 +1245,39 @@ describe('ScriptureStore', () => {
       await useScriptureStore.getState().refreshRetrievalAvailability()
     })
     expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(false)
+  })
+
+  it('prepareSemanticSearch activates the default model and refreshes availability', async () => {
+    mockActivateModel.mockResolvedValueOnce({ success: true, data: {} })
+    mockGetModelStatus.mockResolvedValueOnce({
+      success: true,
+      data: {
+        desiredTier: 'fast',
+        activeModelId: 'fast-minilm-l6-v2',
+        models: [
+          {
+            phase: 'active',
+            modelInstalled: true,
+            artifactsInstalled: ['key'],
+            indexReady: true,
+            isActive: true,
+            isDesired: true,
+            manifest: {
+              id: 'fast-minilm-l6-v2',
+              tier: 'fast',
+              displayName: 'Fast',
+              hfModelId: 'x',
+              embeddingDimension: 384
+            }
+          }
+        ]
+      }
+    })
+    await act(async () => {
+      await useScriptureStore.getState().prepareSemanticSearch()
+    })
+    expect(mockActivateModel).toHaveBeenCalledWith('fast-minilm-l6-v2')
+    expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(true)
+    expect(useScriptureStore.getState().retrievalPreparing).toBe(false)
   })
 })

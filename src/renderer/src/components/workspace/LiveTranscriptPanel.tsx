@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import { EyeSlash } from '@phosphor-icons/react'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
@@ -14,6 +14,21 @@ export const LiveTranscriptPanel: React.FC = () => {
   const lines = recentCommittedLines(snapshot.display.committedText)
   const provisional = snapshot.display.provisionalTail.trim()
   const idle = lines.length === 0 && provisional.length === 0
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const stickToBottomRef = useRef(true)
+
+  useEffect(() => {
+    const body = bodyRef.current
+    if (!body || !stickToBottomRef.current) return
+    body.scrollTop = body.scrollHeight
+  }, [lines, provisional, transcriptionError, idle])
+
+  const handleBodyScroll = (): void => {
+    const body = bodyRef.current
+    if (!body) return
+    const distanceFromBottom = body.scrollHeight - body.scrollTop - body.clientHeight
+    stickToBottomRef.current = distanceFromBottom < 32
+  }
 
   return (
     <section
@@ -45,6 +60,8 @@ export const LiveTranscriptPanel: React.FC = () => {
         </Button>
       </header>
       <div
+        ref={bodyRef}
+        onScroll={handleBodyScroll}
         className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words ${PANE_DENSITY_CLASS.padding}`}
         data-testid="live-transcript-body"
       >

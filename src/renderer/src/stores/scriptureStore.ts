@@ -31,6 +31,9 @@ let previewLoadGeneration = 0
 let bookLoadGeneration = 0
 let retrievalSearchGeneration = 0
 
+/** Default v1 semantic tier (VRS-127 fast MiniLM). */
+export const DEFAULT_SEMANTIC_MODEL_ID = 'fast-minilm-l6-v2'
+
 export function emptyScriptureSelection(translationId = ''): ScriptureSelection {
   return { translationId, segments: [] }
 }
@@ -90,6 +93,8 @@ export interface ScriptureState {
   retrievalPartialSemantic: boolean
   retrievalSearchError: string | null
   retrievalSemanticAvailable: boolean | null
+  retrievalPreparing: boolean
+  retrievalPrepareStatus: string | null
   retrievalSensitivity: RetrievalSensitivity
   retrievalProfileVersion: string | null
   favorites: FavoriteScriptureInfo[]
@@ -136,6 +141,7 @@ export interface ScriptureState {
   performRetrievalSearch: (translationId: string, query: string) => Promise<void>
   setRetrievalSensitivity: (sensitivity: RetrievalSensitivity) => void
   refreshRetrievalAvailability: () => Promise<void>
+  prepareSemanticSearch: (modelId?: string) => Promise<void>
   setSearchQuery: (query: string) => void
   fetchFavorites: () => Promise<void>
   toggleFavorite: (
@@ -177,6 +183,8 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   retrievalPartialSemantic: false,
   retrievalSearchError: null,
   retrievalSemanticAvailable: null,
+  retrievalPreparing: false,
+  retrievalPrepareStatus: null,
   retrievalSensitivity: 'normal',
   retrievalProfileVersion: null,
   favorites: [],
@@ -705,6 +713,42 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     } catch (err) {
       console.error('Failed to refresh retrieval availability:', err)
       set({ retrievalSemanticAvailable: false })
+    }
+  },
+
+  prepareSemanticSearch: async (modelId = DEFAULT_SEMANTIC_MODEL_ID) => {
+    if (get().retrievalPreparing) return
+    set({
+      retrievalPreparing: true,
+      retrievalPrepareStatus: 'Preparing semantic search…',
+      retrievalSearchError: null
+    })
+    try {
+      const res = await window.api.retrieval.activateModel(modelId)
+      if (!res.success) {
+        const message = res.error?.message ?? 'Semantic search could not be prepared.'
+        set({
+          retrievalPreparing: false,
+          retrievalPrepareStatus: null,
+          retrievalSemanticAvailable: false,
+          retrievalSearchError: message
+        })
+        return
+      }
+      await get().refreshRetrievalAvailability()
+      set({
+        retrievalPreparing: false,
+        retrievalPrepareStatus: null
+      })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Semantic search could not be prepared.'
+      console.error('Failed to prepare semantic search:', err)
+      set({
+        retrievalPreparing: false,
+        retrievalPrepareStatus: null,
+        retrievalSemanticAvailable: false,
+        retrievalSearchError: message
+      })
     }
   },
 

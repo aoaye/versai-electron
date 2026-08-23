@@ -74,6 +74,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     retrievalPartialSemantic,
     retrievalSearchError,
     retrievalSemanticAvailable,
+    retrievalPreparing,
+    retrievalPrepareStatus,
     retrievalSensitivity,
     favorites,
     recents,
@@ -90,6 +92,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     performRetrievalSearch,
     setRetrievalSensitivity,
     refreshRetrievalAvailability,
+    prepareSemanticSearch,
     fetchFavorites,
     toggleFavorite,
     loadRecentsForProject,
@@ -278,6 +281,23 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       void refreshRetrievalAvailability()
     }
   }, [subTab, searchMode, refreshRetrievalAvailability])
+
+  useEffect(() => {
+    if (!retrievalPreparing || !window.api?.retrieval?.onModelInstallProgress) return
+    const unsubscribe = window.api.retrieval.onModelInstallProgress((event) => {
+      const pct = Math.round(event.progress * 100)
+      const label =
+        event.phase === 'downloading'
+          ? `Downloading model… ${pct}%`
+          : event.phase === 'verifying'
+            ? `Verifying model… ${pct}%`
+            : event.phase === 'active'
+              ? 'Semantic search ready'
+              : 'Preparing semantic search…'
+      useScriptureStore.setState({ retrievalPrepareStatus: label })
+    })
+    return unsubscribe
+  }, [retrievalPreparing])
 
   const handleRefInputFocus = (): void => {
     setRefSearchValue(verseSelection.formattedReference)
@@ -794,23 +814,42 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   </div>
                   {(retrievalSemanticAvailable === false ||
                     retrievalPartialSemantic ||
-                    retrievalSearchError) && (
+                    retrievalSearchError ||
+                    retrievalPreparing) && (
                     <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2xs py-[3px] text-[9px] text-amber-200">
-                      {retrievalSearchError
-                        ? retrievalSearchError
-                        : retrievalSemanticAvailable === false
-                          ? 'Semantic model or index is not ready. Results use lexical matching only.'
-                          : 'Semantic ranking timed out or is unavailable. Showing lexical/reference matches.'}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={handleLikeFallback}
-                        disabled={!searchInput.trim()}
-                        className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
-                      >
-                        Try substring fallback
-                      </Button>
+                      {retrievalPreparing
+                        ? (retrievalPrepareStatus ?? 'Preparing semantic search…')
+                        : retrievalSearchError
+                          ? retrievalSearchError
+                          : retrievalSemanticAvailable === false
+                            ? 'Semantic model or index is not ready. Results use lexical matching only.'
+                            : 'Semantic ranking timed out or is unavailable. Showing lexical/reference matches.'}
+                      {retrievalSemanticAvailable === false && !retrievalPreparing ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            void prepareSemanticSearch()
+                          }}
+                          className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
+                          data-testid="prepare-semantic-search"
+                        >
+                          Prepare semantic search
+                        </Button>
+                      ) : null}
+                      {!retrievalPreparing && retrievalSearchError ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={handleLikeFallback}
+                          disabled={!searchInput.trim()}
+                          className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
+                        >
+                          Try substring fallback
+                        </Button>
+                      ) : null}
                     </div>
                   )}
                 </form>

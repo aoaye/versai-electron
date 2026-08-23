@@ -32,6 +32,32 @@ describe('DecodeScheduler', () => {
     await scheduler.stop()
   })
 
+  it('emits a final hypothesis on speech end in windowed policy', async () => {
+    const decodeWindow = jest.fn(async () => 'pause')
+    const scheduler = new DecodeScheduler({
+      id: 'test-window-final',
+      decodeWindow,
+      stop: async () => undefined
+    })
+    const kinds: string[] = []
+    scheduler.onHypothesis((h) => kinds.push(h.kind))
+    await scheduler.start(
+      defaultTranscriptionConfig({
+        policy: 'windowed',
+        windowMs: 200,
+        hopMs: 200,
+        minWindowMs: 100
+      })
+    )
+    scheduler.pushAudio(tone(150))
+    await new Promise((r) => setTimeout(r, 10))
+    scheduler.notifySpeechEnd()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(decodeWindow).toHaveBeenCalled()
+    expect(kinds).toContain('final')
+    await scheduler.stop()
+  })
+
   it('emits a final hypothesis on VAD-gated decode-once at speech end', async () => {
     const decodeWindow = jest.fn(async () => 'pause')
     const scheduler = new DecodeScheduler({
