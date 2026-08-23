@@ -1,5 +1,11 @@
 import { normalizeBookAlias } from './bookAliasNormalization'
-import type { ScriptureBookInfo, ScriptureRef, VerseAnchor, VerseSegment } from './types'
+import type {
+  ProjectItem,
+  ScriptureBookInfo,
+  ScriptureSelection,
+  VerseAnchor,
+  VerseSegment
+} from './types'
 
 export type BookResolver = (
   bookPart: string
@@ -425,6 +431,76 @@ export function segmentsFromLegacyRange(
   return replaceWithRange(bookNumber, bookName, chapter, verseStart, verseEnd ?? verseStart)
 }
 
+/** @deprecated Persisted plan shape before VRS-112. */
+export interface LegacyScriptureRef {
+  bookNumber: number
+  bookName: string
+  chapter: number
+  verseStart?: number | null
+  verseEnd?: number | null
+  translationId: string
+  segments?: VerseSegment[]
+}
+
+export function scriptureSelectionFromLegacyRef(ref: LegacyScriptureRef): ScriptureSelection {
+  return {
+    translationId: ref.translationId,
+    segments:
+      ref.segments && ref.segments.length > 0
+        ? normalizeSegments(ref.segments)
+        : segmentsFromLegacyRange(
+            ref.bookNumber,
+            ref.bookName,
+            ref.chapter,
+            ref.verseStart,
+            ref.verseEnd
+          )
+  }
+}
+
+export function migrateScriptureProjectItem(item: ProjectItem): ProjectItem {
+  if (item.type !== 'scripture') return item
+  if (item.scriptureSelection) return item
+  const legacy = (item as ProjectItem & { scriptureRef?: LegacyScriptureRef }).scriptureRef
+  if (!legacy) return item
+  return {
+    ...item,
+    scriptureSelection: scriptureSelectionFromLegacyRef(legacy)
+  }
+}
+
+export function migrateScriptureProjectItems(items: ProjectItem[]): ProjectItem[] {
+  return items.map(migrateScriptureProjectItem)
+}
+
+export function scriptureSelectionsMatch(a: ScriptureSelection, b: ScriptureSelection): boolean {
+  if (a.translationId !== b.translationId) return false
+  return (
+    formatReference(normalizeSegments(a.segments)) ===
+    formatReference(normalizeSegments(b.segments))
+  )
+}
+
+export function favoriteSegmentsFromInfo(favorite: {
+  bookNumber: number
+  bookName: string
+  chapter: number
+  verseStart: number
+  verseEnd: number
+  segments?: VerseSegment[]
+}): VerseSegment[] {
+  if (favorite.segments && favorite.segments.length > 0) {
+    return normalizeSegments(favorite.segments)
+  }
+  return segmentsFromLegacyRange(
+    favorite.bookNumber,
+    favorite.bookName,
+    favorite.chapter,
+    favorite.verseStart,
+    favorite.verseEnd
+  )
+}
+
 /** True when the typed numbers are a chapter with no verse spec (`John 3`, `Psalm 23`). */
 export function isChapterOnlyReference(input: string): boolean {
   const { numbersPart } = splitBookAndNumbers(input.trim())
@@ -549,36 +625,6 @@ export function filterVerses<T extends { bookNumber: number; chapter: number; ve
   )
 }
 
-export function segmentsFromScriptureRef(ref: ScriptureRef): VerseSegment[] {
-  if (ref.segments && ref.segments.length > 0) {
-    return normalizeSegments(ref.segments)
-  }
-  return segmentsFromLegacyRange(
-    ref.bookNumber,
-    ref.bookName,
-    ref.chapter,
-    ref.verseStart,
-    ref.verseEnd
-  )
-}
-
-export function toScriptureRef(
-  segments: VerseSegment[],
-  translationId: string
-): ScriptureRef | undefined {
-  const bounds = boundingRange(segments)
-  if (!bounds) return undefined
-  return {
-    bookNumber: bounds.bookNumber,
-    bookName: bounds.bookName,
-    chapter: bounds.chapter,
-    verseStart: bounds.verseStart,
-    verseEnd: bounds.verseEnd,
-    translationId,
-    segments
-  }
-}
-
 export function resolveBookFromCatalog(
   part: string,
   books: ReadonlyArray<Pick<ScriptureBookInfo, 'bookNumber' | 'bookName'>>
@@ -595,11 +641,4 @@ export function resolveBookFromCatalog(
     return { bookNumber: prefixed[0].bookNumber, bookName: prefixed[0].bookName }
   }
   return null
-}
-
-export function scriptureRefsMatch(a: ScriptureRef, b: ScriptureRef): boolean {
-  if (a.translationId !== b.translationId) return false
-  return (
-    formatReference(segmentsFromScriptureRef(a)) === formatReference(segmentsFromScriptureRef(b))
-  )
 }

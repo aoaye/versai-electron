@@ -20,6 +20,8 @@ import {
   getFavoriteScriptures,
   addFavoriteScripture,
   deleteFavoriteScripture,
+  getVersesForSelection,
+  getVersesByCanonicalIds,
   type ScriptureVerseInfo,
   type FavoriteScriptureInfo,
   type HydratedCanonicalRef
@@ -31,6 +33,7 @@ import { scheduleChunkGeneration } from '../../chunkGenerationDriver'
 import { parseScriptureReferenceQuery } from '../../referenceParserService'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
+import type { ScriptureSelection, CanonicalRef } from '../../../shared/types'
 
 export function registerBibleHandlers(): void {
   ipcMain.handle(
@@ -217,6 +220,50 @@ export function registerBibleHandlers(): void {
   )
 
   ipcMain.handle(
+    'bible:getVersesForSelection',
+    wrapHandler(
+      async (translationId: string, selection: ScriptureSelection): Promise<ScriptureVerseInfo[]> =>
+        getVersesForSelection(translationId, selection),
+      z.tuple([
+        idSchema,
+        z.object({
+          translationId: z.string(),
+          segments: z
+            .array(
+              z.object({
+                bookNumber: z.number(),
+                bookName: z.string(),
+                chapter: z.number(),
+                start: z.number().optional(),
+                end: z.number().optional()
+              })
+            )
+            .max(50)
+        })
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'bible:getVersesByCanonicalIds',
+    wrapHandler(
+      async (translationId: string, refs: CanonicalRef[]): Promise<ScriptureVerseInfo[]> =>
+        getVersesByCanonicalIds(translationId, refs),
+      z.tuple([
+        idSchema,
+        z
+          .array(
+            z.union([
+              z.object({ canonicalVerseId: z.string().min(1) }),
+              z.object({ startId: z.string().min(1), endId: z.string().min(1) })
+            ])
+          )
+          .max(50)
+      ])
+    )
+  )
+
+  ipcMain.handle(
     'bible:getFavorites',
     wrapHandler(async (): Promise<FavoriteScriptureInfo[]> => getFavoriteScriptures())
   )
@@ -224,14 +271,21 @@ export function registerBibleHandlers(): void {
   ipcMain.handle(
     'bible:addFavorite',
     wrapHandler(
-      async (
-        bookNumber: number,
-        bookName: string,
-        chapter: number,
-        verseStart: number,
-        verseEnd: number
-      ): Promise<FavoriteScriptureInfo> =>
-        addFavoriteScripture(bookNumber, bookName, chapter, verseStart, verseEnd)
+      async (segments: ScriptureSelection['segments']): Promise<FavoriteScriptureInfo> =>
+        addFavoriteScripture(segments),
+      z.tuple([
+        z
+          .array(
+            z.object({
+              bookNumber: z.number(),
+              bookName: z.string(),
+              chapter: z.number(),
+              start: z.number().optional(),
+              end: z.number().optional()
+            })
+          )
+          .max(50)
+      ])
     )
   )
 

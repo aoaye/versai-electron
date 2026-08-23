@@ -4,9 +4,8 @@ import type {
   ProjectSlide,
   SongWithTags,
   SlideInfo,
-  ScriptureRef
+  ScriptureSelection
 } from '../../../shared/types'
-import { toScriptureRef } from '../../../shared/scriptureReference'
 import { useToast } from '../components/ui/Toast'
 import { useBibleStore } from '../stores/bibleStore'
 import { useScriptureStore } from '../stores/scriptureStore'
@@ -47,7 +46,11 @@ async function hydrateSong(song: SongWithTags): Promise<SongWithTags> {
 }
 
 export function useAddToAgenda(deps: UseAddToAgendaDeps): {
-  addScripture: (title: string, slides: ProjectSlide[], scriptureRef?: ScriptureRef) => void
+  addScripture: (
+    title: string,
+    slides: ProjectSlide[],
+    scriptureSelection?: ScriptureSelection
+  ) => void
   addSong: (song: SongWithTags) => Promise<void>
   addDeck: (deck: SlideInfo) => void
   addMedia: (media: MediaInfo) => void
@@ -65,19 +68,22 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   }, [markDirty, selectItem])
 
   const addScripture = useCallback(
-    (title: string, slides: ProjectSlide[], scriptureRef?: ScriptureRef): void => {
+    (title: string, slides: ProjectSlide[], scriptureSelection?: ScriptureSelection): void => {
       const scriptureStore = useScriptureStore.getState()
       const bibleStore = useBibleStore.getState()
       const plan = buildScriptureAgendaItem({
         now: Date.now(),
         title,
         slides,
-        scriptureRef:
-          scriptureRef ??
-          toScriptureRef(
-            scriptureStore.selection.segments,
-            bibleStore.activeTranslationId || scriptureStore.selection.translationId
-          )
+        scriptureSelection:
+          scriptureSelection ??
+          (scriptureStore.selection.segments.length > 0
+            ? {
+                translationId:
+                  bibleStore.activeTranslationId || scriptureStore.selection.translationId,
+                segments: scriptureStore.selection.segments
+              }
+            : undefined)
       })
       commitAgendaPlan(plan, captureCommitDeps())
       toast(`Added "${title}" to Agenda`, 'success')

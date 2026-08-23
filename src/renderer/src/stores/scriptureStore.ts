@@ -3,7 +3,6 @@ import type {
   FavoriteScriptureInfo,
   HydratedCanonicalRef,
   ScriptureBookInfo,
-  ScriptureRef,
   ScriptureSelection,
   ScriptureVerseInfo,
   VerseAnchor,
@@ -18,7 +17,8 @@ import {
   normalizeSegments,
   replaceWithRange,
   selectionCursorsFromSegments,
-  segmentsFromScriptureRef,
+  favoriteSegmentsFromInfo,
+  formatReference,
   type PointerMods
 } from '../../../shared/scriptureReference'
 import {
@@ -26,6 +26,7 @@ import {
   writeScriptureRecents,
   removeScriptureRecents
 } from '../storage/localPreferences'
+import { segmentsFromLegacyRange } from '../../../shared/scriptureReference'
 
 let previewLoadGeneration = 0
 let bookLoadGeneration = 0
@@ -121,7 +122,7 @@ export interface ScriptureState {
     options?: { preserveSelection?: boolean }
   ) => Promise<void>
   setSelection: (segments: VerseSegment[], translationId?: string) => void
-  applyScriptureRef: (ref: ScriptureRef) => Promise<void>
+  applyScriptureSelection: (selection: ScriptureSelection) => Promise<void>
   applyVersePointer: (
     bookNumber: number,
     bookName: string,
@@ -317,19 +318,24 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     })
   },
 
-  applyScriptureRef: async (ref) => {
-    const { books, selection } = get()
-    const book = books.find((entry) => entry.bookNumber === ref.bookNumber) ?? {
-      bookNumber: ref.bookNumber,
-      bookName: ref.bookName,
-      bookAbbreviation: ref.bookName.substring(0, 3)
+  applyScriptureSelection: async (selection) => {
+    const { books } = get()
+    const first = selection.segments[0]
+    if (!first) {
+      set({ selection, loadedVerses: [], selectionVerses: [] })
+      return
     }
-    await get().ensureBookAndChapter(ref.translationId, book, ref.chapter, {
+    const book = books.find((entry) => entry.bookNumber === first.bookNumber) ?? {
+      bookNumber: first.bookNumber,
+      bookName: first.bookName,
+      bookAbbreviation: first.bookName.substring(0, 3)
+    }
+    await get().ensureBookAndChapter(selection.translationId, book, first.chapter, {
       preserveSelection: true
     })
     set({ selectionVerses: [] })
-    get().setSelection(segmentsFromScriptureRef(ref), ref.translationId || selection.translationId)
-    await get().loadPreviewVerses(ref.translationId)
+    get().setSelection(selection.segments, selection.translationId)
+    await get().loadPreviewVerses(selection.translationId)
   },
 
   applyVersePointer: (bookNumber, bookName, chapter, verse, mods) => {
@@ -513,6 +519,47 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     const generation = ++previewLoadGeneration
     try {
       set({ loading: true })
+      const activeSelection = get().selection
+      if (activeSelection.segments.length > 0) {
+        const res = await window.api.bible.getVersesForSelection(translationId, {
+          translationId,
+          segments: activeSelection.segments
+        })
+        if (generation !== previewLoadGeneration) return
+        const loadedVerses = res.success && res.data ? res.data : []
+        const latest = get()
+        const currentBook = latest.activeBook
+        const currentChapter = latest.activeChapter
+        if (!currentBook || !currentChapter) {
+          set({ loading: false })
+          return
+        }
+        let chapterVerses = versesInChapter(
+          latest.bookVerses,
+          currentBook.bookNumber,
+          currentChapter
+        )
+        if (chapterVerses.length === 0) {
+          const chapterRes = await window.api.bible.getVersesByRange(
+            translationId,
+            currentBook.bookNumber,
+            currentChapter,
+            null,
+            null
+          )
+          if (generation !== previewLoadGeneration) return
+          chapterVerses = chapterRes.success && chapterRes.data ? chapterRes.data : []
+        }
+        set({
+          chapterVerses,
+          selectionVerses: loadedVerses,
+          loadedVerses,
+          selection: { ...activeSelection, translationId },
+          loading: false
+        })
+        return
+      }
+
       const collected: ScriptureVerseInfo[] = []
       for (const target of chapterKeys.values()) {
         const cached = versesInChapter(get().bookVerses, target.bookNumber, target.chapter)
@@ -768,13 +815,22 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
   },
 
   toggleFavorite: async (bookNumber, bookName, chapter, verseStart, verseEnd) => {
-    const { favorites } = get()
+    const { favorites, selection } = get()
+    const segments =
+      selection.segments.length > 0
+        ? selection.segments
+        : [
+            {
+              bookNumber,
+              bookName,
+              chapter,
+              start: verseStart,
+              end: verseEnd
+            }
+          ]
+    const targetLabel = formatReference(segments)
     const existing = favorites.find(
-      (f) =>
-        f.bookNumber === bookNumber &&
-        f.chapter === chapter &&
-        f.verseStart === verseStart &&
-        f.verseEnd === verseEnd
+      (favorite) => formatReference(favoriteSegmentsFromInfo(favorite)) === targetLabel
     )
 
     try {
@@ -784,13 +840,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
           set({ favorites: favorites.filter((f) => f.id !== existing.id) })
         }
       } else {
-        const res = await window.api.bible.addFavorite(
-          bookNumber,
-          bookName,
-          chapter,
-          verseStart,
-          verseEnd
-        )
+        const res = await window.api.bible.addFavorite(segments)
         if (res.success && res.data) {
           set({ favorites: [...favorites, res.data] })
         }
@@ -819,6 +869,7 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
       chapter,
       verseStart,
       verseEnd,
+      segments: segmentsFromLegacyRange(bookNumber, bookName, chapter, verseStart, verseEnd),
       createdAt: new Date()
     }
 

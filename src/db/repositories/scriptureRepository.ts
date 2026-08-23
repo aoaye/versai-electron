@@ -1,9 +1,21 @@
-import { eq, and, asc, like, gte, lte } from 'drizzle-orm'
+import { eq, and, asc, like, gte, lte, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
 import { bibleVerses, favoriteScriptures } from '../schema'
 import { parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
 import { getBookNumberForId } from './bookAliasRepository'
-import type { HydratedCanonicalRef } from '../../shared/types'
+import {
+  CANONICAL_VERSE_RANGE_MAX_SPAN,
+  getCanonicalVerse,
+  getCanonicalVersesInRange
+} from './canonRepository'
+import { toCanonicalSpans } from './scriptureCanonicalRepository'
+import { boundingRange, normalizeSegments } from '../../shared/scriptureReference'
+import type {
+  CanonicalRef,
+  HydratedCanonicalRef,
+  ScriptureSelection,
+  VerseSegment
+} from '../../shared/types'
 import type { RetrievalSource } from '../../shared/retrieval/fusion'
 
 export type {
@@ -17,6 +29,84 @@ import type {
   ScriptureVerseInfo,
   FavoriteScriptureInfo
 } from '../../shared/types'
+
+const verseSelect = {
+  id: bibleVerses.id,
+  translationId: bibleVerses.translationId,
+  bookNumber: bibleVerses.bookNumber,
+  bookName: bibleVerses.bookName,
+  bookAbbreviation: bibleVerses.bookAbbreviation,
+  chapter: bibleVerses.chapter,
+  verse: bibleVerses.verse,
+  text: bibleVerses.text
+}
+
+function expandCanonicalRef(ref: CanonicalRef): string[] {
+  if ('canonicalVerseId' in ref) {
+    return [ref.canonicalVerseId]
+  }
+  const start = getCanonicalVerse(ref.startId)
+  const end = getCanonicalVerse(ref.endId)
+  if (!start || !end) return []
+  if (end.ordinal - start.ordinal + 1 > CANONICAL_VERSE_RANGE_MAX_SPAN) {
+    throw new Error(`Canonical verse range span exceeds ${CANONICAL_VERSE_RANGE_MAX_SPAN} verses`)
+  }
+  return getCanonicalVersesInRange(start.ordinal, end.ordinal).map((verse) => verse.id)
+}
+
+function parseFavoriteSegments(row: {
+  segmentsJson: string | null
+  bookNumber: number
+  bookName: string
+  chapter: number
+  verseStart: number
+  verseEnd: number
+}): VerseSegment[] {
+  if (row.segmentsJson) {
+    try {
+      const parsed = JSON.parse(row.segmentsJson) as VerseSegment[]
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return normalizeSegments(parsed)
+      }
+    } catch {
+      // fall through to legacy columns
+    }
+  }
+  if (row.verseStart == null) {
+    return [{ bookNumber: row.bookNumber, bookName: row.bookName, chapter: row.chapter }]
+  }
+  return normalizeSegments([
+    {
+      bookNumber: row.bookNumber,
+      bookName: row.bookName,
+      chapter: row.chapter,
+      start: row.verseStart,
+      end: row.verseEnd
+    }
+  ])
+}
+
+function mapFavoriteRow(row: typeof favoriteScriptures.$inferSelect): FavoriteScriptureInfo {
+  const segments = parseFavoriteSegments({
+    segmentsJson: row.segmentsJson,
+    bookNumber: row.bookNumber,
+    bookName: row.bookName,
+    chapter: row.chapter,
+    verseStart: row.verseStart,
+    verseEnd: row.verseEnd
+  })
+  const bounds = boundingRange(segments)
+  return {
+    id: row.id,
+    bookNumber: bounds?.bookNumber ?? row.bookNumber,
+    bookName: bounds?.bookName ?? row.bookName,
+    chapter: bounds?.chapter ?? row.chapter,
+    verseStart: bounds?.verseStart ?? row.verseStart,
+    verseEnd: bounds?.verseEnd ?? row.verseEnd,
+    segments,
+    createdAt: row.createdAt
+  }
+}
 
 /**
  * Fetch list of distinct books available in a translation.
@@ -106,20 +196,74 @@ export async function getVersesByRange(
   }
 
   return db
-    .select({
-      id: bibleVerses.id,
-      translationId: bibleVerses.translationId,
-      bookNumber: bibleVerses.bookNumber,
-      bookName: bibleVerses.bookName,
-      bookAbbreviation: bibleVerses.bookAbbreviation,
-      chapter: bibleVerses.chapter,
-      verse: bibleVerses.verse,
-      text: bibleVerses.text
-    })
+    .select(verseSelect)
     .from(bibleVerses)
     .where(and(...conditions))
     .orderBy(asc(bibleVerses.verse))
     .all()
+}
+
+/**
+ * Fetch translation rows for canonical refs, preserving caller order.
+ */
+export async function getVersesByCanonicalIds(
+  translationId: string,
+  refs: readonly CanonicalRef[]
+): Promise<ScriptureVerseInfo[]> {
+  const orderedIds: string[] = []
+  for (const ref of refs) {
+    orderedIds.push(...expandCanonicalRef(ref))
+  }
+  if (orderedIds.length === 0) return []
+
+  const uniqueIds = [...new Set(orderedIds)]
+  const db = getDb()
+  const rows = db
+    .select({
+      ...verseSelect,
+      canonicalVerseId: bibleVerses.canonicalVerseId
+    })
+    .from(bibleVerses)
+    .where(
+      and(
+        eq(bibleVerses.translationId, translationId),
+        inArray(bibleVerses.canonicalVerseId, uniqueIds)
+      )
+    )
+    .all()
+
+  const lookup = new Map(
+    rows.filter((row) => row.canonicalVerseId).map((row) => [row.canonicalVerseId as string, row])
+  )
+
+  const result: ScriptureVerseInfo[] = []
+  for (const id of orderedIds) {
+    const row = lookup.get(id)
+    if (row) {
+      result.push({
+        id: row.id,
+        translationId: row.translationId,
+        bookNumber: row.bookNumber,
+        bookName: row.bookName,
+        bookAbbreviation: row.bookAbbreviation,
+        chapter: row.chapter,
+        verse: row.verse,
+        text: row.text
+      })
+    }
+  }
+  return result
+}
+
+/**
+ * Resolve a scripture selection to translation verse rows in segment order.
+ */
+export async function getVersesForSelection(
+  translationId: string,
+  selection: ScriptureSelection
+): Promise<ScriptureVerseInfo[]> {
+  const refs = await toCanonicalSpans({ ...selection, translationId })
+  return getVersesByCanonicalIds(translationId, refs)
 }
 
 /**
@@ -231,32 +375,40 @@ export async function hydrateCanonicalRefs(
  */
 export async function getFavoriteScriptures(): Promise<FavoriteScriptureInfo[]> {
   const db = getDb()
-  return db.select().from(favoriteScriptures).orderBy(asc(favoriteScriptures.createdAt)).all()
+  return db
+    .select()
+    .from(favoriteScriptures)
+    .orderBy(asc(favoriteScriptures.createdAt))
+    .all()
+    .map(mapFavoriteRow)
 }
 
 /**
  * Add a scripture passage to favorites.
  */
 export async function addFavoriteScripture(
-  bookNumber: number,
-  bookName: string,
-  chapter: number,
-  verseStart: number,
-  verseEnd: number
+  segments: VerseSegment[]
 ): Promise<FavoriteScriptureInfo> {
+  const normalized = normalizeSegments(segments)
+  const bounds = boundingRange(normalized)
+  if (!bounds) {
+    throw new Error('Favorite scripture requires at least one verse segment')
+  }
+
   const db = getDb()
   const id = Math.random().toString(36).substring(2, 9)
   const newItem = {
     id,
-    bookNumber,
-    bookName,
-    chapter,
-    verseStart,
-    verseEnd,
+    bookNumber: bounds.bookNumber,
+    bookName: bounds.bookName,
+    chapter: bounds.chapter,
+    verseStart: bounds.verseStart ?? 1,
+    verseEnd: bounds.verseEnd ?? bounds.verseStart ?? 1,
+    segmentsJson: JSON.stringify(normalized),
     createdAt: new Date()
   }
   db.insert(favoriteScriptures).values(newItem).run()
-  return newItem
+  return mapFavoriteRow(newItem)
 }
 
 /**

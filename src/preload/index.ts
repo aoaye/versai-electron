@@ -203,19 +203,16 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('bible:getVersesByRange', translationId, bookNumber, chapter, start, end),
     getVersesByBook: (translationId: string, bookNumber: number) =>
       ipcRenderer.invoke('bible:getVersesByBook', translationId, bookNumber),
+    getVersesForSelection: (translationId: string, selection) =>
+      ipcRenderer.invoke('bible:getVersesForSelection', translationId, selection),
+    getVersesByCanonicalIds: (translationId: string, refs) =>
+      ipcRenderer.invoke('bible:getVersesByCanonicalIds', translationId, refs),
     search: (translationId: string, query: string, limit?: number) =>
       ipcRenderer.invoke('bible:search', translationId, query, limit),
     hydrateCanonicalRefs: (translationId, refs) =>
       ipcRenderer.invoke('bible:hydrateCanonicalRefs', translationId, refs),
     getFavorites: () => ipcRenderer.invoke('bible:getFavorites'),
-    addFavorite: (
-      bookNumber: number,
-      bookName: string,
-      chapter: number,
-      verseStart: number,
-      verseEnd: number
-    ) =>
-      ipcRenderer.invoke('bible:addFavorite', bookNumber, bookName, chapter, verseStart, verseEnd),
+    addFavorite: (segments) => ipcRenderer.invoke('bible:addFavorite', segments),
     deleteFavorite: (id: string) => ipcRenderer.invoke('bible:deleteFavorite', id),
     parseReference: (
       input: string,

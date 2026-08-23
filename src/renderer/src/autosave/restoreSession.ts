@@ -5,6 +5,7 @@ import type {
   ProjectMetadata,
   ProjectSlide
 } from '../../../shared/types'
+import { migrateScriptureProjectItems } from '../../../shared/scriptureReference'
 import { normalizePanelStates } from '../../../shared/panelStates'
 import { syncLiveOutputText } from '../live/liveOutputSync'
 
@@ -107,7 +108,7 @@ export async function applySessionRestore(
 
   deps.clearHistory()
   deps.replaceAllSlides(plan.slidesByItemId)
-  deps.setItems(plan.items, true)
+  deps.setItems(migrateScriptureProjectItems(plan.items), true)
   deps.setActiveId(plan.activeId)
   deps.setLiveId(plan.liveId)
   deps.clearTransientPreviewSlides()

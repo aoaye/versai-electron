@@ -1,4 +1,10 @@
-import type { MediaInfo, ProjectItem, ProjectSlide, SongWithTags } from '../../../shared/types'
+import type {
+  MediaInfo,
+  ProjectItem,
+  ProjectSlide,
+  SongWithTags,
+  ScriptureSelection
+} from '../../../shared/types'
 import { lyricsToSlides } from '../utils/lyricsToSlides'
 import { parseSlideDeckContent } from '../utils/parseSlideDeckContent'
 import { insertAfterActive } from '../search/insertServiceItem'
@@ -29,13 +35,13 @@ export function buildScriptureAgendaItem(input: {
   now: number
   title: string
   slides: ProjectSlide[]
-  scriptureRef?: ProjectItem['scriptureRef']
+  scriptureSelection?: ScriptureSelection
 }): AgendaAddPlan {
   const item: ProjectItem = {
     id: `scripture-${input.now}`,
     title: input.title,
     type: 'scripture',
-    scriptureRef: input.scriptureRef
+    scriptureSelection: input.scriptureSelection
   }
   return { item, slides: input.slides, insert: 'after-active', select: 'always' }
 }

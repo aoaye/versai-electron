@@ -22,11 +22,10 @@ import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scripture
 import { usePresentLive } from '../../live/usePresentLive'
 import {
   formatReference,
-  resolveBookFromCatalog,
+  favoriteSegmentsFromInfo,
+  isChapterOnlyReference,
   segmentsFromLegacyRange,
-  splitBookAndNumbers,
-  toScriptureRef,
-  typedReferenceIntent
+  splitBookAndNumbers
 } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
 import { useElementWidth } from '../../hooks/useElementWidth'
@@ -85,7 +84,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     fetchBooks,
     selectBook,
     selectChapter,
-    applyScriptureRef,
+    applyScriptureSelection,
     ensureBookAndChapter,
     loadPreviewVerses,
     performSearch,
@@ -330,6 +329,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     }
   }, [projectId, fetchFavorites, loadRecentsForProject])
 
+  const openScriptureSegments = async (
+    segments: ReturnType<typeof favoriteSegmentsFromInfo>
+  ): Promise<void> => {
+    if (!activeTranslationId || segments.length === 0) return
+    await applyScriptureSelection({ translationId: activeTranslationId, segments })
+    setRefInputFocused(false)
+    setSubTab('lookup')
+  }
+
   // Helper to format scripture reference
   const getReferenceString = (
     bookName: string,
@@ -407,40 +415,46 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         { bookNumber, bookName, chapter: spanEndChapter, start: 1, end }
       ]
     }
-    await applyScriptureRef({
-      bookNumber,
-      bookName,
-      chapter,
-      verseStart: start,
-      verseEnd: spanEndChapter === chapter ? end : start,
-      translationId: activeTranslationId,
-      segments
-    })
+    await applyScriptureSelection({ translationId: activeTranslationId, segments })
     setRefInputFocused(false)
     setSubTab('lookup')
   }
 
   const applyTypedReference = async (raw: string): Promise<void> => {
     if (!activeTranslationId) return
-    const intent = typedReferenceIntent(raw, (part) => resolveBookFromCatalog(part, books))
-    if (intent.type === 'none') return
-    if (intent.type === 'navigate-book') {
-      const book = books.find((entry) => entry.bookNumber === intent.book.bookNumber)
-      if (book) await selectBook(activeTranslationId, book)
-      return
-    }
-    if (intent.type === 'navigate-chapter') {
-      const book = books.find((entry) => entry.bookNumber === intent.book.bookNumber) || {
-        bookNumber: intent.book.bookNumber,
-        bookName: intent.book.bookName,
-        bookAbbreviation: intent.book.bookName.substring(0, 3)
+    const trimmed = raw.trim()
+    if (!trimmed) return
+
+    const res = await window.api.bible.parseReference(trimmed, null, 'typed')
+    if (res.success && res.data?.ok) {
+      const segments = res.data.value.segments
+      if (isChapterOnlyReference(trimmed)) {
+        const first = segments[0]
+        const book = books.find((entry) => entry.bookNumber === first.bookNumber) || {
+          bookNumber: first.bookNumber,
+          bookName: first.bookName,
+          bookAbbreviation: first.bookName.substring(0, 3)
+        }
+        await ensureBookAndChapter(activeTranslationId, book, first.chapter)
+        return
       }
-      await ensureBookAndChapter(activeTranslationId, book, intent.chapter)
+      await applyScriptureSelection({ translationId: activeTranslationId, segments })
       return
     }
-    const ref = toScriptureRef(intent.segments, activeTranslationId)
-    if (!ref) return
-    await applyScriptureRef(ref)
+
+    const { bookPart, numbersPart } = splitBookAndNumbers(trimmed)
+    if (!numbersPart && bookPart) {
+      const probe = await window.api.bible.parseReference(`${bookPart} 1`, null, 'typed')
+      if (probe.success && probe.data?.ok) {
+        const first = probe.data.value.segments[0]
+        const book = books.find((entry) => entry.bookNumber === first.bookNumber) || {
+          bookNumber: first.bookNumber,
+          bookName: first.bookName,
+          bookAbbreviation: first.bookName.substring(0, 3)
+        }
+        await selectBook(activeTranslationId, book)
+      }
+    }
   }
 
   const handleRefSearchChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -979,9 +993,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               favorites.map((f) => (
                 <div
                   key={f.id}
-                  onClick={() =>
-                    loadPassage(f.bookNumber, f.bookName, f.chapter, f.verseStart, f.verseEnd)
-                  }
+                  onClick={() => void openScriptureSegments(favoriteSegmentsFromInfo(f))}
                   onContextMenu={(e) =>
                     handleContextMenu(e, {
                       bookNumber: f.bookNumber,
@@ -995,7 +1007,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                 >
                   <div className="flex flex-col min-w-0">
                     <span className="font-bold text-text-primary">
-                      {getReferenceString(f.bookName, f.chapter, f.verseStart, f.verseEnd)}
+                      {formatReference(favoriteSegmentsFromInfo(f))}
                     </span>
                     <span className="text-[9px] text-text-muted">
                       Saved: {new Date(f.createdAt).toLocaleDateString()}
@@ -1049,9 +1061,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                 recents.map((r) => (
                   <div
                     key={r.id}
-                    onClick={() =>
-                      loadPassage(r.bookNumber, r.bookName, r.chapter, r.verseStart, r.verseEnd)
-                    }
+                    onClick={() => void openScriptureSegments(favoriteSegmentsFromInfo(r))}
                     onContextMenu={(e) =>
                       handleContextMenu(e, {
                         bookNumber: r.bookNumber,

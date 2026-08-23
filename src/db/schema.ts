@@ -413,6 +413,7 @@ export const favoriteScriptures = sqliteTable('favorite_scriptures', {
   chapter: integer('chapter').notNull(),
   verseStart: integer('verse_start').notNull(),
   verseEnd: integer('verse_end').notNull(),
+  segmentsJson: text('segments_json'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
 })
 

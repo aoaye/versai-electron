@@ -81,7 +81,10 @@ import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
-import { scriptureRefsMatch, toScriptureRef } from '../../shared/scriptureReference'
+import {
+  scriptureSelectionsMatch,
+  migrateScriptureProjectItems
+} from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
 import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
 
@@ -450,8 +453,9 @@ function App(): React.JSX.Element {
           setCenterPaneTab('scriptures')
           clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
-          if (item.scriptureRef) {
-            void useScriptureStore.getState().applyScriptureRef(item.scriptureRef)
+          const selection = item.scriptureSelection
+          if (selection) {
+            void useScriptureStore.getState().applyScriptureSelection(selection)
           }
 
           setPreviewSong(null)
@@ -547,8 +551,9 @@ function App(): React.JSX.Element {
           setActiveLibraryTab('scriptures')
           setCenterPaneTab('scriptures')
 
-          if (item.scriptureRef) {
-            void useScriptureStore.getState().applyScriptureRef(item.scriptureRef)
+          const selection = item.scriptureSelection
+          if (selection) {
+            void useScriptureStore.getState().applyScriptureSelection(selection)
           }
 
           setPreviewSong(null)
@@ -691,16 +696,16 @@ function App(): React.JSX.Element {
       if (scriptureSlides.length === 0) {
         return
       }
-      const storeRef = toScriptureRef(
-        selectedScripture.segments,
-        activeTranslationId || selectedScripture.translationId || ''
-      )
+      const storeSelection = {
+        translationId: activeTranslationId || selectedScripture.translationId || '',
+        segments: selectedScripture.segments
+      }
       const isViewingActiveServiceScripture =
         activeItem &&
         activeItem.type === 'scripture' &&
-        activeItem.scriptureRef &&
-        storeRef &&
-        scriptureRefsMatch(activeItem.scriptureRef, storeRef)
+        activeItem.scriptureSelection &&
+        storeSelection.segments.length > 0 &&
+        scriptureSelectionsMatch(activeItem.scriptureSelection, storeSelection)
 
       if (!isViewingActiveServiceScripture) {
         setActiveServiceId('')
@@ -1243,7 +1248,7 @@ function App(): React.JSX.Element {
 
       replaceAllSlides(projectData.slidesData)
 
-      setItems(projectData.items, true)
+      setItems(migrateScriptureProjectItems(projectData.items), true)
 
       if (projectData.items.length > 0) {
         const firstItemId = projectData.items[0].id

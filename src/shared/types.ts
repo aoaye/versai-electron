@@ -50,21 +50,12 @@ export interface ScriptureSelection {
   segments: VerseSegment[]
 }
 
+export type CanonicalRef = { canonicalVerseId: string } | { startId: string; endId: string }
+
 export interface VerseAnchor {
   bookNumber: number
   chapter: number
   verse: number
-}
-
-export interface ScriptureRef {
-  bookNumber: number
-  bookName: string
-  chapter: number
-  verseStart?: number | null
-  verseEnd?: number | null
-  translationId: string
-  /** Present after VRS-104. Older saved plans omit this and honour verseStart/verseEnd. */
-  segments?: VerseSegment[]
 }
 
 export interface ProjectItem {
@@ -77,7 +68,7 @@ export interface ProjectItem {
   mediaType?: 'image' | 'video' | 'audio' | 'background'
   loop?: boolean
   preload?: 'auto' | 'metadata' | 'none'
-  scriptureRef?: ScriptureRef
+  scriptureSelection?: ScriptureSelection
 }
 
 // --- Slides ---
@@ -487,6 +478,7 @@ export interface FavoriteScriptureInfo {
   chapter: number
   verseStart: number
   verseEnd: number
+  segments: VerseSegment[]
   createdAt: Date
 }
 

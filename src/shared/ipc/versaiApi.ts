@@ -48,6 +48,8 @@ import type {
   ProjectSlide,
   ScriptureBookInfo,
   ScriptureVerseInfo,
+  ScriptureSelection,
+  CanonicalRef,
   SlideInfo,
   SongWithTags,
   StagePayload,
@@ -295,6 +297,14 @@ export interface VersaiBibleApi {
     translationId: string,
     bookNumber: number
   ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  getVersesForSelection: (
+    translationId: string,
+    selection: ScriptureSelection
+  ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
+  getVersesByCanonicalIds: (
+    translationId: string,
+    refs: CanonicalRef[]
+  ) => Promise<IpcResponse<ScriptureVerseInfo[]>>
   search: (
     translationId: string,
     query: string,
@@ -311,11 +321,7 @@ export interface VersaiBibleApi {
   ) => Promise<IpcResponse<HydratedCanonicalRef[]>>
   getFavorites: () => Promise<IpcResponse<FavoriteScriptureInfo[]>>
   addFavorite: (
-    bookNumber: number,
-    bookName: string,
-    chapter: number,
-    verseStart: number,
-    verseEnd: number
+    segments: ScriptureSelection['segments']
   ) => Promise<IpcResponse<FavoriteScriptureInfo>>
   deleteFavorite: (id: string) => Promise<IpcResponse<void>>
   parseReference: (

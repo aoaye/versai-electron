@@ -12,7 +12,9 @@ import {
   resolveBookFromCatalog,
   replaceWithRange,
   segmentsFromLegacyRange,
-  segmentsFromScriptureRef,
+  scriptureSelectionFromLegacyRef,
+  migrateScriptureProjectItem,
+  scriptureSelectionsMatch,
   selectionCursorsFromSegments,
   toggleVerse,
   typedReferenceIntent,
@@ -154,14 +156,14 @@ describe('scriptureReference', () => {
       { ...john, chapter: 3, start: 16, end: 17 }
     ])
     expect(
-      segmentsFromScriptureRef({
+      scriptureSelectionFromLegacyRef({
         bookNumber: 43,
         bookName: 'John',
         chapter: 3,
         verseStart: 16,
         verseEnd: 17,
         translationId: 'KJV'
-      })
+      }).segments
     ).toEqual([{ ...john, chapter: 3, start: 16, end: 17 }])
     const bound = boundingRange(parseReference('1 Kings 11:2-4,7,12-18,28,32', resolveBook)!)
     expect(bound).toEqual({
@@ -219,17 +221,37 @@ describe('scriptureReference', () => {
     expect(formatReference(split)).toBe('Psalm 23:1-2,4-6')
   })
 
-  it('honours a legacy scriptureRef without segments', () => {
-    expect(
-      segmentsFromScriptureRef({
+  it('migrates legacy agenda scripture items on load', () => {
+    const migrated = migrateScriptureProjectItem({
+      id: 'scripture-1',
+      title: 'John 3:16',
+      type: 'scripture',
+      scriptureRef: {
         bookNumber: 43,
         bookName: 'John',
         chapter: 3,
         verseStart: 16,
-        verseEnd: 17,
+        verseEnd: 16,
         translationId: 'KJV'
-      })
-    ).toEqual([{ ...john, chapter: 3, start: 16, end: 17 }])
+      }
+    } as never)
+    expect(migrated.scriptureSelection).toEqual({
+      translationId: 'KJV',
+      segments: [{ ...john, chapter: 3, start: 16, end: 16 }]
+    })
+  })
+
+  it('matches scripture selections by translation and formatted reference', () => {
+    const left = {
+      translationId: 'KJV',
+      segments: [{ ...john, chapter: 3, start: 16, end: 17 }]
+    }
+    const right = {
+      translationId: 'KJV',
+      segments: [{ ...john, chapter: 3, start: 16, end: 17 }]
+    }
+    expect(scriptureSelectionsMatch(left, right)).toBe(true)
+    expect(scriptureSelectionsMatch(left, { ...right, translationId: 'ESV' })).toBe(false)
   })
 
   it('treats chapter-only typing as navigate-only, not a whole-chapter selection', () => {

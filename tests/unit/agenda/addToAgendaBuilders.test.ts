@@ -37,12 +37,7 @@ describe('agenda builders', () => {
       now: 100,
       title: 'John 3:16 (KJV)',
       slides: [{ id: 'scripture-1', text: 'For God' }],
-      scriptureRef: {
-        bookNumber: 43,
-        bookName: 'John',
-        chapter: 3,
-        verseStart: 16,
-        verseEnd: 16,
+      scriptureSelection: {
         translationId: 'KJV',
         segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
       }
@@ -52,7 +47,7 @@ describe('agenda builders', () => {
     expect(plan.insert).toBe('after-active')
     expect(plan.select).toBe('always')
     expect(plan.slides).toHaveLength(1)
-    expect(plan.item.scriptureRef?.segments).toEqual([
+    expect(plan.item.scriptureSelection?.segments).toEqual([
       { bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }
     ])
   })
@@ -163,22 +158,18 @@ describe('parseImportedDocumentToSlides', () => {
   })
 })
 
-describe('buildScriptureAgendaItem scriptureRef copy-through', () => {
-  it('copies scriptureRef onto plan.item', () => {
-    const scriptureRef = {
-      bookNumber: 43,
-      bookName: 'John',
-      chapter: 3,
-      verseStart: 16,
-      verseEnd: null as number | null,
-      translationId: 'KJV'
+describe('buildScriptureAgendaItem scriptureSelection copy-through', () => {
+  it('copies scriptureSelection onto plan.item', () => {
+    const scriptureSelection = {
+      translationId: 'KJV',
+      segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]
     }
     const plan = buildScriptureAgendaItem({
       now: 300,
       title: 'John 3:16 (KJV)',
       slides: [{ id: 's1', text: 'For God' }],
-      scriptureRef
+      scriptureSelection
     })
-    expect(plan.item.scriptureRef).toEqual(scriptureRef)
+    expect(plan.item.scriptureSelection).toEqual(scriptureSelection)
   })
 })
