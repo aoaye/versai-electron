@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-152
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-30
 
 ---
@@ -60,3 +60,11 @@ Quality gates: typecheck 0; lint 0; 1077 tests passed.
 - Load/save wired through versioned envelope; legacy accepted
 - Shared style vocabulary for VRS-118
 - Fixtures + idempotent migration + compatibility tests
+
+---
+
+## Completion summary
+
+Merged as [PR #80](https://github.com/aoaye/versai-electron/pull/80) after CI pass.
+
+Shipped the versioned `NativeDeckDocument` contract with parse/migrate/project/serialize, shared style vocabulary for VRS-118, load/save envelope wiring, and editor sync that preserves native-only fields on no-op save. Implementation review passed after fixing emptyFallback masking and save fidelity.
