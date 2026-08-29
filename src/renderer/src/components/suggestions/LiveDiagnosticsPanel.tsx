@@ -14,13 +14,23 @@ function Section({
 }): React.ReactElement {
   return (
     <details className="border-border-subtle border-b py-1" open={defaultOpen}>
-      <summary className="cursor-pointer py-1 font-medium select-none">{title}</summary>
-      <div className="pb-2 pl-1">{children}</div>
+      <summary className="cursor-pointer py-1 font-semibold text-text-primary select-none">
+        {title}
+      </summary>
+      <div className="pb-2 pl-1 text-text-secondary">{children}</div>
     </details>
   )
 }
 
-export const LiveDiagnosticsPanel: React.FC = () => {
+export interface LiveDiagnosticsPanelProps {
+  /**
+   * When true, render as content inside the live-transcript pane (no separate
+   * stack header / outer chrome title treating this as its own section).
+   */
+  embedded?: boolean
+}
+
+export const LiveDiagnosticsPanel: React.FC<LiveDiagnosticsPanelProps> = ({ embedded = false }) => {
   const enabled = useSettingsStore((s) => s.liveSuggestionDiagnosticsEnabled)
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const diagnostics = useLiveSuggestionStore((s) => s.diagnostics)
@@ -36,50 +46,62 @@ export const LiveDiagnosticsPanel: React.FC = () => {
   const transcription = diagnostics.transcription
   const fusion = diagnostics.lastFusion
 
+  const exportButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="h-7 px-2"
+      data-testid="live-diagnostics-export"
+      onClick={() => {
+        const blob = new Blob([exportDiagnosticsJson()], { type: 'application/json' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = `versai-live-diagnostics-${Date.now()}.json`
+        anchor.click()
+        URL.revokeObjectURL(url)
+      }}
+    >
+      Export JSON
+    </Button>
+  )
+
   return (
     <aside
-      className="border-border-subtle bg-surface-muted/40 text-muted max-h-80 overflow-auto border-t p-3 text-xs"
+      className={
+        embedded
+          ? 'border-border-subtle text-text-secondary max-h-[45%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]'
+          : 'border-border-subtle bg-background-elevated text-text-secondary max-h-80 overflow-auto border-t p-3 text-xs'
+      }
       aria-label="Live suggestion diagnostics"
       data-testid="live-diagnostics-panel"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-foreground font-medium">Live diagnostics</span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2"
-          data-testid="live-diagnostics-export"
-          onClick={() => {
-            const blob = new Blob([exportDiagnosticsJson()], { type: 'application/json' })
-            const url = URL.createObjectURL(blob)
-            const anchor = document.createElement('a')
-            anchor.href = url
-            anchor.download = `versai-live-diagnostics-${Date.now()}.json`
-            anchor.click()
-            URL.revokeObjectURL(url)
-          }}
-        >
-          Export JSON
-        </Button>
+        <span className="text-text-primary font-semibold text-[10px] uppercase tracking-wider">
+          Diagnostics
+        </span>
+        {exportButton}
       </div>
 
       <Section title="Audio" defaultOpen>
         {audio ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt>Dropped frames</dt>
-            <dd data-testid="live-diagnostics-dropped-frames">{audio.droppedFrames}</dd>
-            <dt>Queue</dt>
-            <dd>
+            <dt className="text-text-muted">Dropped frames</dt>
+            <dd className="text-text-primary" data-testid="live-diagnostics-dropped-frames">
+              {audio.droppedFrames}
+            </dd>
+            <dt className="text-text-muted">Queue</dt>
+            <dd className="text-text-primary">
               {audio.queueLength}/{audio.queueCapacity}
             </dd>
-            <dt>Level RMS</dt>
-            <dd>{audio.levelRms.toFixed(4)}</dd>
-            <dt>Consumer paused</dt>
-            <dd>{audio.consumerPaused ? 'yes' : 'no'}</dd>
+            <dt className="text-text-muted">Level RMS</dt>
+            <dd className="text-text-primary">{audio.levelRms.toFixed(4)}</dd>
+            <dt className="text-text-muted">Consumer paused</dt>
+            <dd className="text-text-primary">{audio.consumerPaused ? 'yes' : 'no'}</dd>
           </dl>
         ) : (
-          <p>Waiting for audio stats…</p>
+          <p className="text-text-secondary">Waiting for audio stats…</p>
         )}
       </Section>
 

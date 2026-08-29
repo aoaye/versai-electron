@@ -109,17 +109,17 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-surface-elevated border border-white/10 rounded-lg shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
+      <div className="bg-background-elevated border border-border-subtle rounded-lg shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-md py-sm border-b border-white/10 flex justify-between items-center bg-surface">
-          <h2 className="text-sm font-bold text-white m-0 tracking-wide">
+        <div className="px-md py-sm border-b border-border-subtle flex justify-between items-center bg-background-secondary">
+          <h2 className="text-sm font-bold text-text-primary m-0 tracking-wide">
             {PROFILE_TITLES[profileId]} settings
           </h2>
           <Button
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="h-auto p-xs text-text-muted hover:text-white"
+            className="h-auto p-xs text-text-muted hover:text-text-primary"
             aria-label="Close"
           >
             <X size={16} weight="bold" />
@@ -127,7 +127,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
         </div>
 
         {/* Body */}
-        <div className="p-md flex flex-col gap-md overflow-y-auto">
+        <div className="p-md flex flex-col gap-md overflow-y-auto bg-background-elevated">
           {/* Display Assignment */}
           <div className="flex flex-col gap-xs">
             <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
@@ -140,8 +140,8 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                 onClick={() => setDisplayId(undefined)}
                 className={`flex items-center gap-sm p-sm rounded border text-left transition-colors h-auto justify-start ${
                   displayId === undefined
-                    ? 'bg-action-primary/20 border-action-primary text-white'
-                    : 'bg-surface border-white/10 text-text-muted hover:bg-white/5 hover:text-white'
+                    ? 'bg-action-primary/15 border-action-primary text-text-primary'
+                    : 'bg-background-field border-border-subtle text-text-secondary hover:bg-background-secondary hover:text-text-primary'
                 }`}
               >
                 <Monitor size={16} weight={displayId === undefined ? 'fill' : 'regular'} />
@@ -149,7 +149,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                   <span className="text-xs font-semibold">
                     {profileId === 'audience' ? 'This screen (windowed)' : 'Not Assigned'}
                   </span>
-                  <span className="text-[10px] opacity-70">
+                  <span className="text-[10px] text-text-muted">
                     {profileId === 'stream'
                       ? 'Opens a 1920×1080 capture window on the operator display'
                       : profileId === 'audience'
@@ -169,8 +169,8 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                     onClick={() => setDisplayId(d.id)}
                     className={`flex items-center gap-sm p-sm rounded border text-left transition-colors h-auto justify-start ${
                       displayId === d.id
-                        ? 'bg-action-primary/20 border-action-primary text-white'
-                        : 'bg-surface border-white/10 text-text-muted hover:bg-white/5 hover:text-white'
+                        ? 'bg-action-primary/15 border-action-primary text-text-primary'
+                        : 'bg-background-field border-border-subtle text-text-secondary hover:bg-background-secondary hover:text-text-primary'
                     }`}
                   >
                     <Monitor size={16} weight={displayId === d.id ? 'fill' : 'regular'} />
@@ -179,7 +179,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                         {d.label}
                         {d.isPrimary ? ' (Primary)' : ''}
                       </span>
-                      <span className="text-[10px] opacity-70">
+                      <span className="text-[10px] text-text-muted">
                         {d.bounds.width}×{d.bounds.height}
                         {conflict ? ` · In use by ${conflict}` : ''}
                       </span>
@@ -199,7 +199,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
               value={layout}
               onValueChange={(value) => setLayout(value as OutputProfile['layout'])}
             >
-              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -218,7 +218,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
               value={backgroundMode}
               onValueChange={(value) => setBackgroundMode(value as OutputProfile['backgroundMode'])}
             >
-              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -228,7 +228,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                 <SelectItem value="theme">Theme Background</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-[9px] text-text-muted/60 mt-2xs">
+            <span className="text-[9px] text-text-muted mt-2xs">
               Transparent mode recreates the stream window when applied.
             </span>
           </div>
@@ -242,7 +242,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
               disabled={!hasSecondary}
               onValueChange={(value) => setTranslationDisplay(value as TranslationDisplayMode)}
             >
-              <SelectTrigger className="w-full h-8 text-xs bg-surface border-white/10 text-white">
+              <SelectTrigger className="w-full h-8 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -251,7 +251,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                 <SelectItem value="both">Both translations</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-[9px] text-text-muted/60 mt-2xs">
+            <span className="text-[9px] text-text-muted mt-2xs">
               {hasSecondary
                 ? 'Choose which translation(s) appear on this output when scripture is live.'
                 : 'Set a secondary translation in the scripture library to enable dual-output modes.'}
@@ -260,12 +260,12 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
         </div>
 
         {/* Footer */}
-        <div className="px-md py-sm border-t border-white/10 flex justify-end gap-sm bg-surface">
+        <div className="px-md py-sm border-t border-border-subtle flex justify-end gap-sm bg-background-secondary">
           <Button
             variant="ghost"
             size="sm"
             onClick={onClose}
-            className="text-text-muted hover:text-white"
+            className="text-text-muted hover:text-text-primary"
           >
             Cancel
           </Button>

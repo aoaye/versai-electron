@@ -52,48 +52,68 @@ describe('WorkspaceHeader', () => {
     mockedWidth.mockReturnValue(1920)
   })
 
-  it('shows full labels at a wide header width', () => {
+  it('shows secondary categories and slide controls by default', () => {
     render(<WorkspaceHeader {...baseProps} />)
+    expect(screen.getByTestId('workspace-toolbar-secondary')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-context-slides')).toBeInTheDocument()
+    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Settings')).toBeInTheDocument()
+  })
+
+  it('swaps the primary middle for View tools when that category is selected', async () => {
+    const user = userEvent.setup()
+    render(<WorkspaceHeader {...baseProps} />)
+    await user.click(screen.getByTestId('toolbar-category-view'))
+    expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
     expect(screen.getByText('Monitor')).toBeInTheDocument()
     expect(screen.getByText('Timer')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('More header actions')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('toolbar-context-slides')).not.toBeInTheDocument()
   })
 
-  it('drops labels to icon-only before collapsing search', () => {
+  it('shows AI recording controls under the AI tools category', async () => {
+    const user = userEvent.setup()
+    render(<WorkspaceHeader {...baseProps} />)
+    await user.click(screen.getByTestId('toolbar-category-ai'))
+    expect(screen.getByTestId('toolbar-context-ai')).toBeInTheDocument()
+    expect(screen.getByTestId('start-recording')).toBeInTheDocument()
+  })
+
+  it('keeps Start Service on the primary bar regardless of category', async () => {
+    const user = userEvent.setup()
+    render(<WorkspaceHeader {...baseProps} />)
+    expect(screen.getByTestId('start-service')).toBeInTheDocument()
+    await user.click(screen.getByTestId('toolbar-category-style'))
+    expect(screen.getByTestId('start-service')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-context-style')).toBeInTheDocument()
+  })
+
+  it('keeps slide duration under Slide controls at compact widths (not on the general strip)', async () => {
+    const user = userEvent.setup()
+    mockedWidth.mockReturnValue(1024)
+    render(<WorkspaceHeader {...baseProps} />)
+    expect(screen.getByTestId('toolbar-context-slides')).toBeInTheDocument()
+    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
+    await user.click(screen.getByTestId('toolbar-category-view'))
+    expect(screen.queryByLabelText('Transition duration')).not.toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
+  })
+
+  it('keeps theme as a segmented control instead of flat overflow rows', async () => {
+    const user = userEvent.setup()
+    mockedWidth.mockReturnValue(1024)
+    render(<WorkspaceHeader {...baseProps} />)
+    expect(screen.getByLabelText('Theme')).toBeInTheDocument()
+    await user.click(screen.getByLabelText('More header actions'))
+    expect(screen.queryByText('Theme: Dark')).not.toBeInTheDocument()
+  })
+
+  it('shows only the save dot when the header is icon-only', () => {
     mockedWidth.mockReturnValue(1280)
     render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.queryByText('Monitor')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Toggle Output Display Panel')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
-    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
-  })
-
-  it('collapses search to an icon while keeping duration reachable', () => {
-    mockedWidth.mockReturnValue(1139)
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('More header actions')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
-  })
-
-  it('puts leftover actions in the overflow dropdown at the compact stage', async () => {
-    const user = userEvent.setup()
-    mockedWidth.mockReturnValue(1024)
-    render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
-    await user.click(screen.getByLabelText('More header actions'))
-    expect(screen.getByText('New Song')).toBeInTheDocument()
-    expect(screen.getByText('Theme: Dark')).toBeInTheDocument()
-    expect(screen.getByText('Transition: Fade')).toBeInTheDocument()
-  })
-
-  it('puts scripture style settings in the overflow menu on the compact stage', async () => {
-    const user = userEvent.setup()
-    mockedWidth.mockReturnValue(1024)
-    render(<WorkspaceHeader {...baseProps} activeLibraryTab="scriptures" />)
-    await user.click(screen.getByLabelText('More header actions'))
-    expect(screen.getByText('Style Settings')).toBeInTheDocument()
+    const chip = screen.getByTestId('workspace-save-indicator')
+    expect(chip).toHaveAttribute('aria-label', 'Saved')
+    expect(chip).not.toHaveTextContent('S')
+    expect(chip).not.toHaveTextContent('Saved')
   })
 })

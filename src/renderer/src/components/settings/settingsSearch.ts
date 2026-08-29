@@ -154,6 +154,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['transcript', 'asr', 'hide', 'panel', 'provisional']
   },
   {
+    id: 'live-transcription-backend',
+    section: 'audio',
+    label: 'Live transcription backend',
+    keywords: ['moonshine', 'whisper', 'asr', 'model', 'backend', 'quality']
+  },
+  {
     id: 'live-automation-level',
     section: 'audio',
     label: 'Automation level',

@@ -307,6 +307,11 @@ export interface AppSettings {
    */
   liveTranscriptVisible?: boolean
   /**
+   * Live ASR backend for operator A/B testing. Default moonshine-base (2000 ms window).
+   * Whisper is slower on many machines — intended for real-world comparison only.
+   */
+  liveTranscriptionBackend?: 'moonshine-base' | 'whisper-tiny-en'
+  /**
    * Local/org policy: preflight defaults to “record this service” when true.
    * Does not start recording by itself. Default false (VRS-141).
    */

@@ -54,9 +54,20 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   countdownIntervalId: null,
   autoAdvanceTimeoutId: null,
   loop: true,
-  setTransientPreviewSlides: (transientPreviewSlides) => set({ transientPreviewSlides }),
-  clearTransientPreviewSlides: () => set({ transientPreviewSlides: [] }),
-  setActiveSlideId: (activeSlideId) => set({ activeSlideId }),
+  setTransientPreviewSlides: (transientPreviewSlides) => {
+    const current = get().transientPreviewSlides
+    if (current === transientPreviewSlides) return
+    if (current.length === 0 && transientPreviewSlides.length === 0) return
+    set({ transientPreviewSlides })
+  },
+  clearTransientPreviewSlides: () => {
+    if (get().transientPreviewSlides.length === 0) return
+    set({ transientPreviewSlides: [] })
+  },
+  setActiveSlideId: (activeSlideId) => {
+    if (get().activeSlideId === activeSlideId) return
+    set({ activeSlideId })
+  },
   setLiveSlides: (liveSlides) => {
     set({ liveSlides })
     get().setupAutoAdvance()

@@ -1,7 +1,9 @@
 import { join, sep } from 'node:path'
 import { pcm16ToFloat32 } from '../../shared/audioPcm'
 import {
+  MOONSHINE_BASE_BACKEND_ID,
   MOONSHINE_TINY_BACKEND_ID,
+  WHISPER_TINY_EN_BACKEND_ID,
   type TranscriptionConfig,
   type TranscriptionEngine,
   type TranscriptionHypothesis,
@@ -127,13 +129,13 @@ export class TranscriptionHost {
 
     this.config = defaultTranscriptionConfig({
       ...partial,
-      backendId: partial?.backendId ?? MOONSHINE_TINY_BACKEND_ID
+      backendId: partial?.backendId ?? MOONSHINE_BASE_BACKEND_ID
     })
     this.error = null
     this.phase = 'loading'
 
     try {
-      ensureMoonshineBackendRegistered()
+      ensureTransformersAsrBackendsRegistered()
       const useInProcess = this.options.inProcess === true || !this.options.fork
       if (useInProcess) {
         await this.startInProcess()
@@ -346,11 +348,17 @@ export class TranscriptionHost {
   }
 }
 
-function ensureMoonshineBackendRegistered(): void {
-  if (hasTranscriptionBackend(MOONSHINE_TINY_BACKEND_ID)) return
-  registerTranscriptionBackend(MOONSHINE_TINY_BACKEND_ID, () =>
-    createMoonshineTranscriptionEngine()
-  )
+function ensureTransformersAsrBackendsRegistered(): void {
+  const factory = (): TranscriptionEngine => createMoonshineTranscriptionEngine()
+  for (const id of [
+    MOONSHINE_BASE_BACKEND_ID,
+    MOONSHINE_TINY_BACKEND_ID,
+    WHISPER_TINY_EN_BACKEND_ID
+  ]) {
+    if (!hasTranscriptionBackend(id)) {
+      registerTranscriptionBackend(id, factory)
+    }
+  }
 }
 
 export function resolveTranscriptionUtilityPath(fromDir: string): string {

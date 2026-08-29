@@ -39,6 +39,9 @@
   --action-success: #43f0cf;
   --action-warning: #ffb454;
   --action-danger: #f87171;
+  /* Save / autosave chip — true green & amber (action-success is brand teal). */
+  --save-success: #22c55e;
+  --save-warning: #f59e0b;
 
   /* shadcn/ui semantic tokens — mapped to VersAI palette */
   --foreground: var(--text-primary);
@@ -88,6 +91,8 @@
   --action-success: #3fe4c5;
   --action-warning: #ffb454;
   --action-danger: #dc2626;
+  --save-success: #16a34a;
+  --save-warning: #d97706;
 
   --foreground: var(--text-primary);
   --card: var(--background-elevated);

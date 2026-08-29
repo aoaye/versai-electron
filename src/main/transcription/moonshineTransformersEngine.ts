@@ -1,6 +1,6 @@
 import {
-  MOONSHINE_TINY_BACKEND_ID,
-  MOONSHINE_TINY_MODEL_ID,
+  MOONSHINE_BASE_BACKEND_ID,
+  MOONSHINE_BASE_MODEL_ID,
   type TranscriptionCapabilities,
   type TranscriptionConfig,
   defaultTranscriptionConfig
@@ -28,7 +28,7 @@ function textFromAsrResult(result: unknown): string {
   return ''
 }
 
-export const createTransformersMoonshineAsr: CreateAsrFn = async (config) => {
+export const createTransformersAsr: CreateAsrFn = async (config) => {
   let pipeline: (
     task: 'automatic-speech-recognition',
     model: string
@@ -47,12 +47,15 @@ export const createTransformersMoonshineAsr: CreateAsrFn = async (config) => {
   }
 }
 
+/** @deprecated Use createTransformersAsr */
+export const createTransformersMoonshineAsr = createTransformersAsr
+
 /**
- * Production Moonshine tiny window decoder. Inject `createAsr` in tests so CI
- * exercises this module without downloading weights.
+ * Transformers.js ONNX ASR window decoder (Moonshine / Whisper). Inject `createAsr`
+ * in tests so CI exercises this module without downloading weights.
  */
 export class MoonshineTransformersEngine {
-  readonly id = MOONSHINE_TINY_BACKEND_ID
+  private _id = MOONSHINE_BASE_BACKEND_ID
   readonly capabilities: TranscriptionCapabilities = {
     languages: ['en'],
     contextPrompt: false
@@ -63,23 +66,28 @@ export class MoonshineTransformersEngine {
   private readonly createAsr: CreateAsrFn
 
   constructor(options?: { createAsr?: CreateAsrFn }) {
-    this.createAsr = options?.createAsr ?? createTransformersMoonshineAsr
+    this.createAsr = options?.createAsr ?? createTransformersAsr
+  }
+
+  get id(): string {
+    return this._id
   }
 
   async start(config: TranscriptionConfig): Promise<void> {
     await this.stop()
     this.config = defaultTranscriptionConfig(config)
+    this._id = this.config.backendId || MOONSHINE_BASE_BACKEND_ID
     this.asr = await this.createAsr(this.config)
   }
 
-  /** Moonshine tiny Transformers path has no prompt API in v1 — intentional no-op. */
+  /** Transformers Moonshine/Whisper path has no prompt API in v1 — intentional no-op. */
   async updateContext(context: TranscriptionContext): Promise<void> {
     void context
   }
 
   async decodeWindow(pcm: Float32Array): Promise<string> {
     if (!this.asr) {
-      throw new Error('Moonshine engine is not started')
+      throw new Error('ASR engine is not started')
     }
     if (pcm.length === 0) return ''
     return this.asr(pcm, this.config.sampleRate)
@@ -90,6 +98,6 @@ export class MoonshineTransformersEngine {
   }
 
   get modelId(): string {
-    return this.config.modelId || MOONSHINE_TINY_MODEL_ID
+    return this.config.modelId || MOONSHINE_BASE_MODEL_ID
   }
 }

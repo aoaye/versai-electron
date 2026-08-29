@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { LiveTranscriptPanel } from '../../../src/renderer/src/components/workspace/LiveTranscriptPanel'
 import { useLiveTranscription } from '../../../src/renderer/src/hooks/useLiveTranscription'
@@ -78,6 +78,22 @@ describe('LiveTranscriptPanel', () => {
     expect(screen.queryByTestId('live-transcript-body')).not.toBeInTheDocument()
   })
 
+  it('does not offer a hide control; collapse is the operator surface', async () => {
+    render(<LiveTranscriptPanel />)
+    expect(screen.queryByTestId('live-transcript-hide')).not.toBeInTheDocument()
+  })
+
+  it('hosts live diagnostics in the same pane when diagnostics are enabled', async () => {
+    useSettingsStore.setState({
+      audioCaptureEnabled: true,
+      liveSuggestionDiagnosticsEnabled: true,
+      liveTranscriptVisible: true
+    })
+    render(<LiveTranscriptPanel />)
+    expect(await screen.findByTestId('live-diagnostics-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-transcript-hide')).not.toBeInTheDocument()
+  })
+
   it('wraps long lines instead of overflowing horizontally', async () => {
     ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
       success: true,
@@ -97,16 +113,10 @@ describe('LiveTranscriptPanel', () => {
     expect(stop).not.toHaveBeenCalled()
   })
 
-  it('hides via settings and does not call transcription.stop while capture stays on', async () => {
-    const updateSettings = jest
-      .fn()
-      .mockImplementation(async (patch: { liveTranscriptVisible?: boolean }) => {
-        useSettingsStore.setState(patch)
-      })
+  it('does not stop transcription when settings hide the panel while capture stays on', async () => {
     useSettingsStore.setState({
       audioCaptureEnabled: true,
-      liveTranscriptVisible: true,
-      updateSettings
+      liveTranscriptVisible: true
     })
 
     function Harness(): ReactElement {
@@ -119,9 +129,10 @@ describe('LiveTranscriptPanel', () => {
     await waitFor(() => expect(start).toHaveBeenCalled())
     expect(stop).not.toHaveBeenCalled()
 
-    fireEvent.click(await screen.findByTestId('live-transcript-hide'))
+    act(() => {
+      useSettingsStore.setState({ liveTranscriptVisible: false })
+    })
     await screen.findByTestId('live-transcript-hidden')
-    expect(updateSettings).toHaveBeenCalledWith({ liveTranscriptVisible: false })
     expect(stop).not.toHaveBeenCalled()
   })
 
