@@ -126,7 +126,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
               Show live transcript
             </Label>
             <p className="text-[10px] text-text-muted">
-              Operator panel in the output column. Hiding it does not stop capture or transcription.
+              Operator panel in the left stack. Hiding it does not stop capture or transcription.
             </p>
           </div>
           <Switch

@@ -46,6 +46,9 @@ Build reusable Button, Input, Modal, Panel, Toolbar, Tabs, SplitPane, Toast, Dro
 ### VRS-011 — Implement Responsive Panel Layout Engine
 Create resizable/collapsible workspace panels for service flow, output preview, and bottom browser zones. **Shipped collapse-only (correction 2026-08-17); real resizing → VRS-101, shrink defects → VRS-090.**
 
+### VRS-229 — Collapse left-stack panes and host the live transcript there
+Per-pane accordion collapse for Agenda and Library; move the VRS-139 live transcript into that left stack, starting collapsed. **Supersedes VRS-139's right-column placement (2026-08-29).**
+
 ### VRS-012 — Add Notification / Toast System
 Build lightweight user feedback for saves, imports, errors, warnings, and background tasks.
 
@@ -629,7 +632,7 @@ Speech/non-speech timing evidence only; VAD does not decide semantic boundaries.
 Committed text plus provisional tail, bounded rolling audio window, correction events.
 
 ### VRS-139 — Ship the Live Transcript Panel (Complete)
-Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription.
+Optional, compact, recent-lines view distinguishing provisional from committed text; hideable without disabling transcription. **Placement superseded 2026-08-29 by VRS-229** (moved from the output column into the left stack).
 
 ### VRS-140 — Add Transcription Context Layers (Complete)
 Global / session / mode / current / recent vocabulary biasing, mapped onto whatever the active provider supports.

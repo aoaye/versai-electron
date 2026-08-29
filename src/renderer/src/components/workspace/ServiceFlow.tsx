@@ -64,6 +64,8 @@ export interface ServiceFlowProps {
   onApplyTemplate?: () => void
   onSaveTemplate?: () => void
   dragHandle?: React.ReactNode
+  collapseControl?: React.ReactNode
+  collapsed?: boolean
   /** VRS-061: frequently used songs when the flow is empty */
   suggestedSongs?: { id: string; title: string }[]
   onAddSuggestedSong?: (id: string) => void
@@ -396,6 +398,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onApplyTemplate,
   onSaveTemplate,
   dragHandle,
+  collapseControl,
+  collapsed = false,
   suggestedSongs = [],
   onAddSuggestedSong,
   isOpeningProject = false
@@ -430,6 +434,7 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">
           {dragHandle}
+          {collapseControl}
           <span
             className={`text-[10px] font-black uppercase tracking-widest text-text-muted ${PANE_DENSITY_CLASS.labelVisible}`}
           >
@@ -557,74 +562,79 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
         </div>
       </div>
 
-      {/* Sortable list */}
-      <div
-        className={`flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto ${PANE_DENSITY_CLASS.padding}`}
-      >
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-            {items.map((item, index) => (
-              <SortableItem
-                key={item.id}
-                item={item}
-                index={index}
-                totalItems={items.length}
-                isActive={item.id === activeId}
-                isLive={item.id === liveId}
-                onSelect={onSelect}
-                onDoubleClickItem={onDoubleClickItem}
-                onRemoveItem={onRemoveItem}
-                onDuplicateItem={onDuplicateItem}
-                onRenameItem={onRenameItem}
-                onMoveUp={onMoveUp}
-                onMoveDown={onMoveDown}
-                onEditNotes={onEditNotes}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
-
-        {isOpeningProject && items.length === 0 && (
-          <div
-            className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center"
-            data-testid="opening-project-empty"
+      {!collapsed && (
+        <div
+          className={`flex min-h-0 flex-1 flex-col gap-[2px] overflow-y-auto ${PANE_DENSITY_CLASS.padding}`}
+        >
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
           >
-            <Spinner size={22} className="text-action-primary animate-spin" />
-            <span className="text-[10px] text-text-muted font-medium">Opening project…</span>
-          </div>
-        )}
+            <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+              {items.map((item, index) => (
+                <SortableItem
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  totalItems={items.length}
+                  isActive={item.id === activeId}
+                  isLive={item.id === liveId}
+                  onSelect={onSelect}
+                  onDoubleClickItem={onDoubleClickItem}
+                  onRemoveItem={onRemoveItem}
+                  onDuplicateItem={onDuplicateItem}
+                  onRenameItem={onRenameItem}
+                  onMoveUp={onMoveUp}
+                  onMoveDown={onMoveDown}
+                  onEditNotes={onEditNotes}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
 
-        {!isOpeningProject && items.length === 0 && (
-          <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center">
-            <Presentation size={28} weight="thin" className="text-text-muted opacity-50" />
-            <span className="text-[10px] text-text-muted font-medium opacity-70">
-              No items in service
-            </span>
-            <span className={`text-[9px] text-text-muted/70 ${PANE_DENSITY_CLASS.labelVisible}`}>
-              Click + to add agenda items
-            </span>
-            {suggestedSongs.length > 0 && onAddSuggestedSong && (
-              <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
-                <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">
-                  Frequently used
-                </span>
-                {suggestedSongs.slice(0, 5).map((song) => (
-                  <Button
-                    key={song.id}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onAddSuggestedSong(song.id)}
-                    className="w-full h-auto truncate justify-start text-left px-2xs py-[3px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated hover:border-action-primary/40 text-text-primary"
-                  >
-                    {song.title}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          {isOpeningProject && items.length === 0 && (
+            <div
+              className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center"
+              data-testid="opening-project-empty"
+            >
+              <Spinner size={22} className="text-action-primary animate-spin" />
+              <span className="text-[10px] text-text-muted font-medium">Opening project…</span>
+            </div>
+          )}
+
+          {!isOpeningProject && items.length === 0 && (
+            <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center">
+              <Presentation size={28} weight="thin" className="text-text-muted opacity-50" />
+              <span className="text-[10px] text-text-muted font-medium opacity-70">
+                No items in service
+              </span>
+              <span className={`text-[9px] text-text-muted/70 ${PANE_DENSITY_CLASS.labelVisible}`}>
+                Click + to add agenda items
+              </span>
+              {suggestedSongs.length > 0 && onAddSuggestedSong && (
+                <div className="mt-sm w-full max-w-[220px] px-sm flex flex-col gap-2xs text-left">
+                  <span className="text-[8px] font-bold uppercase tracking-wide text-text-muted">
+                    Frequently used
+                  </span>
+                  {suggestedSongs.slice(0, 5).map((song) => (
+                    <Button
+                      key={song.id}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onAddSuggestedSong(song.id)}
+                      className="w-full h-auto truncate justify-start text-left px-2xs py-[3px] rounded-sm text-[9px] font-medium border border-border-subtle bg-background-elevated hover:border-action-primary/40 text-text-primary"
+                    >
+                      {song.title}
+                    </Button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

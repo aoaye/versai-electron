@@ -175,6 +175,8 @@ export interface AutosaveProbeResult {
   autosaveDir: string | null
 }
 
+export type LeftPanelId = 'service-flow' | 'library-browser' | 'live-transcript'
+
 export interface PaneLayoutState {
   collapsed: boolean
   sizePct: number
@@ -285,6 +287,8 @@ export interface AppSettings {
   timerPresets?: number[]
   /** Left workspace panel stack order */
   leftPanelOrder?: string[]
+  /** Per-pane accordion collapse for the left stack (VRS-229). */
+  leftPanelCollapsed?: Partial<Record<LeftPanelId, boolean>>
   /** Quick Access strip collapse per library section */
   quickAccessCollapsed?: Partial<Record<'songs' | 'slides' | 'media', boolean>>
   /** Runtime live-audio capture. Off by default; does not uninstall models. */
@@ -297,7 +301,10 @@ export interface AppSettings {
   audioVadEnabled?: boolean
   /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */
   audioVadSensitivity?: number
-  /** Operator live transcript panel. Hide is UI-only; capture/ASR keep running. Default true. */
+  /**
+   * When false, the live transcript pane is omitted from the left stack.
+   * Hide is UI-only; capture/ASR keep running. Default true.
+   */
   liveTranscriptVisible?: boolean
   /**
    * Local/org policy: preflight defaults to “record this service” when true.

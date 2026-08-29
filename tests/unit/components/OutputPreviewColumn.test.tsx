@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  */
 import { useEffect } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { OutputPreviewColumn } from '../../../src/renderer/src/components/workspace/OutputPreviewColumn'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 
@@ -19,20 +19,17 @@ jest.mock('../../../src/renderer/src/components/suggestions/SuggestionCardStrip'
   SuggestionCardStrip: () => null
 }))
 
-jest.mock('../../../src/renderer/src/components/workspace/LiveTranscriptPanel', () => ({
-  LiveTranscriptPanel: () => (
-    <div data-testid="live-transcript-panel">
-      <button
-        type="button"
-        data-testid="live-transcript-hide"
-        onClick={() => {
-          void useSettingsStore.getState().updateSettings({ liveTranscriptVisible: false })
-        }}
-      >
-        Hide
-      </button>
-    </div>
-  )
+jest.mock('../../../src/renderer/src/hooks/useStabilizedTranscript', () => ({
+  useStabilizedTranscript: () => ({
+    display: { committedText: '', provisionalTail: '' },
+    retrieval: { committedText: '' },
+    revision: null,
+    policyId: 'local-agreement-2'
+  })
+}))
+
+jest.mock('../../../src/renderer/src/hooks/useLiveDiagnosticsFeed', () => ({
+  useLiveDiagnosticsFeed: jest.fn()
 }))
 
 describe('OutputPreviewColumn', () => {
@@ -40,19 +37,15 @@ describe('OutputPreviewColumn', () => {
     previewUnmount.mockClear()
     useSettingsStore.setState({
       liveTranscriptVisible: true,
-      updateSettings: async (patch) => {
-        useSettingsStore.setState(patch)
-      }
+      audioCaptureEnabled: false,
+      liveSuggestionDiagnosticsEnabled: false
     })
   })
 
-  it('keeps OutputPreview mounted when the transcript is hidden', () => {
+  it('does not host the live transcript; OutputPreview stays mounted', () => {
     render(<OutputPreviewColumn onAcceptSuggestion={jest.fn()} />)
     expect(screen.getByTestId('output-preview-stub')).toBeInTheDocument()
-    expect(screen.getByTestId('live-transcript-panel')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('live-transcript-hide'))
-    expect(screen.queryByTestId('live-transcript-panel')).toBeNull()
-    expect(screen.getByTestId('output-preview-stub')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-transcript-panel')).not.toBeInTheDocument()
     expect(previewUnmount).not.toHaveBeenCalled()
   })
 })

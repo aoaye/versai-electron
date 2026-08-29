@@ -13,6 +13,7 @@ export type PanelErrorArea =
   | 'service'
   | 'scripture'
   | 'editors'
+  | 'transcription'
 
 export interface PanelErrorBoundaryProps {
   area: PanelErrorArea
@@ -41,7 +42,8 @@ const AREA_LABELS: Record<PanelErrorArea, string> = {
   import: 'Import',
   service: 'Service flow',
   scripture: 'Scripture',
-  editors: 'Editor'
+  editors: 'Editor',
+  transcription: 'Live transcript'
 }
 
 function PanelErrorFallback({
