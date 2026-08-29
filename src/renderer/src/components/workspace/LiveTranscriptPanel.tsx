@@ -1,9 +1,7 @@
 import React, { useEffect, useRef } from 'react'
-import { EyeSlash } from '@phosphor-icons/react'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
-import { useSettingsStore } from '../../stores/settingsStore'
-import { Button } from '../ui'
+import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
 import { PANE_DENSITY_CLASS } from './paneDensity'
 import { recentCommittedLines } from './liveTranscriptText'
 
@@ -19,7 +17,6 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   collapsed = false
 }) => {
   const snapshot = useStabilizedTranscript()
-  const updateSettings = useSettingsStore((state) => state.updateSettings)
   const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
   const lines = recentCommittedLines(snapshot.display.committedText)
   const provisional = snapshot.display.provisionalTail.trim()
@@ -46,7 +43,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       className="@container flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background-elevated"
       aria-label="Live transcript"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2xs border-b border-border-subtle bg-background-secondary/40 px-md py-sm">
+      <header className="flex shrink-0 items-center gap-2xs border-b border-border-subtle bg-background-secondary/40 px-md py-sm">
         <div className="flex min-w-0 items-center gap-xs">
           {dragHandle}
           {collapseControl}
@@ -57,66 +54,56 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
             </span>
           </h2>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-auto shrink-0 px-2xs py-2xs text-text-muted"
-          aria-label="Hide live transcript"
-          data-testid="live-transcript-hide"
-          onClick={() => {
-            void updateSettings({ liveTranscriptVisible: false })
-          }}
-        >
-          <EyeSlash size={12} weight="bold" />
-        </Button>
       </header>
       {collapsed ? null : (
-        <div
-          ref={bodyRef}
-          onScroll={handleBodyScroll}
-          className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words ${PANE_DENSITY_CLASS.padding}`}
-          data-testid="live-transcript-body"
-        >
-          {transcriptionError ? (
-            <p
-              className="text-[11px] text-status-danger"
-              data-testid="live-transcript-error"
-              role="alert"
-            >
-              {transcriptionError}
-            </p>
-          ) : idle ? (
-            <p className="text-[11px] text-text-muted">Waiting for speech…</p>
-          ) : (
-            <>
-              {lines.length > 0 ? (
-                <div
-                  data-kind="committed"
-                  data-testid="live-transcript-committed"
-                  aria-label="Committed transcript"
-                  className="text-[12px] leading-snug text-text-primary"
-                >
-                  {lines.map((line, index) => (
-                    <p key={`${index}:${line.slice(0, 24)}`} className="mb-2xs last:mb-0">
-                      {line}
-                    </p>
-                  ))}
-                </div>
-              ) : null}
-              {provisional.length > 0 ? (
-                <p
-                  data-kind="provisional"
-                  data-testid="live-transcript-provisional"
-                  aria-label="Provisional transcript"
-                  aria-live="polite"
-                  className="mt-2xs text-[12px] italic leading-snug text-text-muted"
-                >
-                  {provisional}
-                </p>
-              ) : null}
-            </>
-          )}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div
+            ref={bodyRef}
+            onScroll={handleBodyScroll}
+            className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words ${PANE_DENSITY_CLASS.padding}`}
+            data-testid="live-transcript-body"
+          >
+            {transcriptionError ? (
+              <p
+                className="text-[11px] text-status-danger"
+                data-testid="live-transcript-error"
+                role="alert"
+              >
+                {transcriptionError}
+              </p>
+            ) : idle ? (
+              <p className="text-[11px] text-text-muted">Waiting for speech…</p>
+            ) : (
+              <>
+                {lines.length > 0 ? (
+                  <div
+                    data-kind="committed"
+                    data-testid="live-transcript-committed"
+                    aria-label="Committed transcript"
+                    className="text-[12px] leading-snug text-text-primary"
+                  >
+                    {lines.map((line, index) => (
+                      <p key={`${index}:${line.slice(0, 24)}`} className="mb-2xs last:mb-0">
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
+                {provisional.length > 0 ? (
+                  <p
+                    data-kind="provisional"
+                    data-testid="live-transcript-provisional"
+                    aria-label="Provisional transcript"
+                    aria-live="polite"
+                    className="mt-2xs text-[12px] italic leading-snug text-text-muted"
+                  >
+                    {provisional}
+                  </p>
+                ) : null}
+              </>
+            )}
+          </div>
+          <LiveDiagnosticsPanel embedded />
         </div>
       )}
     </section>

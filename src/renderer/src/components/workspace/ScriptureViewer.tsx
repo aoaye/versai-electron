@@ -148,8 +148,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   useEffect(() => {
     if (currentSlides.length === 0) {
-      if (onPreviewScripture) onPreviewScripture('', [])
-      else setTransientPreviewSlides([])
+      if (onPreviewScripture) onPreviewScripture('', currentSlides)
+      else setTransientPreviewSlides(currentSlides)
       return
     }
     if (!primaryTranslationId) return

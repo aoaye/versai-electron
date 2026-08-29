@@ -1,4 +1,8 @@
 import { useEffect } from 'react'
+import {
+  isLiveTranscriptionBackendId,
+  liveTranscriptionProfile
+} from '../../../shared/transcription'
 import { diagLog } from '../diagnostics/log'
 import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useSettingsStore } from '../stores/settingsStore'
@@ -6,6 +10,7 @@ import { useSettingsStore } from '../stores/settingsStore'
 /** Starts/stops the transcription host with live capture. Visibility of the panel is unrelated. */
 export function useLiveTranscription(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
+  const liveTranscriptionBackend = useSettingsStore((s) => s.liveTranscriptionBackend)
 
   useEffect(() => {
     if (!window.api?.transcription) return
@@ -15,7 +20,11 @@ export function useLiveTranscription(): void {
       return
     }
     let cancelled = false
-    void window.api.transcription.start({ policy: 'windowed', windowMs: 500 }).then((result) => {
+    const backend = isLiveTranscriptionBackendId(liveTranscriptionBackend)
+      ? liveTranscriptionBackend
+      : 'moonshine-base'
+    const profile = liveTranscriptionProfile(backend)
+    void window.api.transcription.start(profile).then((result) => {
       if (cancelled) return
       if (result && result.success === false) {
         const message = result.error?.message ?? 'Transcription failed to start'
@@ -35,5 +44,5 @@ export function useLiveTranscription(): void {
       cancelled = true
       void window.api.transcription?.stop()
     }
-  }, [audioCaptureEnabled])
+  }, [audioCaptureEnabled, liveTranscriptionBackend])
 }

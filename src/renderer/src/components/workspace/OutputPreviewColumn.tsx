@@ -3,7 +3,6 @@ import { isAutomationEnabled } from '../../../../shared/liveSuggestions/automati
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../ui'
-import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { OutputPreview } from './OutputPreview'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
@@ -14,9 +13,8 @@ export interface OutputPreviewColumnProps {
   onAcceptSuggestion: (card: HydratedSuggestion) => void
 }
 
-/** Right workspace column: preview, optional suggestions, and diagnostics. */
+/** Right workspace column: preview and optional suggestions. Diagnostics live in the left transcript pane. */
 export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcceptSuggestion }) => {
-  const diagnosticsEnabled = useSettingsStore((state) => state.liveSuggestionDiagnosticsEnabled)
   const audioCaptureEnabled = useSettingsStore((state) => state.audioCaptureEnabled)
   const automationLevel = useSettingsStore((state) => state.automationLevel)
   const suggestionCards = useLiveSuggestionStore((state) => state.cards.length)
@@ -60,7 +58,6 @@ export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcce
           </>
         ) : null}
       </ResizablePanelGroup>
-      {diagnosticsEnabled && audioCaptureEnabled ? <LiveDiagnosticsPanel /> : null}
     </div>
   )
 }

@@ -115,6 +115,10 @@ module.exports = {
           warning: 'var(--action-warning)',
           danger: 'var(--action-danger)'
         },
+        save: {
+          success: 'var(--save-success)',
+          warning: 'var(--save-warning)'
+        },
         status: {
           live: '#F43F5E',
           recording: '#EF4444',

@@ -42,10 +42,15 @@ describe('OutputPreviewColumn', () => {
     })
   })
 
-  it('does not host the live transcript; OutputPreview stays mounted', () => {
+  it('does not host the live transcript or diagnostics; OutputPreview stays mounted', () => {
+    useSettingsStore.setState({
+      audioCaptureEnabled: true,
+      liveSuggestionDiagnosticsEnabled: true
+    })
     render(<OutputPreviewColumn onAcceptSuggestion={jest.fn()} />)
     expect(screen.getByTestId('output-preview-stub')).toBeInTheDocument()
     expect(screen.queryByTestId('live-transcript-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('live-diagnostics-panel')).not.toBeInTheDocument()
     expect(previewUnmount).not.toHaveBeenCalled()
   })
 })

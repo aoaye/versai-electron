@@ -10,6 +10,9 @@ type UseAlignedScriptureSlidesArgs = BuildScriptureSlidesOptions & {
   verses: ScriptureVerseInfo[]
 }
 
+/** Stable empty list so consumers' effects do not re-fire on every render. */
+const EMPTY_SLIDES: ProjectSlide[] = []
+
 export function useAlignedScriptureSlides({
   enabled,
   verses,
@@ -22,7 +25,7 @@ export function useAlignedScriptureSlides({
   arrangement,
   secondaryTranslationLabel
 }: UseAlignedScriptureSlidesArgs): { slides: ProjectSlide[]; isAligning: boolean } {
-  const [slides, setSlides] = useState<ProjectSlide[]>([])
+  const [slides, setSlides] = useState<ProjectSlide[]>(EMPTY_SLIDES)
   const [resolvedKey, setResolvedKey] = useState<string | null>(null)
 
   const primaryOnlyOptions = useMemo(
@@ -38,7 +41,10 @@ export function useAlignedScriptureSlides({
   )
 
   const interimSlides = useMemo(
-    () => (enabled && verses.length > 0 ? buildScriptureSlides(verses, primaryOnlyOptions) : []),
+    () =>
+      enabled && verses.length > 0
+        ? buildScriptureSlides(verses, primaryOnlyOptions)
+        : EMPTY_SLIDES,
     [enabled, verses, primaryOnlyOptions]
   )
 
@@ -112,7 +118,7 @@ export function useAlignedScriptureSlides({
   ])
 
   if (!enabled || verses.length === 0) {
-    return { slides: [], isAligning: false }
+    return { slides: EMPTY_SLIDES, isAligning: false }
   }
 
   if (!secondaryTranslationId) {

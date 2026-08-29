@@ -37,6 +37,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioVadEnabled,
     audioVadSensitivity,
     liveTranscriptVisible,
+    liveTranscriptionBackend,
     recordingEnabledDefault,
     recordingRetentionDays,
     recordingMaxGb,
@@ -141,6 +142,37 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </div>
       </SettingsRow>
 
+      <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
+        <Label className="text-xs font-semibold text-text-secondary">
+          Live transcription backend
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Moonshine base (default, 2 s windows) for everyday use. Whisper tiny.en is slower and
+          intended for side-by-side quality checks; changing backend restarts capture ASR.
+        </p>
+        <Select
+          value={liveTranscriptionBackend ?? 'moonshine-base'}
+          onValueChange={(value) => {
+            void updateSettings({
+              liveTranscriptionBackend:
+                value === 'whisper-tiny-en' ? 'whisper-tiny-en' : 'moonshine-base'
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="Live transcription backend"
+            data-testid="live-transcription-backend-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="moonshine-base">Moonshine base</SelectItem>
+            <SelectItem value="whisper-tiny-en">Whisper tiny.en (test)</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
       <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
         <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
         <p className="text-[10px] text-text-muted">
@@ -189,8 +221,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
               Live suggestion diagnostics
             </Label>
             <p className="text-[10px] text-text-muted">
-              Shows trigger history, retrieval stats, and tracker state under the output column.
-              Export JSON for support or tuning sessions.
+              Shows trigger history, retrieval stats, and tracker state inside the live transcript
+              pane on the left. Export JSON for support or tuning sessions.
             </p>
           </div>
           <Switch

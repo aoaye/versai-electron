@@ -682,22 +682,32 @@ function App(): React.JSX.Element {
 
   const handlePreviewScripture = useCallback(
     (title: string, scriptureSlides: ProjectSlide[]): void => {
+      const presentation = usePresentationStore.getState()
+      const alreadyPreviewing =
+        presentation.transientPreviewSlides === scriptureSlides ||
+        (presentation.transientPreviewSlides.length === 0 && scriptureSlides.length === 0)
+
+      if (scriptureSlides.length === 0) {
+        if (!alreadyPreviewing) {
+          setTransientPreviewSlides(scriptureSlides)
+        }
+        setPreviewTitle(title)
+        return
+      }
+
       // Scripture viewer owns the center pane — clear foreground media overlay
       clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
       setTransientPreviewSlides(scriptureSlides)
-      const currentActiveId = usePresentationStore.getState().activeSlideId
+      const currentActiveId = presentation.activeSlideId
       const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
       if (!isAlreadyPreviewed) {
         setActiveSlideId(scriptureSlides[0]?.id || '')
       }
 
       const activeItem = items.find((it) => it.id === activeServiceId)
-      if (scriptureSlides.length === 0) {
-        return
-      }
       const storeSelection = {
         translationId: primaryTranslationId || selectedScripture.translationId || '',
         segments: selectedScripture.segments
