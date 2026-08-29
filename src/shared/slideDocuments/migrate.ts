@@ -1,0 +1,187 @@
+import type { ProjectSlide, SlideElement } from '../types'
+import { stableUuid } from './stableIds'
+import {
+  DEFAULT_REFERENCE_HEIGHT,
+  DEFAULT_REFERENCE_WIDTH,
+  NATIVE_DECK_SCHEMA_VERSION,
+  type NativeDeckDocument,
+  type NativeElement,
+  type NativeRichTextElement,
+  type NativeSlide,
+  type NativeSlideBackground,
+  type RichTextDocument
+} from './types'
+
+export interface LegacySlideDeck {
+  type?: string
+  loop?: boolean
+  slides: ProjectSlide[]
+}
+
+export interface MigrateNativeDeckOptions {
+  loop?: boolean
+}
+
+export const LEGACY_PROJECTION_GROUP_PREFIX = '__versai_legacy_projection__'
+export const LEGACY_FLAT_GROUP = `${LEGACY_PROJECTION_GROUP_PREFIX}:flat`
+export const LEGACY_LAYOUT_TEXT_GROUP = `${LEGACY_PROJECTION_GROUP_PREFIX}:layout-text:`
+export const LEGACY_LAYOUT_IMAGE_GROUP = `${LEGACY_PROJECTION_GROUP_PREFIX}:layout-image:`
+
+function richTextDocument(text: string, align?: SlideElement['align']): RichTextDocument {
+  return {
+    blocks: [
+      {
+        type: 'paragraph',
+        ...(align ? { align } : {}),
+        spans: [{ text }]
+      }
+    ]
+  }
+}
+
+function textElement(
+  slideId: string,
+  index: number,
+  text: string,
+  zIndex: number,
+  options?: {
+    id?: string
+    groupId?: string
+    source?: SlideElement
+  }
+): NativeRichTextElement {
+  const source = options?.source
+  const textStyle = {
+    ...(source?.color ? { color: source.color } : {}),
+    ...(source?.fontSize !== undefined ? { fontSize: source.fontSize } : {}),
+    ...(source?.fontFamily ? { fontFamily: source.fontFamily } : {})
+  }
+  return {
+    kind: 'richText',
+    id: options?.id || stableUuid(`native-deck:v1:element:${slideId}:${index}:richText`),
+    transform: source
+      ? { x: source.x, y: source.y, w: source.w, h: source.h }
+      : { x: 0, y: 0, w: 100, h: 100 },
+    zIndex,
+    ...(options?.groupId ? { groupId: options.groupId } : {}),
+    ...(Object.keys(textStyle).length > 0 ? { textStyle } : {}),
+    content: richTextDocument(text, source?.align)
+  }
+}
+
+function migrateElement(slideId: string, element: SlideElement, index: number): NativeElement {
+  const legacyId =
+    typeof (element as SlideElement & { id?: unknown }).id === 'string'
+      ? (element as SlideElement & { id: string }).id
+      : undefined
+  if (element.type === 'image') {
+    return {
+      kind: 'image',
+      id: legacyId || stableUuid(`native-deck:v1:element:${slideId}:${index}:image`),
+      transform: { x: element.x, y: element.y, w: element.w, h: element.h },
+      zIndex: index,
+      asset: { kind: 'path', path: element.imagePath || '' },
+      objectFit: 'contain'
+    }
+  }
+  return textElement(slideId, index, element.text || '', index, {
+    ...(legacyId ? { id: legacyId } : {}),
+    source: element
+  })
+}
+
+function migrateBackground(slide: ProjectSlide): NativeSlideBackground | undefined {
+  switch (slide.backgroundType) {
+    case 'color':
+      return { kind: 'color', color: slide.backgroundColor || '' }
+    case 'image':
+      return { kind: 'image', asset: { kind: 'path', path: slide.backgroundImage || '' } }
+    case 'video':
+      return { kind: 'video', asset: { kind: 'path', path: slide.backgroundImage || '' } }
+    case 'none':
+      return { kind: 'none' }
+    default:
+      return undefined
+  }
+}
+
+function migrateSlide(slide: ProjectSlide, slideIndex: number): NativeSlide {
+  const slideId =
+    typeof slide.id === 'string' && slide.id.length > 0
+      ? slide.id
+      : stableUuid(`native-deck:v1:slide:${slideIndex}`)
+  const legacyElements = Array.isArray(slide.elements) ? slide.elements : []
+  let elements: NativeElement[]
+
+  if (legacyElements.length > 0) {
+    elements = [
+      textElement(slideId, -1, slide.text || '', -1, {
+        groupId: LEGACY_FLAT_GROUP,
+        source: {
+          type: 'text',
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 100,
+          color: slide.textColor
+        }
+      }),
+      ...legacyElements.map((element, index) => migrateElement(slideId, element, index))
+    ]
+  } else {
+    const layout = slide.layout || 'text-only'
+    const layoutToken = slide.layout || 'unset'
+    elements = [
+      textElement(slideId, 0, slide.text || '', 0, {
+        groupId: `${LEGACY_LAYOUT_TEXT_GROUP}${layoutToken}`,
+        source: {
+          type: 'text',
+          x: 0,
+          y: 0,
+          w: 100,
+          h: 100,
+          color: slide.textColor
+        }
+      })
+    ]
+    if (slide.imagePath !== undefined) {
+      elements.push({
+        kind: 'image',
+        id: stableUuid(`native-deck:v1:element:${slideId}:1:image`),
+        transform: { x: 0, y: 0, w: 100, h: 100 },
+        zIndex: 1,
+        groupId: `${LEGACY_LAYOUT_IMAGE_GROUP}${layoutToken}`,
+        asset: { kind: 'path', path: slide.imagePath },
+        objectFit: layout === 'lower-third' ? 'cover' : 'contain'
+      })
+    }
+  }
+
+  const background = migrateBackground(slide)
+  return {
+    id: slideId,
+    ...(slide.notes !== undefined ? { notes: slide.notes } : {}),
+    ...(slide.transition !== undefined ? { transition: slide.transition } : {}),
+    ...(slide.transitionDuration !== undefined
+      ? { transitionDuration: slide.transitionDuration }
+      : {}),
+    ...(slide.duration !== undefined ? { duration: slide.duration } : {}),
+    ...(background ? { background } : {}),
+    elements
+  }
+}
+
+export function migrateNativeDeckDocument(
+  legacy: ProjectSlide[] | LegacySlideDeck,
+  options?: MigrateNativeDeckOptions
+): NativeDeckDocument {
+  void options
+  const slides = Array.isArray(legacy) ? legacy : legacy.slides
+  return {
+    schemaVersion: NATIVE_DECK_SCHEMA_VERSION,
+    referenceWidth: DEFAULT_REFERENCE_WIDTH,
+    referenceHeight: DEFAULT_REFERENCE_HEIGHT,
+    slides: slides.map(migrateSlide),
+    resources: []
+  }
+}

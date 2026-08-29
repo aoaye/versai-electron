@@ -13,6 +13,10 @@ import {
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import {
+  serializeNativeDeckEnvelope,
+  syncEditorSlidesIntoDocument
+} from '../../../../shared/slideDocuments'
 import { useToast } from '../ui/Toast'
 import {
   Button,
@@ -26,42 +30,13 @@ import {
   Textarea
 } from '../ui'
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
+import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
   onSave: (deckId: string, title: string, content: string) => Promise<void>
   onClose: () => void
   onDirtyChange?: (dirty: boolean) => void
-}
-
-const getInitialSlides = (content?: string): ProjectSlide[] => {
-  let parsed: ProjectSlide[] = []
-  if (content) {
-    try {
-      const data = JSON.parse(content)
-      if (data && typeof data === 'object' && !Array.isArray(data)) {
-        parsed = data.slides || []
-      } else if (Array.isArray(data)) {
-        parsed = data
-      }
-    } catch (e) {
-      console.error('Failed to parse slide content:', e)
-    }
-  }
-
-  if (parsed.length === 0) {
-    parsed = [{ id: `slide-${Date.now()}-1`, text: 'Slide 1 Content' }]
-  }
-
-  return parsed.map((slide) => ({
-    layout: 'text-only' as const,
-    textColor: '#ffffff',
-    backgroundType: 'color' as const,
-    backgroundColor: '#000000',
-    transition: 'fade' as const,
-    duration: 0,
-    ...slide
-  }))
 }
 
 const BG_PRESETS = [
@@ -88,34 +63,42 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 }) => {
   const { toast } = useToast()
 
-  // Parsing slides from content
+  const [initialDeck] = useState(() =>
+    parseSlideDeckContent(deck.content, {
+      emptyFallback: { id: `slide-${Date.now()}-1`, text: 'Slide 1 Content' }
+    })
+  )
   const [slides, setSlides] = useState<ProjectSlide[]>(() =>
-    getInitialSlides(deck.content || undefined)
+    initialDeck.slides.map((slide) => ({
+      layout: 'text-only' as const,
+      textColor: '#ffffff',
+      backgroundType: 'color' as const,
+      backgroundColor: '#000000',
+      transition: 'fade' as const,
+      duration: 0,
+      ...slide
+    }))
   )
   const [title, setTitle] = useState(deck.title)
-  const [selectedSlideId, setSelectedSlideId] = useState<string>(() => {
-    const initial = getInitialSlides(deck.content || undefined)
-    return initial[0]?.id || ''
-  })
+  const [selectedSlideId, setSelectedSlideId] = useState<string>(
+    () => initialDeck.slides[0]?.id || ''
+  )
   const [isDirty, setIsDirty] = useState(false)
 
-  const [loop, setLoop] = useState<boolean>(() => {
-    if (deck.content) {
-      try {
-        const data = JSON.parse(deck.content)
-        if (data && typeof data === 'object' && !Array.isArray(data)) {
-          return data.loop !== undefined ? data.loop : true
-        }
-      } catch (e) {
-        console.error('Failed to parse loop setting:', e)
-      }
-    }
-    return true
-  })
+  const [loop, setLoop] = useState<boolean>(initialDeck.loop)
+  const baseDocument = initialDeck.document
 
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
+
+  useEffect(() => {
+    if (initialDeck.compatibility && !initialDeck.compatibility.ok) {
+      toast(initialDeck.compatibility.message, 'danger')
+    }
+    // Only on mount for this deck open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const activeSlide = slides.find((s) => s.id === selectedSlideId) || slides[0]
 
@@ -230,11 +213,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       return
     }
 
-    const payload = JSON.stringify({
-      type: 'native',
-      loop,
-      slides
-    })
+    const payload = serializeNativeDeckEnvelope(
+      syncEditorSlidesIntoDocument(slides, baseDocument),
+      loop
+    )
 
     try {
       await onSave(deck.id, title.trim(), payload)

@@ -37,6 +37,10 @@ import { Modal, Input, Button } from '../ui'
 import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
+import {
+  migrateNativeDeckDocument,
+  serializeNativeDeckEnvelope
+} from '../../../../shared/slideDocuments'
 import { usePresentLive } from '../../live/usePresentLive'
 import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
 import { createThumbnailQueue } from '../../utils/thumbnailQueue'
@@ -818,12 +822,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 }
               }
             )
-            const payload = {
-              type: 'native',
-              loop: parsed.loop !== undefined ? parsed.loop : true,
-              slides: nativeSlides
-            }
-            await window.api.slides.update(deck.id, { content: JSON.stringify(payload) })
+            const payload = serializeNativeDeckEnvelope(
+              migrateNativeDeckDocument(nativeSlides),
+              parsed.loop !== undefined ? parsed.loop : true
+            )
+            await window.api.slides.update(deck.id, { content: payload })
             toast(`Converted "${deck.title}" to a native editable deck`, 'success')
             fetchSlides()
           } catch (e) {
