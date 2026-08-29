@@ -11,7 +11,6 @@ import { registerProjectHandlers } from './handlers/project'
 import { registerBibleHandlers } from './handlers/bible'
 import { registerMediaHandlers } from './handlers/media'
 import { registerOutputHandlers } from './handlers/outputs'
-import { registerCanonicalHandlers } from './handlers/canonical'
 import { registerRetrievalHandlers } from './handlers/retrieval'
 import { registerAudioHandlers } from './handlers/audio'
 import { registerTranscriptionHandlers } from './handlers/transcription'
@@ -33,7 +32,6 @@ export function registerIpcHandlers(): void {
   registerBibleHandlers()
   registerMediaHandlers()
   registerOutputHandlers()
-  registerCanonicalHandlers()
   registerRetrievalHandlers()
   registerAudioHandlers()
   registerTranscriptionHandlers()

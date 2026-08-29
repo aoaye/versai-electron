@@ -6,7 +6,6 @@ import { installMediaPermissionHandler } from './audio/mediaPermissions'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase, isDatabaseInitialized, markInterruptedOnStartup } from '../db'
-import { startCanonicalBackfill } from './canonicalBackfillDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
@@ -33,7 +32,6 @@ function createWindow(): void {
     if (!isDatabaseInitialized()) {
       return
     }
-    startCanonicalBackfill()
     startVerseTextDerivation()
     startChunkGeneration()
   })

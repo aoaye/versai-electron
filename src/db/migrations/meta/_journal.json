@@ -155,6 +155,13 @@
       "when": 1788100000000,
       "tag": "0021_favorite_segments_json",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1788200000000,
+      "tag": "0022_bible_verses_drop_book_columns",
+      "breakpoints": true
     }
   ]
 }

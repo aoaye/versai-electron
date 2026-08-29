@@ -114,7 +114,7 @@ export const media = sqliteTable('media', {
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
 })
 
-// Canonical verse backfill progress keys (canonical_backfill:*). Not app UI settings — those live in electron-store.
+// App/feature key-value settings (e.g. verse-text derivation progress). Not electron-store UI settings.
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull()
@@ -146,8 +146,6 @@ export const bibleVerses = sqliteTable(
       .notNull()
       .references(() => bibleTranslations.id, { onDelete: 'cascade' }),
     bookNumber: integer('book_number').notNull(), // 1-66
-    bookName: text('book_name').notNull(), // e.g. 'Genesis'
-    bookAbbreviation: text('book_abbreviation').notNull(), // e.g. 'Gen'
     chapter: integer('chapter').notNull(),
     verse: integer('verse').notNull(),
     text: text('text').notNull(),

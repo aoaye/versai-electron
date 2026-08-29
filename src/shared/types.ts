@@ -457,7 +457,6 @@ export type {
   VersaiAudioApi,
   VersaiAudienceApi,
   VersaiBibleApi,
-  VersaiCanonicalApi,
   VersaiRetrievalApi,
   VersaiDiagnosticsApi,
   VersaiDisplayApi,
@@ -536,22 +535,6 @@ export interface FavoriteScriptureInfo {
   verseEnd: number
   segments: VerseSegment[]
   createdAt: Date
-}
-
-export type CanonicalBackfillStatus = 'pending' | 'in_progress' | 'complete'
-
-export interface TranslationBackfillStatus {
-  translationId: string
-  status: CanonicalBackfillStatus
-  lastRowid: number
-  mapped: number
-  exceptions: number
-  pending: number
-}
-
-export interface CanonicalBackfillProgressEvent extends TranslationBackfillStatus {
-  processed: number
-  complete: boolean
 }
 
 export type ChunkGenerationStatus = 'pending' | 'in_progress' | 'complete'

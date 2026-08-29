@@ -1,8 +1,14 @@
 import { eq, and, asc, like, gte, lte, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
-import { bibleVerses, favoriteScriptures } from '../schema'
+import { bibleTranslations, bibleVerses, favoriteScriptures } from '../schema'
+import { mapBibleVerse } from '../mapBibleVerse'
 import { parseCanonicalVerseId } from '../../shared/retrieval/canonicalRef'
-import { getBookNumberForId } from './bookAliasRepository'
+import {
+  getBookAbbreviationForNumber,
+  getBookDisplayNameForNumber,
+  getBookNumberForId
+} from './bookAliasRepository'
+import { resolveAliasLanguageTag } from '../../shared/bookAliasNormalization'
 import {
   CANONICAL_VERSE_RANGE_MAX_SPAN,
   getCanonicalVerse,
@@ -37,11 +43,18 @@ const verseSelect = {
   id: bibleVerses.id,
   translationId: bibleVerses.translationId,
   bookNumber: bibleVerses.bookNumber,
-  bookName: bibleVerses.bookName,
-  bookAbbreviation: bibleVerses.bookAbbreviation,
   chapter: bibleVerses.chapter,
   verse: bibleVerses.verse,
   text: bibleVerses.text
+}
+
+function getTranslationLanguageTag(translationId: string): string {
+  const row = getDb()
+    .select({ languageTag: bibleTranslations.languageTag })
+    .from(bibleTranslations)
+    .where(eq(bibleTranslations.id, translationId))
+    .get()
+  return resolveAliasLanguageTag(row?.languageTag)
 }
 
 function expandCanonicalRef(ref: CanonicalRef): string[] {
@@ -116,17 +129,21 @@ function mapFavoriteRow(row: typeof favoriteScriptures.$inferSelect): FavoriteSc
  */
 export async function getBooksForTranslation(translationId: string): Promise<ScriptureBookInfo[]> {
   const db = getDb()
+  const languageTag = getTranslationLanguageTag(translationId)
   return db
     .select({
-      bookNumber: bibleVerses.bookNumber,
-      bookName: bibleVerses.bookName,
-      bookAbbreviation: bibleVerses.bookAbbreviation
+      bookNumber: bibleVerses.bookNumber
     })
     .from(bibleVerses)
     .where(eq(bibleVerses.translationId, translationId))
-    .groupBy(bibleVerses.bookNumber, bibleVerses.bookName, bibleVerses.bookAbbreviation)
+    .groupBy(bibleVerses.bookNumber)
     .orderBy(asc(bibleVerses.bookNumber))
     .all()
+    .map(({ bookNumber }) => ({
+      bookNumber,
+      bookName: getBookDisplayNameForNumber(bookNumber, languageTag),
+      bookAbbreviation: getBookAbbreviationForNumber(bookNumber, languageTag)
+    }))
 }
 
 /**
@@ -198,12 +215,14 @@ export async function getVersesByRange(
     }
   }
 
+  const languageTag = getTranslationLanguageTag(translationId)
   return db
     .select(verseSelect)
     .from(bibleVerses)
     .where(and(...conditions))
     .orderBy(asc(bibleVerses.verse))
     .all()
+    .map((row) => mapBibleVerse(row, languageTag))
 }
 
 /**
@@ -221,6 +240,7 @@ export async function getVersesByCanonicalIds(
 
   const uniqueIds = [...new Set(orderedIds)]
   const db = getDb()
+  const languageTag = getTranslationLanguageTag(translationId)
   const rows = db
     .select({
       ...verseSelect,
@@ -243,16 +263,7 @@ export async function getVersesByCanonicalIds(
   for (const id of orderedIds) {
     const row = lookup.get(id)
     if (row) {
-      result.push({
-        id: row.id,
-        translationId: row.translationId,
-        bookNumber: row.bookNumber,
-        bookName: row.bookName,
-        bookAbbreviation: row.bookAbbreviation,
-        chapter: row.chapter,
-        verse: row.verse,
-        text: row.text
-      })
+      result.push(mapBibleVerse(row, languageTag))
     }
   }
   return result
@@ -334,23 +345,16 @@ export async function getVersesByBook(
   bookNumber: number
 ): Promise<ScriptureVerseInfo[]> {
   const db = getDb()
+  const languageTag = getTranslationLanguageTag(translationId)
   return db
-    .select({
-      id: bibleVerses.id,
-      translationId: bibleVerses.translationId,
-      bookNumber: bibleVerses.bookNumber,
-      bookName: bibleVerses.bookName,
-      bookAbbreviation: bibleVerses.bookAbbreviation,
-      chapter: bibleVerses.chapter,
-      verse: bibleVerses.verse,
-      text: bibleVerses.text
-    })
+    .select(verseSelect)
     .from(bibleVerses)
     .where(
       and(eq(bibleVerses.translationId, translationId), eq(bibleVerses.bookNumber, bookNumber))
     )
     .orderBy(asc(bibleVerses.chapter), asc(bibleVerses.verse))
     .all()
+    .map((row) => mapBibleVerse(row, languageTag))
 }
 
 /**
@@ -362,22 +366,15 @@ export async function searchVerses(
   limit = 100
 ): Promise<ScriptureVerseInfo[]> {
   const db = getDb()
+  const languageTag = getTranslationLanguageTag(translationId)
   return db
-    .select({
-      id: bibleVerses.id,
-      translationId: bibleVerses.translationId,
-      bookNumber: bibleVerses.bookNumber,
-      bookName: bibleVerses.bookName,
-      bookAbbreviation: bibleVerses.bookAbbreviation,
-      chapter: bibleVerses.chapter,
-      verse: bibleVerses.verse,
-      text: bibleVerses.text
-    })
+    .select(verseSelect)
     .from(bibleVerses)
     .where(and(eq(bibleVerses.translationId, translationId), like(bibleVerses.text, `%${query}%`)))
     .orderBy(asc(bibleVerses.bookNumber), asc(bibleVerses.chapter), asc(bibleVerses.verse))
     .limit(limit)
     .all()
+    .map((row) => mapBibleVerse(row, languageTag))
 }
 
 /**

@@ -29,7 +29,6 @@ import {
   type HydratedCanonicalRef
 } from '../../../db/repositories/scriptureRepository'
 import { getMainWindow } from '../../windowManager'
-import { scheduleCanonicalBackfill } from '../../canonicalBackfillDriver'
 import { scheduleVerseTextDerivation } from '../../verseTextDerivationDriver'
 import { scheduleChunkGeneration } from '../../chunkGenerationDriver'
 import { parseScriptureReferenceQuery } from '../../referenceParserService'
@@ -97,7 +96,6 @@ export function registerBibleHandlers(): void {
         }
       )
         .then(() => {
-          scheduleCanonicalBackfill()
           scheduleVerseTextDerivation()
           scheduleChunkGeneration()
         })

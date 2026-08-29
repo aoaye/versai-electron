@@ -39,8 +39,6 @@ function insertVerse(
       id,
       translationId,
       bookNumber,
-      bookName: 'Book',
-      bookAbbreviation: 'Bk',
       chapter,
       verse,
       text,
@@ -179,7 +177,7 @@ describe('scriptureAlignmentRepository', () => {
       status: 'aligned',
       block: {
         label: 'ESV',
-        reference: 'Book 3:16',
+        reference: 'John 3:16',
         text: 'secondary'
       }
     })

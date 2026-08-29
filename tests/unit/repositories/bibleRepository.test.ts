@@ -1,6 +1,5 @@
-import { eq } from 'drizzle-orm'
 import { installBibleTranslationAsync } from '../../../src/db/repositories/bibleRepository'
-import { bibleVerses } from '../../../src/db/schema'
+import { bibleVerses, verseMapExceptions } from '../../../src/db/schema'
 import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
 import { getDb } from '../../../src/db/db'
 
@@ -13,7 +12,7 @@ describe('installBibleTranslationAsync', () => {
     closeActiveTestDatabase()
   })
 
-  it('stores book abbreviations from book_aliases when installing verses', async () => {
+  it('maps canonical verse ids when installing verses', async () => {
     await installBibleTranslationAsync(
       'TST',
       'Test Bible',
@@ -31,12 +30,35 @@ describe('installBibleTranslationAsync', () => {
       () => {}
     )
 
-    const verse = getDb()
-      .select({ bookAbbreviation: bibleVerses.bookAbbreviation })
-      .from(bibleVerses)
-      .where(eq(bibleVerses.id, 'TST-43-3-16'))
-      .get()
+    const verse = getDb().select().from(bibleVerses).get()
 
-    expect(verse?.bookAbbreviation).toBe('JHN')
+    expect(verse?.canonicalVerseId).toBe('JHN.3.16')
+    expect(getDb().select().from(verseMapExceptions).all()).toHaveLength(0)
+  })
+
+  it('records an exception when an installed verse cannot map directly', async () => {
+    await installBibleTranslationAsync(
+      'TST',
+      'Test Bible',
+      'English',
+      'en',
+      [
+        {
+          bookNumber: 99,
+          bookName: 'Unknown',
+          chapter: 1,
+          verse: 1,
+          text: 'Unmapped verse'
+        }
+      ],
+      () => {}
+    )
+
+    expect(getDb().select().from(bibleVerses).get()?.canonicalVerseId).toBeNull()
+    expect(getDb().select().from(verseMapExceptions).get()).toMatchObject({
+      translationId: 'TST',
+      bibleVerseId: 'TST-99-1-1',
+      reason: 'unknown_book_number'
+    })
   })
 })

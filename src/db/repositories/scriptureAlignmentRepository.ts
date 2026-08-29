@@ -1,6 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import { getDb } from '../db'
-import { bibleVerses } from '../schema'
+import { mapBibleVerse } from '../mapBibleVerse'
+import { bibleTranslations, bibleVerses } from '../schema'
+import { resolveAliasLanguageTag } from '../../shared/bookAliasNormalization'
 import {
   resolveInTranslation,
   toCanonical,
@@ -16,11 +18,18 @@ const verseSelect = {
   id: bibleVerses.id,
   translationId: bibleVerses.translationId,
   bookNumber: bibleVerses.bookNumber,
-  bookName: bibleVerses.bookName,
-  bookAbbreviation: bibleVerses.bookAbbreviation,
   chapter: bibleVerses.chapter,
   verse: bibleVerses.verse,
   text: bibleVerses.text
+}
+
+function translationLanguageTag(translationId: string): string {
+  const translation = getDb()
+    .select({ languageTag: bibleTranslations.languageTag })
+    .from(bibleTranslations)
+    .where(eq(bibleTranslations.id, translationId))
+    .get()
+  return resolveAliasLanguageTag(translation?.languageTag)
 }
 
 function localFromPrimary(verse: ScriptureVerseInfo): LocalVerseAddress {
@@ -58,7 +67,7 @@ function fetchVerseAt(
       )
     )
     .get()
-  return row ?? null
+  return row ? mapBibleVerse(row, translationLanguageTag(translationId)) : null
 }
 
 function fetchVerseById(bibleVerseId: string): ScriptureVerseInfo | null {
@@ -67,7 +76,7 @@ function fetchVerseById(bibleVerseId: string): ScriptureVerseInfo | null {
     .from(bibleVerses)
     .where(eq(bibleVerses.id, bibleVerseId))
     .get()
-  return row ?? null
+  return row ? mapBibleVerse(row, translationLanguageTag(row.translationId)) : null
 }
 
 function formatCanonicalSpanReference(bookName: string, startId: string, endId: string): string {

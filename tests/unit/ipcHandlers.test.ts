@@ -60,7 +60,6 @@ describe('IPC Handlers Registration', () => {
       'project:autosave',
       'project:autosave:probe',
       'project:autosave:discard',
-      'canonical:getBackfillStatus',
       'audio:get-stats',
       'audio:get-vad-snapshot',
       'audio:reset-vad-session',

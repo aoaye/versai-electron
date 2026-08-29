@@ -17,7 +17,6 @@ import {
 import { rederiveVerseText } from '../../../src/db/migrateVerseText'
 import { resetChunkGeneration } from '../../../src/db/migrateChunks'
 import { uninstallBible } from '../../../src/db/repositories/bibleRepository'
-import { backfillTranslation } from '../../../src/db/migrateCanonicalVerses'
 import { FtsLexicalSearchEngine } from '../../../src/main/retrieval/lexicalSearchEngine'
 import { buildFtsMatchQuery } from '../../../src/db/songFtsHelpers'
 import { toSearchText, normalizeVerseText } from '../../../src/shared/textNormalization'
@@ -54,8 +53,6 @@ function seedTranslation(
         id: `${id}-${verse.bookNumber}-${verse.chapter}-${verse.verse}`,
         translationId: id,
         bookNumber: verse.bookNumber,
-        bookName: 'John',
-        bookAbbreviation: 'Jhn',
         chapter: verse.chapter,
         verse: verse.verse,
         text: verse.text,
@@ -282,9 +279,9 @@ describe('VRS-129 lexical FTS retrieval', () => {
 
     const insert = getSqlite().prepare(
       `INSERT INTO bible_verses (
-         id, translation_id, book_number, book_name, book_abbreviation,
-         chapter, verse, text, normalized_text, search_text, canonical_verse_id
-       ) VALUES (?, 'WEB', 1, 'Genesis', 'Gen', 1, ?, ?, ?, ?, ?)`
+         id, translation_id, book_number, chapter, verse, text,
+         normalized_text, search_text, canonical_verse_id
+       ) VALUES (?, 'WEB', 1, 1, ?, ?, ?, ?, ?)`
     )
     const tx = getSqlite().transaction(() => {
       for (let i = 1; i <= PROTESTANT_FULL_VERSE_COUNT; i += 1) {
@@ -433,41 +430,5 @@ describe('VRS-129 lexical FTS retrieval', () => {
           .get() as { c: number }
       ).c
     ).toBe(1)
-  })
-
-  it('rebuilds FTS after canonical backfill assigns verse ids', () => {
-    createTestDatabase({ seedCanonical: true })
-    seedTranslation('WEB', [
-      {
-        verseId: 'JHN.3.16',
-        bookNumber: 43,
-        chapter: 3,
-        verse: 16,
-        text: 'For God so loved the world',
-        canonicalVerseId: 'JHN.3.16'
-      }
-    ])
-    getDb()
-      .update(bibleVerses)
-      .set({ canonicalVerseId: null })
-      .where(eq(bibleVerses.id, 'WEB-43-3-16'))
-      .run()
-    rebuildVerseFtsForTranslation('WEB')
-    expect(
-      (
-        getSqlite()
-          .prepare(`SELECT COUNT(*) AS c FROM scripture_fts WHERE translation_id = 'WEB'`)
-          .get() as { c: number }
-      ).c
-    ).toBe(0)
-
-    let result = backfillTranslation('WEB', 50)
-    while (!result.complete && result.processed > 0) {
-      result = backfillTranslation('WEB', 50)
-    }
-
-    expect(new FtsLexicalSearchEngine().search('loved', ['WEB'], 5)[0]?.canonicalVerseId).toBe(
-      'JHN.3.16'
-    )
   })
 })

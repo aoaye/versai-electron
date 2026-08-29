@@ -5,6 +5,8 @@ import path from 'path'
 import * as schema from '../../../src/db/schema'
 import { seedCanonicalScripture } from '../../../src/db/seedCanonicalScripture'
 import { seedBookAliases } from '../../../src/db/seedBookAliases'
+import { seedVerseAlignments } from '../../../src/db/seedVerseAlignments'
+import { finalizeCanonicalBibleVersesCleanup } from '../../../src/db/finalizeCanonicalMigration'
 import { setDbInstance, setSqliteInstance } from '../../../src/db/db'
 import { sqliteDatabaseOptions } from '../../../src/db/sqliteNativeBinding'
 
@@ -28,11 +30,10 @@ export function insertSampleKjvVerse(db: ReturnType<typeof drizzle<typeof schema
       id: 'KJV-43-3-16',
       translationId: 'KJV',
       bookNumber: 43,
-      bookName: 'John',
-      bookAbbreviation: 'Jhn',
       chapter: 3,
       verse: 16,
-      text: 'For God so loved the world'
+      text: 'For God so loved the world',
+      canonicalVerseId: 'JHN.3.16'
     })
     .run()
 }
@@ -40,29 +41,34 @@ export function insertSampleKjvVerse(db: ReturnType<typeof drizzle<typeof schema
 export function createTestDatabase(options?: {
   seedCanonical?: boolean
   preexistingBible?: boolean
+  finalizeCanonical?: boolean
 }): ReturnType<typeof drizzle<typeof schema>> {
   const seedCanonical = options?.seedCanonical ?? true
   const preexistingBible = options?.preexistingBible ?? false
+  const finalizeCanonical = options?.finalizeCanonical ?? true
 
   closeActiveTestDatabase()
 
   const sqlite = new Database(':memory:', sqliteDatabaseOptions())
   sqlite.pragma('foreign_keys = ON')
   const db = drizzle(sqlite, { schema })
-  migrate(db, { migrationsFolder })
-
-  if (preexistingBible) {
-    insertSampleKjvVerse(db)
-  }
-
-  if (seedCanonical) {
-    seedCanonicalScripture(db)
-    seedBookAliases(db)
-  }
-
   activeSqlite = sqlite
   setDbInstance(db)
   setSqliteInstance(sqlite)
+  migrate(db, { migrationsFolder })
+
+  if (seedCanonical) {
+    seedCanonicalScripture(db)
+    seedVerseAlignments(db)
+    seedBookAliases(db)
+  }
+
+  if (finalizeCanonical) {
+    finalizeCanonicalBibleVersesCleanup()
+  }
+  if (preexistingBible) {
+    insertSampleKjvVerse(db)
+  }
   return db
 }
 

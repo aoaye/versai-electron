@@ -57,8 +57,6 @@ import type {
   StagePayload,
   StreamPayload,
   UpdateStatus,
-  CanonicalBackfillProgressEvent,
-  TranslationBackfillStatus,
   PivotChunkGenerationStatus,
   ChunkGenerationProgressEvent,
   ModelInstallProgressEvent,
@@ -480,11 +478,6 @@ export interface VersaiMediaApi {
   ) => () => void
 }
 
-export interface VersaiCanonicalApi {
-  getBackfillStatus: () => Promise<IpcResponse<TranslationBackfillStatus[]>>
-  onBackfillProgress: (callback: (payload: CanonicalBackfillProgressEvent) => void) => () => void
-}
-
 export interface VersaiRetrievalApi {
   getChunkGenerationStatus: () => Promise<IpcResponse<PivotChunkGenerationStatus>>
   startChunkGeneration: (types: string[]) => Promise<IpcResponse<PivotChunkGenerationStatus>>
@@ -528,7 +521,6 @@ export interface VersaiAPI {
   audience: VersaiAudienceApi
   stage: VersaiStageApi
   bible: VersaiBibleApi
-  canonical: VersaiCanonicalApi
   retrieval: VersaiRetrievalApi
   slides: VersaiSlidesApi
   media: VersaiMediaApi

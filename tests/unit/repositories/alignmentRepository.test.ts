@@ -49,8 +49,6 @@ function insertVerse(
       id,
       translationId,
       bookNumber,
-      bookName: 'Book',
-      bookAbbreviation: 'Bk',
       chapter,
       verse,
       text,
