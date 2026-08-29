@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-151
 **Epic:** 24 — Canonical Scripture Model
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-29
 
 ---
