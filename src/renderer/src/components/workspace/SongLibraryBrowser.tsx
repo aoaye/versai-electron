@@ -38,6 +38,8 @@ interface SongLibraryBrowserProps {
   onTabChange: (tab: 'songs' | 'scriptures') => void
   selectedSongId?: string
   dragHandle?: React.ReactNode
+  collapseControl?: React.ReactNode
+  collapsed?: boolean
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
@@ -190,6 +192,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   onTabChange,
   selectedSongId,
   dragHandle,
+  collapseControl,
+  collapsed = false,
   onPreviewScripture,
   onAddScriptureToFlow,
   projectId
@@ -321,6 +325,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-xs">
           {dragHandle}
+          {collapseControl}
           <div className="flex items-center gap-sm ml-xs">
             <Button
               type="button"
@@ -395,187 +400,191 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
         </Button>
       </div>
 
-      {activeTab === 'songs' ? (
-        <>
-          <div className="p-xs border-b border-border-subtle bg-background-elevated flex flex-col gap-xs shrink-0">
-            <div className="relative flex items-center">
-              <MagnifyingGlass
-                size={12}
-                className="absolute left-xs text-text-muted pointer-events-none"
+      {!collapsed &&
+        (activeTab === 'songs' ? (
+          <>
+            <div className="p-xs border-b border-border-subtle bg-background-elevated flex flex-col gap-xs shrink-0">
+              <div className="relative flex items-center">
+                <MagnifyingGlass
+                  size={12}
+                  className="absolute left-xs text-text-muted pointer-events-none"
+                />
+                <Input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Search songs..."
+                  className="w-full h-auto text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
+                />
+                {searchQuery && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0 flex items-center justify-center"
+                  >
+                    <XCircle size={12} weight="fill" />
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-xs justify-between">
+                <div className="flex items-center gap-2xs">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFavoritesOnly(!favoritesOnly)}
+                    title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
+                    className={`p-xs h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center ${
+                      favoritesOnly
+                        ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
+                        : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                    }`}
+                  >
+                    <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
+                  </Button>
+
+                  <Dropdown
+                    align="left"
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        title="Filter by tag"
+                        className={`px-sm py-xs h-auto min-h-0 border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
+                          selectedTagId
+                            ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
+                            : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                        }`}
+                      >
+                        <Tag size={10} weight={selectedTagId ? 'fill' : 'bold'} />
+                        <span className={PANE_DENSITY_CLASS.labelVisible}>
+                          {selectedTag ? selectedTag.name : 'Tags'}
+                        </span>
+                      </Button>
+                    }
+                    items={[
+                      {
+                        id: 'all-tags',
+                        label: 'All Tags',
+                        onClick: () => setSelectedTagId(null),
+                        icon: <Tag size={10} weight="bold" />
+                      },
+                      ...tagsList.map((tag) => ({
+                        id: tag.id,
+                        label: tag.name,
+                        onClick: () => setSelectedTagId(tag.id),
+                        icon: <Tag size={10} weight="bold" />
+                      }))
+                    ]}
+                  />
+                </div>
+
+                <div className="flex items-center gap-2xs">
+                  <Dropdown
+                    align="right"
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="px-sm py-xs h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
+                      >
+                        <ArrowsDownUp size={10} weight="bold" />
+                        <span className={PANE_DENSITY_CLASS.labelVisible}>
+                          {sortLabels[sortBy]}
+                        </span>
+                      </Button>
+                    }
+                    items={[
+                      {
+                        id: 'sort-title',
+                        label: 'Alphabetical: Title',
+                        onClick: () => setSortBy('title')
+                      },
+                      {
+                        id: 'sort-artist',
+                        label: 'Alphabetical: Artist',
+                        onClick: () => setSortBy('artist')
+                      },
+                      {
+                        id: 'sort-recent',
+                        label: 'Recently Used',
+                        onClick: () => setSortBy('recent')
+                      },
+                      {
+                        id: 'sort-popular',
+                        label: 'Most Used',
+                        onClick: () => setSortBy('popular')
+                      }
+                    ]}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-hidden p-xs flex flex-col gap-[2px]">
+              <QuickAccessStrip
+                section="songs"
+                pinned={songs
+                  .filter((s) => s.isFavorite)
+                  .slice(0, 8)
+                  .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+                recent={recentSongs
+                  .slice(0, 8)
+                  .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+                frequent={mostUsedSongs
+                  .slice(0, 8)
+                  .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
+                onSelect={(id) => {
+                  const song =
+                    songs.find((s) => s.id === id) || recentSongs.find((s) => s.id === id)
+                  if (song) onSelectSong(song)
+                }}
               />
-              <Input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                placeholder="Search songs..."
-                className="w-full h-auto text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
-              />
-              {searchQuery && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0 flex items-center justify-center"
-                >
-                  <XCircle size={12} weight="fill" />
-                </Button>
+              {loading ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center text-text-muted">
+                  <Spinner size={20} className="animate-spin text-action-primary" />
+                  <span className="text-[10px] font-medium">Loading song library...</span>
+                </div>
+              ) : filteredSongs.length > 0 ? (
+                <div className="flex-1 min-h-0 relative">
+                  {searchLoading && searchQuery.trim() && (
+                    <div className="absolute top-0 right-0 z-10 p-1">
+                      <Spinner size={12} className="animate-spin text-action-primary" />
+                    </div>
+                  )}
+                  <VirtualList
+                    rowCount={filteredSongs.length}
+                    rowHeight={SONG_ROW_HEIGHT}
+                    rowProps={rowProps}
+                    rowComponent={SongRow}
+                    className="scrollbar-thin"
+                  />
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
+                  <MusicNote size={24} weight="thin" className="text-text-muted" />
+                  <span className="text-[10px] text-text-muted font-medium">
+                    {searchLoading ? 'Searching…' : 'No songs found'}
+                  </span>
+                  <span className="text-[9px] text-text-muted/70">
+                    Try adjusting your filters or search
+                  </span>
+                </div>
               )}
             </div>
-
-            <div className="flex items-center gap-xs justify-between">
-              <div className="flex items-center gap-2xs">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setFavoritesOnly(!favoritesOnly)}
-                  title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
-                  className={`p-xs h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center ${
-                    favoritesOnly
-                      ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
-                      : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                  }`}
-                >
-                  <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
-                </Button>
-
-                <Dropdown
-                  align="left"
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      title="Filter by tag"
-                      className={`px-sm py-xs h-auto min-h-0 border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
-                        selectedTagId
-                          ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
-                          : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                      }`}
-                    >
-                      <Tag size={10} weight={selectedTagId ? 'fill' : 'bold'} />
-                      <span className={PANE_DENSITY_CLASS.labelVisible}>
-                        {selectedTag ? selectedTag.name : 'Tags'}
-                      </span>
-                    </Button>
-                  }
-                  items={[
-                    {
-                      id: 'all-tags',
-                      label: 'All Tags',
-                      onClick: () => setSelectedTagId(null),
-                      icon: <Tag size={10} weight="bold" />
-                    },
-                    ...tagsList.map((tag) => ({
-                      id: tag.id,
-                      label: tag.name,
-                      onClick: () => setSelectedTagId(tag.id),
-                      icon: <Tag size={10} weight="bold" />
-                    }))
-                  ]}
-                />
-              </div>
-
-              <div className="flex items-center gap-2xs">
-                <Dropdown
-                  align="right"
-                  trigger={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="px-sm py-xs h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
-                    >
-                      <ArrowsDownUp size={10} weight="bold" />
-                      <span className={PANE_DENSITY_CLASS.labelVisible}>{sortLabels[sortBy]}</span>
-                    </Button>
-                  }
-                  items={[
-                    {
-                      id: 'sort-title',
-                      label: 'Alphabetical: Title',
-                      onClick: () => setSortBy('title')
-                    },
-                    {
-                      id: 'sort-artist',
-                      label: 'Alphabetical: Artist',
-                      onClick: () => setSortBy('artist')
-                    },
-                    {
-                      id: 'sort-recent',
-                      label: 'Recently Used',
-                      onClick: () => setSortBy('recent')
-                    },
-                    {
-                      id: 'sort-popular',
-                      label: 'Most Used',
-                      onClick: () => setSortBy('popular')
-                    }
-                  ]}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-hidden p-xs flex flex-col gap-[2px]">
-            <QuickAccessStrip
-              section="songs"
-              pinned={songs
-                .filter((s) => s.isFavorite)
-                .slice(0, 8)
-                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
-              recent={recentSongs
-                .slice(0, 8)
-                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
-              frequent={mostUsedSongs
-                .slice(0, 8)
-                .map((s) => ({ id: s.id, title: s.title, subtitle: s.artist || undefined }))}
-              onSelect={(id) => {
-                const song = songs.find((s) => s.id === id) || recentSongs.find((s) => s.id === id)
-                if (song) onSelectSong(song)
-              }}
-            />
-            {loading ? (
-              <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center text-text-muted">
-                <Spinner size={20} className="animate-spin text-action-primary" />
-                <span className="text-[10px] font-medium">Loading song library...</span>
-              </div>
-            ) : filteredSongs.length > 0 ? (
-              <div className="flex-1 min-h-0 relative">
-                {searchLoading && searchQuery.trim() && (
-                  <div className="absolute top-0 right-0 z-10 p-1">
-                    <Spinner size={12} className="animate-spin text-action-primary" />
-                  </div>
-                )}
-                <VirtualList
-                  rowCount={filteredSongs.length}
-                  rowHeight={SONG_ROW_HEIGHT}
-                  rowProps={rowProps}
-                  rowComponent={SongRow}
-                  className="scrollbar-thin"
-                />
-              </div>
-            ) : (
-              <div className="flex-1 flex flex-col items-center justify-center py-xl gap-xs text-center opacity-50">
-                <MusicNote size={24} weight="thin" className="text-text-muted" />
-                <span className="text-[10px] text-text-muted font-medium">
-                  {searchLoading ? 'Searching…' : 'No songs found'}
-                </span>
-                <span className="text-[9px] text-text-muted/70">
-                  Try adjusting your filters or search
-                </span>
-              </div>
-            )}
-          </div>
-        </>
-      ) : (
-        <ScriptureLibraryBrowser
-          onPreviewScripture={onPreviewScripture}
-          onAddScriptureToFlow={onAddScriptureToFlow}
-          projectId={projectId}
-        />
-      )}
+          </>
+        ) : (
+          <ScriptureLibraryBrowser
+            onPreviewScripture={onPreviewScripture}
+            onAddScriptureToFlow={onAddScriptureToFlow}
+            projectId={projectId}
+          />
+        ))}
     </div>
   )
 }

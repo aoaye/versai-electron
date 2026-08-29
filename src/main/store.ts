@@ -34,6 +34,12 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioVadEnabled: true,
           audioVadSensitivity: 0.35,
           liveTranscriptVisible: true,
+          leftPanelOrder: ['service-flow', 'library-browser', 'live-transcript'],
+          leftPanelCollapsed: {
+            'service-flow': false,
+            'library-browser': false,
+            'live-transcript': true
+          },
           recordingEnabledDefault: false,
           recordingRetentionDays: 30,
           recordingMaxGb: 10,

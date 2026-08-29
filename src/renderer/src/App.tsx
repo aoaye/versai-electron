@@ -60,6 +60,7 @@ import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LeftPanelStack } from './components/workspace/LeftPanelStack'
+import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
@@ -2015,7 +2016,7 @@ function App(): React.JSX.Element {
           <WorkspaceLayout
             left={
               <LeftPanelStack
-                renderServiceFlow={(dragHandle) => (
+                renderServiceFlow={({ dragHandle, collapseControl, collapsed }) => (
                   <PanelErrorBoundary
                     area="service"
                     onError={logPanelError}
@@ -2029,6 +2030,8 @@ function App(): React.JSX.Element {
                   >
                     <ServiceFlow
                       dragHandle={dragHandle}
+                      collapseControl={collapseControl}
+                      collapsed={collapsed}
                       items={items}
                       activeId={activeServiceId}
                       liveId={liveId}
@@ -2062,13 +2065,15 @@ function App(): React.JSX.Element {
                     />
                   </PanelErrorBoundary>
                 )}
-                renderLibraryBrowser={(dragHandle) => (
+                renderLibraryBrowser={({ dragHandle, collapseControl, collapsed }) => (
                   <PanelErrorBoundary
                     area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
                     onError={logPanelError}
                   >
                     <SongLibraryBrowser
                       dragHandle={dragHandle}
+                      collapseControl={collapseControl}
+                      collapsed={collapsed}
                       onSelectSong={handlePreviewLibrarySong}
                       onDoubleClickSong={handleAddSongToFlow}
                       onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
@@ -2118,6 +2123,15 @@ function App(): React.JSX.Element {
                       onPreviewScripture={handlePreviewScripture}
                       onAddScriptureToFlow={handleAddScriptureToFlow}
                       projectId={activeProject?.id}
+                    />
+                  </PanelErrorBoundary>
+                )}
+                renderLiveTranscript={({ dragHandle, collapseControl, collapsed }) => (
+                  <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                    <LiveTranscriptPanel
+                      dragHandle={dragHandle}
+                      collapseControl={collapseControl}
+                      collapsed={collapsed}
                     />
                   </PanelErrorBoundary>
                 )}

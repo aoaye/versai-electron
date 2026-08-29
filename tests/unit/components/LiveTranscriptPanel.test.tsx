@@ -72,6 +72,12 @@ describe('LiveTranscriptPanel', () => {
     expect(provisional).toHaveTextContent('for theirs is')
   })
 
+  it('hides the body when collapsed and keeps the header', async () => {
+    render(<LiveTranscriptPanel collapsed />)
+    expect(screen.getByTestId('live-transcript-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-transcript-body')).not.toBeInTheDocument()
+  })
+
   it('wraps long lines instead of overflowing horizontally', async () => {
     ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
       success: true,

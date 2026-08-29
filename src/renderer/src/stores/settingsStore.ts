@@ -6,7 +6,8 @@ import {
   KeyboardShortcuts,
   ScriptureArrangement,
   ServiceTemplate,
-  OutputProfile
+  OutputProfile,
+  LeftPanelId
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
@@ -17,6 +18,12 @@ import {
   normalizePanelStates,
   panelStatesEqual
 } from '../../../shared/panelStates'
+import {
+  DEFAULT_LEFT_PANEL_COLLAPSED,
+  DEFAULT_LEFT_PANEL_ORDER,
+  normalizeLeftPanelCollapsed,
+  normalizeLeftPanelOrder
+} from '../../../shared/leftPanelStack'
 import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
 import {
   readTranslationLabelFormat,
@@ -63,6 +70,7 @@ export interface SettingsState {
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
+  leftPanelCollapsed: Partial<Record<LeftPanelId, boolean>>
   quickAccessCollapsed: Partial<Record<QuickAccessSection, boolean>>
   audioCaptureEnabled: boolean
   audioInputDeviceId: string
@@ -89,6 +97,7 @@ export interface SettingsState {
   addTimerPreset: (seconds: number) => Promise<void>
   removeTimerPreset: (seconds: number) => Promise<void>
   setLeftPanelOrder: (order: string[]) => Promise<void>
+  setLeftPanelCollapsed: (id: LeftPanelId, collapsed: boolean) => Promise<void>
   setQuickAccessCollapsed: (section: QuickAccessSection, collapsed: boolean) => Promise<void>
   reconcileTranslations: (installedIds: readonly string[]) => Promise<void>
   setPrimaryTranslation: (id: string, installedIds: readonly string[]) => Promise<void>
@@ -167,7 +176,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
   timerPresets: [300, 600],
-  leftPanelOrder: ['service-flow', 'library-browser'],
+  leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
+  leftPanelCollapsed: { ...DEFAULT_LEFT_PANEL_COLLAPSED },
   quickAccessCollapsed: { songs: true, slides: true, media: true },
   audioCaptureEnabled: false,
   audioInputDeviceId: '',
@@ -209,10 +219,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           legacy.includes('library-browser')
         ) {
           leftPanelOrder = legacy
-          legacyPatch.leftPanelOrder = legacy
           clearLeftPanelOrderLegacy()
         }
       }
+
+      const normalizedOrder = normalizeLeftPanelOrder(leftPanelOrder)
+      if (JSON.stringify(normalizedOrder) !== JSON.stringify(leftPanelOrder ?? [])) {
+        legacyPatch.leftPanelOrder = normalizedOrder
+      }
+      leftPanelOrder = normalizedOrder
 
       const qaPatch: Partial<Record<QuickAccessSection, boolean>> = {
         ...(quickAccessCollapsed ?? {})
@@ -267,12 +282,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         churchLogoPath: res.data.churchLogoPath || '',
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
         timerPresets: timerPresets?.length ? timerPresets : [300, 600],
-        leftPanelOrder:
-          leftPanelOrder?.length &&
-          leftPanelOrder.includes('service-flow') &&
-          leftPanelOrder.includes('library-browser')
-            ? leftPanelOrder
-            : ['service-flow', 'library-browser'],
+        leftPanelOrder: normalizeLeftPanelOrder(leftPanelOrder),
+        leftPanelCollapsed: normalizeLeftPanelCollapsed(res.data.leftPanelCollapsed),
         quickAccessCollapsed: {
           songs: quickAccessCollapsed?.songs ?? true,
           slides: quickAccessCollapsed?.slides ?? true,
@@ -372,8 +383,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   setLeftPanelOrder: async (order) => {
-    set({ leftPanelOrder: order })
-    await window.api.settings.update({ leftPanelOrder: order })
+    const leftPanelOrder = normalizeLeftPanelOrder(order)
+    set({ leftPanelOrder })
+    await window.api.settings.update({ leftPanelOrder })
+  },
+
+  setLeftPanelCollapsed: async (id, collapsed) => {
+    const leftPanelCollapsed = { ...get().leftPanelCollapsed, [id]: collapsed }
+    set({ leftPanelCollapsed })
+    await window.api.settings.update({ leftPanelCollapsed })
   },
 
   setQuickAccessCollapsed: async (section, collapsed) => {

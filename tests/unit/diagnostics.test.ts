@@ -84,6 +84,7 @@ describe('PanelErrorArea → LogArea mapping', () => {
     expect(mapPanelErrorAreaToLogArea('service')).toBe('presentation')
     expect(mapPanelErrorAreaToLogArea('scripture')).toBe('presentation')
     expect(mapPanelErrorAreaToLogArea('editors')).toBe('presentation')
+    expect(mapPanelErrorAreaToLogArea('transcription')).toBe('transcription')
   })
 })
 

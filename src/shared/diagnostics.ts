@@ -44,6 +44,7 @@ export type PanelErrorAreaId =
   | 'service'
   | 'scripture'
   | 'editors'
+  | 'transcription'
 
 export const PANEL_ERROR_AREA_TO_LOG_AREA: Record<PanelErrorAreaId, LogArea> = {
   media: 'media',
@@ -52,7 +53,8 @@ export const PANEL_ERROR_AREA_TO_LOG_AREA: Record<PanelErrorAreaId, LogArea> = {
   import: 'files',
   service: 'presentation',
   scripture: 'presentation',
-  editors: 'presentation'
+  editors: 'presentation',
+  transcription: 'transcription'
 }
 
 export function mapPanelErrorAreaToLogArea(area: PanelErrorAreaId): LogArea {
