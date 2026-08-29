@@ -93,3 +93,11 @@ Quality gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm tes
 - `mapBibleVerse.ts` / alias display names; readers no longer select denormalised columns
 - `resolveCanonicalVerseId.ts` + install-time mapping; VRS-108 async backfill/IPC removed
 - Tests for refuse, preserve merge/split, column drop, idempotent re-apply
+
+---
+
+## Completion summary
+
+Merged as [PR #79](https://github.com/aoaye/versai-electron/pull/79) after CI pass.
+
+Delivered the Epic 24 convergence migration: guarded preflight refuses incomplete/unmapped verses (naming translation + row), then rebuilds `bible_verses` without `book_name` / `book_abbreviation` while preserving merge/split rows via VRS-110 mappings. Readers map display names from aliases; installs set `canonical_verse_id` at write time. Async VRS-108 backfill/IPC removed. First review caught startup throw on refused cleanup; fixed to log-and-continue with a legacy-aware install path. Idempotent re-apply verified.
