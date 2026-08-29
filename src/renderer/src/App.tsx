@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
 import { lyricsToSlides } from './utils/lyricsToSlides'
 import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
+import { migrateNativeDeckDocument, serializeNativeDeckEnvelope } from '../../shared/slideDocuments'
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
@@ -854,11 +855,10 @@ function App(): React.JSX.Element {
             nativeSlides = parsed
           }
 
-          const payload = JSON.stringify({
-            type: 'native',
-            loop: parsed.loop !== undefined ? parsed.loop : true,
-            slides: nativeSlides
-          })
+          const payload = serializeNativeDeckEnvelope(
+            migrateNativeDeckDocument(nativeSlides),
+            parsed.loop !== undefined ? parsed.loop : true
+          )
           await window.api.slides.update(deck.id, { content: payload })
           toast(`Converted "${deck.title}" to a native editable deck`, 'success')
 
