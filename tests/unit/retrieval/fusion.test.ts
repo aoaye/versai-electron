@@ -307,8 +307,6 @@ describe('chunk profile comparison (production generators)', () => {
         id: 'WEB-43-3-16',
         translationId: 'WEB',
         bookNumber: 43,
-        bookName: 'John',
-        bookAbbreviation: 'Jhn',
         chapter: 3,
         verse: 16,
         text,

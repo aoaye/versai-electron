@@ -11,7 +11,7 @@ import { getDb } from '../../../src/db/db'
 
 describe('getVersesByBook', () => {
   beforeEach(() => {
-    createTestDatabase({ seedCanonical: false, preexistingBible: true })
+    createTestDatabase({ seedCanonical: true, preexistingBible: true })
   })
 
   afterEach(() => {
@@ -26,8 +26,6 @@ describe('getVersesByBook', () => {
           id: 'KJV-43-3-17',
           translationId: 'KJV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 3,
           verse: 17,
           text: 'For God sent not his Son'
@@ -36,8 +34,6 @@ describe('getVersesByBook', () => {
           id: 'KJV-43-4-1',
           translationId: 'KJV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 4,
           verse: 1,
           text: 'When therefore the Lord knew'
@@ -129,8 +125,6 @@ describe('resolveSelectionVerses', () => {
           id: 'KJV-43-3-16',
           translationId: 'KJV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 3,
           verse: 16,
           text: 'primary text',
@@ -140,8 +134,6 @@ describe('resolveSelectionVerses', () => {
           id: 'ESV-43-3-16',
           translationId: 'ESV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 3,
           verse: 16,
           text: 'secondary text',
@@ -173,8 +165,6 @@ describe('resolveSelectionVerses', () => {
           id: 'KJV-43-3-16',
           translationId: 'KJV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 3,
           verse: 16,
           text: 'primary text',
@@ -184,8 +174,6 @@ describe('resolveSelectionVerses', () => {
           id: 'ESV-43-3-16',
           translationId: 'ESV',
           bookNumber: 43,
-          bookName: 'John',
-          bookAbbreviation: 'Jhn',
           chapter: 3,
           verse: 16,
           text: 'secondary text',

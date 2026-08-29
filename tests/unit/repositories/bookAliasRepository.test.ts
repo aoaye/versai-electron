@@ -1,7 +1,8 @@
 import {
   resolveBookAlias,
   resetBookAliasCaches,
-  getBookAbbreviationForNumber
+  getBookAbbreviationForNumber,
+  getBookDisplayNameForNumber
 } from '../../../src/db/repositories/bookAliasRepository'
 import { bookAliases } from '../../../src/db/schema'
 import { normalizeBookAlias } from '../../../src/shared/bookAliasNormalization'
@@ -180,6 +181,11 @@ describe('bookAliasRepository', () => {
 
   it('falls back to English abbreviations when the language has no abbreviation rows', () => {
     expect(getBookAbbreviationForNumber(43, 'es')).toBe('JHN')
+  })
+
+  it('returns display names by book number with English fallback', () => {
+    expect(getBookDisplayNameForNumber(43)).toBe('John')
+    expect(getBookDisplayNameForNumber(43, 'es')).toBe('John')
   })
 
   it('rejects duplicate normalised aliases for the same language', () => {

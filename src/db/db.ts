@@ -10,6 +10,7 @@ import { ensureScriptureFtsReady } from './scriptureFts'
 import { seedCanonicalScripture } from './seedCanonicalScripture'
 import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
+import { finalizeCanonicalBibleVersesCleanup } from './finalizeCanonicalMigration'
 import { sqliteDatabaseOptions } from './sqliteNativeBinding'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
@@ -131,6 +132,21 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     seedBookAliases(dbInstance)
   } catch (err) {
     console.warn('Failed to seed book alias data:', err)
+  }
+
+  const canonicalCleanup = finalizeCanonicalBibleVersesCleanup()
+  if (canonicalCleanup.blockers?.length) {
+    const details = canonicalCleanup.blockers
+      .map(
+        (blocker) =>
+          `${blocker.kind}: ${blocker.translationId} ${blocker.bookNumber}:${blocker.chapter}:${blocker.verse} (${blocker.bibleVerseId})`
+      )
+      .join('\n')
+    console.error(
+      `[canonical-cleanup] refused destructive rebuild; leaving legacy book columns in place.\n${details}`
+    )
+  } else if (canonicalCleanup.applied) {
+    console.log('[canonical-cleanup] removed bible_verses book_name / book_abbreviation columns')
   }
 
   // Seed default data if database is empty

@@ -132,8 +132,8 @@ describe('canonical scripture migration with pre-existing translations', () => {
 
   const manifest = getCanonicalScriptureManifest()
 
-  it('preserves scripture read paths when migration and seed run on a database with an installed translation', async () => {
-    createTestDatabase({ seedCanonical: false, preexistingBible: true })
+  it('preserves scripture read paths when canonical seed is reapplied with an installed translation', async () => {
+    createTestDatabase({ seedCanonical: true, preexistingBible: true })
 
     const beforeBooks = await getBooksForTranslation('KJV')
     const beforeChapters = await getChaptersCount('KJV', 43)
@@ -149,6 +149,7 @@ describe('canonical scripture migration with pre-existing translations', () => {
 
   it('does not mutate existing bible rows when seeding after translation install', () => {
     const db = createTestDatabase({ seedCanonical: false, preexistingBible: false })
+    seedCanonicalScripture(db)
     insertSampleKjvVerse(db)
     seedCanonicalScripture(db)
 

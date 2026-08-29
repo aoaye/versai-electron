@@ -194,8 +194,6 @@ describe('chunk persist', () => {
           id: row.id,
           translationId: 'WEB',
           bookNumber: row.bookNumber,
-          bookName: row.book,
-          bookAbbreviation: row.abbr,
           chapter: row.chapter,
           verse: row.verse,
           text: row.text,

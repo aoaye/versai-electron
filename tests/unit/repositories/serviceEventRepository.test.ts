@@ -206,7 +206,7 @@ describe('serviceEventRepository', () => {
   })
 
   it('migrates atop preexisting bible rows without altering them', async () => {
-    createTestDatabase({ seedCanonical: false, preexistingBible: true })
+    createTestDatabase({ seedCanonical: true, preexistingBible: true })
     const db = getDb()
     const verseBefore = db.select().from(bibleVerses).all()
     expect(verseBefore).toHaveLength(1)

@@ -1,12 +1,17 @@
+import { randomUUID } from 'crypto'
 import { eq } from 'drizzle-orm'
-import { getDb } from '../db'
-import { resetTranslationBackfillProgress } from '../migrateCanonicalVerses'
+import { getDb, getSqlite } from '../db'
+import {
+  bibleVersesHasLegacyBookColumns,
+  finalizeCanonicalBibleVersesCleanup
+} from '../finalizeCanonicalMigration'
 import { resetTranslationDerivationProgress } from '../migrateVerseText'
-import { deleteScriptureFtsByTranslation } from '../scriptureFts'
-import { bibleTranslations, bibleVerses } from '../schema'
-import { getBookAbbreviationForNumber } from './bookAliasRepository'
+import { deleteScriptureFtsByTranslation, rebuildVerseFtsForTranslation } from '../scriptureFts'
+import { resolveCanonicalVerseId } from '../resolveCanonicalVerseId'
+import { bibleTranslations, bibleVerses, verseMapExceptions } from '../schema'
 import { resolveAliasLanguageTag } from '../../shared/bookAliasNormalization'
 import { ParsedVerse } from '../../main/bibleIO'
+import { getBookAbbreviationForNumber, getBookDisplayNameForNumber } from './bookAliasRepository'
 
 export interface BibleTranslationInfo {
   id: string
@@ -30,7 +35,6 @@ export async function getInstalledBibles(): Promise<BibleTranslationInfo[]> {
  */
 export async function uninstallBible(id: string): Promise<void> {
   const db = getDb()
-  resetTranslationBackfillProgress(id)
   resetTranslationDerivationProgress(id)
   try {
     deleteScriptureFtsByTranslation(id)
@@ -52,9 +56,11 @@ export async function installBibleTranslationAsync(
   onProgress: (progress: number) => void
 ): Promise<void> {
   const db = getDb()
+  const sqlite = getSqlite()
+  const writeLegacyBookColumns = bibleVersesHasLegacyBookColumns(sqlite)
+  const abbreviationLanguageTag = resolveAliasLanguageTag(languageTag)
 
   // 1. Delete existing translation if any (clean start)
-  resetTranslationBackfillProgress(id)
   resetTranslationDerivationProgress(id)
   try {
     deleteScriptureFtsByTranslation(id)
@@ -83,31 +89,90 @@ export async function installBibleTranslationAsync(
   const totalBatches = Math.ceil(totalVerses / batchSize)
   let batchIndex = 0
 
-  const abbreviationLanguageTag = resolveAliasLanguageTag(languageTag)
+  const legacyInsert = writeLegacyBookColumns
+    ? sqlite.prepare(
+        `INSERT INTO bible_verses (
+           id, translation_id, book_number, book_name, book_abbreviation,
+           chapter, verse, text, canonical_verse_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+    : null
 
   while (currentIndex < totalVerses) {
     const chunk = verses.slice(currentIndex, currentIndex + batchSize)
 
-    // Write this chunk inside a quick transaction
-    db.transaction((tx) => {
-      for (const verse of chunk) {
-        tx.insert(bibleVerses)
-          .values({
-            id: `${id}-${verse.bookNumber}-${verse.chapter}-${verse.verse}`,
-            translationId: id,
-            bookNumber: verse.bookNumber,
-            bookName: verse.bookName,
-            bookAbbreviation: getBookAbbreviationForNumber(
-              verse.bookNumber,
-              abbreviationLanguageTag
-            ),
-            chapter: verse.chapter,
-            verse: verse.verse,
-            text: verse.text
-          })
-          .run()
-      }
-    })
+    if (legacyInsert) {
+      sqlite.transaction(() => {
+        for (const verse of chunk) {
+          const verseId = `${id}-${verse.bookNumber}-${verse.chapter}-${verse.verse}`
+          const canonical = resolveCanonicalVerseId(verse.bookNumber, verse.chapter, verse.verse)
+          const canonicalVerseId = canonical.ok ? canonical.canonicalVerseId : null
+          legacyInsert.run(
+            verseId,
+            id,
+            verse.bookNumber,
+            getBookDisplayNameForNumber(verse.bookNumber, abbreviationLanguageTag),
+            getBookAbbreviationForNumber(verse.bookNumber, abbreviationLanguageTag),
+            verse.chapter,
+            verse.verse,
+            verse.text,
+            canonicalVerseId
+          )
+          if (!canonical.ok) {
+            db.insert(verseMapExceptions)
+              .values({
+                id: randomUUID(),
+                translationId: id,
+                bibleVerseId: verseId,
+                bookNumber: verse.bookNumber,
+                chapter: verse.chapter,
+                verse: verse.verse,
+                reason: canonical.reason,
+                createdAt: new Date()
+              })
+              .run()
+          }
+        }
+      })()
+    } else {
+      db.transaction((tx) => {
+        for (const verse of chunk) {
+          const verseId = `${id}-${verse.bookNumber}-${verse.chapter}-${verse.verse}`
+          const canonical = resolveCanonicalVerseId(
+            verse.bookNumber,
+            verse.chapter,
+            verse.verse,
+            tx
+          )
+          const canonicalVerseId = canonical.ok ? canonical.canonicalVerseId : null
+          tx.insert(bibleVerses)
+            .values({
+              id: verseId,
+              translationId: id,
+              bookNumber: verse.bookNumber,
+              chapter: verse.chapter,
+              verse: verse.verse,
+              text: verse.text,
+              canonicalVerseId
+            })
+            .run()
+          if (!canonical.ok) {
+            tx.insert(verseMapExceptions)
+              .values({
+                id: randomUUID(),
+                translationId: id,
+                bibleVerseId: verseId,
+                bookNumber: verse.bookNumber,
+                chapter: verse.chapter,
+                verse: verse.verse,
+                reason: canonical.reason,
+                createdAt: new Date()
+              })
+              .run()
+          }
+        }
+      })
+    }
 
     currentIndex += batchSize
     batchIndex++
@@ -121,5 +186,14 @@ export async function installBibleTranslationAsync(
   }
 
   // Done!
+  rebuildVerseFtsForTranslation(id)
+  if (writeLegacyBookColumns) {
+    const cleanup = finalizeCanonicalBibleVersesCleanup()
+    if (cleanup.blockers?.length) {
+      console.warn(
+        `[canonical-cleanup] still blocked after installing ${id}; ${cleanup.blockers.length} blocker(s) remain`
+      )
+    }
+  }
   onProgress(100)
 }

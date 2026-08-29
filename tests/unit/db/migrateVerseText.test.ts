@@ -29,8 +29,6 @@ function insertFixtureVerses(): void {
       id: 'KJV-43-3-16',
       translationId: 'KJV',
       bookNumber: 43,
-      bookName: 'John',
-      bookAbbreviation: 'Jhn',
       chapter: 3,
       verse: 16,
       text: 'For God so loved the world'
