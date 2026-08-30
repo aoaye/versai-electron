@@ -1,5 +1,7 @@
 export { DisplayTemplateEditor } from './DisplayTemplateEditor'
 export type { DisplayTemplateEditorProps } from './DisplayTemplateEditor'
+export { AspectSwitcher } from './AspectSwitcher'
+export { MultiOutputPreview } from './MultiOutputPreview'
 export { DisplayRegionCanvas } from './DisplayRegionCanvas'
 export { AssignmentMatrix } from './AssignmentMatrix'
 export { TemplatePreviewFixtures } from './TemplatePreviewFixtures'

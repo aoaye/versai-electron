@@ -130,7 +130,13 @@ export function rewireAssignments(
     }
     byOutput[output] = nextRow
   }
-  return { defaults, byOutput }
+  return {
+    defaults,
+    byOutput,
+    ...(assignments.paginationAuthority
+      ? { paginationAuthority: assignments.paginationAuthority }
+      : {})
+  }
 }
 
 export function exportDisplayTemplateJson(template: DisplayTemplate): string {
@@ -210,7 +216,13 @@ export function setAssignmentOverride(
   } else {
     byOutput[outputId] = row
   }
-  return { defaults: { ...assignments.defaults }, byOutput }
+  return {
+    defaults: { ...assignments.defaults },
+    byOutput,
+    ...(assignments.paginationAuthority
+      ? { paginationAuthority: assignments.paginationAuthority }
+      : {})
+  }
 }
 
 export function setAssignmentDefault(
@@ -220,7 +232,10 @@ export function setAssignmentDefault(
 ): DisplayTemplateAssignments {
   return {
     defaults: { ...assignments.defaults, [contentType]: templateId },
-    byOutput: assignments.byOutput ? { ...assignments.byOutput } : undefined
+    byOutput: assignments.byOutput ? { ...assignments.byOutput } : undefined,
+    ...(assignments.paginationAuthority
+      ? { paginationAuthority: assignments.paginationAuthority }
+      : {})
   }
 }
 

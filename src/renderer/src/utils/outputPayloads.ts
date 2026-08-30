@@ -1,7 +1,6 @@
 import type {
   AppSettings,
   AudiencePayload,
-  DisplayTemplate,
   OutputProfile,
   ProjectSlide,
   StagePayload,
@@ -12,8 +11,13 @@ import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import { resolveTranslationDisplay } from '../../../shared/translationSelection'
 import {
   defaultDisplayTemplateAssignments,
+  defaultOutputAspectDescriptors,
+  materializeVariant,
   normaliseDisplayTemplates,
-  resolveDisplayTemplate
+  resolveDisplayTemplate,
+  resolveVariant,
+  type DisplayTemplate,
+  type OutputAspectDescriptor
 } from '../../../shared/displayTemplates'
 
 export interface OutputSnapshot {
@@ -37,6 +41,11 @@ export interface OutputSnapshot {
   displayTemplateAssignments?: AppSettings['displayTemplateAssignments']
   secondaryTranslationId?: string | null
   currentTime: Date
+  /**
+   * Optional per-output canvas sizes for aspect variant resolution (VRS-159).
+   * When omitted, defaults match audience 1920×1080 / stage 1280×720 / stream 1920×1080.
+   */
+  outputAspects?: OutputAspectDescriptor[]
 }
 
 function activeSlide(snapshot: OutputSnapshot): ProjectSlide | undefined {
@@ -83,13 +92,56 @@ function resolvedTemplate(
   snapshot: OutputSnapshot,
   outputId: 'audience' | 'stage' | 'stream'
 ): DisplayTemplate {
-  return resolveDisplayTemplate({
+  const base = resolveDisplayTemplate({
     templates: snapshot.displayTemplates ?? normaliseDisplayTemplates(undefined),
     assignments: snapshot.displayTemplateAssignments ?? defaultDisplayTemplateAssignments(),
     outputId,
     slide: activeSlide(snapshot)
   })
+  const aspects = snapshot.outputAspects ?? defaultOutputAspectDescriptors()
+  const aspect = aspects.find((entry) => entry.outputId === outputId) ?? {
+    outputId,
+    width: base.referenceWidth,
+    height: base.referenceHeight
+  }
+  const resolved = resolveVariant({
+    template: base,
+    outputWidth: aspect.width,
+    outputHeight: aspect.height,
+    declaredTarget: aspect.declaredTarget
+  })
+  // Payloads carry the materialized template; fitMode is implied by matching
+  // reference geometry to the output (letterbox/crop applied at AvailableBox time).
+  return resolved.template
 }
+
+/** Resolve template + variant for an output without building a full payload. */
+export function resolveOutputDisplayTemplate(
+  snapshot: OutputSnapshot,
+  outputId: 'audience' | 'stage' | 'stream'
+): ReturnType<typeof resolveVariant> {
+  const base = resolveDisplayTemplate({
+    templates: snapshot.displayTemplates ?? normaliseDisplayTemplates(undefined),
+    assignments: snapshot.displayTemplateAssignments ?? defaultDisplayTemplateAssignments(),
+    outputId,
+    slide: activeSlide(snapshot)
+  })
+  const aspects = snapshot.outputAspects ?? defaultOutputAspectDescriptors()
+  const aspect = aspects.find((entry) => entry.outputId === outputId) ?? {
+    outputId,
+    width: base.referenceWidth,
+    height: base.referenceHeight
+  }
+  return resolveVariant({
+    template: base,
+    outputWidth: aspect.width,
+    outputHeight: aspect.height,
+    declaredTarget: aspect.declaredTarget
+  })
+}
+
+// Keep materializeVariant reachable for tests / VRS-120 consumers via this module.
+export { materializeVariant, resolveVariant }
 
 export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload {
   const profile = withNormalizedProfile(snapshot.outputs?.audience || DEFAULT_AUDIENCE_PROFILE)

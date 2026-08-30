@@ -1,9 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import {
+  baseAspectTarget,
+  ensureVariantForTarget,
   exportDisplayTemplateJson,
   findMissingFonts,
+  findVariantForTarget,
+  materializeVariant,
+  overriddenRegionKeys,
+  resolvePaginationAuthority,
+  targetDimensions,
   transformToRegionPatch,
   validateRegionGeometry,
+  type DisplayAspectTarget,
   type DisplayTemplateRegion,
   type DisplayTemplateRegionRole
 } from '@shared/displayTemplates'
@@ -17,8 +25,10 @@ import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from 
 import { useDisplayTemplateEditorHistory } from '../../hooks/useDisplayTemplateEditorHistory'
 import { useDisplayTemplates } from '../../hooks/useDisplayTemplates'
 import { useCanvasElementSelection } from '../designCanvas/useCanvasElementSelection'
+import { AspectSwitcher } from './AspectSwitcher'
 import { AssignmentMatrix } from './AssignmentMatrix'
 import { DisplayRegionCanvas } from './DisplayRegionCanvas'
+import { MultiOutputPreview } from './MultiOutputPreview'
 import { RegionFitInspector } from './RegionFitInspector'
 import { RegionVisibilityInspector, SplitRulesInspector } from './RegionVisibilityInspector'
 import { TemplatePreviewFixtures, type PreviewFixtureKind } from './TemplatePreviewFixtures'
@@ -69,6 +79,7 @@ function DisplayTemplateEditorSession({
   const [primaryId, setPrimaryId] = useState<string | null>(null)
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [replacementId, setReplacementId] = useState<string>('')
+  const [previewAspect, setPreviewAspect] = useState<DisplayAspectTarget>({ family: '16:9' })
   const selectionRef = useRef<ReturnType<typeof useCanvasElementSelection> | null>(null)
   const gestureCancelRef = useRef<(() => void) | null>(null)
 
@@ -80,8 +91,60 @@ function DisplayTemplateEditorSession({
   const history = useDisplayTemplateEditorHistory(seedTemplate)
   const working = history.template
   const readOnly = working.isBuiltIn
+
+  const baseTarget = useMemo(() => baseAspectTarget(working), [working])
+  const editingBase = useMemo(() => {
+    if (previewAspect.family !== 'custom' && baseTarget.family === previewAspect.family) {
+      return true
+    }
+    if (previewAspect.family === 'custom' && baseTarget.family === 'custom') {
+      const a = targetDimensions(previewAspect)
+      const b = targetDimensions(baseTarget)
+      return a.width === b.width && a.height === b.height
+    }
+    return false
+  }, [baseTarget, previewAspect])
+
+  const activeVariant = useMemo(
+    () => (editingBase ? undefined : findVariantForTarget(working, previewAspect)),
+    [editingBase, previewAspect, working]
+  )
+
+  const viewTemplate = useMemo(() => {
+    if (editingBase) {
+      const copy = materializeVariant(working, null)
+      return copy
+    }
+    if (activeVariant) {
+      return materializeVariant(working, activeVariant)
+    }
+    // No variant yet — show base regions stretched to the preview aspect dims for editing.
+    const dims = targetDimensions(previewAspect)
+    const copy = materializeVariant(working, null)
+    return { ...copy, referenceWidth: dims.width, referenceHeight: dims.height }
+  }, [activeVariant, editingBase, previewAspect, working])
+
+  const variantFamilies = useMemo(() => {
+    const set = new Set<string>()
+    for (const variant of working.variants ?? []) {
+      set.add(variant.target.family)
+    }
+    set.add(baseTarget.family)
+    return set
+  }, [baseTarget.family, working.variants])
+
   const primaryRegion =
-    primaryId !== null ? (working.regions.find((region) => region.id === primaryId) ?? null) : null
+    primaryId !== null
+      ? (viewTemplate.regions.find((region) => region.id === primaryId) ?? null)
+      : null
+
+  const overrideKeys = useMemo(() => {
+    if (!primaryId || editingBase || !activeVariant) return []
+    const baseRegion = working.regions.find((region) => region.id === primaryId)
+    const override = activeVariant.regionOverrides?.find((entry) => entry.id === primaryId)
+    if (!baseRegion) return []
+    return overriddenRegionKeys(baseRegion, override)
+  }, [activeVariant, editingBase, primaryId, working.regions])
 
   const missingFonts = useMemo(() => findMissingFonts(working), [working])
   const geometryErrors = useMemo(() => {
@@ -108,6 +171,7 @@ function DisplayTemplateEditorSession({
       setSelectedIds([])
       setPrimaryId(null)
       setMessage(null)
+      setPreviewAspect(baseAspectTarget(template))
     },
     [history, library.templates]
   )
@@ -118,19 +182,43 @@ function DisplayTemplateEditorSession({
         setMessage('Duplicate a built-in before editing')
         return
       }
-      const commands = Array.from(transforms.entries()).map(([regionId, transform]) => ({
-        type: 'patchRegion' as const,
+      if (transforms.size === 0) return
+
+      if (editingBase) {
+        const commands = Array.from(transforms.entries()).map(([regionId, transform]) => ({
+          type: 'patchRegion' as const,
+          regionId,
+          fields: transformToRegionPatch(transform)
+        }))
+        if (commands.length === 1) history.dispatch(commands[0]!)
+        else history.dispatch({ type: 'compound', commands })
+        return
+      }
+
+      let variantId = findVariantForTarget(working, previewAspect)?.id
+      const prelude: Parameters<typeof history.dispatch>[0][] = []
+      if (!variantId) {
+        const ensured = ensureVariantForTarget(
+          working,
+          previewAspect,
+          `variant:${previewAspect.family}:${Date.now()}`
+        )
+        variantId = ensured.variantId
+        const variant = ensured.template.variants?.find((entry) => entry.id === variantId)
+        if (variant) prelude.push({ type: 'upsertVariant', variant })
+      }
+
+      const patches = Array.from(transforms.entries()).map(([regionId, transform]) => ({
+        type: 'patchVariantRegion' as const,
+        variantId: variantId!,
         regionId,
         fields: transformToRegionPatch(transform)
       }))
-      if (commands.length === 0) return
-      if (commands.length === 1) {
-        history.dispatch(commands[0]!)
-      } else {
-        history.dispatch({ type: 'compound', commands })
-      }
+      const commands = [...prelude, ...patches]
+      if (commands.length === 1) history.dispatch(commands[0]!)
+      else history.dispatch({ type: 'compound', commands })
     },
-    [history, readOnly]
+    [editingBase, history, previewAspect, readOnly, working]
   )
 
   const patchRegion = useCallback(
@@ -139,9 +227,32 @@ function DisplayTemplateEditorSession({
         setMessage('Duplicate a built-in before editing')
         return
       }
-      history.dispatch({ type: 'patchRegion', regionId, fields })
+      if (editingBase) {
+        history.dispatch({ type: 'patchRegion', regionId, fields })
+        return
+      }
+      let variantId = findVariantForTarget(working, previewAspect)?.id
+      if (!variantId) {
+        const ensured = ensureVariantForTarget(
+          working,
+          previewAspect,
+          `variant:${previewAspect.family}:${Date.now()}`
+        )
+        variantId = ensured.variantId
+        const variant = ensured.template.variants?.find((entry) => entry.id === variantId)
+        if (!variant) return
+        history.dispatch({
+          type: 'compound',
+          commands: [
+            { type: 'upsertVariant', variant },
+            { type: 'patchVariantRegion', variantId, regionId, fields }
+          ]
+        })
+        return
+      }
+      history.dispatch({ type: 'patchVariantRegion', variantId, regionId, fields })
     },
-    [history, readOnly]
+    [editingBase, history, previewAspect, readOnly, working]
   )
 
   const handleSave = useCallback(async (): Promise<void> => {
@@ -418,6 +529,59 @@ function DisplayTemplateEditorSession({
                   })
                 }}
               />
+              <label className="flex flex-col gap-3xs text-[9px] uppercase text-text-muted">
+                Aspect policy
+                {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact policy select */}
+                <select
+                  data-testid="template-aspect-policy"
+                  disabled={readOnly}
+                  className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
+                  value={working.aspectPolicy}
+                  onChange={(event) => {
+                    if (readOnly) return
+                    history.dispatch({
+                      type: 'patchMeta',
+                      fields: {
+                        aspectPolicy: event.target.value as typeof working.aspectPolicy
+                      }
+                    })
+                  }}
+                >
+                  <option value="scale">scale</option>
+                  <option value="letterbox">letterbox</option>
+                  <option value="crop">crop</option>
+                  <option value="variant-required">variant-required</option>
+                </select>
+              </label>
+              <div
+                data-testid="template-safe-area"
+                className="grid grid-cols-2 gap-3xs text-[9px] text-text-muted"
+              >
+                {(['top', 'right', 'bottom', 'left'] as const).map((edge) => (
+                  <label key={edge} className="flex flex-col gap-3xs uppercase">
+                    Safe {edge}
+                    <Input
+                      type="number"
+                      min={0}
+                      max={40}
+                      className="h-6 text-[10px]"
+                      data-testid={`safe-area-${edge}`}
+                      disabled={readOnly}
+                      value={working.safeArea[edge]}
+                      onChange={(event) => {
+                        if (readOnly) return
+                        const value = Math.max(0, Number(event.target.value) || 0)
+                        history.dispatch({
+                          type: 'patchMeta',
+                          fields: {
+                            safeArea: { ...working.safeArea, [edge]: value }
+                          }
+                        })
+                      }}
+                    />
+                  </label>
+                ))}
+              </div>
               <Button
                 type="button"
                 size="sm"
@@ -493,8 +657,28 @@ function DisplayTemplateEditorSession({
 
           {/* Canvas + preview */}
           <main className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+            <AspectSwitcher
+              active={previewAspect}
+              onChange={setPreviewAspect}
+              variantFamilies={variantFamilies}
+            />
+            {!editingBase ? (
+              <p
+                className="text-[9px] text-text-secondary"
+                data-testid="aspect-edit-mode"
+                role="status"
+              >
+                Editing {previewAspect.family} variant
+                {activeVariant ? '' : ' (will create sparse overrides on first change)'}. Base
+                property changes still flow into non-overridden fields.
+              </p>
+            ) : (
+              <p className="text-[9px] text-text-muted" data-testid="aspect-edit-mode">
+                Editing base template ({baseTarget.family})
+              </p>
+            )}
             <DisplayRegionCanvas
-              template={working}
+              template={viewTemplate}
               onCommitTransforms={commitTransforms}
               onChangePadding={(regionId, padding) => patchRegion(regionId, { padding })}
               onChangeAlign={(regionId, patch) => patchRegion(regionId, patch)}
@@ -523,11 +707,71 @@ function DisplayTemplateEditorSession({
                 </Button>
               ))}
             </div>
-            <TemplatePreviewFixtures template={working} fixture={fixture} />
+            <TemplatePreviewFixtures template={viewTemplate} fixture={fixture} />
+            <MultiOutputPreview
+              template={working}
+              assignments={library.assignments}
+              fixture={fixture}
+              authorityPageCount={1}
+              // Authoring canvases intentionally differ from the authority 16:9.
+              // Until VRS-120 supplies measurement, mark non-base outputs as not
+              // fitting at minimum so non_authority_overflow is visible and pages
+              // are never invented.
+              fitsAtMinimum={{ stage: false, stream: false }}
+              outputs={[
+                { outputId: 'audience', width: 1920, height: 1080 },
+                { outputId: 'stage', width: 1920, height: 1200 },
+                { outputId: 'stream', width: 1080, height: 1920 }
+              ]}
+            />
           </main>
 
           {/* Inspectors */}
           <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+            {overrideKeys.length > 0 ? (
+              <div
+                data-testid="region-override-indicators"
+                className="rounded border border-action-primary/30 bg-action-primary/5 p-2xs"
+              >
+                <div className="mb-3xs text-[10px] font-bold uppercase text-text-secondary">
+                  Variant overrides
+                </div>
+                <ul className="flex flex-wrap gap-3xs">
+                  {overrideKeys.map((key) => (
+                    <li key={key}>
+                      <span
+                        data-testid={`override-badge-${key}`}
+                        className="rounded bg-action-primary/20 px-1 py-0.5 text-[9px] text-text-primary"
+                      >
+                        {key}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {!readOnly && activeVariant && primaryId ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2xs h-6 text-[9px]"
+                    data-testid="clear-region-overrides"
+                    onClick={() => {
+                      history.dispatch({
+                        type: 'clearVariantRegionOverride',
+                        variantId: activeVariant.id,
+                        regionId: primaryId
+                      })
+                    }}
+                  >
+                    Clear overrides (re-inherit)
+                  </Button>
+                ) : null}
+              </div>
+            ) : !editingBase && primaryId ? (
+              <p className="text-[9px] text-text-muted" data-testid="region-override-indicators">
+                Region inherits all properties from base
+              </p>
+            ) : null}
             <RegionFitInspector
               region={primaryRegion}
               disabled={readOnly}
@@ -639,9 +883,30 @@ function DisplayTemplateEditorSession({
         </div>
 
         <section className="flex flex-col gap-2xs border-t border-border-subtle pt-sm">
-          <h3 className="text-[10px] font-bold uppercase text-text-secondary">
-            Content × output assignment
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2xs">
+            <h3 className="text-[10px] font-bold uppercase text-text-secondary">
+              Content × output assignment
+            </h3>
+            <label className="flex items-center gap-2xs text-[10px] text-text-secondary">
+              Pagination authority
+              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact authority select */}
+              <select
+                data-testid="pagination-authority-select"
+                className="h-7 rounded border border-border bg-background-elevated px-1 text-[10px]"
+                value={resolvePaginationAuthority(library.assignments)}
+                onChange={(event) => {
+                  void library.setPaginationAuthorityOutput(
+                    event.target.value as 'audience' | 'stage' | 'stream'
+                  )
+                }}
+                aria-label="Pagination authority output"
+              >
+                <option value="audience">Audience</option>
+                <option value="stage">Stage</option>
+                <option value="stream">Stream</option>
+              </select>
+            </label>
+          </div>
           <AssignmentMatrix
             templates={library.templates}
             assignments={library.assignments}

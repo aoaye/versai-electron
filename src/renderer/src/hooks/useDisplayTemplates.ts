@@ -8,6 +8,7 @@ import {
   importDisplayTemplateJson,
   setAssignmentDefault,
   setAssignmentOverride,
+  setPaginationAuthority,
   type DisplayContentType,
   type DisplayOutputId,
   type DisplayTemplate,
@@ -32,6 +33,7 @@ export interface UseDisplayTemplatesApi {
     outputId: DisplayOutputId,
     templateId: string | null
   ) => Promise<void>
+  setPaginationAuthorityOutput: (authority: DisplayOutputId) => Promise<void>
 }
 
 /**
@@ -177,6 +179,15 @@ export function useDisplayTemplates(): UseDisplayTemplatesApi {
     [assignments, updateSettings]
   )
 
+  const setPaginationAuthorityOutput = useCallback(
+    async (authority: DisplayOutputId): Promise<void> => {
+      await updateSettings({
+        displayTemplateAssignments: setPaginationAuthority(assignments, authority)
+      })
+    },
+    [assignments, updateSettings]
+  )
+
   return useMemo(
     () => ({
       templates,
@@ -190,7 +201,8 @@ export function useDisplayTemplates(): UseDisplayTemplatesApi {
       importJson,
       exportJson,
       setDefaultAssignment,
-      setOutputOverride
+      setOutputOverride,
+      setPaginationAuthorityOutput
     }),
     [
       templates,
@@ -204,7 +216,8 @@ export function useDisplayTemplates(): UseDisplayTemplatesApi {
       importJson,
       exportJson,
       setDefaultAssignment,
-      setOutputOverride
+      setOutputOverride,
+      setPaginationAuthorityOutput
     ]
   )
 }

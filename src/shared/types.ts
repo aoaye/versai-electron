@@ -479,6 +479,8 @@ export interface StreamPayload {
 
 // --- Display templates (VRS-118) ---
 export type {
+  DisplayAspectFamily,
+  DisplayAspectTarget,
   DisplayContentType,
   DisplayOutputId,
   DisplayTemplate,
@@ -487,20 +489,33 @@ export type {
   DisplayTemplateBackground,
   DisplayTemplateFitPriority,
   DisplayTemplateRegion,
+  DisplayTemplateRegionOverride,
   DisplayTemplateRegionRole,
   DisplayTemplateSizeMode,
   DisplayTemplateSplitRules,
-  TemplateEdges
+  DisplayTemplateVariant,
+  AvailableBox,
+  OutputAspectDescriptor,
+  TemplateDiagnostic,
+  TemplateEdges,
+  VariantResolutionKind
 } from './displayTemplates/types'
 export {
+  ASPECT_FAMILY_DIMENSIONS,
   BUILTIN_DISPLAY_TEMPLATES,
   BUILTIN_TEMPLATE_IDS,
   DISPLAY_TEMPLATE_FORMAT_VERSION,
   checkDisplayTemplateCompatibility,
+  materializeVariant,
   migrateLegacyDisplaySettings,
   normaliseDisplayTemplateAssignments,
   normaliseDisplayTemplates,
-  resolveDisplayTemplate
+  resolveAvailableBox,
+  resolveDisplayTemplate,
+  resolvePaginationAuthority,
+  resolveSharedPageCounts,
+  resolveVariant,
+  validateTemplateAgainstOutputs
 } from './displayTemplates/index'
 
 export type {

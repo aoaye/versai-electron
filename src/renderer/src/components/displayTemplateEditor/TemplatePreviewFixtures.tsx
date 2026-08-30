@@ -115,8 +115,18 @@ export function TemplatePreviewFixtures({
       className={`flex flex-col gap-2xs ${className ?? ''}`}
     >
       <div
-        className="relative aspect-video w-full overflow-hidden rounded border border-border bg-black"
+        className="relative w-full overflow-hidden rounded border border-border bg-black"
+        style={{
+          aspectRatio: `${Math.max(1, template.referenceWidth)} / ${Math.max(1, template.referenceHeight)}`
+        }}
         data-testid="template-compositor-preview"
+        data-aspect-family={
+          template.referenceWidth === template.referenceHeight
+            ? 'square'
+            : template.referenceWidth > template.referenceHeight
+              ? 'landscape'
+              : 'portrait'
+        }
       >
         <SlideStageContent
           slide={slide}
