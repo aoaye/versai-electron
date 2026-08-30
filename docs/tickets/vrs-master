@@ -534,7 +534,7 @@ fill/border/padding, and fixed/shrink overflow modes.
 Editable shapes/images/video placeholders with crop/fit, opacity, ordering, group/ungroup, lock/hide, and safe
 missing-asset behaviour.
 
-### VRS-158 — Add Deck Themes, Named Styles, and Reusable Slide Layouts (In review)
+### VRS-158 — Add Deck Themes, Named Styles, and Reusable Slide Layouts (Complete)
 Core-Free deck design tokens, named text/colour styles, reusable layouts, placeholders, style propagation, and
 safe detach/override semantics.
 

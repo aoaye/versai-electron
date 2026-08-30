@@ -285,3 +285,11 @@ Addressed before PR:
 2. **Local only bakes** — `attachElementStyle` with null id detaches that channel via bake instead of clearing the ref alone.
 
 Regression tests added in `vrs158DesignResources.test.ts`. Gates: typecheck/lint/focused vrs158 green.
+
+---
+
+## Completion Summary
+
+Merged via [PR #87](https://github.com/aoaye/versai-electron/pull/87).
+
+Delivered schema v2 themes/named styles/layouts with resolve/detach/overrides, Core Free design-resource panel, layout apply preview/confirm, import/export remapping, and canvas resolution. Independent review PASS after review-loop fixes including channel-scoped detach and Local-only bake.
