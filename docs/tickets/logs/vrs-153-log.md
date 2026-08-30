@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-153
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-30
 
 ---
@@ -69,3 +69,9 @@ Fixes verified:
 Gates: `npm run typecheck` 0; `npm run lint` 0 warnings; `npm test` 1097 passed / 1 skipped.
 
 Independent reviewers: generalPurpose PASS (all seven dimensions); Bugbot one finding fixed; re-review PASS.
+
+---
+
+## Completion Summary
+
+Shipped editor-local `DeckCommand` apply/invert, bounded history (`useDeckEditorHistory`), and versioned clipboard paste for `SlideDeckEditor`. Undo/redo/paste live on the `deck-editor` keyboard scope without touching agenda undo. Typing coalesces until selection/focus breaks; pointer transactions batch intermediates; oversize history retains the newest entry. Plain-text paste updates visible slide text; missing assets toast and leave the document unchanged. Merged as PR #81.
