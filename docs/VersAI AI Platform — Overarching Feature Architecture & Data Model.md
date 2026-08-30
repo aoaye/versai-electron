@@ -973,6 +973,56 @@ An LLM may explain the results but should not invent them.
 
 ---
 
+## 7.9 Scoped Remaining AI Roadmap
+
+> **Scoped 2026-08-30 → Epics 44–49 / VRS-267–VRS-312.** These epics complete the currently described local AI
+> roadmap after Service Understanding. Epic numbers 39–43 are used by the intervening production, distribution,
+> scripture-acquisition, planning-integration, and cloud-client roadmaps.
+
+The delivery order is:
+
+```text
+Epic 38 reviewed service evidence
+        ↓
+Epic 44 local archive + cross-service retrieval
+        ├──────────────→ Epic 45 speaker perception + reviewed identity
+        ↓
+Epic 46 derived knowledge graph + statistical insights
+        ↓
+Epic 47 evidence-linked Ministry Assistant + Bible Study
+
+Epic 44 + retained media ──→ Epic 48 media + clip discovery
+
+Specialist scripture/lyric engines + service state + archive
+        └──────────────→ Epic 49 contextual presentation intelligence
+```
+
+Architecture decisions:
+
+1. **Archive authority and vectors** — relational retained evidence is authoritative. Canonical embedding vectors and
+   their model/content hashes remain persisted and rebuildable. VRS-268 benchmarks exact bounded in-memory matrices,
+   SQLite-vector search, and disposable ANN sidecars by scale/platform; a sidecar never becomes the only copy.
+2. **Speaker boundary** — diarization starts post-service over explicitly retained recordings and produces anonymous
+   clusters. Identity is reviewed. Recognition is a separate opt-in biometric capability with unknown-speaker
+   rejection, secure local templates, revocation, complete deletion, and no automatic acceptance.
+3. **Graph boundary** — the graph is a versioned, rebuildable projection. Typed edges retain record level, temporal
+   scope, method, confidence, and evidence. Relational adjacency is the first storage profile unless measurement
+   justifies another engine.
+4. **Assistant boundary** — the assistant orchestrates registered read-only archive, graph, and Bible tools rather
+   than receiving the whole archive as raw context. Claims bind citations before prose rendering; unsupported,
+   contradictory, deleted, or unauthorized evidence produces uncertainty or abstention. It has no write or Live tools.
+5. **Media boundary** — transcript/service evidence locates media through measured piecewise clock maps. Suggestions
+   are reviewed, edits are non-destructive, rights/consent are explicit, and no clip is uploaded or published
+   automatically.
+6. **Presentation boundary** — specialist scripture and lyric engines remain authoritative for their domains. General
+   contextual cues ship suggestion-only first. Prefetch, Auto-select, and Auto-display are calibrated and capability-
+   gated independently, use ordinary commands, fail closed, and always yield to manual action.
+
+Automatic background/image generation remains shelved outside these epics. It requires a separate image runtime,
+licensing/resource/safety evaluation, explicit review workflow, and evidence that it provides enough operator value.
+
+---
+
 # 8. Core Data Model Principles
 
 The data model should support all AI layers without making the knowledge graph itself the source of truth.

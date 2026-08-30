@@ -86,7 +86,7 @@ The epic should not be called feature-complete until these are addressed:
 
 ## 3. Proposed local application epics
 
-These are planning labels, not assigned VRS numbers.
+These labels are retained as a reconciliation map; numbered epic references below are authoritative where present.
 
 ### Local Epic A — Bible acquisition, licensing, and guided import
 
@@ -98,6 +98,9 @@ These are planning labels, not assigned VRS numbers.
   progress, rollback, and visual help.
 - Preserve an advanced manual-import path for unsupported but structurally valid sources.
 
+**Ticketed 2026-08-30:** Local Epic A is **Epic 41 — Scripture Acquisition, Licensing & Guided Import**
+as VRS-245–250. Website checkout and hosted entitlement issuance remain outside the desktop repository.
+
 ### Local Epic B — Managed content and update client
 
 - Poll small signed manifests for app, songbook/content, Bible, template, and model updates on separate channels.
@@ -106,6 +109,9 @@ These are planning labels, not assigned VRS numbers.
 - Download resumably, verify checksums/signatures, install atomically, roll back, and retain the currently usable
   content if an update fails.
 - Never check, download, or install in a way that disrupts an active service.
+
+**Ticketed 2026-08-30:** Local Epic B is **Epic 40 — Managed Content Catalogue, Downloads & Updates**
+as VRS-238–244. Hosted publishing/CDN and legally gated songbook ingestion remain separate services.
 
 ### Local Epic C — Professional editor interactions and native slide authoring
 
@@ -166,6 +172,9 @@ chord widget is the explicit post-v1 follow-up VRS-183.
 - Stable ids, idempotent commands, capability discovery, and structured errors.
 - Companion/Stream Deck reference mapping and documentation.
 
+**Ticketed 2026-08-30:** Local Epic F and the MIDI/lighting/time-controlled portions of Local Epic G are
+**Epic 39 — Local Control & Production Automation** as VRS-230–237.
+
 ### Local Epic G — Production hardware and synchronization
 
 Build a shared action/cue/event model first, then independent adapters:
@@ -179,9 +188,10 @@ Build a shared action/cue/event model first, then independent adapters:
 
 Hardware failures must never block manual slide operation.
 
-**Partially ticketed 2026-08-18:** The authoritative clock and read-only LTC/MTC correlation are
-VRS-174–175 in Epic 33. Time-controlled playback, MIDI/DMX action mapping, and Planning Center remain
-for later automation/integration epics.
+**Fully allocated 2026-08-30:** The authoritative clock and read-only LTC/MTC correlation are VRS-174–175 in
+Epic 33. Time-controlled playback and MIDI/DMX action mapping are Epic 39 (VRS-230–237). Planning Center and the
+provider-neutral planning boundary are **Epic 42 — Planning Center & External Planning Integrations**
+(VRS-251–257).
 
 ### Local Epic H — Broadcast and professional audio outputs
 
@@ -206,6 +216,10 @@ selected input device and routes through one physical multichannel output interf
 - Real-time agenda, notes, and native slide collaboration with presence, comments, history, and restore.
 - One device remains authoritative for live outputs; collaborators cannot accidentally take control.
 
+**Ticketed 2026-08-30:** Local Epic I is **Epic 43 — Cloud Workspace, Synchronization & Collaboration
+Client** as VRS-258–266. It contains desktop/provider contracts and conformance fixtures only; hosted implementation
+remains governed by the hosted-platform requirements and its decision records.
+
 ### Local Epic J — Local event history and graph-ready foundations
 
 - Stable UUIDs for synchronizable entities.
@@ -215,6 +229,10 @@ selected input device and routes through one physical multichannel output interf
 - Derived AI interpretations remain regenerable and separate from factual events.
 - Retention, export, delete, rebuild, and schema-version contracts.
 - No dedicated graph database in the desktop app unless measured workloads later justify it.
+
+**Partially ticketed:** VRS-161 owns factual service runs/events and Epic 38 (VRS-218–227) owns retained transcript
+evidence, interpreted timelines, reviewed notes, retention, and service review. Speaker identity/adaptation and the
+searchable cross-service archive/organization-knowledge layer remain later epics.
 
 ### Local Epic K — Plans, entitlements, and feature gating
 

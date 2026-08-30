@@ -376,7 +376,10 @@ a peer-to-peer-only experiment if durable remote collaboration is the agreed pro
 - VRS-008 is too small to represent a production release service; it remains a desktop foundation ticket.
 - VRS-184–190 define the desktop capability/entitlement consumer and offline-live contract. Epic I above owns the
   synchronized account, website-payment, subscription, metering, and signed-issuer services it will eventually consume.
-- No current ticket set provides durable Google-Docs-style collaboration or organization-wide storage.
+- VRS-238–250 define the generic managed-content and scripture acquisition clients; hosted catalogue publishing,
+  downloads, payments, and rights remain Epic A/B/I responsibilities above.
+- VRS-258–266 define the desktop sync/collaboration/mirroring/publishing client and conformance contracts; Epic C–F/H
+  above still own the hosted identity, storage, collaboration, administration, and operational implementation.
 - The pasted LoveWorld scraper/update tickets should not be restored as desktop tickets. Their generic client
   consumer belongs under Epic B/F; the legally gated ingestion job belongs in the hosted/service backlog.
 - The local relational/graph-ready AI data model is compatible with future organization sync only if stable
