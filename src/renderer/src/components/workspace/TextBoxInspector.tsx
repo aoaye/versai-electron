@@ -11,6 +11,18 @@ export interface TextBoxInspectorProps {
   unresolvedOverflow?: boolean
   onChange: (patch: { boxStyle?: BoxStyle; textStyle?: TextStyle }) => void
   disabled?: boolean
+  /** Named style attachment (VRS-158). Core Free — no paid gate. */
+  textStyleId?: string | null
+  boxStyleId?: string | null
+  colorStyleId?: string | null
+  namedStyleOptions?: Array<{ id: string; name: string; kind: 'color' | 'text' | 'box' }>
+  onAttachStyle?: (patch: {
+    textStyleId?: string | null
+    boxStyleId?: string | null
+    colorStyleId?: string | null
+  }) => void
+  onDetachStyles?: () => void
+  onClearOverrides?: () => void
 }
 
 /**
@@ -23,7 +35,14 @@ export function TextBoxInspector({
   overflowWarning,
   unresolvedOverflow,
   onChange,
-  disabled = false
+  disabled = false,
+  textStyleId = null,
+  boxStyleId = null,
+  colorStyleId = null,
+  namedStyleOptions = [],
+  onAttachStyle,
+  onDetachStyles,
+  onClearOverrides
 }: TextBoxInspectorProps): React.JSX.Element {
   const mixedBox = resolveMixedBoxStyle([boxStyle])
   const mixedText = resolveMixedTextStyle([textStyle])
@@ -204,6 +223,108 @@ export function TextBoxInspector({
           Unresolved overflow remains after shrink floor.
         </p>
       ) : null}
+
+      {(onAttachStyle || onDetachStyles) && (
+        <div
+          className="flex flex-col gap-2xs mt-2xs border-t border-border-subtle pt-2xs"
+          data-testid="named-style-attach"
+          data-capability-gate="none"
+        >
+          <label className="text-[10px] font-bold uppercase text-text-secondary">
+            Named styles
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            Text style
+            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact named-style attach select */}
+            <select
+              disabled={disabled || !onAttachStyle}
+              value={textStyleId ?? ''}
+              onChange={(e) =>
+                onAttachStyle?.({ textStyleId: e.target.value ? e.target.value : null })
+              }
+              className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            >
+              <option value="">Local only</option>
+              {namedStyleOptions
+                .filter((style) => style.kind === 'text')
+                .map((style) => (
+                  <option key={style.id} value={style.id}>
+                    {style.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            Box style
+            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact named-style attach select */}
+            <select
+              disabled={disabled || !onAttachStyle}
+              value={boxStyleId ?? ''}
+              onChange={(e) =>
+                onAttachStyle?.({ boxStyleId: e.target.value ? e.target.value : null })
+              }
+              className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            >
+              <option value="">Local only</option>
+              {namedStyleOptions
+                .filter((style) => style.kind === 'box')
+                .map((style) => (
+                  <option key={style.id} value={style.id}>
+                    {style.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
+            Colour style
+            {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact named-style attach select */}
+            <select
+              disabled={disabled || !onAttachStyle}
+              value={colorStyleId ?? ''}
+              onChange={(e) =>
+                onAttachStyle?.({ colorStyleId: e.target.value ? e.target.value : null })
+              }
+              className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            >
+              <option value="">Local only</option>
+              {namedStyleOptions
+                .filter((style) => style.kind === 'color')
+                .map((style) => (
+                  <option key={style.id} value={style.id}>
+                    {style.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <div className="flex gap-2xs">
+            {onClearOverrides ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={onClearOverrides}
+                className="h-7 text-[10px]"
+              >
+                Reset overrides
+              </Button>
+            ) : null}
+            {onDetachStyles ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={disabled}
+                onClick={onDetachStyles}
+                className="h-7 text-[10px]"
+                data-testid="detach-named-styles"
+              >
+                Detach
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

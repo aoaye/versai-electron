@@ -1,4 +1,8 @@
 import type {
+  DeckTheme,
+  LayoutPlaceholder,
+  NamedStyle,
+  NativeSlideLayout,
   AssetRef,
   BoxStyle,
   FocalPoint,
@@ -231,7 +235,12 @@ function isNativeElement(value: unknown): value is NativeElement {
         (value.textStyle === undefined || isTextStyle(value.textStyle)) &&
         isRecord(value.content) &&
         Array.isArray(value.content.blocks) &&
-        value.content.blocks.every((block) => isRichTextBlock(block))
+        value.content.blocks.every((block) => isRichTextBlock(block)) &&
+        hasOnlyOptionalType(value, 'textStyleId', 'string') &&
+        hasOnlyOptionalType(value, 'boxStyleId', 'string') &&
+        hasOnlyOptionalType(value, 'colorStyleId', 'string') &&
+        (value.textStyleOverrides === undefined || isTextStyle(value.textStyleOverrides)) &&
+        (value.boxStyleOverrides === undefined || isBoxStyle(value.boxStyleOverrides))
       )
     case 'image':
       return (
@@ -244,7 +253,9 @@ function isNativeElement(value: unknown): value is NativeElement {
     case 'shape':
       return (
         ['rect', 'ellipse', 'line'].includes(String(value.shapeType)) &&
-        (value.boxStyle === undefined || isBoxStyle(value.boxStyle))
+        (value.boxStyle === undefined || isBoxStyle(value.boxStyle)) &&
+        hasOnlyOptionalType(value, 'boxStyleId', 'string') &&
+        (value.boxStyleOverrides === undefined || isBoxStyle(value.boxStyleOverrides))
       )
     case 'video':
       return (
@@ -286,6 +297,71 @@ function isNativeSlide(value: unknown): value is NativeSlide {
     (value.transition === undefined || value.transition === 'cut' || value.transition === 'fade') &&
     hasOnlyOptionalType(value, 'transitionDuration', 'number') &&
     hasOnlyOptionalType(value, 'duration', 'number') &&
+    (value.background === undefined || isBackground(value.background)) &&
+    hasOnlyOptionalType(value, 'layoutId', 'string') &&
+    hasOnlyOptionalType(value, 'themeId', 'string') &&
+    hasOnlyOptionalType(value, 'backgroundColorStyleId', 'string')
+  )
+}
+
+function isNamedStyle(value: unknown): value is NamedStyle {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.name !== 'string' ||
+    typeof value.revision !== 'number' ||
+    !Number.isFinite(value.revision) ||
+    !hasOnlyOptionalType(value, 'isBuiltIn', 'boolean') ||
+    !hasOnlyOptionalType(value, 'basedOnId', 'string')
+  ) {
+    return false
+  }
+  if (value.kind === 'color') return typeof value.color === 'string'
+  if (value.kind === 'text') return isTextStyle(value.textStyle)
+  if (value.kind === 'box') return isBoxStyle(value.boxStyle)
+  return false
+}
+
+function isDeckTheme(value: unknown): value is DeckTheme {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.revision === 'number' &&
+    Number.isFinite(value.revision) &&
+    Array.isArray(value.styleIds) &&
+    value.styleIds.every((id) => typeof id === 'string') &&
+    hasOnlyOptionalType(value, 'isBuiltIn', 'boolean') &&
+    hasOnlyOptionalType(value, 'defaultBackgroundColorStyleId', 'string') &&
+    hasOnlyOptionalType(value, 'defaultTextColorStyleId', 'string')
+  )
+}
+
+function isLayoutPlaceholder(value: unknown): value is LayoutPlaceholder {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.elementId === 'string' &&
+    ['title', 'body', 'media', 'background', 'custom'].includes(String(value.role)) &&
+    hasOnlyOptionalType(value, 'label', 'string') &&
+    hasOnlyOptionalType(value, 'required', 'boolean')
+  )
+}
+
+function isNativeSlideLayout(value: unknown): value is NativeSlideLayout {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    typeof value.revision === 'number' &&
+    Number.isFinite(value.revision) &&
+    Array.isArray(value.elements) &&
+    value.elements.every((element) => isNativeElement(element)) &&
+    Array.isArray(value.placeholders) &&
+    value.placeholders.every((placeholder) => isLayoutPlaceholder(placeholder)) &&
+    hasOnlyOptionalType(value, 'isBuiltIn', 'boolean') &&
+    hasOnlyOptionalType(value, 'referenceWidth', 'number') &&
+    hasOnlyOptionalType(value, 'referenceHeight', 'number') &&
     (value.background === undefined || isBackground(value.background))
   )
 }
@@ -295,7 +371,7 @@ export function validateNativeDeckDocument(
 ): { ok: true; value: NativeDeckDocument } | { ok: false; message: string } {
   if (!isRecord(value)) return { ok: false, message: 'Native deck document must be an object.' }
   if (
-    value.schemaVersion !== 1 ||
+    value.schemaVersion !== 2 ||
     typeof value.referenceWidth !== 'number' ||
     !Number.isFinite(value.referenceWidth) ||
     value.referenceWidth <= 0 ||
@@ -317,14 +393,43 @@ export function validateNativeDeckDocument(
   ) {
     return { ok: false, message: 'Native deck document has invalid resources.' }
   }
+  if (
+    value.namedStyles !== undefined &&
+    (!Array.isArray(value.namedStyles) || !value.namedStyles.every((style) => isNamedStyle(style)))
+  ) {
+    return { ok: false, message: 'Native deck document has invalid namedStyles.' }
+  }
+  if (
+    value.themes !== undefined &&
+    (!Array.isArray(value.themes) || !value.themes.every((theme) => isDeckTheme(theme)))
+  ) {
+    return { ok: false, message: 'Native deck document has invalid themes.' }
+  }
+  if (
+    value.layouts !== undefined &&
+    (!Array.isArray(value.layouts) || !value.layouts.every((layout) => isNativeSlideLayout(layout)))
+  ) {
+    return { ok: false, message: 'Native deck document has invalid layouts.' }
+  }
   return {
     ok: true,
     value: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       referenceWidth: value.referenceWidth,
       referenceHeight: value.referenceHeight,
-      slides: value.slides,
-      ...(value.resources !== undefined ? { resources: value.resources } : {})
-    } as NativeDeckDocument
+      slides: value.slides as NativeDeckDocument['slides'],
+      ...(value.resources !== undefined
+        ? { resources: value.resources as NativeDeckDocument['resources'] }
+        : {}),
+      ...(value.namedStyles !== undefined
+        ? { namedStyles: value.namedStyles as NativeDeckDocument['namedStyles'] }
+        : {}),
+      ...(value.themes !== undefined
+        ? { themes: value.themes as NativeDeckDocument['themes'] }
+        : {}),
+      ...(value.layouts !== undefined
+        ? { layouts: value.layouts as NativeDeckDocument['layouts'] }
+        : {})
+    }
   }
 }

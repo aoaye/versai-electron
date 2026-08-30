@@ -1,6 +1,10 @@
 import type { ProjectSlide, SlideElement } from '../types'
 import type { CompatibilityResult } from './compatibility'
-import { migrateNativeDeckDocument, type LegacySlideDeck } from './migrate'
+import {
+  migrateNativeDeckDocument,
+  migrateDeckDocumentToLatest,
+  type LegacySlideDeck
+} from './migrate'
 import { NATIVE_DECK_SCHEMA_VERSION, type NativeDeckDocument } from './types'
 import { isRecord, validateNativeDeckDocument } from './validators'
 
@@ -65,6 +69,10 @@ export function parseNativeDeckDocument(input: unknown): CompatibilityResult<Nat
         code: 'unsupported_version',
         message: `Slide deck schema version ${candidate.schemaVersion} is newer than supported version ${NATIVE_DECK_SCHEMA_VERSION}.`
       }
+    }
+    if (candidate.schemaVersion < NATIVE_DECK_SCHEMA_VERSION) {
+      const migrated = migrateDeckDocumentToLatest(candidate)
+      return parseCurrentNative(migrated)
     }
     if (candidate.schemaVersion !== NATIVE_DECK_SCHEMA_VERSION) {
       return {

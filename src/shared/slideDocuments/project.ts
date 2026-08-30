@@ -8,6 +8,7 @@ import type {
   RichTextDocument,
   TextStyle
 } from './types'
+import { bakeDocumentStyles } from './styleResolve'
 
 function richTextToString(element: NativeRichTextElement): string {
   return element.content.blocks
@@ -190,5 +191,6 @@ function projectSlide(slide: NativeSlide): ProjectSlide {
 }
 
 export function projectNativeDeckForPresentation(doc: NativeDeckDocument): ProjectSlide[] {
-  return doc.slides.map(projectSlide)
+  const baked = bakeDocumentStyles(doc)
+  return baked.slides.map(projectSlide)
 }

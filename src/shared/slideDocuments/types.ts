@@ -1,4 +1,4 @@
-export const NATIVE_DECK_SCHEMA_VERSION = 1 as const
+export const NATIVE_DECK_SCHEMA_VERSION = 2 as const
 export const DEFAULT_REFERENCE_WIDTH = 1920
 export const DEFAULT_REFERENCE_HEIGHT = 1080
 
@@ -137,6 +137,16 @@ export interface NativeRichTextElement extends NativeElementBase {
   boxStyle?: BoxStyle
   textStyle?: TextStyle
   content: RichTextDocument
+  /** Named text style reference (VRS-158). */
+  textStyleId?: string
+  /** Named box style reference (VRS-158). */
+  boxStyleId?: string
+  /** Named colour style reference for glyph fill (VRS-158). */
+  colorStyleId?: string
+  /** Property-level overrides over resolved named text style. */
+  textStyleOverrides?: TextStyle
+  /** Property-level overrides over resolved named box style. */
+  boxStyleOverrides?: BoxStyle
 }
 
 export interface NativeImageElement extends NativeElementBase {
@@ -151,6 +161,8 @@ export interface NativeShapeElement extends NativeElementBase {
   kind: 'shape'
   shapeType: 'rect' | 'ellipse' | 'line'
   boxStyle?: BoxStyle
+  boxStyleId?: string
+  boxStyleOverrides?: BoxStyle
 }
 
 export interface NativeVideoElement extends NativeElementBase {
@@ -185,11 +197,79 @@ export interface NativeSlide {
   elements: NativeElement[]
   /** Optional operator group registry (VRS-157). */
   groups?: SlideGroup[]
+  /** Provenance: layout this slide was created/applied from (VRS-158). */
+  layoutId?: string
+  /** Optional active deck theme for this slide (VRS-158). */
+  themeId?: string
+  /** Named colour style for solid colour backgrounds (VRS-158). */
+  backgroundColorStyleId?: string
 }
 
 export interface NamedResource {
   name: string
   asset: AssetRef
+}
+
+export type NamedStyleKind = 'color' | 'text' | 'box'
+
+export type LayoutPlaceholderRole = 'title' | 'body' | 'media' | 'background' | 'custom'
+
+export interface NamedStyleBase {
+  id: string
+  name: string
+  revision: number
+  isBuiltIn?: boolean
+  /** Same-kind parent style; cycles are rejected by the resolver. */
+  basedOnId?: string
+}
+
+export interface ColorNamedStyle extends NamedStyleBase {
+  kind: 'color'
+  color: string
+}
+
+export interface TextNamedStyle extends NamedStyleBase {
+  kind: 'text'
+  textStyle: TextStyle
+}
+
+export interface BoxNamedStyle extends NamedStyleBase {
+  kind: 'box'
+  boxStyle: BoxStyle
+}
+
+export type NamedStyle = ColorNamedStyle | TextNamedStyle | BoxNamedStyle
+
+export interface DeckTheme {
+  id: string
+  name: string
+  revision: number
+  isBuiltIn?: boolean
+  /** Ordered named-style ids belonging to this theme. */
+  styleIds: string[]
+  defaultBackgroundColorStyleId?: string
+  defaultTextColorStyleId?: string
+}
+
+export interface LayoutPlaceholder {
+  id: string
+  role: LayoutPlaceholderRole
+  /** Element id within the layout template. */
+  elementId: string
+  label?: string
+  required?: boolean
+}
+
+export interface NativeSlideLayout {
+  id: string
+  name: string
+  revision: number
+  isBuiltIn?: boolean
+  referenceWidth?: number
+  referenceHeight?: number
+  background?: NativeSlideBackground
+  elements: NativeElement[]
+  placeholders: LayoutPlaceholder[]
 }
 
 export interface NativeDeckDocument {
@@ -198,6 +278,12 @@ export interface NativeDeckDocument {
   referenceHeight: number
   slides: NativeSlide[]
   resources?: NamedResource[]
+  /** Deck-scoped themes (VRS-158). */
+  themes?: DeckTheme[]
+  /** Deck-scoped named colour/text/box styles (VRS-158). */
+  namedStyles?: NamedStyle[]
+  /** Reusable slide layouts with placeholders (VRS-158). */
+  layouts?: NativeSlideLayout[]
 }
 
 export interface NativeDeckEnvelope extends NativeDeckDocument {

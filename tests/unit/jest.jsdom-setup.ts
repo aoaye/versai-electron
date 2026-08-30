@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { TextDecoder, TextEncoder } from 'util'
 
 class ResizeObserverStub {
   observe(): void {
@@ -16,4 +17,16 @@ Object.defineProperty(globalThis, 'ResizeObserver', {
   writable: true,
   configurable: true,
   value: ResizeObserverStub
+})
+
+Object.defineProperty(globalThis, 'TextEncoder', {
+  writable: true,
+  configurable: true,
+  value: TextEncoder
+})
+
+Object.defineProperty(globalThis, 'TextDecoder', {
+  writable: true,
+  configurable: true,
+  value: TextDecoder
 })
