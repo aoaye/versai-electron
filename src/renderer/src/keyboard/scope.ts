@@ -4,7 +4,8 @@ export const KEYBOARD_SCOPE_IDS = [
   'verse-grid',
   'result-list',
   'suggestion-strip',
-  'deck-editor'
+  'deck-editor',
+  'display-template-editor'
 ] as const
 
 export type KeyboardScopeId = (typeof KEYBOARD_SCOPE_IDS)[number]
@@ -45,7 +46,7 @@ export function resolveKeyboardScope(target: EventTarget | null): KeyboardScopeI
   if (!(target instanceof Element)) return null
   const scoped = target.closest('[data-kbd-scope]')
   const attr = scoped?.getAttribute('data-kbd-scope') ?? null
-  if (attr === 'deck-editor') return attr
+  if (attr === 'deck-editor' || attr === 'display-template-editor') return attr
   if (isTextEntryTarget(target)) return 'text-entry'
   if (isKeyboardScopeId(attr)) return attr
   return null

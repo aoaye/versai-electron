@@ -31,6 +31,8 @@ export interface CanvasOverlaysProps {
     rotation: number
   } | null
   showHandles?: boolean
+  /** When false, omit the rotate handle (display regions have no rotation). */
+  showRotateHandle?: boolean
 }
 
 export function CanvasOverlays({
@@ -43,7 +45,8 @@ export function CanvasOverlays({
   snapActive = [],
   marquee = null,
   selectionViewport = null,
-  showHandles = true
+  showHandles = true,
+  showRotateHandle = true
 }: CanvasOverlaysProps): React.JSX.Element {
   const stage = canvas.stage
   const lines: React.ReactNode[] = []
@@ -227,7 +230,7 @@ export function CanvasOverlays({
                 )
               })
             : null}
-          {showHandles ? (
+          {showHandles && showRotateHandle ? (
             // eslint-disable-next-line no-restricted-syntax -- vrs-155: pointer-capture rotate handle needs native hit target
             <button
               type="button"

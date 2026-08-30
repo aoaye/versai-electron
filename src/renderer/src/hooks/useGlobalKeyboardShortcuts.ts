@@ -89,6 +89,15 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   const activeShortcuts = mergeWithDefaults(shortcuts)
 
   if (matchShortcut(e, activeShortcuts.save)) {
+    // Scoped surfaces (display-template-editor) own Ctrl+S — never save the service plan.
+    if (activeScope === 'display-template-editor') {
+      if (dispatchScopedHandlers(e, deps)) {
+        e.preventDefault()
+        return
+      }
+      e.preventDefault()
+      return
+    }
     e.preventDefault()
     handleSavePlan()
     return
@@ -112,7 +121,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   if (
     activeScope === 'text-entry' ||
     activeScope === 'result-list' ||
-    activeScope === 'deck-editor'
+    activeScope === 'deck-editor' ||
+    activeScope === 'display-template-editor'
   ) {
     return
   }

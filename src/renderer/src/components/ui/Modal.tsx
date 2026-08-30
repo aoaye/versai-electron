@@ -4,6 +4,16 @@ import { Dialog as DialogRoot, DialogPortal, DialogOverlay, DialogTitle } from '
 import { Button } from './Button'
 import { cn } from '@/lib/utils'
 
+export type ModalContentProps = Omit<
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>,
+  'children'
+> & {
+  ref?: React.Ref<HTMLDivElement>
+  'data-testid'?: string
+  'data-capability-gate'?: string
+  'data-kbd-scope'?: string
+}
+
 export interface ModalProps {
   isOpen: boolean
   onClose: () => void
@@ -17,6 +27,11 @@ export interface ModalProps {
   headerExtra?: React.ReactNode
   /** Override body container classes (default includes padding + scroll). */
   bodyClassName?: string
+  /**
+   * Props merged onto the dialog content root (header + body + footer).
+   * Use for keyboard scopes so chrome (title / close) stays inside the same scope.
+   */
+  contentProps?: ModalContentProps
 }
 
 const sizeClasses = {
@@ -35,19 +50,36 @@ export const Modal: React.FC<ModalProps> = ({
   size = 'md',
   align = 'center',
   headerExtra,
-  bodyClassName
+  bodyClassName,
+  contentProps
 }) => {
+  const {
+    ref: contentRef,
+    className: contentClassName,
+    onOpenAutoFocus,
+    ...restContentProps
+  } = contentProps ?? {}
+
   return (
     <DialogRoot open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogPortal>
         <DialogOverlay className="bg-black/60 backdrop-blur-xs" />
         <DialogPrimitive.Content
+          ref={contentRef}
           className={cn(
-            'fixed left-[50%] z-50 flex w-full translate-x-[-50%] flex-col max-h-[85vh] border border-border-subtle bg-background-elevated shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl',
+            'fixed left-[50%] z-50 flex w-full translate-x-[-50%] flex-col max-h-[85vh] border border-border-subtle bg-background-elevated shadow-xl duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 rounded-xl outline-none',
             sizeClasses[size],
-            align === 'top' ? 'top-[10vh] translate-y-0' : 'top-[50%] translate-y-[-50%]'
+            align === 'top' ? 'top-[10vh] translate-y-0' : 'top-[50%] translate-y-[-50%]',
+            contentClassName
           )}
-          onOpenAutoFocus={(e) => e.preventDefault()}
+          onOpenAutoFocus={(event) => {
+            if (onOpenAutoFocus) {
+              onOpenAutoFocus(event)
+              return
+            }
+            event.preventDefault()
+          }}
+          {...restContentProps}
         >
           <div className="flex items-center gap-md p-lg border-b border-border-subtle shrink-0 bg-background rounded-t-xl">
             <DialogTitle className="text-lg font-bold text-text-primary shrink-0">

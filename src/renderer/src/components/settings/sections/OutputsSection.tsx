@@ -1,9 +1,11 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { DisplayInfo, OutputProfile } from '../../../../../shared/types'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
+import { Button } from '@/components/ui/Button'
+import { DisplayTemplateEditor } from '../../displayTemplateEditor'
 
 export interface OutputsSectionProps {
   matchingIds: Set<string> | null
@@ -58,6 +60,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const { toast } = useToast()
   const { outputs, updateSettings } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
+  const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
 
   const applyDisplayAssignment = (
     roleId: 'audience' | 'stage' | 'stream',
@@ -203,6 +206,28 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
             </div>
           ))}
         </div>
+      </SettingsRow>
+
+      <SettingsRow id="display-templates" visible={show('display-templates')}>
+        <span className="text-xs font-semibold text-text-secondary">Display templates</span>
+        <p className="text-[10px] text-text-muted">
+          Author region layouts for scripture, songs, captions, and overlays. Core Free — no paid
+          gate.
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          className="mt-2xs h-8 text-xs"
+          data-testid="open-display-template-editor"
+          data-capability-gate="none"
+          onClick={() => setTemplateEditorOpen(true)}
+        >
+          Open display template editor
+        </Button>
+        <DisplayTemplateEditor
+          isOpen={templateEditorOpen}
+          onClose={() => setTemplateEditorOpen(false)}
+        />
       </SettingsRow>
     </SettingsSectionChrome>
   )
