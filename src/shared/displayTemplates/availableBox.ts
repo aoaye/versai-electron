@@ -156,3 +156,25 @@ export function resolveAvailableBoxForTarget(args: {
     fitMode: args.fitMode
   })
 }
+
+/**
+ * Narrow an AvailableBox to one column for side-by-side dual translations (VRS-115 / VRS-120).
+ * Columns are equal width; optional gap is shared between columns (not outside).
+ */
+export function resolveColumnAvailableBox(
+  box: AvailableBox,
+  columnIndex: number,
+  columnCount: number,
+  gapPx = 0
+): AvailableBox {
+  const count = Math.max(1, Math.floor(columnCount))
+  const index = Math.max(0, Math.min(Math.floor(columnIndex), count - 1))
+  const gap = Math.max(0, gapPx)
+  const totalGap = gap * Math.max(0, count - 1)
+  const colWidth = Math.max(0, (box.width - totalGap) / count)
+  return {
+    ...box,
+    x: box.x + index * (colWidth + gap),
+    width: colWidth
+  }
+}

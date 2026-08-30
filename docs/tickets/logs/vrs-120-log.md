@@ -148,3 +148,33 @@ See ticket Implementation plan — refined during this review to clarify Availab
 ### Size / split assessment
 
 **Not too large.** Pagination, editor UI, and full generated-content template unification remain other tickets. Splitting interface vs integration would leave VRS-121 blocked on an incomplete contract; keep as one ticket.
+
+---
+
+## Implementation notes
+
+**Updated:** 2026-08-30
+
+Shipped the measured auto-fit / overflow-detection contract without pagination (VRS-121 deferred).
+
+### What landed
+
+- **Shared port** under `src/shared/textMeasurement/`: `TextMeasurer`, `fitOrDetectOverflow` (honours `sizeMode`, floors, `fitPriority`; one scale per content group), fake measurer, and `fitGeneratedSlideContent` / `fitGeneratedSlideGroup` orchestration that stamps `resolvedFontScale` / overflow evidence on slides without mutating template sizes.
+- **`resolveColumnAvailableBox`** on AvailableBox for side-by-side half-width (optional gap).
+- **DOM adapter** `src/renderer/src/utils/domTextMeasurer.ts` — off-screen host, `document.fonts` wait before cache write; never imported from shared/main.
+- **Wire:** `lyricsToSlidesWithFit` calls the orchestration helper (real call site + documented contract). Compositor `regionFontSize` consumes `resolvedFontScale` only when `sizeMode === 'auto-fit'`.
+- **Tests:** fake overflow/floor/mixed 48→36 / 24→18, column box, one group scale, dependency/call-site audits, Playwright font-wait e2e.
+
+### Divergence from ticket draft
+
+- Port lives in `src/shared/textMeasurement/` (index + modules) rather than a single `textMeasurement.ts` file so the fake measurer can colocate without Node file/dir collisions.
+- Full scripture dual-column end-to-end template application remains VRS-123; this ticket wires lyrics + shared helpers scripture builders can reuse.
+
+### Gates (local)
+
+- `npm run typecheck` — pass
+- `npm run lint` — pass
+- `npm test` — 1282 passed (1 skipped)
+- Playwright `tests/e2e/dom-text-measurer.test.ts` — pass
+
+Status remains **In progress** pending implementation review.
