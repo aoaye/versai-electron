@@ -20,13 +20,33 @@ export interface AssetRef {
   path: string
 }
 
+export type TextOutline = { color: string; width: number }
+
+export type TextShadow = {
+  color: string
+  blur: number
+  offsetX: number
+  offsetY: number
+}
+
 export type TextMark =
   | { type: 'bold' }
   | { type: 'italic' }
   | { type: 'underline' }
+  | { type: 'strikethrough' }
+  | { type: 'superscript' }
+  | { type: 'subscript' }
   | { type: 'color'; value: string }
+  | { type: 'highlight'; value: string }
   | { type: 'fontSize'; value: number }
   | { type: 'fontFamily'; value: string }
+  | { type: 'letterSpacing'; value: number }
+  | { type: 'outline'; color: string; width: number }
+  | { type: 'shadow'; color: string; blur: number; offsetX: number; offsetY: number }
+
+export type BoxPadding = number | { top: number; right: number; bottom: number; left: number }
+
+export type TextOverflowMode = 'fixed' | 'shrink'
 
 export interface TextStyle {
   color?: string
@@ -35,6 +55,13 @@ export interface TextStyle {
   bold?: boolean
   italic?: boolean
   underline?: boolean
+  strikethrough?: boolean
+  letterSpacing?: number
+  lineHeight?: number
+  paragraphSpacing?: number
+  highlight?: string
+  outline?: TextOutline
+  shadow?: TextShadow
 }
 
 export interface BoxStyle {
@@ -43,6 +70,11 @@ export interface BoxStyle {
   borderWidth?: number
   borderRadius?: number
   opacity?: number
+  padding?: BoxPadding
+  overflow?: TextOverflowMode
+  minFontSizePt?: number
+  verticalAlign?: 'top' | 'middle' | 'bottom'
+  horizontalAlign?: 'left' | 'center' | 'right'
 }
 
 export interface RichTextSpan {
@@ -50,9 +82,13 @@ export interface RichTextSpan {
   marks?: TextMark[]
 }
 
+export type RichTextBlockType = 'paragraph' | 'bullet' | 'numbered'
+
 export interface RichTextBlock {
-  type: 'paragraph'
+  type: RichTextBlockType
   align?: 'left' | 'center' | 'right' | 'justify'
+  /** Nesting level for lists (0 = top). */
+  indent?: number
   spans: RichTextSpan[]
 }
 

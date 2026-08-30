@@ -34,7 +34,9 @@ import {
   buildBulkReorderSlides,
   createPasteCommand,
   DECK_CLIPBOARD_VERSION,
+  documentFromPlainText,
   imageClipboardPayload,
+  measureAuthoredOverflowFromGeometry,
   parseDeckClipboard,
   projectNativeDeckForPresentation,
   serializeDeckClipboard,
@@ -42,7 +44,13 @@ import {
   stableUuid,
   syncEditorSlidesIntoDocument,
   withEditorSlideDefaults,
-  type DeckCommand
+  type BoxStyle,
+  type DeckCommand,
+  type DocumentRange,
+  type NativeRichTextElement,
+  type RichTextDocument,
+  type TextMark,
+  type TextStyle
 } from '../../../../shared/slideDocuments'
 import { useToast } from '../ui/Toast'
 import {
@@ -53,8 +61,7 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  Textarea
+  SelectValue
 } from '../ui'
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
@@ -64,6 +71,9 @@ import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from 
 import { DesignCanvas } from '../designCanvas'
 import type { useCanvasElementSelection } from '../designCanvas'
 import type { Transform } from '../../../../shared/slideDocuments'
+import { RichTextEditor } from './RichTextEditor'
+import { TextFormatToolbar } from './TextFormatToolbar'
+import { TextBoxInspector } from './TextBoxInspector'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
@@ -238,7 +248,12 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     syncEditorSlidesIntoDocument(withEditorSlideDefaults(initialDeck.slides), initialDeck.document)
   )
   const history = useDeckEditorHistory(initialDocument)
-  const lastSlideTextSelectionRef = useRef('0:0')
+  const [richTextRange, setRichTextRange] = useState<DocumentRange>({
+    start: { blockIndex: 0, offset: 0 },
+    end: { blockIndex: 0, offset: 0 }
+  })
+  const [pendingMarks, setPendingMarks] = useState<TextMark[]>([])
+  const [canvasSelectedElementId, setCanvasSelectedElementId] = useState<string | null>(null)
   const idSeqRef = useRef(0)
   const mintEditorId = useCallback((prefix: string, detail = ''): string => {
     idSeqRef.current += 1
@@ -279,11 +294,48 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   }, [orderedIds.join('\0')])
 
   const selectedSlideId = selection.primaryId ?? orderedIds[0] ?? ''
+
   const activeSlide = slides.find((slide) => slide.id === selectedSlideId)
   const activeNativeSlide = useMemo(
     () => history.document.slides.find((slide) => slide.id === selectedSlideId) ?? null,
     [history.document.slides, selectedSlideId]
   )
+  const primaryRichText = useMemo((): NativeRichTextElement | null => {
+    if (!activeNativeSlide) return null
+    const richTexts = activeNativeSlide.elements.filter(
+      (element): element is NativeRichTextElement => element.kind === 'richText'
+    )
+    if (canvasSelectedElementId) {
+      const selected = richTexts.find((element) => element.id === canvasSelectedElementId)
+      if (selected) return selected
+    }
+    return richTexts[0] ?? null
+  }, [activeNativeSlide, canvasSelectedElementId])
+  const richTextResetKey = `${selectedSlideId}:${primaryRichText?.id ?? ''}`
+  const [richTextResetState, setRichTextResetState] = useState(richTextResetKey)
+  if (richTextResetState !== richTextResetKey) {
+    setRichTextResetState(richTextResetKey)
+    setRichTextRange({ start: { blockIndex: 0, offset: 0 }, end: { blockIndex: 0, offset: 0 } })
+    setPendingMarks([])
+  }
+
+  const primaryRichDocument: RichTextDocument = useMemo(() => {
+    if (primaryRichText) return primaryRichText.content
+    if (activeSlide?.richText) return activeSlide.richText
+    return documentFromPlainText(activeSlide?.text ?? '')
+  }, [activeSlide, primaryRichText])
+  const overflowStatus = useMemo(() => {
+    if (!primaryRichText) return null
+    const widthPx = Math.max(40, (primaryRichText.transform.w / 100) * 640)
+    const heightPx = Math.max(24, (primaryRichText.transform.h / 100) * 360)
+    return measureAuthoredOverflowFromGeometry(
+      primaryRichText.content,
+      primaryRichText.textStyle,
+      primaryRichText.boxStyle,
+      widthPx,
+      heightPx
+    )
+  }, [primaryRichText])
   const selectedCount = selection.selectedCount
 
   const commitElementTransforms = useCallback(
@@ -305,6 +357,48 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       history.dispatch(commands.length === 1 ? commands[0]! : { type: 'compound', commands })
     },
     [activeNativeSlide, history]
+  )
+
+  const updatePrimaryRichText = useCallback(
+    (
+      patch: {
+        content?: RichTextDocument
+        textStyle?: TextStyle
+        boxStyle?: BoxStyle
+      },
+      typingSelectionKey?: string
+    ): void => {
+      if (!activeNativeSlide || !primaryRichText || primaryRichText.locked) return
+      const nextElement: NativeRichTextElement = {
+        ...primaryRichText,
+        ...(patch.content ? { content: patch.content } : {}),
+        ...(patch.textStyle !== undefined ? { textStyle: patch.textStyle } : {}),
+        ...(patch.boxStyle !== undefined ? { boxStyle: patch.boxStyle } : {})
+      }
+      if (patch.content && patch.textStyle === undefined && activeSlide?.textColor) {
+        nextElement.textStyle = {
+          ...nextElement.textStyle,
+          color: activeSlide.textColor
+        }
+      }
+      history.dispatch(
+        {
+          type: 'updateElement',
+          slideId: activeNativeSlide.id,
+          elementId: primaryRichText.id,
+          element: nextElement
+        },
+        typingSelectionKey === undefined
+          ? undefined
+          : {
+              typing: {
+                elementId: primaryRichText.id,
+                selectionKey: typingSelectionKey
+              }
+            }
+      )
+    },
+    [activeNativeSlide, activeSlide, history, primaryRichText]
   )
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -978,6 +1072,9 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 onCommitTransforms={commitElementTransforms}
                 selectionRef={elementSelectionRef}
                 gestureCancelRef={gestureCancelRef}
+                onSelectionChange={(_ids, primaryId) => {
+                  setCanvasSelectedElementId(primaryId)
+                }}
                 className="w-full max-w-[860px]"
               />
 
@@ -988,24 +1085,54 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   <label className="text-[10px] font-bold text-text-secondary uppercase">
                     Slide Text
                   </label>
-                  <Textarea
-                    value={activeSlide.text}
-                    onChange={(e) => {
-                      const target = e.target
-                      lastSlideTextSelectionRef.current = `${target.selectionStart ?? 0}:${target.selectionEnd ?? 0}`
-                      updateActiveSlide({ text: target.value }, 'slide-text')
+                  <TextFormatToolbar
+                    document={primaryRichDocument}
+                    range={richTextRange}
+                    disabled={primaryRichText?.locked === true}
+                    pendingMarks={pendingMarks}
+                    onPendingMarksChange={setPendingMarks}
+                    onDocumentChange={(next) => {
+                      history.breakTypingCoalescing()
+                      setPendingMarks([])
+                      updatePrimaryRichText({ content: next })
                     }}
-                    onSelect={(e) => {
-                      const target = e.currentTarget
-                      const key = `${target.selectionStart ?? 0}:${target.selectionEnd ?? 0}`
-                      if (key !== lastSlideTextSelectionRef.current) {
-                        lastSlideTextSelectionRef.current = key
-                        history.breakTypingCoalescing()
-                      }
+                  />
+                  <RichTextEditor
+                    key={richTextResetKey}
+                    value={primaryRichDocument}
+                    disabled={primaryRichText?.locked === true}
+                    pendingMarks={pendingMarks}
+                    onPendingMarksChange={setPendingMarks}
+                    placeholder="Enter slide lyrics, notice, or scriptural text..."
+                    className="w-full min-h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary"
+                    onChange={(next, meta) => {
+                      setRichTextRange(meta.range)
+                      updatePrimaryRichText({ content: next }, meta.selectionKey)
+                    }}
+                    onSelectionChange={(range) => {
+                      setRichTextRange((prev) => {
+                        const key = `${range.start.blockIndex}:${range.start.offset}-${range.end.blockIndex}:${range.end.offset}`
+                        const prevKey = `${prev.start.blockIndex}:${prev.start.offset}-${prev.end.blockIndex}:${prev.end.offset}`
+                        if (key !== prevKey) history.breakTypingCoalescing()
+                        return range
+                      })
                     }}
                     onBlur={history.breakTypingCoalescing}
-                    className="w-full h-24 min-h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary resize-y"
-                    placeholder="Enter slide lyrics, notice, or scriptural text..."
+                    onRequestExit={() => {
+                      history.breakTypingCoalescing()
+                    }}
+                  />
+                  <TextBoxInspector
+                    boxStyle={primaryRichText?.boxStyle}
+                    textStyle={primaryRichText?.textStyle}
+                    resolvedFontSizePt={overflowStatus?.resolvedFontSizePt}
+                    overflowWarning={overflowStatus?.warning}
+                    unresolvedOverflow={overflowStatus?.unresolvedOverflow}
+                    disabled={primaryRichText?.locked === true}
+                    onChange={({ boxStyle, textStyle }) => {
+                      history.breakTypingCoalescing()
+                      updatePrimaryRichText({ boxStyle, textStyle })
+                    }}
                   />
                   <div className="flex flex-col gap-2xs mt-2xs">
                     <label className="text-[10px] font-bold text-text-secondary uppercase">
@@ -1016,7 +1143,17 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       <input
                         type="color"
                         value={activeSlide.textColor || '#ffffff'}
-                        onChange={(e) => updateActiveSlide({ textColor: e.target.value })}
+                        onChange={(e) => {
+                          updateActiveSlide({ textColor: e.target.value })
+                          if (primaryRichText) {
+                            updatePrimaryRichText({
+                              textStyle: {
+                                ...primaryRichText.textStyle,
+                                color: e.target.value
+                              }
+                            })
+                          }
+                        }}
                         className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
                       />
                       <span className="text-[10px] font-mono text-text-secondary">
@@ -1041,7 +1178,17 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          onClick={() => updateActiveSlide({ textColor: preset.value })}
+                          onClick={() => {
+                            updateActiveSlide({ textColor: preset.value })
+                            if (primaryRichText) {
+                              updatePrimaryRichText({
+                                textStyle: {
+                                  ...primaryRichText.textStyle,
+                                  color: preset.value
+                                }
+                              })
+                            }
+                          }}
                           className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
                           style={{ backgroundColor: preset.value }}
                           title={preset.name}

@@ -1,11 +1,45 @@
 import type { ProjectSlide, SlideElement } from '../types'
 import { LEGACY_FLAT_GROUP, LEGACY_LAYOUT_IMAGE_GROUP, LEGACY_LAYOUT_TEXT_GROUP } from './migrate'
-import type { NativeDeckDocument, NativeElement, NativeRichTextElement, NativeSlide } from './types'
+import type {
+  NativeDeckDocument,
+  NativeElement,
+  NativeRichTextElement,
+  NativeSlide,
+  RichTextDocument,
+  TextStyle
+} from './types'
 
 function richTextToString(element: NativeRichTextElement): string {
   return element.content.blocks
     .map((block) => block.spans.map((span) => span.text).join(''))
     .join('\n')
+}
+
+/** True when content has marks, lists, or multi-span structure beyond legacy flat text. */
+function isStructuredRichText(content: RichTextDocument): boolean {
+  if (content.blocks.length !== 1) return true
+  const block = content.blocks[0]!
+  if (block.type !== 'paragraph') return true
+  if ((block.indent ?? 0) > 0) return true
+  if (block.spans.length !== 1) return true
+  const marks = block.spans[0]?.marks
+  return Boolean(marks && marks.length > 0)
+}
+
+function hasExtendedTextStyle(style: TextStyle | undefined): boolean {
+  if (!style) return false
+  return (
+    style.bold !== undefined ||
+    style.italic !== undefined ||
+    style.underline !== undefined ||
+    style.strikethrough !== undefined ||
+    style.letterSpacing !== undefined ||
+    style.lineHeight !== undefined ||
+    style.paragraphSpacing !== undefined ||
+    style.highlight !== undefined ||
+    style.outline !== undefined ||
+    style.shadow !== undefined
+  )
 }
 
 function projectElement(element: NativeElement): SlideElement | null {
@@ -17,10 +51,16 @@ function projectElement(element: NativeElement): SlideElement | null {
   }
   if (element.kind === 'richText') {
     const block = element.content.blocks[0]
+    const structured = isStructuredRichText(element.content)
     return {
       type: 'text',
       ...transform,
       text: richTextToString(element),
+      ...(structured ? { richText: element.content } : {}),
+      ...(hasExtendedTextStyle(element.textStyle) || (structured && element.textStyle)
+        ? { textStyle: element.textStyle }
+        : {}),
+      ...(element.boxStyle ? { boxStyle: element.boxStyle } : {}),
       ...(element.textStyle?.color ? { color: element.textStyle.color } : {}),
       ...(element.textStyle?.fontSize !== undefined
         ? { fontSize: element.textStyle.fontSize }
@@ -87,9 +127,26 @@ function projectSlide(slide: NativeSlide): ProjectSlide {
     layoutTextMarker?.textStyle?.color ||
     (primaryText?.kind === 'richText' ? primaryText.textStyle?.color : undefined)
 
+  const structuredPrimary =
+    primaryText?.kind === 'richText' ? isStructuredRichText(primaryText.content) : false
+  // Layout/flat markers are omitted from elements[]; carry their align on the slide projection.
+  const markerPrimary = flatMarker || layoutTextMarker
+  const primaryAlign =
+    markerPrimary?.kind === 'richText' ? markerPrimary.content.blocks[0]?.align : undefined
+
   return {
     id: slide.id,
     text,
+    ...(structuredPrimary && primaryText?.kind === 'richText'
+      ? { richText: primaryText.content }
+      : {}),
+    ...(primaryText?.kind === 'richText' && hasExtendedTextStyle(primaryText.textStyle)
+      ? { textStyle: primaryText.textStyle }
+      : {}),
+    ...(primaryText?.kind === 'richText' && primaryText.boxStyle
+      ? { boxStyle: primaryText.boxStyle }
+      : {}),
+    ...(primaryAlign ? { textAlign: primaryAlign } : {}),
     ...(layoutToken && layoutToken !== 'unset'
       ? { layout: layoutToken as ProjectSlide['layout'] }
       : {}),

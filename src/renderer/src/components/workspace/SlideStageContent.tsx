@@ -1,7 +1,8 @@
 import React from 'react'
 import { ProjectSlide, SlideElement, TranslationDisplayMode } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { renderStyledText } from '../../utils/slideText'
+import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
+import { renderSlideTextContent } from '../../utils/renderRichTextDocument'
 import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
 import { ScriptureSlideBody } from './ScriptureSlideBody'
 
@@ -33,16 +34,39 @@ export function SlideStageContent({
   profileLayout
 }: SlideStageContentProps): React.ReactNode {
   const text = textOverride ?? slide?.text ?? ''
+  const richText = slide?.richText
   const layout = isScripture
     ? scriptureLayout || 'text-only'
     : profileLayout === 'lower-third'
       ? 'lower-third'
       : slide?.layout || 'text-only'
-  const textColor = slide?.textColor || '#ffffff'
+  const textColor = slide?.textColor || slide?.textStyle?.color || '#ffffff'
   const textSize = compact ? 'text-[10px]' : 'text-[5vw]'
   const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
   const pad = compact ? 'p-xs' : 'p-[5vw]'
   const padSm = compact ? 'p-xs' : 'p-[4vw]'
+  const authoredTextAlign = slide?.textAlign
+
+  const renderText = (value: string, className: string, rt = richText): React.ReactNode => (
+    <div
+      className={className}
+      style={{
+        color: textColor,
+        ...(authoredTextAlign ? { textAlign: authoredTextAlign } : {})
+      }}
+    >
+      {renderSlideTextContent(value, rt, {
+        textStyle: slide?.textStyle,
+        boxStyle: slide?.boxStyle,
+        withBox: Boolean(slide?.boxStyle),
+        fontScale:
+          rt && slide?.boxStyle?.overflow === 'shrink'
+            ? measureAuthoredOverflowFromGeometry(rt, slide?.textStyle, slide?.boxStyle, 960, 540)
+                .scale
+            : 1
+      })}
+    </div>
+  )
 
   if (isScripture && slide?.scripture) {
     const resolved = resolveScriptureBlocks(slide.scripture, translationDisplay)
@@ -114,12 +138,10 @@ export function SlideStageContent({
     if (!text) return null
     return (
       <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
-        <span
-          className={`font-bold text-center leading-tight whitespace-pre-line break-words max-w-[95%] ${textSize} ${fontClass}`}
-          style={{ color: textColor }}
-        >
-          {renderStyledText(text)}
-        </span>
+        {renderText(
+          text,
+          `font-bold text-center leading-tight break-words max-w-[95%] ${textSize} ${fontClass}`
+        )}
       </div>
     )
   }
@@ -140,12 +162,10 @@ export function SlideStageContent({
     case 'split-horizontal':
       return (
         <div className={`absolute inset-0 z-10 flex flex-row items-center ${padSm}`}>
-          <div
-            className={`flex-1 font-semibold leading-tight whitespace-pre-line text-left break-words select-text ${textSizeSm} ${fontClass}`}
-            style={{ color: textColor }}
-          >
-            {renderStyledText(text)}
-          </div>
+          {renderText(
+            text,
+            `flex-1 font-semibold leading-tight text-left break-words select-text ${textSizeSm} ${fontClass}`
+          )}
           {slide.imagePath ? (
             <div
               className="w-[45%] h-full bg-contain bg-center bg-no-repeat"
@@ -158,12 +178,10 @@ export function SlideStageContent({
     case 'split-vertical':
       return (
         <div className={`absolute inset-0 z-10 flex flex-col items-center ${padSm}`}>
-          <div
-            className={`flex-1 font-semibold leading-tight whitespace-pre-line text-center break-words select-text pt-xs ${textSizeSm} ${fontClass}`}
-            style={{ color: textColor }}
-          >
-            {renderStyledText(text)}
-          </div>
+          {renderText(
+            text,
+            `flex-1 font-semibold leading-tight text-center break-words select-text pt-xs ${textSizeSm} ${fontClass}`
+          )}
           {slide.imagePath ? (
             <div
               className="w-full h-[55%] bg-contain bg-center bg-no-repeat"
@@ -185,12 +203,10 @@ export function SlideStageContent({
           <div
             className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
           >
-            <div
-              className={`font-bold leading-tight whitespace-pre-line break-words max-w-[95%] mx-auto text-center select-text ${textSizeSm} ${fontClass}`}
-              style={{ color: textColor }}
-            >
-              {renderStyledText(text)}
-            </div>
+            {renderText(
+              text,
+              `font-bold leading-tight break-words max-w-[95%] mx-auto text-center select-text ${textSizeSm} ${fontClass}`
+            )}
           </div>
         </div>
       )
@@ -199,12 +215,10 @@ export function SlideStageContent({
     default:
       return (
         <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
-          <div
-            className={`font-bold text-center leading-tight whitespace-pre-line break-words max-w-[95%] select-text ${textSize} ${fontClass}`}
-            style={{ color: textColor }}
-          >
-            {renderStyledText(text)}
-          </div>
+          {renderText(
+            text,
+            `font-bold text-center leading-tight break-words max-w-[95%] select-text ${textSize} ${fontClass}`
+          )}
         </div>
       )
   }
@@ -245,18 +259,18 @@ function renderElements(
             />
           )
         }
-        if (el.type === 'text' && el.text) {
-          const ptSize = el.fontSize || 18
+        if (el.type === 'text' && (el.text || el.richText)) {
+          const ptSize = el.fontSize || el.textStyle?.fontSize || 18
           const fontSize = compact ? Math.max(6, ptSize * 0.2) : `${(ptSize / 960) * 100}cqw`
-          const usesSlideFont = Boolean(el.fontFamily?.trim())
+          const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
           return (
             <div
               key={i}
               style={{
                 ...style,
-                color: el.color || '#ffffff',
+                color: el.color || el.textStyle?.color || '#ffffff',
                 fontSize: typeof fontSize === 'number' ? `${fontSize}px` : fontSize,
-                ...(usesSlideFont ? { fontFamily: el.fontFamily } : {}),
+                ...(usesSlideFont ? { fontFamily: el.fontFamily || el.textStyle?.fontFamily } : {}),
                 textAlign: el.align || 'left',
                 display: 'flex',
                 flexDirection: 'column',
@@ -264,11 +278,26 @@ function renderElements(
                 whiteSpace: 'pre-wrap',
                 wordBreak: 'break-word',
                 overflow: 'hidden',
-                lineHeight: 1.2
+                lineHeight: el.textStyle?.lineHeight ?? 1.2
+                /* box chrome via renderSlideTextContent withBox */
               }}
               className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
             >
-              {renderStyledText(el.text)}
+              {renderSlideTextContent(el.text || '', el.richText, {
+                textStyle: el.textStyle,
+                boxStyle: el.boxStyle,
+                withBox: true,
+                fontScale:
+                  el.richText && el.boxStyle?.overflow === 'shrink'
+                    ? measureAuthoredOverflowFromGeometry(
+                        el.richText,
+                        el.textStyle,
+                        el.boxStyle,
+                        Math.max(40, ((el.w ?? 100) / 100) * 1920),
+                        Math.max(24, ((el.h ?? 100) / 100) * 1080)
+                      ).scale
+                    : 1
+              })}
             </div>
           )
         }

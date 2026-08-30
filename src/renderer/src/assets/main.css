@@ -207,3 +207,10 @@ textarea {
   -webkit-user-select: text !important;
   caret-color: var(--text-primary) !important;
 }
+
+/* VRS-156: display-only list markers (not in DOM text / selection offsets) */
+[data-rich-block='bullet']::before,
+[data-rich-block='numbered']::before {
+  content: attr(data-list-marker) ' ';
+  white-space: pre;
+}
