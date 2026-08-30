@@ -55,7 +55,8 @@ export default function StreamApp(): React.JSX.Element {
     churchLogoPath,
     defaultPresentationFont,
     scriptureFont,
-    scriptureLayout
+    scriptureLayout,
+    playback
   } = payload
 
   const { layout, backgroundMode, customBackgroundColor } = profile
@@ -129,7 +130,15 @@ export default function StreamApp(): React.JSX.Element {
                   scriptureLayout,
                   scriptureFont,
                   defaultPresentationFont,
-                  profile
+                  profile,
+                  playback: playback
+                    ? {
+                        isPlaying: playback.isPlaying,
+                        currentTime: playback.currentTime,
+                        isMuted: playback.isMuted,
+                        isLooping: playback.isLooping
+                      }
+                    : undefined
                 })}
               />
             </motion.div>

@@ -27,26 +27,45 @@ import {
   Square
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
+import { toLocalFileUrl } from '../../../../shared/utils'
 import { dropInsertBeforeIndex } from '../../../../shared/orderedSelection'
 import {
+  buildBringToFrontCommand,
   buildBulkDuplicateSlides,
   buildBulkRemoveSlides,
   buildBulkReorderSlides,
+  buildGroupElementsCommand,
+  buildGroupTransformCommand,
+  buildRemoveUnlockedElementsCommand,
+  buildRenameElementCommand,
+  buildSendToBackCommand,
+  buildSetHiddenCommand,
+  buildSetLockedCommand,
+  buildUngroupElementsCommand,
+  cloneElementsForDuplicate,
+  collectGroupMemberIds,
+  isOperatorGroupId,
+  createImageElement,
   createPasteCommand,
+  createShapeElement,
+  createVideoElement,
   DECK_CLIPBOARD_VERSION,
   documentFromPlainText,
   imageClipboardPayload,
   measureAuthoredOverflowFromGeometry,
   parseDeckClipboard,
   projectNativeDeckForPresentation,
+  relinkAsset,
   serializeDeckClipboard,
   serializeNativeDeckEnvelope,
+  shouldConsumeElementDeleteKey,
   stableUuid,
   syncEditorSlidesIntoDocument,
   withEditorSlideDefaults,
   type BoxStyle,
   type DeckCommand,
   type DocumentRange,
+  type NativeElement,
   type NativeRichTextElement,
   type RichTextDocument,
   type TextMark,
@@ -74,6 +93,8 @@ import type { Transform } from '../../../../shared/slideDocuments'
 import { RichTextEditor } from './RichTextEditor'
 import { TextFormatToolbar } from './TextFormatToolbar'
 import { TextBoxInspector } from './TextBoxInspector'
+import { ShapeMediaInspector } from './ShapeMediaInspector'
+import { LayersPanel } from './LayersPanel'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
@@ -254,6 +275,41 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   })
   const [pendingMarks, setPendingMarks] = useState<TextMark[]>([])
   const [canvasSelectedElementId, setCanvasSelectedElementId] = useState<string | null>(null)
+  const [canvasSelectedIds, setCanvasSelectedIds] = useState<string[]>([])
+  const [layersSelectionIds, setLayersSelectionIds] = useState<string[] | null>(null)
+  const [missingAssetPaths, setMissingAssetPaths] = useState<ReadonlySet<string>>(() => new Set())
+
+  const markAssetMissing = useCallback((assetPath: string): void => {
+    const trimmed = assetPath.trim()
+    if (!trimmed) return
+    setMissingAssetPaths((prev) => {
+      if (prev.has(trimmed)) return prev
+      const next = new Set(prev)
+      next.add(trimmed)
+      return next
+    })
+  }, [])
+
+  const markAssetPresent = useCallback((assetPath: string): void => {
+    const trimmed = assetPath.trim()
+    if (!trimmed) return
+    setMissingAssetPaths((prev) => {
+      if (!prev.has(trimmed)) return prev
+      const next = new Set(prev)
+      next.delete(trimmed)
+      return next
+    })
+  }, [])
+
+  const assetExists = useCallback(
+    (assetPath: string): boolean => {
+      const trimmed = assetPath.trim()
+      if (!trimmed) return false
+      return !missingAssetPaths.has(trimmed)
+    },
+    [missingAssetPaths]
+  )
+
   const idSeqRef = useRef(0)
   const mintEditorId = useCallback((prefix: string, detail = ''): string => {
     idSeqRef.current += 1
@@ -300,6 +356,35 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     () => history.document.slides.find((slide) => slide.id === selectedSlideId) ?? null,
     [history.document.slides, selectedSlideId]
   )
+
+  // Probe media paths so missing assets show placeholders (editor AC).
+  useEffect(() => {
+    if (!activeNativeSlide) return
+    const paths: string[] = []
+    for (const element of activeNativeSlide.elements) {
+      if (element.kind === 'image' || element.kind === 'video') {
+        paths.push(element.asset.path)
+        if (element.kind === 'video' && element.poster) paths.push(element.poster.path)
+      }
+    }
+    let cancelled = false
+    for (const assetPath of paths) {
+      const trimmed = assetPath.trim()
+      if (!trimmed) continue
+      void fetch(toLocalFileUrl(trimmed), { method: 'HEAD' })
+        .then((response) => {
+          if (cancelled) return
+          if (response.ok) markAssetPresent(trimmed)
+          else markAssetMissing(trimmed)
+        })
+        .catch(() => {
+          if (!cancelled) markAssetMissing(trimmed)
+        })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [activeNativeSlide, markAssetMissing, markAssetPresent])
   const primaryRichText = useMemo((): NativeRichTextElement | null => {
     if (!activeNativeSlide) return null
     const richTexts = activeNativeSlide.elements.filter(
@@ -341,22 +426,161 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const commitElementTransforms = useCallback(
     (transforms: ReadonlyMap<string, Transform>): void => {
       if (!activeNativeSlide || transforms.size === 0) return
-      const commands = [...transforms.entries()].flatMap(([elementId, transform]) => {
+      const commands: DeckCommand[] = []
+      const handledIds = new Set<string>()
+      const handledGroups = new Set<string>()
+
+      for (const [elementId, nextTransform] of transforms) {
+        if (handledIds.has(elementId)) continue
         const element = activeNativeSlide.elements.find((candidate) => candidate.id === elementId)
-        if (!element || element.locked) return []
-        return [
-          {
-            type: 'updateElement' as const,
-            slideId: activeNativeSlide.id,
-            elementId,
-            element: { ...element, transform }
+        if (!element || element.locked) continue
+
+        if (isOperatorGroupId(element.groupId)) {
+          const groupId = element.groupId as string
+          if (handledGroups.has(groupId)) continue
+          handledGroups.add(groupId)
+          const before = element.transform
+          const dx = nextTransform.x - before.x
+          const dy = nextTransform.y - before.y
+          const dw = nextTransform.w - before.w
+          const dh = nextTransform.h - before.h
+          const dRotation = (nextTransform.rotation ?? 0) - (before.rotation ?? 0)
+          const groupCommand = buildGroupTransformCommand(
+            activeNativeSlide,
+            groupId,
+            (transform) => ({
+              ...transform,
+              x: transform.x + dx,
+              y: transform.y + dy,
+              w: Math.max(0.5, transform.w + dw),
+              h: Math.max(0.5, transform.h + dh),
+              ...(dRotation !== 0 || transform.rotation !== undefined
+                ? { rotation: (transform.rotation ?? 0) + dRotation }
+                : {})
+            })
+          )
+          if (groupCommand) {
+            commands.push(groupCommand)
+            for (const memberId of collectGroupMemberIds(activeNativeSlide, groupId)) {
+              handledIds.add(memberId)
+            }
           }
-        ]
-      })
+          continue
+        }
+
+        commands.push({
+          type: 'updateElement',
+          slideId: activeNativeSlide.id,
+          elementId,
+          element: { ...element, transform: nextTransform }
+        })
+        handledIds.add(elementId)
+      }
+
       if (commands.length === 0) return
       history.dispatch(commands.length === 1 ? commands[0]! : { type: 'compound', commands })
     },
     [activeNativeSlide, history]
+  )
+
+  const selectedCanvasElement = useMemo((): NativeElement | null => {
+    if (!activeNativeSlide || !canvasSelectedElementId) return null
+    return (
+      activeNativeSlide.elements.find((element) => element.id === canvasSelectedElementId) ?? null
+    )
+  }, [activeNativeSlide, canvasSelectedElementId])
+
+  const insertNativeElement = useCallback(
+    (element: NativeElement): void => {
+      if (!activeNativeSlide) return
+      history.dispatch({
+        type: 'insertElement',
+        slideId: activeNativeSlide.id,
+        element,
+        index: activeNativeSlide.elements.length
+      })
+      setCanvasSelectedElementId(element.id)
+      setCanvasSelectedIds([element.id])
+      setLayersSelectionIds([element.id])
+    },
+    [activeNativeSlide, history]
+  )
+
+  const handleInsertShape = useCallback(
+    (shapeType: 'rect' | 'ellipse' | 'line'): void => {
+      if (!activeNativeSlide) return
+      const id = mintEditorId('shape', shapeType)
+      insertNativeElement(createShapeElement(activeNativeSlide, shapeType, id))
+    },
+    [activeNativeSlide, insertNativeElement, mintEditorId]
+  )
+
+  const handleInsertImage = useCallback(async (): Promise<void> => {
+    if (!activeNativeSlide) return
+    try {
+      const selectRes = await window.api.fs.selectFile([
+        { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] }
+      ])
+      if (!selectRes.success || !selectRes.data) return
+      const path = selectRes.data
+      markAssetPresent(path)
+      const id = mintEditorId('image', path)
+      insertNativeElement(createImageElement(activeNativeSlide, path, id))
+    } catch {
+      toast('Could not open image file', 'danger')
+    }
+  }, [activeNativeSlide, insertNativeElement, mintEditorId, toast, markAssetPresent])
+
+  const handleInsertVideo = useCallback(async (): Promise<void> => {
+    if (!activeNativeSlide) return
+    try {
+      const selectRes = await window.api.fs.selectFile([
+        { name: 'Videos', extensions: ['mp4', 'webm', 'mov', 'mkv'] }
+      ])
+      if (!selectRes.success || !selectRes.data) return
+      const path = selectRes.data
+      markAssetPresent(path)
+      const id = mintEditorId('video', path)
+      insertNativeElement(createVideoElement(activeNativeSlide, path, id))
+    } catch {
+      toast('Could not open video file', 'danger')
+    }
+  }, [activeNativeSlide, insertNativeElement, mintEditorId, toast, markAssetPresent])
+
+  const handleRelinkAsset = useCallback(
+    async (elementId: string): Promise<void> => {
+      if (!activeNativeSlide) return
+      const element = activeNativeSlide.elements.find((candidate) => candidate.id === elementId)
+      if (!element || (element.kind !== 'image' && element.kind !== 'video')) return
+      try {
+        const filters =
+          element.kind === 'image'
+            ? [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] }]
+            : [{ name: 'Videos', extensions: ['mp4', 'webm', 'mov', 'mkv'] }]
+        const selectRes = await window.api.fs.selectFile(filters)
+        if (!selectRes.success || !selectRes.data) return
+        const path = selectRes.data
+        const next = { ...element, asset: relinkAsset(element.asset, path) }
+        markAssetPresent(path)
+        history.dispatch({
+          type: 'updateElement',
+          slideId: activeNativeSlide.id,
+          elementId,
+          element: next
+        })
+      } catch {
+        toast('Could not relink asset', 'danger')
+      }
+    },
+    [activeNativeSlide, history, markAssetPresent, toast]
+  )
+
+  const dispatchElementCommand = useCallback(
+    (command: DeckCommand | null): void => {
+      if (!command) return
+      history.dispatch(command)
+    },
+    [history]
   )
 
   const updatePrimaryRichText = useCallback(
@@ -522,6 +746,44 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     deleteSlideIds([id])
   }
 
+  const selectedElementIds = useMemo(() => {
+    const raw = layersSelectionIds ?? canvasSelectedIds
+    if (!activeNativeSlide) return []
+    const present = new Set(activeNativeSlide.elements.map((element) => element.id))
+    return raw.filter((id) => present.has(id))
+  }, [activeNativeSlide, canvasSelectedIds, layersSelectionIds])
+
+  const deleteSelectedElements = useCallback((): boolean => {
+    if (!activeNativeSlide || selectedElementIds.length === 0) return false
+    const command = buildRemoveUnlockedElementsCommand(activeNativeSlide, selectedElementIds)
+    if (!command) return false
+    history.dispatch(command)
+    setCanvasSelectedElementId(null)
+    setCanvasSelectedIds([])
+    setLayersSelectionIds(null)
+    elementSelectionRef.current?.clear()
+    return true
+  }, [activeNativeSlide, elementSelectionRef, history, selectedElementIds])
+
+  /** True when canvas/layers has an element selection (including locked-only). */
+  const hasElementSelection = shouldConsumeElementDeleteKey(selectedElementIds)
+
+  const duplicateSelectedElements = useCallback((): boolean => {
+    if (!activeNativeSlide || selectedElementIds.length === 0) return false
+    const sources = selectedElementIds
+      .map((id) => activeNativeSlide.elements.find((candidate) => candidate.id === id))
+      .filter((element): element is NativeElement => element !== undefined)
+    const clones = cloneElementsForDuplicate(sources)
+    if (clones.length === 0) return false
+    const command = createPasteCommand(
+      { version: DECK_CLIPBOARD_VERSION, kind: 'elements', elements: clones },
+      activeNativeSlide.id,
+      { seed: mintEditorId('duplicate-element') }
+    )
+    history.dispatch(command)
+    return true
+  }, [activeNativeSlide, history, mintEditorId, selectedElementIds])
+
   const handleBulkDelete = useCallback((): void => {
     deleteSlideIds(selection.selectedIds)
   }, [deleteSlideIds, selection.selectedIds])
@@ -578,7 +840,6 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     if (!selectedSlideId || !navigator.clipboard?.readText) return
     try {
       const text = await navigator.clipboard.readText()
-      const assetExists = (path: string): boolean => path.trim().length > 0
       const internal = parseDeckClipboard(text, { assetExists })
       if (internal.ok) {
         const command = createPasteCommand(internal.value, selectedSlideId)
@@ -612,7 +873,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       console.error('Failed to paste deck content:', err)
       toast('Unable to read clipboard content', 'danger')
     }
-  }, [history, selectedSlideId, selection, toast, updateActiveSlide])
+  }, [history, selectedSlideId, selection, toast, updateActiveSlide, assetExists])
 
   const moveSelectionCursor = useCallback(
     (delta: number, extend: boolean): boolean => {
@@ -716,18 +977,35 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       },
       Delete: (event) => {
         if (isTextEntryTarget(event.target)) return false
+        // Element selection (including locked-only) must never fall through to slide delete.
+        if (hasElementSelection) {
+          deleteSelectedElements()
+          return true
+        }
         handleBulkDelete()
         return true
       },
       Backspace: (event) => {
         if (isTextEntryTarget(event.target)) return false
+        if (hasElementSelection) {
+          deleteSelectedElements()
+          return true
+        }
         handleBulkDelete()
         return true
+      },
+      'Ctrl+D': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        if (duplicateSelectedElements()) return true
+        return false
       }
     }),
     [
+      deleteSelectedElements,
+      duplicateSelectedElements,
       handleBulkDelete,
       handlePaste,
+      hasElementSelection,
       history,
       jumpSelectionCursor,
       moveSelectionCursor,
@@ -1072,14 +1350,198 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 onCommitTransforms={commitElementTransforms}
                 selectionRef={elementSelectionRef}
                 gestureCancelRef={gestureCancelRef}
-                onSelectionChange={(_ids, primaryId) => {
+                externalSelectionIds={layersSelectionIds}
+                assetExists={assetExists}
+                onRelinkAsset={(elementId) => {
+                  void handleRelinkAsset(elementId)
+                }}
+                onSelectionChange={(ids, primaryId) => {
                   setCanvasSelectedElementId(primaryId)
+                  setCanvasSelectedIds(ids)
+                  setLayersSelectionIds(null)
                 }}
                 className="w-full max-w-[860px]"
               />
 
+              <div className="max-w-[860px] w-full flex flex-col gap-sm">
+                <div
+                  className="flex flex-wrap items-center gap-2xs"
+                  data-testid="element-insert-toolbar"
+                >
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="insert-rect"
+                    onClick={() => handleInsertShape('rect')}
+                  >
+                    Rectangle
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="insert-ellipse"
+                    onClick={() => handleInsertShape('ellipse')}
+                  >
+                    Ellipse
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="insert-line"
+                    onClick={() => handleInsertShape('line')}
+                  >
+                    Line
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="insert-image"
+                    onClick={() => {
+                      void handleInsertImage()
+                    }}
+                  >
+                    Image
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="insert-video"
+                    onClick={() => {
+                      void handleInsertVideo()
+                    }}
+                  >
+                    Video
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="duplicate-element"
+                    disabled={selectedElementIds.length === 0}
+                    onClick={() => {
+                      duplicateSelectedElements()
+                    }}
+                  >
+                    Duplicate
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-[10px]"
+                    data-testid="delete-element"
+                    disabled={
+                      selectedElementIds.length === 0 ||
+                      !selectedElementIds.some((id) => {
+                        const el = activeNativeSlide.elements.find(
+                          (candidate) => candidate.id === id
+                        )
+                        return el && !el.locked
+                      })
+                    }
+                    onClick={() => {
+                      deleteSelectedElements()
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
+                <LayersPanel
+                  slide={activeNativeSlide}
+                  selectedIds={selectedElementIds}
+                  onSelect={(ids) => {
+                    setLayersSelectionIds(ids)
+                    setCanvasSelectedIds(ids)
+                    setCanvasSelectedElementId(ids[ids.length - 1] ?? null)
+                  }}
+                  onBringToFront={() =>
+                    dispatchElementCommand(
+                      buildBringToFrontCommand(activeNativeSlide, selectedElementIds)
+                    )
+                  }
+                  onSendToBack={() =>
+                    dispatchElementCommand(
+                      buildSendToBackCommand(activeNativeSlide, selectedElementIds)
+                    )
+                  }
+                  onToggleLock={() => {
+                    const ids = selectedElementIds
+                    const anyUnlocked = ids.some((id) => {
+                      const el = activeNativeSlide.elements.find((e) => e.id === id)
+                      return el && !el.locked
+                    })
+                    dispatchElementCommand(
+                      buildSetLockedCommand(activeNativeSlide, ids, anyUnlocked)
+                    )
+                  }}
+                  onToggleHide={() => {
+                    const ids = selectedElementIds
+                    const anyVisible = ids.some((id) => {
+                      const el = activeNativeSlide.elements.find((e) => e.id === id)
+                      return el && !el.hidden
+                    })
+                    dispatchElementCommand(
+                      buildSetHiddenCommand(activeNativeSlide, ids, anyVisible)
+                    )
+                  }}
+                  onRename={(elementId, name) =>
+                    dispatchElementCommand(
+                      buildRenameElementCommand(activeNativeSlide, elementId, name)
+                    )
+                  }
+                  onGroup={() => {
+                    const result = buildGroupElementsCommand(
+                      activeNativeSlide,
+                      selectedElementIds,
+                      { seed: mintEditorId('group') }
+                    )
+                    if (result.ok) history.dispatch(result.command)
+                    else if (result.reason === 'depth_exceeded') {
+                      toast('Group nesting depth exceeded', 'danger')
+                    } else if (result.reason === 'legacy') {
+                      toast('Cannot group legacy layout markers', 'danger')
+                    }
+                  }}
+                  onUngroup={() => {
+                    const result = buildUngroupElementsCommand(
+                      activeNativeSlide,
+                      selectedElementIds
+                    )
+                    if (result.ok) history.dispatch(result.command)
+                  }}
+                />
+              </div>
+
               {/* Edit Properties Form */}
               <div className="max-w-[500px] w-full bg-background border border-border-subtle p-md rounded-md flex flex-col gap-md">
+                {selectedCanvasElement && selectedCanvasElement.kind !== 'richText' ? (
+                  <ShapeMediaInspector
+                    element={selectedCanvasElement}
+                    disabled={selectedCanvasElement.locked === true}
+                    onRelink={() => {
+                      void handleRelinkAsset(selectedCanvasElement.id)
+                    }}
+                    onChange={(next) => {
+                      history.dispatch({
+                        type: 'updateElement',
+                        slideId: activeNativeSlide.id,
+                        elementId: next.id,
+                        element: next
+                      })
+                    }}
+                  />
+                ) : null}
                 {/* 1. Slide Text */}
                 <div className="flex flex-col gap-2xs">
                   <label className="text-[10px] font-bold text-text-secondary uppercase">

@@ -75,4 +75,6 @@ export interface HitTestTarget {
   rotation?: number
   zIndex: number
   locked?: boolean
+  /** Operator group id when present; used to preview group transforms together. */
+  groupId?: string
 }

@@ -52,6 +52,7 @@ export function getSlideStageContentProps(payload: {
   defaultPresentationFont?: string
   profile?: { layout?: string }
   compact?: boolean
+  playback?: SlideStageContentProps['playback']
 }): SlideStageContentProps {
   const isScripture =
     payload.isLiveScripture ?? isScriptureSlide(payload.activeLiveSlide ?? undefined)
@@ -68,6 +69,16 @@ export function getSlideStageContentProps(payload: {
     scriptureLayout: payload.scriptureLayout,
     fontClass,
     compact: payload.compact,
-    profileLayout: payload.profile?.layout
+    profileLayout: payload.profile?.layout,
+    ...(payload.playback
+      ? {
+          playback: {
+            isPlaying: payload.playback.isPlaying,
+            currentTime: payload.playback.currentTime,
+            isMuted: payload.playback.isMuted,
+            isLooping: payload.playback.isLooping
+          }
+        }
+      : {})
   }
 }

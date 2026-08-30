@@ -135,7 +135,15 @@ export default function StageApp(): React.JSX.Element {
             scriptureLayout,
             scriptureFont,
             defaultPresentationFont,
-            profile
+            profile,
+            playback: playback
+              ? {
+                  isPlaying: playback.isPlaying,
+                  currentTime: playback.currentTime,
+                  isMuted: playback.isMuted,
+                  isLooping: playback.isLooping
+                }
+              : undefined
           })}
         />
       </div>

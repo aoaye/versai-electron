@@ -97,7 +97,47 @@ function migrateElement(slideId: string, element: SlideElement, index: number): 
       },
       zIndex: index,
       asset: { kind: 'path', path: element.imagePath || '' },
-      objectFit: 'contain'
+      ...(element.objectFit ? { objectFit: element.objectFit } : {}),
+      ...(element.crop ? { crop: element.crop } : {}),
+      ...(element.focalPoint ? { focalPoint: element.focalPoint } : {})
+    }
+  }
+  if (element.type === 'shape') {
+    return {
+      kind: 'shape',
+      id: legacyId || stableUuid(`native-deck:v1:element:${slideId}:${index}:shape`),
+      transform: {
+        x: element.x,
+        y: element.y,
+        w: element.w,
+        h: element.h,
+        ...(element.rotation !== undefined && element.rotation !== 0
+          ? { rotation: element.rotation }
+          : {})
+      },
+      zIndex: index,
+      shapeType: element.shapeType || 'rect',
+      ...(element.boxStyle ? { boxStyle: element.boxStyle } : {})
+    }
+  }
+  if (element.type === 'video') {
+    return {
+      kind: 'video',
+      id: legacyId || stableUuid(`native-deck:v1:element:${slideId}:${index}:video`),
+      transform: {
+        x: element.x,
+        y: element.y,
+        w: element.w,
+        h: element.h,
+        ...(element.rotation !== undefined && element.rotation !== 0
+          ? { rotation: element.rotation }
+          : {})
+      },
+      zIndex: index,
+      asset: { kind: 'path', path: element.videoPath || '' },
+      ...(element.muted !== undefined ? { muted: element.muted } : {}),
+      ...(element.loop !== undefined ? { loop: element.loop } : {}),
+      ...(element.posterPath ? { poster: { kind: 'path' as const, path: element.posterPath } } : {})
     }
   }
   return textElement(slideId, index, element.text || '', index, {

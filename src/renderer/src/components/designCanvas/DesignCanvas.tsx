@@ -12,11 +12,21 @@ import {
   type SafeAreaInsets,
   type SnapGuide
 } from '@shared/designCanvas'
-import type { NativeElement, NativeSlide, Transform } from '@shared/slideDocuments'
+import {
+  isOperatorGroupId,
+  type NativeElement,
+  type NativeSlide,
+  type Transform
+} from '@shared/slideDocuments'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { Button } from '@/components/ui/Button'
 import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
 import { renderRichTextDocument } from '../../utils/renderRichTextDocument'
+import {
+  renderNativeImage,
+  renderNativeShape,
+  renderNativeVideoPlaceholder
+} from '../../utils/renderNativeElements'
 import { CanvasOverlays } from './CanvasOverlays'
 import { TransformInspector } from './TransformInspector'
 import { useCanvasElementSelection } from './useCanvasElementSelection'
@@ -34,9 +44,14 @@ export interface DesignCanvasProps {
   selectionRef?: React.MutableRefObject<ReturnType<typeof useCanvasElementSelection> | null>
   gestureCancelRef?: React.MutableRefObject<(() => void) | null>
   onSelectionChange?: (selectedIds: string[], primaryId: string | null) => void
+  /** Select element ids from layers panel (includes locked). */
+  externalSelectionIds?: readonly string[] | null
+  onRelinkAsset?: (elementId: string) => void
+  assetExists?: (path: string) => boolean
 }
 
 function elementLabel(element: NativeElement): string {
+  if (element.name?.trim()) return element.name.trim()
   if (element.kind === 'richText') {
     const text = element.content.blocks
       .map((block) => block.spans.map((span) => span.text).join(''))
@@ -52,34 +67,25 @@ function elementLabel(element: NativeElement): string {
 function renderElementContent(
   element: NativeElement,
   referenceWidth: number,
-  referenceHeight: number
+  referenceHeight: number,
+  options: { onRelinkAsset?: (elementId: string) => void; assetExists?: (path: string) => boolean }
 ): React.ReactNode {
   if (element.kind === 'image') {
-    return (
-      <div
-        className="h-full w-full bg-contain bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${toLocalFileUrl(element.asset.path)})` }}
-      />
-    )
+    return renderNativeImage(element, {
+      assetExists: options.assetExists,
+      showMissingChrome: true,
+      onRelink: options.onRelinkAsset
+    })
   }
   if (element.kind === 'video') {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-black/40 text-[10px] text-white/70">
-        Video
-      </div>
-    )
+    return renderNativeVideoPlaceholder(element, {
+      assetExists: options.assetExists,
+      showMissingChrome: true,
+      onRelink: options.onRelinkAsset
+    })
   }
   if (element.kind === 'shape') {
-    return (
-      <div
-        className="h-full w-full"
-        style={{
-          backgroundColor: element.boxStyle?.backgroundColor || 'rgba(255,255,255,0.2)',
-          borderRadius: element.shapeType === 'ellipse' ? '9999px' : undefined,
-          opacity: element.boxStyle?.opacity
-        }}
-      />
-    )
+    return renderNativeShape(element)
   }
   const overflow = measureAuthoredOverflowFromGeometry(
     element.content,
@@ -120,7 +126,10 @@ export function DesignCanvas({
   className,
   selectionRef,
   gestureCancelRef,
-  onSelectionChange
+  onSelectionChange,
+  externalSelectionIds,
+  onRelinkAsset,
+  assetExists
 }: DesignCanvasProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 640, height: 360 })
@@ -131,6 +140,18 @@ export function DesignCanvas({
   useEffect(() => {
     if (selectionRef) selectionRef.current = selection
   }, [selection, selectionRef])
+
+  useEffect(() => {
+    if (!externalSelectionIds) return
+    const key = externalSelectionIds.join(',')
+    const currentKey = selection.selectedIds.join(',')
+    if (key !== currentKey) {
+      if (externalSelectionIds.length === 0) selection.clear()
+      else selection.selectMany([...externalSelectionIds])
+    }
+    // Only react to externalSelectionIds changes from layers panel.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional external sync
+  }, [externalSelectionIds])
 
   useEffect(() => {
     onSelectionChange?.(selection.selectedIds, selection.primaryId)
@@ -185,7 +206,8 @@ export function DesignCanvas({
         h: element.transform.h,
         rotation: element.transform.rotation,
         zIndex: element.zIndex,
-        locked: element.locked
+        locked: element.locked,
+        ...(isOperatorGroupId(element.groupId) ? { groupId: element.groupId } : {})
       })),
     [slide.elements]
   )
@@ -488,6 +510,8 @@ export function DesignCanvas({
                     key={element.id}
                     data-testid={`canvas-element-${element.id}`}
                     data-element-id={element.id}
+                    data-locked={element.locked ? 'true' : 'false'}
+                    data-hidden={element.hidden ? 'true' : 'false'}
                     aria-label={elementLabel(element)}
                     aria-selected={selected}
                     className="absolute"
@@ -498,10 +522,15 @@ export function DesignCanvas({
                       height: `${transform.h}%`,
                       transform: rotation !== 0 ? `rotate(${rotation}deg)` : undefined,
                       transformOrigin: 'center center',
-                      outline: selected ? '1px solid rgba(59,130,246,0.5)' : undefined
+                      outline: selected ? '1px solid rgba(59,130,246,0.5)' : undefined,
+                      opacity: element.hidden ? 0.35 : undefined,
+                      pointerEvents: element.locked ? 'none' : undefined
                     }}
                   >
-                    {renderElementContent(element, referenceWidth, referenceHeight)}
+                    {renderElementContent(element, referenceWidth, referenceHeight, {
+                      onRelinkAsset,
+                      assetExists
+                    })}
                   </div>
                 )
               })}
@@ -514,7 +543,10 @@ export function DesignCanvas({
             snapActive={gestures.preview.snapActive}
             marquee={gestures.preview.marquee}
             selectionViewport={selectionViewport}
-            showHandles={selection.selectedCount === 1}
+            showHandles={
+              selection.selectedCount === 1 &&
+              !slide.elements.find((el) => el.id === selection.primaryId)?.locked
+            }
           />
         </div>
 

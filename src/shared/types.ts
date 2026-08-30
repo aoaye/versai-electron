@@ -75,7 +75,7 @@ export interface ProjectItem {
 // --- Slides ---
 
 export interface SlideElement {
-  type: 'text' | 'image'
+  type: 'text' | 'image' | 'shape' | 'video'
   x: number // percentage
   y: number // percentage
   w: number // percentage
@@ -92,6 +92,17 @@ export interface SlideElement {
   richText?: import('./slideDocuments/types').RichTextDocument
   textStyle?: import('./slideDocuments/types').TextStyle
   boxStyle?: import('./slideDocuments/types').BoxStyle
+  /** Shape projection (VRS-157). */
+  shapeType?: 'rect' | 'ellipse' | 'line'
+  objectFit?: 'contain' | 'cover' | 'fill'
+  crop?: import('./slideDocuments/types').ImageCrop
+  focalPoint?: import('./slideDocuments/types').FocalPoint
+  /** Video projection (VRS-157). */
+  videoPath?: string
+  muted?: boolean
+  loop?: boolean
+  posterPath?: string
+  name?: string
 }
 
 export type ScriptureArrangement = 'stacked' | 'side-by-side' | 'reference-view'

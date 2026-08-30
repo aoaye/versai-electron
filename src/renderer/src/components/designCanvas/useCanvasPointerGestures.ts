@@ -56,6 +56,8 @@ interface ActiveGesture {
   originViewport: { x: number; y: number }
   originDoc: { x: number; y: number }
   startTransforms: Map<string, Transform>
+  /** Primary element driving resize/rotate when group members are included. */
+  primaryId?: string
   handle?: ResizeHandle
   /** Document-space pointer bearing at rotate gesture start. */
   startPointerAngle?: number
@@ -98,6 +100,57 @@ function readHandle(target: EventTarget | null): ResizeHandle | null {
 
 function isRotateHandle(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest('[data-rotate-handle]'))
+}
+
+function expandGroupStartTransforms(
+  primaryId: string,
+  targets: readonly HitTestTarget[],
+  transformsById: ReadonlyMap<string, Transform>
+): Map<string, Transform> {
+  const startTransforms = new Map<string, Transform>()
+  const primary = transformsById.get(primaryId)
+  if (!primary) return startTransforms
+  startTransforms.set(primaryId, primary)
+  const groupId = targets.find((target) => target.id === primaryId)?.groupId
+  if (!groupId) return startTransforms
+  for (const target of targets) {
+    if (target.id === primaryId || target.groupId !== groupId || target.locked) continue
+    const transform = transformsById.get(target.id)
+    if (transform) startTransforms.set(target.id, transform)
+  }
+  return startTransforms
+}
+
+function applyUniformDelta(
+  startTransforms: ReadonlyMap<string, Transform>,
+  primaryId: string,
+  nextPrimary: Transform
+): Record<string, Transform> {
+  const start = startTransforms.get(primaryId)
+  if (!start) return { [primaryId]: nextPrimary }
+  const dx = nextPrimary.x - start.x
+  const dy = nextPrimary.y - start.y
+  const dw = nextPrimary.w - start.w
+  const dh = nextPrimary.h - start.h
+  const dRotation = (nextPrimary.rotation ?? 0) - (start.rotation ?? 0)
+  const transforms: Record<string, Transform> = {}
+  for (const [id, transform] of startTransforms) {
+    if (id === primaryId) {
+      transforms[id] = nextPrimary
+      continue
+    }
+    transforms[id] = {
+      ...transform,
+      x: transform.x + dx,
+      y: transform.y + dy,
+      w: Math.max(0.5, transform.w + dw),
+      h: Math.max(0.5, transform.h + dh),
+      ...(dRotation !== 0 || transform.rotation !== undefined
+        ? { rotation: (transform.rotation ?? 0) + dRotation }
+        : {})
+    }
+  }
+  return transforms
 }
 
 export function useCanvasPointerGestures(
@@ -163,21 +216,27 @@ export function useCanvasPointerGestures(
       const handle = readHandle(event.target)
       if (handle && opts.selectedIds.length === 1) {
         const id = opts.selectedIds[0]!
-        const start = opts.transformsById.get(id)
-        if (start) {
+        const locked = opts.targets.find((target) => target.id === id)?.locked
+        if (!locked && opts.transformsById.get(id)) {
+          const startTransforms = expandGroupStartTransforms(id, opts.targets, opts.transformsById)
           activeRef.current = {
             kind: 'resize',
             pointerId,
             originViewport: viewportPoint,
             originDoc: docPoint,
-            startTransforms: new Map([[id, start]]),
+            startTransforms,
+            primaryId: id,
             handle,
             additive,
             snapDisabled,
             moved: false
           }
           setGesture('resize')
-          writePreview({ transforms: { [id]: start }, marquee: null, snapActive: [] })
+          writePreview({
+            transforms: { [id]: startTransforms.get(id)! },
+            marquee: null,
+            snapActive: []
+          })
           return
         }
       }
@@ -185,13 +244,16 @@ export function useCanvasPointerGestures(
       if (isRotateHandle(event.target) && opts.selectedIds.length === 1) {
         const id = opts.selectedIds[0]!
         const start = opts.transformsById.get(id)
-        if (start) {
+        const locked = opts.targets.find((target) => target.id === id)?.locked
+        if (start && !locked) {
+          const startTransforms = expandGroupStartTransforms(id, opts.targets, opts.transformsById)
           activeRef.current = {
             kind: 'rotate',
             pointerId,
             originViewport: viewportPoint,
             originDoc: docPoint,
-            startTransforms: new Map([[id, start]]),
+            startTransforms,
+            primaryId: id,
             startPointerAngle: rotationFromPointer(start, docPoint),
             additive,
             snapDisabled,
@@ -219,8 +281,19 @@ export function useCanvasPointerGestures(
           moveIds = [...opts.selectedIds]
         }
 
-        const startTransforms = new Map<string, Transform>()
+        const expandedIds = new Set(moveIds)
         for (const id of moveIds) {
+          const groupId = opts.targets.find((target) => target.id === id)?.groupId
+          if (!groupId) continue
+          for (const target of opts.targets) {
+            if (target.groupId === groupId && !target.locked) expandedIds.add(target.id)
+          }
+        }
+
+        const startTransforms = new Map<string, Transform>()
+        for (const id of expandedIds) {
+          const target = opts.targets.find((candidate) => candidate.id === id)
+          if (target?.locked) continue
           const transform = opts.transformsById.get(id)
           if (transform) startTransforms.set(id, transform)
         }
@@ -343,23 +416,27 @@ export function useCanvasPointerGestures(
 
       if (active.kind === 'resize' && active.handle) {
         active.moved = true
-        const id = [...active.startTransforms.keys()][0]!
+        const id = active.primaryId ?? [...active.startTransforms.keys()][0]!
         const start = active.startTransforms.get(id)!
         const next = resizeTransform(start, active.handle, docPoint, {
           lockAspect: event.shiftKey
         })
-        writePreview({ transforms: { [id]: next }, marquee: null, snapActive: [] })
+        writePreview({
+          transforms: applyUniformDelta(active.startTransforms, id, next),
+          marquee: null,
+          snapActive: []
+        })
         return
       }
 
       if (active.kind === 'rotate') {
         active.moved = true
-        const id = [...active.startTransforms.keys()][0]!
+        const id = active.primaryId ?? [...active.startTransforms.keys()][0]!
         const start = active.startTransforms.get(id)!
         const startAngle = active.startPointerAngle ?? rotationFromPointer(start, active.originDoc)
         const next = applyRotationDelta(start, startAngle, docPoint)
         writePreview({
-          transforms: { [id]: next },
+          transforms: applyUniformDelta(active.startTransforms, id, next),
           marquee: null,
           snapActive: []
         })

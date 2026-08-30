@@ -218,3 +218,41 @@ export function imageClipboardPayload(path: string, idSeed = pasteSeed()): DeckC
     ]
   }
 }
+
+export function shapeClipboardPayload(
+  shapeType: 'rect' | 'ellipse' | 'line',
+  idSeed = pasteSeed()
+): DeckClipboardPayload {
+  return {
+    version: DECK_CLIPBOARD_VERSION,
+    kind: 'elements',
+    elements: [
+      {
+        id: stableUuid(`deck-clipboard:shape:${idSeed}`),
+        kind: 'shape',
+        shapeType,
+        transform: { x: 20, y: 20, w: 30, h: 30 },
+        zIndex: 0,
+        boxStyle: { backgroundColor: '#ffffff' }
+      }
+    ]
+  }
+}
+
+export function videoClipboardPayload(path: string, idSeed = pasteSeed()): DeckClipboardPayload {
+  return {
+    version: DECK_CLIPBOARD_VERSION,
+    kind: 'elements',
+    elements: [
+      {
+        id: stableUuid(`deck-clipboard:video:${idSeed}`),
+        kind: 'video',
+        transform: { x: 10, y: 10, w: 60, h: 40 },
+        zIndex: 0,
+        asset: { kind: 'path', path },
+        muted: true,
+        loop: false
+      }
+    ]
+  }
+}

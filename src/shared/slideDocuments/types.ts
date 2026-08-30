@@ -2,6 +2,9 @@ export const NATIVE_DECK_SCHEMA_VERSION = 1 as const
 export const DEFAULT_REFERENCE_WIDTH = 1920
 export const DEFAULT_REFERENCE_HEIGHT = 1080
 
+/** Maximum nesting depth for operator groups (root group = depth 1). */
+export const MAX_GROUP_DEPTH = 8
+
 export interface Transform {
   /** Percentage of the reference canvas (0–100). */
   x: number
@@ -18,6 +21,27 @@ export interface Transform {
 export interface AssetRef {
   kind: 'path'
   path: string
+}
+
+/** Normalized crop rectangle in asset space (0–1). */
+export interface ImageCrop {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** Focal point in (cropped) image space (0–1). */
+export interface FocalPoint {
+  x: number
+  y: number
+}
+
+/** Operator group registry entry (VRS-157). Nested via parentGroupId. */
+export interface SlideGroup {
+  id: string
+  name?: string
+  parentGroupId?: string
 }
 
 export type TextOutline = { color: string; width: number }
@@ -102,6 +126,10 @@ interface NativeElementBase {
   zIndex: number
   locked?: boolean
   groupId?: string
+  /** Operator-facing display name (layers panel). */
+  name?: string
+  /** When true, omitted from presentation projection / output. */
+  hidden?: boolean
 }
 
 export interface NativeRichTextElement extends NativeElementBase {
@@ -115,6 +143,8 @@ export interface NativeImageElement extends NativeElementBase {
   kind: 'image'
   asset: AssetRef
   objectFit?: 'contain' | 'cover' | 'fill'
+  crop?: ImageCrop
+  focalPoint?: FocalPoint
 }
 
 export interface NativeShapeElement extends NativeElementBase {
@@ -126,6 +156,10 @@ export interface NativeShapeElement extends NativeElementBase {
 export interface NativeVideoElement extends NativeElementBase {
   kind: 'video'
   asset: AssetRef
+  /** Default true — editor never auto-plays audio. */
+  muted?: boolean
+  loop?: boolean
+  poster?: AssetRef
 }
 
 export type NativeElement =
@@ -149,6 +183,8 @@ export interface NativeSlide {
   duration?: number
   background?: NativeSlideBackground
   elements: NativeElement[]
+  /** Optional operator group registry (VRS-157). */
+  groups?: SlideGroup[]
 }
 
 export interface NamedResource {
