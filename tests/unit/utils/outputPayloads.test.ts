@@ -2,10 +2,13 @@ import {
   buildAudiencePayload,
   buildStagePayload,
   buildStreamPayload,
+  resolveOutputDisplayTemplate,
   type OutputSnapshot
 } from '../../../src/renderer/src/utils/outputPayloads'
 import {
+  ASPECT_FAMILY_DIMENSIONS,
   BUILTIN_TEMPLATE_IDS,
+  createBlankDisplayTemplate,
   normaliseDisplayTemplates,
   defaultDisplayTemplateAssignments
 } from '../../../src/shared/displayTemplates'
@@ -171,5 +174,61 @@ describe('output payload builders', () => {
     expect(buildAudiencePayload(withOutputs).profile.backgroundMode).toBe('black')
     expect(buildStagePayload(withOutputs).profile.backgroundMode).toBe('theme')
     expect(buildStreamPayload(withOutputs).profile.backgroundMode).toBe('chroma')
+  })
+
+  it('materializes matching aspect variant for non-base outputAspects', () => {
+    const base = createBlankDisplayTemplate('payload-variant')
+    const bodyId = base.regions[0]!.id
+    const portrait = ASPECT_FAMILY_DIMENSIONS.portrait
+    const template = {
+      ...base,
+      variants: [
+        {
+          id: 'var-portrait',
+          name: 'Portrait',
+          target: { family: 'portrait' as const },
+          regionOverrides: [{ id: bodyId, preferredSizePt: 28, y: 12, h: 70 }]
+        }
+      ]
+    }
+    const assignments = defaultDisplayTemplateAssignments()
+    assignments.defaults = {
+      ...assignments.defaults,
+      scripture: template.id,
+      song: template.id,
+      presentation: template.id,
+      media: template.id,
+      other: template.id
+    }
+    const snap: OutputSnapshot = {
+      ...snapshot,
+      displayTemplates: normaliseDisplayTemplates([template]),
+      displayTemplateAssignments: assignments,
+      outputAspects: [
+        { outputId: 'audience', width: 1920, height: 1080 },
+        { outputId: 'stage', width: portrait.width, height: portrait.height },
+        { outputId: 'stream', width: 1920, height: 1080 }
+      ]
+    }
+
+    const stagePayload = buildStagePayload(snap)
+    expect(stagePayload.template.referenceWidth).toBe(portrait.width)
+    expect(stagePayload.template.referenceHeight).toBe(portrait.height)
+    expect(stagePayload.template.regions[0]!.preferredSizePt).toBe(28)
+    expect(stagePayload.template.regions[0]!.y).toBe(12)
+    expect(stagePayload.template.variants).toBeUndefined()
+
+    const audiencePayload = buildAudiencePayload(snap)
+    expect(audiencePayload.template.referenceWidth).toBe(1920)
+    expect(audiencePayload.template.regions[0]!.preferredSizePt).not.toBe(28)
+
+    const stageResolved = resolveOutputDisplayTemplate(snap, 'stage')
+    expect(stageResolved.kind).toBe('exact')
+    expect(stageResolved.variantId).toBe('var-portrait')
+    expect(stageResolved.template.regions[0]!.preferredSizePt).toBe(28)
+
+    const audienceResolved = resolveOutputDisplayTemplate(snap, 'audience')
+    expect(audienceResolved.kind).toBe('inherited')
+    expect(audienceResolved.variantId).toBeNull()
   })
 })

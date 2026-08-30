@@ -1,0 +1,124 @@
+import {
+  describeOutputCanvas,
+  formatDiagnosticMessage,
+  validateTemplateAgainstOutputs,
+  type DisplayTemplate,
+  type DisplayTemplateAssignments,
+  type OutputAspectDescriptor,
+  type TemplateDiagnostic
+} from '@shared/displayTemplates'
+import { TemplatePreviewFixtures, type PreviewFixtureKind } from './TemplatePreviewFixtures'
+
+export interface MultiOutputPreviewProps {
+  template: DisplayTemplate
+  assignments: DisplayTemplateAssignments
+  fixture: PreviewFixtureKind
+  outputs?: OutputAspectDescriptor[]
+  /** Optional authority page count for overflow stub warnings. */
+  authorityPageCount?: number
+  fitsAtMinimum?: Partial<Record<'audience' | 'stage' | 'stream', boolean>>
+}
+
+/**
+ * Simultaneous Audience / Stage / Stream preview with pre-service warnings (VRS-159).
+ * Warnings never block emergency use.
+ */
+export function MultiOutputPreview({
+  template,
+  assignments,
+  fixture,
+  outputs,
+  authorityPageCount,
+  fitsAtMinimum
+}: MultiOutputPreviewProps): React.JSX.Element {
+  const validation = validateTemplateAgainstOutputs({
+    template,
+    outputs,
+    assignments,
+    authorityPageCount,
+    fitsAtMinimum
+  })
+
+  return (
+    <div data-testid="multi-output-preview" className="flex flex-col gap-2xs">
+      <div className="flex items-center justify-between gap-2xs">
+        <h3 className="text-[10px] font-bold uppercase text-text-secondary">
+          Assigned output preview
+        </h3>
+        <span className="text-[9px] text-text-muted" data-testid="pagination-authority-label">
+          Pagination authority: {validation.paginationAuthority}
+        </span>
+      </div>
+
+      {validation.diagnostics.length > 0 ? (
+        <ul
+          data-testid="pre-service-warnings"
+          className="flex flex-col gap-3xs rounded border border-status-warning/40 bg-status-warning/5 p-2xs"
+          role="status"
+        >
+          {validation.diagnostics.map((diagnostic, index) => (
+            <li
+              key={`${diagnostic.code}-${diagnostic.outputId ?? ''}-${index}`}
+              data-testid={`pre-service-warning-${diagnostic.code}`}
+              data-severity={diagnostic.severity}
+              className="text-[10px] text-status-warning"
+            >
+              {formatWarning(diagnostic)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[9px] text-text-muted" data-testid="pre-service-warnings-empty">
+          No aspect / fit warnings for current outputs.
+        </p>
+      )}
+
+      <div className="grid grid-cols-3 gap-2xs">
+        {validation.results.map((result) => (
+          <div
+            key={result.outputId}
+            data-testid={`output-preview-${result.outputId}`}
+            data-resolution-kind={result.resolution.kind}
+            className="flex flex-col gap-3xs rounded border border-border-subtle p-2xs"
+          >
+            <div className="flex items-center justify-between gap-3xs">
+              <span className="text-[9px] font-semibold uppercase text-text-primary">
+                {result.outputId}
+              </span>
+              <span className="text-[8px] uppercase text-text-muted">{result.resolution.kind}</span>
+            </div>
+            <p className="text-[8px] text-text-muted">
+              {describeOutputCanvas(
+                outputs?.find((o) => o.outputId === result.outputId) ?? {
+                  outputId: result.outputId,
+                  width: result.resolution.template.referenceWidth,
+                  height: result.resolution.template.referenceHeight
+                }
+              )}
+            </p>
+            <div className="overflow-hidden rounded border border-border bg-black">
+              <TemplatePreviewFixtures
+                template={result.resolution.template}
+                fixture={fixture}
+                className="!max-w-none"
+              />
+            </div>
+            {validation.pageCounts ? (
+              <span
+                className="text-[8px] text-text-secondary"
+                data-testid={`output-page-count-${result.outputId}`}
+              >
+                Pages: {validation.pageCounts[result.outputId]}
+              </span>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function formatWarning(diagnostic: TemplateDiagnostic): string {
+  const prefix = diagnostic.outputId ? `[${diagnostic.outputId}] ` : ''
+  return `${prefix}${formatDiagnosticMessage(diagnostic)}`
+}

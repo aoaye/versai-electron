@@ -10,6 +10,7 @@ import {
 } from '../../../src/shared/displayTemplates'
 import { DisplayRegionCanvas } from '../../../src/renderer/src/components/displayTemplateEditor/DisplayRegionCanvas'
 import { DisplayTemplateEditor } from '../../../src/renderer/src/components/displayTemplateEditor/DisplayTemplateEditor'
+import { MultiOutputPreview } from '../../../src/renderer/src/components/displayTemplateEditor/MultiOutputPreview'
 import { TemplatePreviewFixtures } from '../../../src/renderer/src/components/displayTemplateEditor/TemplatePreviewFixtures'
 import { KeyboardScopeProvider } from '../../../src/renderer/src/keyboard/KeyboardScopeProvider'
 import { resolveKeyboardScope } from '../../../src/renderer/src/keyboard/scope'
@@ -392,7 +393,9 @@ describe('DisplayTemplateEditor flows', () => {
     await waitFor(() => expect(screen.getByTestId('missing-font-warning')).toBeTruthy())
 
     fireEvent.click(screen.getByTestId(`template-list-${empty.id}`))
-    await waitFor(() => expect(screen.getByTestId('empty-regions-warning')).toBeTruthy())
+    await waitFor(() =>
+      expect(screen.getAllByTestId('empty-regions-warning').length).toBeGreaterThan(0)
+    )
   })
 
   it('renders assignment inheritance flags', () => {
@@ -424,6 +427,168 @@ describe('TemplatePreviewFixtures compositor', () => {
     const expected = regionContentBox(body)
     const node = document.querySelector('[data-region-role="body"]') as HTMLElement
     expect(node.style.left).toBe(`${expected.left}%`)
+  })
+})
+
+describe('VRS-159 aspect switcher + multi-output preview', () => {
+  const originalRO = global.ResizeObserver
+
+  beforeEach(() => {
+    global.ResizeObserver = class {
+      observe(): void {
+        /* no-op */
+      }
+      unobserve(): void {
+        /* no-op */
+      }
+      disconnect(): void {
+        /* no-op */
+      }
+    } as unknown as typeof ResizeObserver
+  })
+
+  afterEach(() => {
+    global.ResizeObserver = originalRO
+  })
+
+  it('switches preview aspect families including portrait and custom', async () => {
+    const user = userEvent.setup()
+    const custom = createBlankDisplayTemplate('aspect-ui')
+    custom.name = 'Aspect UI'
+    const { useSettingsStore } = jest.requireMock(
+      '../../../src/renderer/src/stores/settingsStore'
+    ) as {
+      useSettingsStore: {
+        getState: () => { displayTemplates: DisplayTemplate[] }
+        setState: (partial: { displayTemplates: DisplayTemplate[] }) => void
+      }
+    }
+    useSettingsStore.setState({
+      displayTemplates: [...useSettingsStore.getState().displayTemplates, custom]
+    })
+
+    render(
+      <KeyboardScopeProvider>
+        <DisplayTemplateEditor isOpen onClose={jest.fn()} initialTemplateId={custom.id} />
+      </KeyboardScopeProvider>
+    )
+
+    expect(screen.getByTestId('aspect-switcher')).toBeTruthy()
+    await user.click(screen.getByTestId('aspect-portrait'))
+    expect(screen.getByTestId('aspect-active-label').textContent).toMatch(/portrait/i)
+    expect(screen.getByTestId('aspect-edit-mode').textContent).toMatch(/portrait/i)
+
+    await user.click(screen.getByTestId('aspect-custom'))
+    expect(screen.getByTestId('aspect-custom-size')).toBeTruthy()
+    fireEvent.change(screen.getByTestId('aspect-custom-width'), { target: { value: '3000' } })
+    fireEvent.change(screen.getByTestId('aspect-custom-height'), { target: { value: '900' } })
+    expect(screen.getByTestId('aspect-active-label').textContent).toMatch(/3000/)
+  })
+
+  it('shows override indicators after editing a non-base aspect', async () => {
+    const user = userEvent.setup()
+    const custom = createBlankDisplayTemplate('override-ui')
+    custom.name = 'Override UI'
+    const { useSettingsStore } = jest.requireMock(
+      '../../../src/renderer/src/stores/settingsStore'
+    ) as {
+      useSettingsStore: {
+        getState: () => { displayTemplates: DisplayTemplate[] }
+        setState: (partial: { displayTemplates: DisplayTemplate[] }) => void
+      }
+    }
+    useSettingsStore.setState({
+      displayTemplates: [...useSettingsStore.getState().displayTemplates, custom]
+    })
+
+    render(
+      <KeyboardScopeProvider>
+        <DisplayTemplateEditor isOpen onClose={jest.fn()} initialTemplateId={custom.id} />
+      </KeyboardScopeProvider>
+    )
+
+    await user.click(screen.getByTestId('aspect-4:3'))
+    const regionId = custom.regions[0]!.id
+    fireEvent.click(screen.getByTestId(`layer-${regionId}`))
+    // Preferred size change creates sparse override on 4:3 variant
+    const preferred = screen.getByTestId('region-preferred-size')
+    fireEvent.change(preferred, { target: { value: '55' } })
+    await waitFor(() => {
+      expect(screen.getByTestId('region-override-indicators')).toBeTruthy()
+      expect(screen.getByTestId('override-badge-preferredSizePt')).toBeTruthy()
+    })
+  })
+
+  it('renders multi-output preview with pre-service warnings for variant-required', async () => {
+    const user = userEvent.setup()
+    const custom = createBlankDisplayTemplate('warn-ui')
+    custom.name = 'Warn UI'
+    custom.aspectPolicy = 'variant-required'
+    const { useSettingsStore } = jest.requireMock(
+      '../../../src/renderer/src/stores/settingsStore'
+    ) as {
+      useSettingsStore: {
+        getState: () => { displayTemplates: DisplayTemplate[] }
+        setState: (partial: { displayTemplates: DisplayTemplate[] }) => void
+      }
+    }
+    useSettingsStore.setState({
+      displayTemplates: [...useSettingsStore.getState().displayTemplates, custom]
+    })
+
+    render(
+      <KeyboardScopeProvider>
+        <DisplayTemplateEditor isOpen onClose={jest.fn()} initialTemplateId={custom.id} />
+      </KeyboardScopeProvider>
+    )
+
+    expect(screen.getByTestId('multi-output-preview')).toBeTruthy()
+    expect(screen.getByTestId('output-preview-audience')).toBeTruthy()
+    expect(screen.getByTestId('output-preview-stage')).toBeTruthy()
+    expect(screen.getByTestId('output-preview-stream')).toBeTruthy()
+    expect(screen.getByTestId('pagination-authority-select')).toHaveValue('audience')
+    expect(screen.getByTestId('pre-service-warnings')).toBeTruthy()
+    expect(
+      screen.getAllByTestId('pre-service-warning-variant_required_missing').length
+    ).toBeGreaterThan(0)
+    expect(screen.getByTestId('output-page-count-audience').textContent).toMatch(/1/)
+    expect(screen.getByTestId('output-page-count-stage').textContent).toMatch(/1/)
+    expect(screen.getByTestId('output-page-count-stream').textContent).toMatch(/1/)
+    // Non-authority stage/stream cannot fit at minimum — visible overflow, no extra pages.
+    expect(
+      screen.getAllByTestId('pre-service-warning-non_authority_overflow').length
+    ).toBeGreaterThan(0)
+    await user.selectOptions(screen.getByTestId('pagination-authority-select'), 'stage')
+  })
+
+  it('surfaces non_authority_overflow when a non-authority output cannot fit at minimum', () => {
+    const template = createBlankDisplayTemplate('overflow-ui')
+    template.name = 'Overflow UI'
+    const assignments = { defaults: {}, paginationAuthority: 'audience' as const }
+
+    render(
+      <MultiOutputPreview
+        template={template}
+        assignments={assignments}
+        fixture="scripture"
+        authorityPageCount={2}
+        fitsAtMinimum={{ stage: false, stream: true }}
+        outputs={[
+          { outputId: 'audience', width: 1920, height: 1080 },
+          { outputId: 'stage', width: 1280, height: 800 },
+          { outputId: 'stream', width: 1920, height: 1080 }
+        ]}
+      />
+    )
+
+    const overflow = screen.getByTestId('pre-service-warning-non_authority_overflow')
+    expect(overflow).toBeTruthy()
+    expect(overflow.textContent).toMatch(/Stage/i)
+    expect(overflow.textContent).toMatch(/will not invent extra pages/i)
+    expect(screen.getByTestId('output-page-count-audience').textContent).toMatch(/2/)
+    expect(screen.getByTestId('output-page-count-stage').textContent).toMatch(/2/)
+    expect(screen.getByTestId('output-page-count-stream').textContent).toMatch(/2/)
+    expect(screen.queryAllByTestId('pre-service-warning-non_authority_overflow')).toHaveLength(1)
   })
 })
 

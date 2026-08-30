@@ -2,10 +2,15 @@ import { BUILTIN_DISPLAY_TEMPLATES, BUILTIN_TEMPLATE_IDS } from './builtins'
 import { cloneJson } from './clone'
 import { checkDisplayTemplateCompatibility } from './compatibility'
 import type {
+  DisplayAspectFamily,
+  DisplayAspectTarget,
   DisplayContentType,
+  DisplayOutputId,
   DisplayTemplate,
   DisplayTemplateAssignments,
   DisplayTemplateRegion,
+  DisplayTemplateRegionOverride,
+  DisplayTemplateVariant,
   TemplateEdges
 } from './types'
 import { DISPLAY_TEMPLATE_FORMAT_VERSION, ZERO_EDGES } from './types'
@@ -54,6 +59,96 @@ function normaliseRegion(raw: unknown, index: number): DisplayTemplateRegion | n
   }
 }
 
+const ASPECT_FAMILIES: DisplayAspectFamily[] = [
+  '16:9',
+  '16:10',
+  '4:3',
+  'portrait',
+  'ultrawide',
+  'custom'
+]
+
+function normaliseAspectTarget(raw: unknown): DisplayAspectTarget | null {
+  if (!raw || typeof raw !== 'object') return null
+  const t = raw as Partial<DisplayAspectTarget>
+  if (!ASPECT_FAMILIES.includes(t.family as DisplayAspectFamily)) return null
+  const family = t.family as DisplayAspectFamily
+  if (family === 'custom') {
+    return {
+      family: 'custom',
+      width: typeof t.width === 'number' && t.width > 0 ? t.width : 1920,
+      height: typeof t.height === 'number' && t.height > 0 ? t.height : 1080
+    }
+  }
+  return { family }
+}
+
+function normaliseRegionOverride(raw: unknown): DisplayTemplateRegionOverride | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Partial<DisplayTemplateRegionOverride>
+  if (typeof r.id !== 'string' || !r.id) return null
+  const override: DisplayTemplateRegionOverride = { id: r.id }
+  const baseKeys: (keyof Omit<DisplayTemplateRegion, 'id'>)[] = [
+    'role',
+    'x',
+    'y',
+    'w',
+    'h',
+    'padding',
+    'horizontalAlign',
+    'verticalAlign',
+    'visible',
+    'zIndex',
+    'textStyle',
+    'boxStyle',
+    'sizeMode',
+    'preferredSizePt',
+    'minSizePt',
+    'fitPriority'
+  ]
+  for (const key of baseKeys) {
+    if (r[key] !== undefined) {
+      ;(override as Record<string, unknown>)[key] = r[key]
+    }
+  }
+  return override
+}
+
+function normaliseVariant(raw: unknown, index: number): DisplayTemplateVariant | null {
+  if (!raw || typeof raw !== 'object') return null
+  const v = raw as Partial<DisplayTemplateVariant>
+  const target = normaliseAspectTarget(v.target)
+  if (!target) return null
+  const id = typeof v.id === 'string' && v.id ? v.id : `variant-${index}`
+  const regionOverrides = Array.isArray(v.regionOverrides)
+    ? v.regionOverrides
+        .map(normaliseRegionOverride)
+        .filter((o): o is DisplayTemplateRegionOverride => o !== null)
+    : []
+  const variant: DisplayTemplateVariant = {
+    id,
+    target,
+    regionOverrides
+  }
+  if (typeof v.name === 'string') variant.name = v.name
+  if (v.safeArea) variant.safeArea = normaliseEdges(v.safeArea)
+  if (
+    v.aspectPolicy === 'scale' ||
+    v.aspectPolicy === 'letterbox' ||
+    v.aspectPolicy === 'crop' ||
+    v.aspectPolicy === 'variant-required'
+  ) {
+    variant.aspectPolicy = v.aspectPolicy
+  }
+  if (typeof v.referenceWidth === 'number') variant.referenceWidth = v.referenceWidth
+  if (typeof v.referenceHeight === 'number') variant.referenceHeight = v.referenceHeight
+  if (v.background && typeof v.background === 'object') {
+    variant.background = v.background as DisplayTemplate['background']
+  }
+  if (v.splitRules && typeof v.splitRules === 'object') variant.splitRules = { ...v.splitRules }
+  return variant
+}
+
 function normaliseOneTemplate(raw: unknown): DisplayTemplate | null {
   const checked = checkDisplayTemplateCompatibility(raw)
   if (!checked.ok) {
@@ -73,6 +168,9 @@ function normaliseOneTemplate(raw: unknown): DisplayTemplate | null {
   const regions = Array.isArray(t.regions)
     ? t.regions.map(normaliseRegion).filter((r): r is DisplayTemplateRegion => r !== null)
     : []
+  const variants = Array.isArray(t.variants)
+    ? t.variants.map(normaliseVariant).filter((v): v is DisplayTemplateVariant => v !== null)
+    : undefined
 
   return {
     id: t.id,
@@ -94,7 +192,8 @@ function normaliseOneTemplate(raw: unknown): DisplayTemplate | null {
       t.background && typeof t.background === 'object'
         ? (t.background as DisplayTemplate['background'])
         : { mode: 'theme' },
-    splitRules: t.splitRules && typeof t.splitRules === 'object' ? { ...t.splitRules } : {}
+    splitRules: t.splitRules && typeof t.splitRules === 'object' ? { ...t.splitRules } : {},
+    ...(variants && variants.length > 0 ? { variants } : {})
   }
 }
 
@@ -155,7 +254,18 @@ export function normaliseDisplayTemplateAssignments(
     }
   }
 
-  return { defaults: nextDefaults, byOutput }
+  const paginationAuthority: DisplayOutputId | undefined =
+    loaded.paginationAuthority === 'audience' ||
+    loaded.paginationAuthority === 'stage' ||
+    loaded.paginationAuthority === 'stream'
+      ? loaded.paginationAuthority
+      : undefined
+
+  return {
+    defaults: nextDefaults,
+    byOutput,
+    ...(paginationAuthority ? { paginationAuthority } : {})
+  }
 }
 
 /**

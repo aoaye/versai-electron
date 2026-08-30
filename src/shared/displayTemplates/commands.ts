@@ -4,8 +4,10 @@ import type {
   DisplayTemplateBackground,
   DisplayTemplateRegion,
   DisplayTemplateSplitRules,
+  DisplayTemplateVariant,
   TemplateEdges
 } from './types'
+import { clearRegionOverride, patchRegionForAspect } from './variants'
 
 export type DisplayTemplateMetaPatch = Partial<{
   name: string
@@ -26,6 +28,20 @@ export type DisplayTemplateCommand =
   | { type: 'removeRegion'; regionId: string }
   | { type: 'reorderRegions'; regionIds: string[] }
   | { type: 'patchRegion'; regionId: string; fields: DisplayTemplateRegionPatch }
+  | { type: 'upsertVariant'; variant: DisplayTemplateVariant }
+  | { type: 'removeVariant'; variantId: string }
+  | {
+      type: 'patchVariantRegion'
+      variantId: string
+      regionId: string
+      fields: DisplayTemplateRegionPatch
+    }
+  | {
+      type: 'clearVariantRegionOverride'
+      variantId: string
+      regionId: string
+      keys?: (keyof Omit<DisplayTemplateRegion, 'id'>)[]
+    }
   | { type: 'compound'; commands: DisplayTemplateCommand[] }
 
 function bumpRevision(template: DisplayTemplate): DisplayTemplate {
@@ -85,6 +101,32 @@ export function applyDisplayTemplateCommand(
       regions[index] = { ...current, ...cloneJson(command.fields) }
       return bumpRevision({ ...template, regions })
     }
+    case 'upsertVariant': {
+      const variants = [...(template.variants ?? [])]
+      const index = variants.findIndex((variant) => variant.id === command.variant.id)
+      if (index >= 0) {
+        variants[index] = cloneJson(command.variant)
+      } else {
+        variants.push(cloneJson(command.variant))
+      }
+      return bumpRevision({ ...template, variants })
+    }
+    case 'removeVariant': {
+      const variants = (template.variants ?? []).filter(
+        (variant) => variant.id !== command.variantId
+      )
+      if (variants.length === (template.variants ?? []).length) return template
+      return bumpRevision({
+        ...template,
+        variants: variants.length > 0 ? variants : undefined
+      })
+    }
+    case 'patchVariantRegion': {
+      return patchRegionForAspect(template, command.variantId, command.regionId, command.fields)
+    }
+    case 'clearVariantRegionOverride': {
+      return clearRegionOverride(template, command.variantId, command.regionId, command.keys)
+    }
     case 'compound': {
       return command.commands.reduce(applyDisplayTemplateCommand, template)
     }
@@ -133,6 +175,51 @@ export function invertDisplayTemplateCommand(
         ;(fields as Record<string, unknown>)[key] = cloneJson(existing[key])
       }
       return { type: 'patchRegion', regionId: command.regionId, fields }
+    }
+    case 'upsertVariant': {
+      const existing = (before.variants ?? []).find((variant) => variant.id === command.variant.id)
+      if (existing) {
+        return { type: 'upsertVariant', variant: cloneJson(existing) }
+      }
+      return { type: 'removeVariant', variantId: command.variant.id }
+    }
+    case 'removeVariant': {
+      const existing = (before.variants ?? []).find((variant) => variant.id === command.variantId)
+      if (!existing) return { type: 'compound', commands: [] }
+      return { type: 'upsertVariant', variant: cloneJson(existing) }
+    }
+    case 'patchVariantRegion': {
+      const variant = (before.variants ?? []).find((entry) => entry.id === command.variantId)
+      const existing = variant?.regionOverrides?.find((entry) => entry.id === command.regionId)
+      if (!existing) {
+        return {
+          type: 'clearVariantRegionOverride',
+          variantId: command.variantId,
+          regionId: command.regionId
+        }
+      }
+      const fields: DisplayTemplateRegionPatch = {}
+      for (const key of Object.keys(command.fields) as (keyof DisplayTemplateRegionPatch)[]) {
+        if (command.fields[key] === undefined) continue
+        ;(fields as Record<string, unknown>)[key] = cloneJson(existing[key])
+      }
+      return {
+        type: 'patchVariantRegion',
+        variantId: command.variantId,
+        regionId: command.regionId,
+        fields
+      }
+    }
+    case 'clearVariantRegionOverride': {
+      const variant = (before.variants ?? []).find((entry) => entry.id === command.variantId)
+      const existing = variant?.regionOverrides?.find((entry) => entry.id === command.regionId)
+      if (!existing) return { type: 'compound', commands: [] }
+      return {
+        type: 'patchVariantRegion',
+        variantId: command.variantId,
+        regionId: command.regionId,
+        fields: cloneJson(existing)
+      }
     }
     case 'compound': {
       const inverted: DisplayTemplateCommand[] = []
