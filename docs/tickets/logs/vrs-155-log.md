@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-155
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-30
 
 ---
@@ -109,3 +109,9 @@ Delivered the sequenced layers from the design review.
 - Rotated resize + rotation-delta unit tests added (25 canvas tests).
 
 Gates: typecheck 0; lint 0; canvas 25 passed; full suite green prior to review fixes.
+
+---
+
+## Completion Summary
+
+Shipped shared design-canvas geometry (`CanvasTransform`, snap, align, hit-test), optional `Transform.rotation`, and renderer `DesignCanvas` with pointer-capture gestures, inspector, nudge, and overlays. Wired into `SlideDeckEditor` with element selection separate from slide multi-select and live isolation via cloned-source integration test. Review fixes: rotation delta, local-frame resize, stable keydown deps. Merged as PR #83.
