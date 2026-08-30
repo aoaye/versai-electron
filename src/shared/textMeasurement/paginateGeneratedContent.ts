@@ -188,6 +188,33 @@ function collectBreakOffsets(
   return { verse, paragraph, sentence, clause, word, grapheme }
 }
 
+type DualMeasureMode = 'primary-only' | 'stacked' | 'side-by-side'
+
+function resolveDualMeasureMode(
+  secondary: RichTextDocument | undefined,
+  columnBoxes: AvailableBox[] | undefined,
+  arrangement?: string
+): DualMeasureMode {
+  if (!secondary || isEmptyContent(secondary)) return 'primary-only'
+  if (arrangement === 'side-by-side' || (columnBoxes && columnBoxes.length >= 2)) {
+    return 'side-by-side'
+  }
+  return 'stacked'
+}
+
+function columnBoxPx(
+  columnBoxes: AvailableBox[] | undefined,
+  index: number,
+  fallback: TextMeasureBoxPx
+): TextMeasureBoxPx {
+  const col = columnBoxes?.[index]
+  if (!col) {
+    // Approximate equal split when side-by-side but columns were not supplied.
+    return { width: Math.max(0, fallback.width / 2), height: Math.max(0, fallback.height) }
+  }
+  return { width: Math.max(0, col.width), height: Math.max(0, col.height) }
+}
+
 async function prefixFits(
   content: RichTextDocument,
   endAbs: number,
@@ -195,7 +222,9 @@ async function prefixFits(
   boxPx: TextMeasureBoxPx,
   measurer: TextMeasurer,
   scale: number,
-  secondary?: RichTextDocument
+  secondary: RichTextDocument | undefined,
+  dualMode: DualMeasureMode,
+  columnBoxes: AvailableBox[] | undefined
 ): Promise<boolean> {
   if (endAbs <= 0) return true
   const end = absoluteToPosition(content, endAbs)
@@ -204,22 +233,35 @@ async function prefixFits(
     end
   })
   if (isEmptyContent(prefix)) return true
-  const primary = await Promise.resolve(measurer.measureTextBlock(prefix, region, boxPx, scale))
-  if (!primary.fits) return false
-  if (!secondary || isEmptyContent(secondary)) return true
-  // Lockstep: measure secondary prefix at the same absolute ratio when lengths differ.
-  const secPlain = documentPlainText(secondary)
-  const priPlainLen = Math.max(1, documentPlainText(content).length)
-  const secEnd = Math.min(secPlain.length, Math.round((endAbs / priPlainLen) * secPlain.length))
-  const secPrefix = extractDocumentRange(secondary, {
-    start: { blockIndex: 0, offset: 0 },
-    end: absoluteToPosition(secondary, secEnd)
-  })
-  if (isEmptyContent(secPrefix)) return true
-  const secMeasure = await Promise.resolve(
-    measurer.measureTextBlock(secPrefix, region, boxPx, scale)
-  )
-  return secMeasure.fits
+
+  if (dualMode === 'primary-only') {
+    const primary = await Promise.resolve(measurer.measureTextBlock(prefix, region, boxPx, scale))
+    return primary.fits
+  }
+
+  const secPrefix = sliceSecondaryForPrefix(content, secondary, endAbs)
+  if (!secPrefix || isEmptyContent(secPrefix)) {
+    const primary = await Promise.resolve(measurer.measureTextBlock(prefix, region, boxPx, scale))
+    return primary.fits
+  }
+
+  if (dualMode === 'side-by-side') {
+    const primaryBox = columnBoxPx(columnBoxes, 0, boxPx)
+    const secondaryBox = columnBoxPx(columnBoxes, 1, boxPx)
+    const [primary, secMeasure] = await Promise.all([
+      Promise.resolve(measurer.measureTextBlock(prefix, region, primaryBox, scale)),
+      Promise.resolve(measurer.measureTextBlock(secPrefix, region, secondaryBox, scale))
+    ])
+    return primary.fits && secMeasure.fits
+  }
+
+  // Stacked dual: primary + secondary share the region height — sum measured heights.
+  const [primary, secMeasure] = await Promise.all([
+    Promise.resolve(measurer.measureTextBlock(prefix, region, boxPx, scale)),
+    Promise.resolve(measurer.measureTextBlock(secPrefix, region, boxPx, scale))
+  ])
+  const combined = (primary.measuredHeightPx ?? 0) + (secMeasure.measuredHeightPx ?? 0)
+  return combined <= boxPx.height + 1e-6
 }
 
 async function findMaxFittingOffset(
@@ -229,12 +271,26 @@ async function findMaxFittingOffset(
   measurer: TextMeasurer,
   scale: number,
   languageTag: string | null | undefined,
-  secondary?: RichTextDocument
+  secondary: RichTextDocument | undefined,
+  dualMode: DualMeasureMode,
+  columnBoxes: AvailableBox[] | undefined
 ): Promise<number> {
   const plain = documentPlainText(content)
   const total = plain.length
   if (total === 0) return 0
-  if (await prefixFits(content, total, region, boxPx, measurer, scale, secondary)) {
+  if (
+    await prefixFits(
+      content,
+      total,
+      region,
+      boxPx,
+      measurer,
+      scale,
+      secondary,
+      dualMode,
+      columnBoxes
+    )
+  ) {
     return total
   }
 
@@ -246,7 +302,19 @@ async function findMaxFittingOffset(
   while (lo <= hi) {
     const mid = (lo + hi) >> 1
     const abs = candidates[mid]!
-    if (await prefixFits(content, abs, region, boxPx, measurer, scale, secondary)) {
+    if (
+      await prefixFits(
+        content,
+        abs,
+        region,
+        boxPx,
+        measurer,
+        scale,
+        secondary,
+        dualMode,
+        columnBoxes
+      )
+    ) {
       best = abs
       lo = mid + 1
     } else {
@@ -283,6 +351,55 @@ function chooseBreakOffset(plain: string, maxFit: number, languageTag?: string |
   return maxFit
 }
 
+interface VerseMarker {
+  verse: number
+  index: number
+}
+
+function verseMarkers(plain: string): VerseMarker[] {
+  const out: VerseMarker[] = []
+  for (const match of plain.matchAll(/\[(\d+)\]/g)) {
+    if (match.index === undefined) continue
+    out.push({ verse: Number(match[1]), index: match.index })
+  }
+  return out
+}
+
+/** Map a primary absolute range onto secondary offsets via shared `[n]` verse markers. */
+function secondaryRangeForPrimarySlice(
+  primaryPlain: string,
+  secondaryPlain: string,
+  startAbs: number,
+  endAbs: number
+): { start: number; end: number } | null {
+  const pri = verseMarkers(primaryPlain)
+  const sec = verseMarkers(secondaryPlain)
+  if (pri.length === 0 || sec.length === 0) return null
+
+  const secByVerse = new Map(sec.map((m) => [m.verse, m.index]))
+  const overlappingVerses: number[] = []
+  for (let i = 0; i < pri.length; i++) {
+    const marker = pri[i]!
+    const verseEnd = i + 1 < pri.length ? pri[i + 1]!.index : primaryPlain.length
+    if (marker.index < endAbs && verseEnd > startAbs) {
+      overlappingVerses.push(marker.verse)
+    }
+  }
+  if (overlappingVerses.length === 0) return null
+
+  const firstVerse = overlappingVerses[0]!
+  const lastVerse = overlappingVerses[overlappingVerses.length - 1]!
+  const secStart = secByVerse.get(firstVerse)
+  if (secStart === undefined) return null
+
+  let secEnd = secondaryPlain.length
+  const lastIdx = sec.findIndex((m) => m.verse === lastVerse)
+  if (lastIdx >= 0 && lastIdx + 1 < sec.length) {
+    secEnd = sec[lastIdx + 1]!.index
+  }
+  return { start: secStart, end: secEnd }
+}
+
 function sliceSecondaryByRatio(
   secondary: RichTextDocument | undefined,
   primaryTotal: number,
@@ -302,6 +419,36 @@ function sliceSecondaryByRatio(
     start: absoluteToPosition(secondary, secStart),
     end: absoluteToPosition(secondary, secEnd)
   })
+}
+
+/** Prefer shared `[n]` verse boundaries; fall back to character-ratio lockstep. */
+function sliceSecondaryLockstep(
+  secondary: RichTextDocument | undefined,
+  primaryPlain: string,
+  startAbs: number,
+  endAbs: number
+): RichTextDocument | undefined {
+  if (!secondary) return undefined
+  const secPlain = documentPlainText(secondary)
+  if (secPlain.length === 0) return undefined
+  const mapped = secondaryRangeForPrimarySlice(primaryPlain, secPlain, startAbs, endAbs)
+  if (mapped) {
+    if (mapped.end <= mapped.start) return documentFromPlainText('')
+    return extractDocumentRange(secondary, {
+      start: absoluteToPosition(secondary, mapped.start),
+      end: absoluteToPosition(secondary, mapped.end)
+    })
+  }
+  return sliceSecondaryByRatio(secondary, primaryPlain.length, startAbs, endAbs)
+}
+
+/** Secondary prefix aligned to a primary prefix ending at `endAbs` (from start of docs). */
+function sliceSecondaryForPrefix(
+  primary: RichTextDocument,
+  secondary: RichTextDocument | undefined,
+  endAbs: number
+): RichTextDocument | undefined {
+  return sliceSecondaryLockstep(secondary, documentPlainText(primary), 0, endAbs)
 }
 
 function stampPageMetadata<T extends PaginateSlideBase>(
@@ -335,8 +482,13 @@ function stampPageMetadata<T extends PaginateSlideBase>(
   }
   if (args.variantKey !== undefined) next.variantKey = args.variantKey
   else delete next.variantKey
-  if (args.fitOverflows && args.fitOverflowPosition) {
-    next.fitOverflowPosition = args.fitOverflowPosition
+  if (args.fitOverflows) {
+    next.fitOverflows = true
+    if (args.fitOverflowPosition) {
+      next.fitOverflowPosition = args.fitOverflowPosition
+    } else {
+      delete next.fitOverflowPosition
+    }
   } else {
     delete next.fitOverflowPosition
     next.fitOverflows = false
@@ -405,12 +557,51 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
     fitSourceGroupId
   } = input
 
-  const boxPx = resolveMeasureBox(box, columnBoxes)
+  // Full-box for stacked dual; narrowest column only for side-by-side primary-only fallback.
+  const arrangement = slide.scripture?.arrangement
+  const dualMode = resolveDualMeasureMode(secondaryContent, columnBoxes, arrangement)
+  const boxPx =
+    dualMode === 'side-by-side'
+      ? resolveMeasureBox(box, columnBoxes)
+      : { width: Math.max(0, box.width), height: Math.max(0, box.height) }
   const contentHash = hashGeneratedContent(content, {
     scripturePrimary: slide.scripture?.primary?.text,
     scriptureSecondary: slide.scripture?.secondary?.text,
     fontFamily: region.textStyle.fontFamily
   })
+
+  const stampArgsBase = {
+    sourceSlideId,
+    contentHash,
+    authoritativeOutputId,
+    templateRevision,
+    variantKey,
+    fitSourceGroupId: fitSourceGroupId ?? sourceSlideId
+  }
+
+  const stampSingle = (fits: boolean, scale: number, overflowPosition?: DocumentPosition): T[] => {
+    const stamped = stampPageMetadata(applyPageContent(slide, content, secondaryContent), {
+      pageIndex: 0,
+      pageCount: 1,
+      ...stampArgsBase,
+      resolvedFontScale: scale,
+      fitOverflows: !fits,
+      fitOverflowPosition: overflowPosition
+    })
+    // Preserve original id for the single-page (no split) case so continuous
+    // scripture / stanza ids stay stable when content fits.
+    stamped.id = slide.id || `${sourceSlideId}:p0`
+    return [stamped]
+  }
+
+  // Zero / clipped box: one predictable overflow slide (no grapheme shredding).
+  if (boxPx.width <= 0 || boxPx.height <= 0) {
+    const scale =
+      typeof resolvedScaleOverride === 'number' && resolvedScaleOverride > 0
+        ? resolvedScaleOverride
+        : 1
+    return stampSingle(false, scale, { blockIndex: 0, offset: 0 })
+  }
 
   let resolvedScale: number
   let initialFits: boolean
@@ -418,25 +609,73 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
 
   if (typeof resolvedScaleOverride === 'number' && resolvedScaleOverride > 0) {
     resolvedScale = resolvedScaleOverride
-    const measureDocs = secondaryContent ? [content, secondaryContent] : [content]
-    let fits = true
-    let overflow: DocumentPosition | undefined
-    for (const doc of measureDocs) {
-      if (isEmptyContent(doc)) continue
-      const result = await Promise.resolve(
-        measurer.measureTextBlock(doc, region, boxPx, resolvedScale)
-      )
-      if (!result.fits) {
-        fits = false
-        overflow = result.overflowPosition
-        break
-      }
-    }
-    initialFits = fits
-    initialOverflow = overflow
+    initialFits = await prefixFits(
+      content,
+      documentPlainText(content).length,
+      region,
+      boxPx,
+      measurer,
+      resolvedScale,
+      secondaryContent,
+      dualMode,
+      columnBoxes
+    )
+    initialOverflow = initialFits ? undefined : { blockIndex: 0, offset: 0 }
+  } else if (dualMode === 'stacked' && secondaryContent) {
+    // Group fit uses concatenated height proxy so shrink considers both texts.
+    const combined = documentFromPlainText(
+      `${documentPlainText(content)}\n${documentPlainText(secondaryContent)}`
+    )
+    const fit = await fitOrDetectOverflow({
+      content: combined,
+      region,
+      box: boxPx,
+      measurer,
+      sourceGroupId: sourceSlideId
+    })
+    resolvedScale = fit.resolvedScale
+    initialFits = await prefixFits(
+      content,
+      documentPlainText(content).length,
+      region,
+      boxPx,
+      measurer,
+      resolvedScale,
+      secondaryContent,
+      dualMode,
+      columnBoxes
+    )
+    initialOverflow = initialFits ? undefined : fit.overflowPosition
+  } else if (dualMode === 'side-by-side' && secondaryContent) {
+    const primaryBox = columnBoxPx(columnBoxes, 0, boxPx)
+    const secondaryBox = columnBoxPx(columnBoxes, 1, boxPx)
+    const fit = await fitOrDetectOverflow({
+      content: [content, secondaryContent],
+      region,
+      // Most constrained column wins for shared scale.
+      box:
+        primaryBox.width * primaryBox.height <= secondaryBox.width * secondaryBox.height
+          ? primaryBox
+          : secondaryBox,
+      measurer,
+      sourceGroupId: sourceSlideId
+    })
+    resolvedScale = fit.resolvedScale
+    initialFits = await prefixFits(
+      content,
+      documentPlainText(content).length,
+      region,
+      boxPx,
+      measurer,
+      resolvedScale,
+      secondaryContent,
+      dualMode,
+      columnBoxes
+    )
+    initialOverflow = initialFits ? undefined : fit.overflowPosition
   } else {
     const fit = await fitOrDetectOverflow({
-      content: secondaryContent ? [content, secondaryContent] : content,
+      content,
       region,
       box: boxPx,
       measurer,
@@ -448,31 +687,12 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
   }
 
   const stampArgs = {
-    sourceSlideId,
-    resolvedFontScale: resolvedScale,
-    contentHash,
-    authoritativeOutputId,
-    templateRevision,
-    variantKey,
-    fitSourceGroupId: fitSourceGroupId ?? sourceSlideId
+    ...stampArgsBase,
+    resolvedFontScale: resolvedScale
   }
 
-  const stampSingle = (fits: boolean, overflowPosition?: DocumentPosition): T[] => {
-    const stamped = stampPageMetadata(applyPageContent(slide, content, secondaryContent), {
-      pageIndex: 0,
-      pageCount: 1,
-      ...stampArgs,
-      fitOverflows: !fits,
-      fitOverflowPosition: overflowPosition
-    })
-    // Preserve original id for the single-page (no split) case so continuous
-    // scripture / stanza ids stay stable when content fits.
-    stamped.id = slide.id || `${sourceSlideId}:p0`
-    return [stamped]
-  }
-
-  if (isEmptyContent(content) || (initialFits && boxPx.width > 0 && boxPx.height > 0)) {
-    return stampSingle(true)
+  if (isEmptyContent(content) || initialFits) {
+    return stampSingle(true, resolvedScale)
   }
 
   // Fixed or auto-fit still overflowing at the resolved scale → pack pages.
@@ -481,6 +701,7 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
   let remainingSecondary = secondaryContent
   const maxPages = Math.max(2, documentPlainText(content).length + 1)
   let guard = 0
+  let terminalOverflow = false
 
   while (!isEmptyContent(remaining) && guard < maxPages) {
     guard++
@@ -493,7 +714,9 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
       boxPx,
       measurer,
       resolvedScale,
-      remainingSecondary
+      remainingSecondary,
+      dualMode,
+      columnBoxes
     )
     if (fitsWhole) {
       pages.push(applyPageContent(slide, remaining, remainingSecondary))
@@ -507,8 +730,27 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
       measurer,
       resolvedScale,
       languageTag,
-      remainingSecondary
+      remainingSecondary,
+      dualMode,
+      columnBoxes
     )
+    // Forced grapheme progress that still does not fit → one overflow page (no shredding).
+    const maxActuallyFits = await prefixFits(
+      remaining,
+      maxFit,
+      region,
+      boxPx,
+      measurer,
+      resolvedScale,
+      remainingSecondary,
+      dualMode,
+      columnBoxes
+    )
+    if (!maxActuallyFits) {
+      pages.push(applyPageContent(slide, remaining, remainingSecondary))
+      terminalOverflow = true
+      break
+    }
     let breakAt = chooseBreakOffset(plain, maxFit, languageTag)
     if (breakAt <= 0) breakAt = Math.min(1, remainingLen)
     if (breakAt >= remainingLen) {
@@ -524,13 +766,8 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
       start: absoluteToPosition(remaining, breakAt),
       end: endPosition(remaining)
     })
-    const pageSecondary = sliceSecondaryByRatio(remainingSecondary, remainingLen, 0, breakAt)
-    const restSecondary = sliceSecondaryByRatio(
-      remainingSecondary,
-      remainingLen,
-      breakAt,
-      remainingLen
-    )
+    const pageSecondary = sliceSecondaryLockstep(remainingSecondary, plain, 0, breakAt)
+    const restSecondary = sliceSecondaryLockstep(remainingSecondary, plain, breakAt, remainingLen)
 
     pages.push(applyPageContent(slide, pageDoc, pageSecondary))
     remaining = restDoc
@@ -538,7 +775,7 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
   }
 
   if (pages.length === 0) {
-    return stampSingle(false, initialOverflow)
+    return stampSingle(false, resolvedScale, initialOverflow)
   }
 
   const pageCount = pages.length
@@ -547,7 +784,9 @@ export async function paginateGeneratedContent<T extends PaginateSlideBase>(
       pageIndex,
       pageCount,
       ...stampArgs,
-      fitOverflows: false
+      fitOverflows: terminalOverflow && pageIndex === pageCount - 1,
+      fitOverflowPosition:
+        terminalOverflow && pageIndex === pageCount - 1 ? initialOverflow : undefined
     })
   )
 }

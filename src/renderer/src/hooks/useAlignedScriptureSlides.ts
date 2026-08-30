@@ -3,11 +3,18 @@ import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
 import type { BuildScriptureSlidesOptions } from '../utils/scriptureSlides'
 import { buildScriptureSlides } from '../utils/scriptureSlides'
 import { buildAlignedScriptureSlides } from '../utils/buildAlignedScriptureSlides'
+import {
+  buildScriptureSlidesWithDisplayFit,
+  fitScriptureSlidesWithDisplayFit,
+  type ScriptureDisplayFitContext
+} from '../utils/scriptureSlidesWithDisplayFit'
 
 type UseAlignedScriptureSlidesArgs = BuildScriptureSlidesOptions & {
   enabled: boolean
   secondaryTranslationId?: string | null
   verses: ScriptureVerseInfo[]
+  /** When provided, preview/go-live slides are fit + paginated (VRS-121). */
+  displayFit?: ScriptureDisplayFitContext
 }
 
 /** Stable empty list so consumers' effects do not re-fire on every render. */
@@ -23,7 +30,8 @@ export function useAlignedScriptureSlides({
   rangeEnd,
   referenceLabel,
   arrangement,
-  secondaryTranslationLabel
+  secondaryTranslationLabel,
+  displayFit
 }: UseAlignedScriptureSlidesArgs): { slides: ProjectSlide[]; isAligning: boolean } {
   const [slides, setSlides] = useState<ProjectSlide[]>(EMPTY_SLIDES)
   const [resolvedKey, setResolvedKey] = useState<string | null>(null)
@@ -38,6 +46,16 @@ export function useAlignedScriptureSlides({
       arrangement
     }),
     [layout, translationLabel, rangeStart, rangeEnd, referenceLabel, arrangement]
+  )
+
+  const displayFitKey = useMemo(
+    () =>
+      JSON.stringify({
+        templates: displayFit?.templates?.map((t) => `${t.id}:${t.revision}`) ?? null,
+        assignments: displayFit?.assignments ?? null,
+        font: displayFit?.defaultPresentationFont ?? null
+      }),
+    [displayFit]
   )
 
   const interimSlides = useMemo(
@@ -60,7 +78,8 @@ export function useAlignedScriptureSlides({
         rangeEnd,
         referenceLabel: referenceLabel ?? null,
         arrangement: arrangement ?? null,
-        secondaryTranslationLabel: secondaryTranslationLabel ?? null
+        secondaryTranslationLabel: secondaryTranslationLabel ?? null,
+        displayFitKey
       }),
     [
       enabled,
@@ -72,33 +91,63 @@ export function useAlignedScriptureSlides({
       rangeEnd,
       referenceLabel,
       arrangement,
-      secondaryTranslationLabel
+      secondaryTranslationLabel,
+      displayFitKey
     ]
   )
 
-  const isAligning =
-    enabled && verses.length > 0 && Boolean(secondaryTranslationId) && resolvedKey !== buildKey
+  const needsAsync =
+    enabled && verses.length > 0 && (Boolean(secondaryTranslationId) || Boolean(displayFit))
+
+  const isAligning = needsAsync && resolvedKey !== buildKey
 
   useEffect(() => {
-    if (!enabled || verses.length === 0 || !secondaryTranslationId) {
+    if (!enabled || verses.length === 0) {
       return
     }
+    if (!secondaryTranslationId && !displayFit) {
+      return
+    }
+
     let cancelled = false
-    void buildAlignedScriptureSlides(verses, {
-      layout,
-      translationLabel,
-      rangeStart,
-      rangeEnd,
-      referenceLabel,
-      arrangement,
-      secondaryTranslationLabel,
-      secondaryTranslationId
-    }).then((built) => {
-      if (!cancelled) {
+    const generation = buildKey
+
+    void (async () => {
+      let built: ProjectSlide[]
+      if (secondaryTranslationId) {
+        built = await buildAlignedScriptureSlides(verses, {
+          layout,
+          translationLabel,
+          rangeStart,
+          rangeEnd,
+          referenceLabel,
+          arrangement,
+          secondaryTranslationLabel,
+          secondaryTranslationId
+        })
+        if (displayFit) {
+          built = await fitScriptureSlidesWithDisplayFit(built, { arrangement }, displayFit)
+        }
+      } else {
+        built = await buildScriptureSlidesWithDisplayFit(
+          verses,
+          {
+            layout,
+            translationLabel,
+            rangeStart,
+            rangeEnd,
+            referenceLabel,
+            arrangement
+          },
+          displayFit ?? {}
+        )
+      }
+      if (!cancelled && generation === buildKey) {
         setSlides(built)
         setResolvedKey(buildKey)
       }
-    })
+    })()
+
     return () => {
       cancelled = true
     }
@@ -114,6 +163,7 @@ export function useAlignedScriptureSlides({
     referenceLabel,
     arrangement,
     secondaryTranslationLabel,
+    displayFit,
     interimSlides
   ])
 
@@ -121,7 +171,7 @@ export function useAlignedScriptureSlides({
     return { slides: EMPTY_SLIDES, isAligning: false }
   }
 
-  if (!secondaryTranslationId) {
+  if (!needsAsync) {
     return { slides: interimSlides, isAligning: false }
   }
 

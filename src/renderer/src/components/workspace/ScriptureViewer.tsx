@@ -75,7 +75,13 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     secondaryLabel,
     installed
   } = useTranslationSelection()
-  const { scriptureVerseLayout, scriptureDualArrangement } = useSettingsStore()
+  const {
+    scriptureVerseLayout,
+    scriptureDualArrangement,
+    displayTemplates,
+    displayTemplateAssignments,
+    defaultPresentationFont
+  } = useSettingsStore()
   const verseGridRef = useRef<HTMLDivElement>(null)
   const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
   const listWidth = useElementWidth(verseGridRef, hasPassage)
@@ -101,6 +107,15 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   )
   const slideBounds = verseBoundsFromList(loadedVerses)
 
+  const displayFit = useMemo(
+    () => ({
+      templates: displayTemplates,
+      assignments: displayTemplateAssignments,
+      defaultPresentationFont
+    }),
+    [displayTemplates, displayTemplateAssignments, defaultPresentationFont]
+  )
+
   const { slides: currentSlides } = useAlignedScriptureSlides({
     enabled: loadedVerses.length > 0 && Boolean(primaryTranslationId),
     verses: loadedVerses,
@@ -111,7 +126,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     referenceLabel: selectionReference || undefined,
     arrangement: scriptureDualArrangement,
     secondaryTranslationId,
-    secondaryTranslationLabel: secondaryLabel ?? undefined
+    secondaryTranslationLabel: secondaryLabel ?? undefined,
+    displayFit
   })
 
   const onEnterPreview = useCallback((): void => {

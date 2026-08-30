@@ -712,8 +712,9 @@ function DisplayTemplateEditorSession({
               template={working}
               assignments={library.assignments}
               fixture={fixture}
-              // Fixture preview has no live cue; real cues pass
-              // authorityPageCountFromSlides(paginatedSlides).
+              // Fixture preview has no paginated cue — hardcode 1. Live/preview
+              // surfaces pass cueSlides so MultiOutputPreview derives the count via
+              // authorityPageCountFromSlides.
               authorityPageCount={1}
               // Authoring canvases intentionally differ from the authority 16:9.
               // Non-base outputs that cannot fit at minimum warn without inventing pages.

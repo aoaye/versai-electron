@@ -236,6 +236,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   // VRS-067: do not warm the full song library on mount — load when the library
   // is focused / searched (global search also warms on demand).
   const songsFetchRequested = useRef(false)
+  const scriptureAddGenerationRef = useRef(0)
   const ensureSongsLoaded = useCallback((): void => {
     if (songsFetchRequested.current) return
     songsFetchRequested.current = true
@@ -375,6 +376,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               const title = `${referenceTitle} (${translationLabel})`
               const bounds = verseBoundsFromList(loadedVerses)
               const settings = useSettingsStore.getState()
+              const generation = ++scriptureAddGenerationRef.current
               void (async () => {
                 const slides = await buildScriptureSlidesWithDisplayFit(
                   loadedVerses,
@@ -391,6 +393,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                     defaultPresentationFont: settings.defaultPresentationFont
                   }
                 )
+                if (generation !== scriptureAddGenerationRef.current) return
                 onAddScriptureToFlow(title, slides)
               })()
             }

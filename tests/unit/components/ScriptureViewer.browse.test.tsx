@@ -76,8 +76,13 @@ describe('ScriptureViewer continuous browse', () => {
         </KeyboardScopeProvider>
       </ToastProvider>
     )
+    // Wait for display-fit + pagination to settle (interim sync slides may fire first).
     await waitFor(() => {
       expect(onPreviewScripture).toHaveBeenCalled()
+      const slides = onPreviewScripture.mock.calls.at(-1)?.[1] as
+        | Array<{ pageCount?: number }>
+        | undefined
+      expect(slides?.[0]?.pageCount).toBeDefined()
     })
     onPreviewScripture.mockClear()
     act(() => {

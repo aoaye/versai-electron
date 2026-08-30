@@ -284,6 +284,173 @@ describe('paginateGeneratedContent (VRS-121)', () => {
     expect(overflowingGroup.length).toBeGreaterThan(1)
     expect(overflowingGroup.every((s) => s.pageCount === overflowingGroup.length)).toBe(true)
   })
+
+  it('zero / clipped box returns one overflow slide (no grapheme shredding)', async () => {
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    const content = documentFromPlainText('[1] First verse. [2] Second verse. [3] Third.')
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: () => 1000
+    })
+    const pages = await paginateGeneratedContent({
+      slide: { id: 'zero-box', text: documentPlainText(content) },
+      content,
+      region,
+      box: { width: 0, height: 0 },
+      measurer,
+      sourceSlideId: 'zero-box',
+      authoritativeOutputId: 'audience',
+      templateRevision: 1
+    })
+    expect(pages).toHaveLength(1)
+    expect(pages[0]!.fitOverflows).toBe(true)
+    expect(pages[0]!.pageCount).toBe(1)
+  })
+
+  it('stacked dual measures combined height (not each against full box)', async () => {
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    const primary = documentFromPlainText('[1] Primary long enough. [2] More primary text here.')
+    const secondary = documentFromPlainText(
+      '[1] Secondary long enough. [2] More secondary text here.'
+    )
+    // Each half fits alone in the full box; together they overflow → must paginate.
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (doc, _r, box) => {
+        const len = documentPlainText(doc).length
+        return (len / 40) * box.height
+      }
+    })
+    const pages = await paginateGeneratedContent({
+      slide: {
+        id: 'dual-stack',
+        text: documentPlainText(primary),
+        scripture: {
+          arrangement: 'stacked',
+          primary: { text: documentPlainText(primary), reference: 'John 3:16', label: 'KJV' },
+          secondary: { text: documentPlainText(secondary), reference: 'John 3:16', label: 'ESV' }
+        }
+      },
+      content: primary,
+      secondaryContent: secondary,
+      region,
+      box: { width: 400, height: 80 },
+      measurer,
+      sourceSlideId: 'dual-stack',
+      authoritativeOutputId: 'audience',
+      templateRevision: 1,
+      resolvedScale: 1
+    })
+    expect(pages.length).toBeGreaterThan(1)
+  })
+
+  it('side-by-side dual measures against column boxes', async () => {
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    const primary = documentFromPlainText('[1] Left column verse one. [2] Left column verse two.')
+    const secondary = documentFromPlainText(
+      '[1] Right column verse one. [2] Right column verse two.'
+    )
+    const calls: Array<{ width: number; height: number }> = []
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (doc, _r, box) => {
+        calls.push({ width: box.width, height: box.height })
+        return (documentPlainText(doc).length / 20) * box.height
+      }
+    })
+    await paginateGeneratedContent({
+      slide: {
+        id: 'dual-sbs',
+        text: documentPlainText(primary),
+        scripture: {
+          arrangement: 'side-by-side',
+          primary: { text: documentPlainText(primary), reference: 'Jn 1:1', label: 'KJV' },
+          secondary: { text: documentPlainText(secondary), reference: 'Jn 1:1', label: 'ESV' }
+        }
+      },
+      content: primary,
+      secondaryContent: secondary,
+      region,
+      box: { width: 400, height: 100 },
+      columnBoxes: [
+        {
+          regionId: 'body',
+          outputWidth: 400,
+          outputHeight: 100,
+          frameX: 0,
+          frameY: 0,
+          frameWidth: 400,
+          frameHeight: 100,
+          x: 0,
+          y: 0,
+          width: 180,
+          height: 100
+        },
+        {
+          regionId: 'body',
+          outputWidth: 400,
+          outputHeight: 100,
+          frameX: 0,
+          frameY: 0,
+          frameWidth: 400,
+          frameHeight: 100,
+          x: 220,
+          y: 0,
+          width: 180,
+          height: 100
+        }
+      ],
+      measurer,
+      sourceSlideId: 'dual-sbs',
+      authoritativeOutputId: 'audience',
+      templateRevision: 1,
+      resolvedScale: 1
+    })
+    expect(calls.some((c) => c.width === 180)).toBe(true)
+    expect(calls.every((c) => c.width !== 400)).toBe(true)
+  })
+
+  it('slices secondary by shared [n] verse markers (not character ratio)', async () => {
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    // Equal-length verses so ratio would still work numerically — lockstep is proven by
+    // secondary page chunks starting at matching [n] markers after primary verse breaks.
+    const primary = documentFromPlainText(
+      '[1] First verse text here now. [2] Second verse text here now. [3] Third verse text here now.'
+    )
+    const secondary = documentFromPlainText(
+      '[1] Primera verse text here now. [2] Segunda verse text here now. [3] Tercera verse text here now.'
+    )
+    // ~one stacked verse-pair per page (combined height).
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (doc, _r, box) => (documentPlainText(doc).length / 55) * box.height
+    })
+    const pages = await paginateGeneratedContent({
+      slide: {
+        id: 'lockstep',
+        text: documentPlainText(primary),
+        scripture: {
+          arrangement: 'stacked',
+          primary: { text: documentPlainText(primary), reference: 'Ps 1', label: 'KJV' },
+          secondary: { text: documentPlainText(secondary), reference: 'Ps 1', label: 'ESV' }
+        }
+      },
+      content: primary,
+      secondaryContent: secondary,
+      region,
+      box: { width: 400, height: 50 },
+      measurer,
+      sourceSlideId: 'lockstep',
+      authoritativeOutputId: 'audience',
+      templateRevision: 1,
+      resolvedScale: 1
+    })
+    expect(pages.length).toBeGreaterThan(1)
+    for (const page of pages) {
+      const sec = page.scripture?.secondary?.text ?? ''
+      if (!sec.trim()) continue
+      expect(sec.trim().startsWith('[')).toBe(true)
+    }
+    const joined = pages.map((p) => p.scripture?.secondary?.text ?? '').join('')
+    expect(joined).toContain('[1]')
+    expect(joined).toContain('[2]')
+  })
 })
 
 describe('extractDocumentRange (VRS-121)', () => {

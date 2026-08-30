@@ -165,7 +165,7 @@ async function paginateGeneratedContent(
 - Added `paginateGeneratedContent` in `src/shared/textMeasurement/`: reuses `fitOrDetectOverflow` (or an injected group `resolvedScale`), then greedy-packs with break preference verse → paragraph → sentence → clause → word → grapheme. Helpers: `hashGeneratedContent`, `isGeneratedPageStale`, `authorityPageCountFromSlides`.
 - Lyrics: `lyricsToSlidesWithFit` fits the group then paginates each stanza; production entry remains `lyricsToSlidesWithDisplayFit`.
 - Scripture: new `buildScriptureSlidesWithFit` / `buildScriptureSlidesWithDisplayFit`; sync `buildScriptureSlides` unchanged. Wired ScriptureLibraryBrowser, SongLibraryBrowser scripture add, and liveSuggestionStore accept paths. Falls back to sync slides when `document` is unavailable (Node tests).
-- Validation / MultiOutputPreview continue to consume `authorityPageCount` into `resolveSharedPageCounts` (fixture editor still passes 1; live cues use `authorityPageCountFromSlides`).
+- Validation / MultiOutputPreview consume `authorityPageCount` into `resolveSharedPageCounts`. Fixture editor still hardcodes `authorityPageCount={1}` (no paginated cue). When a paginated cue is available, `MultiOutputPreview` derives the count via `authorityPageCountFromSlides(cueSlides)`.
 - Tests cover multi-page output, sentence breaks, fit-priority trade-offs, shared metadata, shared page counts, invalidation, authored exclusion audit, compositor boundary (`paginateGeneratedContent` banned in SlideStageContent), and flat id navigation.
 
 ### Issues
@@ -230,3 +230,63 @@ async function paginateGeneratedContent(
 ### Unrelated noise
 
 - One-time VRS-128 `vectorIndex` timeout under full coverage; not caused by this diff; passed on re-run.
+
+---
+
+## Implementation Review — Iteration 1 (recorded)
+
+**Verdict retained:** **CHANGES_REQUIRED** (see above). Bugbot findings folded into Iteration 2 below.
+
+---
+
+## Iteration 2 — Fixes for Iteration 1 + Bugbot
+
+**Date:** 2026-08-30  
+**Status:** In review (fixes applied; awaiting re-review)
+
+### What changed
+
+1. **Primary scripture path wired**
+   - `ScriptureViewer` passes `displayFit` (templates / assignments / font) into `useAlignedScriptureSlides`.
+   - Hook routes primary-only through `buildScriptureSlidesWithDisplayFit`; dual path aligns then `fitScriptureSlidesWithDisplayFit`.
+   - Extracted `fitAndPaginateScriptureSlides` / `fitScriptureSlidesWithDisplayFit` so aligned slides share the same fit+paginate entry as LibraryBrowser.
+
+2. **`authorityPageCountFromSlides` production wiring**
+   - `MultiOutputPreview` accepts optional `cueSlides` / `cueSourceSlideId` and derives authority page count via `authorityPageCountFromSlides` before `validateTemplateAgainstOutputs` → `resolveSharedPageCounts`.
+   - Fixture editor still hardcodes `authorityPageCount={1}` with an honest comment (no paginated cue in the template fixture surface).
+   - Corrected the earlier overclaim that “live cues use authorityPageCountFromSlides” unconditionally.
+
+3. **Regression tests**
+   - `tests/unit/utils/scriptureSlidesWithFit.test.ts`: continuous WithFit multi-page; secondary considered in group fit; `fitAndPaginateScriptureSlides` as the shared primary-path helper.
+   - Extended `paginateGeneratedContent` tests: zero box, stacked dual combined height, side-by-side column boxes, verse-marker secondary lockstep.
+   - `ScriptureViewer.browse.test.tsx` waits for fit metadata to settle before asserting no rebuild on browse-chapter-only changes.
+
+4. **Bugbot — dual fit / secondary**
+   - Group fit content concatenates primary+secondary for stacked arrangement (`scriptureFitContent`).
+   - `prefixFits` stacked mode sums measured heights against the shared region box (not each against full box alone).
+   - Side-by-side uses per-column boxes for primary/secondary measure.
+
+5. **Bugbot — secondary verse lockstep**
+   - `sliceSecondaryLockstep` prefers shared `[n]` verse markers; falls back to character-ratio only when markers are absent.
+
+6. **Bugbot — zero / clipped box**
+   - Early return: one overflow slide with `fitOverflows: true` (no grapheme shredding). Forced grapheme progress that still does not fit also stops as a single terminal overflow page.
+
+7. **Bugbot — uncancelled async preview**
+   - Generation guards in `ScriptureLibraryBrowser` (Enter preview + context actions) and `SongLibraryBrowser` scripture add; hook already cancelled async via `cancelled` + buildKey generation.
+
+### Quality gates (this iteration)
+
+| Gate                                     | Result            | Evidence                                          |
+| ---------------------------------------- | ----------------- | ------------------------------------------------- |
+| `npm run typecheck`                      | PASS (0 errors)   | `typecheck:node` + `typecheck:web` exit 0         |
+| `npm run lint`                           | PASS (0 warnings) | `eslint --cache .` exit 0                         |
+| Focused VRS-121 + ScriptureViewer browse | PASS              | paginate + scriptureSlidesWithFit + browse suites |
+| `npm test`                               | PASS              | **198 passed, 1 skipped**, exit 0                 |
+
+### Residual risks
+
+- Interim sync slides may briefly preview before async fit settles on the Scriptures tab (same pattern as dual-alignment interim).
+- Stacked dual height sum approximates compositor layout (no gap/`gap-sm`); very tight boxes may paginate one page earlier than on-screen.
+- `cueSlides` is wired on `MultiOutputPreview` but the template editor fixture path still passes a bare `authorityPageCount={1}` — live multi-output warning surfaces must pass `cueSlides` when they exist.
+- Authored exclusion remains call-site / boundary-test enforced (no runtime `elements[]` reject in the paginator).

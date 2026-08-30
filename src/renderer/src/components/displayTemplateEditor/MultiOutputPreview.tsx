@@ -7,6 +7,7 @@ import {
   type OutputAspectDescriptor,
   type TemplateDiagnostic
 } from '@shared/displayTemplates'
+import { authorityPageCountFromSlides } from '@shared/textMeasurement'
 import { TemplatePreviewFixtures, type PreviewFixtureKind } from './TemplatePreviewFixtures'
 
 export interface MultiOutputPreviewProps {
@@ -14,8 +15,23 @@ export interface MultiOutputPreviewProps {
   assignments: DisplayTemplateAssignments
   fixture: PreviewFixtureKind
   outputs?: OutputAspectDescriptor[]
-  /** Optional authority page count for overflow stub warnings. */
+  /**
+   * Optional authority page count for overflow stub warnings.
+   * Prefer `cueSlides` when a paginated cue is available — count is derived via
+   * `authorityPageCountFromSlides`.
+   */
   authorityPageCount?: number
+  /**
+   * Paginated cue slides from the live/preview path. When provided, shared page
+   * counts are derived with `authorityPageCountFromSlides` (overrides a bare count).
+   */
+  cueSlides?: ReadonlyArray<{
+    sourceSlideId?: string
+    pageCount?: number
+    pageIndex?: number
+  }>
+  /** Optional source group id when deriving page count from `cueSlides`. */
+  cueSourceSlideId?: string
   fitsAtMinimum?: Partial<Record<'audience' | 'stage' | 'stream', boolean>>
 }
 
@@ -29,13 +45,20 @@ export function MultiOutputPreview({
   fixture,
   outputs,
   authorityPageCount,
+  cueSlides,
+  cueSourceSlideId,
   fitsAtMinimum
 }: MultiOutputPreviewProps): React.JSX.Element {
+  const resolvedAuthorityPageCount =
+    cueSlides && cueSlides.length > 0
+      ? authorityPageCountFromSlides(cueSlides, cueSourceSlideId)
+      : authorityPageCount
+
   const validation = validateTemplateAgainstOutputs({
     template,
     outputs,
     assignments,
-    authorityPageCount,
+    authorityPageCount: resolvedAuthorityPageCount,
     fitsAtMinimum
   })
 

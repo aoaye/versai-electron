@@ -49,27 +49,45 @@ function scriptureSecondaryDoc(slide: ProjectSlide): RichTextDocument | undefine
 }
 
 /**
- * Fit + paginate generated scripture slides at a shared group scale.
- * Sync `buildScriptureSlides` remains for text-only callers.
+ * Content used for group-scale fit. Stacked dual concatenates primary+secondary so
+ * shrink considers both; side-by-side uses primary (column boxes handle secondary).
  */
-export async function buildScriptureSlidesWithFit(
-  verses: ScriptureVerseInfo[],
-  options: BuildScriptureSlidesOptions,
+function scriptureFitContent(slide: ProjectSlide): RichTextDocument {
+  const primary = scriptureBodyText(slide)
+  const secondary = slide.scripture?.secondary?.text
+  if (secondary && (slide.scripture?.arrangement ?? 'stacked') !== 'side-by-side') {
+    return documentFromPlainText(`${primary}\n${secondary}`)
+  }
+  return documentFromPlainText(primary)
+}
+
+/**
+ * Fit + paginate already-built scripture slides at a shared group scale.
+ */
+export async function fitAndPaginateScriptureSlides(
+  slides: ProjectSlide[],
   fit: ScriptureFitOptions
 ): Promise<ProjectSlide[]> {
-  const slides = buildScriptureSlides(verses, options)
   if (slides.length === 0) return slides
   if (fit.region.sizeMode !== 'auto-fit' && fit.region.sizeMode !== 'fixed') {
     return slides
   }
 
   const sourceGroupId = `scripture:${slides[0]!.id}`
+  const arrangement = slides[0]?.scripture?.arrangement ?? 'stacked'
+  const groupBox =
+    arrangement === 'side-by-side' && fit.columnBoxes && fit.columnBoxes.length > 0
+      ? fit.columnBoxes.reduce((narrowest, col) =>
+          col.width * col.height < narrowest.width * narrowest.height ? col : narrowest
+        )
+      : fit.box
+
   const fitted = await fitGeneratedSlideGroup(slides, {
     region: fit.region,
-    box: fit.box,
+    box: groupBox,
     measurer: fit.measurer,
     sourceGroupId,
-    contentForSlide: (slide) => documentFromPlainText(scriptureBodyText(slide))
+    contentForSlide: scriptureFitContent
   })
 
   const scale = fitted[0]?.resolvedFontScale ?? 1
@@ -101,17 +119,22 @@ export async function buildScriptureSlidesWithFit(
 }
 
 /**
- * Primary scripture → slides path with display-template fit + pagination.
- * Falls back to sync `buildScriptureSlides` when template/box context is missing.
+ * Fit + paginate generated scripture slides at a shared group scale.
+ * Sync `buildScriptureSlides` remains for text-only callers.
  */
-export async function buildScriptureSlidesWithDisplayFit(
+export async function buildScriptureSlidesWithFit(
   verses: ScriptureVerseInfo[],
   options: BuildScriptureSlidesOptions,
-  context: ScriptureDisplayFitContext = {}
+  fit: ScriptureFitOptions
 ): Promise<ProjectSlide[]> {
-  const base = buildScriptureSlides(verses, options)
-  if (base.length === 0) return base
+  const slides = buildScriptureSlides(verses, options)
+  return fitAndPaginateScriptureSlides(slides, fit)
+}
 
+function resolveScriptureDisplayFit(
+  options: Pick<BuildScriptureSlidesOptions, 'arrangement'>,
+  context: ScriptureDisplayFitContext
+): ScriptureFitOptions | null {
   const authority = resolvePaginationAuthority(context.assignments)
   const template = resolveDisplayTemplate({
     templates: context.templates,
@@ -122,8 +145,8 @@ export async function buildScriptureSlidesWithDisplayFit(
   const body =
     template.regions.find((region) => region.role === 'body' && region.visible) ??
     template.regions.find((region) => region.visible)
-  if (!body) return base
-  if (body.sizeMode !== 'auto-fit' && body.sizeMode !== 'fixed') return base
+  if (!body) return null
+  if (body.sizeMode !== 'auto-fit' && body.sizeMode !== 'fixed') return null
 
   const box = resolveAvailableBox({
     template,
@@ -132,10 +155,10 @@ export async function buildScriptureSlidesWithDisplayFit(
     outputHeight: template.referenceHeight,
     fitMode: 'none'
   })
-  if (!box || box.width <= 0 || box.height <= 0) return base
+  if (!box || box.width <= 0 || box.height <= 0) return null
 
   // DOM measurer requires a document; non-jsdom callers keep sync slides.
-  if (typeof document === 'undefined') return base
+  if (typeof document === 'undefined') return null
 
   const arrangement = options.arrangement ?? 'stacked'
   let columnBoxes: AvailableBox[] | undefined
@@ -156,7 +179,7 @@ export async function buildScriptureSlidesWithDisplayFit(
     fallbackFontFamily: context.defaultPresentationFont ?? 'sans'
   })
 
-  return buildScriptureSlidesWithFit(verses, options, {
+  return {
     region: body,
     box,
     measurer,
@@ -164,5 +187,42 @@ export async function buildScriptureSlidesWithDisplayFit(
     templateRevision: template.revision,
     variantKey: variant.variantId ?? undefined,
     columnBoxes: columnBoxes && columnBoxes.length > 0 ? columnBoxes : undefined
-  })
+  }
+}
+
+/**
+ * Primary scripture → slides path with display-template fit + pagination.
+ * Falls back to sync `buildScriptureSlides` when template/box context is missing.
+ */
+export async function buildScriptureSlidesWithDisplayFit(
+  verses: ScriptureVerseInfo[],
+  options: BuildScriptureSlidesOptions,
+  context: ScriptureDisplayFitContext = {}
+): Promise<ProjectSlide[]> {
+  const base = buildScriptureSlides(verses, options)
+  if (base.length === 0) return base
+
+  const fit = resolveScriptureDisplayFit(options, context)
+  if (!fit) return base
+
+  return buildScriptureSlidesWithFit(verses, options, fit)
+}
+
+/**
+ * Fit + paginate already-built slides (e.g. after secondary alignment) using
+ * display-template authority geometry. Falls back to the input slides when
+ * template/box context is unavailable.
+ */
+export async function fitScriptureSlidesWithDisplayFit(
+  slides: ProjectSlide[],
+  options: Pick<BuildScriptureSlidesOptions, 'arrangement'> = {},
+  context: ScriptureDisplayFitContext = {}
+): Promise<ProjectSlide[]> {
+  if (slides.length === 0) return slides
+  const fit = resolveScriptureDisplayFit(
+    { arrangement: options.arrangement ?? slides[0]?.scripture?.arrangement },
+    context
+  )
+  if (!fit) return slides
+  return fitAndPaginateScriptureSlides(slides, fit)
 }
