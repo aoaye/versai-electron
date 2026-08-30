@@ -2,6 +2,10 @@ import {
   applyCommand,
   beginDeckTransaction,
   breakDeckTypingCoalescing,
+  buildBulkDuplicateSlides,
+  buildBulkRemoveSlides,
+  buildBulkReorderSlides,
+  buildBulkUpdateSlideFields,
   commitDeckTransaction,
   createDeckHistoryState,
   createPasteCommand,
@@ -340,5 +344,64 @@ describe('deck clipboard', () => {
     const parsed = parseDeckClipboard(serializeDeckClipboard(payload), { assetExists: () => false })
     expect(parsed).toMatchObject({ ok: false, code: 'missing_asset' })
     expect(before).toStrictEqual(documentFixture())
+  })
+})
+
+describe('bulk deck builders (VRS-154)', () => {
+  it('bulk remove, update, duplicate, and reorder each create one undo entry', () => {
+    const threeSlides = (): NativeDeckDocument => ({
+      ...documentFixture(),
+      slides: [slide('slide-a'), slide('slide-b'), slide('slide-c')]
+    })
+
+    const remove = buildBulkRemoveSlides(['slide-a', 'slide-b', 'slide-c'], ['slide-a', 'slide-b'])
+    expect(remove).not.toBeNull()
+    expect(remove!.type).toBe('compound')
+    let state = dispatchDeckCommand(createDeckHistoryState(threeSlides()), remove!)
+    expect(state.past).toHaveLength(1)
+    expect(state.document.slides.map((s) => s.id)).toEqual(['slide-c'])
+    expect(undoDeckHistory(state).document).toStrictEqual(threeSlides())
+
+    const update = buildBulkUpdateSlideFields(['slide-a', 'slide-c'], { transition: 'cut' })
+    state = dispatchDeckCommand(createDeckHistoryState(threeSlides()), update)
+    expect(state.past).toHaveLength(1)
+    expect(state.document.slides[0].transition).toBe('cut')
+    expect(state.document.slides[2].transition).toBe('cut')
+    expect(undoDeckHistory(state).document).toStrictEqual(threeSlides())
+
+    const { command: duplicate } = buildBulkDuplicateSlides(
+      threeSlides().slides,
+      ['slide-a', 'slide-c'],
+      'bulk-seed'
+    )
+    state = dispatchDeckCommand(createDeckHistoryState(threeSlides()), duplicate)
+    expect(state.past).toHaveLength(1)
+    expect(state.document.slides).toHaveLength(5)
+    expect(undoDeckHistory(state).document).toStrictEqual(threeSlides())
+
+    const reorder = buildBulkReorderSlides(
+      ['slide-a', 'slide-b', 'slide-c'],
+      ['slide-a', 'slide-c'],
+      2
+    )
+    expect(reorder).not.toBeNull()
+    state = dispatchDeckCommand(createDeckHistoryState(threeSlides()), reorder!)
+    expect(state.past).toHaveLength(1)
+    expect(state.document.slides.map((s) => s.id)).toEqual(['slide-b', 'slide-a', 'slide-c'])
+    expect(undoDeckHistory(state).document).toStrictEqual(threeSlides())
+  })
+
+  it('returns null when bulk remove would leave fewer than one slide', () => {
+    const ids = ['slide-a', 'slide-b']
+    expect(buildBulkRemoveSlides(ids, ids)).toBeNull()
+    const state = createDeckHistoryState({
+      ...documentFixture(),
+      slides: [slide('slide-a'), slide('slide-b')]
+    })
+    expect(state.past).toHaveLength(0)
+  })
+
+  it('returns null when bulk reorder would be a no-op', () => {
+    expect(buildBulkReorderSlides(['a', 'b', 'c'], ['a'], 0)).toBeNull()
   })
 })

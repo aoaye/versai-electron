@@ -158,6 +158,24 @@ describe('handleGlobalKeyDown', () => {
     expect(d.nextSlide).not.toHaveBeenCalled()
   })
 
+  it('lets deck-editor Escape clear selection without live-output clear', () => {
+    const deckEscape = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'deck-editor',
+      getScopeHandlers: () => ({ Escape: deckEscape })
+    })
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(deckEscape).toHaveBeenCalledTimes(1)
+    expect(d.setClear).not.toHaveBeenCalled()
+    expect(d.setOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('blocks live clear when deck-editor is active even without an Escape handler', () => {
+    const d = deps({ activeScope: 'deck-editor' })
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).not.toHaveBeenCalled()
+  })
+
   it('dispatches every default binding when no scope is focused', () => {
     const d = deps()
     handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
