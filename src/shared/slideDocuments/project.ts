@@ -43,18 +43,23 @@ function hasExtendedTextStyle(style: TextStyle | undefined): boolean {
 }
 
 function projectElement(element: NativeElement): SlideElement | null {
+  if (element.hidden) return null
   const transform = {
     ...element.transform,
     ...(element.transform.rotation !== undefined && element.transform.rotation !== 0
       ? { rotation: element.transform.rotation }
       : {})
   }
+  const common = {
+    ...transform,
+    ...(element.name !== undefined ? { name: element.name } : {})
+  }
   if (element.kind === 'richText') {
     const block = element.content.blocks[0]
     const structured = isStructuredRichText(element.content)
     return {
       type: 'text',
-      ...transform,
+      ...common,
       text: richTextToString(element),
       ...(structured ? { richText: element.content } : {}),
       ...(hasExtendedTextStyle(element.textStyle) || (structured && element.textStyle)
@@ -72,8 +77,29 @@ function projectElement(element: NativeElement): SlideElement | null {
   if (element.kind === 'image') {
     return {
       type: 'image',
-      ...transform,
-      imagePath: element.asset.path
+      ...common,
+      imagePath: element.asset.path,
+      ...(element.objectFit ? { objectFit: element.objectFit } : {}),
+      ...(element.crop ? { crop: element.crop } : {}),
+      ...(element.focalPoint ? { focalPoint: element.focalPoint } : {})
+    }
+  }
+  if (element.kind === 'shape') {
+    return {
+      type: 'shape',
+      ...common,
+      shapeType: element.shapeType,
+      ...(element.boxStyle ? { boxStyle: element.boxStyle } : {})
+    }
+  }
+  if (element.kind === 'video') {
+    return {
+      type: 'video',
+      ...common,
+      videoPath: element.asset.path,
+      ...(element.muted !== undefined ? { muted: element.muted } : {}),
+      ...(element.loop !== undefined ? { loop: element.loop } : {}),
+      ...(element.poster ? { posterPath: element.poster.path } : {})
     }
   }
   return null

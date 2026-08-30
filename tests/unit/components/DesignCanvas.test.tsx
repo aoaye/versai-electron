@@ -254,6 +254,62 @@ describe('DesignCanvas gestures', () => {
     await user.click(screen.getByText('Fit'))
     expect(onCommit).not.toHaveBeenCalled()
   })
+
+  it('hides transform handles for locked selection and does not commit locked in moves', async () => {
+    const onCommit = jest.fn()
+    const doc = slideDoc([
+      shape('free', { x: 10, y: 10, w: 20, h: 20 }, 2),
+      shape('locked', { x: 40, y: 40, w: 20, h: 20 }, 1, true)
+    ])
+    const slide = doc.slides[0]!
+    const view = render(
+      <DesignCanvas
+        slide={slide}
+        referenceWidth={doc.referenceWidth}
+        referenceHeight={doc.referenceHeight}
+        onCommitTransforms={onCommit}
+        externalSelectionIds={['locked']}
+      />
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('canvas-element-locked')).toHaveAttribute('aria-selected', 'true')
+    })
+    expect(screen.queryByTestId('resize-handle-se')).not.toBeInTheDocument()
+    view.unmount()
+
+    const { canvas } = mount(
+      [
+        shape('free', { x: 10, y: 10, w: 20, h: 20 }, 2),
+        shape('locked', { x: 40, y: 40, w: 20, h: 20 }, 1, true)
+      ],
+      onCommit
+    )
+    onCommit.mockClear()
+    pointerSequence(canvas, 'pointerdown', 128, 72)
+    pointerSequence(canvas, 'pointermove', 160, 100)
+    pointerSequence(canvas, 'pointerup', 160, 100)
+    expect(onCommit).toHaveBeenCalled()
+    const map = onCommit.mock.calls[onCommit.mock.calls.length - 1]![0] as Map<string, Transform>
+    expect(map.has('locked')).toBe(false)
+    expect(map.has('free')).toBe(true)
+  })
+
+  it('group move preview includes sibling members in commit map', () => {
+    const onCommit = jest.fn()
+    const elements: NativeElement[] = [
+      { ...shape('a', { x: 10, y: 10, w: 15, h: 15 }, 1), groupId: 'g1' },
+      { ...shape('b', { x: 40, y: 40, w: 15, h: 15 }, 2), groupId: 'g1' }
+    ]
+    const { canvas } = mount(elements, onCommit)
+    // Select a centre (17.5%, 17.5%) ≈ (112, 63)
+    pointerSequence(canvas, 'pointerdown', 112, 63)
+    pointerSequence(canvas, 'pointermove', 140, 80)
+    pointerSequence(canvas, 'pointerup', 140, 80)
+    expect(onCommit).toHaveBeenCalled()
+    const map = onCommit.mock.calls[0]![0] as Map<string, Transform>
+    expect(map.has('a')).toBe(true)
+    expect(map.has('b')).toBe(true)
+  })
 })
 
 describe('gesture history contract', () => {

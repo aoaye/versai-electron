@@ -1,11 +1,14 @@
 import type {
   AssetRef,
   BoxStyle,
+  FocalPoint,
+  ImageCrop,
   NativeDeckDocument,
   NativeElement,
   NativeSlide,
   NativeSlideBackground,
   RichTextBlock,
+  SlideGroup,
   TextMark,
   TextStyle,
   Transform
@@ -181,6 +184,32 @@ function isRichTextBlock(value: unknown): value is RichTextBlock {
   )
 }
 
+function isImageCrop(value: unknown): value is ImageCrop {
+  if (!isRecord(value)) return false
+  return ['x', 'y', 'w', 'h'].every(
+    (key) => typeof value[key] === 'number' && Number.isFinite(value[key])
+  )
+}
+
+function isFocalPoint(value: unknown): value is FocalPoint {
+  return (
+    isRecord(value) &&
+    typeof value.x === 'number' &&
+    Number.isFinite(value.x) &&
+    typeof value.y === 'number' &&
+    Number.isFinite(value.y)
+  )
+}
+
+function isSlideGroup(value: unknown): value is SlideGroup {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    hasOnlyOptionalType(value, 'name', 'string') &&
+    hasOnlyOptionalType(value, 'parentGroupId', 'string')
+  )
+}
+
 function isNativeElement(value: unknown): value is NativeElement {
   if (
     !isRecord(value) ||
@@ -188,7 +217,9 @@ function isNativeElement(value: unknown): value is NativeElement {
     !isTransform(value.transform) ||
     typeof value.zIndex !== 'number' ||
     !hasOnlyOptionalType(value, 'locked', 'boolean') ||
-    !hasOnlyOptionalType(value, 'groupId', 'string')
+    !hasOnlyOptionalType(value, 'groupId', 'string') ||
+    !hasOnlyOptionalType(value, 'name', 'string') ||
+    !hasOnlyOptionalType(value, 'hidden', 'boolean')
   ) {
     return false
   }
@@ -206,7 +237,9 @@ function isNativeElement(value: unknown): value is NativeElement {
       return (
         isAssetRef(value.asset) &&
         (value.objectFit === undefined ||
-          ['contain', 'cover', 'fill'].includes(String(value.objectFit)))
+          ['contain', 'cover', 'fill'].includes(String(value.objectFit))) &&
+        (value.crop === undefined || isImageCrop(value.crop)) &&
+        (value.focalPoint === undefined || isFocalPoint(value.focalPoint))
       )
     case 'shape':
       return (
@@ -214,7 +247,12 @@ function isNativeElement(value: unknown): value is NativeElement {
         (value.boxStyle === undefined || isBoxStyle(value.boxStyle))
       )
     case 'video':
-      return isAssetRef(value.asset)
+      return (
+        isAssetRef(value.asset) &&
+        hasOnlyOptionalType(value, 'muted', 'boolean') &&
+        hasOnlyOptionalType(value, 'loop', 'boolean') &&
+        (value.poster === undefined || isAssetRef(value.poster))
+      )
     default:
       return false
   }
@@ -234,6 +272,12 @@ function isNativeSlide(value: unknown): value is NativeSlide {
     typeof value.id !== 'string' ||
     !Array.isArray(value.elements) ||
     !value.elements.every((element) => isNativeElement(element))
+  ) {
+    return false
+  }
+  if (
+    value.groups !== undefined &&
+    (!Array.isArray(value.groups) || !value.groups.every((group) => isSlideGroup(group)))
   ) {
     return false
   }

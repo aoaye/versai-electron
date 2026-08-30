@@ -3,6 +3,7 @@ import { ProjectSlide, SlideElement, TranslationDisplayMode } from '../../../../
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
 import { renderSlideTextContent } from '../../utils/renderRichTextDocument'
+import { renderProjectedMedia } from '../../utils/renderNativeElements'
 import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
 import { ScriptureSlideBody } from './ScriptureSlideBody'
 
@@ -17,6 +18,16 @@ export interface SlideStageContentProps {
   compact?: boolean
   /** Optional profile layout override (e.g. audience lower-third) */
   profileLayout?: string
+  /**
+   * When set, video elements use the presentation playback controller (live/output).
+   * Editor never passes this — video stays muted/static placeholders.
+   */
+  playback?: {
+    isPlaying: boolean
+    currentTime: number
+    isMuted: boolean
+    isLooping: boolean
+  }
 }
 
 /**
@@ -31,7 +42,8 @@ export function SlideStageContent({
   scriptureLayout,
   fontClass,
   compact = false,
-  profileLayout
+  profileLayout,
+  playback
 }: SlideStageContentProps): React.ReactNode {
   const text = textOverride ?? slide?.text ?? ''
   const richText = slide?.richText
@@ -147,7 +159,7 @@ export function SlideStageContent({
   }
 
   if (slide.elements && slide.elements.length > 0) {
-    return renderElements(slide.elements, fontClass, compact)
+    return renderElements(slide.elements, fontClass, compact, playback)
   }
 
   switch (layout) {
@@ -227,7 +239,8 @@ export function SlideStageContent({
 function renderElements(
   elements: SlideElement[],
   fontClass: string,
-  compact: boolean
+  compact: boolean,
+  playback?: SlideStageContentProps['playback']
 ): React.ReactNode {
   return (
     <div
@@ -245,18 +258,43 @@ function renderElements(
             ? { transform: `rotate(${el.rotation}deg)`, transformOrigin: 'center center' }
             : {})
         }
-        if (el.type === 'image' && el.imagePath) {
+        if (el.type === 'image') {
           return (
-            <div
-              key={i}
-              style={{
-                ...style,
-                backgroundImage: `url(${toLocalFileUrl(el.imagePath)})`,
-                backgroundSize: 'contain',
-                backgroundPosition: 'center',
-                backgroundRepeat: 'no-repeat'
-              }}
-            />
+            <div key={i} style={style}>
+              {renderProjectedMedia({
+                type: 'image',
+                imagePath: el.imagePath,
+                objectFit: el.objectFit,
+                crop: el.crop,
+                focalPoint: el.focalPoint,
+                showMissingChrome: false
+              })}
+            </div>
+          )
+        }
+        if (el.type === 'shape' && el.shapeType) {
+          return (
+            <div key={i} style={style}>
+              {renderProjectedMedia({
+                type: 'shape',
+                shapeType: el.shapeType,
+                boxStyle: el.boxStyle
+              })}
+            </div>
+          )
+        }
+        if (el.type === 'video') {
+          return (
+            <div key={i} style={style}>
+              {renderProjectedMedia({
+                type: 'video',
+                videoPath: el.videoPath,
+                posterPath: el.posterPath,
+                muted: el.muted,
+                live: playback,
+                showMissingChrome: false
+              })}
+            </div>
           )
         }
         if (el.type === 'text' && (el.text || el.richText)) {

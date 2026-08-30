@@ -233,7 +233,15 @@ export function LiveRenderer({
         scriptureFont,
         defaultPresentationFont,
         profile,
-        compact
+        compact,
+        playback: playback
+          ? {
+              isPlaying: playback.isPlaying,
+              currentTime: playback.currentTime,
+              isMuted: playback.isMuted,
+              isLooping: playback.isLooping
+            }
+          : undefined
       })}
     />
   )
