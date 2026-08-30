@@ -130,3 +130,51 @@ interface SlidePageCarouselProps {
 3. Mount in `SlideEditor` preview chrome when the active slide is multi-page; wire `onSelectPage` → `setActiveSlideId`.
 4. Assert live/`activeId` stability in keyboard harness tests; confirm one agenda row / N page ids for a five-page fixture.
 5. Quality gates.
+
+---
+
+## Implementation notes
+
+**Updated:** 2026-08-30
+
+### What shipped
+
+- Shared pure helper `resolveSlidePageGroup(slides, activeSlideId)` in
+  `src/shared/textMeasurement/resolveSlidePageGroup.ts` (exported from
+  `textMeasurement/index.ts`). Returns `{ sourceSlideId, pages, pageIndex, pageCount }`
+  or `null` when metadata is missing / `pageCount <= 1`. Peers sorted by `pageIndex`
+  then `id`; stamped `pageCount` preferred when peers are incomplete.
+- Registered `'slide-page-carousel'` in `KEYBOARD_SCOPE_IDS`.
+- New `SlidePageCarousel` (`src/renderer/src/components/workspace/SlidePageCarousel.tsx`):
+  1-based `N of M` indicator, prev/next buttons, `tabIndex={0}`,
+  `data-kbd-scope="slide-page-carousel"`, focus-visible ring. Scoped
+  `ArrowLeft`/`ArrowRight` clamp within the source group via `onSelectPage`;
+  `Escape` blurs the focused element and returns `true`. Hidden when the helper
+  returns null.
+- Mounted in `SlideEditor` header chrome beside the slide count;
+  `onSelectPage={onSelectSlide}` → preview `setActiveSlideId` only (no agenda
+  `setActiveId` / builders).
+
+### Tests
+
+- `tests/unit/shared/resolveSlidePageGroup.test.ts` — missing metadata, pageCount 1,
+  unsorted peers, partial peers + stamped count, clamp edges.
+- `tests/unit/keyboard/slidePageCarouselScope.test.tsx` — focused arrows change
+  preview only (`liveSlideId` stable); unfocused arrows still move live; Escape
+  blurs then live arrows resume; five-page fixture keeps one agenda row + five
+  page ids; indicator reads persisted VRS-121 metadata after hydrate.
+
+### Quality gates
+
+- `npm run typecheck` — 0 errors
+- `npm run lint` — 0 warnings
+- `npm test` — 200 passed, 1 skipped (1319 tests)
+
+### Divergences / residuals
+
+- No auto-focus on selection change (per ticket).
+- Pagination / live transitions / VRS-088 default rebinding / per-page agenda rows
+  untouched.
+- Thumbnail `p/N` badges not added (out of scope unless needed for AC; indicator
+  chrome covers the AC).
+- Epic Playwright suite remains VRS-160.
