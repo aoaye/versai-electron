@@ -286,4 +286,65 @@ Independent review + Bugbot required:
 
 - Song paths resolve `contentType: 'presentation'` until VRS-123; scripture generated slides still use bare builders.
 - Rich-text span marks still render with CSS `pt` in the compositor (pre-existing); measurement now matches region cqw→px. Mixed-span visual parity vs region inheritance is best-effort until span render units are unified.
-- Status remains **In review** pending Iteration 2 independent review PASS.
+- Status remains **In review** (Iteration 2 independent review recorded below).
+
+---
+
+### Iteration 2 — 2026-08-30 — PASS
+
+Independent review of `main...HEAD` through `f4b30b1` (working tree clean aside from untracked `tsconfig.web.tsbuildinfo`). Reviewer did not write the code. Bugbot ([Bugbot](6c96204c-0e38-4168-9ac9-f51a3264d1e3)) found no bugs.
+
+#### Quality gates (re-run by reviewer)
+
+| Gate                                                      | Result                                                                                             |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`                                       | PASS (0 errors)                                                                                    |
+| `npm run lint`                                            | PASS (0 warnings)                                                                                  |
+| `npm test`                                                | PASS — 1284 passed, 1 skipped                                                                      |
+| `npx playwright test tests/e2e/dom-text-measurer.test.ts` | PASS (1/1) — production `createDomTextMeasurer` / `waitForDocumentFonts` via `__versaiTextMeasure` |
+
+#### Claimed fixes verified
+
+| #   | Claim                                               | Verdict      | Evidence                                                                                                                                                                                                                                                                  |
+| --- | --------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Production wire via `lyricsToSlidesWithDisplayFit`  | **Verified** | `lyricsSlidesWithDisplayFit.ts` 27–68; callers `useAddToAgenda.addSong` (~102), `App.tsx` preview/edit (~665, ~1746, ~2121)                                                                                                                                               |
+| 2   | Font units = `preferredSizeToCqw` model             | **Verified** | `designPtToCompositorPx` (`domTextMeasurer.ts` 27–35, 132, 223); `preferredSizeToCqw` = `(pt/ref)*100` cqw → at frame width = ref, design pt ≡ CSS px                                                                                                                     |
+| 3   | `fontScale: resolvedFontScale` without double-apply | **Verified** | Region preferred scaled only in `regionFontSize` (`SlideStageContent.tsx` 148–161); spans use generated rich-text font scale (~186–226); body base text style is `undefined` so unmarked spans inherit already-scaled region CSS; marked spans scale once via `fontScale` |
+| 4   | Cache only when FontFace confirmed loaded           | **Verified** | `waitForDocumentFonts` returns `boolean`; requires non-empty `fonts.load` + `status === 'loaded'` (65–89); cache write only when fonts ready (297–299)                                                                                                                    |
+| 5   | Playwright real measurer via `__versaiTextMeasure`  | **Verified** | `e2eTextMeasureBridge.ts` + `main.tsx` install; e2e asserts missing/pending no-cache, gated wait, success cache (`dom-text-measurer.test.ts` 22–162)                                                                                                                      |
+| 6   | Per-slide overflow at shared group scale            | **Verified** | `fitGeneratedSlideGroup` re-measures each slide at group scale (109–161); unit test `attaches fitOverflowPosition only to slides whose content overflows`                                                                                                                 |
+
+#### Seven dimensions
+
+| Dimension    | Verdict  | Evidence                                                                                                                                                                                                                                                                              |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **PASS** | Song preview and agenda-add stamp fit metadata end-to-end. Builtin templates default `sizeMode: 'fixed'` (measure + overflow evidence, no shrink) — correct per VRS-118; `auto-fit` templates get compositor scale. Scripture bare builders remain VRS-123 (out of scope / residual). |
+| Correctness  | **PASS** | All six Iteration 1 fixes verified in code. ACs met (table below). Production path stamps `resolvedFontScale` / overflow; compositor consumes without measuring.                                                                                                                      |
+| Edge cases   | **PASS** | Missing/unconfirmed fonts: measure may return layout but cache stays empty. Empty content short-circuits as fits. Fixed mode measures at scale 1 without shrink.                                                                                                                      |
+| Performance  | **PASS** | No measurer calls in compositor (boundary audit). Fit runs at slide build / content change only.                                                                                                                                                                                      |
+| Testing      | **PASS** | Fake-measurer units, compositor `resolvedFontScale` + mixed 48→36/24→18, per-slide overflow, boundary audits, Playwright production path — all pass under reviewer re-run.                                                                                                            |
+| Architecture | **PASS** | Injectable port, renderer DOM adapter, shared orchestration, metadata-only consume. Acceptable: e2e bridge installed unconditionally in `main.tsx` (desktop-only, non-privileged).                                                                                                    |
+| Consistency  | **PASS** | Reuses AvailableBox, rich-text docs, ProjectSlide metadata; authored overflow call sites unchanged (audit).                                                                                                                                                                           |
+
+**Overall: PASS**
+
+#### Acceptance criteria
+
+| Criterion                                | Status  | Evidence                                                             |
+| ---------------------------------------- | ------- | -------------------------------------------------------------------- |
+| Fake overflow at fixed size              | **Met** | `textMeasurement.test.ts`                                            |
+| Auto-fit floors before overflow          | **Met** | `fitOrDetectOverflow` + tests                                        |
+| Mixed 48/24 → 36/18                      | **Met** | Unit helpers + `SlideStageContent` compositor test (36pt/18pt spans) |
+| AvailableBox + half-width                | **Met** | `resolveColumnAvailableBox` test                                     |
+| One resolved scale per source group      | **Met** | `fitGeneratedSlideGroup` + tests                                     |
+| Authored never calls generated measurer  | **Met** | `textMeasurementBoundary.test.ts`                                    |
+| No measurement in compositor             | **Met** | Boundary grep                                                        |
+| shared/main never import DOM adapter     | **Met** | Boundary walk                                                        |
+| Playwright font wait / no fallback cache | **Met** | Production bridge e2e (re-run PASS)                                  |
+| typecheck / lint / npm test              | **Met** | Re-run PASS                                                          |
+
+#### Residual (non-blocking)
+
+- Scripture generated path still bare until VRS-123.
+- Rich-text span CSS `pt` vs region cqw→px remains a pre-existing unit split; plain lyrics (no span marks) are aligned. Documented in Iteration 2 fixes residual risks.
+- Do **not** mark ticket Complete in this review commit — leave status **In review** for user/merge workflow. Ticket may ship after user confirmation.
