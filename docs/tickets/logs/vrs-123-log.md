@@ -124,3 +124,32 @@ async function fitAndPaginateGeneratedPlainTextSlides(
 ### Split assessment
 
 **Do not split.** One concern: assignment-matrix consumers for generated text. Caption-as-content-type would be a mistaken split. Deferring `other`/media to another ticket would leave the matrix half-dead (the VRS-118/121 deferral this ticket exists to close). VRS-124 remains correctly out of scope for section split rules.
+
+---
+
+## Implementation notes
+
+**Updated:** 2026-08-31
+
+### What shipped
+
+1. **`OutputSnapshot.liveContentType`** — threaded from live `ProjectItem.type` in `useOutputPayloadSync` into `resolvedTemplate` / `resolveOutputDisplayTemplate`.
+2. **`resolveDisplayTemplate`** — scripture slides always win; non-scripture prefers explicit `contentType` over `contentTypeForSlide` presentation fallback.
+3. **`OutputPreview` / `MediaPreview`** — pass active/live item type (media → `'media'`) into resolve; `data-display-template` reflects the matrix row.
+4. **`lyricsToSlidesWithDisplayFit`** — resolves **`song`** row; stamps `roleContent` when title/section/caption provided; production callers unchanged on display-fit path.
+5. **Shared helper** — `generatedPlainTextSlidesWithDisplayFit.ts` (`GeneratedDisplayFitContext`, `fitGeneratedPlainTextSlidesWithDisplayFit`, `fitAndPaginateGeneratedPlainTextSlides`, authored exemption, `withGeneratedRoleContent`). Wired at blank add, plain-text import, and preset expand.
+6. **Captions** — blank/other/presentation/preset slides stamp `roleContent.title` / `caption` / `body` when producers have text; media never invents filename overlays.
+7. **Authored exclusion** — element / legacy non-`text-only` slides skip pagination; allowlist + negative boundary tests extended.
+
+### Tests / gates
+
+- Unit: assignment rows for song/presentation/media/other on audience/stage/stream; scripture override; lyrics song row; plain-text pagination; authored negative; MediaPreview template id; sync threads live type.
+- `npm run typecheck` — 0 errors
+- `npm run lint` — 0 warnings
+- `npm test` — 202 suites passed (1 skipped), 1334 tests passed
+
+### Residuals / follow-ups
+
+- Template/assignment changes after slides were built may leave pages stale until cue regenerates (noted in design review; VRS-160).
+- Section-aware `[Verse]`/`[Chorus]` still VRS-124.
+- Ticket left **In progress** (no Complete / no PR per instruction).

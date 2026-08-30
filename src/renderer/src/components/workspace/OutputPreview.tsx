@@ -17,6 +17,7 @@ import { resolveTranslationDisplay } from '../../../../shared/translationSelecti
 import { isScriptureSlide } from '../../../../shared/scriptureSlide'
 import { findDegradedSecondaryStatus } from '../../../../shared/scriptureAlignment'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
+import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 
 const formatTime = (seconds: number): string => {
@@ -36,6 +37,8 @@ export const OutputPreview: React.FC = () => {
     isTimerActive
   } = usePresentationStore()
   const activeId = useServiceFlowStore((s) => s.activeId)
+  const liveId = useServiceFlowStore((s) => s.liveId)
+  const items = useServiceFlowStore((s) => s.items)
   const slidesByItemId = useServiceFlowStore((s) => s.slidesByItemId)
   const slides = React.useMemo(
     () => selectPreviewSlides(transientPreviewSlides, activeId, slidesByItemId),
@@ -278,17 +281,23 @@ export const OutputPreview: React.FC = () => {
     audienceProfile.translationDisplay,
     Boolean(secondaryTranslationId)
   )
+  const previewItem = activeId ? items.find((item) => item.id === activeId) : undefined
+  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const previewContentType: DisplayContentType | undefined = previewItem?.type
+  const liveContentType: DisplayContentType | undefined = liveItem?.type
   const previewTemplate = resolveDisplayTemplate({
     templates: displayTemplates,
     assignments: displayTemplateAssignments,
     outputId: 'audience',
-    slide: activePreviewSlide
+    slide: activePreviewSlide,
+    contentType: previewContentType
   })
   const liveTemplate = resolveDisplayTemplate({
     templates: displayTemplates,
     assignments: displayTemplateAssignments,
     outputId: 'audience',
-    slide: activeLiveSlide
+    slide: activeLiveSlide,
+    contentType: liveContentType
   })
 
   const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''

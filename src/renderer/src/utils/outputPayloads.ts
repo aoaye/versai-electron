@@ -16,6 +16,7 @@ import {
   normaliseDisplayTemplates,
   resolveDisplayTemplate,
   resolveVariant,
+  type DisplayContentType,
   type DisplayTemplate,
   type OutputAspectDescriptor
 } from '../../../shared/displayTemplates'
@@ -41,6 +42,11 @@ export interface OutputSnapshot {
   displayTemplateAssignments?: AppSettings['displayTemplateAssignments']
   secondaryTranslationId?: string | null
   currentTime: Date
+  /**
+   * From live ProjectItem.type when live; drives assignment matrix row (VRS-123).
+   * Scripture slides still resolve as scripture via resolveDisplayTemplate.
+   */
+  liveContentType?: DisplayContentType
   /**
    * Optional per-output canvas sizes for aspect variant resolution (VRS-159).
    * When omitted, defaults match audience 1920×1080 / stage 1280×720 / stream 1920×1080.
@@ -96,7 +102,8 @@ function resolvedTemplate(
     templates: snapshot.displayTemplates ?? normaliseDisplayTemplates(undefined),
     assignments: snapshot.displayTemplateAssignments ?? defaultDisplayTemplateAssignments(),
     outputId,
-    slide: activeSlide(snapshot)
+    slide: activeSlide(snapshot),
+    contentType: snapshot.liveContentType
   })
   const aspects = snapshot.outputAspects ?? defaultOutputAspectDescriptors()
   const aspect = aspects.find((entry) => entry.outputId === outputId) ?? {
@@ -124,7 +131,8 @@ export function resolveOutputDisplayTemplate(
     templates: snapshot.displayTemplates ?? normaliseDisplayTemplates(undefined),
     assignments: snapshot.displayTemplateAssignments ?? defaultDisplayTemplateAssignments(),
     outputId,
-    slide: activeSlide(snapshot)
+    slide: activeSlide(snapshot),
+    contentType: snapshot.liveContentType
   })
   const aspects = snapshot.outputAspects ?? defaultOutputAspectDescriptors()
   const aspect = aspects.find((entry) => entry.outputId === outputId) ?? {

@@ -16,7 +16,8 @@ import type {
 
 export function contentTypeForSlide(slide?: ProjectSlide | null): DisplayContentType {
   if (isScriptureSlide(slide)) return 'scripture'
-  // Until VRS-123 wires item-type awareness through payloads, non-scripture defaults to presentation.
+  // Fallback when no live/active ProjectItem.type is threaded (VRS-123). Prefer
+  // explicit `contentType` / `liveContentType` for song/media/other/presentation.
   return 'presentation'
 }
 
@@ -58,7 +59,12 @@ export function resolveDisplayTemplate(args: {
   slide?: ProjectSlide | null
   contentType?: DisplayContentType
 }): DisplayTemplate {
-  const contentType = args.contentType ?? contentTypeForSlide(args.slide)
+  // Scripture slides always resolve as scripture even if item type is wrong.
+  // For non-scripture, prefer explicit contentType (live/active item type) over
+  // slide heuristics that otherwise default everything to presentation.
+  const contentType = isScriptureSlide(args.slide)
+    ? 'scripture'
+    : (args.contentType ?? contentTypeForSlide(args.slide))
   // Authored lower-third slides keep lower-third compositor behaviour on every output
   // (pre-VRS-118 ProjectSlide.layout), independent of the assignment matrix.
   if (args.slide?.layout === 'lower-third' && contentType !== 'scripture') {

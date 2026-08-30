@@ -129,6 +129,21 @@ export function buildBlankAgendaItem(input: {
       break
   }
 
+  // Stamp title/body roles when producers have that text (VRS-123). Caption is
+  // filled for other/presentation cues that are commonly shown in lower-thirds.
+  if (input.type !== 'scripture') {
+    slides = slides.map((slide) => ({
+      ...slide,
+      roleContent: {
+        body: slide.text ?? '',
+        title,
+        ...(input.type === 'other' || input.type === 'presentation'
+          ? { caption: slide.text ?? '' }
+          : {})
+      }
+    }))
+  }
+
   return {
     item: { id: itemId, title, type: input.type },
     slides,

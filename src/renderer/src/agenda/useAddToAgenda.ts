@@ -21,6 +21,7 @@ import {
 import { commitAgendaPlan, type CommitAgendaPlanDeps } from './commitAgendaPlan'
 import { importDocumentToAgenda } from './importDocumentToAgenda'
 import { lyricsToSlidesWithDisplayFit } from '../utils/lyricsSlidesWithDisplayFit'
+import { fitGeneratedPlainTextSlidesWithDisplayFit } from '../utils/generatedPlainTextSlidesWithDisplayFit'
 
 export type AgendaToolbarType =
   | 'song'
@@ -55,7 +56,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   addSong: (song: SongWithTags) => Promise<void>
   addDeck: (deck: SlideInfo) => void
   addMedia: (media: MediaInfo) => void
-  addBlank: (type: 'song' | 'scripture' | 'presentation' | 'other') => void
+  addBlank: (type: 'song' | 'scripture' | 'presentation' | 'other') => Promise<void>
   addPickedMedia: (filePath: string, commitDeps: CommitAgendaPlanDeps) => void
   addImportedDocument: (filePath: string, commitDeps: CommitAgendaPlanDeps) => Promise<void>
   addFromToolbar: (type: AgendaToolbarType) => void
@@ -102,7 +103,8 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
       plan.slides = await lyricsToSlidesWithDisplayFit(full.lyrics, plan.item.id, {
         templates: settings.displayTemplates,
         assignments: settings.displayTemplateAssignments,
-        defaultPresentationFont: settings.defaultPresentationFont
+        defaultPresentationFont: settings.defaultPresentationFont,
+        roleContent: { title: full.title }
       })
       commitAgendaPlan(plan, commitDeps)
       window.api.songs.logRecentUsage(full.id).then((res) => {
@@ -138,13 +140,24 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   )
 
   const addBlank = useCallback(
-    (type: 'song' | 'scripture' | 'presentation' | 'other'): void => {
+    async (type: 'song' | 'scripture' | 'presentation' | 'other'): Promise<void> => {
       const commitDeps = captureCommitDeps()
       const plan = buildBlankAgendaItem({
         now: Date.now(),
         type,
         count: commitDeps.items.length + 1
       })
+      // Generated plain-text cues (not scripture placeholders, not authored decks)
+      // get VRS-121 fit + pagination against their assignment-matrix row.
+      if (type === 'song' || type === 'presentation' || type === 'other') {
+        const settings = useSettingsStore.getState()
+        plan.slides = await fitGeneratedPlainTextSlidesWithDisplayFit(plan.slides, {
+          templates: settings.displayTemplates,
+          assignments: settings.displayTemplateAssignments,
+          defaultPresentationFont: settings.defaultPresentationFont,
+          contentType: type
+        })
+      }
       commitAgendaPlan(plan, commitDeps)
       toast(`Added new ${type} item to Agenda`, 'success')
     },
@@ -219,7 +232,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         })()
         return
       }
-      addBlank(type)
+      void addBlank(type)
     },
     [addBlank, addImportedDocument, addPickedMedia, captureCommitDeps]
   )

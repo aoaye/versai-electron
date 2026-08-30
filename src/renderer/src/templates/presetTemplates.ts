@@ -1,4 +1,13 @@
 import type { ProjectItem, ProjectSlide, ServiceTemplate } from '../../../shared/types'
+import type {
+  DisplayTemplate,
+  DisplayTemplateAssignments
+} from '../../../shared/displayTemplates/types'
+import {
+  fitGeneratedPlainTextSlidesWithDisplayFit,
+  withGeneratedRoleContent
+} from '../utils/generatedPlainTextSlidesWithDisplayFit'
+import type { PresentationFontId } from '../utils/outputBranding'
 
 export const PRESET_TEMPLATES: ServiceTemplate[] = [
   {
@@ -162,10 +171,52 @@ export function expandServiceTemplate(
       title: itemSpec.title,
       type: itemSpec.type
     })
-    slidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => ({
-      id: `${itemId}-${sIdx + 1}`,
-      text
-    }))
+    slidesByItemId[itemId] = itemSpec.slides.map((text, sIdx) => {
+      const slide: ProjectSlide = {
+        id: `${itemId}-${sIdx + 1}`,
+        text
+      }
+      if (itemSpec.type === 'scripture') return slide
+      return withGeneratedRoleContent(slide, {
+        title: itemSpec.title,
+        ...(itemSpec.type === 'other' || itemSpec.type === 'presentation' ? { caption: text } : {})
+      })
+    })
   })
   return { items, slidesByItemId }
+}
+
+export interface ExpandServiceTemplateFitContext {
+  templates?: DisplayTemplate[]
+  assignments?: DisplayTemplateAssignments
+  defaultPresentationFont?: PresentationFontId | string
+}
+
+/**
+ * Expand a preset then fit+paginate generated plain-text cues (song / presentation / other).
+ * Scripture placeholders and media are left as-is. Authored decks are never produced here.
+ */
+export async function expandServiceTemplateWithDisplayFit(
+  template: ServiceTemplate,
+  context: ExpandServiceTemplateFitContext = {},
+  now: number = Date.now()
+): Promise<{ items: ProjectItem[]; slidesByItemId: Record<string, ProjectSlide[]> }> {
+  const expanded = expandServiceTemplate(template, now)
+  const slidesByItemId: Record<string, ProjectSlide[]> = { ...expanded.slidesByItemId }
+
+  for (const item of expanded.items) {
+    if (item.type !== 'song' && item.type !== 'presentation' && item.type !== 'other') {
+      continue
+    }
+    const slides = slidesByItemId[item.id]
+    if (!slides || slides.length === 0) continue
+    slidesByItemId[item.id] = await fitGeneratedPlainTextSlidesWithDisplayFit(slides, {
+      templates: context.templates,
+      assignments: context.assignments,
+      defaultPresentationFont: context.defaultPresentationFont,
+      contentType: item.type
+    })
+  }
+
+  return { items: expanded.items, slidesByItemId }
 }

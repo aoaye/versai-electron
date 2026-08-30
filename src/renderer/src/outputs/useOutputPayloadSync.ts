@@ -31,6 +31,8 @@ export function useOutputPayloadSync(): void {
         displayTemplateAssignments,
         secondaryTranslationId
       } = useSettingsStore.getState()
+      const { liveId, items } = useServiceFlowStore.getState()
+      const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
 
       const snapshot: OutputSnapshot = {
         isBlackout,
@@ -52,7 +54,8 @@ export function useOutputPayloadSync(): void {
         displayTemplates,
         displayTemplateAssignments,
         secondaryTranslationId,
-        currentTime: new Date()
+        currentTime: new Date(),
+        liveContentType: liveItem?.type
       }
 
       window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))

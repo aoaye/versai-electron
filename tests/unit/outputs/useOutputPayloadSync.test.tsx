@@ -2,6 +2,8 @@ import { act, renderHook } from '@testing-library/react'
 import { useOutputPayloadSync } from '../../../src/renderer/src/outputs/useOutputPayloadSync'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
+import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
+import { BUILTIN_TEMPLATE_IDS } from '../../../src/shared/displayTemplates'
 
 function stubApi(): {
   audience: { sendSyncPayload: jest.Mock }
@@ -53,5 +55,26 @@ describe('useOutputPayloadSync', () => {
       useOutputStore.getState().setBlackout(false)
     })
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(afterUnmount)
+  })
+
+  it('threads live ProjectItem.type into payload template resolution', () => {
+    const api = stubApi()
+    act(() => {
+      useServiceFlowStore.setState({
+        items: [{ id: 'song-live', title: 'Hymn', type: 'song' }],
+        liveId: 'song-live',
+        activeId: 'song-live'
+      })
+      usePresentationStore.setState({
+        liveSlideId: 'song-live-1',
+        liveSlides: [{ id: 'song-live-1', text: 'Amazing grace' }]
+      })
+    })
+
+    renderHook(() => useOutputPayloadSync())
+
+    const payload = api.audience.sendSyncPayload.mock.calls[0][0]
+    // Default song audience assignment is presentationFullscreen
+    expect(payload.template.id).toBe(BUILTIN_TEMPLATE_IDS.presentationFullscreen)
   })
 })

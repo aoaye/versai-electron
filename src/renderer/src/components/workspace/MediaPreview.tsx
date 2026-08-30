@@ -13,6 +13,7 @@ import {
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
+import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { useMediaStore, useSettingsStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
@@ -24,6 +25,8 @@ export interface MediaPreviewProps {
   slideText: string
   activeSlide?: ProjectSlide
   isScripture?: boolean
+  /** Assignment-matrix row for overlay text (item type; `media` when item is media). */
+  contentType?: DisplayContentType
   onGoLive: () => void
   onClose: () => void
   mediaTitle: string
@@ -38,6 +41,7 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   slideText,
   activeSlide,
   isScripture,
+  contentType,
   onGoLive,
   onClose,
   mediaTitle
@@ -188,12 +192,15 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
   const displayTemplates = useSettingsStore((s) => s.displayTemplates)
   const displayTemplateAssignments = useSettingsStore((s) => s.displayTemplateAssignments)
+  const resolvedContentType: DisplayContentType | undefined = isScripture
+    ? 'scripture'
+    : contentType
   const template = resolveDisplayTemplate({
     templates: displayTemplates,
     assignments: displayTemplateAssignments,
     outputId: 'audience',
     slide: activeSlide,
-    contentType: isScripture ? 'scripture' : 'presentation'
+    contentType: resolvedContentType
   })
 
   const renderTextContent = (): React.ReactNode => {

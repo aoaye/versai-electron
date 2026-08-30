@@ -138,6 +138,62 @@ describe('displayTemplates', () => {
     expect(template.id).toBe(BUILTIN_TEMPLATE_IDS.scriptureLowerThird)
   })
 
+  it('prefers explicit contentType over presentation fallback for song/media/other', () => {
+    const templates = normaliseDisplayTemplates(undefined)
+    const assignments = {
+      defaults: {
+        song: BUILTIN_TEMPLATE_IDS.lowerThird,
+        presentation: BUILTIN_TEMPLATE_IDS.presentationFullscreen,
+        media: BUILTIN_TEMPLATE_IDS.stageConfidence,
+        other: BUILTIN_TEMPLATE_IDS.scriptureLowerThird
+      }
+    }
+    expect(
+      resolveDisplayTemplate({
+        templates,
+        assignments,
+        outputId: 'audience',
+        slide: { id: 's', text: 'lyrics' },
+        contentType: 'song'
+      }).id
+    ).toBe(BUILTIN_TEMPLATE_IDS.lowerThird)
+    expect(
+      resolveDisplayTemplate({
+        templates,
+        assignments,
+        outputId: 'audience',
+        slide: { id: 's', text: 'overlay' },
+        contentType: 'media'
+      }).id
+    ).toBe(BUILTIN_TEMPLATE_IDS.stageConfidence)
+    expect(
+      resolveDisplayTemplate({
+        templates,
+        assignments,
+        outputId: 'audience',
+        slide: { id: 's', text: 'note' },
+        contentType: 'other'
+      }).id
+    ).toBe(BUILTIN_TEMPLATE_IDS.scriptureLowerThird)
+  })
+
+  it('scripture slide wins over mismatched explicit contentType', () => {
+    const templates = normaliseDisplayTemplates(undefined)
+    const template = resolveDisplayTemplate({
+      templates,
+      assignments: {
+        defaults: {
+          song: BUILTIN_TEMPLATE_IDS.lowerThird,
+          scripture: BUILTIN_TEMPLATE_IDS.scriptureFullscreen
+        }
+      },
+      outputId: 'audience',
+      slide: { id: 's', text: 'x', contentKind: 'scripture' },
+      contentType: 'song'
+    })
+    expect(template.id).toBe(BUILTIN_TEMPLATE_IDS.scriptureFullscreen)
+  })
+
   it('splitRules are persisted on templates and not read by resolve', () => {
     const custom = cloneBuiltinDisplayTemplate(BUILTIN_TEMPLATE_IDS.presentationFullscreen)!
     custom.id = 'with-split'
