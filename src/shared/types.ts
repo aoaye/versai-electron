@@ -164,6 +164,18 @@ export interface ProjectSlide {
   fitOverflowPosition?: import('./slideDocuments/richText/positions').DocumentPosition
   /** Source group sharing one resolvedFontScale across pages (VRS-120 / VRS-121). */
   fitSourceGroupId?: string
+  /**
+   * Generated-page metadata (VRS-121). Present on slides produced by
+   * `paginateGeneratedContent`; absent on authored native decks.
+   */
+  pageIndex?: number
+  pageCount?: number
+  /** Logical cue id before pagination; VRS-122 groups on this. */
+  sourceSlideId?: string
+  templateRevision?: number
+  variantKey?: string
+  contentHash?: string
+  authoritativeOutputId?: import('./displayTemplates/types').DisplayOutputId
 }
 
 export interface ProjectData {
@@ -540,9 +552,13 @@ export type {
   FakeTextMeasurerPolicy,
   TextMeasureBoxPx,
   TextMeasureResult,
-  TextMeasurer
+  TextMeasurer,
+  PaginateGeneratedContentInput,
+  PaginateSlideBase,
+  GeneratedPageIdentity
 } from './textMeasurement'
 export {
+  authorityPageCountFromSlides,
   computeMinResolvedScale,
   createFakeTextMeasurer,
   effectiveAutoFitFloor,
@@ -550,7 +566,11 @@ export {
   estimateFakeHeightPx,
   fitGeneratedSlideContent,
   fitGeneratedSlideGroup,
-  fitOrDetectOverflow
+  fitOrDetectOverflow,
+  hashGeneratedContent,
+  hashStringFnv1a,
+  isGeneratedPageStale,
+  paginateGeneratedContent
 } from './textMeasurement'
 
 export type {

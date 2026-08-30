@@ -90,3 +90,20 @@ export function segmentWords(text: string, languageTag?: string | null): TextSeg
 
   return fallbackSegmentWords(text)
 }
+
+function fallbackSegmentGraphemes(text: string): TextSegment[] {
+  // Prefer Intl when available; Array.from is a reasonable UTF-16 / code-point fallback.
+  return Array.from(text).map((segment, index) => ({ segment, index }))
+}
+
+export function segmentGraphemes(text: string, languageTag?: string | null): TextSegment[] {
+  if (!text) {
+    return []
+  }
+
+  if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+    return segmentWithIntl(text, 'grapheme', languageTag)
+  }
+
+  return fallbackSegmentGraphemes(text)
+}

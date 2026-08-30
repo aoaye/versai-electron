@@ -13,7 +13,7 @@ export function resolvePaginationAuthority(
 }
 
 /**
- * Stub contract for VRS-121: every output shares the authoritative page count.
+ * Every output shares the authoritative page count from VRS-121 pagination.
  * Non-authoritative outputs that cannot fit at minimum never invent extra pages;
  * they surface a pre-service warning instead.
  */

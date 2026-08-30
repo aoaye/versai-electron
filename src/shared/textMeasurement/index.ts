@@ -26,3 +26,14 @@ export type {
   FitGeneratedSlideContentResult,
   GeneratedFitSlideBase
 } from './fitGeneratedSlideContent'
+
+export { paginateGeneratedContent } from './paginateGeneratedContent'
+export type { PaginateGeneratedContentInput, PaginateSlideBase } from './paginateGeneratedContent'
+
+export {
+  authorityPageCountFromSlides,
+  hashGeneratedContent,
+  hashStringFnv1a,
+  isGeneratedPageStale
+} from './generatedPageHash'
+export type { GeneratedPageIdentity } from './generatedPageHash'

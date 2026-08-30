@@ -18,7 +18,8 @@ import {
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
 import { Button, Input } from '../ui'
-import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
+import { verseBoundsFromList } from '../../utils/scriptureSlides'
+import { buildScriptureSlidesWithDisplayFit } from '../../utils/scriptureSlidesWithDisplayFit'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
   formatReference,
@@ -110,6 +111,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const { scriptureVerseLayout, scriptureBrowseMode } = useSettingsStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
+  const previewGenerationRef = useRef(0)
   const verseSelection = useVerseSelection({
     onEnterPreview: () => {
       if (!onPreviewScripture) return
@@ -123,16 +125,26 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
         (item) => item.id === settings.primaryTranslationId
       )
       const suffix = formatTranslationLabel(translation, settings.translationLabelFormat)
-      onPreviewScripture(
-        `${title} (${suffix})`,
-        buildScriptureSlides(loadedVerses, {
-          layout: settings.scriptureVerseLayout,
-          translationLabel: suffix,
-          rangeStart: bounds.rangeStart,
-          rangeEnd: bounds.rangeEnd,
-          referenceLabel: title || undefined
-        })
-      )
+      const generation = ++previewGenerationRef.current
+      void (async () => {
+        const slides = await buildScriptureSlidesWithDisplayFit(
+          loadedVerses,
+          {
+            layout: settings.scriptureVerseLayout,
+            translationLabel: suffix,
+            rangeStart: bounds.rangeStart,
+            rangeEnd: bounds.rangeEnd,
+            referenceLabel: title || undefined
+          },
+          {
+            templates: settings.displayTemplates,
+            assignments: settings.displayTemplateAssignments,
+            defaultPresentationFont: settings.defaultPresentationFont
+          }
+        )
+        if (generation !== previewGenerationRef.current) return
+        onPreviewScripture(`${title} (${suffix})`, slides)
+      })()
     }
   })
 
@@ -222,13 +234,24 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       )
     )
     const bounds = verseBoundsFromList(verses)
-    const slides = buildScriptureSlides(verses, {
-      layout: scriptureVerseLayout,
-      translationLabel,
-      rangeStart: bounds.rangeStart,
-      rangeEnd: bounds.rangeEnd,
-      referenceLabel: title
-    })
+    const settings = useSettingsStore.getState()
+    const generation = ++previewGenerationRef.current
+    const slides = await buildScriptureSlidesWithDisplayFit(
+      verses,
+      {
+        layout: scriptureVerseLayout,
+        translationLabel,
+        rangeStart: bounds.rangeStart,
+        rangeEnd: bounds.rangeEnd,
+        referenceLabel: title
+      },
+      {
+        templates: settings.displayTemplates,
+        assignments: settings.displayTemplateAssignments,
+        defaultPresentationFont: settings.defaultPresentationFont
+      }
+    )
+    if (generation !== previewGenerationRef.current) return
 
     if (action === 'add') {
       onAddScriptureToFlow?.(`${title} (${translationLabel})`, slides)

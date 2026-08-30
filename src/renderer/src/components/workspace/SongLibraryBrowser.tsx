@@ -18,7 +18,8 @@ import { useSongStore, useScriptureStore, useSettingsStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
-import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
+import { verseBoundsFromList } from '../../utils/scriptureSlides'
+import { buildScriptureSlidesWithDisplayFit } from '../../utils/scriptureSlidesWithDisplayFit'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -235,6 +236,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   // VRS-067: do not warm the full song library on mount — load when the library
   // is focused / searched (global search also warms on demand).
   const songsFetchRequested = useRef(false)
+  const scriptureAddGenerationRef = useRef(0)
   const ensureSongsLoaded = useCallback((): void => {
     if (songsFetchRequested.current) return
     songsFetchRequested.current = true
@@ -373,14 +375,27 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
               const bounds = verseBoundsFromList(loadedVerses)
-              const slides = buildScriptureSlides(loadedVerses, {
-                layout: scriptureVerseLayout,
-                translationLabel,
-                rangeStart: bounds.rangeStart,
-                rangeEnd: bounds.rangeEnd,
-                referenceLabel: formatReference(selection.segments) || undefined
-              })
-              onAddScriptureToFlow(title, slides)
+              const settings = useSettingsStore.getState()
+              const generation = ++scriptureAddGenerationRef.current
+              void (async () => {
+                const slides = await buildScriptureSlidesWithDisplayFit(
+                  loadedVerses,
+                  {
+                    layout: scriptureVerseLayout,
+                    translationLabel,
+                    rangeStart: bounds.rangeStart,
+                    rangeEnd: bounds.rangeEnd,
+                    referenceLabel: formatReference(selection.segments) || undefined
+                  },
+                  {
+                    templates: settings.displayTemplates,
+                    assignments: settings.displayTemplateAssignments,
+                    defaultPresentationFont: settings.defaultPresentationFont
+                  }
+                )
+                if (generation !== scriptureAddGenerationRef.current) return
+                onAddScriptureToFlow(title, slides)
+              })()
             }
           }}
           title={

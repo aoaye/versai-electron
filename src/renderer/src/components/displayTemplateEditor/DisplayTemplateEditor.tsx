@@ -712,11 +712,12 @@ function DisplayTemplateEditorSession({
               template={working}
               assignments={library.assignments}
               fixture={fixture}
+              // Fixture preview has no paginated cue — hardcode 1. Live/preview
+              // surfaces pass cueSlides so MultiOutputPreview derives the count via
+              // authorityPageCountFromSlides.
               authorityPageCount={1}
               // Authoring canvases intentionally differ from the authority 16:9.
-              // Until VRS-120 supplies measurement, mark non-base outputs as not
-              // fitting at minimum so non_authority_overflow is visible and pages
-              // are never invented.
+              // Non-base outputs that cannot fit at minimum warn without inventing pages.
               fitsAtMinimum={{ stage: false, stream: false }}
               outputs={[
                 { outputId: 'audience', width: 1920, height: 1080 },

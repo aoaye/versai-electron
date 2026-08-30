@@ -10,6 +10,7 @@ import {
   verseBoundsFromList,
   verseRunKey
 } from '../../utils/scriptureSlides'
+import { resolvePaginatedSlideId } from '../../utils/scriptureSlidesWithDisplayFit'
 import { useAlignedScriptureSlides } from '../../hooks/useAlignedScriptureSlides'
 import { boundingRange, formatReference } from '../../../../shared/scriptureReference'
 import { useVerseSelection } from '../../hooks/useVerseSelection'
@@ -75,7 +76,13 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     secondaryLabel,
     installed
   } = useTranslationSelection()
-  const { scriptureVerseLayout, scriptureDualArrangement } = useSettingsStore()
+  const {
+    scriptureVerseLayout,
+    scriptureDualArrangement,
+    displayTemplates,
+    displayTemplateAssignments,
+    defaultPresentationFont
+  } = useSettingsStore()
   const verseGridRef = useRef<HTMLDivElement>(null)
   const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
   const listWidth = useElementWidth(verseGridRef, hasPassage)
@@ -101,7 +108,16 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   )
   const slideBounds = verseBoundsFromList(loadedVerses)
 
-  const { slides: currentSlides } = useAlignedScriptureSlides({
+  const displayFit = useMemo(
+    () => ({
+      templates: displayTemplates,
+      assignments: displayTemplateAssignments,
+      defaultPresentationFont
+    }),
+    [displayTemplates, displayTemplateAssignments, defaultPresentationFont]
+  )
+
+  const { slides: currentSlides, isAligning } = useAlignedScriptureSlides({
     enabled: loadedVerses.length > 0 && Boolean(primaryTranslationId),
     verses: loadedVerses,
     layout: scriptureVerseLayout,
@@ -111,15 +127,17 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     referenceLabel: selectionReference || undefined,
     arrangement: scriptureDualArrangement,
     secondaryTranslationId,
-    secondaryTranslationLabel: secondaryLabel ?? undefined
+    secondaryTranslationLabel: secondaryLabel ?? undefined,
+    displayFit
   })
 
   const onEnterPreview = useCallback((): void => {
     if (!onPreviewScripture) return
-    if (currentSlides.length === 0 || !primaryTranslationId) return
+    if (isAligning || currentSlides.length === 0 || !primaryTranslationId) return
     onPreviewScripture(`${selectionReference} (${translationLabel})`, currentSlides)
   }, [
     currentSlides,
+    isAligning,
     onPreviewScripture,
     translationLabel,
     primaryTranslationId,
@@ -147,6 +165,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   const referenceTitle = verseSelection.formattedReference
 
   useEffect(() => {
+    if (isAligning) return
     if (currentSlides.length === 0) {
       if (onPreviewScripture) onPreviewScripture('', currentSlides)
       else setTransientPreviewSlides(currentSlides)
@@ -184,6 +203,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     }
   }, [
     currentSlides,
+    isAligning,
     primaryTranslationId,
     setTransientPreviewSlides,
     setActiveSlideId,
@@ -246,23 +266,22 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     if (selected.length === 0) return
     if (scriptureVerseLayout === 'continuous') {
       const bounds = verseBoundsFromList(selected)
-      setActiveSlideId(
-        continuousScriptureSlideId({
-          translationId: v.translationId,
-          bookNumber: v.bookNumber,
-          chapter: v.chapter,
-          rangeStart: bounds.rangeStart,
-          rangeEnd: bounds.rangeEnd,
-          verseKey: selectionHasGaps(selected) ? verseRunKey(selected) : undefined
-        })
-      )
+      const baseId = continuousScriptureSlideId({
+        translationId: v.translationId,
+        bookNumber: v.bookNumber,
+        chapter: v.chapter,
+        rangeStart: bounds.rangeStart,
+        rangeEnd: bounds.rangeEnd,
+        verseKey: selectionHasGaps(selected) ? verseRunKey(selected) : undefined
+      })
+      setActiveSlideId(resolvePaginatedSlideId(baseId, currentSlides))
       return
     }
-    setActiveSlideId(perVerseScriptureSlideId(v))
+    setActiveSlideId(resolvePaginatedSlideId(perVerseScriptureSlideId(v), currentSlides))
   }
 
   const triggerAddToFlow = (): void => {
-    if (currentSlides.length === 0 || !onAddScriptureToFlow) return
+    if (isAligning || currentSlides.length === 0 || !onAddScriptureToFlow) return
     onAddScriptureToFlow(`${referenceTitle} (${translationLabel})`, currentSlides)
   }
 
@@ -372,7 +391,8 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
             variant="ghost"
             size="sm"
             onClick={triggerAddToFlow}
-            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer"
+            disabled={isAligning || currentSlides.length === 0}
+            className="px-sm py-xs h-auto min-h-0 bg-background border border-border-subtle hover:border-border-strong text-text-primary rounded text-[10px] font-bold transition-all flex items-center gap-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus size={10} weight="bold" /> Add to Flow
           </Button>
