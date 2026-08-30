@@ -9,7 +9,8 @@ import {
   PRESENTATION_FULLSCREEN,
   LOWER_THIRD,
   cloneBuiltinDisplayTemplate,
-  regionContentBox
+  regionContentBox,
+  preferredSizeToCqw
 } from '../../../src/shared/displayTemplates'
 import type { DisplayTemplate } from '../../../src/shared/displayTemplates'
 
@@ -237,5 +238,60 @@ describe('SlideStageContent', () => {
     const img = document.querySelector('[data-lower-third-image]') as HTMLElement
     expect(img).toBeTruthy()
     expect(img.style.backgroundImage).toContain('bg.png')
+  })
+
+  it('applies resolvedFontScale to auto-fit region size and mixed rich-text spans', () => {
+    const template = cloneBuiltinDisplayTemplate(BUILTIN_TEMPLATE_IDS.presentationFullscreen)!
+    const body = template.regions.find((r) => r.role === 'body')!
+    body.sizeMode = 'auto-fit'
+    body.preferredSizePt = 48
+    body.minSizePt = 12
+
+    // Compact uses px (jsdom drops cqw), still exercises regionFontSize × resolvedFontScale.
+    const compact = render(
+      <SlideStageContent
+        slide={{ id: 'fit-compact', text: 'Plain', resolvedFontScale: 0.75 }}
+        template={template}
+        fontClass="font-sans"
+        compact
+      />
+    )
+    const compactBody = compact.container.querySelector('[data-region-role="body"]') as HTMLElement
+    expect(compactBody.style.fontSize).toBe(`${Math.max(6, 48 * 0.75 * 0.2)}px`)
+
+    const scaled = render(
+      <SlideStageContent
+        slide={{
+          id: 'fit',
+          text: 'Big small',
+          resolvedFontScale: 0.75,
+          richText: {
+            blocks: [
+              {
+                type: 'paragraph',
+                spans: [
+                  { text: 'Big ', marks: [{ type: 'fontSize', value: 48 }] },
+                  { text: 'small', marks: [{ type: 'fontSize', value: 24 }] }
+                ]
+              }
+            ]
+          }
+        }}
+        template={template}
+        fontClass="font-sans"
+      />
+    )
+
+    const regionEl = scaled.container.querySelector('[data-region-role="body"]') as HTMLElement
+    const spans = regionEl.querySelectorAll('span')
+    expect(spans.length).toBeGreaterThanOrEqual(2)
+    expect((spans[0] as HTMLElement).style.fontSize).toBe('36pt')
+    expect((spans[1] as HTMLElement).style.fontSize).toBe('18pt')
+
+    // Preferred-size cqw path: design pt × scale / referenceWidth (same formula as compositor).
+    expect(preferredSizeToCqw(48 * 0.75, template.referenceWidth)).toBeCloseTo(
+      preferredSizeToCqw(36, template.referenceWidth),
+      5
+    )
   })
 })

@@ -153,6 +153,17 @@ export interface ProjectSlide {
   duration?: number
   notes?: string
   elements?: SlideElement[]
+  /**
+   * Precomputed auto-fit scale for template regions (VRS-120).
+   * Compositor applies when region sizeMode === 'auto-fit'; never measured on the live path.
+   */
+  resolvedFontScale?: number
+  /** True when content does not fit even at the auto-fit floor (evidence for VRS-121). */
+  fitOverflows?: boolean
+  /** Structured position where overflow begins — for VRS-121 pagination. */
+  fitOverflowPosition?: import('./slideDocuments/richText/positions').DocumentPosition
+  /** Source group sharing one resolvedFontScale across pages (VRS-120 / VRS-121). */
+  fitSourceGroupId?: string
 }
 
 export interface ProjectData {
@@ -511,12 +522,36 @@ export {
   normaliseDisplayTemplateAssignments,
   normaliseDisplayTemplates,
   resolveAvailableBox,
+  resolveAvailableBoxForTarget,
+  resolveColumnAvailableBox,
   resolveDisplayTemplate,
   resolvePaginationAuthority,
   resolveSharedPageCounts,
   resolveVariant,
   validateTemplateAgainstOutputs
 } from './displayTemplates/index'
+
+export type {
+  FitOrDetectOverflowInput,
+  FitOrDetectOverflowResult,
+  FitGeneratedSlideContentInput,
+  FitGeneratedSlideContentResult,
+  GeneratedFitSlideBase,
+  FakeTextMeasurerPolicy,
+  TextMeasureBoxPx,
+  TextMeasureResult,
+  TextMeasurer
+} from './textMeasurement'
+export {
+  computeMinResolvedScale,
+  createFakeTextMeasurer,
+  effectiveAutoFitFloor,
+  effectiveSpanSizesPt,
+  estimateFakeHeightPx,
+  fitGeneratedSlideContent,
+  fitGeneratedSlideGroup,
+  fitOrDetectOverflow
+} from './textMeasurement'
 
 export type {
   VersaiAPI,

@@ -148,10 +148,15 @@ function regionTextStyleCss(region: DisplayTemplateRegion, fallbackColor: string
 function regionFontSize(
   region: DisplayTemplateRegion,
   template: DisplayTemplate,
-  compact: boolean
+  compact: boolean,
+  resolvedFontScale?: number
 ): string {
-  // auto-fit behaves as fixed until VRS-120
-  const pt = region.preferredSizePt
+  // Consume precomputed auto-fit scale only (VRS-120). Never measure here.
+  const scale =
+    region.sizeMode === 'auto-fit' && typeof resolvedFontScale === 'number' && resolvedFontScale > 0
+      ? resolvedFontScale
+      : 1
+  const pt = region.preferredSizePt * scale
   if (compact) return `${Math.max(6, pt * 0.2)}px`
   return `${preferredSizeToCqw(pt, template.referenceWidth)}cqw`
 }
@@ -177,6 +182,16 @@ export function SlideStageContent({
   const authoredTextAlign = slide?.textAlign
   const roleContent = resolveRoleContent(slide, text, isScripture, translationDisplay)
   const isAuthoredLowerThird = slide?.layout === 'lower-third'
+
+  const generatedRichTextFontScale = (): number => {
+    // Generated auto-fit metadata: scale span fontSize marks proportionally.
+    // Region preferred size is already scaled via regionFontSize; spans without
+    // marks inherit that size (base textStyle.fontSize stays undefined).
+    if (typeof slide?.resolvedFontScale === 'number' && slide.resolvedFontScale > 0) {
+      return slide.resolvedFontScale
+    }
+    return 1
+  }
 
   const renderRegionText = (
     value: string,
@@ -208,7 +223,7 @@ export function SlideStageContent({
                 template.referenceWidth / 2,
                 template.referenceHeight / 2
               ).scale
-            : 1
+            : generatedRichTextFontScale()
       })}
     </div>
   )
@@ -273,7 +288,7 @@ export function SlideStageContent({
                 style={{
                   ...regionBoxStyle(region),
                   ...regionTextStyleCss(region, '#38bdf8'),
-                  fontSize: regionFontSize(region, template, compact),
+                  fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale),
                   letterSpacing: '0.05em',
                   textTransform: 'uppercase'
                 }}
@@ -291,7 +306,7 @@ export function SlideStageContent({
                 style={{
                   ...regionBoxStyle(region),
                   ...regionTextStyleCss(region, '#ffffff'),
-                  fontSize: regionFontSize(region, template, compact)
+                  fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
                 }}
               >
                 <ScriptureSlideBody
@@ -316,7 +331,7 @@ export function SlideStageContent({
               style={{
                 ...regionBoxStyle(region),
                 ...regionTextStyleCss(region, '#ffffff'),
-                fontSize: regionFontSize(region, template, compact)
+                fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
               }}
             >
               {renderRegionText(
@@ -353,7 +368,7 @@ export function SlideStageContent({
             style={{
               ...regionBoxStyle(region),
               ...regionTextStyleCss(region, textColor),
-              fontSize: regionFontSize(region, template, compact)
+              fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
             }}
           >
             {renderRegionText(

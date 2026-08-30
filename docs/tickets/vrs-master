@@ -551,7 +551,7 @@ content-type/output assignments.
 16:9, 16:10, 4:3, portrait, ultrawide and custom variants with deterministic fallback, simultaneous output
 preview, safe-area validation, and an authoritative pagination output.
 
-### VRS-120 — Add Measured Auto-Fit and Overflow Detection
+### VRS-120 — Add Measured Auto-Fit and Overflow Detection (In review)
 Measure rendered text against the real output box; decide fit by measurement, not estimated character counts.
 
 ### VRS-121 — Paginate Overflowing Content into Multiple Slides

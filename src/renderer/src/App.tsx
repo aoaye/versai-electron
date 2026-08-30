@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
-import { lyricsToSlides } from './utils/lyricsToSlides'
+import { lyricsToSlidesWithDisplayFit } from './utils/lyricsSlidesWithDisplayFit'
 import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
 import { migrateNativeDeckDocument, serializeNativeDeckEnvelope } from '../../shared/slideDocuments'
 import { usePresentLive } from './live/usePresentLive'
@@ -661,7 +661,12 @@ function App(): React.JSX.Element {
         setPreviewSlideDeck(null)
         setPreviewTitle('')
         void window.api.songs.logRecentUsage(full.id)
-        const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
+        const settings = useSettingsStore.getState()
+        const parsedSlides = await lyricsToSlidesWithDisplayFit(full.lyrics, `${full.id}-preview`, {
+          templates: settings.displayTemplates,
+          assignments: settings.displayTemplateAssignments,
+          defaultPresentationFont: settings.defaultPresentationFont
+        })
 
         setTransientPreviewSlides(parsedSlides)
         setActiveSlideId(parsedSlides[0]?.id || '')
@@ -1738,7 +1743,16 @@ function App(): React.JSX.Element {
               clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
               setPreviewSong(full)
               setPreviewTitle('')
-              const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
+              const settings = useSettingsStore.getState()
+              const parsedSlides = await lyricsToSlidesWithDisplayFit(
+                full.lyrics,
+                `${full.id}-preview`,
+                {
+                  templates: settings.displayTemplates,
+                  assignments: settings.displayTemplateAssignments,
+                  defaultPresentationFont: settings.defaultPresentationFont
+                }
+              )
               setTransientPreviewSlides(parsedSlides)
               setActiveSlideId(parsedSlides[0]?.id || '')
               setActiveServiceId('')
@@ -2105,7 +2119,16 @@ function App(): React.JSX.Element {
 
                             setPreviewSong(full)
                             setPreviewTitle('')
-                            const parsedSlides = lyricsToSlides(full.lyrics, `${full.id}-preview`)
+                            const settings = useSettingsStore.getState()
+                            const parsedSlides = await lyricsToSlidesWithDisplayFit(
+                              full.lyrics,
+                              `${full.id}-preview`,
+                              {
+                                templates: settings.displayTemplates,
+                                assignments: settings.displayTemplateAssignments,
+                                defaultPresentationFont: settings.defaultPresentationFont
+                              }
+                            )
                             setTransientPreviewSlides(parsedSlides)
                             setActiveSlideId(parsedSlides[0]?.id || '')
                             setActiveServiceId('')
