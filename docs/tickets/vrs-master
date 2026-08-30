@@ -530,7 +530,7 @@ geometry controls.
 Mixed spans, Markdown input shortcuts, font/highlight/fill/outline/shadow controls, paragraph formatting, text-box
 fill/border/padding, and fixed/shrink overflow modes.
 
-### VRS-157 — Add Shapes, Media Elements, Layers, Groups, and Locks (In review)
+### VRS-157 — Add Shapes, Media Elements, Layers, Groups, and Locks (Complete)
 Editable shapes/images/video placeholders with crop/fit, opacity, ordering, group/ungroup, lock/hide, and safe
 missing-asset behaviour.
 

@@ -199,3 +199,13 @@ Bugbot after Iteration 3 PASS still flagged:
 2. **Medium — group resize/rotate preview:** expand group members into resize/rotate `startTransforms` and apply uniform delta in preview (`expandGroupStartTransforms` / `applyUniformDelta`).
 
 **Gates:** focused jest + typecheck + lint clean.
+
+---
+
+## Completion Summary
+
+Merged via [PR #86](https://github.com/aoaye/versai-electron/pull/86).
+
+Delivered native shapes/media, layers (reorder/lock/hide/rename/group), shared editor≡output render, asset resolve/relink, group transforms, delete/duplicate, locked-safe gestures, Stage/Stream/Live video `playback`, and migrate parity for shape/video. Independent implementation review PASS after review-loop fixes (delete/duplicate wiring, assetExists, group transforms, stale selection filter, group resize preview).
+
+Deviations: no drawable `kind:'group'` (registry + `groupId`); ungroup keeps absolute transforms.
