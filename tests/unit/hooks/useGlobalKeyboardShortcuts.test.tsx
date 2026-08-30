@@ -176,6 +176,63 @@ describe('handleGlobalKeyDown', () => {
     expect(d.setClear).not.toHaveBeenCalled()
   })
 
+  it('routes display-template-editor undo and blocks agenda undo and live shortcuts', () => {
+    const templateUndo = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'display-template-editor',
+      getScopeHandlers: () => ({ 'Ctrl+Z': templateUndo })
+    })
+    handleGlobalKeyDown(key({ key: 'z', ctrlKey: true }), d)
+    expect(templateUndo).toHaveBeenCalledTimes(1)
+    expect(d.undo).not.toHaveBeenCalled()
+
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'ArrowLeft' }), d)
+    expect(d.prevSlide).not.toHaveBeenCalled()
+  })
+
+  it('lets display-template-editor Escape clear selection without live-output clear', () => {
+    const templateEscape = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'display-template-editor',
+      getScopeHandlers: () => ({ Escape: templateEscape })
+    })
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(templateEscape).toHaveBeenCalledTimes(1)
+    expect(d.setClear).not.toHaveBeenCalled()
+    expect(d.setOutputMode).not.toHaveBeenCalled()
+  })
+
+  it('blocks live clear when display-template-editor is active even without an Escape handler', () => {
+    const d = deps({ activeScope: 'display-template-editor' })
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(d.setClear).not.toHaveBeenCalled()
+  })
+
+  it('does not toggle blackout while display-template-editor is active', () => {
+    const d = deps({ activeScope: 'display-template-editor' })
+    handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
+    expect(d.setBlackout).not.toHaveBeenCalled()
+  })
+
+  it('routes Ctrl+S to display-template-editor and skips saving the service plan', () => {
+    const templateSave = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'display-template-editor',
+      getScopeHandlers: () => ({ 'Ctrl+S': templateSave })
+    })
+    handleGlobalKeyDown(key({ key: 's', ctrlKey: true }), d)
+    expect(templateSave).toHaveBeenCalledTimes(1)
+    expect(d.handleSavePlan).not.toHaveBeenCalled()
+  })
+
+  it('skips service-plan save under display-template-editor even without a Ctrl+S handler', () => {
+    const d = deps({ activeScope: 'display-template-editor', getScopeHandlers: () => ({}) })
+    handleGlobalKeyDown(key({ key: 's', ctrlKey: true }), d)
+    expect(d.handleSavePlan).not.toHaveBeenCalled()
+  })
+
   it('dispatches every default binding when no scope is focused', () => {
     const d = deps()
     handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)

@@ -543,7 +543,7 @@ Semantic regions, responsive geometry, padding/fill/border/layer/type as data, a
 supersedes hardcoded presets and reuses VRS-152 rich-text style vocabulary without applying native-slide overflow
 semantics to generated content.
 
-### VRS-119 — Build the Visual Display Template Editor with Live Preview
+### VRS-119 — Build the Visual Display Template Editor with Live Preview (In review)
 Visual drag/resize editor with numeric inspector, safe areas, snapping, undo/redo, compositor preview, and
 content-type/output assignments.
 

@@ -112,6 +112,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ]
   },
   {
+    id: 'display-templates',
+    section: 'outputs',
+    label: 'Display templates',
+    keywords: ['template', 'region', 'layout', 'lower third', 'display design', 'compositor']
+  },
+  {
     id: 'song-library',
     section: 'media',
     label: 'Song Library Data',
