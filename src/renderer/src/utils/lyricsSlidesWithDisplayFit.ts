@@ -10,10 +10,13 @@ import {
 import type { ProjectSlide } from '../../../shared/types'
 import { createDomTextMeasurer } from './domTextMeasurer'
 import { lyricsToSlides, lyricsToSlidesWithFit } from './lyricsToSlides'
+import type { PresentationFontId } from './outputBranding'
 
 export interface LyricsDisplayFitContext {
   templates?: DisplayTemplate[]
   assignments?: DisplayTemplateAssignments
+  /** Matches compositor `defaultPresentationFont` when regions omit fontFamily. */
+  defaultPresentationFont?: PresentationFontId | string
 }
 
 /**
@@ -57,7 +60,8 @@ export async function lyricsToSlidesWithDisplayFit(
   const measurer = createDomTextMeasurer({
     templateRevision: template.revision,
     referenceWidth: template.referenceWidth,
-    containerWidth: box.frameWidth > 0 ? box.frameWidth : template.referenceWidth
+    containerWidth: box.frameWidth > 0 ? box.frameWidth : template.referenceWidth,
+    fallbackFontFamily: context.defaultPresentationFont ?? 'sans'
   })
 
   return lyricsToSlidesWithFit(lyrics, idPrefix, {

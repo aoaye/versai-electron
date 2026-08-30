@@ -348,3 +348,16 @@ Independent review of `main...HEAD` through `f4b30b1` (working tree clean aside 
 - Scripture generated path still bare until VRS-123.
 - Rich-text span CSS `pt` vs region cqw→px remains a pre-existing unit split; plain lyrics (no span marks) are aligned. Documented in Iteration 2 fixes residual risks.
 - Do **not** mark ticket Complete in this review commit — leave status **In review** for user/merge workflow. Ticket may ship after user confirmation.
+
+---
+
+## Iteration 2 follow-up — presentation font alignment (2026-08-30)
+
+Bugbot (post-PASS): DOM measurer used CSS `sans-serif` when `region.textStyle.fontFamily` was unset, while the compositor applied `defaultPresentationFont` via `fontClassForStyle` / `getPresentationFontClass` (Outfit, Playfair, …).
+
+**Fix:**
+
+- `resolvePresentationFontFamilyCss` / `presentationFontFacesToLoad` in `outputBranding.ts`
+- `createDomTextMeasurer({ fallbackFontFamily })` resolves the same CSS stacks and waits on Outfit / Playfair Display when used as fallback
+- `lyricsToSlidesWithDisplayFit` passes `settings.defaultPresentationFont` from App + agenda call sites
+- Unit coverage in `outputBrandingFonts.test.ts`

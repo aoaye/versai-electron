@@ -2,6 +2,7 @@ import type { DisplayTemplateRegion } from '@shared/displayTemplates/types'
 import type { RichTextDocument, RichTextSpan, TextMark, TextStyle } from '@shared/slideDocuments'
 import { absoluteToPosition, documentPlainText } from '@shared/slideDocuments'
 import type { TextMeasureBoxPx, TextMeasureResult, TextMeasurer } from '@shared/textMeasurement'
+import { presentationFontFacesToLoad, resolvePresentationFontFamilyCss } from './outputBranding'
 
 export interface DomTextMeasurerOptions {
   /** Optional template revision included in the cache key (VRS-159). */
@@ -18,6 +19,11 @@ export interface DomTextMeasurerOptions {
    * output width). Defaults to referenceWidth when omitted.
    */
   containerWidth?: number
+  /**
+   * Operator default presentation font id (or CSS family) used when the region
+   * / spans omit `fontFamily` — must match compositor `fontClass` / `defaultPresentationFont`.
+   */
+  fallbackFontFamily?: string
 }
 
 /**
@@ -34,17 +40,52 @@ export function designPtToCompositorPx(
   return designPt * (container / ref)
 }
 
-function collectFontFamilies(content: RichTextDocument, region: DisplayTemplateRegion): string[] {
-  const families = new Set<string>()
-  if (region.textStyle.fontFamily) families.add(region.textStyle.fontFamily)
+/**
+ * Face names that require document.fonts confirmation (web fonts / explicit families).
+ * Presentation ids resolve to Outfit / Playfair Display; system stacks contribute nothing.
+ */
+function collectFontFamilies(
+  content: RichTextDocument,
+  region: DisplayTemplateRegion,
+  fallbackFontFamily: string | undefined
+): string[] {
+  const faces = new Set<string>()
+  const add = (raw: string | undefined): void => {
+    if (!raw) return
+    const webFaces = presentationFontFacesToLoad(raw)
+    if (webFaces.length > 0) {
+      for (const face of webFaces) faces.add(face)
+      return
+    }
+    if (raw === 'sans' || raw === 'serif' || raw === 'mono') return
+    // Non-id CSS family strings (e.g. custom region fonts) still need a load wait.
+    faces.add(
+      raw
+        .replace(/^["']+|["']+$/g, '')
+        .split(',')[0]
+        ?.trim() || raw
+    )
+  }
+
+  const regionFamily = region.textStyle.fontFamily
+  if (regionFamily) add(regionFamily)
+  else add(fallbackFontFamily)
+
   for (const block of content.blocks) {
     for (const span of block.spans) {
       for (const mark of span.marks ?? []) {
-        if (mark.type === 'fontFamily' && mark.value) families.add(mark.value)
+        if (mark.type === 'fontFamily' && mark.value) add(mark.value)
       }
     }
   }
-  return [...families].sort()
+  return [...faces].sort()
+}
+
+function cssFontFamilyFor(
+  font: string | undefined,
+  fallbackFontFamily: string | undefined
+): string {
+  return resolvePresentationFontFamilyCss(font ?? fallbackFontFamily ?? 'sans')
 }
 
 function normalizeFontFamilyName(family: string): string {
@@ -94,7 +135,8 @@ function marksToInlineStyle(
   base: TextStyle | undefined,
   preferredPt: number,
   scale: number,
-  pxPerDesignPt: number
+  pxPerDesignPt: number,
+  fallbackFontFamily: string | undefined
 ): string {
   const parts: string[] = []
   let fontSizePt = preferredPt * scale
@@ -130,7 +172,8 @@ function marksToInlineStyle(
   }
 
   parts.push(`font-size:${fontSizePt * pxPerDesignPt}px`)
-  if (fontFamily) parts.push(`font-family:${JSON.stringify(fontFamily)}`)
+  // Always set a resolved CSS stack so measurement matches compositor fallback.
+  parts.push(`font-family:${cssFontFamilyFor(fontFamily, fallbackFontFamily)}`)
   if (fontWeight) parts.push(`font-weight:${fontWeight}`)
   if (fontStyle) parts.push(`font-style:${fontStyle}`)
   if (letterSpacing !== undefined) parts.push(`letter-spacing:${letterSpacing}px`)
@@ -142,14 +185,16 @@ function renderSpanHtml(
   span: RichTextSpan,
   region: DisplayTemplateRegion,
   scale: number,
-  pxPerDesignPt: number
+  pxPerDesignPt: number,
+  fallbackFontFamily: string | undefined
 ): string {
   const style = marksToInlineStyle(
     span.marks,
     region.textStyle,
     region.preferredSizePt,
     scale,
-    pxPerDesignPt
+    pxPerDesignPt,
+    fallbackFontFamily
   )
   const text = span.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   return `<span style="${style}">${text}</span>`
@@ -159,7 +204,8 @@ function renderContentHtml(
   content: RichTextDocument,
   region: DisplayTemplateRegion,
   scale: number,
-  pxPerDesignPt: number
+  pxPerDesignPt: number,
+  fallbackFontFamily: string | undefined
 ): string {
   const lineHeight = region.textStyle.lineHeight ?? 1.2
   const paragraphSpacing = region.textStyle.paragraphSpacing ?? 0
@@ -169,7 +215,7 @@ function renderContentHtml(
       const indent = block.indent ? `padding-left:${block.indent * 16}px;` : ''
       const align = block.align ? `text-align:${block.align};` : ''
       const spans = block.spans
-        .map((span) => renderSpanHtml(span, region, scale, pxPerDesignPt))
+        .map((span) => renderSpanHtml(span, region, scale, pxPerDesignPt, fallbackFontFamily))
         .join('')
       return `<div style="white-space:pre-wrap;line-height:${lineHeight};${margin}${indent}${align}">${spans}</div>`
     })
@@ -187,7 +233,8 @@ function contentCacheKey(
   scale: number,
   templateRevision: number | undefined,
   fonts: string[],
-  pxPerDesignPt: number
+  pxPerDesignPt: number,
+  fallbackFontFamily: string | undefined
 ): string {
   return stableHash({
     content,
@@ -205,7 +252,8 @@ function contentCacheKey(
     scale,
     templateRevision: templateRevision ?? null,
     fonts,
-    pxPerDesignPt
+    pxPerDesignPt,
+    fallbackFontFamily: fallbackFontFamily ?? null
   })
 }
 
@@ -244,13 +292,15 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
     return host
   }
 
+  const fallbackFontFamily = options.fallbackFontFamily
+
   const measure: TextMeasurer['measureTextBlock'] = async (
     content,
     region,
     boxPx,
     scale
   ): Promise<TextMeasureResult> => {
-    const fonts = collectFontFamilies(content, region)
+    const fonts = collectFontFamilies(content, region, fallbackFontFamily)
     const key = contentCacheKey(
       content,
       region,
@@ -258,7 +308,8 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
       scale,
       options.templateRevision,
       fonts,
-      pxPerDesignPt
+      pxPerDesignPt,
+      fallbackFontFamily
     )
     const cached = cache.get(key)
     if (cached) return cached
@@ -273,11 +324,11 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
     const root = ensureHost()
     root.style.width = `${Math.max(0, boxPx.width)}px`
     root.style.height = 'auto'
-    root.style.fontFamily = region.textStyle.fontFamily ?? 'sans-serif'
+    root.style.fontFamily = cssFontFamilyFor(region.textStyle.fontFamily, fallbackFontFamily)
     root.style.fontSize = `${region.preferredSizePt * scale * pxPerDesignPt}px`
     root.style.lineHeight = String(region.textStyle.lineHeight ?? 1.2)
     root.style.color = region.textStyle.color ?? '#000'
-    root.innerHTML = renderContentHtml(content, region, scale, pxPerDesignPt)
+    root.innerHTML = renderContentHtml(content, region, scale, pxPerDesignPt, fallbackFontFamily)
 
     const measuredHeightPx = root.scrollHeight
     const fits = measuredHeightPx <= boxPx.height + 0.5

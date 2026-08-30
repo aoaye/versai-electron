@@ -664,7 +664,8 @@ function App(): React.JSX.Element {
         const settings = useSettingsStore.getState()
         const parsedSlides = await lyricsToSlidesWithDisplayFit(full.lyrics, `${full.id}-preview`, {
           templates: settings.displayTemplates,
-          assignments: settings.displayTemplateAssignments
+          assignments: settings.displayTemplateAssignments,
+          defaultPresentationFont: settings.defaultPresentationFont
         })
 
         setTransientPreviewSlides(parsedSlides)
@@ -1748,7 +1749,8 @@ function App(): React.JSX.Element {
                 `${full.id}-preview`,
                 {
                   templates: settings.displayTemplates,
-                  assignments: settings.displayTemplateAssignments
+                  assignments: settings.displayTemplateAssignments,
+                  defaultPresentationFont: settings.defaultPresentationFont
                 }
               )
               setTransientPreviewSlides(parsedSlides)
@@ -2123,7 +2125,8 @@ function App(): React.JSX.Element {
                               `${full.id}-preview`,
                               {
                                 templates: settings.displayTemplates,
-                                assignments: settings.displayTemplateAssignments
+                                assignments: settings.displayTemplateAssignments,
+                                defaultPresentationFont: settings.defaultPresentationFont
                               }
                             )
                             setTransientPreviewSlides(parsedSlides)

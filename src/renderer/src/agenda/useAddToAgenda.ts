@@ -101,7 +101,8 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
       const plan = buildSongAgendaItem({ now: Date.now(), song: full })
       plan.slides = await lyricsToSlidesWithDisplayFit(full.lyrics, plan.item.id, {
         templates: settings.displayTemplates,
-        assignments: settings.displayTemplateAssignments
+        assignments: settings.displayTemplateAssignments,
+        defaultPresentationFont: settings.defaultPresentationFont
       })
       commitAgendaPlan(plan, commitDeps)
       window.api.songs.logRecentUsage(full.id).then((res) => {
