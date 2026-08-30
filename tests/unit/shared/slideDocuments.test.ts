@@ -282,6 +282,36 @@ describe('native slide documents', () => {
     }
   })
 
+  it('syncs editor layout, text color, and layout image fields into native markers', () => {
+    const original = migrateNativeDeckDocument([
+      { id: 'editable', text: 'Editable', layout: 'text-only', textColor: '#ffffff' }
+    ])
+    const projected = withEditorSlideDefaults(projectNativeDeckForPresentation(original))
+    const changed = syncEditorSlidesIntoDocument(
+      projected.map((slide) => ({
+        ...slide,
+        layout: 'split-horizontal',
+        textColor: '#123456',
+        imagePath: '/graphic.png'
+      })),
+      original
+    )
+    expect(projectNativeDeckForPresentation(changed)[0]).toMatchObject({
+      layout: 'split-horizontal',
+      textColor: '#123456',
+      imagePath: '/graphic.png'
+    })
+
+    const cleared = syncEditorSlidesIntoDocument(
+      withEditorSlideDefaults(projectNativeDeckForPresentation(changed)).map((slide) => ({
+        ...slide,
+        imagePath: undefined
+      })),
+      changed
+    )
+    expect(projectNativeDeckForPresentation(cleared)[0].imagePath).toBeUndefined()
+  })
+
   it('returns typed failures without throwing', () => {
     expect(parseNativeDeckDocument({ schemaVersion: 999 })).toEqual({
       ok: false,

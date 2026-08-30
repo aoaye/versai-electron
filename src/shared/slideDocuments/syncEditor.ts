@@ -1,6 +1,11 @@
 import type { ProjectSlide } from '../types'
-import { migrateNativeDeckDocument } from './migrate'
+import {
+  LEGACY_LAYOUT_IMAGE_GROUP,
+  LEGACY_LAYOUT_TEXT_GROUP,
+  migrateNativeDeckDocument
+} from './migrate'
 import { projectNativeDeckForPresentation } from './project'
+import { stableUuid } from './stableIds'
 import type {
   NativeDeckDocument,
   NativeElement,
@@ -70,9 +75,19 @@ function applyProjectSlideToNativeSlide(prior: NativeSlide, slide: ProjectSlide)
     null
 
   if (primaryText) {
-    elements = elements.map((element) =>
-      element.id === primaryText.id ? setRichTextString(primaryText, slide.text || '') : element
-    )
+    elements = elements.map((element) => {
+      if (element.id !== primaryText.id) return element
+      const updated = setRichTextString(primaryText, slide.text || '')
+      return {
+        ...updated,
+        ...(updated.groupId?.startsWith(LEGACY_LAYOUT_TEXT_GROUP)
+          ? { groupId: `${LEGACY_LAYOUT_TEXT_GROUP}${slide.layout || 'unset'}` }
+          : {}),
+        ...(slide.textColor !== undefined
+          ? { textStyle: { ...updated.textStyle, color: slide.textColor } }
+          : {})
+      }
+    })
   }
 
   const projectedLegacy = Array.isArray(slide.elements) ? slide.elements : []
@@ -98,14 +113,35 @@ function applyProjectSlideToNativeSlide(prior: NativeSlide, slide: ProjectSlide)
         return element
       })
     }
-  } else if (slide.imagePath !== undefined) {
-    elements = elements.map((element) => {
-      if (element.kind !== 'image') return element
-      return {
-        ...element,
-        asset: { kind: 'path', path: slide.imagePath || '' }
-      }
-    })
+  } else if ('imagePath' in slide) {
+    const layoutImage = elements.find(
+      (element) =>
+        element.kind === 'image' && element.groupId?.startsWith(LEGACY_LAYOUT_IMAGE_GROUP)
+    )
+    if (slide.imagePath === undefined) {
+      elements = elements.filter((element) => element.id !== layoutImage?.id)
+    } else if (layoutImage?.kind === 'image') {
+      elements = elements.map((element) =>
+        element.id === layoutImage.id
+          ? {
+              ...layoutImage,
+              groupId: `${LEGACY_LAYOUT_IMAGE_GROUP}${slide.layout || 'unset'}`,
+              asset: { kind: 'path', path: slide.imagePath || '' },
+              objectFit: slide.layout === 'lower-third' ? 'cover' : 'contain'
+            }
+          : element
+      )
+    } else {
+      elements.push({
+        kind: 'image',
+        id: stableUuid(`native-deck:v1:element:${slide.id}:layout-image`),
+        transform: { x: 0, y: 0, w: 100, h: 100 },
+        zIndex: Math.max(-1, ...elements.map((element) => element.zIndex)) + 1,
+        groupId: `${LEGACY_LAYOUT_IMAGE_GROUP}${slide.layout || 'unset'}`,
+        asset: { kind: 'path', path: slide.imagePath },
+        objectFit: slide.layout === 'lower-third' ? 'cover' : 'contain'
+      })
+    }
   }
 
   return {

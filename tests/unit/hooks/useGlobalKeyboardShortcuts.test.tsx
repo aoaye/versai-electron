@@ -144,6 +144,20 @@ describe('handleGlobalKeyDown', () => {
     expect(d.prevSlide).not.toHaveBeenCalled()
   })
 
+  it('routes deck undo to its scope and blocks agenda undo and live shortcuts', () => {
+    const deckUndo = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'deck-editor',
+      getScopeHandlers: () => ({ 'Ctrl+Z': deckUndo })
+    })
+    handleGlobalKeyDown(key({ key: 'z', ctrlKey: true }), d)
+    expect(deckUndo).toHaveBeenCalledTimes(1)
+    expect(d.undo).not.toHaveBeenCalled()
+
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+  })
+
   it('dispatches every default binding when no scope is focused', () => {
     const d = deps()
     handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)

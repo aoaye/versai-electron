@@ -40,6 +40,17 @@ describe('resolveKeyboardScope', () => {
     root.remove()
   })
 
+  it('lets deck-editor own undo shortcuts from its text fields', () => {
+    const root = document.createElement('div')
+    root.setAttribute('data-kbd-scope', 'deck-editor')
+    const textarea = document.createElement('textarea')
+    root.appendChild(textarea)
+    document.body.appendChild(root)
+
+    expect(resolveKeyboardScope(textarea)).toBe('deck-editor')
+    root.remove()
+  })
+
   it('recognizes the result-list scope used by scripture search results', () => {
     const root = document.createElement('div')
     root.setAttribute('data-kbd-scope', 'result-list')

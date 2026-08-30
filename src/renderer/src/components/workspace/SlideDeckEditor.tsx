@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import {
   Plus,
   Trash,
@@ -14,8 +14,15 @@ import {
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import {
+  createPasteCommand,
+  imageClipboardPayload,
+  parseDeckClipboard,
+  projectNativeDeckForPresentation,
   serializeNativeDeckEnvelope,
-  syncEditorSlidesIntoDocument
+  stableUuid,
+  syncEditorSlidesIntoDocument,
+  withEditorSlideDefaults,
+  type DeckCommand
 } from '../../../../shared/slideDocuments'
 import { useToast } from '../ui/Toast'
 import {
@@ -31,6 +38,8 @@ import {
 } from '../ui'
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
+import { useDeckEditorHistory } from '../../hooks/useDeckEditorHistory'
+import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from '../../keyboard'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
@@ -68,25 +77,23 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       emptyFallback: { id: `slide-${Date.now()}-1`, text: 'Slide 1 Content' }
     })
   )
-  const [slides, setSlides] = useState<ProjectSlide[]>(() =>
-    initialDeck.slides.map((slide) => ({
-      layout: 'text-only' as const,
-      textColor: '#ffffff',
-      backgroundType: 'color' as const,
-      backgroundColor: '#000000',
-      transition: 'fade' as const,
-      duration: 0,
-      ...slide
-    }))
+  const [initialDocument] = useState(() =>
+    syncEditorSlidesIntoDocument(withEditorSlideDefaults(initialDeck.slides), initialDeck.document)
+  )
+  const history = useDeckEditorHistory(initialDocument)
+  const lastSlideTextSelectionRef = useRef('0:0')
+  const slides = useMemo(
+    () => withEditorSlideDefaults(projectNativeDeckForPresentation(history.document)),
+    [history.document]
   )
   const [title, setTitle] = useState(deck.title)
-  const [selectedSlideId, setSelectedSlideId] = useState<string>(
+  const [savedTitle, setSavedTitle] = useState(deck.title)
+  const [storedSelectedSlideId, setSelectedSlideId] = useState<string>(
     () => initialDeck.slides[0]?.id || ''
   )
-  const [isDirty, setIsDirty] = useState(false)
-
   const [loop, setLoop] = useState<boolean>(initialDeck.loop)
-  const baseDocument = initialDeck.document
+  const [savedLoop, setSavedLoop] = useState(initialDeck.loop)
+  const isDirty = history.isDirty || title !== savedTitle || loop !== savedLoop
 
   useEffect(() => {
     onDirtyChange?.(isDirty)
@@ -100,23 +107,50 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const activeSlide = slides.find((s) => s.id === selectedSlideId) || slides[0]
+  const selectedSlideId = slides.some((slide) => slide.id === storedSelectedSlideId)
+    ? storedSelectedSlideId
+    : slides[0]?.id || ''
+  const activeSlide = slides.find((slide) => slide.id === selectedSlideId)
 
-  const updateActiveSlide = (fields: Partial<Omit<ProjectSlide, 'id'>>): void => {
-    if (!activeSlide) return
-    setSlides(slides.map((s) => (s.id === activeSlide.id ? { ...s, ...fields } : s)))
-    setIsDirty(true)
-  }
+  const updateActiveSlide = useCallback(
+    (fields: Partial<Omit<ProjectSlide, 'id'>>, typingSelectionKey?: string): void => {
+      if (!activeSlide) return
+      const projected = slides.map((slide) =>
+        slide.id === activeSlide.id ? { ...slide, ...fields } : slide
+      )
+      const nextDocument = syncEditorSlidesIntoDocument(projected, history.document)
+      const nextSlide = nextDocument.slides.find((slide) => slide.id === activeSlide.id)
+      if (!nextSlide) return
+      history.dispatch(
+        { type: 'updateSlide', slideId: activeSlide.id, slide: nextSlide },
+        typingSelectionKey === undefined
+          ? undefined
+          : {
+              typing: {
+                elementId: `${activeSlide.id}:primary-text`,
+                selectionKey: typingSelectionKey
+              }
+            }
+      )
+    },
+    [activeSlide, history, slides]
+  )
 
   const applyFieldsToAllSlides = (fields: Partial<Omit<ProjectSlide, 'id' | 'text'>>): void => {
-    setSlides(slides.map((s) => ({ ...s, ...fields })))
-    setIsDirty(true)
+    const projected = slides.map((slide) => ({ ...slide, ...fields }))
+    const nextDocument = syncEditorSlidesIntoDocument(projected, history.document)
+    const commands: DeckCommand[] = nextDocument.slides.map((slide) => ({
+      type: 'updateSlide',
+      slideId: slide.id,
+      slide
+    }))
+    history.dispatch({ type: 'compound', commands })
     toast('Applied to all slides', 'success')
   }
 
   // Slide CRUD Actions
   const handleAddSlide = (): void => {
-    const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    const newId = stableUuid(`deck-editor:add:${Date.now()}:${Math.random()}`)
     const newSlide: ProjectSlide = {
       id: newId,
       text: `Slide ${slides.length + 1} Content`,
@@ -127,20 +161,28 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       transition: 'fade',
       duration: 0
     }
-    setSlides([...slides, newSlide])
+    const nextDocument = syncEditorSlidesIntoDocument([...slides, newSlide], history.document)
+    const nativeSlide = nextDocument.slides.find((slide) => slide.id === newId)
+    if (!nativeSlide) return
+    history.dispatch({ type: 'insertSlide', slide: nativeSlide, index: slides.length })
     setSelectedSlideId(newId)
-    setIsDirty(true)
     toast('Added new slide', 'success')
   }
 
   const handleDuplicateSlide = (slide: ProjectSlide, e: React.MouseEvent): void => {
     e.stopPropagation()
-    const newId = `slide-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+    const newId = stableUuid(`deck-editor:duplicate:${Date.now()}:${Math.random()}`)
     const updated = duplicateSlide(slides, slide, newId)
 
-    setSlides(updated)
+    const nextDocument = syncEditorSlidesIntoDocument(updated, history.document)
+    const nativeSlide = nextDocument.slides.find((candidate) => candidate.id === newId)
+    if (!nativeSlide) return
+    history.dispatch({
+      type: 'insertSlide',
+      slide: nativeSlide,
+      index: updated.findIndex((candidate) => candidate.id === newId)
+    })
     setSelectedSlideId(newId)
-    setIsDirty(true)
     toast('Duplicated slide', 'success')
   }
 
@@ -152,14 +194,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     }
 
     const updated = slides.filter((s) => s.id !== id)
-    setSlides(updated)
+    history.dispatch({ type: 'removeSlide', slideId: id })
 
     if (selectedSlideId === id) {
       const deletedIndex = slides.findIndex((s) => s.id === id)
       const nextActiveIndex = deletedIndex === 0 ? 0 : deletedIndex - 1
       setSelectedSlideId(updated[nextActiveIndex]?.id || '')
     }
-    setIsDirty(true)
     toast('Deleted slide', 'success')
   }
 
@@ -167,9 +208,83 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     e.stopPropagation()
     const updated = moveSlide(slides, id, direction)
     if (updated === slides) return
-    setSlides(updated)
-    setIsDirty(true)
+    history.dispatch({
+      type: 'reorderSlide',
+      slideId: id,
+      toIndex: updated.findIndex((slide) => slide.id === id)
+    })
   }
+
+  const handlePaste = useCallback(async (): Promise<void> => {
+    if (!selectedSlideId || !navigator.clipboard?.readText) return
+    try {
+      const text = await navigator.clipboard.readText()
+      const assetExists = (path: string): boolean => path.trim().length > 0
+      const internal = parseDeckClipboard(text, { assetExists })
+      if (internal.ok) {
+        const command = createPasteCommand(internal.value, selectedSlideId)
+        history.dispatch(command)
+        if (command.type === 'pasteSlides' && command.slides[0]) {
+          setSelectedSlideId(command.slides[0].id)
+        }
+        return
+      }
+      if (internal.code === 'missing_asset') {
+        toast(internal.message, 'danger')
+        return
+      }
+      if (text.trimStart().startsWith('{')) {
+        toast(internal.message, 'danger')
+        return
+      }
+      if (!text) return
+      const trimmed = text.trim()
+      if (/\.(png|jpe?g|gif|svg|webp)$/i.test(trimmed)) {
+        if (!assetExists(trimmed)) {
+          toast('Clipboard asset is unavailable', 'danger')
+          return
+        }
+        history.dispatch(createPasteCommand(imageClipboardPayload(trimmed), selectedSlideId))
+        return
+      }
+      // Plain text is visible in the current editor as slide text, not as a free element.
+      updateActiveSlide({ text })
+    } catch (err) {
+      console.error('Failed to paste deck content:', err)
+      toast('Unable to read clipboard content', 'danger')
+    }
+  }, [history, selectedSlideId, toast, updateActiveSlide])
+
+  const keyboardHandlers = useMemo<KeyboardScopeHandlers>(
+    () => ({
+      'Ctrl+Z': (event) => {
+        const target = event.target as HTMLElement | null
+        // Deck title is local React state, not document history — keep browser undo there.
+        if (target?.closest('[data-deck-meta="title"]')) return false
+        history.undo()
+        return true
+      },
+      'Ctrl+Shift+Z': (event) => {
+        const target = event.target as HTMLElement | null
+        if (target?.closest('[data-deck-meta="title"]')) return false
+        history.redo()
+        return true
+      },
+      'Ctrl+Y': (event) => {
+        const target = event.target as HTMLElement | null
+        if (target?.closest('[data-deck-meta="title"]')) return false
+        history.redo()
+        return true
+      },
+      'Ctrl+V': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        void handlePaste()
+        return true
+      }
+    }),
+    [handlePaste, history]
+  )
+  const deckEditorScope = useKeyboardScope('deck-editor', keyboardHandlers)
 
   // Image browsing via main process dialogue
   const handleBrowseImage = async (): Promise<void> => {
@@ -213,14 +328,14 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       return
     }
 
-    const payload = serializeNativeDeckEnvelope(
-      syncEditorSlidesIntoDocument(slides, baseDocument),
-      loop
-    )
+    const payload = serializeNativeDeckEnvelope(history.document, loop)
 
     try {
       await onSave(deck.id, title.trim(), payload)
-      setIsDirty(false)
+      history.saveRevision()
+      setSavedTitle(title.trim())
+      setTitle(title.trim())
+      setSavedLoop(loop)
     } catch (err) {
       console.error('Failed to save slide deck:', err)
     }
@@ -235,7 +350,10 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md">
+    <div
+      {...deckEditorScope}
+      className="flex flex-col h-full bg-background select-none overflow-hidden border border-border-subtle rounded-md"
+    >
       {/* Top Header */}
       <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-md">
@@ -245,11 +363,9 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
           <div className="w-60">
             <Input
               type="text"
+              data-deck-meta="title"
               value={title}
-              onChange={(e) => {
-                setTitle(e.target.value)
-                setIsDirty(true)
-              }}
+              onChange={(e) => setTitle(e.target.value)}
               className="h-auto min-h-0 bg-background border border-border-subtle hover:border-border focus:border-action-primary rounded px-sm py-[2px] text-xs font-bold text-text-primary focus:outline-none transition-all"
               placeholder="Enter deck title..."
             />
@@ -508,7 +624,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                   </label>
                   <Textarea
                     value={activeSlide.text}
-                    onChange={(e) => updateActiveSlide({ text: e.target.value })}
+                    onChange={(e) => {
+                      const target = e.target
+                      lastSlideTextSelectionRef.current = `${target.selectionStart ?? 0}:${target.selectionEnd ?? 0}`
+                      updateActiveSlide({ text: target.value }, 'slide-text')
+                    }}
+                    onSelect={(e) => {
+                      const target = e.currentTarget
+                      const key = `${target.selectionStart ?? 0}:${target.selectionEnd ?? 0}`
+                      if (key !== lastSlideTextSelectionRef.current) {
+                        lastSlideTextSelectionRef.current = key
+                        history.breakTypingCoalescing()
+                      }
+                    }}
+                    onBlur={history.breakTypingCoalescing}
                     className="w-full h-24 min-h-24 bg-background-elevated border border-border rounded p-sm text-xs text-text-primary focus:outline-none focus:border-action-primary resize-y"
                     placeholder="Enter slide lyrics, notice, or scriptural text..."
                   />
@@ -683,10 +812,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
             <label className="flex items-center gap-xs cursor-pointer select-none text-xs text-text-primary mt-3xs font-semibold">
               <Checkbox
                 checked={loop}
-                onCheckedChange={(checked) => {
-                  setLoop(checked === true)
-                  setIsDirty(true)
-                }}
+                onCheckedChange={(checked) => setLoop(checked === true)}
                 className="h-3.5 w-3.5 rounded border-border bg-background focus:ring-action-primary text-action-primary cursor-pointer"
               />
               <span>Loop Presentation</span>
