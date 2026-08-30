@@ -20,6 +20,7 @@ import {
 } from './addToAgendaBuilders'
 import { commitAgendaPlan, type CommitAgendaPlanDeps } from './commitAgendaPlan'
 import { importDocumentToAgenda } from './importDocumentToAgenda'
+import { lyricsToSlidesWithDisplayFit } from '../utils/lyricsSlidesWithDisplayFit'
 
 export type AgendaToolbarType =
   | 'song'
@@ -96,7 +97,12 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
     async (song: SongWithTags): Promise<void> => {
       const commitDeps = captureCommitDeps()
       const full = await hydrateSong(song)
+      const settings = useSettingsStore.getState()
       const plan = buildSongAgendaItem({ now: Date.now(), song: full })
+      plan.slides = await lyricsToSlidesWithDisplayFit(full.lyrics, plan.item.id, {
+        templates: settings.displayTemplates,
+        assignments: settings.displayTemplateAssignments
+      })
       commitAgendaPlan(plan, commitDeps)
       window.api.songs.logRecentUsage(full.id).then((res) => {
         if (!res.success) {

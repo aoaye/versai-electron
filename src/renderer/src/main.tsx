@@ -6,6 +6,9 @@ import App from './App'
 
 import { ToastProvider } from './components/ui/Toast'
 import { KeyboardScopeProvider } from './keyboard/KeyboardScopeProvider'
+import { installTextMeasureE2eBridge } from './utils/e2eTextMeasureBridge'
+
+installTextMeasureE2eBridge()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

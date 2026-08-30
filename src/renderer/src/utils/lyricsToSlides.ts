@@ -35,6 +35,9 @@ export interface LyricsFitOptions {
  * Contract: call when template region + AvailableBox + measurer are available —
  * typically after template resolution at build / content-change time. Never call
  * from the live compositor. Does not paginate (VRS-121).
+ *
+ * Production song preview / agenda paths use `lyricsToSlidesWithDisplayFit`,
+ * which resolves template + AvailableBox and injects `createDomTextMeasurer`.
  */
 export async function lyricsToSlidesWithFit(
   lyrics: string | null | undefined,

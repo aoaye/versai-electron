@@ -151,6 +151,37 @@ describe('textMeasurement (VRS-120)', () => {
     expect(slides[1]!.fitSourceGroupId).toBe('group-1')
     expect(slides[0]!.resolvedFontScale).toBeCloseTo(result.resolvedScale, 5)
   })
+
+  it('attaches fitOverflowPosition only to slides whose content overflows', async () => {
+    const region = autoFitRegion({
+      sizeMode: 'fixed',
+      preferredSizePt: 48,
+      minSizePt: 12
+    })
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (content, _r, box) => {
+        const plain = content.blocks.map((b) => b.spans.map((s) => s.text).join('')).join('')
+        return plain.length > 10 ? box.height * 2 : box.height * 0.5
+      }
+    })
+    const slides = await fitGeneratedSlideGroup(
+      [
+        { id: 'short', text: 'Short' },
+        { id: 'long', text: 'Much longer content that overflows the box' }
+      ],
+      {
+        region,
+        box: { width: 200, height: 100 },
+        measurer,
+        sourceGroupId: 'group-overflow'
+      }
+    )
+    expect(slides[0]!.fitOverflows).toBe(false)
+    expect(slides[0]!.fitOverflowPosition).toBeUndefined()
+    expect(slides[1]!.fitOverflows).toBe(true)
+    expect(slides[1]!.fitOverflowPosition).toBeDefined()
+    expect(slides[0]!.resolvedFontScale).toBe(slides[1]!.resolvedFontScale)
+  })
 })
 
 describe('resolveColumnAvailableBox', () => {

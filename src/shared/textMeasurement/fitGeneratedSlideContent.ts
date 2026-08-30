@@ -1,9 +1,10 @@
 import type { AvailableBox, DisplayTemplateRegion } from '../displayTemplates/types'
 import type { DocumentPosition } from '../slideDocuments/richText/positions'
 import { documentFromPlainText } from '../slideDocuments/richText/ops'
+import { documentPlainText } from '../slideDocuments/richText/positions'
 import type { RichTextDocument } from '../slideDocuments/types'
 import { fitOrDetectOverflow } from './fitOrDetectOverflow'
-import type { FitOrDetectOverflowResult, TextMeasurer } from './types'
+import type { FitOrDetectOverflowResult, TextMeasureBoxPx, TextMeasurer } from './types'
 
 /**
  * Minimal generated-slide fields required for VRS-120 fit metadata.
@@ -59,6 +60,10 @@ function resolveContent(
   return documentFromPlainText(slide.text ?? '')
 }
 
+function isEmptyContent(doc: RichTextDocument): boolean {
+  return documentPlainText(doc).trim().length === 0
+}
+
 /**
  * Run fitOrDetectOverflow and attach minimal metadata VRS-121 can consume.
  */
@@ -98,6 +103,8 @@ export async function fitGeneratedSlideContent<T extends GeneratedFitSlideBase>(
 
 /**
  * Apply one shared group scale to every slide in a generated set.
+ * Overflow evidence is attached per slide at that shared scale — siblings that
+ * fit do not inherit another page’s overflow position.
  */
 export async function fitGeneratedSlideGroup<T extends GeneratedFitSlideBase>(
   slides: T[],
@@ -113,26 +120,40 @@ export async function fitGeneratedSlideGroup<T extends GeneratedFitSlideBase>(
   const contents = slides.map((slide) =>
     options.contentForSlide ? options.contentForSlide(slide) : resolveContent(slide)
   )
-  const first = await fitGeneratedSlideContent({
-    slide: slides[0]!,
-    content: contents[0],
-    groupContents: contents,
+  const groupFit = await fitOrDetectOverflow({
+    content: contents,
     region: options.region,
     box: options.box,
     measurer: options.measurer,
     sourceGroupId: options.sourceGroupId
   })
-  const scale = first.fit.resolvedScale
-  const overflows = !first.fit.fits
+  const scale = groupFit.resolvedScale
+  const boxPx: TextMeasureBoxPx = {
+    width: Math.max(0, options.box.width),
+    height: Math.max(0, options.box.height)
+  }
+
+  const perSlide = await Promise.all(
+    contents.map(async (content) => {
+      if (isEmptyContent(content)) {
+        return { fits: true as const, resolvedScale: scale }
+      }
+      return Promise.resolve(
+        options.measurer.measureTextBlock(content, options.region, boxPx, scale)
+      )
+    })
+  )
+
   return slides.map((slide, index) => {
+    const measure = perSlide[index]!
     const next: T = {
       ...slide,
       resolvedFontScale: scale,
-      fitOverflows: overflows,
+      fitOverflows: !measure.fits,
       fitSourceGroupId: options.sourceGroupId
     }
-    if (index === 0 && first.fit.overflowPosition) {
-      next.fitOverflowPosition = first.fit.overflowPosition
+    if (!measure.fits && measure.overflowPosition) {
+      next.fitOverflowPosition = measure.overflowPosition
     } else {
       delete next.fitOverflowPosition
     }

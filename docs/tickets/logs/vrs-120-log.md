@@ -247,3 +247,43 @@ Independent review of `main...HEAD` (`a43881c`, `85b6cd0`) plus working tree (cl
 6. Add a focused unit/component assertion that `regionFontSize` / compositor output uses `resolvedFontScale` when `sizeMode === 'auto-fit'`.
 
 Do **not** mark Complete until Iteration N returns PASS.
+
+---
+
+### Iteration 1 — CHANGES_REQUIRED summary (addressed in Iteration 2)
+
+Independent review + Bugbot required:
+
+1. Wire production path so `lyricsToSlidesWithFit` / `createDomTextMeasurer` actually stamp metadata.
+2. Align DOM measurer font units with compositor `preferredSizeToCqw` (CSS px, not CSS pt).
+3. Pass `resolvedFontScale` into rich-text `fontScale` for mixed spans (no double-apply on region preferred).
+4. Do not cache when configured fonts fail to load / are unconfirmed.
+5. Rewrite Playwright to exercise production measurer (not toy evaluate + source grep).
+6. (Bugbot medium / review) Attach `fitOverflowPosition` per overflowing slide, not only slide 0.
+
+---
+
+### Iteration 2 — 2026-08-30 — fixes
+
+**What changed**
+
+- **Production wire:** Added `lyricsToSlidesWithDisplayFit` — resolves pagination-authority presentation template + body AvailableBox, injects `createDomTextMeasurer` with reference/container widths, calls `lyricsToSlidesWithFit`. Wired in `useAddToAgenda.addSong` and App song preview/edit paths.
+- **Font units:** DOM measurer uses `designPtToCompositorPx` (`pt × containerWidth / referenceWidth` → CSS **px**), matching `preferredSizeToCqw` at the template frame.
+- **Span scale:** `SlideStageContent` passes `fontScale: slide.resolvedFontScale` into `renderSlideTextContent` when metadata is present (authored shrink still owns its path). Region preferred size remains scaled only via `regionFontSize`.
+- **Font cache gate:** `waitForDocumentFonts` returns `boolean`; requires non-empty `fonts.load` matches + `face.loaded` / `status === 'loaded'`. Measure still runs for layout, but **cache writes only when fontsReady**.
+- **Group overflow:** `fitGeneratedSlideGroup` re-measures each slide at the shared scale and stamps `fitOverflowPosition` / `fitOverflows` per slide.
+- **Playwright:** Uses `__versaiTextMeasure` bridge (`installTextMeasureE2eBridge` in `main.tsx`) to call production `createDomTextMeasurer` / `waitForDocumentFonts`; asserts missing-font no-cache, pre-load no-cache, gated load holds cache empty, success caches.
+- **Tests:** Compositor unit test for compact region scale + mixed 48→36 / 24→18 spans; group overflow position unit test.
+
+**Gates**
+
+- `npm run typecheck` — PASS
+- `npm run lint` — PASS
+- `npm test` — PASS (1284 passed, 1 skipped)
+- `npx playwright test tests/e2e/dom-text-measurer.test.ts` — PASS
+
+**Residual risks**
+
+- Song paths resolve `contentType: 'presentation'` until VRS-123; scripture generated slides still use bare builders.
+- Rich-text span marks still render with CSS `pt` in the compositor (pre-existing); measurement now matches region cqw→px. Mixed-span visual parity vs region inheritance is best-effort until span render units are unified.
+- Status remains **In review** pending Iteration 2 independent review PASS.

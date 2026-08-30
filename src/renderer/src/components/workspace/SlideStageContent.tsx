@@ -183,6 +183,16 @@ export function SlideStageContent({
   const roleContent = resolveRoleContent(slide, text, isScripture, translationDisplay)
   const isAuthoredLowerThird = slide?.layout === 'lower-third'
 
+  const generatedRichTextFontScale = (): number => {
+    // Generated auto-fit metadata: scale span fontSize marks proportionally.
+    // Region preferred size is already scaled via regionFontSize; spans without
+    // marks inherit that size (base textStyle.fontSize stays undefined).
+    if (typeof slide?.resolvedFontScale === 'number' && slide.resolvedFontScale > 0) {
+      return slide.resolvedFontScale
+    }
+    return 1
+  }
+
   const renderRegionText = (
     value: string,
     className: string,
@@ -213,7 +223,7 @@ export function SlideStageContent({
                 template.referenceWidth / 2,
                 template.referenceHeight / 2
               ).scale
-            : 1
+            : generatedRichTextFontScale()
       })}
     </div>
   )

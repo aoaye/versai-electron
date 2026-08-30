@@ -8,6 +8,30 @@ export interface DomTextMeasurerOptions {
   templateRevision?: number
   /** Document to use (defaults to global document). */
   ownerDocument?: Document
+  /**
+   * Template reference width used by preferredSizeToCqw.
+   * Design “pt” maps to CSS px as `pt × containerWidth / referenceWidth`.
+   */
+  referenceWidth?: number
+  /**
+   * Container width the compositor’s cqw units resolve against (template frame /
+   * output width). Defaults to referenceWidth when omitted.
+   */
+  containerWidth?: number
+}
+
+/**
+ * Convert design preferred/span size (authoring “pt”) to CSS px matching
+ * `preferredSizeToCqw` at the given container width.
+ */
+export function designPtToCompositorPx(
+  designPt: number,
+  referenceWidth: number,
+  containerWidth: number
+): number {
+  const ref = referenceWidth > 0 ? referenceWidth : 1920
+  const container = containerWidth > 0 ? containerWidth : ref
+  return designPt * (container / ref)
 }
 
 function collectFontFamilies(content: RichTextDocument, region: DisplayTemplateRegion): string[] {
@@ -23,39 +47,57 @@ function collectFontFamilies(content: RichTextDocument, region: DisplayTemplateR
   return [...families].sort()
 }
 
+function normalizeFontFamilyName(family: string): string {
+  return family
+    .replace(/^["']+|["']+$/g, '')
+    .trim()
+    .toLowerCase()
+}
+
 /**
  * Wait until document.fonts reports the listed families as loaded.
- * Never cache measurement results derived from fallback fonts.
+ * Returns false when fonts cannot be confirmed — callers must not cache those metrics.
+ *
+ * Note: `document.fonts.check()` can return true via fallback fonts even when the
+ * requested family is missing, so we require a matching loaded FontFace from
+ * `fonts.load()` (empty load result ⇒ unavailable).
  */
 export async function waitForDocumentFonts(
   families: string[],
   ownerDocument: Document = document
-): Promise<void> {
+): Promise<boolean> {
   const fonts = ownerDocument.fonts
-  if (!fonts || families.length === 0) {
-    if (fonts?.ready) await fonts.ready
-    return
+  if (!fonts) return false
+  if (families.length === 0) {
+    await fonts.ready
+    return true
   }
-  await Promise.all(
-    families.map(async (family) => {
-      try {
-        await fonts.load(`16px "${family}"`)
-      } catch {
-        // Font may be unavailable; still wait for overall readiness below.
-      }
-    })
-  )
+  try {
+    for (const family of families) {
+      const faces = await fonts.load(`16px "${family}"`)
+      if (!faces.length) return false
+      const want = normalizeFontFamilyName(family)
+      const matching = [...faces].filter((face) => normalizeFontFamilyName(face.family) === want)
+      if (matching.length === 0) return false
+      await Promise.all(matching.map((face) => face.loaded))
+      if (!matching.every((face) => face.status === 'loaded')) return false
+    }
+  } catch {
+    return false
+  }
   await fonts.ready
+  return true
 }
 
 function marksToInlineStyle(
   marks: TextMark[] | undefined,
   base: TextStyle | undefined,
   preferredPt: number,
-  scale: number
+  scale: number,
+  pxPerDesignPt: number
 ): string {
   const parts: string[] = []
-  let fontSize = preferredPt * scale
+  let fontSizePt = preferredPt * scale
   let fontFamily = base?.fontFamily
   let fontWeight = base?.bold ? '700' : undefined
   let fontStyle = base?.italic ? 'italic' : undefined
@@ -65,7 +107,7 @@ function marksToInlineStyle(
   for (const mark of marks ?? []) {
     switch (mark.type) {
       case 'fontSize':
-        fontSize = mark.value * scale
+        fontSizePt = mark.value * scale
         break
       case 'fontFamily':
         fontFamily = mark.value
@@ -87,7 +129,7 @@ function marksToInlineStyle(
     }
   }
 
-  parts.push(`font-size:${fontSize}pt`)
+  parts.push(`font-size:${fontSizePt * pxPerDesignPt}px`)
   if (fontFamily) parts.push(`font-family:${JSON.stringify(fontFamily)}`)
   if (fontWeight) parts.push(`font-weight:${fontWeight}`)
   if (fontStyle) parts.push(`font-style:${fontStyle}`)
@@ -96,8 +138,19 @@ function marksToInlineStyle(
   return parts.join(';')
 }
 
-function renderSpanHtml(span: RichTextSpan, region: DisplayTemplateRegion, scale: number): string {
-  const style = marksToInlineStyle(span.marks, region.textStyle, region.preferredSizePt, scale)
+function renderSpanHtml(
+  span: RichTextSpan,
+  region: DisplayTemplateRegion,
+  scale: number,
+  pxPerDesignPt: number
+): string {
+  const style = marksToInlineStyle(
+    span.marks,
+    region.textStyle,
+    region.preferredSizePt,
+    scale,
+    pxPerDesignPt
+  )
   const text = span.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   return `<span style="${style}">${text}</span>`
 }
@@ -105,7 +158,8 @@ function renderSpanHtml(span: RichTextSpan, region: DisplayTemplateRegion, scale
 function renderContentHtml(
   content: RichTextDocument,
   region: DisplayTemplateRegion,
-  scale: number
+  scale: number,
+  pxPerDesignPt: number
 ): string {
   const lineHeight = region.textStyle.lineHeight ?? 1.2
   const paragraphSpacing = region.textStyle.paragraphSpacing ?? 0
@@ -114,7 +168,9 @@ function renderContentHtml(
       const margin = index < content.blocks.length - 1 ? `margin-bottom:${paragraphSpacing}px;` : ''
       const indent = block.indent ? `padding-left:${block.indent * 16}px;` : ''
       const align = block.align ? `text-align:${block.align};` : ''
-      const spans = block.spans.map((span) => renderSpanHtml(span, region, scale)).join('')
+      const spans = block.spans
+        .map((span) => renderSpanHtml(span, region, scale, pxPerDesignPt))
+        .join('')
       return `<div style="white-space:pre-wrap;line-height:${lineHeight};${margin}${indent}${align}">${spans}</div>`
     })
     .join('')
@@ -130,7 +186,8 @@ function contentCacheKey(
   boxPx: TextMeasureBoxPx,
   scale: number,
   templateRevision: number | undefined,
-  fonts: string[]
+  fonts: string[],
+  pxPerDesignPt: number
 ): string {
   return stableHash({
     content,
@@ -147,7 +204,8 @@ function contentCacheKey(
     boxPx,
     scale,
     templateRevision: templateRevision ?? null,
-    fonts
+    fonts,
+    pxPerDesignPt
   })
 }
 
@@ -160,6 +218,9 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
   cacheSize: () => number
 } {
   const ownerDocument = options.ownerDocument ?? document
+  const referenceWidth = options.referenceWidth ?? 1920
+  const containerWidth = options.containerWidth ?? referenceWidth
+  const pxPerDesignPt = designPtToCompositorPx(1, referenceWidth, containerWidth)
   const cache = new Map<string, TextMeasureResult>()
   let host: HTMLDivElement | null = null
 
@@ -190,12 +251,20 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
     scale
   ): Promise<TextMeasureResult> => {
     const fonts = collectFontFamilies(content, region)
-    const key = contentCacheKey(content, region, boxPx, scale, options.templateRevision, fonts)
+    const key = contentCacheKey(
+      content,
+      region,
+      boxPx,
+      scale,
+      options.templateRevision,
+      fonts,
+      pxPerDesignPt
+    )
     const cached = cache.get(key)
     if (cached) return cached
 
     // Font readiness is part of measurement — do not cache fallback metrics.
-    await waitForDocumentFonts(fonts, ownerDocument)
+    const fontsReady = await waitForDocumentFonts(fonts, ownerDocument)
 
     // Re-check cache after await in case a concurrent call populated it.
     const afterFonts = cache.get(key)
@@ -205,10 +274,10 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
     root.style.width = `${Math.max(0, boxPx.width)}px`
     root.style.height = 'auto'
     root.style.fontFamily = region.textStyle.fontFamily ?? 'sans-serif'
-    root.style.fontSize = `${region.preferredSizePt * scale}pt`
+    root.style.fontSize = `${region.preferredSizePt * scale * pxPerDesignPt}px`
     root.style.lineHeight = String(region.textStyle.lineHeight ?? 1.2)
     root.style.color = region.textStyle.color ?? '#000'
-    root.innerHTML = renderContentHtml(content, region, scale)
+    root.innerHTML = renderContentHtml(content, region, scale, pxPerDesignPt)
 
     const measuredHeightPx = root.scrollHeight
     const fits = measuredHeightPx <= boxPx.height + 0.5
@@ -225,7 +294,9 @@ export function createDomTextMeasurer(options: DomTextMeasurerOptions = {}): Tex
       measuredHeightPx,
       ...(overflowPosition ? { overflowPosition } : {})
     }
-    cache.set(key, result)
+    if (fontsReady) {
+      cache.set(key, result)
+    }
     return result
   }
 
