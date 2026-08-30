@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-154
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-30
 
 ---
@@ -92,3 +92,9 @@ Implemented per design review sequencing.
 - `buildBulkRemoveSlides(orderedIds, selectedIds)` returns null when deck would empty; editor toasts without dispatch; dedicated test.
 
 Gates: typecheck 0; lint 0; `npm test` 1119 passed / 1 skipped.
+
+---
+
+## Completion Summary
+
+Shipped shared ordered-selection (`selectedIds` / `cursorId` / `anchorId`), bulk undoable deck commands, and SlideDeckEditor multi-select with keyboard grammar, accessible count, and dnd-kit multi-drag (including drop after last). Min-one-slide delete fails closed without history entries. Escape clears multi-select under `deck-editor` without live-output clear. Merged as PR #82.
