@@ -11,6 +11,7 @@ import {
   type NativeSlideBackground,
   type RichTextDocument
 } from './types'
+import { withBuiltInDesignResources } from './builtins'
 
 export interface LegacySlideDeck {
   type?: string
@@ -234,11 +235,37 @@ export function migrateNativeDeckDocument(
 ): NativeDeckDocument {
   void options
   const slides = Array.isArray(legacy) ? legacy : legacy.slides
-  return {
+  return withBuiltInDesignResources({
     schemaVersion: NATIVE_DECK_SCHEMA_VERSION,
     referenceWidth: DEFAULT_REFERENCE_WIDTH,
     referenceHeight: DEFAULT_REFERENCE_HEIGHT,
     slides: slides.map(migrateSlide),
     resources: []
+  })
+}
+
+/** Upgrade a persisted native document to the latest schema (v1 → v2). */
+export function migrateDeckDocumentToLatest(input: unknown): NativeDeckDocument {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('Cannot migrate non-object native deck document.')
   }
+  const value = input as Record<string, unknown>
+  const version = value.schemaVersion
+  if (version === NATIVE_DECK_SCHEMA_VERSION) {
+    return withBuiltInDesignResources(value as unknown as NativeDeckDocument)
+  }
+  if (version === 1) {
+    const { schemaVersion, themes, namedStyles, layouts, ...rest } = value
+    void schemaVersion
+    return withBuiltInDesignResources({
+      ...(rest as unknown as NativeDeckDocument),
+      schemaVersion: NATIVE_DECK_SCHEMA_VERSION,
+      themes: Array.isArray(themes) ? (themes as NativeDeckDocument['themes']) : undefined,
+      namedStyles: Array.isArray(namedStyles)
+        ? (namedStyles as NativeDeckDocument['namedStyles'])
+        : undefined,
+      layouts: Array.isArray(layouts) ? (layouts as NativeDeckDocument['layouts']) : undefined
+    })
+  }
+  throw new Error(`Cannot migrate native deck schema version ${String(version)}.`)
 }

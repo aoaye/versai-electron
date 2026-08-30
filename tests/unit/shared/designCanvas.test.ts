@@ -133,7 +133,7 @@ describe('hitTest', () => {
 describe('Transform.rotation migrate/validate', () => {
   it('accepts optional rotation and treats omit as valid', () => {
     const result = validateNativeDeckDocument({
-      schemaVersion: 1,
+      schemaVersion: 2,
       referenceWidth: 1920,
       referenceHeight: 1080,
       slides: [

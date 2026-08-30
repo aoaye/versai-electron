@@ -37,7 +37,7 @@ describe('parseSlideDeckContent', () => {
     const content = JSON.stringify([{ id: 'x', text: 'Array' }])
     const parsed = parseSlideDeckContent(content)
     expect(parsed.slides).toEqual([{ id: 'x', text: 'Array' }])
-    expect(parsed.document?.schemaVersion).toBe(1)
+    expect(parsed.document?.schemaVersion).toBe(2)
   })
 
   it('returns empty slides with no fallback (save path)', () => {
@@ -90,7 +90,7 @@ describe('parseSlideDeckContent', () => {
         elements: [{ type: 'text', x: 0, y: 0, w: 100, h: 100, text: 'Native' }]
       }
     ])
-    expect(parsed.document?.schemaVersion).toBe(1)
+    expect(parsed.document?.schemaVersion).toBe(2)
   })
 
   it('fails safely for future and malformed documents', () => {

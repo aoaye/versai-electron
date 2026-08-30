@@ -1,5 +1,6 @@
 import type { NativeDeckDocument, NativeElement, NativeSlide } from '../types'
 import type { DeckCommand } from './types'
+import { applyDesignResourceCommand, invertDesignResourceCommand } from './designResources'
 
 export * from './types'
 export * from './bulkBuilders'
@@ -128,6 +129,11 @@ export function applyCommand(
     }
     case 'compound':
       return command.commands.reduce(applyCommand, document)
+    default: {
+      const designed = applyDesignResourceCommand(document, command)
+      if (designed) return designed
+      return document
+    }
   }
 }
 
@@ -231,6 +237,10 @@ export function invertCommand(command: DeckCommand, before: NativeDeckDocument):
         current = applyCommand(current, nested)
       }
       return { type: 'compound', commands: inverses }
+    }
+    default: {
+      const designed = invertDesignResourceCommand(command, before)
+      return designed ?? { type: 'compound', commands: [] }
     }
   }
 }

@@ -69,7 +69,13 @@ import {
   type NativeRichTextElement,
   type RichTextDocument,
   type TextMark,
-  type TextStyle
+  type TextStyle,
+  BUILTIN_BACKGROUND_COLOR_STYLES,
+  BUILTIN_TEXT_COLOR_STYLES,
+  resolveElementStyles,
+  resolveNamedStyle,
+  type LayoutApplyMode,
+  type NativeSlideLayout
 } from '../../../../shared/slideDocuments'
 import { useToast } from '../ui/Toast'
 import {
@@ -93,6 +99,8 @@ import type { Transform } from '../../../../shared/slideDocuments'
 import { RichTextEditor } from './RichTextEditor'
 import { TextFormatToolbar } from './TextFormatToolbar'
 import { TextBoxInspector } from './TextBoxInspector'
+import { LayoutApplyDialog } from './LayoutApplyDialog'
+import { DesignResourcesPanel } from './DesignResourcesPanel'
 import { ShapeMediaInspector } from './ShapeMediaInspector'
 import { LayersPanel } from './LayersPanel'
 
@@ -103,21 +111,24 @@ export interface SlideDeckEditorProps {
   onDirtyChange?: (dirty: boolean) => void
 }
 
-const BG_PRESETS = [
-  { name: 'Black', value: '#000000' },
-  { name: 'Charcoal', value: '#1e293b' },
-  { name: 'Deep Navy', value: '#1e3a8a' },
-  { name: 'Dark Maroon', value: '#7c2d12' },
-  { name: 'Forest Green', value: '#14532d' }
-]
+const BG_PRESETS = BUILTIN_BACKGROUND_COLOR_STYLES.filter(
+  (style): style is Extract<typeof style, { kind: 'color' }> => style.kind === 'color'
+).map((style) => ({ id: style.id, name: style.name, value: style.color }))
 
-const TEXT_COLOR_PRESETS = [
-  { name: 'White', value: '#ffffff' },
-  { name: 'Black', value: '#000000' },
-  { name: 'Soft Gray', value: '#e2e8f0' },
-  { name: 'Gold', value: '#fbbf24' },
-  { name: 'Sky', value: '#7dd3fc' }
-]
+const TEXT_COLOR_PRESETS = BUILTIN_TEXT_COLOR_STYLES.filter(
+  (style): style is Extract<typeof style, { kind: 'color' }> => style.kind === 'color'
+).map((style) => ({ id: style.id, name: style.name, value: style.color }))
+
+/** Diff resolved next style against named base → property-level overrides. */
+function styleOverridesFromBase<T extends object>(base: T, next: T): Partial<T> {
+  const overrides: Partial<T> = {}
+  for (const key of Object.keys(next) as Array<keyof T>) {
+    if (next[key] !== base[key]) {
+      overrides[key] = next[key]
+    }
+  }
+  return overrides
+}
 
 interface SortableSlideCardProps {
   slide: ProjectSlide
@@ -277,6 +288,8 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   const [canvasSelectedElementId, setCanvasSelectedElementId] = useState<string | null>(null)
   const [canvasSelectedIds, setCanvasSelectedIds] = useState<string[]>([])
   const [layersSelectionIds, setLayersSelectionIds] = useState<string[] | null>(null)
+  const [layoutApplyOpen, setLayoutApplyOpen] = useState(false)
+  const [layoutApplyTarget, setLayoutApplyTarget] = useState<NativeSlideLayout | null>(null)
   const [missingAssetPaths, setMissingAssetPaths] = useState<ReadonlySet<string>>(() => new Set())
 
   const markAssetMissing = useCallback((assetPath: string): void => {
@@ -409,18 +422,22 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     if (activeSlide?.richText) return activeSlide.richText
     return documentFromPlainText(activeSlide?.text ?? '')
   }, [activeSlide, primaryRichText])
+  const primaryResolvedStyles = useMemo(() => {
+    if (!primaryRichText) return {}
+    return resolveElementStyles(history.document, primaryRichText)
+  }, [history.document, primaryRichText])
   const overflowStatus = useMemo(() => {
     if (!primaryRichText) return null
     const widthPx = Math.max(40, (primaryRichText.transform.w / 100) * 640)
     const heightPx = Math.max(24, (primaryRichText.transform.h / 100) * 360)
     return measureAuthoredOverflowFromGeometry(
       primaryRichText.content,
-      primaryRichText.textStyle,
-      primaryRichText.boxStyle,
+      primaryResolvedStyles.textStyle ?? primaryRichText.textStyle,
+      primaryResolvedStyles.boxStyle ?? primaryRichText.boxStyle,
       widthPx,
       heightPx
     )
-  }, [primaryRichText])
+  }, [primaryRichText, primaryResolvedStyles])
   const selectedCount = selection.selectedCount
 
   const commitElementTransforms = useCallback(
@@ -652,6 +669,33 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       )
     },
     [activeSlide, history, slides]
+  )
+
+  const applyPrimaryTextColor = useCallback(
+    (color: string): void => {
+      updateActiveSlide({ textColor: color })
+      if (!activeNativeSlide || !primaryRichText || primaryRichText.locked) return
+      history.breakTypingCoalescing()
+      if (primaryRichText.colorStyleId || primaryRichText.textStyleId) {
+        history.dispatch({
+          type: 'setElementStyleOverrides',
+          slideId: activeNativeSlide.id,
+          elementId: primaryRichText.id,
+          textStyleOverrides: {
+            ...primaryRichText.textStyleOverrides,
+            color
+          }
+        })
+        return
+      }
+      updatePrimaryRichText({
+        textStyle: {
+          ...primaryRichText.textStyle,
+          color
+        }
+      })
+    },
+    [activeNativeSlide, history, primaryRichText, updateActiveSlide, updatePrimaryRichText]
   )
 
   const applyFieldsToAllSlides = (fields: Partial<Omit<ProjectSlide, 'id' | 'text'>>): void => {
@@ -1345,6 +1389,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
               <DesignCanvas
                 key={activeNativeSlide.id}
                 slide={activeNativeSlide}
+                document={history.document}
                 referenceWidth={history.document.referenceWidth}
                 referenceHeight={history.document.referenceHeight}
                 onCommitTransforms={commitElementTransforms}
@@ -1523,6 +1568,42 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                 />
               </div>
 
+              <DesignResourcesPanel
+                document={history.document}
+                onDispatch={(command) => history.dispatch(command)}
+                onApplyLayout={(layoutId) => {
+                  const layout = (history.document.layouts ?? []).find(
+                    (item) => item.id === layoutId
+                  )
+                  if (!layout || !activeNativeSlide) return
+                  setLayoutApplyTarget(layout)
+                  setLayoutApplyOpen(true)
+                }}
+              />
+
+              {layoutApplyTarget && activeNativeSlide ? (
+                <LayoutApplyDialog
+                  isOpen={layoutApplyOpen}
+                  onClose={() => {
+                    setLayoutApplyOpen(false)
+                    setLayoutApplyTarget(null)
+                  }}
+                  slide={activeNativeSlide}
+                  layout={layoutApplyTarget}
+                  onApply={(mode: LayoutApplyMode, confirmDestructive: boolean) => {
+                    history.dispatch({
+                      type: 'applyLayout',
+                      slideId: activeNativeSlide.id,
+                      layoutId: layoutApplyTarget.id,
+                      mode,
+                      confirmDestructive
+                    })
+                    setLayoutApplyOpen(false)
+                    setLayoutApplyTarget(null)
+                  }}
+                />
+              ) : null}
+
               {/* Edit Properties Form */}
               <div className="max-w-[500px] w-full bg-background border border-border-subtle p-md rounded-md flex flex-col gap-md">
                 {selectedCanvasElement && selectedCanvasElement.kind !== 'richText' ? (
@@ -1585,15 +1666,128 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                     }}
                   />
                   <TextBoxInspector
-                    boxStyle={primaryRichText?.boxStyle}
-                    textStyle={primaryRichText?.textStyle}
+                    boxStyle={primaryResolvedStyles.boxStyle ?? primaryRichText?.boxStyle}
+                    textStyle={primaryResolvedStyles.textStyle ?? primaryRichText?.textStyle}
                     resolvedFontSizePt={overflowStatus?.resolvedFontSizePt}
                     overflowWarning={overflowStatus?.warning}
                     unresolvedOverflow={overflowStatus?.unresolvedOverflow}
                     disabled={primaryRichText?.locked === true}
-                    onChange={({ boxStyle, textStyle }) => {
+                    textStyleId={primaryRichText?.textStyleId ?? null}
+                    boxStyleId={primaryRichText?.boxStyleId ?? null}
+                    colorStyleId={primaryRichText?.colorStyleId ?? null}
+                    namedStyleOptions={(history.document.namedStyles ?? []).map((style) => ({
+                      id: style.id,
+                      name: style.name,
+                      kind: style.kind
+                    }))}
+                    onAttachStyle={(patch) => {
+                      if (!activeNativeSlide || !primaryRichText) return
                       history.breakTypingCoalescing()
-                      updatePrimaryRichText({ boxStyle, textStyle })
+                      history.dispatch({
+                        type: 'attachElementStyle',
+                        slideId: activeNativeSlide.id,
+                        elementId: primaryRichText.id,
+                        ...patch
+                      })
+                    }}
+                    onDetachStyles={() => {
+                      if (!activeNativeSlide || !primaryRichText) return
+                      history.breakTypingCoalescing()
+                      history.dispatch({
+                        type: 'detachElementStyles',
+                        slideId: activeNativeSlide.id,
+                        elementId: primaryRichText.id
+                      })
+                    }}
+                    onClearOverrides={() => {
+                      if (!activeNativeSlide || !primaryRichText) return
+                      history.breakTypingCoalescing()
+                      history.dispatch({
+                        type: 'setElementStyleOverrides',
+                        slideId: activeNativeSlide.id,
+                        elementId: primaryRichText.id,
+                        textStyleOverrides: null,
+                        boxStyleOverrides: null
+                      })
+                    }}
+                    onChange={({ boxStyle, textStyle }) => {
+                      if (!activeNativeSlide || !primaryRichText) return
+                      history.breakTypingCoalescing()
+                      const attachedText = Boolean(primaryRichText.textStyleId)
+                      const attachedBox = Boolean(primaryRichText.boxStyleId)
+
+                      if (!attachedText && !attachedBox) {
+                        updatePrimaryRichText({ boxStyle, textStyle })
+                        return
+                      }
+
+                      let baseText: TextStyle = {}
+                      if (attachedText && primaryRichText.textStyleId) {
+                        try {
+                          const named = resolveNamedStyle(
+                            history.document,
+                            primaryRichText.textStyleId,
+                            'text'
+                          )
+                          if (named.kind === 'text') baseText = { ...named.textStyle }
+                        } catch {
+                          baseText = {}
+                        }
+                      }
+                      if (primaryRichText.colorStyleId) {
+                        try {
+                          const named = resolveNamedStyle(
+                            history.document,
+                            primaryRichText.colorStyleId,
+                            'color'
+                          )
+                          if (named.kind === 'color') {
+                            baseText = { ...baseText, color: named.color }
+                          }
+                        } catch {
+                          /* keep baseText */
+                        }
+                      }
+
+                      let baseBox: BoxStyle = {}
+                      if (attachedBox && primaryRichText.boxStyleId) {
+                        try {
+                          const named = resolveNamedStyle(
+                            history.document,
+                            primaryRichText.boxStyleId,
+                            'box'
+                          )
+                          if (named.kind === 'box') baseBox = { ...named.boxStyle }
+                        } catch {
+                          baseBox = {}
+                        }
+                      }
+
+                      const localPatch: {
+                        boxStyle?: BoxStyle
+                        textStyle?: TextStyle
+                      } = {}
+                      if (!attachedText && textStyle) localPatch.textStyle = textStyle
+                      if (!attachedBox && boxStyle) localPatch.boxStyle = boxStyle
+                      if (Object.keys(localPatch).length > 0) {
+                        updatePrimaryRichText(localPatch)
+                      }
+
+                      history.dispatch({
+                        type: 'setElementStyleOverrides',
+                        slideId: activeNativeSlide.id,
+                        elementId: primaryRichText.id,
+                        ...(attachedText && textStyle
+                          ? {
+                              textStyleOverrides: styleOverridesFromBase(baseText, textStyle)
+                            }
+                          : {}),
+                        ...(attachedBox && boxStyle
+                          ? {
+                              boxStyleOverrides: styleOverridesFromBase(baseBox, boxStyle)
+                            }
+                          : {})
+                      })
                     }}
                   />
                   <div className="flex flex-col gap-2xs mt-2xs">
@@ -1604,22 +1798,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                       {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native color input */}
                       <input
                         type="color"
-                        value={activeSlide.textColor || '#ffffff'}
+                        value={
+                          primaryResolvedStyles.textStyle?.color ||
+                          activeSlide.textColor ||
+                          '#ffffff'
+                        }
                         onChange={(e) => {
-                          updateActiveSlide({ textColor: e.target.value })
-                          if (primaryRichText) {
-                            updatePrimaryRichText({
-                              textStyle: {
-                                ...primaryRichText.textStyle,
-                                color: e.target.value
-                              }
-                            })
-                          }
+                          applyPrimaryTextColor(e.target.value)
                         }}
                         className="h-7 w-12 border border-border bg-transparent p-0 rounded cursor-pointer"
                       />
                       <span className="text-[10px] font-mono text-text-secondary">
-                        {activeSlide.textColor || '#ffffff'}
+                        {primaryResolvedStyles.textStyle?.color ||
+                          activeSlide.textColor ||
+                          '#ffffff'}
                       </span>
                       <Button
                         type="button"
@@ -1641,15 +1833,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
                           variant="ghost"
                           size="sm"
                           onClick={() => {
-                            updateActiveSlide({ textColor: preset.value })
-                            if (primaryRichText) {
-                              updatePrimaryRichText({
-                                textStyle: {
-                                  ...primaryRichText.textStyle,
-                                  color: preset.value
-                                }
-                              })
-                            }
+                            applyPrimaryTextColor(preset.value)
                           }}
                           className="h-5 min-h-0 [&_svg]:size-[unset] rounded border border-border cursor-pointer transition-transform duration-fast active:scale-90"
                           style={{ backgroundColor: preset.value }}

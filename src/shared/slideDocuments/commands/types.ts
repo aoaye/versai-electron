@@ -1,4 +1,12 @@
-import type { NativeElement, NativeSlide } from '../types'
+import type {
+  BoxStyle,
+  DeckTheme,
+  NamedStyle,
+  NativeElement,
+  NativeSlide,
+  NativeSlideLayout,
+  TextStyle
+} from '../types'
 
 export type SlideFieldPatch = Partial<Omit<NativeSlide, 'id' | 'elements'>>
 export type ElementFieldPatch = Partial<Omit<NativeElement, 'id' | 'kind'>>
@@ -17,6 +25,51 @@ export type DeckCommand =
   | { type: 'pasteElements'; slideId: string; elements: NativeElement[]; index?: number }
   | { type: 'pasteSlides'; slides: NativeSlide[]; index?: number }
   | { type: 'compound'; commands: DeckCommand[] }
+  | { type: 'upsertNamedStyle'; style: NamedStyle }
+  | {
+      type: 'deleteNamedStyle'
+      styleId: string
+      replacementStyleId?: string
+      detach?: boolean
+    }
+  | { type: 'reorderNamedStyles'; styleIds: string[] }
+  | { type: 'upsertTheme'; theme: DeckTheme }
+  | { type: 'deleteTheme'; themeId: string; replacementThemeId?: string }
+  | { type: 'reorderThemes'; themeIds: string[] }
+  | { type: 'upsertLayout'; layout: NativeSlideLayout }
+  | { type: 'deleteLayout'; layoutId: string }
+  | { type: 'reorderLayouts'; layoutIds: string[] }
+  | {
+      type: 'attachElementStyle'
+      slideId: string
+      elementId: string
+      textStyleId?: string | null
+      boxStyleId?: string | null
+      colorStyleId?: string | null
+    }
+  | { type: 'detachElementStyles'; slideId: string; elementId: string }
+  | {
+      type: 'setElementStyleOverrides'
+      slideId: string
+      elementId: string
+      textStyleOverrides?: TextStyle | null
+      boxStyleOverrides?: BoxStyle | null
+    }
+  | {
+      type: 'applyLayout'
+      slideId: string
+      layoutId: string
+      mode: 'replace' | 'mapPlaceholders' | 'duplicateSlide'
+      placeholderMap?: Record<string, string>
+      confirmDestructive?: boolean
+      seed?: string
+    }
+  | {
+      type: 'replaceDesignResources'
+      themes?: DeckTheme[]
+      namedStyles?: NamedStyle[]
+      layouts?: NativeSlideLayout[]
+    }
 
 export interface DeckTransaction {
   id: string

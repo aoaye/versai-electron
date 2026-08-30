@@ -14,6 +14,8 @@ import {
 } from '@shared/designCanvas'
 import {
   isOperatorGroupId,
+  resolveElementStyles,
+  type NativeDeckDocument,
   type NativeElement,
   type NativeSlide,
   type Transform
@@ -34,6 +36,8 @@ import { useCanvasPointerGestures } from './useCanvasPointerGestures'
 
 export interface DesignCanvasProps {
   slide: NativeSlide
+  /** When provided, named style refs are resolved for on-canvas rendering while editing. */
+  document?: NativeDeckDocument
   referenceWidth: number
   referenceHeight: number
   onCommitTransforms: (transforms: ReadonlyMap<string, Transform>) => void
@@ -68,7 +72,11 @@ function renderElementContent(
   element: NativeElement,
   referenceWidth: number,
   referenceHeight: number,
-  options: { onRelinkAsset?: (elementId: string) => void; assetExists?: (path: string) => boolean }
+  options: {
+    onRelinkAsset?: (elementId: string) => void
+    assetExists?: (path: string) => boolean
+    document?: NativeDeckDocument
+  }
 ): React.ReactNode {
   if (element.kind === 'image') {
     return renderNativeImage(element, {
@@ -84,13 +92,18 @@ function renderElementContent(
       onRelink: options.onRelinkAsset
     })
   }
+  const resolved = options.document ? resolveElementStyles(options.document, element) : {}
   if (element.kind === 'shape') {
-    return renderNativeShape(element)
+    const boxStyle = resolved.boxStyle ?? element.boxStyle
+    return renderNativeShape({ ...element, boxStyle })
   }
+  if (element.kind !== 'richText') return null
+  const textStyle = resolved.textStyle ?? element.textStyle
+  const boxStyle = resolved.boxStyle ?? element.boxStyle
   const overflow = measureAuthoredOverflowFromGeometry(
     element.content,
-    element.textStyle,
-    element.boxStyle,
+    textStyle,
+    boxStyle,
     Math.max(40, (element.transform.w / 100) * referenceWidth),
     Math.max(24, (element.transform.h / 100) * referenceHeight)
   )
@@ -100,12 +113,12 @@ function renderElementContent(
   return (
     <div className="relative h-full w-full overflow-hidden text-[11px] font-semibold leading-tight">
       {renderRichTextDocument(element.content, {
-        textStyle: element.textStyle ?? { color: '#ffffff' },
-        boxStyle: element.boxStyle,
+        textStyle: textStyle ?? { color: '#ffffff' },
+        boxStyle,
         withBox: true,
         fontScale: overflow.scale,
         className: 'h-full w-full text-center',
-        style: { color: element.textStyle?.color || '#ffffff' }
+        style: { color: textStyle?.color || '#ffffff' }
       })}
       {!text.trim() ? (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/50">
@@ -118,6 +131,7 @@ function renderElementContent(
 
 export function DesignCanvas({
   slide,
+  document,
   referenceWidth,
   referenceHeight,
   onCommitTransforms,
@@ -529,7 +543,8 @@ export function DesignCanvas({
                   >
                     {renderElementContent(element, referenceWidth, referenceHeight, {
                       onRelinkAsset,
-                      assetExists
+                      assetExists,
+                      document
                     })}
                   </div>
                 )

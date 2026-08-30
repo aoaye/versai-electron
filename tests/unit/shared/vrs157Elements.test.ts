@@ -37,7 +37,7 @@ function baseSlide(elements: NativeElement[], groups?: NativeSlide['groups']): N
 
 function doc(slide: NativeSlide): NativeDeckDocument {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     referenceWidth: 1920,
     referenceHeight: 1080,
     slides: [slide]

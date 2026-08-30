@@ -42,7 +42,7 @@ const slide = (id: string, text = id): NativeSlide => ({
 })
 
 const documentFixture = (): NativeDeckDocument => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   referenceWidth: 1920,
   referenceHeight: 1080,
   resources: [],

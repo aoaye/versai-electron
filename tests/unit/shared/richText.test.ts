@@ -239,7 +239,7 @@ describe('VRS-156 rich text ops', () => {
       blocks: [{ type: 'paragraph', align: 'center', spans: [{ text: 'Centered' }] }]
     }
     const deck = {
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
       id: 'deck-align',
       title: 'Align',
       referenceWidth: 1920,
@@ -269,7 +269,7 @@ describe('VRS-156 rich text ops', () => {
       blocks: [{ type: 'paragraph', align: 'right', spans: [{ text: 'Right' }] }]
     }
     const deck = {
-      schemaVersion: 1 as const,
+      schemaVersion: 2 as const,
       id: 'deck-layout-align',
       title: 'Layout',
       referenceWidth: 1920,

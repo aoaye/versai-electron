@@ -27,7 +27,7 @@ function shape(id: string, transform: Transform, zIndex = 0, locked = false): Na
 
 function slideDoc(elements: NativeElement[]): NativeDeckDocument {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     referenceWidth: 1920,
     referenceHeight: 1080,
     slides: [{ id: 'slide-1', elements }]

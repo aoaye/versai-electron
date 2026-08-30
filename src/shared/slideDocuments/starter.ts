@@ -6,6 +6,7 @@ import {
   type NativeDeckDocument,
   type NativeSlide
 } from './types'
+import { withBuiltInDesignResources } from './builtins'
 import { serializeNativeDeckEnvelope } from './serialize'
 
 export interface CreateStarterNativeDeckOptions {
@@ -67,12 +68,12 @@ export function createStarterNativeDeckDocument(
     })
   }
 
-  return {
+  return withBuiltInDesignResources({
     schemaVersion: NATIVE_DECK_SCHEMA_VERSION,
     referenceWidth: DEFAULT_REFERENCE_WIDTH,
     referenceHeight: DEFAULT_REFERENCE_HEIGHT,
     slides
-  }
+  })
 }
 
 /** Serialize a starter native deck as a persisted envelope (`type: 'native'`). */
