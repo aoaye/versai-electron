@@ -290,3 +290,83 @@ async function paginateGeneratedContent(
 - Stacked dual height sum approximates compositor layout (no gap/`gap-sm`); very tight boxes may paginate one page earlier than on-screen.
 - `cueSlides` is wired on `MultiOutputPreview` but the template editor fixture path still passes a bare `authorityPageCount={1}` — live multi-output warning surfaces must pass `cueSlides` when they exist.
 - Authored exclusion remains call-site / boundary-test enforced (no runtime `elements[]` reject in the paginator).
+
+---
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-08-30  
+**Reviewer:** Independent agent (did not author the diff)  
+**Commit under review:** `27f4a65` (+ working tree = clean aside from this log)  
+**Overall verdict:** **PASS**
+
+### Quality gates (evidence)
+
+| Gate                   | Result            | Evidence                                                                                                                                    |
+| ---------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`    | PASS (0 errors)   | exit 0; `typecheck:node` + `typecheck:web`                                                                                                  |
+| `npm run lint`         | PASS (0 warnings) | `eslint --cache .` exit 0                                                                                                                   |
+| Focused VRS-121 suites | PASS              | `paginateGeneratedContent`, `scriptureSlidesWithFit`, `textMeasurementBoundary`, `ScriptureViewer.browse` — **4 suites / 23 tests**, exit 0 |
+| `npm test`             | PASS              | **198 suites passed, 1 skipped**; **1306 tests passed, 1 skipped**; exit 0                                                                  |
+
+### Iteration 1 fixes — claim vs behaviour
+
+| Required fix                                                               | Verdict | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wire primary ScriptureViewer / aligned path through display-fit + paginate | **Met** | `ScriptureViewer.tsx` builds `displayFit` from settings (~110–130) and always passes it into `useAlignedScriptureSlides`. Hook: primary-only → `buildScriptureSlidesWithDisplayFit` (~132–143); dual → `buildAlignedScriptureSlides` then `fitScriptureSlidesWithDisplayFit` (~117–130). Shared entry `fitAndPaginateScriptureSlides` (~67–118 in `scriptureSlidesWithDisplayFit.ts`). Browse regression waits for `pageCount` on settled slides (`ScriptureViewer.browse.test.tsx` ~79–86).                                |
+| Fulfill or honest shared-counts claim                                      | **Met** | `MultiOutputPreview` derives count via `authorityPageCountFromSlides(cueSlides, …)` when `cueSlides` provided (~52–55). Fixture editor hardcodes `authorityPageCount={1}` with scoped comment (`DisplayTemplateEditor.tsx` ~715–718). Implementation notes no longer claim live cues always use the helper. **Residual (documented):** no current caller passes `cueSlides` yet — only the fixture uses MultiOutputPreview; shared ids/counts for a cue still hold because pagination produces one shared `ProjectSlide[]`. |
+| Regression tests (WithFit + viewer path)                                   | **Met** | `tests/unit/utils/scriptureSlidesWithFit.test.ts`: continuous multi-page; secondary group fit; `fitAndPaginateScriptureSlides` shared-entry regression. Extended paginate tests: zero box, stacked combined height, side-by-side columns, verse-marker lockstep.                                                                                                                                                                                                                                                            |
+
+### Bugbot follow-ups (Iteration 2)
+
+| Claim                             | Verdict | Evidence                                                                                                                                                                       |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Dual-fit secondary in group scale | **Met** | `scriptureFitContent` concatenates primary+secondary for stacked (~55–61); `prefixFits` stacked sums measured heights (~258–264); side-by-side uses column boxes (~248–256).   |
+| Verse-marker secondary lockstep   | **Met** | `sliceSecondaryLockstep` / `secondaryRangeForPrimarySlice` prefer `[n]` markers (~368–442); test `slices secondary by shared [n] verse markers`.                               |
+| Zero / clipped box                | **Met** | Early `stampSingle(false, …)` when `boxPx` ≤ 0 (~597–604); forced grapheme that still overflows stops as one terminal page (~737–752); unit test covers zero box.              |
+| Async generation guards           | **Met** | `ScriptureLibraryBrowser` `previewGenerationRef` (~114–145, ~238+); `SongLibraryBrowser` `scriptureAddGenerationRef`; hook `cancelled` + `generation === buildKey` (~112–153). |
+
+### Acceptance criteria verification
+
+| AC                                                       | Verdict             | Evidence                                                                                                                                                                          |
+| -------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overflow → N slides with `pageIndex`/`pageCount`         | **Met**             | Pack loop + stamp; tests in `paginateGeneratedContent.test.ts` and `scriptureSlidesWithFit.test.ts`                                                                               |
+| Sentence-boundary breaks when possible                   | **Met**             | `chooseBreakOffset` tiers + fixture test                                                                                                                                          |
+| preserve-font / balanced / minimize-pages trade-offs     | **Met**             | Reuses `fitOrDetectOverflow` floors; trade-off test                                                                                                                               |
+| One resolved scale + matching metadata per source group  | **Met**             | `stampPageMetadata`; shared `resolvedScale` from group fit; stamp test                                                                                                            |
+| Audience/Stage/Stream identical page ids/counts          | **Met**             | Single authority pagination → shared `ProjectSlide[]`; `resolveSharedPageCounts` + `authorityPageCountFromSlides` unit test; MultiOutputPreview derives when `cueSlides` supplied |
+| Invalidation via content/template/variant/authority/font | **Met (helper)**    | `hashGeneratedContent` / `isGeneratedPageStale`; rebuild-on-change in callers                                                                                                     |
+| Authored never paginated                                 | **Met (call-site)** | Boundary grep restricts `paginateGeneratedContent` imports to lyrics/scripture wrappers                                                                                           |
+| Live navigation via flat unique page ids                 | **Met**             | `${sourceSlideId}:p${pageIndex}`; `presentationStore.nextSlide` flat walk; characterization test                                                                                  |
+| typecheck / lint / test                                  | **Met**             | Gates above                                                                                                                                                                       |
+
+### End-to-end path audit
+
+- **Lyrics:** `lyricsToSlidesWithDisplayFit` → fit → paginate — App / `useAddToAgenda`. OK.
+- **Scripture LibraryBrowser / SongLibraryBrowser / liveSuggestionStore:** `buildScriptureSlidesWithDisplayFit`. OK + generation guards.
+- **ScriptureViewer (primary workspace):** display-fit wired through hook — Iteration 1 gap **closed**.
+- **Compositor:** still banned from paginate/measure (boundary tests green).
+- **MultiOutputPreview:** production-ready `cueSlides` API; fixture still `authorityPageCount={1}` (honest residual).
+
+### Seven dimensions
+
+| Dimension    | Verdict  | Notes                                                                                                                                                                                                                       |
+| ------------ | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **PASS** | Scriptures tab preview/go-live now receives paginated pages after fit settles; lyrics unchanged. Brief interim sync slides match existing dual-align pattern (documented residual).                                         |
+| Correctness  | **PASS** | Core ACs met; Iteration 1 primary-path and shared-counts honesty gaps closed; bugbot dual/zero-box/lockstep/async fixes verified in code + tests.                                                                           |
+| Edge cases   | **PASS** | Empty content, zero box, grapheme terminal overflow, `document` undefined guard, maxPages loop, stacked/side-by-side measure, verse lockstep covered.                                                                       |
+| Performance  | **PASS** | Build-time only; compositor/live measurement ban intact.                                                                                                                                                                    |
+| Testing      | **PASS** | Algorithm + lyrics + scripture WithFit + dual/lockstep/zero-box + ScriptureViewer settle + boundary grep. Authored exclusion remains call-site audit (acceptable residual).                                                 |
+| Architecture | **PASS** | Shared `paginateGeneratedContent`; thin display-fit wrappers; `fitAndPaginateScriptureSlides` shared by LibraryBrowser and aligned hook; flat `ProjectSlide[]`.                                                             |
+| Consistency  | **PASS** | Scripture pipelines converge on the same fit+paginate helpers. Minor residual: DisplayTemplateEditor comment implies live surfaces already pass `cueSlides`; none do yet — residual risk section is the accurate statement. |
+
+### Residual (non-blocking)
+
+- Interim sync preview before async fit settles (`isAligning` unused by ScriptureViewer UI).
+- Stacked dual height sum omits compositor gap.
+- `cueSlides` not yet fed from a live cue surface into MultiOutputPreview (API ready).
+- No runtime `elements[]` reject inside the paginator.
+
+### Unrelated noise
+
+- None this run (full suite clean; prior Iteration 1 vectorIndex flake not reproduced).
