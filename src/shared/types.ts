@@ -80,6 +80,8 @@ export interface SlideElement {
   y: number // percentage
   w: number // percentage
   h: number // percentage
+  /** Degrees clockwise; omitted means 0 (VRS-155). */
+  rotation?: number
   text?: string
   color?: string
   fontSize?: number // in pt

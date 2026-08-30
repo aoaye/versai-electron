@@ -9,11 +9,17 @@ function richTextToString(element: NativeRichTextElement): string {
 }
 
 function projectElement(element: NativeElement): SlideElement | null {
+  const transform = {
+    ...element.transform,
+    ...(element.transform.rotation !== undefined && element.transform.rotation !== 0
+      ? { rotation: element.transform.rotation }
+      : {})
+  }
   if (element.kind === 'richText') {
     const block = element.content.blocks[0]
     return {
       type: 'text',
-      ...element.transform,
+      ...transform,
       text: richTextToString(element),
       ...(element.textStyle?.color ? { color: element.textStyle.color } : {}),
       ...(element.textStyle?.fontSize !== undefined
@@ -26,7 +32,7 @@ function projectElement(element: NativeElement): SlideElement | null {
   if (element.kind === 'image') {
     return {
       type: 'image',
-      ...element.transform,
+      ...transform,
       imagePath: element.asset.path
     }
   }

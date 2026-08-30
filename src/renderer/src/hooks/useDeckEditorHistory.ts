@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import {
   beginDeckTransaction,
   breakDeckTypingCoalescing,
+  cancelDeckTransaction,
   commitDeckTransaction,
   createDeckHistoryState,
   dispatchDeckCommand,
@@ -27,6 +28,7 @@ export interface DeckEditorHistory {
   beginTransaction: () => void
   updateTransaction: (command: DeckCommand) => void
   commitTransaction: () => void
+  cancelTransaction: () => void
   breakTypingCoalescing: () => void
   undo: () => void
   redo: () => void
@@ -54,6 +56,9 @@ export function useDeckEditorHistory(
   const commitTransaction = useCallback(() => {
     setState(commitDeckTransaction)
   }, [])
+  const cancelTransaction = useCallback(() => {
+    setState(cancelDeckTransaction)
+  }, [])
   const breakTypingCoalescing = useCallback(() => {
     setState(breakDeckTypingCoalescing)
   }, [])
@@ -79,6 +84,7 @@ export function useDeckEditorHistory(
       beginTransaction,
       updateTransaction,
       commitTransaction,
+      cancelTransaction,
       breakTypingCoalescing,
       undo,
       redo,
@@ -90,6 +96,7 @@ export function useDeckEditorHistory(
       beginTransaction,
       updateTransaction,
       commitTransaction,
+      cancelTransaction,
       breakTypingCoalescing,
       undo,
       redo,

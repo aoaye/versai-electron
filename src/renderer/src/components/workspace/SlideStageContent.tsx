@@ -226,7 +226,10 @@ function renderElements(
           left: `${el.x}%`,
           top: `${el.y}%`,
           width: `${el.w}%`,
-          height: `${el.h}%`
+          height: `${el.h}%`,
+          ...(el.rotation !== undefined && el.rotation !== 0
+            ? { transform: `rotate(${el.rotation}deg)`, transformOrigin: 'center center' }
+            : {})
         }
         if (el.type === 'image' && el.imagePath) {
           return (

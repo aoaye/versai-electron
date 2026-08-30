@@ -106,7 +106,15 @@ function applyProjectSlideToNativeSlide(prior: NativeSlide, slide: ProjectSlide)
         if (element.kind === 'image' && legacy.type === 'image') {
           return {
             ...element,
-            transform: { x: legacy.x, y: legacy.y, w: legacy.w, h: legacy.h },
+            transform: {
+              x: legacy.x,
+              y: legacy.y,
+              w: legacy.w,
+              h: legacy.h,
+              ...(legacy.rotation !== undefined && legacy.rotation !== 0
+                ? { rotation: legacy.rotation }
+                : {})
+            },
             asset: { kind: 'path', path: legacy.imagePath || '' }
           }
         }

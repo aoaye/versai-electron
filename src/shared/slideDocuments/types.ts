@@ -11,6 +11,8 @@ export interface Transform {
   w: number
   /** Percentage of the reference canvas (0–100). */
   h: number
+  /** Degrees clockwise about the element centre. Omitted / undefined means 0. */
+  rotation?: number
 }
 
 export interface AssetRef {
