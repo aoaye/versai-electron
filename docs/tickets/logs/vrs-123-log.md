@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-123
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In progress
+**Status:** In review
 **Updated:** 2026-08-31
 
 ---
@@ -152,4 +152,59 @@ async function fitAndPaginateGeneratedPlainTextSlides(
 
 - Template/assignment changes after slides were built may leave pages stale until cue regenerates (noted in design review; VRS-160).
 - Section-aware `[Verse]`/`[Chorus]` still VRS-124.
-- Ticket left **In progress** (no Complete / no PR per instruction).
+- Ticket status moved to **In review** after Iteration 1 (no Complete / no PR per instruction).
+
+---
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-08-31
+**Reviewer:** Independent agent (did not author the diff)
+**Commit under review:** `79737c6` (`main...HEAD`; docs-only uncommitted for this record)
+**Branch:** `vrs-123`
+**Overall verdict:** **PASS**
+
+### Quality gates (evidence)
+
+| Gate                | Result                | Evidence                                                                   |
+| ------------------- | --------------------- | -------------------------------------------------------------------------- |
+| `npm run typecheck` | **PASS** (0 errors)   | exit 0; `typecheck:node` + `typecheck:web`                                 |
+| `npm run lint`      | **PASS** (0 warnings) | `eslint --cache .` exit 0                                                  |
+| `npm test`          | **PASS**              | Suites **202 passed, 1 skipped**; tests **1334 passed, 1 skipped**; exit 0 |
+
+### Acceptance criteria verification
+
+| AC                                                                                               | Verdict | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Song slides use assigned template on audience, stage, and stream                              | **Met** | Live type threaded: `useOutputPayloadSync.ts:58` (`liveContentType: liveItem?.type`). Payload resolve: `outputPayloads.ts:49` + `resolvedTemplate` at `:97–106` passes `contentType: snapshot.liveContentType`. Resolve prefers explicit type: `src/shared/displayTemplates/resolve.ts:62–67`. Lyrics hardcode **`song`**: `lyricsSlidesWithDisplayFit.ts:30–44`. Preview mirrors: `OutputPreview.tsx:286–300`; `MediaPreview` + `App.tsx:2324–2326`. **Tests:** `liveContentType selects song/presentation/media/other assignment rows per output`; `prefers explicit contentType over presentation fallback for song/media/other`; `threads live ProjectItem.type into payload template resolution`; `resolves song content type to the song assignment template`. |
+| 2. Long song lyrics paginate under song template                                                 | **Met** | `lyricsToSlidesWithDisplayFit` → `fitGeneratedPlainTextSlidesWithDisplayFit(..., contentType: 'song')` → `fitAndPaginateGeneratedPlainTextSlides` → `paginateGeneratedContent` (`lyricsSlidesWithDisplayFit.ts:30–44`; `generatedPlainTextSlidesWithDisplayFit.ts:81–121`, `:183–193`). **Tests:** `lyrics path resolves song assignment row (not presentation)`; `lyricsToSlidesWithFit still paginates long lyrics (song production path)`.                                                                                                                                                                                                                                                                                                                        |
+| 3. Quick/custom text, captions, media overlays use assigned regions and paginate when configured | **Met** | Plain-text fit callers: `useAddToAgenda.ts:152–158` (blank song/presentation/other); `importDocumentToAgenda.ts:196–200`; `presetTemplates.ts:213–217`. Captions: `roleContent` stamp `addToAgendaBuilders.ts:137–141`; `withGeneratedRoleContent` `:62–74`; compositor `SlideStageContent.tsx:76–77`, `:324`, `:359–366` (`roleContent[region.role]`). Media overlays: `MediaPreview` `contentType` resolve `:197–203` + App wiring `:2324–2326`. **Tests:** `fitAndPaginateGeneratedPlainTextSlides paginates other/presentation overflow`; `withGeneratedRoleContent stamps body/title/caption when provided`; `buildBlankAgendaItem appends placeholder slides per type` (roleContent asserts); `resolves media content type to the media assignment template`.  |
+| 4. Native / imported / legacy authored decks never auto-paginate                                 | **Met** | Exemption: `isAuthoredSlideExemptFromGeneratedPagination` (`generatedPlainTextSlidesWithDisplayFit.ts:52–56`, early-return `:87`, `:188`). Authored parsers never call paginate; PPTX/PDF return before fit. Allowlist extended: `textMeasurementBoundary.test.ts` includes `generatedPlainTextSlidesWithDisplayFit.ts`. **Tests:** `never paginates authored element slides`; `isAuthoredSlideExemptFromGeneratedPagination covers elements and legacy layouts`; `paginateGeneratedContent is only imported from generated lyrics/scripture wrappers`; `authored deck parsers never call paginateGeneratedContent`.                                                                                                                                                 |
+| typecheck / lint / test                                                                          | **Met** | See gates above.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+### Seven dimensions
+
+| Dimension    | Verdict  | Evidence                                                                                                                                                                                                                                                                                                                      |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **PASS** | Generated cues (including songs) pick the operator’s matrix template per output; stream lower-thirds still receive caption/title via `roleContent`; authored decks keep author composition. MediaPreview surfaces the assignment via `data-display-template` on `SlideStageContent`.                                          |
+| Correctness  | **PASS** | All four behavioural ACs met with cited paths/tests. Scripture overrides mismatched live type (`resolve.ts:62–67`; `scripture slide still resolves scripture when liveContentType is song`). No separate song compositor.                                                                                                     |
+| Edge cases   | **PASS** | Missing `liveContentType` → presentation fallback (`resolve.ts` / `contentTypeForSlide`). Authored elements + legacy non-`text-only` exempt. No DOM → bare slides (`generatedPlainTextSlidesWithDisplayFit.ts:153`). Lower-third layout special-case preserved (`resolve.ts:68–72`). Media does not invent filename overlays. |
+| Performance  | **PASS** | Fit/paginate at build/add time only; compositor consume-only (boundary test bans `paginateGeneratedContent` in `SlideStageContent`). No new live-path measurement.                                                                                                                                                            |
+| Testing      | **PASS** | Production modules imported: `outputPayloads`, `generatedPlainTextSlidesWithDisplayFit`, `displayTemplates`, MediaPreview, boundary allowlist, blank builders, payload sync. Happy, authored-negative, and scripture-override covered.                                                                                        |
+| Architecture | **PASS** | Shared `GeneratedDisplayFitContext` helper; lyrics thin-wrap `contentType: 'song'`; `liveContentType` on `OutputSnapshot`; resolve prefers explicit type; caption remains a region role (no new content type); paginate allowlist updated.                                                                                    |
+| Consistency  | **PASS** | Aligns with VRS-118 matrix + VRS-121 pagination; same display-fit pattern as scripture/lyrics; production callers stay on display-fit (no bare `lyricsToSlides` reintroduced).                                                                                                                                                |
+
+### Residuals (non-blocking)
+
+1. `threads live ProjectItem.type into payload template resolution` asserts default audience song template (same id as presentation) — proves threading; differentiation is covered by `liveContentType selects song/presentation/media/other assignment rows per output`.
+2. No OutputPreview content-type component test (MediaPreview covered); wiring at `OutputPreview.tsx:286–300`.
+3. `lyricsToSlidesWithDisplayFit` not called directly in unit tests (shared helper + song resolve + `lyricsToSlidesWithFit` pagination covered).
+4. Stale pages after post-build assignment edits → VRS-160; section markers → VRS-124.
+
+### Required fixes
+
+None.
+
+### Status transition
+
+Ticket + `docs/tickets/vrs-master` → **In review**. Not marked Complete; no PR opened (per review mandate).
