@@ -554,7 +554,7 @@ preview, safe-area validation, and an authoritative pagination output.
 ### VRS-120 — Add Measured Auto-Fit and Overflow Detection (Complete)
 Measure rendered text against the real output box; decide fit by measurement, not estimated character counts.
 
-### VRS-121 — Paginate Overflowing Content into Multiple Slides (In review)
+### VRS-121 — Paginate Overflowing Content into Multiple Slides (Complete)
 Overflow becomes additional slides through the shared pipeline; splits fall on sensible boundaries.
 
 ### VRS-122 — Add Carousel Navigation for Paginated Slides

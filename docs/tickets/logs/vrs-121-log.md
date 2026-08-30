@@ -380,3 +380,11 @@ Fixed before merge:
 1. **Side-by-side group scale** — `scriptureGroupFitContents` measures primary and secondary separately against the column box (no longer primary-only).
 2. **Add Flow / preview interim** — with `displayFit`, hook returns empty while aligning; ScriptureViewer skips preview push and disables Add to Flow until fit settles.
 3. **Verse-click ids** — `resolvePaginatedSlideId` maps continuous/per-verse base ids to `${base}:p0` after pagination.
+
+---
+
+## Completion Summary
+
+Merged via [PR #92](https://github.com/aoaye/versai-electron/pull/92).
+
+Delivered build-time `paginateGeneratedContent` into flat `ProjectSlide[]` with shared page metadata; lyrics and scripture (including ScriptureViewer) wired through display-fit + pagination; dual-fit / verse lockstep / zero-box / async guards; post-PASS fixes for side-by-side secondary scale, interim Add Flow blocking, and paginated verse-click ids. Residual: stacked dual gap approximation; MultiOutputPreview `cueSlides` API ready but not all live surfaces feed it yet.
