@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-156
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-30
 
 ---
@@ -179,3 +179,9 @@ Independent follow-up review after iteration-1 fixes. Focused rich-text suites: 
 Focused suites green (53 including slideDocuments). typecheck/lint 0.
 
 Independent confirmation: **PASS**.
+
+---
+
+## Completion Summary
+
+Shipped structured rich-text schema/ops, RichTextEditor + format/toolbar/inspector (Core Free), inert shared rendering on canvas and live outputs, fixed/shrink authored overflow, and markdown typing/paste without HTML persistence. Review closed selection remount, IME guards, shrink display scale, and layout textAlign projection. Merged as PR #84.
