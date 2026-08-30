@@ -5,7 +5,8 @@ import type {
 import {
   resolveAvailableBox,
   resolveDisplayTemplate,
-  resolvePaginationAuthority
+  resolvePaginationAuthority,
+  resolveVariant
 } from '../../../shared/displayTemplates'
 import type { ProjectSlide } from '../../../shared/types'
 import { createDomTextMeasurer } from './domTextMeasurer'
@@ -20,8 +21,8 @@ export interface LyricsDisplayFitContext {
 }
 
 /**
- * Primary song/lyrics → slides path with VRS-120 fit metadata when a display
- * template body region + AvailableBox can be resolved.
+ * Primary song/lyrics → slides path with VRS-120 fit metadata and VRS-121
+ * pagination when a display template body region + AvailableBox can be resolved.
  *
  * Uses pagination-authority geometry (default Audience) and content type
  * `presentation` until VRS-123 wires song-specific assignments. Falls back to
@@ -57,6 +58,15 @@ export async function lyricsToSlidesWithDisplayFit(
   })
   if (!box || box.width <= 0 || box.height <= 0) return base
 
+  // DOM measurer requires a document; non-jsdom callers keep bare lyrics slides.
+  if (typeof document === 'undefined') return base
+
+  const variant = resolveVariant({
+    template,
+    outputWidth: template.referenceWidth,
+    outputHeight: template.referenceHeight
+  })
+
   const measurer = createDomTextMeasurer({
     templateRevision: template.revision,
     referenceWidth: template.referenceWidth,
@@ -68,6 +78,9 @@ export async function lyricsToSlidesWithDisplayFit(
     region: body,
     box,
     measurer,
-    sourceGroupId: `lyrics:${idPrefix}`
+    sourceGroupId: `lyrics:${idPrefix}`,
+    authoritativeOutputId: authority,
+    templateRevision: template.revision,
+    variantKey: variant.variantId ?? undefined
   })
 }

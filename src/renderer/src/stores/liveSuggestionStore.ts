@@ -11,7 +11,8 @@ import type {
 } from '../../../shared/liveSuggestions/types'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
-import { buildScriptureSlides, verseBoundsFromList } from '../utils/scriptureSlides'
+import { verseBoundsFromList } from '../utils/scriptureSlides'
+import { buildScriptureSlidesWithDisplayFit } from '../utils/scriptureSlidesWithDisplayFit'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
 import { useBibleStore } from './bibleStore'
 import { usePresentationStore } from './presentationStore'
@@ -298,13 +299,21 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     )
 
     const bounds = verseBoundsFromList(verses)
-    const slides = buildScriptureSlides(verses, {
-      layout: settings.scriptureVerseLayout,
-      translationLabel,
-      rangeStart: bounds.rangeStart,
-      rangeEnd: bounds.rangeEnd,
-      referenceLabel: card.referenceLabel
-    })
+    const slides = await buildScriptureSlidesWithDisplayFit(
+      verses,
+      {
+        layout: settings.scriptureVerseLayout,
+        translationLabel,
+        rangeStart: bounds.rangeStart,
+        rangeEnd: bounds.rangeEnd,
+        referenceLabel: card.referenceLabel
+      },
+      {
+        templates: settings.displayTemplates,
+        assignments: settings.displayTemplateAssignments,
+        defaultPresentationFont: settings.defaultPresentationFont
+      }
+    )
 
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
     onPreview(`${card.referenceLabel} (${translationLabel})`, slides)

@@ -151,3 +151,23 @@ async function paginateGeneratedContent(
 5. Scripture: async `*WithDisplayFit`-style wrapper around `buildScriptureSlides` for continuous/overflowing verses; wire primary preview/add paths that already await async work where feasible.
 6. Feed authority page counts into `resolveSharedPageCounts` at validation call sites that already stub them.
 7. Verify go-live flat navigation with unique page ids; extend boundary grep; quality gates.
+
+---
+
+## Implementation notes
+
+**Updated:** 2026-08-30
+
+### What shipped
+
+- Extended `ProjectSlide` with generated-page fields (`pageIndex`, `pageCount`, `sourceSlideId`, `templateRevision`, `variantKey`, `contentHash`, `authoritativeOutputId`); VRS-120 fit fields retained; `fitOverflows` cleared once pages fit.
+- Added `extractDocumentRange` on the existing rich-text position model.
+- Added `paginateGeneratedContent` in `src/shared/textMeasurement/`: reuses `fitOrDetectOverflow` (or an injected group `resolvedScale`), then greedy-packs with break preference verse → paragraph → sentence → clause → word → grapheme. Helpers: `hashGeneratedContent`, `isGeneratedPageStale`, `authorityPageCountFromSlides`.
+- Lyrics: `lyricsToSlidesWithFit` fits the group then paginates each stanza; production entry remains `lyricsToSlidesWithDisplayFit`.
+- Scripture: new `buildScriptureSlidesWithFit` / `buildScriptureSlidesWithDisplayFit`; sync `buildScriptureSlides` unchanged. Wired ScriptureLibraryBrowser, SongLibraryBrowser scripture add, and liveSuggestionStore accept paths. Falls back to sync slides when `document` is unavailable (Node tests).
+- Validation / MultiOutputPreview continue to consume `authorityPageCount` into `resolveSharedPageCounts` (fixture editor still passes 1; live cues use `authorityPageCountFromSlides`).
+- Tests cover multi-page output, sentence breaks, fit-priority trade-offs, shared metadata, shared page counts, invalidation, authored exclusion audit, compositor boundary (`paginateGeneratedContent` banned in SlideStageContent), and flat id navigation.
+
+### Issues
+
+- `liveSuggestionStore` unit tests run without jsdom; DOM measurer threw until display-fit wrappers guard `typeof document === 'undefined'`.

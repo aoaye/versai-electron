@@ -353,6 +353,48 @@ export function documentFromPlainText(text: string): RichTextDocument {
   })
 }
 
+/**
+ * Extract the inclusive-start / exclusive-end document range as a new document.
+ * Built on the same position model as deleteRange — no second coordinate system.
+ */
+export function extractDocumentRange(
+  doc: RichTextDocument,
+  range: DocumentRange
+): RichTextDocument {
+  const source = doc.blocks.length > 0 ? doc : emptyDocument()
+  const normalized = normalizeRange(source, range)
+  if (isCollapsed(normalized)) {
+    return emptyDocument()
+  }
+
+  const start = normalized.start
+  const end = normalized.end
+
+  if (start.blockIndex === end.blockIndex) {
+    const block = source.blocks[start.blockIndex]!
+    const afterStart = splitBlockAt(block, start.offset).after
+    const slice = splitBlockAt({ ...block, spans: afterStart }, end.offset - start.offset).before
+    return normalizeRichText({
+      blocks: [{ ...block, spans: slice.length > 0 ? slice : [{ text: '' }] }]
+    })
+  }
+
+  const blocks: RichTextBlock[] = []
+  const startBlock = source.blocks[start.blockIndex]!
+  blocks.push({ ...startBlock, spans: splitBlockAt(startBlock, start.offset).after })
+
+  for (let i = start.blockIndex + 1; i < end.blockIndex; i++) {
+    blocks.push(cloneBlock(source.blocks[i]!))
+  }
+
+  const endBlock = source.blocks[end.blockIndex]!
+  blocks.push({ ...endBlock, spans: splitBlockAt(endBlock, end.offset).before })
+
+  return normalizeRichText({
+    blocks: blocks.length > 0 ? blocks : [{ type: 'paragraph', spans: [{ text: '' }] }]
+  })
+}
+
 /** Insert a structured document at range (used for markdown/HTML-free paste). */
 export function insertDocument(
   doc: RichTextDocument,

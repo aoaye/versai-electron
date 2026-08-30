@@ -18,7 +18,8 @@ import { useSongStore, useScriptureStore, useSettingsStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
-import { buildScriptureSlides, verseBoundsFromList } from '../../utils/scriptureSlides'
+import { verseBoundsFromList } from '../../utils/scriptureSlides'
+import { buildScriptureSlidesWithDisplayFit } from '../../utils/scriptureSlidesWithDisplayFit'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -373,14 +374,25 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
               const bounds = verseBoundsFromList(loadedVerses)
-              const slides = buildScriptureSlides(loadedVerses, {
-                layout: scriptureVerseLayout,
-                translationLabel,
-                rangeStart: bounds.rangeStart,
-                rangeEnd: bounds.rangeEnd,
-                referenceLabel: formatReference(selection.segments) || undefined
-              })
-              onAddScriptureToFlow(title, slides)
+              const settings = useSettingsStore.getState()
+              void (async () => {
+                const slides = await buildScriptureSlidesWithDisplayFit(
+                  loadedVerses,
+                  {
+                    layout: scriptureVerseLayout,
+                    translationLabel,
+                    rangeStart: bounds.rangeStart,
+                    rangeEnd: bounds.rangeEnd,
+                    referenceLabel: formatReference(selection.segments) || undefined
+                  },
+                  {
+                    templates: settings.displayTemplates,
+                    assignments: settings.displayTemplateAssignments,
+                    defaultPresentationFont: settings.defaultPresentationFont
+                  }
+                )
+                onAddScriptureToFlow(title, slides)
+              })()
             }
           }}
           title={

@@ -37,6 +37,7 @@ describe('VRS-120 dependency and call-site audits', () => {
     const text = readFileSync(file, 'utf8')
     expect(text).not.toMatch(/measureTextBlock/)
     expect(text).not.toMatch(/fitOrDetectOverflow/)
+    expect(text).not.toMatch(/paginateGeneratedContent/)
     expect(text).not.toMatch(/createDomTextMeasurer/)
     expect(text).not.toMatch(/createFakeTextMeasurer/)
     // Consume-only: applies resolvedFontScale metadata
@@ -53,8 +54,27 @@ describe('VRS-120 dependency and call-site audits', () => {
       const text = readFileSync(path.join(SRC_ROOT, rel), 'utf8')
       expect(text).toMatch(/measureAuthoredOverflowFromGeometry/)
       expect(text).not.toMatch(/fitOrDetectOverflow/)
+      expect(text).not.toMatch(/paginateGeneratedContent/)
       expect(text).not.toMatch(/createDomTextMeasurer/)
       expect(text).not.toMatch(/measureTextBlock\s*\(/)
     }
+  })
+
+  it('paginateGeneratedContent is only imported from generated lyrics/scripture wrappers', () => {
+    const allowed = new Set([
+      'shared/textMeasurement/paginateGeneratedContent.ts',
+      'shared/textMeasurement/index.ts',
+      'shared/types.ts',
+      'renderer/src/utils/lyricsToSlides.ts',
+      'renderer/src/utils/scriptureSlidesWithDisplayFit.ts'
+    ])
+    const hits: string[] = []
+    for (const file of walk(SRC_ROOT)) {
+      const text = readFileSync(file, 'utf8')
+      if (!text.includes('paginateGeneratedContent')) continue
+      const fromSrc = path.relative(SRC_ROOT, file).replaceAll('\\', '/')
+      if (!allowed.has(fromSrc)) hits.push(fromSrc)
+    }
+    expect(hits).toEqual([])
   })
 })

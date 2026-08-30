@@ -23,7 +23,7 @@ export interface TemplateOutputsValidation {
   /** Flattened actionable diagnostics (warnings never block Go Live). */
   diagnostics: TemplateDiagnostic[]
   paginationAuthority: DisplayOutputId
-  /** Stub shared page counts when authority page count is supplied. */
+  /** Shared page counts when authority page count is supplied (from pagination). */
   pageCounts?: Record<DisplayOutputId, number>
 }
 
@@ -48,10 +48,10 @@ export function validateTemplateAgainstOutputs(args: {
   template: DisplayTemplate
   outputs?: OutputAspectDescriptor[]
   assignments?: DisplayTemplateAssignments
-  /** Authority page count stub for multi-output page-count contract tests. */
+  /** Authority page count from generated pagination metadata. */
   authorityPageCount?: number
   /**
-   * Optional per-output "fits at minimum" overrides (VRS-120 will supply measurement).
+   * Optional per-output "fits at minimum" overrides.
    * When omitted, inferred from available-box area > 0 on the primary body region.
    */
   fitsAtMinimum?: Partial<Record<DisplayOutputId, boolean>>
