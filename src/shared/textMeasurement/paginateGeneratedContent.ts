@@ -20,6 +20,7 @@ import type { TextMeasureBoxPx, TextMeasurer } from './types'
 export type PaginateSlideBase = GeneratedFitSlideBase & {
   id: string
   text?: string
+  roleContent?: Partial<Record<string, string>>
   scripture?: {
     primary?: { text?: string; reference?: string; label?: string }
     secondary?: { text?: string; reference?: string; label?: string }
@@ -506,6 +507,22 @@ function applyPageContent<T extends PaginateSlideBase>(
     ...base,
     richText: pageDoc,
     text: body
+  }
+  // Keep roleContent in sync with the page body so caption/body regions do not
+  // keep the full pre-pagination cue text on every page (VRS-123).
+  if (base.roleContent) {
+    const previousBody = base.roleContent.body ?? base.text ?? ''
+    const roleContent: NonNullable<PaginateSlideBase['roleContent']> = {
+      ...base.roleContent,
+      body
+    }
+    if (
+      base.roleContent.caption !== undefined &&
+      (base.roleContent.caption === previousBody || base.roleContent.caption === (base.text ?? ''))
+    ) {
+      roleContent.caption = body
+    }
+    next.roleContent = roleContent
   }
   if (base.scripture?.primary) {
     const primary = { ...base.scripture.primary, text: body }

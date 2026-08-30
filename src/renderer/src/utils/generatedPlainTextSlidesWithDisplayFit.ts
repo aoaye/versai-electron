@@ -176,6 +176,21 @@ function resolveGeneratedPlainTextDisplayFit(
 }
 
 /**
+ * Stamp the assignment-matrix row used for generation so live/preview resolve
+ * works without an agenda item (library transient cues).
+ */
+export function withGeneratedContentType(
+  slides: ProjectSlide[],
+  contentType: DisplayContentType
+): ProjectSlide[] {
+  return slides.map((slide) =>
+    slide.generatedContentType === contentType
+      ? slide
+      : { ...slide, generatedContentType: contentType }
+  )
+}
+
+/**
  * Fit + paginate generated plain-text slides using the assignment matrix row for
  * `context.contentType`. Authored slides are returned unchanged. Falls back to
  * input slides when template/box/DOM context is unavailable.
@@ -185,10 +200,13 @@ export async function fitGeneratedPlainTextSlidesWithDisplayFit(
   context: GeneratedDisplayFitContext
 ): Promise<ProjectSlide[]> {
   if (slides.length === 0) return slides
-  if (slides.some(isAuthoredSlideExemptFromGeneratedPagination)) return slides
+  if (slides.some(isAuthoredSlideExemptFromGeneratedPagination)) {
+    return withGeneratedContentType(slides, context.contentType)
+  }
 
   const fit = resolveGeneratedPlainTextDisplayFit(context)
-  if (!fit) return slides
+  if (!fit) return withGeneratedContentType(slides, context.contentType)
 
-  return fitAndPaginateGeneratedPlainTextSlides(slides, fit, context.contentType)
+  const pages = await fitAndPaginateGeneratedPlainTextSlides(slides, fit, context.contentType)
+  return withGeneratedContentType(pages, context.contentType)
 }

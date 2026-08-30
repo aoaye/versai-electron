@@ -6,6 +6,7 @@ import {
   migrateLegacyDisplaySettings,
   normaliseDisplayTemplates,
   resolveDisplayTemplate,
+  resolveContentTypeForCue,
   cloneBuiltinDisplayTemplate
 } from '../../../src/shared/displayTemplates'
 
@@ -175,6 +176,28 @@ describe('displayTemplates', () => {
         contentType: 'other'
       }).id
     ).toBe(BUILTIN_TEMPLATE_IDS.scriptureLowerThird)
+  })
+
+  it('resolveContentTypeForCue prefers item type, then slide stamp, then fallback', () => {
+    expect(
+      resolveContentTypeForCue({
+        itemType: 'media',
+        slide: { id: 's', text: 'x', generatedContentType: 'song' }
+      })
+    ).toBe('media')
+    expect(
+      resolveContentTypeForCue({
+        itemType: undefined,
+        slide: { id: 's', text: 'lyrics', generatedContentType: 'song' }
+      })
+    ).toBe('song')
+    expect(resolveContentTypeForCue({ slide: { id: 's', text: 'plain' } })).toBe('presentation')
+    expect(
+      resolveContentTypeForCue({
+        itemType: 'song',
+        slide: { id: 's', text: 'x', contentKind: 'scripture' }
+      })
+    ).toBe('scripture')
   })
 
   it('scripture slide wins over mismatched explicit contentType', () => {

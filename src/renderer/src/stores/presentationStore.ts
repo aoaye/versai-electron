@@ -91,6 +91,10 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     syncLiveOutputText(activePreviewText)
     if (activeServiceId) {
       useServiceFlowStore.getState().setLiveId(activeServiceId)
+    } else {
+      // Transient library go-live: clear stale agenda liveId so payloads use
+      // slide.generatedContentType instead of a previous item's matrix row.
+      useServiceFlowStore.getState().setLiveId('')
     }
     useMediaStore.getState().goLiveBackgroundMedia()
     get().setupAutoAdvance()

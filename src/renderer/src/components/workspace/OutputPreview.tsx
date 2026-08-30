@@ -16,7 +16,10 @@ import { usePresentLive } from '../../live/usePresentLive'
 import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
 import { isScriptureSlide } from '../../../../shared/scriptureSlide'
 import { findDegradedSecondaryStatus } from '../../../../shared/scriptureAlignment'
-import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
+import {
+  resolveDisplayTemplate,
+  resolveContentTypeForCue
+} from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 
@@ -283,8 +286,14 @@ export const OutputPreview: React.FC = () => {
   )
   const previewItem = activeId ? items.find((item) => item.id === activeId) : undefined
   const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
-  const previewContentType: DisplayContentType | undefined = previewItem?.type
-  const liveContentType: DisplayContentType | undefined = liveItem?.type
+  const previewContentType: DisplayContentType = resolveContentTypeForCue({
+    itemType: previewItem?.type,
+    slide: activePreviewSlide
+  })
+  const liveContentType: DisplayContentType = resolveContentTypeForCue({
+    itemType: liveItem?.type,
+    slide: activeLiveSlide
+  })
   const previewTemplate = resolveDisplayTemplate({
     templates: displayTemplates,
     assignments: displayTemplateAssignments,

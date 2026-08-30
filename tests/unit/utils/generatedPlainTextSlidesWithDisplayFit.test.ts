@@ -2,6 +2,7 @@ import { createBlankDisplayTemplate } from '../../../src/shared/displayTemplates
 import {
   BUILTIN_TEMPLATE_IDS,
   defaultDisplayTemplateAssignments,
+  normaliseDisplayTemplates,
   resolveDisplayTemplate
 } from '../../../src/shared/displayTemplates'
 import { documentPlainText } from '../../../src/shared/slideDocuments'
@@ -158,5 +159,28 @@ describe('generated plain-text display fit (VRS-123)', () => {
       withGeneratedRoleContent(s, { title: 'Amazing Grace' })
     )
     expect(withRoles[0]?.roleContent?.title).toBe('Amazing Grace')
+  })
+
+  it('stamps generatedContentType song so transient preview resolves the song row', async () => {
+    const { fitGeneratedPlainTextSlidesWithDisplayFit } =
+      await import('../../../src/renderer/src/utils/generatedPlainTextSlidesWithDisplayFit')
+    const slides = await fitGeneratedPlainTextSlidesWithDisplayFit(
+      [{ id: 's1', text: 'Short lyric line' }],
+      { contentType: 'song' }
+    )
+    expect(slides[0]?.generatedContentType).toBe('song')
+    const resolved = resolveDisplayTemplate({
+      templates: normaliseDisplayTemplates(undefined),
+      assignments: {
+        defaults: {
+          song: BUILTIN_TEMPLATE_IDS.lowerThird,
+          presentation: BUILTIN_TEMPLATE_IDS.presentationFullscreen
+        }
+      },
+      outputId: 'audience',
+      slide: slides[0],
+      contentType: slides[0]?.generatedContentType
+    })
+    expect(resolved.id).toBe(BUILTIN_TEMPLATE_IDS.lowerThird)
   })
 })

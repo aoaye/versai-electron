@@ -176,6 +176,12 @@ export interface ProjectSlide {
   variantKey?: string
   contentHash?: string
   authoritativeOutputId?: import('./displayTemplates/types').DisplayOutputId
+  /**
+   * Assignment-matrix row used when this slide was generated (VRS-123).
+   * Lets payloads/preview resolve song/other/media without a live agenda item
+   * (library transient go-live / preview).
+   */
+  generatedContentType?: import('./displayTemplates/types').DisplayContentType
 }
 
 export interface ProjectData {

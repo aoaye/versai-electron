@@ -16,9 +16,23 @@ import type {
 
 export function contentTypeForSlide(slide?: ProjectSlide | null): DisplayContentType {
   if (isScriptureSlide(slide)) return 'scripture'
+  if (slide?.generatedContentType) return slide.generatedContentType
   // Fallback when no live/active ProjectItem.type is threaded (VRS-123). Prefer
   // explicit `contentType` / `liveContentType` for song/media/other/presentation.
   return 'presentation'
+}
+
+/**
+ * Resolve the assignment-matrix row for live/preview: agenda item type wins,
+ * then slide-stamped generatedContentType, then slide heuristics.
+ */
+export function resolveContentTypeForCue(args: {
+  itemType?: DisplayContentType | null
+  slide?: ProjectSlide | null
+}): DisplayContentType {
+  if (isScriptureSlide(args.slide)) return 'scripture'
+  if (args.itemType) return args.itemType
+  return contentTypeForSlide(args.slide)
 }
 
 export function resolveTemplateId(

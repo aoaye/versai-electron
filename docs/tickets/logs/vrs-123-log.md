@@ -208,3 +208,13 @@ None.
 ### Status transition
 
 Ticket + `docs/tickets/vrs-master` → **In review**. Not marked Complete; no PR opened (per review mandate).
+
+---
+
+## Post-PASS Bugbot residuals (2026-08-31)
+
+Fixed before merge:
+
+1. **Transient go-live stale `liveContentType`** — clear `liveId` when no agenda selection; stamp `generatedContentType` on generated slides; `resolveContentTypeForCue` prefers item type then slide stamp.
+2. **Caption/body across pages** — `applyPageContent` syncs `roleContent.body` / matching `caption` to each page’s text.
+3. **Library song preview row** — OutputPreview uses `resolveContentTypeForCue` so stamped `song` slides resolve the song matrix row without an active agenda item.

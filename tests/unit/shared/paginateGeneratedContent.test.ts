@@ -59,6 +59,35 @@ describe('paginateGeneratedContent (VRS-121)', () => {
     expect(pages.every((p) => p.fitOverflows === false)).toBe(true)
   })
 
+  it('slices roleContent body and caption to each page text', async () => {
+    const region = autoFitRegion({ sizeMode: 'fixed', preferredSizePt: 48 })
+    const text = 'First sentence here. Second sentence follows. Third sentence ends the cue.'
+    const content = documentFromPlainText(text)
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (doc, _r, box) => (documentPlainText(doc).length / 22) * box.height
+    })
+    const pages = await paginateGeneratedContent({
+      slide: {
+        id: 'caption-cue',
+        text,
+        roleContent: { body: text, caption: text, title: 'Cue Title' }
+      },
+      content,
+      region,
+      box: { width: 400, height: 100 },
+      measurer,
+      sourceSlideId: 'caption-cue',
+      authoritativeOutputId: 'audience',
+      templateRevision: 1
+    })
+    expect(pages.length).toBeGreaterThan(1)
+    for (const page of pages) {
+      expect(page.roleContent?.body).toBe(page.text)
+      expect(page.roleContent?.caption).toBe(page.text)
+      expect(page.roleContent?.title).toBe('Cue Title')
+    }
+  })
+
   it('prefers sentence-boundary breaks on fixture text', async () => {
     const region = autoFitRegion({ sizeMode: 'fixed' })
     const text =
