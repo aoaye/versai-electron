@@ -155,3 +155,11 @@ Independent reviewer (did not author the code). Verified against ticket ACs, Ite
 **Residual (non-blocking, already in risks)**
 
 - Editor hardcodes non-authority `fitsAtMinimum: false` until VRS-120 measurement — intentional stub so overflow UI is exercised; live Go Live still needs real `outputAspects`.
+
+---
+
+## Completion Summary
+
+Merged via [PR #90](https://github.com/aoaye/versai-electron/pull/90).
+
+Delivered sparse aspect variants with deterministic resolve/materialize (exact, inherited, scale, letterbox, crop, variant-required), `AvailableBox` and pagination authority stubs for VRS-120/121, editor aspect switcher + multi-output preview with shared page counts and non-authority overflow warnings, and payload wiring that materializes the matching variant when `outputAspects` is set. Iteration 1 CHANGES_REQUIRED (TS2790, declared-family short-circuit, invisible overflow, missing payload test) fixed in Iteration 2; independent review PASS. Residual: save-time geometry validation still targets base regions; live measurement remains VRS-120.

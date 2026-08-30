@@ -547,7 +547,7 @@ semantics to generated content.
 Visual drag/resize editor with numeric inspector, safe areas, snapping, undo/redo, compositor preview, and
 content-type/output assignments.
 
-### VRS-159 — Add Responsive Template Variants and Multi-Output Validation (In review)
+### VRS-159 — Add Responsive Template Variants and Multi-Output Validation (Complete)
 16:9, 16:10, 4:3, portrait, ultrawide and custom variants with deterministic fallback, simultaneous output
 preview, safe-area validation, and an authoritative pagination output.
 
