@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-121
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In progress
+**Status:** In review
 **Updated:** 2026-08-30
 
 ---
@@ -171,3 +171,62 @@ async function paginateGeneratedContent(
 ### Issues
 
 - `liveSuggestionStore` unit tests run without jsdom; DOM measurer threw until display-fit wrappers guard `typeof document === 'undefined'`.
+
+---
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-08-30  
+**Reviewer:** Independent agent (did not author the diff)  
+**Overall verdict:** **CHANGES_REQUIRED**
+
+### Quality gates (evidence)
+
+| Gate                | Result               | Evidence                                                                                                                                                                                                                         |
+| ------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck` | PASS (0 errors)      | exit 0; `typecheck:node` + `typecheck:web`                                                                                                                                                                                       |
+| `npm run lint`      | PASS (0 warnings)    | exit 0                                                                                                                                                                                                                           |
+| `npm test`          | PASS on clean re-run | First full run: 1 unrelated flake in `tests/unit/retrieval/vectorIndex.test.ts` (VRS-128 timeout / ENOTEMPTY). Focused VRS-121 suites: 14/14 pass. Flaky test alone: pass. Full suite re-run: **197 passed, 1 skipped, exit 0**. |
+
+### Acceptance criteria verification
+
+| AC                                                               | Verdict                    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overflow → N slides with `pageIndex`/`pageCount` (fake measurer) | **Met (unit)**             | `paginateGeneratedContent.ts` pack loop ~478–552; test `overflowing content produces N slides with correct pageIndex/pageCount`                                                                                                                                                                                                                                                                                                                                                                                              |
+| Sentence-boundary breaks when possible                           | **Met**                    | `chooseBreakOffset` tiers ~262–284 + `segmentSentences`; test `prefers sentence-boundary breaks on fixture text`                                                                                                                                                                                                                                                                                                                                                                                                             |
+| preserve-font / balanced / minimize-pages trade-offs             | **Met**                    | Reuses `fitOrDetectOverflow` / floor; test `preserve-font, balanced, and minimize-pages trade scale vs page count`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| One resolved scale + matching metadata per source group          | **Met**                    | `stampPageMetadata` ~307–345; lyrics/scripture pass shared `resolvedScale`; test `stamps shared scale and matching metadata on every page`                                                                                                                                                                                                                                                                                                                                                                                   |
+| Shared page ids/counts across outputs for one cue                | **Partial**                | Algorithm paginates once at authority (`authoritativeOutputId`); test `Audience/Stage/Stream share authority page ids and counts…` via `resolveSharedPageCounts`. **Gap:** `authorityPageCountFromSlides` is never called in production (only exported + tested). Fixture editor still hardcodes `authorityPageCount={1}` (`DisplayTemplateEditor.tsx` ~715–717). Log claim “live cues use authorityPageCountFromSlides” is **false**. For paths that do paginate, identical ids/counts hold by one shared `ProjectSlide[]`. |
+| Invalidation via content/template/variant/authority/font hashes  | **Met (helper)**           | `hashGeneratedContent` / `isGeneratedPageStale` in `generatedPageHash.ts`; test `detects stale pages when content/template/variant/authority/font hash changes`. Font covered via `fontFamily` in content hash + optional `fontHash`. No production caller of `isGeneratedPageStale` yet — regeneration is rebuild-on-change.                                                                                                                                                                                                |
+| Authored never paginated                                         | **Met (call-site)**        | Boundary test `paginateGeneratedContent is only imported from generated lyrics/scripture wrappers`; authored overflow callers forbid import. Unit test `never paginates authored-shaped native slides` is soft (does not invoke/reject). No runtime guard on `elements[]`.                                                                                                                                                                                                                                                   |
+| Live navigation via flat unique page ids                         | **Met (characterization)** | Ids `${sourceSlideId}:p${pageIndex}` (`stampPageMetadata` ~325); `presentationStore.nextSlide` walks flat `liveSlides` by id (~106–125). Test `flat navigation works with unique page ids (presentationStore walk)` simulates that walk.                                                                                                                                                                                                                                                                                     |
+| No paginate/measure in compositor                                | **Met**                    | `textMeasurementBoundary.test.ts`: `SlideStageContent` must not match `paginateGeneratedContent` / `measureTextBlock` / measurers; still matches `resolvedFontScale`.                                                                                                                                                                                                                                                                                                                                                        |
+| typecheck / lint / test                                          | **Met**                    | See gates above (test after flake re-run).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+### End-to-end path audit (claim vs behaviour)
+
+- **Lyrics:** `lyricsToSlidesWithDisplayFit` → fit → `paginateGeneratedContent` — wired in App / `useAddToAgenda`. OK.
+- **Scripture (wired):** `buildScriptureSlidesWithDisplayFit` — `ScriptureLibraryBrowser`, SongLibraryBrowser scripture add, `liveSuggestionStore`. OK for those callers.
+- **Scripture (primary workspace — FAIL):** App `activeLibraryTab === 'scriptures'` renders `ScriptureViewer` (`App.tsx` ~2291–2297), which builds slides via `useAlignedScriptureSlides` → sync `buildScriptureSlides` / `buildAlignedScriptureSlides` **without** display-fit or pagination (`ScriptureViewer.tsx` ~104–120, ~149–157). Those slides feed `onPreviewScripture` → go-live. Design review listed this call site; it was not wired. Overflowing continuous scripture therefore stays **one slide** on the main operator path.
+
+### Seven dimensions
+
+| Dimension    | Verdict              | Notes                                                                                                                                                                                                                                      |
+| ------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| UX           | **CHANGES_REQUIRED** | Main Scriptures tab preview/go-live does not expose multi-page pagination; operator cannot advance overflow pages for that path. Lyrics OK.                                                                                                |
+| Correctness  | **CHANGES_REQUIRED** | Core paginator meets unit ACs; primary scripture E2E path does not deliver overflow→N pages. Log overclaims `authorityPageCountFromSlides` on live cues.                                                                                   |
+| Edge cases   | **PASS**             | Empty content, zero box, grapheme progress, `document` undefined guard, maxPages loop guard covered by design/impl. Dual secondary uses length-ratio lockstep (not verse-marker sync) — acceptable for this ticket if documented.          |
+| Performance  | **PASS**             | Build-time only; compositor/live banned from paginate/measure (boundary tests).                                                                                                                                                            |
+| Testing      | **CHANGES_REQUIRED** | Strong fake-measurer coverage of algorithm + lyrics WithFit + boundary grep. Missing production test for `buildScriptureSlidesWithFit`; authored exclusion test does not exercise reject; no coverage that ScriptureViewer path paginates. |
+| Architecture | **PASS**             | Shared `paginateGeneratedContent`, reuses VRS-120 fit, process-neutral measurer, flat `ProjectSlide[]`, thin display-fit wrappers. Helpers exported for invalidation/shared counts are unused in prod — fine once claims are honest.       |
+| Consistency  | **CHANGES_REQUIRED** | Two scripture slide pipelines: LibraryBrowser/suggestion paginate; ScriptureViewer/aligned hook do not. Same product surface should not diverge.                                                                                           |
+
+### Concrete fixes required
+
+1. **Wire the primary scripture path:** Route `useAlignedScriptureSlides` / `ScriptureViewer` preview (and preferably `buildAlignedScriptureSlides`) through `buildScriptureSlidesWithDisplayFit` (or equivalent fit+paginate after alignment) with template/assignments/font context, so App Scriptures tab → preview → go-live produces the same page metadata as LibraryBrowser.
+2. **Fix or fulfill the shared-counts claim:** Either call `authorityPageCountFromSlides` where live/validation cues feed `resolveSharedPageCounts`, or correct implementation notes so they do not claim live cues use that helper; keep fixture `authorityPageCount={1}` explicitly scoped to editor fixtures.
+3. **Tests:** Add a unit test that `buildScriptureSlidesWithFit` (fake measurer) yields multi-page continuous scripture; add a regression that the ScriptureViewer/aligned build path (or its shared helper) invokes pagination when DOM/template context exists. Optionally harden authored exclusion with a runtime `elements` guard or a stronger static audit assertion.
+
+### Unrelated noise
+
+- One-time VRS-128 `vectorIndex` timeout under full coverage; not caused by this diff; passed on re-run.
