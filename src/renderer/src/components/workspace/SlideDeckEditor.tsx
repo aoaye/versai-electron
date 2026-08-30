@@ -1,5 +1,18 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent
+} from '@dnd-kit/core'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import {
   Plus,
   Trash,
   Copy,
@@ -9,15 +22,23 @@ import {
   X,
   Image,
   TextT,
-  FileImage
+  FileImage,
+  PaintBrush,
+  Square
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { dropInsertBeforeIndex } from '../../../../shared/orderedSelection'
 import {
+  buildBulkDuplicateSlides,
+  buildBulkRemoveSlides,
+  buildBulkReorderSlides,
   createPasteCommand,
+  DECK_CLIPBOARD_VERSION,
   imageClipboardPayload,
   parseDeckClipboard,
   projectNativeDeckForPresentation,
+  serializeDeckClipboard,
   serializeNativeDeckEnvelope,
   stableUuid,
   syncEditorSlidesIntoDocument,
@@ -39,6 +60,7 @@ import {
 import { duplicateSlide, moveSlide } from '../../utils/slideListOps'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { useDeckEditorHistory } from '../../hooks/useDeckEditorHistory'
+import { useOrderedSelection } from '../../hooks/useOrderedSelection'
 import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from '../../keyboard'
 
 export interface SlideDeckEditorProps {
@@ -64,6 +86,139 @@ const TEXT_COLOR_PRESETS = [
   { name: 'Sky', value: '#7dd3fc' }
 ]
 
+interface SortableSlideCardProps {
+  slide: ProjectSlide
+  index: number
+  total: number
+  isSelected: boolean
+  isCursor: boolean
+  showInsertBefore: boolean
+  showInsertAfter: boolean
+  isDragActive: boolean
+  onSelect: (event: React.MouseEvent) => void
+  onMove: (direction: 'up' | 'down', event: React.MouseEvent) => void
+  onDuplicate: (event: React.MouseEvent) => void
+  onDelete: (event: React.MouseEvent) => void
+}
+
+const SortableSlideCard: React.FC<SortableSlideCardProps> = ({
+  slide,
+  index,
+  total,
+  isSelected,
+  isCursor,
+  showInsertBefore,
+  showInsertAfter,
+  isDragActive,
+  onSelect,
+  onMove,
+  onDuplicate,
+  onDelete
+}) => {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: slide.id
+  })
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging || (isDragActive && isSelected) ? 0.45 : 1
+  }
+
+  return (
+    <div className="relative">
+      {showInsertBefore && (
+        <div
+          className="absolute -top-[5px] left-0 right-0 h-0.5 rounded bg-action-primary z-10 pointer-events-none"
+          aria-hidden
+        />
+      )}
+      {showInsertAfter && (
+        <div
+          className="absolute -bottom-[5px] left-0 right-0 h-0.5 rounded bg-action-primary z-10 pointer-events-none"
+          aria-hidden
+        />
+      )}
+      <div
+        ref={setNodeRef}
+        style={style}
+        aria-selected={isSelected}
+        aria-current={isCursor ? 'true' : undefined}
+        onClick={onSelect}
+        {...attributes}
+        {...listeners}
+        role="option"
+        className={`w-full aspect-video border rounded p-xs flex flex-col justify-between cursor-grab active:cursor-grabbing transition-all relative select-none group/card ${
+          isSelected
+            ? 'border-action-primary bg-background shadow-sm ring-1 ring-action-primary/30'
+            : 'border-border-subtle bg-background/50 hover:bg-background hover:border-border'
+        } ${isCursor && isSelected ? 'ring-2 ring-action-primary/50' : ''}`}
+      >
+        <div className="flex-1 flex items-center justify-center p-2xs overflow-hidden">
+          {slide.layout === 'image-only' ? (
+            <div className="text-[10px] text-text-muted flex items-center gap-3xs">
+              <FileImage size={12} /> Image
+            </div>
+          ) : (
+            <span className="text-[7px] text-text-secondary font-semibold text-center line-clamp-3 select-none pointer-events-none break-all">
+              {slide.text}
+            </span>
+          )}
+        </div>
+        <div className="flex justify-between items-center text-[7px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
+          <span>Slide {index + 1}</span>
+          <div
+            className="flex gap-2xs opacity-0 group-hover/card:opacity-100 transition-opacity"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={(e) => onMove('up', e)}
+              disabled={index === 0}
+              className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
+              title="Move Up"
+            >
+              <ArrowUp size={8} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={(e) => onMove('down', e)}
+              disabled={index === total - 1}
+              className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
+              title="Move Down"
+            >
+              <ArrowDown size={8} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onDuplicate}
+              className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-action-primary border-0 bg-transparent cursor-pointer"
+              title="Duplicate"
+            >
+              <Copy size={8} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onDelete}
+              className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-status-danger border-0 bg-transparent cursor-pointer"
+              title="Delete"
+            >
+              <Trash size={8} />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   deck,
   onSave,
@@ -82,17 +237,23 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   )
   const history = useDeckEditorHistory(initialDocument)
   const lastSlideTextSelectionRef = useRef('0:0')
+  const idSeqRef = useRef(0)
+  const mintEditorId = useCallback((prefix: string, detail = ''): string => {
+    idSeqRef.current += 1
+    return stableUuid(`deck-editor:${prefix}:${idSeqRef.current}:${detail}`)
+  }, [])
   const slides = useMemo(
     () => withEditorSlideDefaults(projectNativeDeckForPresentation(history.document)),
     [history.document]
   )
+  const orderedIds = useMemo(() => slides.map((slide) => slide.id), [slides])
+  const selection = useOrderedSelection(initialDeck.slides[0]?.id || null)
   const [title, setTitle] = useState(deck.title)
   const [savedTitle, setSavedTitle] = useState(deck.title)
-  const [storedSelectedSlideId, setSelectedSlideId] = useState<string>(
-    () => initialDeck.slides[0]?.id || ''
-  )
   const [loop, setLoop] = useState<boolean>(initialDeck.loop)
   const [savedLoop, setSavedLoop] = useState(initialDeck.loop)
+  const [activeDragId, setActiveDragId] = useState<string | null>(null)
+  const [overDragId, setOverDragId] = useState<string | null>(null)
   const isDirty = history.isDirty || title !== savedTitle || loop !== savedLoop
 
   useEffect(() => {
@@ -107,10 +268,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const selectedSlideId = slides.some((slide) => slide.id === storedSelectedSlideId)
-    ? storedSelectedSlideId
-    : slides[0]?.id || ''
+  useEffect(() => {
+    selection.reconcile(orderedIds)
+    // Reconcile only when the slide id list changes (reorder/add/delete/open).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderedIds.join('\0')])
+
+  const selectedSlideId = selection.primaryId ?? orderedIds[0] ?? ''
   const activeSlide = slides.find((slide) => slide.id === selectedSlideId)
+  const selectedCount = selection.selectedCount
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 }
+    })
+  )
 
   const updateActiveSlide = useCallback(
     (fields: Partial<Omit<ProjectSlide, 'id'>>, typingSelectionKey?: string): void => {
@@ -148,9 +319,29 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     toast('Applied to all slides', 'success')
   }
 
-  // Slide CRUD Actions
+  const applyFieldsToSelection = useCallback(
+    (fields: Partial<Omit<ProjectSlide, 'id' | 'text'>>, label: string): void => {
+      if (selection.selectedIds.length === 0) return
+      const projected = slides.map((slide) =>
+        selection.selectedIds.includes(slide.id) ? { ...slide, ...fields } : slide
+      )
+      const nextDocument = syncEditorSlidesIntoDocument(projected, history.document)
+      const commands: DeckCommand[] = selection.selectedIds.flatMap((slideId) => {
+        const slide = nextDocument.slides.find((candidate) => candidate.id === slideId)
+        return slide ? [{ type: 'updateSlide' as const, slideId, slide }] : []
+      })
+      if (commands.length === 0) return
+      history.dispatch(commands.length === 1 ? commands[0]! : { type: 'compound', commands })
+      toast(
+        `Applied ${label} to ${commands.length} slide${commands.length === 1 ? '' : 's'}`,
+        'success'
+      )
+    },
+    [history, selection.selectedIds, slides, toast]
+  )
+
   const handleAddSlide = (): void => {
-    const newId = stableUuid(`deck-editor:add:${Date.now()}:${Math.random()}`)
+    const newId = mintEditorId('add')
     const newSlide: ProjectSlide = {
       id: newId,
       text: `Slide ${slides.length + 1} Content`,
@@ -165,13 +356,13 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
     const nativeSlide = nextDocument.slides.find((slide) => slide.id === newId)
     if (!nativeSlide) return
     history.dispatch({ type: 'insertSlide', slide: nativeSlide, index: slides.length })
-    setSelectedSlideId(newId)
+    selection.replace(newId)
     toast('Added new slide', 'success')
   }
 
   const handleDuplicateSlide = (slide: ProjectSlide, e: React.MouseEvent): void => {
     e.stopPropagation()
-    const newId = stableUuid(`deck-editor:duplicate:${Date.now()}:${Math.random()}`)
+    const newId = mintEditorId('duplicate', slide.id)
     const updated = duplicateSlide(slides, slide, newId)
 
     const nextDocument = syncEditorSlidesIntoDocument(updated, history.document)
@@ -182,27 +373,72 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       slide: nativeSlide,
       index: updated.findIndex((candidate) => candidate.id === newId)
     })
-    setSelectedSlideId(newId)
+    selection.replace(newId)
     toast('Duplicated slide', 'success')
   }
 
+  const deleteSlideIds = useCallback(
+    (ids: readonly string[]): boolean => {
+      if (ids.length === 0) return false
+      const command = buildBulkRemoveSlides(orderedIds, ids)
+      if (!command) {
+        toast('Decks must have at least one slide', 'danger')
+        return false
+      }
+      const orderedBefore = orderedIds
+      history.dispatch(command)
+      selection.afterDelete(orderedBefore, ids)
+      toast(ids.length === 1 ? 'Deleted slide' : `Deleted ${ids.length} slides`, 'success')
+      return true
+    },
+    [history, orderedIds, selection, toast]
+  )
+
   const handleDeleteSlide = (id: string, e: React.MouseEvent): void => {
     e.stopPropagation()
-    if (slides.length <= 1) {
-      toast('Decks must have at least one slide', 'danger')
-      return
-    }
-
-    const updated = slides.filter((s) => s.id !== id)
-    history.dispatch({ type: 'removeSlide', slideId: id })
-
-    if (selectedSlideId === id) {
-      const deletedIndex = slides.findIndex((s) => s.id === id)
-      const nextActiveIndex = deletedIndex === 0 ? 0 : deletedIndex - 1
-      setSelectedSlideId(updated[nextActiveIndex]?.id || '')
-    }
-    toast('Deleted slide', 'success')
+    deleteSlideIds([id])
   }
+
+  const handleBulkDelete = useCallback((): void => {
+    deleteSlideIds(selection.selectedIds)
+  }, [deleteSlideIds, selection.selectedIds])
+
+  const handleBulkDuplicate = useCallback((): void => {
+    const { command, newIds } = buildBulkDuplicateSlides(
+      history.document.slides,
+      selection.selectedIds
+    )
+    if (newIds.length === 0) return
+    history.dispatch(command)
+    selection.replace(newIds[newIds.length - 1]!)
+    toast(
+      newIds.length === 1 ? 'Duplicated slide' : `Duplicated ${newIds.length} slides`,
+      'success'
+    )
+  }, [history, selection, toast])
+
+  const handleBulkCopy = useCallback(async (): Promise<void> => {
+    const nativeSlides = history.document.slides.filter((slide) =>
+      selection.selectedIds.includes(slide.id)
+    )
+    if (nativeSlides.length === 0 || !navigator.clipboard?.writeText) return
+    try {
+      await navigator.clipboard.writeText(
+        serializeDeckClipboard({
+          version: DECK_CLIPBOARD_VERSION,
+          kind: 'slides',
+          slides: nativeSlides
+        })
+      )
+      toast(
+        nativeSlides.length === 1 ? 'Copied slide' : `Copied ${nativeSlides.length} slides`,
+        'success'
+      )
+    } catch (err) {
+      console.error('Failed to copy slides:', err)
+      toast('Unable to write clipboard', 'danger')
+    }
+  }, [history.document.slides, selection.selectedIds, toast])
 
   const handleMoveSlide = (id: string, direction: 'up' | 'down', e: React.MouseEvent): void => {
     e.stopPropagation()
@@ -225,7 +461,7 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
         const command = createPasteCommand(internal.value, selectedSlideId)
         history.dispatch(command)
         if (command.type === 'pasteSlides' && command.slides[0]) {
-          setSelectedSlideId(command.slides[0].id)
+          selection.replace(command.slides[0].id)
         }
         return
       }
@@ -253,7 +489,30 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       console.error('Failed to paste deck content:', err)
       toast('Unable to read clipboard content', 'danger')
     }
-  }, [history, selectedSlideId, toast, updateActiveSlide])
+  }, [history, selectedSlideId, selection, toast, updateActiveSlide])
+
+  const moveSelectionCursor = useCallback(
+    (delta: number, extend: boolean): boolean => {
+      if (orderedIds.length === 0) return true
+      const currentId = selection.cursorId ?? selection.primaryId ?? orderedIds[0]!
+      const currentIndex = Math.max(0, orderedIds.indexOf(currentId))
+      const nextIndex = Math.max(0, Math.min(orderedIds.length - 1, currentIndex + delta))
+      const nextId = orderedIds[nextIndex]!
+      selection.moveCursor(nextId, orderedIds, extend)
+      return true
+    },
+    [orderedIds, selection]
+  )
+
+  const jumpSelectionCursor = useCallback(
+    (to: 'start' | 'end', extend: boolean): boolean => {
+      if (orderedIds.length === 0) return true
+      const nextId = to === 'start' ? orderedIds[0]! : orderedIds[orderedIds.length - 1]!
+      selection.moveCursor(nextId, orderedIds, extend)
+      return true
+    },
+    [orderedIds, selection]
+  )
 
   const keyboardHandlers = useMemo<KeyboardScopeHandlers>(
     () => ({
@@ -280,11 +539,111 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
         if (isTextEntryTarget(event.target)) return false
         void handlePaste()
         return true
+      },
+      ArrowUp: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return moveSelectionCursor(-1, false)
+      },
+      ArrowDown: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return moveSelectionCursor(1, false)
+      },
+      'Shift+ArrowUp': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return moveSelectionCursor(-1, true)
+      },
+      'Shift+ArrowDown': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return moveSelectionCursor(1, true)
+      },
+      Home: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return jumpSelectionCursor('start', false)
+      },
+      End: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return jumpSelectionCursor('end', false)
+      },
+      'Shift+Home': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return jumpSelectionCursor('start', true)
+      },
+      'Shift+End': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        return jumpSelectionCursor('end', true)
+      },
+      'Ctrl+A': (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        selection.selectAll(orderedIds)
+        return true
+      },
+      Escape: () => {
+        // Always consume so live-output clear does not run under deck-editor.
+        selection.clear()
+        return true
+      },
+      Delete: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        handleBulkDelete()
+        return true
+      },
+      Backspace: (event) => {
+        if (isTextEntryTarget(event.target)) return false
+        handleBulkDelete()
+        return true
       }
     }),
-    [handlePaste, history]
+    [
+      handleBulkDelete,
+      handlePaste,
+      history,
+      jumpSelectionCursor,
+      moveSelectionCursor,
+      orderedIds,
+      selection
+    ]
   )
   const deckEditorScope = useKeyboardScope('deck-editor', keyboardHandlers)
+
+  const handleDragStart = (event: DragStartEvent): void => {
+    const id = String(event.active.id)
+    setActiveDragId(id)
+    setOverDragId(id)
+    if (!selection.isSelected(id)) {
+      selection.replace(id)
+    }
+  }
+
+  const handleDragOver = (event: DragOverEvent): void => {
+    setOverDragId(event.over ? String(event.over.id) : null)
+  }
+
+  const clearDragState = (): void => {
+    setActiveDragId(null)
+    setOverDragId(null)
+  }
+
+  const handleDragCancel = (): void => {
+    clearDragState()
+  }
+
+  const handleDragEnd = (event: DragEndEvent): void => {
+    const { active, over } = event
+    clearDragState()
+    if (!over) return
+    const activeId = String(active.id)
+    const overId = String(over.id)
+    if (activeId === overId) return
+
+    const draggingIds = selection.isSelected(activeId) ? selection.selectedIds : [activeId]
+    if (draggingIds.includes(overId) && draggingIds.length > 1) return
+
+    const insertBeforeIndex = dropInsertBeforeIndex(orderedIds, activeId, overId)
+    if (insertBeforeIndex === null) return
+    const command = buildBulkReorderSlides(orderedIds, draggingIds, insertBeforeIndex)
+    if (!command) return
+    history.dispatch(command)
+  }
 
   // Image browsing via main process dialogue
   const handleBrowseImage = async (): Promise<void> => {
@@ -408,80 +767,151 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
             <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-sm flex flex-col gap-sm scrollbar-thin">
-            {slides.map((slide, idx) => {
-              const isSelected = slide.id === selectedSlideId
-              return (
-                <div
-                  key={slide.id}
-                  onClick={() => setSelectedSlideId(slide.id)}
-                  className={`w-full aspect-video border rounded p-xs flex flex-col justify-between cursor-pointer transition-all relative select-none group/card ${
-                    isSelected
-                      ? 'border-action-primary bg-background shadow-sm ring-1 ring-action-primary/30'
-                      : 'border-border-subtle bg-background/50 hover:bg-background hover:border-border'
-                  }`}
-                >
-                  <div className="flex-1 flex items-center justify-center p-2xs overflow-hidden">
-                    {slide.layout === 'image-only' ? (
-                      <div className="text-[10px] text-text-muted flex items-center gap-3xs">
-                        <FileImage size={12} /> Image
-                      </div>
-                    ) : (
-                      <span className="text-[7px] text-text-secondary font-semibold text-center line-clamp-3 select-none pointer-events-none break-all">
-                        {slide.text}
-                      </span>
-                    )}
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {selectedCount === 0
+              ? 'No slides selected'
+              : `${selectedCount} slide${selectedCount === 1 ? '' : 's'} selected`}
+          </div>
+
+          {selectedCount > 1 && (
+            <div className="px-sm py-xs border-b border-border-subtle bg-background-secondary/30 flex flex-wrap gap-2xs shrink-0">
+              <span className="w-full text-[9px] font-semibold text-text-secondary mb-3xs">
+                {selectedCount} slides selected
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleBulkDuplicate}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+              >
+                <Copy size={10} className="mr-3xs inline" />
+                Duplicate
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleBulkCopy()}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+              >
+                Copy
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleBulkDelete}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-status-danger cursor-pointer"
+              >
+                <Trash size={10} className="mr-3xs inline" />
+                Delete
+              </Button>
+              {activeSlide && (
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      applyFieldsToSelection(
+                        {
+                          textColor: activeSlide.textColor,
+                          layout: activeSlide.layout,
+                          transition: activeSlide.transition,
+                          transitionDuration: activeSlide.transitionDuration,
+                          duration: activeSlide.duration
+                        },
+                        'style'
+                      )
+                    }
+                    className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                    title="Apply primary slide style to selection"
+                  >
+                    <PaintBrush size={10} className="mr-3xs inline" />
+                    Style
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      applyFieldsToSelection(
+                        {
+                          backgroundType: activeSlide.backgroundType,
+                          backgroundColor: activeSlide.backgroundColor,
+                          backgroundImage: activeSlide.backgroundImage
+                        },
+                        'background'
+                      )
+                    }
+                    className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[3px] bg-background border border-border rounded text-[9px] font-semibold text-text-primary cursor-pointer"
+                    title="Apply primary slide background to selection"
+                  >
+                    <Square size={10} className="mr-3xs inline" />
+                    Background
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
+
+          <div
+            className="flex-1 overflow-y-auto p-sm flex flex-col gap-sm scrollbar-thin"
+            role="listbox"
+            aria-label="Slide thumbnails"
+            aria-multiselectable="true"
+          >
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragEnd={handleDragEnd}
+              onDragCancel={handleDragCancel}
+            >
+              <SortableContext items={orderedIds} strategy={verticalListSortingStrategy}>
+                {slides.map((slide, idx) => {
+                  const isSelected = selection.isSelected(slide.id)
+                  const activeIndex = activeDragId !== null ? orderedIds.indexOf(activeDragId) : -1
+                  const overIndex = overDragId !== null ? orderedIds.indexOf(overDragId) : -1
+                  const isDropTarget =
+                    activeDragId !== null &&
+                    overDragId === slide.id &&
+                    !selection.isSelected(slide.id)
+                  const showInsertBefore = isDropTarget && activeIndex > overIndex
+                  const showInsertAfter = isDropTarget && activeIndex < overIndex
+                  return (
+                    <SortableSlideCard
+                      key={slide.id}
+                      slide={slide}
+                      index={idx}
+                      total={slides.length}
+                      isSelected={isSelected}
+                      isCursor={selection.cursorId === slide.id}
+                      showInsertBefore={showInsertBefore}
+                      showInsertAfter={showInsertAfter}
+                      isDragActive={activeDragId !== null}
+                      onSelect={(e) => {
+                        // Avoid selecting when the click is on an action button.
+                        if ((e.target as HTMLElement).closest('button')) return
+                        selection.applyPointerEvent(slide.id, orderedIds, e)
+                      }}
+                      onMove={(direction, e) => handleMoveSlide(slide.id, direction, e)}
+                      onDuplicate={(e) => handleDuplicateSlide(slide, e)}
+                      onDelete={(e) => handleDeleteSlide(slide.id, e)}
+                    />
+                  )
+                })}
+              </SortableContext>
+              <DragOverlay>
+                {activeDragId ? (
+                  <div className="aspect-video w-48 rounded border border-action-primary bg-background shadow-md p-xs text-[9px] font-semibold text-text-secondary flex items-center justify-center">
+                    {selectedCount > 1 ? `Moving ${selectedCount} slides` : 'Moving slide'}
                   </div>
-                  <div className="flex justify-between items-center text-[7px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
-                    <span>Slide {idx + 1}</span>
-                    <div className="flex gap-2xs opacity-0 group-hover/card:opacity-100 transition-opacity">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => handleMoveSlide(slide.id, 'up', e)}
-                        disabled={idx === 0}
-                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
-                        title="Move Up"
-                      >
-                        <ArrowUp size={8} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => handleMoveSlide(slide.id, 'down', e)}
-                        disabled={idx === slides.length - 1}
-                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-text-primary disabled:opacity-30 border-0 bg-transparent cursor-pointer"
-                        title="Move Down"
-                      >
-                        <ArrowDown size={8} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => handleDuplicateSlide(slide, e)}
-                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-action-primary border-0 bg-transparent cursor-pointer"
-                        title="Duplicate"
-                      >
-                        <Copy size={8} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={(e) => handleDeleteSlide(slide.id, e)}
-                        className="h-auto min-h-0 [&_svg]:size-[unset] p-[1px] hover:text-status-danger border-0 bg-transparent cursor-pointer"
-                        title="Delete"
-                      >
-                        <Trash size={8} />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                ) : null}
+              </DragOverlay>
+            </DndContext>
           </div>
 
           <div className="p-sm border-t border-border-subtle shrink-0">

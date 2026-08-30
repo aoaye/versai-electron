@@ -2,6 +2,7 @@ import type { NativeDeckDocument, NativeElement, NativeSlide } from '../types'
 import type { DeckCommand } from './types'
 
 export * from './types'
+export * from './bulkBuilders'
 
 function clampIndex(index: number, length: number): number {
   return Math.max(0, Math.min(Math.trunc(index), length))
