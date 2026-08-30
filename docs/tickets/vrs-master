@@ -538,7 +538,7 @@ missing-asset behaviour.
 Core-Free deck design tokens, named text/colour styles, reusable layouts, placeholders, style propagation, and
 safe detach/override semantics.
 
-### VRS-118 — Introduce a Full Display Template Model
+### VRS-118 — Introduce a Full Display Template Model (In review)
 Semantic regions, responsive geometry, padding/fill/border/layer/type as data, aspect policy and format versions;
 supersedes hardcoded presets and reuses VRS-152 rich-text style vocabulary without applying native-slide overflow
 semantics to generated content.

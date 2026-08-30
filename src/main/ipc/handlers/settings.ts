@@ -23,7 +23,7 @@ export function registerSettingsHandlers(): void {
 
   ipcMain.handle(
     'settings:update',
-    wrapHandler(async (settings: Partial<AppSettings>) => {
+    wrapHandler(async (settings: Partial<AppSettings> & { clearKeys?: string[] }) => {
       updateAppSettings(settings)
       maybeApplyVadSettings(settings)
     })

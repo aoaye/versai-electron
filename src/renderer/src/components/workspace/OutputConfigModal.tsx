@@ -29,7 +29,6 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
   const profile = outputs?.[profileId]
 
   const [displayId, setDisplayId] = useState<number | undefined>(profile?.displayId)
-  const [layout, setLayout] = useState<OutputProfile['layout']>(profile?.layout || 'full')
   const [backgroundMode, setBackgroundMode] = useState<OutputProfile['backgroundMode']>(
     profile?.backgroundMode || 'black'
   )
@@ -73,7 +72,6 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
     const updatedProfile: OutputProfile = {
       ...outputs[profileId],
       displayId,
-      layout,
       backgroundMode,
       translationDisplay
     }
@@ -188,25 +186,6 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
                 )
               })}
             </div>
-          </div>
-
-          {/* Layout Mode */}
-          <div className="flex flex-col gap-xs">
-            <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Layout Mode
-            </label>
-            <Select
-              value={layout}
-              onValueChange={(value) => setLayout(value as OutputProfile['layout'])}
-            >
-              <SelectTrigger className="w-full h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="full">Full Screen</SelectItem>
-                <SelectItem value="lower-third">Lower Third</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
 
           {/* Background Mode */}

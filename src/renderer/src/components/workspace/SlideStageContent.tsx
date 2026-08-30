@@ -1,10 +1,26 @@
 import React from 'react'
-import { ProjectSlide, SlideElement, TranslationDisplayMode } from '../../../../shared/types'
+import type { CSSProperties } from 'react'
+import {
+  DisplayTemplate,
+  DisplayTemplateRegion,
+  ProjectSlide,
+  SlideElement,
+  TranslationDisplayMode
+} from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
-import { renderSlideTextContent } from '../../utils/renderRichTextDocument'
+import type { TextStyle } from '@shared/slideDocuments'
+import {
+  PRESENTATION_FULLSCREEN,
+  alignToJustify,
+  alignToTextAlign,
+  preferredSizeToCqw,
+  regionContentBox
+} from '../../../../shared/displayTemplates'
+import { renderSlideTextContent, textStyleToCss } from '../../utils/renderRichTextDocument'
 import { renderProjectedMedia } from '../../utils/renderNativeElements'
 import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
+import { getPresentationFontClass } from '../../utils/outputBranding'
 import { ScriptureSlideBody } from './ScriptureSlideBody'
 
 export interface SlideStageContentProps {
@@ -12,12 +28,11 @@ export interface SlideStageContentProps {
   text?: string
   isScripture?: boolean
   translationDisplay?: TranslationDisplayMode
-  scriptureLayout?: string
+  /** Resolved display template from the payload builder (VRS-118). */
+  template?: DisplayTemplate
   fontClass: string
   /** Operator panes (Preview/Live mirrors) vs fullscreen audience */
   compact?: boolean
-  /** Optional profile layout override (e.g. audience lower-third) */
-  profileLayout?: string
   /**
    * When set, video elements use the presentation playback controller (live/output).
    * Editor never passes this — video stays muted/static placeholders.
@@ -30,6 +45,117 @@ export interface SlideStageContentProps {
   }
 }
 
+type RoleContent = Partial<
+  Record<'body' | 'reference' | 'title' | 'section' | 'speaker' | 'caption' | 'custom', string>
+>
+
+function fontClassForStyle(fontFamily: string | undefined, fallbackClass: string): string {
+  if (!fontFamily) return fallbackClass
+  const known = getPresentationFontClass(fontFamily)
+  // getPresentationFontClass returns font-sans for unknown ids; treat raw CSS families separately
+  if (
+    fontFamily === 'sans' ||
+    fontFamily === 'serif' ||
+    fontFamily === 'mono' ||
+    fontFamily === 'outfit' ||
+    fontFamily === 'playfair'
+  ) {
+    return known
+  }
+  return fallbackClass
+}
+
+/** Resolve semantic region text without `\n\n` delimiter parsing (VRS-118). */
+function resolveRoleContent(
+  slide: ProjectSlide | null | undefined,
+  text: string,
+  isScripture: boolean | undefined,
+  translationDisplay: TranslationDisplayMode
+): RoleContent {
+  const content: RoleContent = {}
+  if (slide?.roleContent) {
+    for (const [role, value] of Object.entries(slide.roleContent)) {
+      if (typeof value === 'string' && value) {
+        content[role as keyof RoleContent] = value
+      }
+    }
+  }
+  if (isScripture && slide?.scripture) {
+    const resolved = resolveScriptureBlocks(slide.scripture, translationDisplay)
+    content.reference =
+      content.reference ??
+      (resolved.combinedReference
+        ? resolved.combinedReference
+        : `${resolved.primary.reference} (${resolved.primary.label})`)
+    content.body = content.body ?? resolved.primary.text
+    return content
+  }
+  // Fallback for scripture slides that only have legacy `reference\n\nbody` text
+  // (pre-structured payloads / fixtures). Prefer structured `slide.scripture`.
+  if (isScripture && text) {
+    const sep = '\n\n'
+    const idx = text.indexOf(sep)
+    if (idx >= 0) {
+      if (!content.reference) content.reference = text.slice(0, idx).trim()
+      if (!content.body) content.body = text.slice(idx + sep.length)
+      return content
+    }
+  }
+  if (text && !content.body) content.body = text
+  return content
+}
+
+function regionBoxStyle(region: DisplayTemplateRegion): CSSProperties {
+  const box = regionContentBox(region)
+  const style: CSSProperties = {
+    position: 'absolute',
+    left: `${box.left}%`,
+    top: `${box.top}%`,
+    width: `${box.width}%`,
+    height: `${box.height}%`,
+    zIndex: region.zIndex,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: alignToJustify(region.horizontalAlign),
+    justifyContent: alignToJustify(region.verticalAlign),
+    textAlign: alignToTextAlign(region.horizontalAlign),
+    overflow: 'hidden',
+    boxSizing: 'border-box'
+  }
+  const bs = region.boxStyle
+  if (bs.backgroundColor) style.backgroundColor = bs.backgroundColor
+  if (bs.borderColor) style.borderColor = bs.borderColor
+  if (bs.borderWidth !== undefined) style.borderWidth = bs.borderWidth
+  if (bs.borderWidth) style.borderStyle = 'solid'
+  if (bs.borderRadius !== undefined) style.borderRadius = bs.borderRadius
+  if (bs.opacity !== undefined) style.opacity = bs.opacity
+  return style
+}
+
+function regionTextStyleCss(region: DisplayTemplateRegion, fallbackColor: string): CSSProperties {
+  const chrome = textStyleToCss(region.textStyle)
+  // Region boxStyle owns the region fill; highlight is applied on text content instead.
+  const rest = { ...chrome }
+  delete rest.backgroundColor
+  return {
+    ...rest,
+    color: region.textStyle.color ?? fallbackColor,
+    // Font size is set separately via preferredSize → cqw; do not let TextStyle.fontSize override.
+    fontSize: undefined
+  }
+}
+
+function regionFontSize(
+  region: DisplayTemplateRegion,
+  template: DisplayTemplate,
+  compact: boolean
+): string {
+  // auto-fit behaves as fixed until VRS-120
+  const pt = region.preferredSizePt
+  if (compact) return `${Math.max(6, pt * 0.2)}px`
+  return `${preferredSizeToCqw(pt, template.referenceWidth)}cqw`
+}
+
 /**
  * Single slide compositor used by Preview, Live, audience, stage, stream, and media overlay.
  * Keep visual rules here so Go Live cannot diverge from Preview.
@@ -39,130 +165,229 @@ export function SlideStageContent({
   text: textOverride,
   isScripture,
   translationDisplay = 'primary',
-  scriptureLayout,
+  template: templateProp,
   fontClass,
   compact = false,
-  profileLayout,
   playback
 }: SlideStageContentProps): React.ReactNode {
   const text = textOverride ?? slide?.text ?? ''
   const richText = slide?.richText
-  const layout = isScripture
-    ? scriptureLayout || 'text-only'
-    : profileLayout === 'lower-third'
-      ? 'lower-third'
-      : slide?.layout || 'text-only'
+  const template = templateProp ?? PRESENTATION_FULLSCREEN
   const textColor = slide?.textColor || slide?.textStyle?.color || '#ffffff'
-  const textSize = compact ? 'text-[10px]' : 'text-[5vw]'
-  const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
-  const pad = compact ? 'p-xs' : 'p-[5vw]'
-  const padSm = compact ? 'p-xs' : 'p-[4vw]'
   const authoredTextAlign = slide?.textAlign
+  const roleContent = resolveRoleContent(slide, text, isScripture, translationDisplay)
+  const isAuthoredLowerThird = slide?.layout === 'lower-third'
 
-  const renderText = (value: string, className: string, rt = richText): React.ReactNode => (
+  const renderRegionText = (
+    value: string,
+    className: string,
+    rt = richText,
+    baseTextStyle?: TextStyle,
+    regionHighlight?: string
+  ): React.ReactNode => (
     <div
       className={className}
       style={{
-        color: textColor,
+        color: baseTextStyle?.color ?? 'inherit',
+        ...(regionHighlight ? { backgroundColor: regionHighlight } : {}),
         ...(authoredTextAlign ? { textAlign: authoredTextAlign } : {})
       }}
     >
       {renderSlideTextContent(value, rt, {
-        textStyle: slide?.textStyle,
+        // Template region chrome (outline/shadow/italic/underline) lives on the region wrapper.
+        // Highlight is applied here so it does not replace boxStyle.backgroundColor.
+        textStyle: baseTextStyle,
         boxStyle: slide?.boxStyle,
         withBox: Boolean(slide?.boxStyle),
         fontScale:
           rt && slide?.boxStyle?.overflow === 'shrink'
-            ? measureAuthoredOverflowFromGeometry(rt, slide?.textStyle, slide?.boxStyle, 960, 540)
-                .scale
+            ? measureAuthoredOverflowFromGeometry(
+                rt,
+                baseTextStyle ?? slide?.textStyle,
+                slide?.boxStyle,
+                template.referenceWidth / 2,
+                template.referenceHeight / 2
+              ).scale
             : 1
       })}
     </div>
   )
 
+  // Element-based slides keep authored coordinates; template may still supply background only (caller).
+  if (slide?.elements && slide.elements.length > 0) {
+    return renderElements(slide.elements, fontClass, compact, playback, template)
+  }
+
+  // Authored layout modes (imported decks) without free elements — keep legacy branch until VRS-123.
+  // lower-third is routed through the template compositor (with imagePath background below).
+  if (
+    !isScripture &&
+    slide?.layout &&
+    slide.layout !== 'text-only' &&
+    slide.layout !== 'lower-third'
+  ) {
+    return renderLegacyLayout(
+      slide,
+      text,
+      richText,
+      fontClass,
+      compact,
+      textColor,
+      authoredTextAlign,
+      (value, className, rt) => renderRegionText(value, className, rt, slide?.textStyle)
+    )
+  }
+
+  const visibleRegions = [...template.regions]
+    .filter((r) => r.visible)
+    .sort((a, b) => a.zIndex - b.zIndex)
+
+  const lowerThirdImage =
+    isAuthoredLowerThird && slide?.imagePath ? (
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})`, zIndex: 0 }}
+        data-lower-third-image
+      />
+    ) : null
+
   if (isScripture && slide?.scripture) {
     const resolved = resolveScriptureBlocks(slide.scripture, translationDisplay)
-    const body = (
-      <ScriptureSlideBody
-        primary={resolved.primary}
-        secondary={resolved.secondary}
-        combinedReference={resolved.combinedReference}
-        arrangement={resolved.arrangement}
-        compact={compact}
-        lowerThird={layout === 'lower-third'}
-      />
-    )
-    if (layout === 'lower-third') {
-      return (
-        <div
-          className={`absolute bottom-0 left-0 right-0 z-10 flex flex-col items-center justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center ${fontClass} ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
-        >
-          {body}
-        </div>
-      )
-    }
+    const hasReferenceRegion = visibleRegions.some((r) => r.role === 'reference')
     return (
       <div
-        className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${pad} ${fontClass}`}
+        className="absolute inset-0 z-10 w-full h-full overflow-hidden"
+        style={{ containerType: 'size' }}
+        data-display-template={template.id}
       >
-        {body}
+        {lowerThirdImage}
+        {visibleRegions.map((region) => {
+          if (region.role === 'reference') {
+            const refText = roleContent.reference
+            if (!refText) return null
+            return (
+              <div
+                key={region.id}
+                data-region-role="reference"
+                className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
+                style={{
+                  ...regionBoxStyle(region),
+                  ...regionTextStyleCss(region, '#38bdf8'),
+                  fontSize: regionFontSize(region, template, compact),
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase'
+                }}
+              >
+                {refText}
+              </div>
+            )
+          }
+          if (region.role === 'body') {
+            return (
+              <div
+                key={region.id}
+                data-region-role="body"
+                className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
+                style={{
+                  ...regionBoxStyle(region),
+                  ...regionTextStyleCss(region, '#ffffff'),
+                  fontSize: regionFontSize(region, template, compact)
+                }}
+              >
+                <ScriptureSlideBody
+                  primary={resolved.primary}
+                  secondary={resolved.secondary}
+                  combinedReference={hasReferenceRegion ? undefined : resolved.combinedReference}
+                  arrangement={resolved.arrangement}
+                  compact={compact}
+                  showReference={!hasReferenceRegion}
+                  textStyle={region.textStyle}
+                />
+              </div>
+            )
+          }
+          const value = roleContent[region.role]
+          if (!value) return null
+          return (
+            <div
+              key={region.id}
+              data-region-role={region.role}
+              className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
+              style={{
+                ...regionBoxStyle(region),
+                ...regionTextStyleCss(region, '#ffffff'),
+                fontSize: regionFontSize(region, template, compact)
+              }}
+            >
+              {renderRegionText(
+                value,
+                'w-full max-w-full break-words whitespace-pre-line',
+                undefined,
+                undefined,
+                region.textStyle.highlight
+              )}
+            </div>
+          )
+        })}
       </div>
     )
   }
 
-  if (isScripture && layout === 'lower-third') {
-    const parts = text.split('\n\n')
-    const ref = parts[0] || ''
-    const body = parts.slice(1).join('\n\n') || ''
-    return (
-      <div
-        className={`absolute bottom-0 left-0 right-0 z-10 flex flex-col items-center justify-end bg-gradient-to-t from-black/90 via-black/60 to-transparent text-center ${fontClass} ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
-      >
-        <span
-          className={`tracking-wider uppercase text-action-primary font-bold leading-none ${compact ? 'text-[6px]' : 'text-[2vw]'}`}
-        >
-          {ref}
-        </span>
-        <span
-          className={`text-white font-semibold leading-normal mt-[1px] max-w-[90%] whitespace-pre-line break-words ${compact ? 'text-[9px]' : 'text-[4vw]'}`}
-        >
-          {body}
-        </span>
-      </div>
-    )
-  }
+  return (
+    <div
+      className="absolute inset-0 z-10 w-full h-full overflow-hidden"
+      style={{ containerType: 'size' }}
+      data-display-template={template.id}
+    >
+      {lowerThirdImage}
+      {visibleRegions.map((region) => {
+        const value = roleContent[region.role]
+        if (!value && region.role !== 'body') return null
+        const displayValue = value ?? (region.role === 'body' ? text : '')
+        if (!displayValue) return null
+        return (
+          <div
+            key={region.id}
+            data-region-role={region.role}
+            className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
+            style={{
+              ...regionBoxStyle(region),
+              ...regionTextStyleCss(region, textColor),
+              fontSize: regionFontSize(region, template, compact)
+            }}
+          >
+            {renderRegionText(
+              displayValue,
+              'w-full max-w-full break-words whitespace-pre-line',
+              region.role === 'body' ? richText : undefined,
+              undefined,
+              region.textStyle.highlight
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
-  if (isScripture) {
-    return (
-      <div
-        className={`flex-1 flex flex-col items-center justify-center z-10 w-full h-full ${pad} ${fontClass}`}
-      >
-        <h1
-          className={`font-bold text-white text-center leading-tight whitespace-pre-line break-words max-w-[95%] ${textSize}`}
-        >
-          {text}
-        </h1>
-      </div>
-    )
-  }
+function renderLegacyLayout(
+  slide: ProjectSlide,
+  text: string,
+  richText: ProjectSlide['richText'],
+  fontClass: string,
+  compact: boolean,
+  textColor: string,
+  authoredTextAlign: ProjectSlide['textAlign'],
+  renderText: (value: string, className: string, rt?: ProjectSlide['richText']) => React.ReactNode
+): React.ReactNode {
+  const textSize = compact ? 'text-[10px]' : 'text-[5vw]'
+  const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
+  const pad = compact ? 'p-xs' : 'p-[5vw]'
+  const padSm = compact ? 'p-xs' : 'p-[4vw]'
+  void textColor
+  void authoredTextAlign
 
-  if (!slide) {
-    if (!text) return null
-    return (
-      <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
-        {renderText(
-          text,
-          `font-bold text-center leading-tight break-words max-w-[95%] ${textSize} ${fontClass}`
-        )}
-      </div>
-    )
-  }
-
-  if (slide.elements && slide.elements.length > 0) {
-    return renderElements(slide.elements, fontClass, compact, playback)
-  }
-
-  switch (layout) {
+  switch (slide.layout) {
     case 'image-only':
       return slide.imagePath ? (
         <div
@@ -176,7 +401,8 @@ export function SlideStageContent({
         <div className={`absolute inset-0 z-10 flex flex-row items-center ${padSm}`}>
           {renderText(
             text,
-            `flex-1 font-semibold leading-tight text-left break-words select-text ${textSizeSm} ${fontClass}`
+            `flex-1 font-semibold leading-tight text-left break-words select-text ${textSizeSm} ${fontClass}`,
+            richText
           )}
           {slide.imagePath ? (
             <div
@@ -192,7 +418,8 @@ export function SlideStageContent({
         <div className={`absolute inset-0 z-10 flex flex-col items-center ${padSm}`}>
           {renderText(
             text,
-            `flex-1 font-semibold leading-tight text-center break-words select-text pt-xs ${textSizeSm} ${fontClass}`
+            `flex-1 font-semibold leading-tight text-center break-words select-text pt-xs ${textSizeSm} ${fontClass}`,
+            richText
           )}
           {slide.imagePath ? (
             <div
@@ -203,33 +430,13 @@ export function SlideStageContent({
         </div>
       )
 
-    case 'lower-third':
-      return (
-        <div className="absolute inset-0 z-10 flex flex-col justify-end">
-          {slide.imagePath ? (
-            <div
-              className="absolute inset-0 bg-cover bg-center -z-10"
-              style={{ backgroundImage: `url(${toLocalFileUrl(slide.imagePath)})` }}
-            />
-          ) : null}
-          <div
-            className={`w-full bg-gradient-to-t from-black/90 via-black/70 to-transparent ${compact ? 'p-xs pt-sm' : 'p-[4vw] pt-[8vw]'}`}
-          >
-            {renderText(
-              text,
-              `font-bold leading-tight break-words max-w-[95%] mx-auto text-center select-text ${textSizeSm} ${fontClass}`
-            )}
-          </div>
-        </div>
-      )
-
-    case 'text-only':
     default:
       return (
         <div className={`flex-1 flex items-center justify-center z-10 w-full h-full ${pad}`}>
           {renderText(
             text,
-            `font-bold text-center leading-tight break-words max-w-[95%] select-text ${textSize} ${fontClass}`
+            `font-bold text-center leading-tight break-words max-w-[95%] select-text ${textSize} ${fontClass}`,
+            richText
           )}
         </div>
       )
@@ -240,12 +447,14 @@ function renderElements(
   elements: SlideElement[],
   fontClass: string,
   compact: boolean,
-  playback?: SlideStageContentProps['playback']
+  playback: SlideStageContentProps['playback'],
+  template: DisplayTemplate
 ): React.ReactNode {
   return (
     <div
       className="absolute inset-0 z-10 w-full h-full overflow-hidden"
       style={{ containerType: 'size' }}
+      data-display-template={template.id}
     >
       {elements.map((el, i) => {
         const style: React.CSSProperties = {
@@ -299,7 +508,9 @@ function renderElements(
         }
         if (el.type === 'text' && (el.text || el.richText)) {
           const ptSize = el.fontSize || el.textStyle?.fontSize || 18
-          const fontSize = compact ? Math.max(6, ptSize * 0.2) : `${(ptSize / 960) * 100}cqw`
+          const fontSize = compact
+            ? Math.max(6, ptSize * 0.2)
+            : `${(ptSize / template.referenceWidth) * 100}cqw`
           const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
           return (
             <div
@@ -317,7 +528,6 @@ function renderElements(
                 wordBreak: 'break-word',
                 overflow: 'hidden',
                 lineHeight: el.textStyle?.lineHeight ?? 1.2
-                /* box chrome via renderSlideTextContent withBox */
               }}
               className={`leading-normal select-text font-semibold ${usesSlideFont ? '' : fontClass}`}
             >
@@ -331,8 +541,8 @@ function renderElements(
                         el.richText,
                         el.textStyle,
                         el.boxStyle,
-                        Math.max(40, ((el.w ?? 100) / 100) * 1920),
-                        Math.max(24, ((el.h ?? 100) / 100) * 1080)
+                        Math.max(40, ((el.w ?? 100) / 100) * template.referenceWidth),
+                        Math.max(24, ((el.h ?? 100) / 100) * template.referenceHeight)
                       ).scale
                     : 1
               })}

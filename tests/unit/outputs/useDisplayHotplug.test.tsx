@@ -43,21 +43,18 @@ describe('useDisplayHotplug', () => {
             id: 'audience',
             enabled: true,
             displayId: 1,
-            layout: 'full',
             backgroundMode: 'theme'
           },
           stage: {
             id: 'stage',
             enabled: true,
             displayId: 2,
-            layout: 'full',
             backgroundMode: 'black'
           },
           stream: {
             id: 'stream',
             enabled: true,
             displayId: 3,
-            layout: 'lower-third',
             backgroundMode: 'black'
           }
         }
@@ -102,21 +99,18 @@ describe('useDisplayHotplug', () => {
             id: 'audience',
             enabled: true,
             displayId: 9,
-            layout: 'full',
             backgroundMode: 'theme'
           },
           stage: {
             id: 'stage',
             enabled: true,
             displayId: 2,
-            layout: 'full',
             backgroundMode: 'black'
           },
           stream: {
             id: 'stream',
             enabled: true,
             displayId: 3,
-            layout: 'lower-third',
             backgroundMode: 'black'
           }
         }

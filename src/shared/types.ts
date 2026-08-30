@@ -138,6 +138,13 @@ export interface ProjectSlide {
   textAlign?: 'left' | 'center' | 'right' | 'justify'
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
+  /**
+   * Structured per-role text for display templates (title/section/caption/…).
+   * Never derived by splitting body on `\n\n` (VRS-118).
+   */
+  roleContent?: Partial<
+    Record<import('./displayTemplates/types').DisplayTemplateRegionRole, string>
+  >
   backgroundType?: 'color' | 'image' | 'video' | 'none'
   backgroundColor?: string
   backgroundImage?: string
@@ -261,7 +268,6 @@ export interface OutputProfile {
    */
   enabled?: boolean
   displayId?: number
-  layout: 'full' | 'lower-third'
   backgroundMode: 'transparent' | 'chroma' | 'black' | 'theme' | 'custom'
   customBackgroundColor?: string
   /** Which translation(s) this output shows when scripture is live. Default primary. */
@@ -287,11 +293,10 @@ export interface AppSettings {
   translationLabelFormat?: 'id' | 'name'
   primaryTranslationId?: string
   secondaryTranslationId?: string | null
-  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureLayout?: 'fullscreen' | 'lower-third'
-  scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
-  scriptureBackgroundCustomColor?: string
   scriptureVerseLayout?: 'per-verse' | 'continuous'
+  /** Display formats for generated output content (VRS-118). */
+  displayTemplates?: import('./displayTemplates/types').DisplayTemplate[]
+  displayTemplateAssignments?: import('./displayTemplates/types').DisplayTemplateAssignments
   /** Layout when two translations appear on one slide (VRS-115). Default stacked. */
   scriptureDualArrangement?: ScriptureArrangement
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
@@ -368,15 +373,13 @@ export interface AudiencePayload {
   countdownTimeLeft: number
   defaultTransition: 'cut' | 'dissolve' | 'fade'
   defaultTransitionDuration: number
-  scriptureBackground?: 'theme' | 'black' | 'green' | 'custom'
-  scriptureBackgroundCustomColor?: string
-  scriptureFont?: string
-  scriptureLayout?: 'fullscreen' | 'lower-third'
   scriptureVerseLayout?: 'per-verse' | 'continuous'
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   /** Resolved translation display for this output (VRS-114). */
   translationDisplay: TranslationDisplayMode
+  /** Resolved display template for this output + live content (VRS-118). */
+  template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -436,9 +439,9 @@ export interface StagePayload {
   currentTime: Date
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureLayout?: 'fullscreen' | 'lower-third'
   translationDisplay: TranslationDisplayMode
+  /** Resolved display template for this output + live content (VRS-118). */
+  template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -461,9 +464,9 @@ export interface StreamPayload {
   countdownTimeLeft: number
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureLayout?: 'fullscreen' | 'lower-third'
   translationDisplay: TranslationDisplayMode
+  /** Resolved display template for this output + live content (VRS-118). */
+  template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
   playback?: {
     isPlaying: boolean
@@ -473,6 +476,32 @@ export interface StreamPayload {
     isLooping: boolean
   }
 }
+
+// --- Display templates (VRS-118) ---
+export type {
+  DisplayContentType,
+  DisplayOutputId,
+  DisplayTemplate,
+  DisplayTemplateAssignments,
+  DisplayTemplateAspectPolicy,
+  DisplayTemplateBackground,
+  DisplayTemplateFitPriority,
+  DisplayTemplateRegion,
+  DisplayTemplateRegionRole,
+  DisplayTemplateSizeMode,
+  DisplayTemplateSplitRules,
+  TemplateEdges
+} from './displayTemplates/types'
+export {
+  BUILTIN_DISPLAY_TEMPLATES,
+  BUILTIN_TEMPLATE_IDS,
+  DISPLAY_TEMPLATE_FORMAT_VERSION,
+  checkDisplayTemplateCompatibility,
+  migrateLegacyDisplaySettings,
+  normaliseDisplayTemplateAssignments,
+  normaliseDisplayTemplates,
+  resolveDisplayTemplate
+} from './displayTemplates/index'
 
 export type {
   VersaiAPI,

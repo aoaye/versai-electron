@@ -175,4 +175,101 @@ describe('Store Logic', () => {
       })
     )
   })
+
+  it('round-trips displayTemplates and displayTemplateAssignments through settings.get', () => {
+    const { normaliseDisplayTemplates, defaultDisplayTemplateAssignments } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      require('../../src/shared/displayTemplates') as typeof import('../../src/shared/displayTemplates')
+    const displayTemplates = normaliseDisplayTemplates(undefined)
+    const displayTemplateAssignments = defaultDisplayTemplateAssignments()
+    const currentSettings = {
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      displayTemplates,
+      displayTemplateAssignments
+    }
+    mockStoreInstance.get.mockReturnValue(currentSettings)
+
+    const settings = getAppSettings()
+    expect(settings.displayTemplates).toEqual(displayTemplates)
+    expect(settings.displayTemplateAssignments).toEqual(displayTemplateAssignments)
+
+    updateAppSettings({
+      displayTemplates,
+      displayTemplateAssignments
+    })
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        displayTemplates,
+        displayTemplateAssignments
+      })
+    )
+  })
+
+  it('omits keys explicitly set to undefined when updating app settings', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      scriptureLayout: 'lower-third',
+      scriptureFont: 'serif',
+      scriptureBackground: 'black',
+      scriptureBackgroundCustomColor: '#111'
+    })
+
+    updateAppSettings({
+      displayTemplates: [],
+      scriptureLayout: undefined,
+      scriptureFont: undefined,
+      scriptureBackground: undefined,
+      scriptureBackgroundCustomColor: undefined
+    } as never)
+
+    const written = mockStoreInstance.set.mock.calls[0][1] as Record<string, unknown>
+    expect(written.scriptureLayout).toBeUndefined()
+    expect(written.scriptureFont).toBeUndefined()
+    expect(written.scriptureBackground).toBeUndefined()
+    expect(written.scriptureBackgroundCustomColor).toBeUndefined()
+    expect('scriptureLayout' in written).toBe(false)
+    expect('scriptureFont' in written).toBe(false)
+  })
+
+  it('deletes clearKeys from the stored blob (IPC-safe clearance)', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      scriptureLayout: 'lower-third',
+      scriptureFont: 'serif',
+      scriptureBackground: 'black',
+      scriptureBackgroundCustomColor: '#111'
+    })
+
+    const rendererPatch = {
+      displayTemplates: [] as unknown[],
+      clearKeys: [
+        'scriptureLayout',
+        'scriptureFont',
+        'scriptureBackground',
+        'scriptureBackgroundCustomColor'
+      ]
+    }
+    // Electron IPC drops undefined own props; clearKeys survives. Simulate that path.
+    const afterIpc = JSON.parse(JSON.stringify(rendererPatch)) as typeof rendererPatch
+    expect(afterIpc.clearKeys).toEqual(rendererPatch.clearKeys)
+    expect('scriptureLayout' in JSON.parse(JSON.stringify({ scriptureLayout: undefined }))).toBe(
+      false
+    )
+
+    updateAppSettings(afterIpc)
+
+    const written = mockStoreInstance.set.mock.calls[0][1] as Record<string, unknown>
+    expect('scriptureLayout' in written).toBe(false)
+    expect('scriptureFont' in written).toBe(false)
+    expect('scriptureBackground' in written).toBe(false)
+    expect('scriptureBackgroundCustomColor' in written).toBe(false)
+    expect('clearKeys' in written).toBe(false)
+  })
 })

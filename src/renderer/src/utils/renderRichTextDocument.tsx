@@ -20,6 +20,11 @@ export interface RenderRichTextOptions {
   withBox?: boolean
 }
 
+/** Map TextStyle chrome (outline/shadow/highlight/italic/underline/…) to CSS. */
+export function textStyleToCss(base?: TextStyle, fontScale = 1): React.CSSProperties {
+  return marksToStyle(undefined, base, fontScale)
+}
+
 function marksToStyle(
   marks: TextMark[] | undefined,
   base?: TextStyle,

@@ -71,15 +71,40 @@ export function getAppSettings(): AppSettings {
   }
 }
 
-export function updateAppSettings(settings: Partial<AppSettings>): void {
+export type AppSettingsUpdate = Partial<AppSettings> &
+  Record<string, unknown> & {
+    /**
+     * Keys to remove from the stored blob. Prefer this over `undefined` values —
+     * Electron IPC structured-clone drops undefined own properties.
+     */
+    clearKeys?: string[]
+  }
+
+export function updateAppSettings(settings: AppSettingsUpdate): void {
+  const { clearKeys, ...patch } = settings
   const currentSettings = getAppSettings()
-  getStore().set('appSettings', {
+  const next: Record<string, unknown> = {
     ...currentSettings,
-    ...settings,
-    panelStates: settings.panelStates
-      ? mergePanelStates(normalizePanelStates(currentSettings.panelStates), settings.panelStates)
+    ...patch,
+    panelStates: patch.panelStates
+      ? mergePanelStates(normalizePanelStates(currentSettings.panelStates), patch.panelStates)
       : normalizePanelStates(currentSettings.panelStates)
-  })
+  }
+  // Omit keys explicitly set to undefined (in-process callers).
+  for (const key of Object.keys(patch)) {
+    if (patch[key] === undefined) {
+      delete next[key]
+    }
+  }
+  // IPC-safe clearance: clearKeys survives structured-clone (unlike undefined).
+  if (clearKeys?.length) {
+    for (const key of clearKeys) {
+      delete next[key]
+    }
+  }
+  // Never persist the control field itself.
+  delete next.clearKeys
+  getStore().set('appSettings', next as unknown as AppSettings)
 }
 
 export function restoreAppSettings(settings: AppSettings): void {

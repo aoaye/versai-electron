@@ -67,14 +67,10 @@ export function LiveRenderer({
     countdownTimeLeft,
     defaultTransition,
     defaultTransitionDuration,
-    scriptureBackground,
-    scriptureBackgroundCustomColor,
-    scriptureFont,
-    scriptureLayout,
     churchLogoPath,
     defaultPresentationFont,
     playback,
-    profile
+    template
   } = payload
 
   const activeLiveTransition = activeLiveSlide?.transition || defaultTransition
@@ -145,17 +141,18 @@ export function LiveRenderer({
     }
 
     if (isScripture) {
-      if (scriptureBackground === 'green') {
+      const bg = template.background
+      if (bg.mode === 'green') {
         return <div className="absolute inset-0 z-0 bg-[#00ff00]" />
       }
-      if (scriptureBackground === 'black') {
+      if (bg.mode === 'black') {
         return <div className="absolute inset-0 z-0 bg-black" />
       }
-      if (scriptureBackground === 'custom') {
+      if (bg.mode === 'custom') {
         return (
           <div
             className="absolute inset-0 z-0"
-            style={{ backgroundColor: scriptureBackgroundCustomColor || '#1e293b' }}
+            style={{ backgroundColor: bg.color || '#1e293b' }}
           />
         )
       }
@@ -229,10 +226,8 @@ export function LiveRenderer({
         liveOutputText: textOverride,
         isLiveScripture: isScriptureOverride,
         translationDisplay: payload.translationDisplay,
-        scriptureLayout,
-        scriptureFont,
+        template,
         defaultPresentationFont,
-        profile,
         compact,
         playback: playback
           ? {

@@ -4,6 +4,11 @@ import {
   buildStreamPayload,
   type OutputSnapshot
 } from '../../../src/renderer/src/utils/outputPayloads'
+import {
+  BUILTIN_TEMPLATE_IDS,
+  normaliseDisplayTemplates,
+  defaultDisplayTemplateAssignments
+} from '../../../src/shared/displayTemplates'
 
 const snapshot: OutputSnapshot = {
   isBlackout: false,
@@ -19,18 +24,16 @@ const snapshot: OutputSnapshot = {
     isLooping: true
   },
   liveSlideId: 'scripture-KJV-43-3-16',
-  liveSlides: [{ id: 'scripture-KJV-43-3-16', text: 'John 3:16' }],
+  liveSlides: [{ id: 'scripture-KJV-43-3-16', text: 'John 3:16', contentKind: 'scripture' }],
   isTimerActive: true,
   countdownTimeLeft: 12,
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
-  scriptureBackground: 'black',
-  scriptureBackgroundCustomColor: '#111',
-  scriptureFont: 'serif',
-  scriptureLayout: 'fullscreen',
   scriptureVerseLayout: 'per-verse',
   churchLogoPath: '/logo.png',
   defaultPresentationFont: 'sans',
+  displayTemplates: normaliseDisplayTemplates(undefined),
+  displayTemplateAssignments: defaultDisplayTemplateAssignments(),
   currentTime: new Date('2026-08-17T12:00:00.000Z')
 }
 
@@ -47,7 +50,7 @@ describe('output payload builders', () => {
     )
   })
 
-  it('audience payload includes transition + scripture styling and the default audience profile', () => {
+  it('audience payload includes transition, profile, and resolved template', () => {
     const payload = buildAudiencePayload(snapshot)
     expect(Object.keys(payload).sort()).toEqual(
       [
@@ -66,23 +69,35 @@ describe('output payload builders', () => {
         'liveOutputText',
         'playback',
         'profile',
-        'scriptureBackground',
-        'scriptureBackgroundCustomColor',
-        'scriptureFont',
-        'scriptureLayout',
         'scriptureVerseLayout',
+        'template',
         'translationDisplay'
       ].sort()
     )
     expect(payload.profile).toEqual({
       id: 'audience',
-      layout: 'full',
       backgroundMode: 'theme',
       translationDisplay: 'primary'
     })
+    expect(payload.template.id).toBe(BUILTIN_TEMPLATE_IDS.scriptureFullscreen)
     expect(payload.activeLiveSlide?.text).toBe('John 3:16')
     expect(payload.defaultTransition).toBe('fade')
     expect(payload).not.toHaveProperty('currentTime')
+  })
+
+  it('stage and stream receive the same template as audience when no override is set', () => {
+    const assignments = defaultDisplayTemplateAssignments()
+    // Force identical scripture assignment with no per-output override
+    assignments.byOutput = {}
+    const snap: OutputSnapshot = {
+      ...snapshot,
+      displayTemplateAssignments: assignments
+    }
+    const audience = buildAudiencePayload(snap)
+    const stage = buildStagePayload(snap)
+    const stream = buildStreamPayload(snap)
+    expect(stage.template.id).toBe(audience.template.id)
+    expect(stream.template.id).toBe(audience.template.id)
   })
 
   it('stage payload includes currentTime and omits liveBackgroundMedia and transition defaults', () => {
@@ -93,12 +108,10 @@ describe('output payload builders', () => {
     expect(payload.translationDisplay).toBe('primary')
     expect(payload.profile).toEqual({
       id: 'stage',
-      layout: 'full',
       backgroundMode: 'black',
       translationDisplay: 'primary'
     })
-    expect(payload.scriptureFont).toBe('serif')
-    expect(payload.scriptureLayout).toBe('fullscreen')
+    expect(payload.template).toBeDefined()
   })
 
   it('stream payload includes liveBackgroundMedia and the default stream profile', () => {
@@ -109,7 +122,6 @@ describe('output payload builders', () => {
     expect(payload.translationDisplay).toBe('primary')
     expect(payload.profile).toEqual({
       id: 'stream',
-      layout: 'lower-third',
       backgroundMode: 'black',
       translationDisplay: 'primary'
     })
@@ -122,19 +134,16 @@ describe('output payload builders', () => {
       outputs: {
         audience: {
           id: 'audience',
-          layout: 'lower-third',
           backgroundMode: 'black',
           translationDisplay: 'both'
         },
         stage: {
           id: 'stage',
-          layout: 'full',
           backgroundMode: 'theme',
           translationDisplay: 'secondary'
         },
         stream: {
           id: 'stream',
-          layout: 'full',
           backgroundMode: 'chroma',
           translationDisplay: 'both'
         }
@@ -154,13 +163,13 @@ describe('output payload builders', () => {
     const withOutputs: OutputSnapshot = {
       ...snapshot,
       outputs: {
-        audience: { id: 'audience', layout: 'lower-third', backgroundMode: 'black' },
-        stage: { id: 'stage', layout: 'full', backgroundMode: 'theme' },
-        stream: { id: 'stream', layout: 'full', backgroundMode: 'chroma' }
+        audience: { id: 'audience', backgroundMode: 'black' },
+        stage: { id: 'stage', backgroundMode: 'theme' },
+        stream: { id: 'stream', backgroundMode: 'chroma' }
       }
     }
-    expect(buildAudiencePayload(withOutputs).profile.layout).toBe('lower-third')
-    expect(buildStagePayload(withOutputs).profile.layout).toBe('full')
+    expect(buildAudiencePayload(withOutputs).profile.backgroundMode).toBe('black')
+    expect(buildStagePayload(withOutputs).profile.backgroundMode).toBe('theme')
     expect(buildStreamPayload(withOutputs).profile.backgroundMode).toBe('chroma')
   })
 })

@@ -54,12 +54,13 @@ export default function StreamApp(): React.JSX.Element {
     profile,
     churchLogoPath,
     defaultPresentationFont,
-    scriptureFont,
-    scriptureLayout,
+    template,
     playback
   } = payload
 
-  const { layout, backgroundMode, customBackgroundColor } = profile
+  const { backgroundMode, customBackgroundColor } = profile
+  const bodyRegion = template.regions.find((r) => r.role === 'body' && r.visible)
+  const isLowerThirdTemplate = Boolean(bodyRegion && bodyRegion.y >= 50)
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
 
   const bgStyle: React.CSSProperties = { backgroundColor: 'transparent' }
@@ -107,7 +108,7 @@ export default function StreamApp(): React.JSX.Element {
     <PanelErrorBoundary
       area="displays"
       variant="output"
-      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${isLogoOnly}|${liveBackgroundMedia ?? ''}|${layout}|${churchLogoPath ?? ''}`}
+      resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${isLogoOnly}|${liveBackgroundMedia ?? ''}|${template.id}|${churchLogoPath ?? ''}`}
     >
       <div className="w-screen h-screen overflow-hidden relative font-sans" style={bgStyle}>
         {renderBackgroundMedia()}
@@ -116,9 +117,9 @@ export default function StreamApp(): React.JSX.Element {
           {showSlideContent ? (
             <motion.div
               key={activeLiveSlide?.id || liveOutputText}
-              initial={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
+              initial={{ opacity: 0, y: isLowerThirdTemplate ? 20 : 0 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: layout === 'lower-third' ? 20 : 0 }}
+              exit={{ opacity: 0, y: isLowerThirdTemplate ? 20 : 0 }}
               transition={{ duration: 0.3 }}
               className="absolute inset-0 z-10 flex flex-col items-center justify-center"
             >
@@ -127,10 +128,8 @@ export default function StreamApp(): React.JSX.Element {
                   activeLiveSlide,
                   liveOutputText,
                   isLiveScripture,
-                  scriptureLayout,
-                  scriptureFont,
+                  template,
                   defaultPresentationFont,
-                  profile,
                   playback: playback
                     ? {
                         isPlaying: playback.isPlaying,

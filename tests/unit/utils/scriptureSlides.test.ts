@@ -32,7 +32,7 @@ describe('buildScriptureSlides', () => {
     ).toEqual([])
   })
 
-  it('builds one slide per verse and uses translationId in the body', () => {
+  it('builds one slide per verse with structured scripture primary', () => {
     const slides = buildScriptureSlides(verses, {
       layout: 'per-verse',
       translationLabel: 'King James',
@@ -43,10 +43,19 @@ describe('buildScriptureSlides', () => {
     expect(slides[0]).toEqual({
       id: 'scripture-KJV-43-3-16',
       text: 'John 3:16 (KJV)\n\ntext 16',
-      contentKind: 'scripture'
+      contentKind: 'scripture',
+      scripture: {
+        arrangement: 'stacked',
+        primary: {
+          label: 'KJV',
+          reference: 'John 3:16',
+          text: 'text 16'
+        }
+      }
     })
     expect(slides[1].id).toBe('scripture-KJV-43-3-17')
     expect(slides[0].text).not.toContain('King James')
+    expect(slides[0].scripture?.primary).toBeTruthy()
   })
 
   it('builds a single continuous slide using translationLabel in the body', () => {
@@ -59,6 +68,11 @@ describe('buildScriptureSlides', () => {
     expect(slides).toHaveLength(1)
     expect(slides[0].id).toBe('scripture-KJV-43-3-16-17-continuous')
     expect(slides[0].text).toBe('John 3:16-17 (King James)\n\n[16] text 16 [17] text 17')
+    expect(slides[0].scripture?.primary).toEqual({
+      label: 'King James',
+      reference: 'John 3:16-17',
+      text: '[16] text 16 [17] text 17'
+    })
   })
 
   it('uses a single-verse range label when only one verse is passed', () => {

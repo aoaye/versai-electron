@@ -12,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import { useMediaStore, useSettingsStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
@@ -185,8 +186,15 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   }
 
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
-  const scriptureFont = useSettingsStore((s) => s.scriptureFont)
-  const scriptureLayout = useSettingsStore((s) => s.scriptureLayout)
+  const displayTemplates = useSettingsStore((s) => s.displayTemplates)
+  const displayTemplateAssignments = useSettingsStore((s) => s.displayTemplateAssignments)
+  const template = resolveDisplayTemplate({
+    templates: displayTemplates,
+    assignments: displayTemplateAssignments,
+    outputId: 'audience',
+    slide: activeSlide,
+    contentType: isScripture ? 'scripture' : 'presentation'
+  })
 
   const renderTextContent = (): React.ReactNode => {
     if (!slideText && !activeSlide?.text) return null
@@ -198,11 +206,9 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
             activeLiveSlide: activeSlide,
             liveOutputText: slideText,
             isLiveScripture: isScripture,
-            scriptureLayout: isScripture ? scriptureLayout : undefined,
-            scriptureFont,
+            template,
             defaultPresentationFont,
-            compact: true,
-            profile: activeSlide?.layout === 'lower-third' ? { layout: 'lower-third' } : undefined
+            compact: true
           })}
         />
       </div>

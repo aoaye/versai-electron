@@ -51,9 +51,7 @@ export default function StageApp(): React.JSX.Element {
     playback,
     churchLogoPath,
     defaultPresentationFont,
-    scriptureFont,
-    scriptureLayout,
-    profile
+    template
   } = payload
 
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
@@ -132,10 +130,8 @@ export default function StageApp(): React.JSX.Element {
             activeLiveSlide,
             liveOutputText,
             isLiveScripture,
-            scriptureLayout,
-            scriptureFont,
+            template,
             defaultPresentationFont,
-            profile,
             playback: playback
               ? {
                   isPlaying: playback.isPlaying,
