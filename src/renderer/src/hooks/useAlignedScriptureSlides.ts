@@ -175,6 +175,12 @@ export function useAlignedScriptureSlides({
     return { slides: interimSlides, isAligning: false }
   }
 
+  // With displayFit, never expose sync interim slides (no page metadata) to
+  // Add Flow / preview / go-live — wait for the fitted generation to resolve.
+  if (displayFit && resolvedKey !== buildKey) {
+    return { slides: EMPTY_SLIDES, isAligning: true }
+  }
+
   return {
     slides: resolvedKey === buildKey ? slides : interimSlides,
     isAligning

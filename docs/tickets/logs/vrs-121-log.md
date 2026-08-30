@@ -362,7 +362,7 @@ async function paginateGeneratedContent(
 
 ### Residual (non-blocking)
 
-- Interim sync preview before async fit settles (`isAligning` unused by ScriptureViewer UI).
+- Brief empty preview while `isAligning` (sync interim no longer exposed when `displayFit` is set).
 - Stacked dual height sum omits compositor gap.
 - `cueSlides` not yet fed from a live cue surface into MultiOutputPreview (API ready).
 - No runtime `elements[]` reject inside the paginator.
@@ -370,3 +370,13 @@ async function paginateGeneratedContent(
 ### Unrelated noise
 
 - None this run (full suite clean; prior Iteration 1 vectorIndex flake not reproduced).
+
+---
+
+## Post-PASS Bugbot residuals (2026-08-30)
+
+Fixed before merge:
+
+1. **Side-by-side group scale** — `scriptureGroupFitContents` measures primary and secondary separately against the column box (no longer primary-only).
+2. **Add Flow / preview interim** — with `displayFit`, hook returns empty while aligning; ScriptureViewer skips preview push and disables Add to Flow until fit settles.
+3. **Verse-click ids** — `resolvePaginatedSlideId` maps continuous/per-verse base ids to `${base}:p0` after pagination.

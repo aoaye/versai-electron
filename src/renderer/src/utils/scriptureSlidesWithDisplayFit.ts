@@ -14,7 +14,7 @@ import {
 } from '../../../shared/displayTemplates'
 import type { ProjectSlide } from '../../../shared/types'
 import type { TextMeasurer } from '../../../shared/textMeasurement'
-import { fitGeneratedSlideGroup, paginateGeneratedContent } from '../../../shared/textMeasurement'
+import { fitOrDetectOverflow, paginateGeneratedContent } from '../../../shared/textMeasurement'
 import { documentFromPlainText } from '../../../shared/slideDocuments'
 import type { RichTextDocument } from '../../../shared/slideDocuments/types'
 import { createDomTextMeasurer } from './domTextMeasurer'
@@ -49,16 +49,47 @@ function scriptureSecondaryDoc(slide: ProjectSlide): RichTextDocument | undefine
 }
 
 /**
- * Content used for group-scale fit. Stacked dual concatenates primary+secondary so
- * shrink considers both; side-by-side uses primary (column boxes handle secondary).
+ * Docs that constrain group scale. Side-by-side includes primary and secondary as
+ * separate measure targets against the column box (not primary-only).
  */
-function scriptureFitContent(slide: ProjectSlide): RichTextDocument {
-  const primary = scriptureBodyText(slide)
-  const secondary = slide.scripture?.secondary?.text
-  if (secondary && (slide.scripture?.arrangement ?? 'stacked') !== 'side-by-side') {
-    return documentFromPlainText(`${primary}\n${secondary}`)
+function scriptureGroupFitContents(
+  slides: ProjectSlide[],
+  arrangement: string
+): RichTextDocument[] {
+  const docs: RichTextDocument[] = []
+  for (const slide of slides) {
+    const primary = documentFromPlainText(scriptureBodyText(slide))
+    const secondary = slide.scripture?.secondary?.text
+    if (!secondary) {
+      docs.push(primary)
+      continue
+    }
+    if (arrangement === 'side-by-side') {
+      docs.push(primary, documentFromPlainText(secondary))
+    } else {
+      docs.push(documentFromPlainText(`${scriptureBodyText(slide)}\n${secondary}`))
+    }
   }
-  return documentFromPlainText(primary)
+  return docs
+}
+
+/**
+ * Map a pre-pagination slide id to the active page id after VRS-121 pagination
+ * (`${baseId}:p0`, …). Falls back to baseId when no page match exists.
+ */
+export function resolvePaginatedSlideId(
+  baseId: string,
+  slides: Array<{ id: string; sourceSlideId?: string }>
+): string {
+  const page0 = slides.find((s) => s.id === `${baseId}:p0`)
+  if (page0) return page0.id
+  const bySource = slides.find((s) => s.sourceSlideId === baseId)
+  if (bySource) return bySource.id
+  const exact = slides.find((s) => s.id === baseId)
+  if (exact) return exact.id
+  const anyPage = slides.find((s) => s.id.startsWith(`${baseId}:p`))
+  if (anyPage) return anyPage.id
+  return baseId
 }
 
 /**
@@ -82,22 +113,27 @@ export async function fitAndPaginateScriptureSlides(
         )
       : fit.box
 
-  const fitted = await fitGeneratedSlideGroup(slides, {
+  const groupContents = scriptureGroupFitContents(slides, arrangement)
+  const groupFit = await fitOrDetectOverflow({
+    content: groupContents,
     region: fit.region,
     box: groupBox,
     measurer: fit.measurer,
-    sourceGroupId,
-    contentForSlide: scriptureFitContent
+    sourceGroupId
   })
+  const scale = groupFit.resolvedScale
 
-  const scale = fitted[0]?.resolvedFontScale ?? 1
   const authoritativeOutputId = fit.authoritativeOutputId ?? 'audience'
   const templateRevision = fit.templateRevision ?? 0
   const out: ProjectSlide[] = []
 
-  for (const slide of fitted) {
+  for (const slide of slides) {
     const pages = await paginateGeneratedContent({
-      slide,
+      slide: {
+        ...slide,
+        resolvedFontScale: scale,
+        fitSourceGroupId: sourceGroupId
+      },
       content: documentFromPlainText(scriptureBodyText(slide)),
       secondaryContent: scriptureSecondaryDoc(slide),
       region: fit.region,

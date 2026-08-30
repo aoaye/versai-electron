@@ -135,6 +135,90 @@ describe('buildScriptureSlidesWithFit (VRS-121)', () => {
       expect(pages.every((p) => p.pageCount === pages.length)).toBe(true)
     }
   })
+
+  it('side-by-side group scale considers secondary against the column box', async () => {
+    const verses = [verse({ verse: 1, text: 'Short primary.' })]
+    const base = buildScriptureSlides(verses, {
+      layout: 'continuous',
+      translationLabel: 'KJV',
+      rangeStart: 1,
+      rangeEnd: 1,
+      arrangement: 'side-by-side',
+      alignedSecondaries: [
+        {
+          status: 'aligned',
+          block: {
+            label: 'ESV',
+            reference: 'John 1:1',
+            text: 'A much longer secondary translation that must constrain column fit. '.repeat(8)
+          }
+        }
+      ]
+    })
+    const region = autoFitRegion({
+      sizeMode: 'auto-fit',
+      preferredSizePt: 48,
+      minSizePt: 12,
+      fitPriority: 'minimize-pages'
+    })
+    const columnBox = {
+      regionId: 'body',
+      outputWidth: 400,
+      outputHeight: 200,
+      frameX: 0,
+      frameY: 0,
+      frameWidth: 400,
+      frameHeight: 200,
+      x: 0,
+      y: 0,
+      width: 180,
+      height: 200
+    }
+    const measurer = createFakeTextMeasurer({
+      measureHeightPx: (doc, _r, box) => (documentPlainText(doc).length / 20) * (box.height / 4)
+    })
+
+    const primaryOnly = await fitAndPaginateScriptureSlides(
+      [{ ...base[0]!, scripture: { ...base[0]!.scripture!, secondary: undefined } }],
+      {
+        region,
+        box: { width: 400, height: 200 },
+        measurer,
+        columnBoxes: [columnBox, columnBox],
+        authoritativeOutputId: 'audience',
+        templateRevision: 1
+      }
+    )
+    const withSecondary = await fitAndPaginateScriptureSlides(base, {
+      region,
+      box: { width: 400, height: 200 },
+      measurer,
+      columnBoxes: [columnBox, columnBox],
+      authoritativeOutputId: 'audience',
+      templateRevision: 1
+    })
+
+    expect(withSecondary[0]!.resolvedFontScale!).toBeLessThanOrEqual(
+      primaryOnly[0]!.resolvedFontScale! + 1e-9
+    )
+    // Longer secondary should force a lower shared scale than primary-only.
+    expect(withSecondary[0]!.resolvedFontScale!).toBeLessThan(primaryOnly[0]!.resolvedFontScale!)
+  })
+})
+
+describe('resolvePaginatedSlideId (VRS-121)', () => {
+  it('maps continuous base ids to :p0 after pagination', async () => {
+    const { resolvePaginatedSlideId } =
+      await import('../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit')
+    const baseId = 'KJV-43-3-16-17-continuous'
+    expect(
+      resolvePaginatedSlideId(baseId, [
+        { id: `${baseId}:p0`, sourceSlideId: baseId },
+        { id: `${baseId}:p1`, sourceSlideId: baseId }
+      ])
+    ).toBe(`${baseId}:p0`)
+    expect(resolvePaginatedSlideId(baseId, [{ id: baseId }])).toBe(baseId)
+  })
 })
 
 describe('primary ScriptureViewer path helper (VRS-121)', () => {
