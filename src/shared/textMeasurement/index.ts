@@ -37,3 +37,6 @@ export {
   isGeneratedPageStale
 } from './generatedPageHash'
 export type { GeneratedPageIdentity } from './generatedPageHash'
+
+export { resolveSlidePageGroup } from './resolveSlidePageGroup'
+export type { SlidePageGroup } from './resolveSlidePageGroup'

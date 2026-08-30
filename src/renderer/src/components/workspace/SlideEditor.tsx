@@ -2,6 +2,7 @@ import React from 'react'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { ProjectSlide } from '../../../../shared/types'
 import { Button } from '../ui'
+import { SlidePageCarousel } from './SlidePageCarousel'
 
 export interface SlideEditorProps {
   slides: ProjectSlide[]
@@ -127,6 +128,11 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
           Slide Viewer: {serviceTitle}
         </span>
         <div className="flex items-center gap-sm">
+          <SlidePageCarousel
+            slides={slides}
+            activeSlideId={activeSlideId}
+            onSelectPage={onSelectSlide}
+          />
           <span className="text-[10px] text-text-muted font-mono">{slides.length} Slides</span>
           {isImported ? (
             <div className="flex items-center gap-xs">

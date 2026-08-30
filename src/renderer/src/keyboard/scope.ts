@@ -5,7 +5,8 @@ export const KEYBOARD_SCOPE_IDS = [
   'result-list',
   'suggestion-strip',
   'deck-editor',
-  'display-template-editor'
+  'display-template-editor',
+  'slide-page-carousel'
 ] as const
 
 export type KeyboardScopeId = (typeof KEYBOARD_SCOPE_IDS)[number]
