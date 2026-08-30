@@ -361,3 +361,11 @@ Bugbot (post-PASS): DOM measurer used CSS `sans-serif` when `region.textStyle.fo
 - `createDomTextMeasurer({ fallbackFontFamily })` resolves the same CSS stacks and waits on Outfit / Playfair Display when used as fallback
 - `lyricsToSlidesWithDisplayFit` passes `settings.defaultPresentationFont` from App + agenda call sites
 - Unit coverage in `outputBrandingFonts.test.ts`
+
+---
+
+## Completion Summary
+
+Merged via [PR #91](https://github.com/aoaye/versai-electron/pull/91).
+
+Delivered injectable `TextMeasurer` + `fitOrDetectOverflow`, column AvailableBox helper, DOM measurer aligned to compositor px and `defaultPresentationFont`, production song wiring via `lyricsToSlidesWithDisplayFit`, compositor consume-only `resolvedFontScale`, and Playwright font-readiness coverage. Iteration 1 CHANGES_REQUIRED (no production wire, font units, span scale, fallback cache, Playwright toy path, group overflow) fixed in Iteration 2; presentation-font residual fixed before merge. Residual: scripture builders still bare until VRS-123.
