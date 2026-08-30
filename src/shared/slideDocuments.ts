@@ -1,4 +1,7 @@
 export * from './slideDocuments/compatibility'
+export * from './slideDocuments/clipboard'
+export * from './slideDocuments/commands'
+export * from './slideDocuments/history'
 export * from './slideDocuments/migrate'
 export * from './slideDocuments/parse'
 export * from './slideDocuments/project'

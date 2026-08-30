@@ -109,7 +109,11 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
-  if (activeScope === 'text-entry' || activeScope === 'result-list') {
+  if (
+    activeScope === 'text-entry' ||
+    activeScope === 'result-list' ||
+    activeScope === 'deck-editor'
+  ) {
     return
   }
 
