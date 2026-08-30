@@ -25,8 +25,16 @@ function hasOnlyOptionalType(
 
 function isTransform(value: unknown): value is Transform {
   if (!isRecord(value)) return false
-  return ['x', 'y', 'w', 'h'].every(
-    (key) => typeof value[key] === 'number' && Number.isFinite(value[key])
+  if (
+    !['x', 'y', 'w', 'h'].every(
+      (key) => typeof value[key] === 'number' && Number.isFinite(value[key])
+    )
+  ) {
+    return false
+  }
+  return (
+    value.rotation === undefined ||
+    (typeof value.rotation === 'number' && Number.isFinite(value.rotation))
   )
 }
 

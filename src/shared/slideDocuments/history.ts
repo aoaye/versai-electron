@@ -226,6 +226,17 @@ export function commitDeckTransaction(state: DeckHistoryState): DeckHistoryState
   return appendEntry(withoutTransaction, entry, state.document)
 }
 
+/** Discard an open transaction and restore the document from before it began. */
+export function cancelDeckTransaction(state: DeckHistoryState): DeckHistoryState {
+  const transaction = state.transaction
+  if (!transaction) return state
+  return {
+    ...state,
+    document: transaction.documentBefore,
+    transaction: undefined
+  }
+}
+
 export function undoDeckHistory(input: DeckHistoryState): DeckHistoryState {
   const state = commitDeckTransaction(input)
   const entry = state.past[state.past.length - 1]

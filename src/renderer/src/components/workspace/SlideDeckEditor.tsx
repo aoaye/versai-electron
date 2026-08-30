@@ -27,7 +27,6 @@ import {
   Square
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
-import { toLocalFileUrl } from '../../../../shared/utils'
 import { dropInsertBeforeIndex } from '../../../../shared/orderedSelection'
 import {
   buildBulkDuplicateSlides,
@@ -62,6 +61,9 @@ import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import { useDeckEditorHistory } from '../../hooks/useDeckEditorHistory'
 import { useOrderedSelection } from '../../hooks/useOrderedSelection'
 import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from '../../keyboard'
+import { DesignCanvas } from '../designCanvas'
+import type { useCanvasElementSelection } from '../designCanvas'
+import type { Transform } from '../../../../shared/slideDocuments'
 
 export interface SlideDeckEditorProps {
   deck: SlideInfo
@@ -248,6 +250,8 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
   )
   const orderedIds = useMemo(() => slides.map((slide) => slide.id), [slides])
   const selection = useOrderedSelection(initialDeck.slides[0]?.id || null)
+  const elementSelectionRef = useRef<ReturnType<typeof useCanvasElementSelection> | null>(null)
+  const gestureCancelRef = useRef<(() => void) | null>(null)
   const [title, setTitle] = useState(deck.title)
   const [savedTitle, setSavedTitle] = useState(deck.title)
   const [loop, setLoop] = useState<boolean>(initialDeck.loop)
@@ -276,7 +280,32 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
 
   const selectedSlideId = selection.primaryId ?? orderedIds[0] ?? ''
   const activeSlide = slides.find((slide) => slide.id === selectedSlideId)
+  const activeNativeSlide = useMemo(
+    () => history.document.slides.find((slide) => slide.id === selectedSlideId) ?? null,
+    [history.document.slides, selectedSlideId]
+  )
   const selectedCount = selection.selectedCount
+
+  const commitElementTransforms = useCallback(
+    (transforms: ReadonlyMap<string, Transform>): void => {
+      if (!activeNativeSlide || transforms.size === 0) return
+      const commands = [...transforms.entries()].flatMap(([elementId, transform]) => {
+        const element = activeNativeSlide.elements.find((candidate) => candidate.id === elementId)
+        if (!element || element.locked) return []
+        return [
+          {
+            type: 'updateElement' as const,
+            slideId: activeNativeSlide.id,
+            elementId,
+            element: { ...element, transform }
+          }
+        ]
+      })
+      if (commands.length === 0) return
+      history.dispatch(commands.length === 1 ? commands[0]! : { type: 'compound', commands })
+    },
+    [activeNativeSlide, history]
+  )
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 }
@@ -579,6 +608,15 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
       },
       Escape: () => {
         // Always consume so live-output clear does not run under deck-editor.
+        // Element selection clears before slide ordered-selection (VRS-155).
+        const elementSelection = elementSelectionRef.current
+        if (elementSelection && elementSelection.selectedCount > 0) {
+          elementSelection.clear()
+          return true
+        }
+        if (gestureCancelRef.current) {
+          gestureCancelRef.current()
+        }
         selection.clear()
         return true
       },
@@ -928,122 +966,20 @@ export const SlideDeckEditor: React.FC<SlideDeckEditorProps> = ({
           </div>
         </div>
 
-        {/* Center Panel: Preview & Content form */}
+        {/* Center Panel: Design canvas & Content form */}
         <div className="flex-1 bg-background-secondary/10 overflow-y-auto p-lg flex flex-col items-center gap-lg select-none">
-          {activeSlide ? (
+          {activeSlide && activeNativeSlide ? (
             <>
-              {/* Aspect Ratio Slide Preview Container */}
-              <div
-                className="max-w-[500px] w-full aspect-video shadow-md rounded border border-border overflow-hidden relative flex items-center justify-center p-md text-center transition-all"
-                style={{
-                  backgroundColor:
-                    activeSlide.backgroundType === 'color'
-                      ? activeSlide.backgroundColor || '#000000'
-                      : '#000000',
-                  backgroundImage:
-                    (activeSlide.backgroundType === 'image' ||
-                      activeSlide.backgroundType === 'video') &&
-                    activeSlide.backgroundImage &&
-                    !/\.(mp4|webm|mov|avi)$/i.test(activeSlide.backgroundImage)
-                      ? `url(${toLocalFileUrl(activeSlide.backgroundImage)})`
-                      : 'none',
-                  backgroundSize: 'cover',
-                  backgroundPosition: 'center'
-                }}
-              >
-                {/* Video Loop Background Preview */}
-                {(activeSlide.backgroundType === 'image' ||
-                  activeSlide.backgroundType === 'video') &&
-                  activeSlide.backgroundImage &&
-                  /\.(mp4|webm|mov|avi)$/i.test(activeSlide.backgroundImage) && (
-                    <video
-                      src={toLocalFileUrl(activeSlide.backgroundImage)}
-                      autoPlay
-                      loop
-                      muted
-                      playsInline
-                      className="absolute inset-0 z-0 w-full h-full object-cover pointer-events-none"
-                    />
-                  )}
-                {/* Layout Preset Preview Renders */}
-                {activeSlide.layout === 'image-only' ? (
-                  activeSlide.imagePath ? (
-                    <img
-                      src={toLocalFileUrl(activeSlide.imagePath)}
-                      alt="Slide graphic"
-                      className="max-h-full max-w-full object-contain pointer-events-none"
-                    />
-                  ) : (
-                    <div className="text-[10px] text-text-muted flex flex-col items-center gap-xs">
-                      <FileImage size={24} />
-                      <span>No Image Selected</span>
-                    </div>
-                  )
-                ) : activeSlide.layout === 'split-horizontal' ? (
-                  <div className="w-full h-full flex flex-row items-center gap-md">
-                    <div
-                      className="flex-1 text-[11px] font-bold whitespace-pre-line text-left leading-normal break-all"
-                      style={{ color: activeSlide.textColor || '#ffffff' }}
-                    >
-                      {activeSlide.text || 'Slide text here...'}
-                    </div>
-                    <div className="w-[45%] h-full flex items-center justify-center">
-                      {activeSlide.imagePath ? (
-                        <img
-                          src={toLocalFileUrl(activeSlide.imagePath)}
-                          alt="Slide graphic"
-                          className="max-h-[90%] max-w-full object-contain pointer-events-none"
-                        />
-                      ) : (
-                        <div className="h-full w-full border border-dashed border-white/20 rounded flex flex-col items-center justify-center gap-2xs text-[8px] text-white/40">
-                          <FileImage size={16} />
-                          <span>No Image</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : activeSlide.layout === 'split-vertical' ? (
-                  <div className="w-full h-full flex flex-col items-center gap-xs">
-                    <div
-                      className="flex-1 text-[11px] font-bold whitespace-pre-line text-center leading-normal break-all pt-2xs"
-                      style={{ color: activeSlide.textColor || '#ffffff' }}
-                    >
-                      {activeSlide.text || 'Slide text here...'}
-                    </div>
-                    <div className="w-full h-[55%] flex items-center justify-center pb-2xs">
-                      {activeSlide.imagePath ? (
-                        <img
-                          src={toLocalFileUrl(activeSlide.imagePath)}
-                          alt="Slide graphic"
-                          className="max-h-full max-w-[90%] object-contain pointer-events-none"
-                        />
-                      ) : (
-                        <div className="h-full w-full border border-dashed border-white/20 rounded flex flex-col items-center justify-center gap-2xs text-[8px] text-white/40">
-                          <FileImage size={14} />
-                          <span>No Image</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : activeSlide.layout === 'lower-third' ? (
-                  <div className="absolute bottom-sm left-sm right-sm bg-black/75 backdrop-blur-xs p-xs rounded border border-white/10 text-center flex flex-col items-center">
-                    <span
-                      className="text-[10px] font-semibold leading-normal max-w-[90%]"
-                      style={{ color: activeSlide.textColor || '#ffffff' }}
-                    >
-                      {activeSlide.text || 'Slide text here...'}
-                    </span>
-                  </div>
-                ) : (
-                  // text-only (default)
-                  <span
-                    className="text-[13px] font-bold drop-shadow-[0_2px_4px_rgba(0,0,0,0.85)] leading-normal whitespace-pre-line max-w-[90%] break-all"
-                    style={{ color: activeSlide.textColor || '#ffffff' }}
-                  >
-                    {activeSlide.text || 'Slide text here...'}
-                  </span>
-                )}
-              </div>
+              <DesignCanvas
+                key={activeNativeSlide.id}
+                slide={activeNativeSlide}
+                referenceWidth={history.document.referenceWidth}
+                referenceHeight={history.document.referenceHeight}
+                onCommitTransforms={commitElementTransforms}
+                selectionRef={elementSelectionRef}
+                gestureCancelRef={gestureCancelRef}
+                className="w-full max-w-[860px]"
+              />
 
               {/* Edit Properties Form */}
               <div className="max-w-[500px] w-full bg-background border border-border-subtle p-md rounded-md flex flex-col gap-md">

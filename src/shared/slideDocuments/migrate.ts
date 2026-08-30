@@ -60,7 +60,15 @@ function textElement(
     kind: 'richText',
     id: options?.id || stableUuid(`native-deck:v1:element:${slideId}:${index}:richText`),
     transform: source
-      ? { x: source.x, y: source.y, w: source.w, h: source.h }
+      ? {
+          x: source.x,
+          y: source.y,
+          w: source.w,
+          h: source.h,
+          ...(source.rotation !== undefined && source.rotation !== 0
+            ? { rotation: source.rotation }
+            : {})
+        }
       : { x: 0, y: 0, w: 100, h: 100 },
     zIndex,
     ...(options?.groupId ? { groupId: options.groupId } : {}),
@@ -78,7 +86,15 @@ function migrateElement(slideId: string, element: SlideElement, index: number): 
     return {
       kind: 'image',
       id: legacyId || stableUuid(`native-deck:v1:element:${slideId}:${index}:image`),
-      transform: { x: element.x, y: element.y, w: element.w, h: element.h },
+      transform: {
+        x: element.x,
+        y: element.y,
+        w: element.w,
+        h: element.h,
+        ...(element.rotation !== undefined && element.rotation !== 0
+          ? { rotation: element.rotation }
+          : {})
+      },
       zIndex: index,
       asset: { kind: 'path', path: element.imagePath || '' },
       objectFit: 'contain'

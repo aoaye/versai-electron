@@ -1,0 +1,6 @@
+export { DesignCanvas } from './DesignCanvas'
+export type { DesignCanvasProps } from './DesignCanvas'
+export { TransformInspector } from './TransformInspector'
+export { useCanvasElementSelection } from './useCanvasElementSelection'
+export { useCanvasPointerGestures } from './useCanvasPointerGestures'
+export { CanvasOverlays } from './CanvasOverlays'

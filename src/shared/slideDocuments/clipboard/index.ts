@@ -40,8 +40,16 @@ function assetPathsFromSlide(slide: NativeSlide): string[] {
 
 function validTransform(value: unknown): boolean {
   if (!isRecord(value)) return false
-  return ['x', 'y', 'w', 'h'].every(
-    (field) => typeof value[field] === 'number' && Number.isFinite(value[field])
+  if (
+    !['x', 'y', 'w', 'h'].every(
+      (field) => typeof value[field] === 'number' && Number.isFinite(value[field])
+    )
+  ) {
+    return false
+  }
+  return (
+    value.rotation === undefined ||
+    (typeof value.rotation === 'number' && Number.isFinite(value.rotation))
   )
 }
 
