@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-120
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In progress
+**Status:** In review
 **Updated:** 2026-08-30
 
 ---
@@ -177,4 +177,73 @@ Shipped the measured auto-fit / overflow-detection contract without pagination (
 - `npm test` — 1282 passed (1 skipped)
 - Playwright `tests/e2e/dom-text-measurer.test.ts` — pass
 
-Status remains **In progress** pending implementation review.
+Status moved to **In review** after Implementation Review Iteration 1.
+
+---
+
+## Implementation Review
+
+### Iteration 1 — 2026-08-30 — CHANGES_REQUIRED
+
+Independent review of `main...HEAD` (`a43881c`, `85b6cd0`) plus working tree (clean aside from untracked `tsconfig.web.tsbuildinfo`). Bugbot ([Bugbot](6f5fa642-64cb-4731-ac02-f653f3ee6809)) findings cross-checked against code.
+
+#### Quality gates (re-run by reviewer)
+
+| Gate                                                      | Result                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `npm run typecheck`                                       | PASS (0 errors)                                                      |
+| `npm run lint`                                            | PASS (0 warnings)                                                    |
+| `npm test`                                                | PASS — 1282 passed, 1 skipped                                        |
+| `npx playwright test tests/e2e/dom-text-measurer.test.ts` | PASS (1/1) — **does not exercise production measurer** (see Testing) |
+
+#### Seven dimensions
+
+| Dimension    | Verdict              | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **CHANGES_REQUIRED** | Auto-fit never reaches users: `App.tsx` / `addToAgendaBuilders.ts` still call `lyricsToSlides` only; `lyricsToSlidesWithFit` has zero production callers (grep). Compositor can apply scale when metadata is present, but nothing stamps it on live slides.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Correctness  | **CHANGES_REQUIRED** | (1) No end-to-end production path stamps `resolvedFontScale`. (2) DOM measurer sizes with CSS `pt` (`domTextMeasurer.ts` ~90–211) while `regionFontSize` uses `preferredSizeToCqw` → `cqw` (`SlideStageContent.tsx` 148–161; `geometry.ts` 23–26), so at reference-sized containers design “pt” maps to CSS **px**, not CSS pt (~4/3×) — measured glyphs systematically larger than rendered; shrink/overflow signals wrong. (3) Compositor scales only region preferred size; `renderSlideTextContent` `fontScale` stays `1` for generated path (`SlideStageContent.tsx` 207–216), so mixed span `fontSize` marks are not rendered at `resolvedFontScale`. |
+| Edge cases   | **CHANGES_REQUIRED** | `waitForDocumentFonts` swallows `fonts.load` failures then still measures and caches (`domTextMeasurer.ts` 39–48, 197–228), contradicting “never cache fallback-font metrics.”                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Performance  | **PASS**             | No `measureTextBlock` / `fitOrDetectOverflow` / `createDomTextMeasurer` in compositor; boundary test locks that. Measurement only in shared orchestration + optional build helpers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Testing      | **CHANGES_REQUIRED** | Playwright reimplements a toy wait/cache in `page.evaluate` and only greps `domTextMeasurer.ts` source (`tests/e2e/dom-text-measurer.test.ts` 15–91) — production `createDomTextMeasurer` / `waitForDocumentFonts` never run. No component test that compositor applies `resolvedFontScale` end-to-end. Unit fake tests otherwise strong.                                                                                                                                                                                                                                                                                                                   |
+| Architecture | **PASS**             | Injectable `TextMeasurer` port, fake, `fitOrDetectOverflow` floors/`fitPriority`, column AvailableBox helper, metadata-only compositor consume, shared/main boundary audit. Acceptable divergence: `textMeasurement/` package vs single file. Incomplete production wire is Correctness/UX, not architecture shape.                                                                                                                                                                                                                                                                                                                                         |
+| Consistency  | **PASS**             | Reuses `AvailableBox`, rich-text docs, ProjectSlide metadata fields; authored `measureAuthoredOverflowFromGeometry` call sites unchanged (audit).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+
+**Overall: CHANGES_REQUIRED**
+
+#### Acceptance criteria
+
+| Criterion                                            | Status                   | Evidence                                                                                                                               |
+| ---------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Fake overflow at fixed size                          | **Met**                  | `textMeasurement.test.ts` — `detects overflow at fixed size when content exceeds the region`; `fitOrDetectOverflow.ts` 136–144         |
+| Auto-fit floors before overflow                      | **Met**                  | `auto-fit floors at min across spans…`; `computeMinResolvedScale` / `effectiveAutoFitFloor` in `fitOrDetectOverflow.ts` 27–58, 147–188 |
+| Mixed 48/24 → 36/18 proportional                     | **Met (measure helper)** | `mixed 48pt/24pt…` + `auto-fit applies proportional scale…`; `effectiveSpanSizesPt` — **not** proven on compositor render              |
+| AvailableBox safe/region/border/padding + half-width | **Met**                  | `resolveColumnAvailableBox` test; `availableBox.ts` 160–180                                                                            |
+| One resolved scale per source group                  | **Met**                  | `one resolved scale for a source group…`; `fitGeneratedSlideGroup` 102–140                                                             |
+| Authored never calls generated measurer              | **Met**                  | `textMeasurementBoundary.test.ts` — authored overflow path audit                                                                       |
+| No measurement in compositor render                  | **Met**                  | Boundary grep on `SlideStageContent.tsx`; consume-only at 148–161, 281+                                                                |
+| shared/main never import DOM adapter                 | **Met**                  | Boundary walk of `src/shared` + `src/main`                                                                                             |
+| Playwright font wait / no fallback cache             | **Not met**              | Toy evaluate + source grep; production path untested; failure path still caches                                                        |
+| typecheck / lint / npm test                          | **Met**                  | Re-run PASS (see gates)                                                                                                                |
+
+#### Key claims
+
+1. Injectable TextMeasurer + fitOrDetectOverflow floors/fitPriority — **verified** (`types.ts`, `fitOrDetectOverflow.ts`, fake + tests).
+2. Mixed 48/24 at 75% → 36/18 — **verified in unit helpers**; compositor does not apply proportional span scale.
+3. AvailableBox column half-width + gap — **verified**.
+4. One resolved scale per source group — **verified** in orchestration/tests.
+5. Authored path never calls generated measurer — **verified** by audit.
+6. No measurement in compositor render — **verified**.
+7. shared/main never import domTextMeasurer — **verified**.
+8. Playwright proves font readiness before cache — **failed claim** (mirrored stub).
+9. Compositor applies resolvedFontScale when present — **code yes** (`SlideStageContent.tsx` 154–158); **no production path produces it**.
+
+#### Concrete fixes required
+
+1. **Wire at least one production generated path** (e.g. song lyrics preview / agenda builders) to `lyricsToSlidesWithFit` + `createDomTextMeasurer` (or equivalent) so slides actually receive `resolvedFontScale` / overflow metadata.
+2. **Align measurement font units with compositor geometry** — measure with the same preferredSize→pixel mapping as `preferredSizeToCqw` at the authoritative box (likely CSS `px` scaled by `boxWidth/referenceWidth`, not CSS `pt`).
+3. **Apply `resolvedFontScale` to rendered rich-text span sizes** on the generated path (e.g. pass `fontScale: slide.resolvedFontScale` into `renderSlideTextContent` when auto-fit metadata is present), matching proportional measurement.
+4. **Do not cache when configured fonts fail to load** — fail closed or skip cache until families are confirmed loaded; update `waitForDocumentFonts` accordingly.
+5. **Rewrite Playwright e2e** to call production `createDomTextMeasurer` / `waitForDocumentFonts` (or a thin bridge that imports them) against a real loaded non-system font; assert cache empty until font ready and no fallback-metric cache entry.
+6. Add a focused unit/component assertion that `regionFontSize` / compositor output uses `resolvedFontScale` when `sizeMode === 'auto-fit'`.
+
+Do **not** mark Complete until Iteration N returns PASS.
