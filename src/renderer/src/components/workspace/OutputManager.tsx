@@ -124,7 +124,7 @@ export const OutputManager: React.FC = () => {
               {profile.id === 'stream' && profile.displayId === undefined
                 ? ' · Operator window'
                 : ''}{' '}
-              • {profile.layout}
+              • {profile.backgroundMode}
             </span>
           </div>
         </div>

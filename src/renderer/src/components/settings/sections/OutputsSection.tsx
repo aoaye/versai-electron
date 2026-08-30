@@ -14,21 +14,18 @@ const ROLE_DEFAULTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = {
   audience: {
     id: 'audience',
     enabled: true,
-    layout: 'full',
     backgroundMode: 'theme',
     translationDisplay: 'primary'
   },
   stage: {
     id: 'stage',
     enabled: false,
-    layout: 'full',
     backgroundMode: 'black',
     translationDisplay: 'primary'
   },
   stream: {
     id: 'stream',
     enabled: false,
-    layout: 'lower-third',
     backgroundMode: 'black',
     translationDisplay: 'primary'
   }

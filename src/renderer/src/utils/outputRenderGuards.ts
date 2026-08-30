@@ -1,4 +1,4 @@
-import type { ProjectSlide } from '../../../shared/types'
+import type { ProjectSlide, DisplayTemplate } from '../../../shared/types'
 import { isScriptureSlide } from '../../../shared/scriptureSlide'
 import { getPresentationFontClass } from './outputBranding'
 import type { SlideStageContentProps } from '../components/workspace/SlideStageContent'
@@ -47,18 +47,17 @@ export function getSlideStageContentProps(payload: {
   liveOutputText?: string
   isLiveScripture?: boolean
   translationDisplay?: SlideStageContentProps['translationDisplay']
-  scriptureLayout?: string
-  scriptureFont?: string
+  template?: DisplayTemplate
   defaultPresentationFont?: string
-  profile?: { layout?: string }
   compact?: boolean
   playback?: SlideStageContentProps['playback']
 }): SlideStageContentProps {
   const isScripture =
     payload.isLiveScripture ?? isScriptureSlide(payload.activeLiveSlide ?? undefined)
 
+  const bodyFont = payload.template?.regions.find((r) => r.role === 'body')?.textStyle?.fontFamily
   const fontClass = isScripture
-    ? getPresentationFontClass(payload.scriptureFont)
+    ? getPresentationFontClass(bodyFont ?? payload.defaultPresentationFont)
     : getPresentationFontClass(payload.defaultPresentationFont)
 
   return {
@@ -66,10 +65,9 @@ export function getSlideStageContentProps(payload: {
     text: payload.liveOutputText || undefined,
     isScripture,
     translationDisplay: payload.translationDisplay ?? 'primary',
-    scriptureLayout: payload.scriptureLayout,
+    template: payload.template,
     fontClass,
     compact: payload.compact,
-    profileLayout: payload.profile?.layout,
     ...(payload.playback
       ? {
           playback: {

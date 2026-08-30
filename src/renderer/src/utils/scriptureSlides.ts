@@ -98,12 +98,15 @@ function buildDualContent(
   secondary: ScriptureSlideBlock | undefined,
   arrangement: ScriptureArrangement,
   secondaryStatus?: AlignedSecondarySlide['status']
-): ScriptureSlideContent | undefined {
+): ScriptureSlideContent {
+  // Always attach structured primary so compositor can split reference/body regions
+  // (single-translation used to return undefined and dump citation+text into body).
   if (!secondary) {
-    if (secondaryStatus && secondaryStatus !== 'aligned') {
-      return { arrangement, primary, secondaryStatus }
+    return {
+      arrangement,
+      primary,
+      ...(secondaryStatus && secondaryStatus !== 'aligned' ? { secondaryStatus } : {})
     }
-    return undefined
   }
   return {
     arrangement,
@@ -113,14 +116,11 @@ function buildDualContent(
   }
 }
 
-function attachScriptureSlide(
-  slide: ProjectSlide,
-  scripture?: ScriptureSlideContent
-): ProjectSlide {
+function attachScriptureSlide(slide: ProjectSlide, scripture: ScriptureSlideContent): ProjectSlide {
   return {
     ...slide,
     contentKind: 'scripture',
-    ...(scripture ? { scripture } : {})
+    scripture
   }
 }
 

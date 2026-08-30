@@ -25,21 +25,18 @@ describe('openEnabledOutputWindows', () => {
         id: 'audience',
         enabled: true,
         displayId: 2,
-        layout: 'full',
         backgroundMode: 'theme'
       },
       stage: {
         id: 'stage',
         enabled: false,
         displayId: 3,
-        layout: 'full',
         backgroundMode: 'black'
       },
       stream: {
         id: 'stream',
         enabled: true,
         displayId: 4,
-        layout: 'lower-third',
         backgroundMode: 'transparent'
       }
     }

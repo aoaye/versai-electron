@@ -7,7 +7,9 @@ import {
   ScriptureArrangement,
   ServiceTemplate,
   OutputProfile,
-  LeftPanelId
+  LeftPanelId,
+  DisplayTemplate,
+  DisplayTemplateAssignments
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
@@ -24,7 +26,12 @@ import {
   normalizeLeftPanelCollapsed,
   normalizeLeftPanelOrder
 } from '../../../shared/leftPanelStack'
-import { normalizeOutputLayout } from '../utils/normalizeOutputLayout'
+import {
+  defaultDisplayTemplateAssignments,
+  migrateLegacyDisplaySettings,
+  normaliseDisplayTemplateAssignments,
+  normaliseDisplayTemplates
+} from '../../../shared/displayTemplates'
 import {
   readTranslationLabelFormat,
   resolveTranslationSelection,
@@ -57,16 +64,14 @@ export interface SettingsState {
   translationLabelFormat: TranslationLabelFormat
   primaryTranslationId: string | null
   secondaryTranslationId: string | null
-  scriptureFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
-  scriptureLayout: 'fullscreen' | 'lower-third'
-  scriptureBackground: 'theme' | 'black' | 'green' | 'custom'
-  scriptureBackgroundCustomColor: string
   scriptureVerseLayout: 'per-verse' | 'continuous'
   scriptureDualArrangement: ScriptureArrangement
   scriptureViewerColumns: 1 | 2
   scriptureBrowseMode: 'chapter' | 'continuous'
   churchLogoPath: string
   defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  displayTemplates: DisplayTemplate[]
+  displayTemplateAssignments: DisplayTemplateAssignments
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
@@ -110,20 +115,49 @@ function normalizeOutputs(
   loaded: AppSettings['outputs'] | undefined,
   fallback: Record<'audience' | 'stage' | 'stream', OutputProfile>
 ): Record<'audience' | 'stage' | 'stream', OutputProfile> {
-  const merge = (id: 'audience' | 'stage' | 'stream', profile?: OutputProfile): OutputProfile => ({
-    ...fallback[id],
-    ...profile,
-    id,
-    layout: normalizeOutputLayout(profile?.layout ?? fallback[id].layout),
-    translationDisplay: profile?.translationDisplay ?? fallback[id].translationDisplay ?? 'primary',
-    // Audience defaults on for VideoSAM-like first-run; stage/stream stay opt-in
-    enabled: profile?.enabled ?? id === 'audience'
-  })
+  const merge = (id: 'audience' | 'stage' | 'stream', profile?: OutputProfile): OutputProfile => {
+    const raw = profile as (OutputProfile & { layout?: unknown; margins?: unknown }) | undefined
+    const cleaned = raw ? { ...raw } : undefined
+    if (cleaned) {
+      delete (cleaned as { layout?: unknown }).layout
+      delete (cleaned as { margins?: unknown }).margins
+    }
+    return {
+      ...fallback[id],
+      ...cleaned,
+      id,
+      translationDisplay:
+        cleaned?.translationDisplay ?? fallback[id].translationDisplay ?? 'primary',
+      // Audience defaults on for VideoSAM-like first-run; stage/stream stay opt-in
+      enabled: cleaned?.enabled ?? id === 'audience'
+    }
+  }
 
   return {
     audience: merge('audience', loaded?.audience),
     stage: merge('stage', loaded?.stage),
     stream: merge('stream', loaded?.stream)
+  }
+}
+
+const DEFAULT_OUTPUTS: Record<'audience' | 'stage' | 'stream', OutputProfile> = {
+  audience: {
+    id: 'audience',
+    enabled: true,
+    backgroundMode: 'theme',
+    translationDisplay: 'primary'
+  },
+  stage: {
+    id: 'stage',
+    enabled: false,
+    backgroundMode: 'black',
+    translationDisplay: 'primary'
+  },
+  stream: {
+    id: 'stream',
+    enabled: false,
+    backgroundMode: 'black',
+    translationDisplay: 'primary'
   }
 }
 
@@ -143,39 +177,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   translationLabelFormat: 'id',
   primaryTranslationId: null,
   secondaryTranslationId: null,
-  scriptureFont: 'sans',
-  scriptureLayout: 'fullscreen',
-  scriptureBackground: 'theme',
-  scriptureBackgroundCustomColor: '#1e293b',
   scriptureVerseLayout: 'per-verse',
   scriptureDualArrangement: 'stacked',
   scriptureViewerColumns: 1,
   scriptureBrowseMode: 'chapter',
   churchLogoPath: '',
   defaultPresentationFont: 'sans',
-  outputs: {
-    audience: {
-      id: 'audience',
-      enabled: true,
-      layout: 'full',
-      backgroundMode: 'theme',
-      translationDisplay: 'primary'
-    },
-    stage: {
-      id: 'stage',
-      enabled: false,
-      layout: 'full',
-      backgroundMode: 'black',
-      translationDisplay: 'primary'
-    },
-    stream: {
-      id: 'stream',
-      enabled: false,
-      layout: 'lower-third',
-      backgroundMode: 'black',
-      translationDisplay: 'primary'
-    }
-  },
+  displayTemplates: normaliseDisplayTemplates(undefined),
+  displayTemplateAssignments: defaultDisplayTemplateAssignments(),
+  outputs: { ...DEFAULT_OUTPUTS },
   timerPresets: [300, 600],
   leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
   leftPanelCollapsed: { ...DEFAULT_LEFT_PANEL_COLLAPSED },
@@ -250,8 +260,53 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.quickAccessCollapsed = qaPatch
       }
 
+      // VRS-118: migrate scriptureLayout / OutputProfile.layout / raw margins → display templates.
+      // migrateLegacyDisplaySettings is the only production reader of those legacy identifiers.
+      const rawData = res.data as AppSettings & {
+        scriptureLayout?: unknown
+        scriptureFont?: unknown
+        scriptureBackground?: unknown
+        scriptureBackgroundCustomColor?: unknown
+      }
+      const migrated = migrateLegacyDisplaySettings({
+        scriptureLayout: rawData.scriptureLayout,
+        scriptureFont: rawData.scriptureFont,
+        scriptureBackground: rawData.scriptureBackground,
+        scriptureBackgroundCustomColor: rawData.scriptureBackgroundCustomColor,
+        displayTemplates: rawData.displayTemplates,
+        displayTemplateAssignments: rawData.displayTemplateAssignments,
+        outputs: rawData.outputs
+      })
+
+      const persistPatch = migrated.persistPatch as Partial<AppSettings> &
+        Record<string, unknown> & { clearKeys?: string[] }
+      legacyPatch.displayTemplates = persistPatch.displayTemplates as DisplayTemplate[]
+      legacyPatch.displayTemplateAssignments =
+        persistPatch.displayTemplateAssignments as DisplayTemplateAssignments
+      // Clear consumed legacy keys via clearKeys — IPC structured-clone drops undefined.
+      if (persistPatch.clearKeys?.length) {
+        ;(legacyPatch as Record<string, unknown>).clearKeys = persistPatch.clearKeys
+      }
+      if (migrated.didMigrate && persistPatch.outputs) {
+        const currentOutputs = normalizeOutputs(rawData.outputs, get().outputs || DEFAULT_OUTPUTS)
+        legacyPatch.outputs = {
+          audience: {
+            ...currentOutputs.audience,
+            ...(persistPatch.outputs.audience as Partial<OutputProfile>)
+          },
+          stage: {
+            ...currentOutputs.stage,
+            ...(persistPatch.outputs.stage as Partial<OutputProfile>)
+          },
+          stream: {
+            ...currentOutputs.stream,
+            ...(persistPatch.outputs.stream as Partial<OutputProfile>)
+          }
+        }
+      }
+
       if (Object.keys(legacyPatch).length > 0) {
-        await window.api.settings.update(legacyPatch)
+        await window.api.settings.update(legacyPatch as Partial<AppSettings>)
       }
 
       set({
@@ -273,16 +328,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         translationLabelFormat: readTranslationLabelFormat(res.data),
         primaryTranslationId: res.data.primaryTranslationId ?? null,
         secondaryTranslationId: res.data.secondaryTranslationId ?? null,
-        scriptureFont: res.data.scriptureFont || 'sans',
-        scriptureLayout: res.data.scriptureLayout || 'fullscreen',
-        scriptureBackground: res.data.scriptureBackground || 'theme',
-        scriptureBackgroundCustomColor: res.data.scriptureBackgroundCustomColor || '#1e293b',
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         scriptureDualArrangement: res.data.scriptureDualArrangement || 'stacked',
         scriptureViewerColumns: normalizeScriptureViewerColumns(res.data.scriptureViewerColumns),
         scriptureBrowseMode: normalizeScriptureBrowseMode(res.data.scriptureBrowseMode),
         churchLogoPath: res.data.churchLogoPath || '',
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
+        displayTemplates: migrated.displayTemplates,
+        displayTemplateAssignments: migrated.displayTemplateAssignments,
         timerPresets: timerPresets?.length ? timerPresets : [300, 600],
         leftPanelOrder: normalizeLeftPanelOrder(leftPanelOrder),
         leftPanelCollapsed: normalizeLeftPanelCollapsed(res.data.leftPanelCollapsed),
@@ -314,27 +367,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         outputs: normalizeOutputs(
-          res.data.outputs,
-          get().outputs || {
-            audience: {
-              id: 'audience',
-              enabled: true,
-              layout: 'full',
-              backgroundMode: 'theme'
-            },
-            stage: {
-              id: 'stage',
-              enabled: false,
-              layout: 'full',
-              backgroundMode: 'black'
-            },
-            stream: {
-              id: 'stream',
-              enabled: false,
-              layout: 'lower-third',
-              backgroundMode: 'black'
-            }
-          }
+          (legacyPatch.outputs as AppSettings['outputs']) ?? res.data.outputs,
+          get().outputs || DEFAULT_OUTPUTS
         ),
         shortcuts: mergeWithDefaults(res.data.shortcuts)
       })
@@ -344,11 +378,20 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   updateSettings: async (settings) => {
     if (settings.shortcuts) {
       const merged = mergeWithDefaults({ ...get().shortcuts, ...settings.shortcuts })
-      set({ ...settings, shortcuts: merged })
+      set({ ...settings, shortcuts: merged } as Partial<SettingsState>)
       await window.api.settings.update({ ...settings, shortcuts: merged })
       return
     }
-    set(settings)
+    const next: Partial<SettingsState> = { ...settings }
+    if (settings.displayTemplates) {
+      next.displayTemplates = normaliseDisplayTemplates(settings.displayTemplates)
+    }
+    if (settings.displayTemplateAssignments) {
+      next.displayTemplateAssignments = normaliseDisplayTemplateAssignments(
+        settings.displayTemplateAssignments
+      )
+    }
+    set(next)
     await window.api.settings.update(settings)
   },
 

@@ -41,8 +41,7 @@ describe('outputRenderGuards', () => {
   it('builds consistent SlideStageContent props from payloads', () => {
     const props = getSlideStageContentProps({
       activeLiveSlide: { id: 's1', text: 'Welcome', layout: 'text-only' },
-      defaultPresentationFont: 'sans',
-      profile: { layout: 'full' }
+      defaultPresentationFont: 'sans'
     })
     expect(props.text).toBeUndefined()
     expect(props.slide?.text).toBe('Welcome')

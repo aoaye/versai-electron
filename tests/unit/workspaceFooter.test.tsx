@@ -7,19 +7,16 @@ const outputs = {
   audience: {
     id: 'audience' as const,
     enabled: true,
-    layout: 'full' as const,
     backgroundMode: 'theme' as const
   },
   stage: {
     id: 'stage' as const,
     enabled: false,
-    layout: 'full' as const,
     backgroundMode: 'black' as const
   },
   stream: {
     id: 'stream' as const,
     enabled: true,
-    layout: 'full' as const,
     backgroundMode: 'theme' as const
   }
 } satisfies Record<'audience' | 'stage' | 'stream', OutputProfile>

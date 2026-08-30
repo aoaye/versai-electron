@@ -16,6 +16,7 @@ import { usePresentLive } from '../../live/usePresentLive'
 import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
 import { isScriptureSlide } from '../../../../shared/scriptureSlide'
 import { findDegradedSecondaryStatus } from '../../../../shared/scriptureAlignment'
+import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 
 const formatTime = (seconds: number): string => {
@@ -230,14 +231,12 @@ export const OutputPreview: React.FC = () => {
   const {
     defaultTransition,
     defaultTransitionDuration,
-    scriptureFont,
-    scriptureLayout,
     scriptureVerseLayout,
-    scriptureBackground,
-    scriptureBackgroundCustomColor,
     churchLogoPath,
     defaultPresentationFont,
     outputs,
+    displayTemplates,
+    displayTemplateAssignments,
     secondaryTranslationId
   } = useSettingsStore()
 
@@ -271,8 +270,7 @@ export const OutputPreview: React.FC = () => {
   }
 
   const audienceProfile = outputs?.audience || {
-    id: 'audience',
-    layout: 'full' as const,
+    id: 'audience' as const,
     backgroundMode: 'theme' as const,
     translationDisplay: 'primary' as const
   }
@@ -280,6 +278,18 @@ export const OutputPreview: React.FC = () => {
     audienceProfile.translationDisplay,
     Boolean(secondaryTranslationId)
   )
+  const previewTemplate = resolveDisplayTemplate({
+    templates: displayTemplates,
+    assignments: displayTemplateAssignments,
+    outputId: 'audience',
+    slide: activePreviewSlide
+  })
+  const liveTemplate = resolveDisplayTemplate({
+    templates: displayTemplates,
+    assignments: displayTemplateAssignments,
+    outputId: 'audience',
+    slide: activeLiveSlide
+  })
 
   const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''
   const isLiveVideo = /\.(mp4|webm|mov|ogg)$/i.test(liveBackgroundNormalized)
@@ -319,14 +329,11 @@ export const OutputPreview: React.FC = () => {
                 countdownTimeLeft,
                 defaultTransition,
                 defaultTransitionDuration,
-                scriptureBackground,
-                scriptureBackgroundCustomColor,
-                scriptureFont,
-                scriptureLayout,
                 scriptureVerseLayout,
                 churchLogoPath,
                 defaultPresentationFont,
                 translationDisplay: resolvedTranslationDisplay,
+                template: previewTemplate,
                 profile: audienceProfile,
                 playback: { ...playback, isMuted: true }
               }}
@@ -378,14 +385,11 @@ export const OutputPreview: React.FC = () => {
                 countdownTimeLeft,
                 defaultTransition,
                 defaultTransitionDuration,
-                scriptureBackground,
-                scriptureBackgroundCustomColor,
-                scriptureFont,
-                scriptureLayout,
                 scriptureVerseLayout,
                 churchLogoPath,
                 defaultPresentationFont,
                 translationDisplay: resolvedTranslationDisplay,
+                template: liveTemplate,
                 profile: audienceProfile,
                 playback
               }}

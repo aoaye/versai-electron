@@ -47,9 +47,9 @@ const snapshot: OutputSnapshot = {
   defaultPresentationFont: 'sans',
   currentTime: new Date('2026-08-17T12:00:00.000Z'),
   outputs: {
-    audience: { id: 'audience', layout: 'full', backgroundMode: 'theme' },
-    stage: { id: 'stage', layout: 'full', backgroundMode: 'black' },
-    stream: { id: 'stream', layout: 'lower-third', backgroundMode: 'black' }
+    audience: { id: 'audience', backgroundMode: 'theme' },
+    stage: { id: 'stage', backgroundMode: 'black' },
+    stream: { id: 'stream', backgroundMode: 'black' }
   }
 }
 
@@ -82,14 +82,10 @@ describe('output rendering parity', () => {
     expect(container.textContent).toContain(direct.trim())
   })
 
-  it('normalizes legacy confidence layout to full in stage payloads', () => {
-    const stage = buildStagePayload({
-      ...snapshot,
-      outputs: {
-        ...snapshot.outputs!,
-        stage: { id: 'stage', layout: 'confidence' as never, backgroundMode: 'black' }
-      }
-    })
-    expect(stage.profile.layout).toBe('full')
+  it('stage payload carries a resolved display template', () => {
+    const stage = buildStagePayload(snapshot)
+    expect(stage.template).toBeDefined()
+    expect(stage.template.regions.some((r) => r.role === 'body')).toBe(true)
+    expect(stage.profile).not.toHaveProperty('layout')
   })
 })

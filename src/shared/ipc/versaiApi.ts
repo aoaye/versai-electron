@@ -96,7 +96,11 @@ export interface VersaiDisplayApi {
 
 export interface VersaiSettingsApi {
   get: () => Promise<IpcResponse<AppSettings>>
-  update: (settings: Partial<AppSettings>) => Promise<IpcResponse<void>>
+  /**
+   * Merge patch into persisted settings. Optional `clearKeys` deletes those keys
+   * from the store blob (survives IPC structured-clone; `undefined` values do not).
+   */
+  update: (settings: Partial<AppSettings> & { clearKeys?: string[] }) => Promise<IpcResponse<void>>
 }
 
 export interface VersaiAudioApi {

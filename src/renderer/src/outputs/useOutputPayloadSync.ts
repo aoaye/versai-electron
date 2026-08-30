@@ -23,14 +23,12 @@ export function useOutputPayloadSync(): void {
       const {
         defaultTransition,
         defaultTransitionDuration,
-        scriptureBackground,
-        scriptureBackgroundCustomColor,
-        scriptureFont,
-        scriptureLayout,
         scriptureVerseLayout,
         churchLogoPath,
         defaultPresentationFont,
         outputs,
+        displayTemplates,
+        displayTemplateAssignments,
         secondaryTranslationId
       } = useSettingsStore.getState()
 
@@ -47,14 +45,12 @@ export function useOutputPayloadSync(): void {
         countdownTimeLeft,
         defaultTransition,
         defaultTransitionDuration,
-        scriptureBackground,
-        scriptureBackgroundCustomColor,
-        scriptureFont,
-        scriptureLayout,
         scriptureVerseLayout,
         churchLogoPath,
         defaultPresentationFont,
         outputs,
+        displayTemplates,
+        displayTemplateAssignments,
         secondaryTranslationId,
         currentTime: new Date()
       }
