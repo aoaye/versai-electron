@@ -119,3 +119,11 @@ Unit: adapter round-trip, history, assignment rewire, import compat. Component: 
 - `npm test` — 192 passed / 1 skipped (1259 tests)
 
 Status remains **In review**.
+
+---
+
+## Completion Summary
+
+Merged via [PR #89](https://github.com/aoaye/versai-electron/pull/89).
+
+Delivered DisplayTemplateEditor with region canvas, inspectors, compositor fixtures, library CRUD, assignment matrix, and keyboard-scoped Ctrl+S/undo. Independent review PASS after keyboard-isolation fixes.
