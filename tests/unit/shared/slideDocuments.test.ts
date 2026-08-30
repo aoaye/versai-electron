@@ -1,5 +1,7 @@
 import type { ProjectSlide } from '../../../src/shared/types'
 import {
+  createStarterNativeDeckContent,
+  createStarterNativeDeckDocument,
   DEFAULT_REFERENCE_HEIGHT,
   DEFAULT_REFERENCE_WIDTH,
   migrateNativeDeckDocument,
@@ -338,6 +340,36 @@ describe('native slide documents', () => {
       })
       expect(richText.content).not.toHaveProperty('html')
       expect(richText.content).not.toHaveProperty('markdown')
+    }
+  })
+
+  it('createStarterNativeDeckContent seeds a native envelope with free richText elements', () => {
+    const doc = createStarterNativeDeckDocument({ title: 'Sunday Service', seed: 'test-seed' })
+    expect(doc.schemaVersion).toBe(NATIVE_DECK_SCHEMA_VERSION)
+    expect(doc.slides).toHaveLength(3)
+    expect(doc.slides[0]!.elements[0]!.kind).toBe('richText')
+    const first = doc.slides[0]!.elements[0]!
+    expect(first.kind).toBe('richText')
+    if (first.kind === 'richText') {
+      expect(first.groupId).toBeUndefined()
+      expect(first.content.blocks[0]!.spans[0]!.text).toContain('Sunday Service')
+      expect(first.transform.w).toBeLessThan(100)
+    }
+
+    const raw = JSON.parse(createStarterNativeDeckContent({ title: 'A' })) as {
+      type?: string
+      loop?: boolean
+    }
+    expect(raw.type).toBe('native')
+    expect(raw.loop).toBe(true)
+
+    const parsed = parseNativeDeckDocument(raw)
+    expect(parsed.ok).toBe(true)
+    if (parsed.ok) {
+      expect(parsed.value.schemaVersion).toBe(NATIVE_DECK_SCHEMA_VERSION)
+      expect(parsed.value.slides.length).toBeGreaterThan(0)
+      expect(parsed.value).not.toHaveProperty('type')
+      expect(parsed.value).not.toHaveProperty('loop')
     }
   })
 })

@@ -38,6 +38,7 @@ import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
 import {
+  createStarterNativeDeckContent,
   migrateNativeDeckDocument,
   serializeNativeDeckEnvelope
 } from '../../../../shared/slideDocuments'
@@ -361,7 +362,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
   // Modals / Dialogs overlay state
   const [modalState, setModalState] = useState<{
-    type: 'createFolder' | 'renameFolder' | 'renameItem' | null
+    type: 'createFolder' | 'createDeck' | 'renameFolder' | 'renameItem' | null
     id?: string // folder or item ID for renaming
     defaultValue?: string
     value: string
@@ -541,18 +542,8 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     })
   }
 
-  const handleCreateNewDeck = async (): Promise<void> => {
-    const title = window.prompt('Enter slide deck title:')
-    if (!title || !title.trim()) return
-
-    const placeholderSlides = [
-      { id: `slide-1`, text: `${title.trim()}\n\nSlide 1 text content` },
-      { id: `slide-2`, text: `Key teachings and details` },
-      { id: `slide-3`, text: `Benediction & Closing notes` }
-    ]
-
-    await createSlideDeck(title.trim(), JSON.stringify(placeholderSlides))
-    toast(`Created slide deck "${title.trim()}"`, 'success')
+  const handleCreateNewDeck = (): void => {
+    setModalState({ type: 'createDeck', value: '' })
   }
 
   const handleImportPowerPoint = async (): Promise<void> => {
@@ -947,6 +938,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
     if (modalState.type === 'createFolder') {
       await createFolder(modalState.value.trim())
       toast(`Created folder "${modalState.value.trim()}"`, 'success')
+    } else if (modalState.type === 'createDeck') {
+      const title = modalState.value.trim()
+      const content = createStarterNativeDeckContent({ title, loop: true })
+      await createSlideDeck(title, content)
+      toast(`Created slide deck "${title}"`, 'success')
     } else if (modalState.type === 'renameFolder' && modalState.id) {
       await renameFolder(modalState.id, modalState.value.trim())
       toast(`Renamed folder to "${modalState.value.trim()}"`, 'success')
@@ -1717,9 +1713,11 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         title={
           modalState.type === 'createFolder'
             ? 'Create New Folder'
-            : modalState.type === 'renameFolder'
-              ? 'Rename Folder'
-              : 'Rename File'
+            : modalState.type === 'createDeck'
+              ? 'Create Slide Deck'
+              : modalState.type === 'renameFolder'
+                ? 'Rename Folder'
+                : 'Rename File'
         }
         size="sm"
         bodyClassName="p-lg flex flex-col gap-md bg-background-elevated"
@@ -1740,7 +1738,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               size="sm"
               disabled={!modalState.value.trim()}
             >
-              Save
+              {modalState.type === 'createDeck' || modalState.type === 'createFolder'
+                ? 'Create'
+                : 'Save'}
             </Button>
           </>
         }
@@ -1751,7 +1751,13 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             type="text"
             value={modalState.value}
             onChange={(e) => setModalState({ ...modalState, value: e.target.value })}
-            placeholder={modalState.type === 'createFolder' ? 'Folder Name' : 'New name'}
+            placeholder={
+              modalState.type === 'createFolder'
+                ? 'Folder Name'
+                : modalState.type === 'createDeck'
+                  ? 'Deck title'
+                  : 'New name'
+            }
             className="text-xs"
           />
         </form>
