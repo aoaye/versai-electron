@@ -88,6 +88,10 @@ export interface SlideElement {
   fontFamily?: string
   align?: 'left' | 'center' | 'right' | 'justify'
   imagePath?: string
+  /** Structured rich text when projected from a native richText element (VRS-156). */
+  richText?: import('./slideDocuments/types').RichTextDocument
+  textStyle?: import('./slideDocuments/types').TextStyle
+  boxStyle?: import('./slideDocuments/types').BoxStyle
 }
 
 export type ScriptureArrangement = 'stacked' | 'side-by-side' | 'reference-view'
@@ -115,6 +119,12 @@ export interface ProjectSlide {
   scripture?: ScriptureSlideContent
   /** Solid color for slide text (native decks). Defaults to white in renderers. */
   textColor?: string
+  /** Structured primary rich text when available (VRS-156) — preferred over markdown flattening. */
+  richText?: import('./slideDocuments/types').RichTextDocument
+  textStyle?: import('./slideDocuments/types').TextStyle
+  boxStyle?: import('./slideDocuments/types').BoxStyle
+  /** Primary text alignment for layout projection (VRS-156); free elements use SlideElement.align. */
+  textAlign?: 'left' | 'center' | 'right' | 'justify'
   layout?: 'text-only' | 'image-only' | 'split-horizontal' | 'split-vertical' | 'lower-third'
   imagePath?: string
   backgroundType?: 'color' | 'image' | 'video' | 'none'

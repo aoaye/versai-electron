@@ -156,7 +156,8 @@ function migrateSlide(slide: ProjectSlide, slideIndex: number): NativeSlide {
           y: 0,
           w: 100,
           h: 100,
-          color: slide.textColor
+          color: slide.textColor,
+          ...(slide.textAlign ? { align: slide.textAlign } : {})
         }
       })
     ]

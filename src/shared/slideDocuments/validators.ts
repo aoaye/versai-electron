@@ -42,11 +42,73 @@ function isAssetRef(value: unknown): value is AssetRef {
   return isRecord(value) && value.kind === 'path' && typeof value.path === 'string'
 }
 
+function isTextOutline(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.color === 'string' &&
+    typeof value.width === 'number' &&
+    Number.isFinite(value.width)
+  )
+}
+
+function isTextShadow(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.color === 'string' &&
+    typeof value.blur === 'number' &&
+    Number.isFinite(value.blur) &&
+    typeof value.offsetX === 'number' &&
+    Number.isFinite(value.offsetX) &&
+    typeof value.offsetY === 'number' &&
+    Number.isFinite(value.offsetY)
+  )
+}
+
 function isTextMark(value: unknown): value is TextMark {
   if (!isRecord(value)) return false
-  if (value.type === 'bold' || value.type === 'italic' || value.type === 'underline') return true
-  if (value.type === 'color' || value.type === 'fontFamily') return typeof value.value === 'string'
-  return value.type === 'fontSize' && typeof value.value === 'number'
+  if (
+    value.type === 'bold' ||
+    value.type === 'italic' ||
+    value.type === 'underline' ||
+    value.type === 'strikethrough' ||
+    value.type === 'superscript' ||
+    value.type === 'subscript'
+  ) {
+    return true
+  }
+  if (value.type === 'color' || value.type === 'highlight' || value.type === 'fontFamily') {
+    return typeof value.value === 'string'
+  }
+  if (value.type === 'fontSize' || value.type === 'letterSpacing') {
+    return typeof value.value === 'number' && Number.isFinite(value.value)
+  }
+  if (value.type === 'outline') {
+    return (
+      typeof value.color === 'string' &&
+      typeof value.width === 'number' &&
+      Number.isFinite(value.width)
+    )
+  }
+  if (value.type === 'shadow') {
+    return (
+      typeof value.color === 'string' &&
+      typeof value.blur === 'number' &&
+      Number.isFinite(value.blur) &&
+      typeof value.offsetX === 'number' &&
+      Number.isFinite(value.offsetX) &&
+      typeof value.offsetY === 'number' &&
+      Number.isFinite(value.offsetY)
+    )
+  }
+  return false
+}
+
+function isBoxPadding(value: unknown): boolean {
+  if (typeof value === 'number' && Number.isFinite(value)) return true
+  if (!isRecord(value)) return false
+  return ['top', 'right', 'bottom', 'left'].every(
+    (key) => typeof value[key] === 'number' && Number.isFinite(value[key])
+  )
 }
 
 function isTextStyle(value: unknown): value is TextStyle {
@@ -57,7 +119,14 @@ function isTextStyle(value: unknown): value is TextStyle {
     hasOnlyOptionalType(value, 'fontFamily', 'string') &&
     hasOnlyOptionalType(value, 'bold', 'boolean') &&
     hasOnlyOptionalType(value, 'italic', 'boolean') &&
-    hasOnlyOptionalType(value, 'underline', 'boolean')
+    hasOnlyOptionalType(value, 'underline', 'boolean') &&
+    hasOnlyOptionalType(value, 'strikethrough', 'boolean') &&
+    hasOnlyOptionalType(value, 'letterSpacing', 'number') &&
+    hasOnlyOptionalType(value, 'lineHeight', 'number') &&
+    hasOnlyOptionalType(value, 'paragraphSpacing', 'number') &&
+    hasOnlyOptionalType(value, 'highlight', 'string') &&
+    (value.outline === undefined || isTextOutline(value.outline)) &&
+    (value.shadow === undefined || isTextShadow(value.shadow))
   )
 }
 
@@ -68,15 +137,38 @@ function isBoxStyle(value: unknown): value is BoxStyle {
     hasOnlyOptionalType(value, 'borderColor', 'string') &&
     hasOnlyOptionalType(value, 'borderWidth', 'number') &&
     hasOnlyOptionalType(value, 'borderRadius', 'number') &&
-    hasOnlyOptionalType(value, 'opacity', 'number')
+    hasOnlyOptionalType(value, 'opacity', 'number') &&
+    (value.padding === undefined || isBoxPadding(value.padding)) &&
+    (value.overflow === undefined || value.overflow === 'fixed' || value.overflow === 'shrink') &&
+    hasOnlyOptionalType(value, 'minFontSizePt', 'number') &&
+    (value.verticalAlign === undefined ||
+      value.verticalAlign === 'top' ||
+      value.verticalAlign === 'middle' ||
+      value.verticalAlign === 'bottom') &&
+    (value.horizontalAlign === undefined ||
+      value.horizontalAlign === 'left' ||
+      value.horizontalAlign === 'center' ||
+      value.horizontalAlign === 'right')
   )
 }
 
 function isRichTextBlock(value: unknown): value is RichTextBlock {
-  if (!isRecord(value) || value.type !== 'paragraph' || !Array.isArray(value.spans)) return false
+  if (
+    !isRecord(value) ||
+    (value.type !== 'paragraph' && value.type !== 'bullet' && value.type !== 'numbered') ||
+    !Array.isArray(value.spans)
+  ) {
+    return false
+  }
   if (
     value.align !== undefined &&
     !['left', 'center', 'right', 'justify'].includes(String(value.align))
+  ) {
+    return false
+  }
+  if (
+    value.indent !== undefined &&
+    (typeof value.indent !== 'number' || !Number.isFinite(value.indent))
   ) {
     return false
   }

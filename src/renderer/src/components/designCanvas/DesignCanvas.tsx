@@ -15,6 +15,8 @@ import {
 import type { NativeElement, NativeSlide, Transform } from '@shared/slideDocuments'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { Button } from '@/components/ui/Button'
+import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
+import { renderRichTextDocument } from '../../utils/renderRichTextDocument'
 import { CanvasOverlays } from './CanvasOverlays'
 import { TransformInspector } from './TransformInspector'
 import { useCanvasElementSelection } from './useCanvasElementSelection'
@@ -31,6 +33,7 @@ export interface DesignCanvasProps {
   /** Exposed for tests / parent Escape handling. */
   selectionRef?: React.MutableRefObject<ReturnType<typeof useCanvasElementSelection> | null>
   gestureCancelRef?: React.MutableRefObject<(() => void) | null>
+  onSelectionChange?: (selectedIds: string[], primaryId: string | null) => void
 }
 
 function elementLabel(element: NativeElement): string {
@@ -46,7 +49,11 @@ function elementLabel(element: NativeElement): string {
   return `Shape (${element.shapeType})`
 }
 
-function renderElementContent(element: NativeElement): React.ReactNode {
+function renderElementContent(
+  element: NativeElement,
+  referenceWidth: number,
+  referenceHeight: number
+): React.ReactNode {
   if (element.kind === 'image') {
     return (
       <div
@@ -74,15 +81,31 @@ function renderElementContent(element: NativeElement): React.ReactNode {
       />
     )
   }
+  const overflow = measureAuthoredOverflowFromGeometry(
+    element.content,
+    element.textStyle,
+    element.boxStyle,
+    Math.max(40, (element.transform.w / 100) * referenceWidth),
+    Math.max(24, (element.transform.h / 100) * referenceHeight)
+  )
   const text = element.content.blocks
     .map((block) => block.spans.map((span) => span.text).join(''))
     .join('\n')
   return (
-    <div
-      className="flex h-full w-full items-center justify-center overflow-hidden p-1 text-center text-[11px] font-semibold leading-tight whitespace-pre-wrap"
-      style={{ color: element.textStyle?.color || '#ffffff' }}
-    >
-      {text || 'Text'}
+    <div className="relative h-full w-full overflow-hidden text-[11px] font-semibold leading-tight">
+      {renderRichTextDocument(element.content, {
+        textStyle: element.textStyle ?? { color: '#ffffff' },
+        boxStyle: element.boxStyle,
+        withBox: true,
+        fontScale: overflow.scale,
+        className: 'h-full w-full text-center',
+        style: { color: element.textStyle?.color || '#ffffff' }
+      })}
+      {!text.trim() ? (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-white/50">
+          Text
+        </span>
+      ) : null}
     </div>
   )
 }
@@ -96,7 +119,8 @@ export function DesignCanvas({
   safeArea = { top: 5, right: 5, bottom: 5, left: 5 },
   className,
   selectionRef,
-  gestureCancelRef
+  gestureCancelRef,
+  onSelectionChange
 }: DesignCanvasProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 640, height: 360 })
@@ -107,6 +131,10 @@ export function DesignCanvas({
   useEffect(() => {
     if (selectionRef) selectionRef.current = selection
   }, [selection, selectionRef])
+
+  useEffect(() => {
+    onSelectionChange?.(selection.selectedIds, selection.primaryId)
+  }, [onSelectionChange, selection.primaryId, selection.selectedIds])
 
   useEffect(() => {
     const node = hostRef.current
@@ -473,7 +501,7 @@ export function DesignCanvas({
                       outline: selected ? '1px solid rgba(59,130,246,0.5)' : undefined
                     }}
                   >
-                    {renderElementContent(element)}
+                    {renderElementContent(element, referenceWidth, referenceHeight)}
                   </div>
                 )
               })}
