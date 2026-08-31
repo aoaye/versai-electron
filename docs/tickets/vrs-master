@@ -983,10 +983,15 @@ Persist immutable song versions, section definitions and occurrences, arrangemen
 and structured chord events with stable lyric anchors. Migrate legacy songs without changing their rendered output,
 and provide pure transposition plus letter/Nashville/Roman projections.
 
-### VRS-173 — Add Chord-Aware Song Authoring, Interchange, and Transposition
+### VRS-173 — Add Chord-Aware Song Authoring and Transposition (In review)
 
-Add a structured chord lane, key/capo/notation controls, predictable anchor editing and undo, and loss-aware
-ChordPro/OpenSong/OpenLyrics import/export. Song/chord editing and format round-trip remain fully offline Core Free.
+Chord lane, structured editor commands with undo, session display key/capo/notation projection, and
+structure-preserving save so chords and keys survive open/edit without wiping on lyrics rebuild.
+
+### VRS-324 — Add Loss-Aware Chord Format Interchange
+
+ChordPro/OpenSong/OpenLyrics import/export adapters with retained/unsupported reports, export
+degradation warnings, and golden round-trips. Split from VRS-173 on 2026-08-31 after design review.
 
 ---
 

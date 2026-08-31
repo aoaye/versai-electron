@@ -1,70 +1,43 @@
 import React, {
   useState,
-  useRef,
   useEffect,
   useCallback,
   forwardRef,
   useImperativeHandle,
   useMemo
 } from 'react'
-import { createPortal } from 'react-dom'
 import { SongWithTags, SongSectionType } from '../../../../shared/types'
-import { Button, Input, Textarea } from '../ui'
-import { FloppyDisk, Trash, BookOpen } from '@phosphor-icons/react'
+import { Button, Input } from '../ui'
 import {
-  parseLyricsIntoSections,
-  deriveArrangementString,
-  SECTION_TYPE_LABELS
-} from '../../utils/lyricsParser'
+  FloppyDisk,
+  Trash,
+  BookOpen,
+  ArrowCounterClockwise,
+  ArrowClockwise
+} from '@phosphor-icons/react'
+import { SECTION_TYPE_LABELS } from '../../utils/lyricsParser'
 import { SongEditorHelpModal } from './SongEditorHelpModal'
+import { SongMusicControls } from './SongMusicControls'
+import { useSongEditorHistory } from '../../hooks/useSongEditorHistory'
+import {
+  documentFromStructure,
+  emptySongEditorDocument,
+  defaultProjectionState,
+  projectChordsForDisplay,
+  projectFlatFromStructure,
+  type SongEditorProjectionState,
+  type PersistedSongStructure
+} from '../../../../shared/songModel'
+import { ARRANGEMENT_CODE } from '../../../../shared/lyrics/parseLyricsIntoSections'
 
-// ─── Palette configuration ───────────────────────────────────────────────────
-
-const SECTION_OPTIONS: Array<{
-  type: SongSectionType
-  tag: string
-  color: string
-  bg: string
-  activeBg: string
-}> = [
-  {
-    type: 'verse',
-    tag: '[verse]',
-    color: 'text-indigo-400',
-    bg: 'hover:bg-indigo-500/10',
-    activeBg: 'bg-indigo-500/15'
-  },
-  {
-    type: 'chorus',
-    tag: '[chorus]',
-    color: 'text-purple-400',
-    bg: 'hover:bg-purple-500/10',
-    activeBg: 'bg-purple-500/15'
-  },
-  {
-    type: 'bridge',
-    tag: '[bridge]',
-    color: 'text-amber-400',
-    bg: 'hover:bg-amber-500/10',
-    activeBg: 'bg-amber-500/15'
-  },
-  {
-    type: 'tag',
-    tag: '[tag]',
-    color: 'text-emerald-400',
-    bg: 'hover:bg-emerald-500/10',
-    activeBg: 'bg-emerald-500/15'
-  },
-  {
-    type: 'outro',
-    tag: '[outro]',
-    color: 'text-slate-400',
-    bg: 'hover:bg-slate-500/10',
-    activeBg: 'bg-slate-500/15'
-  }
+const SECTION_OPTIONS: Array<{ type: SongSectionType; color: string }> = [
+  { type: 'verse', color: 'text-indigo-400' },
+  { type: 'chorus', color: 'text-purple-400' },
+  { type: 'bridge', color: 'text-amber-400' },
+  { type: 'tag', color: 'text-emerald-400' },
+  { type: 'outro', color: 'text-slate-400' }
 ]
 
-/** Colour classes for the live arrangement pill tokens */
 const PILL_COLORS: Record<SongSectionType, string> = {
   verse: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
   chorus: 'bg-purple-500/15 text-purple-400 border-purple-500/25',
@@ -72,8 +45,6 @@ const PILL_COLORS: Record<SongSectionType, string> = {
   tag: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
   outro: 'bg-slate-500/15 text-slate-400 border-slate-500/25'
 }
-
-// ─── Props ────────────────────────────────────────────────────────────────────
 
 export interface SongEditorRef {
   save: () => Promise<boolean>
@@ -86,113 +57,131 @@ export interface SongEditorProps {
       title: string
       artist: string | null
       composer: string | null
-      lyrics: string | null
-      verseArrangement: string | null
+      lyrics?: string | null
+      verseArrangement?: string | null
       isFavorite: boolean
     },
-    tags: string[]
+    tags: string[],
+    options?: { songId: string; usedContentVersion: boolean }
   ) => Promise<void>
   onCancel: () => void
   onDelete?: (id: string) => Promise<void>
   onDirtyChange?: (isDirty: boolean) => void
 }
 
-// ─── Caret position measurement ──────────────────────────────────────────────
-
-/**
- * Returns the screen-space { x, y, lineHeight } of a character position inside
- * a textarea by cloning its styles into a hidden mirror div and measuring a
- * marker span at the given offset. The mirror is positioned at the same fixed
- * coordinates as the textarea so getBoundingClientRect gives true screen coords.
- */
-const getCaretScreenPosition = (
-  ta: HTMLTextAreaElement,
-  pos: number
-): { x: number; y: number; lineHeight: number } => {
-  const taRect = ta.getBoundingClientRect()
-  const computed = window.getComputedStyle(ta)
-  const lineHeight = parseFloat(computed.lineHeight) || 20
-
-  const mirror = document.createElement('div')
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    top: `${taRect.top}px`,
-    left: `${taRect.left}px`,
-    width: `${taRect.width}px`,
-    height: `${taRect.height}px`,
-    overflow: 'hidden',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    whiteSpace: 'pre-wrap',
-    wordWrap: 'break-word',
-    boxSizing: computed.boxSizing,
-    paddingTop: computed.paddingTop,
-    paddingRight: computed.paddingRight,
-    paddingBottom: computed.paddingBottom,
-    paddingLeft: computed.paddingLeft,
-    borderTopWidth: computed.borderTopWidth,
-    borderRightWidth: computed.borderRightWidth,
-    borderBottomWidth: computed.borderBottomWidth,
-    borderLeftWidth: computed.borderLeftWidth,
-    borderStyle: 'solid',
-    borderColor: 'transparent',
-    fontFamily: computed.fontFamily,
-    fontSize: computed.fontSize,
-    fontWeight: computed.fontWeight,
-    lineHeight: computed.lineHeight,
-    letterSpacing: computed.letterSpacing
+function contentFingerprint(doc: { structure: PersistedSongStructure }): string {
+  return JSON.stringify({
+    structure: {
+      definitions: doc.structure.definitions,
+      lines: doc.structure.lines,
+      occurrences: doc.structure.occurrences,
+      arrangements: doc.structure.arrangements,
+      chords: doc.structure.chords,
+      meta: doc.structure.version.meta
+    }
   })
-
-  mirror.textContent = ta.value.slice(0, pos)
-  const marker = document.createElement('span')
-  marker.textContent = '\u200b' // zero-width space
-  mirror.appendChild(marker)
-
-  document.body.appendChild(mirror)
-  mirror.scrollTop = ta.scrollTop
-  const rect = marker.getBoundingClientRect()
-  document.body.removeChild(mirror)
-
-  return { x: rect.left, y: rect.top, lineHeight }
 }
-
-// ─── Component ────────────────────────────────────────────────────────────────
 
 export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
   ({ song, onSave, onCancel, onDelete, onDirtyChange }, ref) => {
-    const [title, setTitle] = useState(song ? song.title : '')
-    const [artist, setArtist] = useState(song ? song.artist || '' : '')
-    const [composer, setComposer] = useState(song ? song.composer || '' : '')
-    const [tags, setTags] = useState(song ? song.tags.map((t) => t.name).join(', ') : '')
-    const [lyrics, setLyrics] = useState(song ? song.lyrics || '' : '')
+    const history = useSongEditorHistory(
+      emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
+    )
+    const [projection, setProjection] = useState<SongEditorProjectionState>(defaultProjectionState)
+    const [isLoading, setIsLoading] = useState(Boolean(song))
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [helpOpen, setHelpOpen] = useState(false)
+    const [chordDraft, setChordDraft] = useState<{
+      lineId: string
+      offset: number
+      token: string
+    } | null>(null)
+    const [movingChordId, setMovingChordId] = useState<string | null>(null)
+    const [savedContentFp, setSavedContentFp] = useState('')
 
-    const isDirty = useMemo(() => {
-      const origTitle = song ? song.title : ''
-      const origArtist = song ? song.artist || '' : ''
-      const origComposer = song ? song.composer || '' : ''
-      const origTags = song ? song.tags.map((t) => t.name).join(', ') : ''
-      const origLyrics = song ? song.lyrics || '' : ''
-      return (
-        title !== origTitle ||
-        artist !== origArtist ||
-        composer !== origComposer ||
-        tags !== origTags ||
-        lyrics !== origLyrics
-      )
-    }, [song, title, artist, composer, tags, lyrics])
+    const doc = history.document
 
     useEffect(() => {
-      if (onDirtyChange) {
-        onDirtyChange(isDirty)
+      let cancelled = false
+      const load = async (): Promise<void> => {
+        if (!song) {
+          const empty = emptySongEditorDocument({ title: 'Untitled Song' })
+          history.replaceDocument(empty)
+          setSavedContentFp(contentFingerprint(empty))
+          setProjection(defaultProjectionState())
+          setIsLoading(false)
+          return
+        }
+        setIsLoading(true)
+        setError(null)
+        try {
+          const res = await window.api.songs.getStructure(song.id)
+          if (cancelled) return
+          const structure =
+            res.success && res.data
+              ? res.data
+              : (await import('../../../../shared/songModel')).buildPersistedStructureFromLyrics({
+                  songId: song.id,
+                  lyrics: song.lyrics,
+                  verseArrangement: song.verseArrangement
+                })
+          const next = documentFromStructure({
+            songId: song.id,
+            title: song.title,
+            artist: song.artist,
+            composer: song.composer,
+            isFavorite: song.isFavorite,
+            tags: song.tags.map((t) => t.name),
+            structure
+          })
+          history.replaceDocument(next)
+          setSavedContentFp(contentFingerprint(next))
+          setProjection({
+            ...defaultProjectionState(),
+            displayKey: structure.version.meta.defaultKey ?? structure.version.meta.originalKey
+          })
+        } catch (err) {
+          console.error(err)
+          if (!cancelled) setError('Failed to load song structure.')
+        } finally {
+          if (!cancelled) setIsLoading(false)
+        }
       }
-    }, [isDirty, onDirtyChange])
+      void load()
+      return () => {
+        cancelled = true
+      }
+      // Reload only when the song identity changes.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [song?.id])
+
+    useEffect(() => {
+      onDirtyChange?.(history.isDirty)
+    }, [history.isDirty, onDirtyChange])
+
+    const projectedChords = useMemo(
+      () => projectChordsForDisplay(doc, projection),
+      [doc, projection]
+    )
+
+    const orderedOccurrences = useMemo(() => {
+      const arrangement =
+        doc.structure.arrangements.find((a) => a.isDefault) ?? doc.structure.arrangements[0]
+      const ids =
+        arrangement?.orderedOccurrenceIds ??
+        doc.structure.occurrences
+          .slice()
+          .sort((a, b) => a.position - b.position)
+          .map((o) => o.id)
+      return ids
+        .map((id) => doc.structure.occurrences.find((o) => o.id === id))
+        .filter((o): o is NonNullable<typeof o> => Boolean(o))
+    }, [doc.structure])
 
     const handleSave = useCallback(async (): Promise<boolean> => {
-      if (!title.trim()) {
+      if (!doc.title.trim()) {
         setError('Title is required')
         return false
       }
@@ -201,26 +190,56 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       setError(null)
 
       try {
-        const parsedTags = tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter((t) => t.length > 0)
+        const tags = doc.tags
+        const flat = projectFlatFromStructure(doc.structure)
+        const songId = doc.songId ?? song?.id ?? `song-${Date.now()}`
+        const contentChanged = contentFingerprint(doc) !== savedContentFp
 
-        // Derive verseArrangement from section markers in the lyrics
-        const sections = parseLyricsIntoSections(lyrics.trim())
-        const derivedArrangement = deriveArrangementString(sections) || null
+        if (contentChanged || !song) {
+          const res = await window.api.songs.saveContentVersion({
+            songId,
+            title: doc.title.trim(),
+            artist: doc.artist,
+            composer: doc.composer,
+            isFavorite: doc.isFavorite,
+            tags,
+            structure: doc.structure,
+            projectedLyrics: flat.projectedLyrics,
+            projectedVerseArrangement: flat.projectedVerseArrangement,
+            createIfMissing: !song
+          })
+          if (!res.success) {
+            setError(res.error?.message || 'Failed to save song structure.')
+            return false
+          }
+          await onSave(
+            {
+              title: doc.title.trim(),
+              artist: doc.artist,
+              composer: doc.composer,
+              lyrics: flat.projectedLyrics,
+              verseArrangement: flat.projectedVerseArrangement,
+              isFavorite: doc.isFavorite
+            },
+            tags,
+            { songId, usedContentVersion: true }
+          )
+        } else {
+          // Metadata-only: never pass lyrics/arrangement or updateSong rebuilds and wipes chords.
+          await onSave(
+            {
+              title: doc.title.trim(),
+              artist: doc.artist,
+              composer: doc.composer,
+              isFavorite: doc.isFavorite
+            },
+            tags,
+            { songId, usedContentVersion: false }
+          )
+        }
 
-        await onSave(
-          {
-            title: title.trim(),
-            artist: artist.trim() || null,
-            composer: composer.trim() || null,
-            lyrics: lyrics.trim() || null,
-            verseArrangement: derivedArrangement,
-            isFavorite: song ? song.isFavorite : false
-          },
-          parsedTags
-        )
+        history.markSaved()
+        setSavedContentFp(contentFingerprint(doc))
         return true
       } catch (err: unknown) {
         console.error(err)
@@ -229,174 +248,38 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       } finally {
         setIsSaving(false)
       }
-    }, [title, artist, composer, lyrics, tags, song, onSave])
+    }, [doc, song, onSave, savedContentFp, history])
 
-    useImperativeHandle(
-      ref,
-      () => ({
-        save: handleSave
-      }),
-      [handleSave]
-    )
+    useImperativeHandle(ref, () => ({ save: handleSave }), [handleSave])
 
-    // ── Bracket command palette state ──────────────────────────────────────────
-    const [paletteOpen, setPaletteOpen] = useState(false)
-    const [paletteFilter, setPaletteFilter] = useState('')
-    const [paletteActiveIndex, setPaletteActiveIndex] = useState(0)
-    /** Screen-space position + text indices stored when palette opens */
-    const [palettePos, setPalettePos] = useState<{
-      x: number
-      y: number
-      lineHeight: number
-      bracketIdx: number
-      openIdx: number
-    } | null>(null)
-
-    const textareaRef = useRef<HTMLTextAreaElement>(null)
-    const paletteRef = useRef<HTMLDivElement>(null)
-
-    // ── Derived arrangement from current lyrics ────────────────────────────────
-    const parsedSections = parseLyricsIntoSections(lyrics)
-    const arrangementString = deriveArrangementString(parsedSections)
-
-    // ── Filtered palette options ───────────────────────────────────────────────
-    const filteredOptions = SECTION_OPTIONS.filter((opt) =>
-      opt.type.startsWith(paletteFilter.toLowerCase())
-    )
-
-    // Clamp active index when filter narrows the list
-    const clampedActiveIndex = Math.min(paletteActiveIndex, Math.max(0, filteredOptions.length - 1))
-
-    // ── Insert selected tag ──────────────────────────────────────────
-    const insertTag = useCallback(
-      (tag: string) => {
-        if (!palettePos) return
-
-        const before = lyrics.slice(0, palettePos.bracketIdx)
-        const after = lyrics.slice(palettePos.openIdx)
-
-        const hasNewlineAhead = after.startsWith('\n') || after.startsWith('\r\n')
-        const needsNewline = !hasNewlineAhead
-
-        const newLyrics = `${before}${tag}${needsNewline ? '\n' : ''}${after}`
-        const newCaret = before.length + tag.length + (needsNewline ? 1 : 0)
-
-        setLyrics(newLyrics)
-        setPaletteOpen(false)
-        setPaletteFilter('')
-        setPaletteActiveIndex(0)
-        setPalettePos(null)
-
-        // Restore focus and caret position — ref accessed inside RAF, not during render
-        requestAnimationFrame(() => {
-          const ta = textareaRef.current
-          if (!ta) return
-          ta.focus()
-          ta.setSelectionRange(newCaret, newCaret)
-        })
-      },
-      [lyrics, palettePos]
-    )
-
-    // ── Textarea keydown handler ───────────────────────────────────────────────
-    const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>): void => {
-      if (paletteOpen) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          setPaletteActiveIndex((i) => Math.min(i + 1, filteredOptions.length - 1))
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          setPaletteActiveIndex((i) => Math.max(i - 1, 0))
-          return
-        }
-        if (e.key === 'Enter' || e.key === 'Tab') {
-          e.preventDefault()
-          if (filteredOptions[clampedActiveIndex]) {
-            insertTag(filteredOptions[clampedActiveIndex].tag)
-          }
-          return
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          setPaletteOpen(false)
-          setPaletteFilter('')
-          return
-        }
-      }
-    }
-
-    // ── Textarea change handler ────────────────────────────────────────────────
-    const handleLyricsChange = (e: React.ChangeEvent<HTMLTextAreaElement>): void => {
-      const val = e.target.value
-      const pos = e.target.selectionStart ?? 0
-      setLyrics(val)
-
-      // Detect '[' trigger: check if char at current pos−1 is '[' and it's at
-      // the start of its line (preceded by newline or start of string)
-      const charBefore = val[pos - 1]
-      if (charBefore === '[') {
-        const lineStart = val.lastIndexOf('\n', pos - 2) + 1
-        const lineContent = val.slice(lineStart, pos)
-        // Only open palette if '[' is the very first char on this line
-        if (lineContent === '[') {
-          const screenPos = getCaretScreenPosition(e.target as HTMLTextAreaElement, pos - 1)
-          setPalettePos({ ...screenPos, bracketIdx: pos - 1, openIdx: pos })
-          setPaletteFilter('')
-          setPaletteActiveIndex(0)
-          setPaletteOpen(true)
-          return
-        }
-      }
-
-      // While palette is open, update filter from chars typed after '['
-      if (paletteOpen && palettePos) {
-        const typed = val.slice(palettePos.bracketIdx + 1, pos)
-        // If user deleted back past the '[', close the palette
-        if (pos <= palettePos.bracketIdx || typed.includes('\n')) {
-          setPaletteOpen(false)
-          setPaletteFilter('')
-          setPalettePos(null)
-        } else {
-          setPaletteFilter(typed)
-          setPaletteActiveIndex(0)
-        }
-      }
-    }
-
-    // Close palette on outside click
     useEffect(() => {
-      if (!paletteOpen) return
-      const handler = (e: MouseEvent): void => {
-        if (
-          paletteRef.current &&
-          !paletteRef.current.contains(e.target as Node) &&
-          textareaRef.current &&
-          !textareaRef.current.contains(e.target as Node)
-        ) {
-          setPaletteOpen(false)
-          setPaletteFilter('')
+      const onKeyDown = (e: KeyboardEvent): void => {
+        if (e.key === 'Escape' && movingChordId) {
+          setMovingChordId(null)
+          return
+        }
+        const mod = e.metaKey || e.ctrlKey
+        if (!mod) return
+        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault()
+          history.undo()
+        } else if (e.key.toLowerCase() === 'z' && e.shiftKey) {
+          e.preventDefault()
+          history.redo()
+        } else if (e.key.toLowerCase() === 'y') {
+          e.preventDefault()
+          history.redo()
         }
       }
-      document.addEventListener('mousedown', handler)
-      return () => document.removeEventListener('mousedown', handler)
-    }, [paletteOpen])
+      window.addEventListener('keydown', onKeyDown)
+      return () => window.removeEventListener('keydown', onKeyDown)
+    }, [history, movingChordId])
 
-    // ── Save handler ───────────────────────────────────────────────────────────
-    const handleSubmit = async (e: React.FormEvent): Promise<void> => {
-      e.preventDefault()
-      await handleSave()
-    }
-
-    // ── Delete handler ─────────────────────────────────────────────────────────
     const handleDeleteClick = async (): Promise<void> => {
       if (!song || !onDelete) return
       if (!window.confirm(`Are you sure you want to delete "${song.title}"?`)) return
-
       setIsDeleting(true)
       setError(null)
-
       try {
         await onDelete(song.id)
       } catch (err: unknown) {
@@ -406,14 +289,42 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       }
     }
 
-    // ── Render ─────────────────────────────────────────────────────────────────
+    const commitChordDraft = (): void => {
+      if (!chordDraft || !chordDraft.token.trim()) {
+        setChordDraft(null)
+        return
+      }
+      history.dispatch({
+        type: 'insert_chord',
+        lineId: chordDraft.lineId,
+        sourceToken: chordDraft.token.trim(),
+        anchor: {
+          kind: 'lyric_range',
+          startOffset: chordDraft.offset,
+          endOffset: chordDraft.offset
+        }
+      })
+      setChordDraft(null)
+    }
+
+    if (isLoading) {
+      return (
+        <div className="flex items-center justify-center h-full text-sm text-text-muted">
+          Loading song structure…
+        </div>
+      )
+    }
+
     return (
       <>
         <SongEditorHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
         <div className="flex flex-col h-full bg-background overflow-hidden">
           <form
-            onSubmit={handleSubmit}
+            onSubmit={(e) => {
+              e.preventDefault()
+              void handleSave()
+            }}
             className="flex-1 overflow-y-auto p-lg flex flex-col gap-md"
           >
             {error && (
@@ -422,161 +333,374 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               </div>
             )}
 
-            {/* ── Lyrics editor ─────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-2xs h-[320px] shrink-0 relative">
-              <div className="flex items-center justify-between">
-                <label
-                  htmlFor="song-lyrics-input"
-                  className="text-xs font-semibold text-text-secondary"
-                >
-                  Lyrics
-                </label>
+            {history.lastConflicts.length > 0 && (
+              <div
+                className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
+                role="status"
+              >
+                Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
+                Remove or relocate the chord before deleting that lyric span.
+              </div>
+            )}
+
+            {movingChordId && (
+              <div
+                className="p-sm bg-action-primary/10 border border-action-primary/30 text-action-primary text-xs rounded-md"
+                role="status"
+              >
+                Move mode: click a lyric caret position to place the chord. Press Esc or the ↦
+                button again to cancel.
+              </div>
+            )}
+
+            <SongMusicControls
+              document={doc}
+              projection={projection}
+              onDispatch={(cmd) => history.dispatch(cmd)}
+              onProjectionChange={setProjection}
+            />
+
+            <div className="flex items-center justify-between gap-sm">
+              <div className="flex items-center gap-xs">
+                <span className="text-xs font-semibold text-text-secondary">
+                  Lyrics &amp; chords
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setHelpOpen(true)}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted hover:text-action-primary transition-colors border-0 cursor-pointer bg-transparent px-xs py-[2px] rounded hover:bg-action-primary/5"
+                  className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted"
                   title="Open lyrics editor guide"
                 >
                   <BookOpen size={13} weight="bold" />
-                  <span>How to use</span>
+                  How to use
                 </Button>
               </div>
-
-              {/* Textarea + floating palette wrapper */}
-              <div className="relative flex-1 flex flex-col min-h-0">
-                <Textarea
-                  ref={textareaRef}
-                  id="song-lyrics-input"
-                  value={lyrics}
-                  onChange={handleLyricsChange}
-                  onKeyDown={handleTextareaKeyDown}
-                  placeholder={
-                    'Enter song lyrics here...\n\nTip: Type [ at the start of a line to tag a section (verse, chorus, bridge...)'
-                  }
-                  className="flex-1 w-full h-full min-h-0 bg-background-elevated border border-border-subtle rounded-md px-lg py-sm text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-2 focus:ring-action-primary/20 resize-none font-sans leading-relaxed cursor-text"
-                />
-              </div>
-
-              {/* ── Bracket command palette — rendered via portal so z-index is never clipped ── */}
-              {paletteOpen &&
-                palettePos &&
-                filteredOptions.length > 0 &&
-                createPortal(
-                  (() => {
-                    // Decide whether to show above or below the caret line
-                    const PALETTE_HEIGHT = 52 + filteredOptions.length * 34 // rough estimate
-                    const spaceBelow = window.innerHeight - (palettePos.y + palettePos.lineHeight)
-                    const showAbove = spaceBelow < PALETTE_HEIGHT && palettePos.y > PALETTE_HEIGHT
-
-                    return (
-                      <div
-                        ref={paletteRef}
-                        style={{
-                          position: 'fixed',
-                          left: palettePos.x,
-                          ...(showAbove
-                            ? { bottom: window.innerHeight - palettePos.y + 4 }
-                            : { top: palettePos.y + palettePos.lineHeight + 2 }),
-                          zIndex: 99999,
-                          minWidth: '13rem'
-                        }}
-                        className="bg-background-elevated border border-border-subtle rounded-lg shadow-2xl overflow-hidden animate-fade-in"
-                        role="listbox"
-                        aria-label="Section type picker"
-                      >
-                        <div className="px-sm pt-sm pb-xs">
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted">
-                            Insert section tag
-                          </span>
-                        </div>
-                        {filteredOptions.map((opt, i) => (
-                          <Button
-                            key={opt.type}
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            role="option"
-                            aria-selected={i === clampedActiveIndex}
-                            onMouseDown={(e) => {
-                              e.preventDefault()
-
-                              insertTag(opt.tag)
-                            }}
-                            className={`h-auto min-h-0 [&_svg]:size-[unset] w-full flex items-center justify-between px-sm py-xs text-left transition-colors border-0 cursor-pointer ${
-                              i === clampedActiveIndex ? opt.activeBg : 'bg-transparent'
-                            } ${opt.bg}`}
-                          >
-                            <div className="flex items-center gap-sm">
-                              <span
-                                className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${
-                                  PILL_COLORS[opt.type]
-                                }`}
-                              >
-                                {opt.tag}
-                              </span>
-                              <span className={`text-xs font-semibold ${opt.color}`}>
-                                {SECTION_TYPE_LABELS[opt.type]}
-                              </span>
-                            </div>
-                            {i === clampedActiveIndex && (
-                              <span className="text-[9px] text-text-muted">↵</span>
-                            )}
-                          </Button>
-                        ))}
-                        <div className="px-sm py-xs border-t border-border-subtle/50">
-                          <span className="text-[9px] text-text-muted">
-                            ↑↓ navigate · ↵ insert · Esc dismiss
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  })(),
-                  document.body
-                )}
-
-              {/* ── Live arrangement pill row ───────────────────────────────── */}
-              <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
-                {parsedSections.length > 0 ? (
-                  <>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0">
-                      Structure
-                    </span>
-                    {parsedSections.map((section, i) => (
-                      <React.Fragment key={i}>
-                        {i > 0 && <span className="text-text-muted/40 text-[10px]">·</span>}
-                        <span
-                          className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[section.type]}`}
-                          title={section.label}
-                        >
-                          {arrangementString.split(' ')[i]}
-                        </span>
-                      </React.Fragment>
-                    ))}
-                  </>
-                ) : (
-                  <span className="text-[9px] text-text-muted/50 italic">
-                    No sections tagged · type [ to add one
-                  </span>
-                )}
+              <div className="flex items-center gap-2xs">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Undo"
+                  disabled={!history.canUndo}
+                  onClick={() => history.undo()}
+                >
+                  <ArrowCounterClockwise size={14} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Redo"
+                  disabled={!history.canRedo}
+                  onClick={() => history.redo()}
+                >
+                  <ArrowClockwise size={14} />
+                </Button>
               </div>
             </div>
 
-            {/* ── Metadata fields ────────────────────────────────────────────── */}
+            <div className="flex flex-wrap gap-xs">
+              {SECTION_OPTIONS.map((opt) => (
+                <Button
+                  key={opt.type}
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={`h-auto min-h-0 text-[10px] ${opt.color}`}
+                  onClick={() =>
+                    history.dispatch({
+                      type: 'insert_section',
+                      sectionType: opt.type,
+                      content: ''
+                    })
+                  }
+                >
+                  + {SECTION_TYPE_LABELS[opt.type]}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex flex-col gap-md min-h-[240px]">
+              {orderedOccurrences.length === 0 && (
+                <p className="text-xs text-text-muted italic">
+                  No sections yet. Add a verse or chorus to begin authoring lyrics and chords.
+                </p>
+              )}
+
+              {orderedOccurrences.map((occ) => {
+                const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
+                if (!def) return null
+                const sharedCount = doc.structure.occurrences.filter(
+                  (o) => o.definitionId === def.id
+                ).length
+                const lines = doc.structure.lines
+                  .filter((l) => l.definitionId === def.id)
+                  .sort((a, b) => a.ordinal - b.ordinal)
+
+                return (
+                  <section
+                    key={occ.id}
+                    className="rounded-md border border-border-subtle p-sm flex flex-col gap-sm"
+                    aria-label={`${def.label || def.type} section`}
+                  >
+                    <div className="flex items-center justify-between gap-sm">
+                      <span
+                        className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
+                      >
+                        {ARRANGEMENT_CODE[def.type]}
+                        {occ.position + 1} · {def.label || SECTION_TYPE_LABELS[def.type]}
+                      </span>
+                      {sharedCount > 1 && (
+                        <span className="text-[10px] text-amber-600">
+                          Shared definition — edits apply to all {sharedCount} occurrences
+                        </span>
+                      )}
+                    </div>
+
+                    {lines.map((line) => {
+                      const lineChords = projectedChords
+                        .filter((c) => c.lineId === line.id)
+                        .map((c) => {
+                          const event = doc.structure.chords.find((ch) => ch.id === c.chordId)
+                          return { ...c, event }
+                        })
+                        .filter((c) => c.event)
+
+                      return (
+                        <div key={line.id} className="flex flex-col gap-2xs">
+                          <div
+                            className="relative min-h-[22px] font-mono text-xs text-action-primary"
+                            aria-label={`Chords for line: ${line.displayText || 'empty'}`}
+                          >
+                            {lineChords.map(({ chordId, rendered, event }) => {
+                              const offset =
+                                event!.anchor.kind === 'lyric_range' ? event!.anchor.startOffset : 0
+                              const sourceToken = event!.chord.sourceToken
+                              const isMoving = movingChordId === chordId
+                              return (
+                                <span
+                                  key={chordId}
+                                  className="absolute top-0 inline-flex items-center gap-2xs"
+                                  style={{ left: `${Math.min(offset, 40) * 0.6}rem` }}
+                                >
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className={`h-auto min-h-0 px-2xs py-0 text-[11px] font-bold ${
+                                      isMoving ? 'ring-1 ring-action-primary' : ''
+                                    }`}
+                                    aria-label={`Edit chord ${sourceToken} (showing ${rendered})`}
+                                    title={`Concert: ${sourceToken}${
+                                      rendered !== sourceToken ? ` · display: ${rendered}` : ''
+                                    }`}
+                                    onClick={() => {
+                                      const next = window.prompt(
+                                        'Edit concert chord symbol (empty to delete)',
+                                        sourceToken
+                                      )
+                                      if (next === null) return
+                                      if (!next.trim()) {
+                                        history.dispatch({ type: 'delete_chord', chordId })
+                                      } else {
+                                        history.dispatch({
+                                          type: 'update_chord_token',
+                                          chordId,
+                                          sourceToken: next.trim()
+                                        })
+                                      }
+                                    }}
+                                  >
+                                    {rendered}
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-auto min-h-0 px-2xs py-0 text-[9px]"
+                                    aria-label={`Move chord ${sourceToken}`}
+                                    aria-pressed={isMoving}
+                                    title={
+                                      isMoving
+                                        ? 'Click a lyric position to place this chord'
+                                        : 'Move chord to a new lyric position'
+                                    }
+                                    onClick={() =>
+                                      setMovingChordId((current) =>
+                                        current === chordId ? null : chordId
+                                      )
+                                    }
+                                  >
+                                    ↦
+                                  </Button>
+                                </span>
+                              )
+                            })}
+                            {chordDraft?.lineId === line.id && (
+                              <Input
+                                autoFocus
+                                aria-label="New chord symbol"
+                                className="absolute top-0 h-5 w-16 text-[11px]"
+                                style={{ left: `${Math.min(chordDraft.offset, 40) * 0.6}rem` }}
+                                value={chordDraft.token}
+                                onChange={(e) =>
+                                  setChordDraft({ ...chordDraft, token: e.target.value })
+                                }
+                                onBlur={commitChordDraft}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault()
+                                    commitChordDraft()
+                                  }
+                                  if (e.key === 'Escape') setChordDraft(null)
+                                }}
+                              />
+                            )}
+                          </div>
+                          <div className="flex gap-xs items-center">
+                            <Input
+                              aria-label={`Lyric line ${line.ordinal + 1}`}
+                              className="flex-1 h-8"
+                              value={line.displayText}
+                              onChange={(e) => {
+                                const result = history.dispatch({
+                                  type: 'replace_line_text',
+                                  lineId: line.id,
+                                  displayText: e.target.value,
+                                  resolveConflicts: 'block'
+                                })
+                                if (result.conflicts.length > 0) {
+                                  const remove = window.confirm(
+                                    'This edit conflicts with chord anchors. Remove conflicting chords and continue?'
+                                  )
+                                  if (remove) {
+                                    history.dispatch({
+                                      type: 'replace_line_text',
+                                      lineId: line.id,
+                                      displayText: e.target.value,
+                                      resolveConflicts: 'remove'
+                                    })
+                                  }
+                                }
+                              }}
+                              onClick={(e) => {
+                                const offset = (e.target as HTMLInputElement).selectionStart ?? 0
+                                if (movingChordId) {
+                                  history.dispatch({
+                                    type: 'move_chord_anchor',
+                                    chordId: movingChordId,
+                                    lineId: line.id,
+                                    anchor: {
+                                      kind: 'lyric_range',
+                                      startOffset: offset,
+                                      endOffset: offset
+                                    }
+                                  })
+                                  setMovingChordId(null)
+                                  return
+                                }
+                                if (e.altKey) {
+                                  setChordDraft({ lineId: line.id, offset, token: '' })
+                                }
+                              }}
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label="Add chord at caret"
+                              title="Add chord (or Alt+click the lyric)"
+                              onClick={() => {
+                                const el = document.activeElement
+                                let offset = line.displayText.length
+                                if (el instanceof HTMLInputElement) {
+                                  offset = el.selectionStart ?? offset
+                                }
+                                setChordDraft({ lineId: line.id, offset, token: '' })
+                              }}
+                            >
+                              +♪
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              aria-label="Delete line"
+                              onClick={() =>
+                                history.dispatch({ type: 'delete_line', lineId: line.id })
+                              }
+                            >
+                              ×
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="self-start text-[10px]"
+                      onClick={() =>
+                        history.dispatch({
+                          type: 'insert_line',
+                          definitionId: def.id,
+                          displayText: ''
+                        })
+                      }
+                    >
+                      + Line
+                    </Button>
+                  </section>
+                )
+              })}
+            </div>
+
+            <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
+              {orderedOccurrences.length > 0 ? (
+                <>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0">
+                    Structure
+                  </span>
+                  {orderedOccurrences.map((occ, i) => {
+                    const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
+                    if (!def) return null
+                    return (
+                      <React.Fragment key={occ.id}>
+                        {i > 0 && <span className="text-text-muted/40 text-[10px]">·</span>}
+                        <span
+                          className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
+                        >
+                          {ARRANGEMENT_CODE[def.type]}
+                          {i + 1}
+                        </span>
+                      </React.Fragment>
+                    )
+                  })}
+                </>
+              ) : (
+                <span className="text-[9px] text-text-muted/50 italic">No sections yet</span>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-md shrink-0">
               <Input
                 label="Title *"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                value={doc.title}
+                onChange={(e) => history.dispatch({ type: 'set_title', title: e.target.value })}
                 placeholder="e.g. Amazing Grace"
                 required
                 id="song-title-input"
               />
               <Input
                 label="Artist"
-                value={artist}
-                onChange={(e) => setArtist(e.target.value)}
+                value={doc.artist ?? ''}
+                onChange={(e) =>
+                  history.dispatch({ type: 'set_artist', artist: e.target.value || null })
+                }
                 placeholder="e.g. John Newton"
                 id="song-artist-input"
               />
@@ -585,21 +709,30 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
             <div className="grid grid-cols-1 md:grid-cols-2 gap-md shrink-0">
               <Input
                 label="Composer"
-                value={composer}
-                onChange={(e) => setComposer(e.target.value)}
+                value={doc.composer ?? ''}
+                onChange={(e) =>
+                  history.dispatch({ type: 'set_composer', composer: e.target.value || null })
+                }
                 placeholder="e.g. Traditional"
                 id="song-composer-input"
               />
               <Input
                 label="Tags (comma-separated)"
-                value={tags}
-                onChange={(e) => setTags(e.target.value)}
+                value={doc.tags.join(', ')}
+                onChange={(e) =>
+                  history.dispatch({
+                    type: 'set_tags',
+                    tags: e.target.value
+                      .split(',')
+                      .map((t) => t.trim())
+                      .filter(Boolean)
+                  })
+                }
                 placeholder="e.g. Hymn, Worship, Grace"
                 id="song-tags-input"
               />
             </div>
 
-            {/* ── Footer actions ─────────────────────────────────────────────── */}
             <div className="border-t border-border-subtle pt-md flex items-center justify-between shrink-0">
               <div>
                 {song && onDelete && (
@@ -609,7 +742,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                     size="sm"
                     isLoading={isDeleting}
                     disabled={isSaving}
-                    onClick={handleDeleteClick}
+                    onClick={() => void handleDeleteClick()}
                     leftIcon={<Trash size={12} weight="bold" />}
                   >
                     Delete Song

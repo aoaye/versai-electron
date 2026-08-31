@@ -207,6 +207,22 @@ export interface VersaiSongsApi {
   listVersions: (
     songId: string
   ) => Promise<IpcResponse<Array<{ id: string; createdAt: Date; label: string | null }>>>
+  getStructure: (
+    songId: string,
+    options?: { versionId?: string | null }
+  ) => Promise<IpcResponse<import('../songModel/types').PersistedSongStructure | null>>
+  saveContentVersion: (input: {
+    songId: string
+    title: string
+    artist?: string | null
+    composer?: string | null
+    isFavorite?: boolean
+    tags?: string[]
+    structure: import('../songModel/types').PersistedSongStructure
+    projectedLyrics: string | null
+    projectedVerseArrangement: string | null
+    createIfMissing?: boolean
+  }) => Promise<IpcResponse<{ songId: string; versionId: string }>>
   search: (query: string, limit?: number) => Promise<IpcResponse<SongWithTags[]>>
   rebuildFts: () => Promise<IpcResponse<{ indexed: number }>>
   toggleFavorite: (id: string) => Promise<IpcResponse<void>>
