@@ -1,6 +1,6 @@
 import { eq, desc, sql, count, inArray } from 'drizzle-orm'
 import { getDb } from '../db'
-import { songs, tags, songTags, recentItems } from '../schema'
+import { songs, tags, songTags, recentItems, songVersions } from '../schema'
 import { logItemUsage } from './usageRepository'
 import {
   deleteSongFromFts,
@@ -8,6 +8,8 @@ import {
   upsertSongFts,
   clampSongSearchLimit
 } from '../songFts'
+import { buildPersistedStructureFromLyrics } from '../../shared/songModel/buildFromLyrics'
+import { insertPersistedSongStructure } from '../migrateSongsCanonical'
 
 export interface SongTagInfo {
   id: string
@@ -22,6 +24,7 @@ export interface SongWithTags {
   composer: string | null
   lyrics: string | null
   verseArrangement: string | null
+  latestVersionId: string | null
   isFavorite: boolean
   createdAt: Date
   updatedAt: Date
@@ -36,6 +39,7 @@ const songListColumns = {
   composer: songs.composer,
   lyrics: sql<string | null>`NULL`.as('lyrics'),
   verseArrangement: sql<string | null>`NULL`.as('verse_arrangement'),
+  latestVersionId: songs.latestVersionId,
   isFavorite: songs.isFavorite,
   createdAt: songs.createdAt,
   updatedAt: songs.updatedAt
@@ -73,14 +77,19 @@ export async function getAllSongs(): Promise<SongWithTags[]> {
     ...song,
     lyrics: null,
     verseArrangement: null,
+    latestVersionId: song.latestVersionId ?? null,
     tags: mappingsBySongId[song.id] || []
   }))
 }
 
 /**
  * Fetch a single song with full lyrics + tags (for open/edit/preview).
+ * When versionId is provided and differs from tip, lyrics are projected from that version.
  */
-export async function getSongById(id: string): Promise<SongWithTags | null> {
+export async function getSongById(
+  id: string,
+  options: { versionId?: string | null } = {}
+): Promise<SongWithTags | null> {
   const db = getDb()
   const song = await db.select().from(songs).where(eq(songs.id, id)).get()
   if (!song) return null
@@ -96,8 +105,26 @@ export async function getSongById(id: string): Promise<SongWithTags | null> {
     .where(eq(songTags.songId, id))
     .all()
 
+  let lyrics = song.lyrics
+  let verseArrangement = song.verseArrangement
+  const requestedVersionId = options.versionId
+  if (requestedVersionId && song.latestVersionId && requestedVersionId !== song.latestVersionId) {
+    const versionRow = await db
+      .select()
+      .from(songVersions)
+      .where(eq(songVersions.id, requestedVersionId))
+      .get()
+    if (versionRow && versionRow.songId === id) {
+      lyrics = versionRow.projectedLyrics
+      verseArrangement = versionRow.projectedVerseArrangement
+    }
+  }
+
   return {
     ...song,
+    lyrics,
+    verseArrangement,
+    latestVersionId: song.latestVersionId ?? null,
     tags: associatedTags
   }
 }
@@ -119,6 +146,7 @@ export async function searchSongs(query: string, limit?: number): Promise<SongWi
         ...song,
         lyrics: null,
         verseArrangement: null,
+        latestVersionId: song.latestVersionId ?? null,
         tags: [] as SongTagInfo[]
       }
     ])
@@ -157,9 +185,20 @@ export async function createSong(
     tx.insert(songs)
       .values({
         ...songData,
+        latestVersionId: null,
         isFavorite: songData.isFavorite ?? false
       })
       .run()
+
+    const structure = buildPersistedStructureFromLyrics({
+      songId: songData.id,
+      lyrics: songData.lyrics,
+      verseArrangement: songData.verseArrangement
+    })
+    insertPersistedSongStructure(tx, structure, {
+      dualWriteLyrics: songData.lyrics ?? null,
+      dualWriteArrangement: songData.verseArrangement ?? null
+    })
 
     for (const tagName of tagNames) {
       let tag = tx.select().from(tags).where(eq(tags.name, tagName)).get()
@@ -197,6 +236,8 @@ export async function createSong(
 
 /**
  * Update song data and associated tags.
+ * Content fields (lyrics / verseArrangement) create a new immutable version + dual-write tip.
+ * Metadata-only fields do not create a version.
  */
 export async function updateSong(
   id: string,
@@ -212,10 +253,64 @@ export async function updateSong(
   tagNames?: string[]
 ): Promise<void> {
   const db = getDb()
+  const contentTouched =
+    Object.prototype.hasOwnProperty.call(songData, 'lyrics') ||
+    Object.prototype.hasOwnProperty.call(songData, 'verseArrangement')
 
   db.transaction((tx) => {
-    if (Object.keys(songData).length > 0) {
-      tx.update(songs).set(songData).where(eq(songs.id, id)).run()
+    const metadataPatch: Partial<{
+      title: string
+      artist: string | null
+      composer: string | null
+      isFavorite: boolean
+      updatedAt: Date
+      lyrics: string | null
+      verseArrangement: string | null
+    }> = {}
+
+    if (songData.title !== undefined) metadataPatch.title = songData.title
+    if (songData.artist !== undefined) metadataPatch.artist = songData.artist
+    if (songData.composer !== undefined) metadataPatch.composer = songData.composer
+    if (songData.isFavorite !== undefined) metadataPatch.isFavorite = songData.isFavorite
+    if (songData.updatedAt !== undefined) metadataPatch.updatedAt = songData.updatedAt
+
+    if (contentTouched) {
+      const current = tx.select().from(songs).where(eq(songs.id, id)).get()
+      if (!current) return
+      const nextLyrics = songData.lyrics !== undefined ? songData.lyrics : current.lyrics
+      const nextArrangement =
+        songData.verseArrangement !== undefined
+          ? songData.verseArrangement
+          : current.verseArrangement
+      const structure = buildPersistedStructureFromLyrics({
+        songId: id,
+        lyrics: nextLyrics,
+        verseArrangement: nextArrangement
+      })
+      insertPersistedSongStructure(tx, structure, {
+        dualWriteLyrics: nextLyrics,
+        dualWriteArrangement: nextArrangement,
+        updateSongTimestamps: true
+      })
+      if (songData.updatedAt !== undefined) {
+        tx.update(songs).set({ updatedAt: songData.updatedAt }).where(eq(songs.id, id)).run()
+      }
+      // Apply remaining metadata in same txn after version insert.
+      const metaOnly: Partial<{
+        title: string
+        artist: string | null
+        composer: string | null
+        isFavorite: boolean
+      }> = {}
+      if (metadataPatch.title !== undefined) metaOnly.title = metadataPatch.title
+      if (metadataPatch.artist !== undefined) metaOnly.artist = metadataPatch.artist
+      if (metadataPatch.composer !== undefined) metaOnly.composer = metadataPatch.composer
+      if (metadataPatch.isFavorite !== undefined) metaOnly.isFavorite = metadataPatch.isFavorite
+      if (Object.keys(metaOnly).length > 0) {
+        tx.update(songs).set(metaOnly).where(eq(songs.id, id)).run()
+      }
+    } else if (Object.keys(metadataPatch).length > 0) {
+      tx.update(songs).set(metadataPatch).where(eq(songs.id, id)).run()
     }
 
     if (tagNames !== undefined) {
@@ -257,6 +352,22 @@ export async function updateSong(
   } catch (err) {
     console.warn('Failed to upsert song FTS row after update:', err)
   }
+}
+
+export async function listSongVersions(
+  songId: string
+): Promise<Array<{ id: string; createdAt: Date; label: string | null }>> {
+  const db = getDb()
+  return db
+    .select({
+      id: songVersions.id,
+      createdAt: songVersions.createdAt,
+      label: songVersions.label
+    })
+    .from(songVersions)
+    .where(eq(songVersions.songId, songId))
+    .orderBy(desc(songVersions.createdAt))
+    .all()
 }
 
 /**
@@ -334,6 +445,7 @@ export async function getRecentSongs(limit = 10): Promise<SongWithTags[]> {
       title: songs.title,
       artist: songs.artist,
       composer: songs.composer,
+      latestVersionId: songs.latestVersionId,
       isFavorite: songs.isFavorite,
       createdAt: songs.createdAt,
       updatedAt: songs.updatedAt,
@@ -357,6 +469,7 @@ export async function getRecentSongs(limit = 10): Promise<SongWithTags[]> {
     composer: r.composer,
     lyrics: null,
     verseArrangement: null,
+    latestVersionId: r.latestVersionId ?? null,
     isFavorite: r.isFavorite,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
@@ -376,6 +489,7 @@ export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
       title: songs.title,
       artist: songs.artist,
       composer: songs.composer,
+      latestVersionId: songs.latestVersionId,
       isFavorite: songs.isFavorite,
       createdAt: songs.createdAt,
       updatedAt: songs.updatedAt,
@@ -399,6 +513,7 @@ export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
     composer: r.composer,
     lyrics: null,
     verseArrangement: null,
+    latestVersionId: r.latestVersionId ?? null,
     isFavorite: r.isFavorite,
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,

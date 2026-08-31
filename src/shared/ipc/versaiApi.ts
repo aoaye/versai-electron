@@ -200,7 +200,13 @@ export interface VersaiProjectApi {
 
 export interface VersaiSongsApi {
   getAll: () => Promise<IpcResponse<SongWithTags[]>>
-  getById: (id: string) => Promise<IpcResponse<SongWithTags | null>>
+  getById: (
+    id: string,
+    options?: { versionId?: string | null }
+  ) => Promise<IpcResponse<SongWithTags | null>>
+  listVersions: (
+    songId: string
+  ) => Promise<IpcResponse<Array<{ id: string; createdAt: Date; label: string | null }>>>
   search: (query: string, limit?: number) => Promise<IpcResponse<SongWithTags[]>>
   rebuildFts: () => Promise<IpcResponse<{ indexed: number }>>
   toggleFavorite: (id: string) => Promise<IpcResponse<void>>

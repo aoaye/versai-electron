@@ -162,6 +162,13 @@
       "when": 1788200000000,
       "tag": "0022_bible_verses_drop_book_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1788300000000,
+      "tag": "0023_song_music_model",
+      "breakpoints": true
     }
   ]
 }

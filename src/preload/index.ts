@@ -118,7 +118,8 @@ const api: VersaiAPI = {
   },
   songs: {
     getAll: () => ipcRenderer.invoke('songs:getAll'),
-    getById: (id) => ipcRenderer.invoke('songs:getById', id),
+    getById: (id, options) => ipcRenderer.invoke('songs:getById', id, options),
+    listVersions: (songId) => ipcRenderer.invoke('songs:listVersions', songId),
     search: (query, limit) => ipcRenderer.invoke('songs:search', query, limit),
     rebuildFts: () => ipcRenderer.invoke('songs:rebuildFts'),
     toggleFavorite: (id) => ipcRenderer.invoke('songs:toggleFavorite', id),

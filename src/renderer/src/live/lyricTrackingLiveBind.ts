@@ -1,4 +1,4 @@
-import type { ProjectItem, ProjectSlide } from '../../../shared/types'
+import type { ProjectItem, ProjectSlide, SongWithTags } from '../../../shared/types'
 import type { LyricTrackingSessionSnapshot } from '../../../shared/lyricTracking/coordinator'
 
 /**
@@ -8,6 +8,35 @@ import type { LyricTrackingSessionSnapshot } from '../../../shared/lyricTracking
 export function parseLibrarySongIdFromAgendaItemId(itemId: string): string | null {
   const match = /^song-(.+)-(\d+)$/.exec(itemId)
   return match?.[1] ?? null
+}
+
+function resolveLibrarySongId(item: ProjectItem): string | null {
+  if (item.librarySongId) return item.librarySongId
+  return parseLibrarySongIdFromAgendaItemId(item.id)
+}
+
+/**
+ * Resolve which song version lyrics to bind for Live tracking (VRS-172).
+ * pinned → songVersionId (fallback latest if missing); follow_latest → latestVersionId tip.
+ */
+export function resolveSongVersionForLiveBind(
+  item: ProjectItem,
+  song: Pick<SongWithTags, 'id' | 'lyrics' | 'latestVersionId'>
+): { songId: string; lyrics: string | null; songVersionId: string | null } {
+  const policy = item.songVersionPolicy ?? 'pinned'
+  if (policy === 'follow_latest') {
+    return {
+      songId: song.id,
+      lyrics: song.lyrics,
+      songVersionId: song.latestVersionId ?? null
+    }
+  }
+  // pinned: lyrics come from getById({ versionId }) which returns the version snapshot.
+  return {
+    songId: song.id,
+    lyrics: song.lyrics,
+    songVersionId: item.songVersionId ?? song.latestVersionId ?? null
+  }
 }
 
 /**
@@ -36,7 +65,7 @@ export async function syncLyricTrackingForLiveItem(args: {
     }
   }
 
-  const songId = parseLibrarySongIdFromAgendaItemId(next.id)
+  const songId = resolveLibrarySongId(next)
   if (!songId) {
     try {
       const res = await api.unbindLiveSong('no_library_song')
@@ -47,8 +76,16 @@ export async function syncLyricTrackingForLiveItem(args: {
   }
 
   try {
-    const res = await window.api.songs.getById(songId)
+    const versionId =
+      next.songVersionPolicy === 'follow_latest' ? undefined : (next.songVersionId ?? undefined)
+    const res = await window.api.songs.getById(songId, versionId ? { versionId } : undefined)
     if (!res.success || !res.data?.lyrics) {
+      const unbound = await api.unbindLiveSong('lyrics_unavailable')
+      return unbound.success ? (unbound.data ?? null) : null
+    }
+
+    const resolved = resolveSongVersionForLiveBind(next, res.data)
+    if (!resolved.lyrics) {
       const unbound = await api.unbindLiveSong('lyrics_unavailable')
       return unbound.success ? (unbound.data ?? null) : null
     }
@@ -64,9 +101,9 @@ export async function syncLyricTrackingForLiveItem(args: {
     const bound = await api.bindLiveSong({
       serviceRunId: args.runId,
       itemId: next.id,
-      songId: res.data.id,
+      songId: resolved.songId,
       title: next.title,
-      lyrics: res.data.lyrics,
+      lyrics: resolved.lyrics,
       songUpdatedAt: res.data.updatedAt,
       initialSlideId: args.initialSlideId,
       slides: slides.length > 0 ? slides : undefined

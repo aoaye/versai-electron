@@ -38,7 +38,21 @@ export function registerSongHandlers(): void {
 
   ipcMain.handle(
     'songs:getById',
-    wrapHandler(async (id: string) => getSongById(id), z.tuple([idSchema]))
+    wrapHandler(
+      async (id: string, options?: { versionId?: string | null }) => getSongById(id, options ?? {}),
+      z.tuple([idSchema, z.object({ versionId: z.string().nullable().optional() }).optional()])
+    )
+  )
+
+  ipcMain.handle(
+    'songs:listVersions',
+    wrapHandler(
+      async (songId: string) => {
+        const { listSongVersions } = await import('../../../db/repositories/songRepository')
+        return listSongVersions(songId)
+      },
+      z.tuple([idSchema])
+    )
   )
 
   ipcMain.handle(

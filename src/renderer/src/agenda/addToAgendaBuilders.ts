@@ -48,13 +48,16 @@ export function buildScriptureAgendaItem(input: {
 
 export function buildSongAgendaItem(input: {
   now: number
-  song: Pick<SongWithTags, 'id' | 'title' | 'lyrics'>
+  song: Pick<SongWithTags, 'id' | 'title' | 'lyrics' | 'latestVersionId'>
 }): AgendaAddPlan {
   const itemId = `song-${input.song.id}-${input.now}`
   const item: ProjectItem = {
     id: itemId,
     title: input.song.title,
-    type: 'song'
+    type: 'song',
+    librarySongId: input.song.id,
+    songVersionId: input.song.latestVersionId ?? null,
+    songVersionPolicy: 'pinned'
   }
   return {
     item,

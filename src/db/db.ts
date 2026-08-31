@@ -11,6 +11,7 @@ import { seedCanonicalScripture } from './seedCanonicalScripture'
 import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
 import { finalizeCanonicalBibleVersesCleanup } from './finalizeCanonicalMigration'
+import { ensureSongsCanonicalMigrated } from './migrateSongsCanonical'
 import { sqliteDatabaseOptions } from './sqliteNativeBinding'
 
 let dbInstance: BetterSQLite3Database<typeof schema> | null = null
@@ -151,6 +152,12 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
 
   // Seed default data if database is empty
   seedDatabaseIfEmpty(dbInstance)
+
+  try {
+    ensureSongsCanonicalMigrated()
+  } catch (err) {
+    console.warn('Failed to migrate songs to canonical model:', err)
+  }
 
   // Ensure FTS5 song index exists and is populated (VRS-066)
   try {
