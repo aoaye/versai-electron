@@ -1292,7 +1292,7 @@ fault recovery, long sessions, packaged platforms, and concurrent live workloads
 > Immediate/before calibration: VRS-313–315 and VRS-322. Before beta/automation: VRS-316–318 and VRS-323. Later:
 > VRS-319–321.
 
-### VRS-313 — Repair Lyric-Following Replay Validity (In review)
+### VRS-313 — Repair Lyric-Following Replay Validity (Complete)
 
 Create a fresh tracker per case and replace invalid endpoint/default/macro metrics with versioned weighted coverage,
 recovery, abstention, latency, and actual-correctness calibration before any lyric field decision.
