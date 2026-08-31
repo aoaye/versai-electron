@@ -4,6 +4,7 @@ import { getDb } from '../db'
 import { serviceEvents, serviceRuns } from '../schema'
 import {
   assertServiceClockMs,
+  isInterpretedServiceEventType,
   parseServiceEventPayload,
   serviceClockMsFromWall,
   type ListServiceEventsOptions,
@@ -250,8 +251,13 @@ function appendEventsInTransaction(
 
     for (const event of events) {
       parseServiceEventPayload(event.eventType, event.payload)
-      if (event.dataLevel && event.dataLevel !== 'FACTUAL') {
-        throw new Error('Only FACTUAL events are accepted in this version')
+      const dataLevel = event.dataLevel ?? 'FACTUAL'
+      if (dataLevel === 'FACTUAL') {
+        // ok
+      } else if (dataLevel === 'INTERPRETED' && isInterpretedServiceEventType(event.eventType)) {
+        // Lyric tracker INTERPRETED events only (VRS-167).
+      } else {
+        throw new Error('Only FACTUAL or lyric INTERPRETED events are accepted in this version')
       }
       if (event.supersedesEventId) {
         const prior = tx

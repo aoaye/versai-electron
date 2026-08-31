@@ -8,6 +8,10 @@ import type {
 import type { TranscriptionContext, TranscriptionContextLayers } from '../transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
 import type {
+  LyricTrackingLiveSongContext,
+  LyricTrackingSessionSnapshot
+} from '../lyricTracking/coordinator'
+import type {
   ListServiceEventsOptions,
   ServiceEvent,
   ServiceEventInput,
@@ -130,6 +134,15 @@ export interface VersaiServiceEventsApi {
   appendBatch: (runId: string, events: ServiceEventInput[]) => Promise<IpcResponse<ServiceEvent[]>>
   getOpenRun: () => Promise<IpcResponse<ServiceRun | null>>
   list: (runId: string, options?: ListServiceEventsOptions) => Promise<IpcResponse<ServiceEvent[]>>
+}
+
+export interface VersaiLyricTrackingApi {
+  getSnapshot: () => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
+  bindLiveSong: (
+    context: LyricTrackingLiveSongContext
+  ) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
+  unbindLiveSong: (reason?: string) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
+  onSnapshot: (callback: (snapshot: LyricTrackingSessionSnapshot) => void) => () => void
 }
 
 export interface VersaiServiceClockApi {
@@ -517,6 +530,7 @@ export interface VersaiAPI {
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi
+  lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi
   project: VersaiProjectApi

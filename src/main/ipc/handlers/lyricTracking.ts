@@ -1,0 +1,48 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import { wrapHandler } from '../wrapHandler'
+import { getMainWindow } from '../../windowManager'
+import { lyricTrackingLiveSongContextSchema } from '../../../shared/lyricTracking/coordinator'
+import {
+  getLyricTrackingCoordinator,
+  stopLyricTracking
+} from '../../lyricTracking/lyricTrackingHost'
+
+function isOperatorSender(event: { sender: { id: number } }): boolean {
+  const main = getMainWindow()
+  return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
+}
+
+function unauthorized(): { success: false; error: { message: string } } {
+  return { success: false, error: { message: 'Unauthorized' } }
+}
+
+const bindSchema = z.tuple([lyricTrackingLiveSongContextSchema])
+const unbindSchema = z.tuple([z.string().optional()])
+
+export function registerLyricTrackingHandlers(): void {
+  ipcMain.handle('lyricTracking:getSnapshot', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => getLyricTrackingCoordinator().getSnapshot())(event)
+  })
+
+  ipcMain.handle(
+    'lyricTracking:bindLiveSong',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (context) => {
+        return getLyricTrackingCoordinator().bindLiveSong(context)
+      }, bindSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'lyricTracking:unbindLiveSong',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (reason?: string) => {
+        return stopLyricTracking(reason ?? 'unbind')
+      }, unbindSchema)(event, ...raw)
+    }
+  )
+}

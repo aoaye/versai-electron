@@ -215,4 +215,35 @@ describe('serviceEventRepository', () => {
     const verseAfter = db.select().from(bibleVerses).all()
     expect(verseAfter).toEqual(verseBefore)
   })
+
+  it('accepts INTERPRETED lyric tracker events and rejects other INTERPRETED types', async () => {
+    const run = await startRun({ title: 'Lyric follow', startSource: 'EXPLICIT' })
+    const stored = await append(run.id, {
+      eventType: 'SONG_POSITION_INFERRED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      confidence: 0.8,
+      payload: {
+        payloadVersion: 1,
+        mode: 'TRACKING',
+        policyVersion: 1,
+        sourceEventIds: ['a', 'b'],
+        slideId: 's1',
+        lineId: 'l1',
+        itemId: 'item-1',
+        songId: 'song-1'
+      }
+    })
+    expect(stored.dataLevel).toBe('INTERPRETED')
+    expect(stored.eventType).toBe('SONG_POSITION_INFERRED')
+
+    await expect(
+      append(run.id, {
+        eventType: 'OPERATOR_ACTION',
+        dataLevel: 'INTERPRETED',
+        source: 'SYSTEM',
+        payload: { payloadVersion: 1, action: 'take' }
+      })
+    ).rejects.toThrow(/INTERPRETED|FACTUAL/i)
+  })
 })

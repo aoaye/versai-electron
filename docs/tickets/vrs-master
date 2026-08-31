@@ -757,12 +757,12 @@ Produce bounded, explainable lexical/ordered-token and measurement-gated semanti
 lyric candidates. Matching stays side-effect free; repeated occurrences retain equal content evidence so the
 temporal tracker—not arbitrary score order—chooses position.
 
-### VRS-166 — Implement the Adaptive Lyric Tracker State Machine (In review)
+### VRS-166 — Implement the Adaptive Lyric Tracker State Machine (Complete)
 Track section/slide/line position with hysteresis, dwell, repeat priors, manual anchors, and safe
 `TRACKING`/`AD_LIB`/`INSTRUMENTAL`/`UNCERTAIN`/`REACQUIRING` states. The pure replayable state machine predicts
 positions but cannot mutate Preview or Live.
 
-### VRS-167 — Orchestrate Live Lyric Tracking and Manual Re-Anchoring
+### VRS-167 — Orchestrate Live Lyric Tracking and Manual Re-Anchoring (In review)
 Own one active tracker for the song actually on Live, feed bounded stabilized transcript evidence, consume factual
 service/operator events, append interpreted position events asynchronously, and expose read-only snapshots. Manual
 presentation actions remain authoritative and persistence never blocks output.

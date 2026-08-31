@@ -10,6 +10,7 @@ import {
   type StartServiceRunInput
 } from '../../../shared/serviceEvents'
 import * as serviceEventRepository from '../../../db/repositories/serviceEventRepository'
+import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking/lyricTrackingHost'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -71,6 +72,12 @@ function toDate(value: Date | string | number | undefined): Date | undefined {
 
 function normalizeEventInput(raw: z.infer<typeof eventInputSchema>): ServiceEventInput {
   const eventType = raw.eventType
+  if (raw.dataLevel === 'INTERPRETED' || raw.dataLevel === 'SYNTHESIZED') {
+    throw new Error('INTERPRETED/SYNTHESIZED events cannot be appended via IPC')
+  }
+  if (eventType === 'LYRIC_TRACKER_STATE_CHANGED' || eventType === 'SONG_POSITION_INFERRED') {
+    throw new Error('Lyric tracker interpreted event types cannot be appended via IPC')
+  }
   const payload = parseServiceEventPayload(eventType, raw.payload)
   return {
     eventType,
@@ -104,7 +111,9 @@ export function registerServiceEventsHandlers(): void {
   ipcMain.handle('serviceEvents:endRun', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
-      return serviceEventRepository.endRun(runId, toDate(endedAt))
+      const ended = await serviceEventRepository.endRun(runId, toDate(endedAt))
+      stopLyricTracking('service_ended')
+      return ended
     }, endRunSchema)(event, ...raw)
   })
 
@@ -114,6 +123,7 @@ export function registerServiceEventsHandlers(): void {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (runId) => {
         await serviceEventRepository.discardRun(runId)
+        stopLyricTracking('run_discarded')
       }, discardRunSchema)(event, ...raw)
     }
   )
@@ -121,7 +131,9 @@ export function registerServiceEventsHandlers(): void {
   ipcMain.handle('serviceEvents:append', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async (runId, eventInput) => {
-      return serviceEventRepository.append(runId, normalizeEventInput(eventInput))
+      const stored = await serviceEventRepository.append(runId, normalizeEventInput(eventInput))
+      feedLyricTrackingFactual([stored])
+      return stored
     }, appendSchema)(event, ...raw)
   })
 
@@ -130,10 +142,12 @@ export function registerServiceEventsHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (runId, events) => {
-        return serviceEventRepository.appendBatch(
+        const stored = await serviceEventRepository.appendBatch(
           runId,
           events.map((e) => normalizeEventInput(e))
         )
+        feedLyricTrackingFactual(stored)
+        return stored
       }, appendBatchSchema)(event, ...raw)
     }
   )
