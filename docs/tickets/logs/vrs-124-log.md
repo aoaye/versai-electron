@@ -330,3 +330,24 @@ Ticket + `vrs-master` → **In review**. Do not mark Complete; do not open PR un
 ### Status
 
 Ticket remains **In review**. Do not mark Complete in this review. Implementation review PASS — ticket may ship (open PR / merge per workflow when ready).
+
+---
+
+## Post-PASS fix — scripture `:rN` verse-click navigation
+
+**Date:** 2026-08-31  
+**Trigger:** Bugbot HIGH — `expandScriptureSlidesBySplitRules` rewrote ids to `${baseId}:rN` without `sourceSlideId`, and `resolvePaginatedSlideId` only knew base / `:pN`, so ScriptureViewer verse-click missed the first chunk when split rules were active.
+
+### Changes
+
+1. Stamp `sourceSlideId: slide.sourceSlideId ?? slide.id` on each split-rule chunk.
+2. Extend `resolvePaginatedSlideId` to resolve `:r0`, `:r0:p*`, any `:r*`, and `sourceSlideId` starting with `${baseId}:r`.
+3. Tests: `maps base ids to :r0 after split-rule expand` and `maps base ids to :r0:p0 when split rules and measurement pages combine`.
+
+### Quality gates
+
+| Gate                | Result          | Evidence                              |
+| ------------------- | --------------- | ------------------------------------- |
+| `npm run typecheck` | PASS (0 errors) | exit 0                                |
+| `npm run lint`      | PASS            | exit 0                                |
+| `npm test`          | PASS            | 203 passed, 1 skipped, **1362** tests |

@@ -82,8 +82,9 @@ function scriptureGroupFitContents(
 }
 
 /**
- * Map a pre-pagination slide id to the active page id after VRS-121 pagination
- * (`${baseId}:p0`, …). Falls back to baseId when no page match exists.
+ * Map a pre-pagination / pre-split slide id to the first derived page id after
+ * VRS-121 pagination (`${baseId}:p0`) and/or VRS-124 split rules (`${baseId}:r0`,
+ * `${baseId}:r0:p0`, …). Falls back to baseId when no match exists.
  */
 export function resolvePaginatedSlideId(
   baseId: string,
@@ -91,12 +92,25 @@ export function resolvePaginatedSlideId(
 ): string {
   const page0 = slides.find((s) => s.id === `${baseId}:p0`)
   if (page0) return page0.id
+  // Split-rule chunks (`:rN`) before / without measurement pages.
+  const rule0 = slides.find((s) => s.id === `${baseId}:r0`)
+  if (rule0) return rule0.id
   const bySource = slides.find((s) => s.sourceSlideId === baseId)
   if (bySource) return bySource.id
   const exact = slides.find((s) => s.id === baseId)
   if (exact) return exact.id
+  // Prefer first page of the first rule chunk when both split + paginate ran.
+  const rule0Page = slides.find((s) => s.id.startsWith(`${baseId}:r0:p`))
+  if (rule0Page) return rule0Page.id
+  const anyRule = slides.find((s) => s.id.startsWith(`${baseId}:r`))
+  if (anyRule) return anyRule.id
   const anyPage = slides.find((s) => s.id.startsWith(`${baseId}:p`))
   if (anyPage) return anyPage.id
+  // Paginated pages of a rule chunk: sourceSlideId is `${baseId}:rN`.
+  const byRuleSource = slides.find(
+    (s) => typeof s.sourceSlideId === 'string' && s.sourceSlideId.startsWith(`${baseId}:r`)
+  )
+  if (byRuleSource) return byRuleSource.id
   return baseId
 }
 
@@ -180,7 +194,10 @@ export function expandScriptureSlidesBySplitRules(
       const next: ProjectSlide = {
         ...slide,
         id,
-        text
+        text,
+        // Preserve logical cue for verse-click / carousel; do not overwrite if
+        // the input was already a derived page.
+        sourceSlideId: slide.sourceSlideId ?? slide.id
       }
       if (slide.scripture?.primary) {
         const secondaryText = secondaryPlain

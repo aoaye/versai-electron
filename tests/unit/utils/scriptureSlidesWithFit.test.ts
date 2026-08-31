@@ -340,6 +340,44 @@ describe('resolvePaginatedSlideId (VRS-121)', () => {
     ).toBe(`${baseId}:p0`)
     expect(resolvePaginatedSlideId(baseId, [{ id: baseId }])).toBe(baseId)
   })
+
+  it('maps base ids to :r0 after split-rule expand (VRS-124)', async () => {
+    const { resolvePaginatedSlideId, expandScriptureSlidesBySplitRules } =
+      await import('../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit')
+    const baseId = 'KJV-43-3-16-continuous'
+    const slides = [
+      {
+        id: baseId,
+        text: 'A\nB\nC\nD',
+        scripture: {
+          arrangement: 'stacked' as const,
+          primary: {
+            translationId: 'KJV',
+            label: 'KJV',
+            reference: 'John 3:16',
+            text: 'A\nB\nC\nD'
+          }
+        }
+      }
+    ]
+    const expanded = expandScriptureSlidesBySplitRules(slides, { linesPerSlide: 2 })
+    expect(expanded.map((s) => s.id)).toEqual([`${baseId}:r0`, `${baseId}:r1`])
+    expect(expanded[0]?.sourceSlideId).toBe(baseId)
+    expect(resolvePaginatedSlideId(baseId, expanded)).toBe(`${baseId}:r0`)
+  })
+
+  it('maps base ids to :r0:p0 when split rules and measurement pages combine', async () => {
+    const { resolvePaginatedSlideId } =
+      await import('../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit')
+    const baseId = 'KJV-43-3-16-continuous'
+    expect(
+      resolvePaginatedSlideId(baseId, [
+        { id: `${baseId}:r0:p0`, sourceSlideId: `${baseId}:r0` },
+        { id: `${baseId}:r0:p1`, sourceSlideId: `${baseId}:r0` },
+        { id: `${baseId}:r1:p0`, sourceSlideId: `${baseId}:r1` }
+      ])
+    ).toBe(`${baseId}:r0:p0`)
+  })
 })
 
 describe('primary ScriptureViewer path helper (VRS-121)', () => {
