@@ -1010,7 +1010,7 @@ Own one monotonic clock per service run and append mapping segments for recordin
 wall time, and future frame sources. Discontinuities never rewrite history or allow an external source to replace
 service time.
 
-### VRS-175 — Ingest and Diagnose SMPTE LTC and MIDI Time Code (In review)
+### VRS-175 — Ingest and Diagnose SMPTE LTC and MIDI Time Code (Complete)
 
 Decode LTC and MTC across standard frame/drop-frame modes, map them onto service time, and expose lock, offset,
 drift, freewheel, loss, and reconnect diagnostics. First release is observational: time code cannot drive playback.
