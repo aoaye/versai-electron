@@ -28,5 +28,9 @@ The checked-in default corpus is synthetic (`fixtures/synthetic-corpus.json`).
 
 ## Baseline
 
-The lexical baseline tracker (`lexical-baseline-v1`) ships in this ticket. VRS-165 replaces the
-matcher while reusing this harness.
+The lexical baseline tracker (`lexical-baseline-v1`) ships in VRS-164. VRS-165 adds
+`evidence-matcher-v1` (production lexical evidence matcher behind a thin tracker adapter).
+
+```bash
+npm run benchmark:lyric-following -- --tracker evidence-matcher-v1
+```

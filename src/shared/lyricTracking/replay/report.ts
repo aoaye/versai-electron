@@ -41,6 +41,8 @@ export function formatMarkdownReport(report: LyricFollowingReport): string {
     `| Mean transition latency | ${report.aggregate.meanTransitionLatencyMs.toFixed(1)} ms |`,
     `| Mean reacquisition | ${report.aggregate.meanReacquisitionMs.toFixed(1)} ms |`,
     `| Mean processing latency | ${report.aggregate.meanProcessingLatencyMs.toFixed(3)} ms |`,
+    `| Match latency p50 | ${(report.aggregate.matchLatencyP50Ms ?? 0).toFixed(3)} ms |`,
+    `| Match latency p95 | ${(report.aggregate.matchLatencyP95Ms ?? 0).toFixed(3)} ms |`,
     `| Confidence calibration | ${pct(report.aggregate.confidenceCalibration)} |`,
     '',
     '## Per-case',

@@ -4,7 +4,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   runLyricFollowingHarness,
-  stableStringify
+  stableStringify,
+  type LyricFollowingTrackerId
 } from '../../../src/shared/lyricTracking/replay/harness.ts'
 import {
   FixtureValidationError,
@@ -17,7 +18,7 @@ const defaultOutDir = join(here, '../results')
 
 function usage(): never {
   console.error(
-    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--validate-only]`
+    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1] [--validate-only]`
   )
   process.exit(1)
 }
@@ -26,10 +27,12 @@ function parseArgs(argv: string[]): {
   fixturePath: string
   outDir: string
   validateOnly: boolean
+  trackerId: LyricFollowingTrackerId
 } {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
+  let trackerId: LyricFollowingTrackerId = 'lexical-baseline-v1'
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -37,6 +40,13 @@ function parseArgs(argv: string[]): {
       fixturePath = argv[++i] ?? usage()
     } else if (arg === '--out') {
       outDir = argv[++i] ?? usage()
+    } else if (arg === '--tracker') {
+      const value = argv[++i] ?? usage()
+      if (value !== 'lexical-baseline-v1' && value !== 'evidence-matcher-v1') {
+        console.error(`Unknown tracker: ${value}`)
+        usage()
+      }
+      trackerId = value
     } else if (arg === '--validate-only') {
       validateOnly = true
     } else if (arg === '--help' || arg === '-h') {
@@ -47,11 +57,11 @@ function parseArgs(argv: string[]): {
     }
   }
 
-  return { fixturePath, outDir, validateOnly }
+  return { fixturePath, outDir, validateOnly, trackerId }
 }
 
 async function main(): Promise<void> {
-  const { fixturePath, outDir, validateOnly } = parseArgs(process.argv.slice(2))
+  const { fixturePath, outDir, validateOnly, trackerId } = parseArgs(process.argv.slice(2))
 
   let raw: unknown
   try {
@@ -77,7 +87,7 @@ async function main(): Promise<void> {
     return
   }
 
-  const result = runLyricFollowingHarness({ fixture: bundle, fixturePath })
+  const result = runLyricFollowingHarness({ fixture: bundle, fixturePath, trackerId })
   mkdirSync(outDir, { recursive: true })
   const jsonPath = join(outDir, 'report.json')
   const mdPath = join(outDir, 'report.md')

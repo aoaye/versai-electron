@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-164
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -70,3 +70,9 @@ Unit tests for validation, determinism, corpus coverage, interval scoring separa
 | Confidence calibration  | 55.2%     |
 
 Run locally: `npm run benchmark:lyric-following`
+
+---
+
+## Completion summary
+
+Merged via [PR #98](https://github.com/aoaye/versai-electron/pull/98). Shared replay schemas, virtual-clock runner, interval metrics, and `scripts/lyric-following-benchmark` CLI ship a synthetic CC0 corpus and lexical baseline report. Production matcher work continues in VRS-165.

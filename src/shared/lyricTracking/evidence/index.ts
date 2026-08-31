@@ -1,0 +1,7 @@
+export * from './types'
+export * from './normalizeMatchText'
+export * from './tokenEvidence'
+export * from './featureCache'
+export * from './candidateScope'
+export * from './semanticAdapter'
+export * from './lexicalEvidenceMatcher'

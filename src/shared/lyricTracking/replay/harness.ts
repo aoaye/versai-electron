@@ -1,5 +1,6 @@
 import { buildLyricsSlidesAndTracking } from '../buildLyricTrackingDocument'
 import { createLexicalBaselineTracker } from './lexicalBaselineTracker'
+import { createEvidenceMatcherTracker } from './evidenceMatcherTrackerAdapter'
 import { aggregateMetrics, scoreCase } from './intervalMetrics'
 import { buildReportPayload, formatMarkdownReport, stableStringify } from './report'
 import { buildSyntheticCorpus } from './fixtures/syntheticCorpus'
@@ -7,13 +8,17 @@ import { replayFixtureCase } from './virtualClockRunner'
 import type {
   LyricFollowingFixtureBundle,
   LyricFollowingMetrics,
-  LyricFollowingReport
+  LyricFollowingReport,
+  LyricFollowingTracker
 } from './types'
+
+export type LyricFollowingTrackerId = 'lexical-baseline-v1' | 'evidence-matcher-v1'
 
 export interface RunHarnessOptions {
   fixture?: LyricFollowingFixtureBundle
   fixturePath?: string
-  trackerId?: string
+  trackerId?: LyricFollowingTrackerId | string
+  tracker?: LyricFollowingTracker
 }
 
 export interface RunHarnessResult {
@@ -22,14 +27,31 @@ export interface RunHarnessResult {
   json: string
 }
 
+function resolveTracker(trackerId: string, tracker?: LyricFollowingTracker): LyricFollowingTracker {
+  if (tracker) return tracker
+  if (trackerId === 'evidence-matcher-v1') return createEvidenceMatcherTracker()
+  return createLexicalBaselineTracker()
+}
+
+function percentile(values: number[], p: number): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))
+  return sorted[index] ?? 0
+}
+
 export function runLyricFollowingHarness(options: RunHarnessOptions = {}): RunHarnessResult {
   const bundle = options.fixture ?? buildSyntheticCorpus()
   const trackerId = options.trackerId ?? 'lexical-baseline-v1'
-  const tracker = createLexicalBaselineTracker()
+  const tracker = resolveTracker(trackerId, options.tracker)
   const metrics: LyricFollowingMetrics[] = []
+  const matchLatencies: number[] = []
 
   for (const fixtureCase of bundle.cases) {
     const replay = replayFixtureCase(fixtureCase, tracker)
+    for (const prediction of replay.predictions) {
+      matchLatencies.push(prediction.processingLatencyMs)
+    }
     metrics.push(scoreCase(fixtureCase.id, replay.predictions, fixtureCase.groundTruth))
   }
 
@@ -42,7 +64,11 @@ export function runLyricFollowingHarness(options: RunHarnessOptions = {}): RunHa
     },
     provenance: bundle.provenance,
     metrics,
-    aggregate: aggregateMetrics(metrics)
+    aggregate: {
+      ...aggregateMetrics(metrics),
+      matchLatencyP50Ms: percentile(matchLatencies, 0.5),
+      matchLatencyP95Ms: percentile(matchLatencies, 0.95)
+    }
   })
 
   return {

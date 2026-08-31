@@ -747,12 +747,12 @@ Build one versioned song/section-occurrence/slide/line document from the same pa
 display. Repeated sections share content definitions but retain distinct arrangement occurrences; deterministic
 revision-scoped IDs prevent the tracker and rendered deck from developing competing lyric structures.
 
-### VRS-164 — Build the Lyric-Following Replay and Evaluation Harness (In progress)
+### VRS-164 — Build the Lyric-Following Replay and Evaluation Harness (Complete)
 Replay timestamped transcript, VAD, anchor, and labelled-position fixtures through production contracts under a
 virtual clock. Report structural accuracy, abstention, false matches/advances, latency, confidence calibration,
 and reacquisition before selecting algorithms or automation thresholds.
 
-### VRS-165 — Implement Transcript-to-Lyric Evidence Matching
+### VRS-165 — Implement Transcript-to-Lyric Evidence Matching (In review)
 Produce bounded, explainable lexical/ordered-token and measurement-gated semantic evidence for local and global
 lyric candidates. Matching stays side-effect free; repeated occurrences retain equal content evidence so the
 temporal tracker—not arbitrary score order—chooses position.
