@@ -119,7 +119,10 @@ export interface LyricFollowingReport {
   }
   provenance: LyricFollowingFixtureProvenance
   metrics: LyricFollowingMetrics[]
-  aggregate: Omit<LyricFollowingMetrics, 'caseId' | 'intervalScores'>
+  aggregate: Omit<LyricFollowingMetrics, 'caseId' | 'intervalScores'> & {
+    matchLatencyP50Ms?: number
+    matchLatencyP95Ms?: number
+  }
 }
 
 const stabilizedSnapshotSchema = z.object({
