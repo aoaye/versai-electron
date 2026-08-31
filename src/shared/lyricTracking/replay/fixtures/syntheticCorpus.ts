@@ -34,16 +34,18 @@ type PositionRef = ReturnType<typeof pos>
 function caseFixture(
   id: string,
   description: string,
+  scenarioClass: LyricFollowingFixtureCase['scenarioClass'],
   songId: string,
   lyrics: string,
   build: (
     p: (lineIndex: number) => PositionRef
-  ) => Omit<LyricFollowingFixtureCase, 'id' | 'description' | 'song'>
+  ) => Omit<LyricFollowingFixtureCase, 'id' | 'description' | 'scenarioClass' | 'song'>
 ): LyricFollowingFixtureCase {
   const bound = (lineIndex: number): PositionRef => pos(id, lyrics, songId, lineIndex)
   return {
     id,
     description,
+    scenarioClass,
     song: { id: songId, lyrics, updatedAt: FIXED_UPDATED_AT },
     ...build(bound)
   }
@@ -61,6 +63,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'clean-progression',
       'Clean singing through verse then chorus',
+      'clean_vocals',
       'song-clean',
       SIMPLE_LYRICS,
       (p) => ({
@@ -80,6 +83,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'asr-substitutions',
       'Common ASR word substitutions still track',
+      'asr_noise',
       'song-asr',
       SIMPLE_LYRICS,
       (p) => ({
@@ -95,6 +99,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'repeated-chorus',
       'Second chorus occurrence after verse',
+      'repeat',
       'song-repeat',
       SIMPLE_LYRICS,
       (p) => ({
@@ -113,6 +118,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'skipped-verse',
       'Mid-song start on chorus lines',
+      'skip',
       'song-skip',
       SIMPLE_LYRICS,
       (p) => ({
@@ -123,6 +129,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'ad-lib',
       'Spontaneous phrase outside lyrics',
+      'ad_lib',
       'song-adlib',
       SIMPLE_LYRICS,
       (p) => ({
@@ -139,6 +146,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'instrumental',
       'Silence during instrumental break',
+      'instrumental',
       'song-instrumental',
       SIMPLE_LYRICS,
       () => ({
@@ -150,6 +158,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'manual-jump',
       'Operator jump recovers tracking',
+      'manual_jump',
       'song-jump',
       SIMPLE_LYRICS,
       (p) => ({
@@ -167,6 +176,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'wrong-song',
       'Unrelated transcript does not force a match',
+      'wrong_song',
       'song-wrong',
       SIMPLE_LYRICS,
       () => ({
@@ -179,6 +189,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'global-reacquire',
       'Recovery after uncertainty',
+      'reacquisition',
       'song-reacquire',
       SIMPLE_LYRICS,
       (p) => ({
@@ -196,6 +207,7 @@ export function buildSyntheticCorpus(): LyricFollowingFixtureBundle {
     caseFixture(
       'punctuation-case',
       'Case and punctuation differences',
+      'normalization',
       'song-normalize',
       SIMPLE_LYRICS,
       (p) => ({

@@ -10,6 +10,7 @@ import type {
   LyricFollowingTracker,
   ReplayOperatorEvent,
   ReplayTranscriptEvent,
+  TrackerResetReceipt,
   TrackerPrediction
 } from './types'
 
@@ -41,12 +42,13 @@ export class EvidenceMatcherTrackerAdapter implements LyricFollowingTracker {
     this.reacquireBelow = options?.reacquireBelow ?? 0.25
   }
 
-  reset(document: LyricTrackingDocument): void {
+  reset(document: LyricTrackingDocument): TrackerResetReceipt {
     this.document = document
     this.positions = buildOrderedLyricPositions(document)
     this.currentLineIndex = 0
     this.inSilence = false
     this.matcher.invalidateCache()
+    return { accepted: true, tMs: 0, sourceRevision: document.sourceRevision }
   }
 
   ingestOperator(event: ReplayOperatorEvent): TrackerPrediction | null {
@@ -54,30 +56,30 @@ export class EvidenceMatcherTrackerAdapter implements LyricFollowingTracker {
       const targetIndex = this.resolveJumpTarget(event)
       if (targetIndex !== null) {
         this.currentLineIndex = targetIndex
-        return this.prediction(event.tMs, 'TRACKING', 0, 0.8)
+        return this.prediction(event.tMs, 'TRACKING', null, 0.8)
       }
-      return this.prediction(event.tMs, 'REACQUIRING', 0, 0.2)
+      return this.prediction(event.tMs, 'REACQUIRING', null, 0.2)
     }
     if (event.type === 'silence_start') {
       this.inSilence = true
-      return this.prediction(event.tMs, 'INSTRUMENTAL', 0, 0.9)
+      return this.prediction(event.tMs, 'INSTRUMENTAL', null, 0.9)
     }
     if (event.type === 'silence_end') {
       this.inSilence = false
-      return this.prediction(event.tMs, 'REACQUIRING', 0, 0.4)
+      return this.prediction(event.tMs, 'REACQUIRING', null, 0.4)
     }
     return null
   }
 
   ingestTranscript(event: ReplayTranscriptEvent): TrackerPrediction {
     if (!this.document || this.positions.length === 0) {
-      return this.prediction(event.tMs, 'UNCERTAIN', 0, 0)
+      return this.prediction(event.tMs, 'UNCERTAIN', null, 0)
     }
 
     const committed = event.snapshot.retrieval.committedText
     const provisional = event.snapshot.display.provisionalTail
     if (!committed.trim() && !provisional.trim()) {
-      return this.prediction(event.tMs, this.inSilence ? 'INSTRUMENTAL' : 'UNCERTAIN', 0, 0.1)
+      return this.prediction(event.tMs, this.inSilence ? 'INSTRUMENTAL' : 'UNCERTAIN', null, 0.1)
     }
 
     const anchor = this.positions[this.currentLineIndex]
@@ -111,7 +113,7 @@ export class EvidenceMatcherTrackerAdapter implements LyricFollowingTracker {
     }
 
     const top = evidence[0]
-    const latency = top?.matchLatencyMs ?? 0
+    const latency = null
 
     if (!top || top.contentScore < this.minContentScore) {
       if (!top || top.contentScore === 0) {
@@ -154,7 +156,7 @@ export class EvidenceMatcherTrackerAdapter implements LyricFollowingTracker {
   private prediction(
     tMs: number,
     state: LyricFollowingState,
-    processingLatencyMs: number,
+    processingLatencyMs: number | null,
     confidence = 0.7
   ): TrackerPrediction {
     const pos = this.positions[this.currentLineIndex]

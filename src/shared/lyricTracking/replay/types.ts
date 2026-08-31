@@ -2,8 +2,25 @@ import { z } from 'zod'
 import type { StabilizedTranscriptSnapshot } from '../../transcriptStabilization'
 import type { LyricTrackingDocument } from '../types'
 
-export const LYRIC_FOLLOWING_FIXTURE_VERSION = 1 as const
-export const LYRIC_FOLLOWING_REPORT_VERSION = 1 as const
+export const LYRIC_FOLLOWING_FIXTURE_VERSION = 2 as const
+export const LYRIC_FOLLOWING_METRICS_VERSION = 2 as const
+export const LYRIC_FOLLOWING_REPORT_VERSION = 2 as const
+export const LYRIC_FOLLOWING_SEMANTICS_ID = 'lyric-following-duration-v2' as const
+export const LYRIC_FOLLOWING_THRESHOLD_VERSION = 2 as const
+
+export const LYRIC_FOLLOWING_SCENARIO_CLASSES = [
+  'clean_vocals',
+  'asr_noise',
+  'repeat',
+  'skip',
+  'ad_lib',
+  'instrumental',
+  'manual_jump',
+  'wrong_song',
+  'reacquisition',
+  'normalization'
+] as const
+export type LyricFollowingScenarioClass = (typeof LYRIC_FOLLOWING_SCENARIO_CLASSES)[number]
 
 export type LyricFollowingState =
   | 'TRACKING'
@@ -41,6 +58,7 @@ export interface GroundTruthInterval {
 export interface LyricFollowingFixtureCase {
   id: string
   description: string
+  scenarioClass: LyricFollowingScenarioClass
   song: {
     id: string
     lyrics: string
@@ -71,47 +89,134 @@ export interface TrackerPrediction {
   slideId: string | null
   lineId: string | null
   confidence: number
-  processingLatencyMs: number
+  processingLatencyMs: number | null
 }
 
 export interface LyricFollowingTracker {
-  reset(document: LyricTrackingDocument): void
+  reset(document: LyricTrackingDocument): TrackerResetReceipt
   ingestTranscript(event: ReplayTranscriptEvent): TrackerPrediction
   ingestOperator(event: ReplayOperatorEvent): TrackerPrediction | null
 }
 
-export interface IntervalScore {
-  caseId: string
-  intervalIndex: number
-  state: LyricFollowingState
-  startMs: number
-  endMs: number
-  sectionCorrect: boolean
-  slideCorrect: boolean
-  lineCorrect: boolean
-  abstained: boolean
+export interface TrackerResetReceipt {
+  accepted: boolean
+  tMs: 0
+  sourceRevision: string
+  reason?: string
 }
 
-export interface LyricFollowingMetrics {
-  version: typeof LYRIC_FOLLOWING_REPORT_VERSION
-  caseId: string
-  sectionAccuracy: number
-  slideAccuracy: number
-  lineAccuracy: number
-  trackingCoverage: number
-  abstentionRate: number
+export type LyricFollowingTrackerFactory = () => LyricFollowingTracker
+
+export interface CensoredAttempt {
+  intervalIndex: number
+  startMs: number
+  censorMs: number
+  outcome: 'success' | 'right_censored'
+  latencyMs: number | null
+}
+
+export interface CalibrationBin {
+  lower: number
+  upper: number
+  upperInclusive: boolean
+  weightMs: number
+  correctWeightMs: number
+  confidenceWeightMs: number
+  accuracy: number | null
+  meanConfidence: number | null
+}
+
+export interface LyricFollowingMetricValues {
+  sectionAccuracy: number | null
+  slideAccuracy: number | null
+  lineAccuracy: number | null
+  trackingCoverage: number | null
+  abstentionPrecision: number | null
+  abstentionRecall: number | null
+  transitionSuccessRate: number | null
+  recoverySuccessRate: number | null
+  transitionLatencyMeanMs: number | null
+  recoveryLatencyMeanMs: number | null
+  brierScore: number | null
+  expectedCalibrationError: number | null
+  calibrationCoverage: number | null
   falseAdvanceCount: number
   falseMatchCount: number
-  meanTransitionLatencyMs: number
-  meanReacquisitionMs: number
-  meanProcessingLatencyMs: number
-  confidenceCalibration: number
-  intervalScores: IntervalScore[]
+}
+
+export interface LyricFollowingMetricWeights {
+  labelledDurationMs: number
+  trackingDurationMs: number
+  validTrackingDurationMs: number
+  sectionCorrectDurationMs: number
+  slideCorrectDurationMs: number
+  lineCorrectDurationMs: number
+  trackingUncoveredDurationMs: number
+  abstentionEligibleDurationMs: number
+  abstentionTpMs: number
+  abstentionFpMs: number
+  abstentionFnMs: number
+  abstentionUncoveredDurationMs: number
+  excludedReacquiringDurationMs: number
+  calibrationEligibleDurationMs: number
+  calibrationWeightMs: number
+  calibrationUncoveredDurationMs: number
+  calibrationSquaredErrorWeight: number
+  transitionAttempts: number
+  transitionSuccesses: number
+  transitionSuccessLatencyTotalMs: number
+  recoveryAttempts: number
+  recoverySuccesses: number
+  recoverySuccessLatencyTotalMs: number
+}
+
+export interface ProcessingLatencyObservation {
+  mode: 'runtime' | 'disabled'
+  nondeterministic: boolean
+  samplesMs: number[]
+  sampleCount: number
+  totalMs: number
+  meanMs: number | null
+  p50Ms: number | null
+  p95Ms: number | null
+}
+
+export interface LyricFollowingMetrics extends LyricFollowingMetricValues {
+  version: typeof LYRIC_FOLLOWING_METRICS_VERSION
+  semanticsId: typeof LYRIC_FOLLOWING_SEMANTICS_ID
+  caseId: string
+  scenarioClass: LyricFollowingScenarioClass
+  scoringEvidence: {
+    caseId: string
+    scenarioClass: LyricFollowingScenarioClass
+    predictions: TrackerPrediction[]
+    groundTruth: GroundTruthInterval[]
+  }
+  weights: LyricFollowingMetricWeights
+  transitionRecords: CensoredAttempt[]
+  recoveryRecords: CensoredAttempt[]
+  calibrationBins: CalibrationBin[]
+  observations: {
+    processingLatency: ProcessingLatencyObservation
+  }
+}
+
+export interface LyricFollowingAggregate extends LyricFollowingMetricValues {
+  version: typeof LYRIC_FOLLOWING_METRICS_VERSION
+  semanticsId: typeof LYRIC_FOLLOWING_SEMANTICS_ID
+  caseCount: number
+  weights: LyricFollowingMetricWeights
+  calibrationBins: CalibrationBin[]
+  observations: {
+    processingLatency: ProcessingLatencyObservation
+  }
 }
 
 export interface LyricFollowingReport {
   version: typeof LYRIC_FOLLOWING_REPORT_VERSION
+  semanticsId: typeof LYRIC_FOLLOWING_SEMANTICS_ID
   generatedAt: string
+  evidenceDesignation: 'synthetic-regression' | 'field-evaluation'
   configuration: {
     trackerId: string
     fixturePath: string
@@ -119,78 +224,106 @@ export interface LyricFollowingReport {
   }
   provenance: LyricFollowingFixtureProvenance
   metrics: LyricFollowingMetrics[]
-  aggregate: Omit<LyricFollowingMetrics, 'caseId' | 'intervalScores'> & {
-    matchLatencyP50Ms?: number
-    matchLatencyP95Ms?: number
-  }
+  aggregate: LyricFollowingAggregate
+  perScenarioClass: Partial<Record<LyricFollowingScenarioClass, LyricFollowingAggregate>>
+  worstCases: Partial<
+    Record<
+      keyof LyricFollowingMetricValues | 'processingLatencyMeanMs' | 'processingLatencyP95Ms',
+      string
+    >
+  >
 }
 
-const stabilizedSnapshotSchema = z.object({
-  display: z.object({
-    committedText: z.string(),
-    provisionalTail: z.string()
-  }),
-  retrieval: z.object({
-    committedText: z.string()
-  }),
-  revision: z
-    .object({
-      previousCommitted: z.string(),
-      committedText: z.string()
-    })
-    .nullable(),
-  policyId: z.enum(['local-agreement-2', 'alignatt'])
-})
+const stabilizedSnapshotSchema = z
+  .object({
+    display: z
+      .object({
+        committedText: z.string(),
+        provisionalTail: z.string()
+      })
+      .strict(),
+    retrieval: z
+      .object({
+        committedText: z.string()
+      })
+      .strict(),
+    revision: z
+      .object({
+        previousCommitted: z.string(),
+        committedText: z.string()
+      })
+      .strict()
+      .nullable(),
+    policyId: z.enum(['local-agreement-2', 'alignatt'])
+  })
+  .strict()
 
-export const replayTranscriptEventSchema = z.object({
-  tMs: z.number().finite().nonnegative(),
-  snapshot: stabilizedSnapshotSchema
-})
+export const replayTranscriptEventSchema = z
+  .object({
+    tMs: z.number().finite().nonnegative(),
+    snapshot: stabilizedSnapshotSchema
+  })
+  .strict()
 
-export const replayOperatorEventSchema = z.object({
-  tMs: z.number().finite().nonnegative(),
-  type: z.enum(['manual_jump', 'anchor', 'silence_start', 'silence_end']),
-  lineId: z.string().optional(),
-  slideId: z.string().optional(),
-  occurrenceId: z.string().optional()
-})
+export const replayOperatorEventSchema = z
+  .object({
+    tMs: z.number().finite().nonnegative(),
+    type: z.enum(['manual_jump', 'anchor', 'silence_start', 'silence_end']),
+    lineId: z.string().optional(),
+    slideId: z.string().optional(),
+    occurrenceId: z.string().optional()
+  })
+  .strict()
 
-export const groundTruthIntervalSchema = z.object({
-  startMs: z.number().finite().nonnegative(),
-  endMs: z.number().finite().nonnegative(),
-  state: z.enum(['TRACKING', 'AD_LIB', 'INSTRUMENTAL', 'UNCERTAIN', 'REACQUIRING']),
-  acceptable: z.array(
-    z.object({
-      occurrenceId: z.string().optional(),
-      slideId: z.string().optional(),
-      lineId: z.string().optional()
-    })
-  )
-})
+export const groundTruthIntervalSchema = z
+  .object({
+    startMs: z.number().finite().nonnegative(),
+    endMs: z.number().finite().nonnegative(),
+    state: z.enum(['TRACKING', 'AD_LIB', 'INSTRUMENTAL', 'UNCERTAIN', 'REACQUIRING']),
+    acceptable: z.array(
+      z
+        .object({
+          occurrenceId: z.string().optional(),
+          slideId: z.string().optional(),
+          lineId: z.string().optional()
+        })
+        .strict()
+    )
+  })
+  .strict()
 
-export const lyricFollowingFixtureCaseSchema = z.object({
-  id: z.string().min(1),
-  description: z.string().min(1),
-  song: z.object({
+export const lyricFollowingFixtureCaseSchema = z
+  .object({
     id: z.string().min(1),
-    lyrics: z.string(),
-    updatedAt: z.string().optional()
-  }),
-  transcriptEvents: z.array(replayTranscriptEventSchema).min(1),
-  operatorEvents: z.array(replayOperatorEventSchema).optional(),
-  groundTruth: z.array(groundTruthIntervalSchema).min(1)
-})
-
-export const lyricFollowingFixtureBundleSchema = z.object({
-  version: z.literal(LYRIC_FOLLOWING_FIXTURE_VERSION),
-  provenance: z.object({
-    source: z.enum(['synthetic', 'redacted', 'licensed']),
     description: z.string().min(1),
-    createdAt: z.string().min(1),
-    licence: z.string().optional()
-  }),
-  cases: z.array(lyricFollowingFixtureCaseSchema).min(1)
-})
+    scenarioClass: z.enum(LYRIC_FOLLOWING_SCENARIO_CLASSES),
+    song: z
+      .object({
+        id: z.string().min(1),
+        lyrics: z.string(),
+        updatedAt: z.string().optional()
+      })
+      .strict(),
+    transcriptEvents: z.array(replayTranscriptEventSchema).min(1),
+    operatorEvents: z.array(replayOperatorEventSchema).optional(),
+    groundTruth: z.array(groundTruthIntervalSchema).min(1)
+  })
+  .strict()
+
+export const lyricFollowingFixtureBundleSchema = z
+  .object({
+    version: z.literal(LYRIC_FOLLOWING_FIXTURE_VERSION),
+    provenance: z
+      .object({
+        source: z.enum(['synthetic', 'redacted', 'licensed']),
+        description: z.string().min(1),
+        createdAt: z.string().min(1),
+        licence: z.string().optional()
+      })
+      .strict(),
+    cases: z.array(lyricFollowingFixtureCaseSchema).min(1)
+  })
+  .strict()
 
 export function snapshotFromCommitted(
   committedText: string,

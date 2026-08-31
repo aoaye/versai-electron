@@ -5,12 +5,14 @@ import type {
   LyricFollowingTracker,
   ReplayOperatorEvent,
   ReplayTranscriptEvent,
+  TrackerResetReceipt,
   TrackerPrediction
 } from './types'
 
 export interface ReplayTimelineEvent {
   tMs: number
   kind: 'transcript' | 'operator'
+  order: number
   transcript?: ReplayTranscriptEvent
   operator?: ReplayOperatorEvent
 }
@@ -18,26 +20,29 @@ export interface ReplayTimelineEvent {
 export interface ReplayRunResult {
   caseId: string
   document: LyricTrackingDocument
+  resetReceipt: TrackerResetReceipt
   predictions: TrackerPrediction[]
 }
 
 function buildTimeline(fixtureCase: LyricFollowingFixtureCase): ReplayTimelineEvent[] {
   const events: ReplayTimelineEvent[] = [
-    ...fixtureCase.transcriptEvents.map((transcript) => ({
+    ...fixtureCase.transcriptEvents.map((transcript, order) => ({
       tMs: transcript.tMs,
       kind: 'transcript' as const,
+      order,
       transcript
     })),
-    ...(fixtureCase.operatorEvents ?? []).map((operator) => ({
+    ...(fixtureCase.operatorEvents ?? []).map((operator, order) => ({
       tMs: operator.tMs,
       kind: 'operator' as const,
+      order,
       operator
     }))
   ]
 
   events.sort((a, b) => {
     if (a.tMs !== b.tMs) return a.tMs - b.tMs
-    if (a.kind === b.kind) return 0
+    if (a.kind === b.kind) return a.order - b.order
     return a.kind === 'operator' ? -1 : 1
   })
 
@@ -50,7 +55,8 @@ function buildTimeline(fixtureCase: LyricFollowingFixtureCase): ReplayTimelineEv
 export function replayFixtureCase(
   fixtureCase: LyricFollowingFixtureCase,
   tracker: LyricFollowingTracker,
-  idPrefix = 'replay'
+  idPrefix = 'replay',
+  processingLatencyMode: 'runtime' | 'disabled' = 'runtime'
 ): ReplayRunResult {
   const { document } = buildLyricsSlidesAndTracking({
     lyrics: fixtureCase.song.lyrics,
@@ -59,7 +65,16 @@ export function replayFixtureCase(
     songUpdatedAt: fixtureCase.song.updatedAt
   })
 
-  tracker.reset(document)
+  const resetReceipt = tracker.reset(document)
+  if (
+    !resetReceipt.accepted ||
+    resetReceipt.tMs !== 0 ||
+    resetReceipt.sourceRevision !== document.sourceRevision
+  ) {
+    throw new Error(
+      `${fixtureCase.id}: tracker rejected clean reset for ${document.sourceRevision} (${resetReceipt.reason ?? 'no reason'})`
+    )
+  }
 
   const predictions: TrackerPrediction[] = []
   for (const event of buildTimeline(fixtureCase)) {
@@ -69,9 +84,13 @@ export function replayFixtureCase(
       continue
     }
     if (event.kind === 'transcript' && event.transcript) {
-      predictions.push(tracker.ingestTranscript(event.transcript))
+      const startedAt = performance.now()
+      const prediction = tracker.ingestTranscript(event.transcript)
+      const processingLatencyMs =
+        processingLatencyMode === 'runtime' ? performance.now() - startedAt : null
+      predictions.push({ ...prediction, processingLatencyMs })
     }
   }
 
-  return { caseId: fixtureCase.id, document, predictions }
+  return { caseId: fixtureCase.id, document, resetReceipt, predictions }
 }

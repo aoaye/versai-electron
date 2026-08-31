@@ -1,0 +1,176 @@
+{
+  "evidenceDesignation": "synthetic-regression",
+  "gates": {
+    "maxBrierScore": 0.6,
+    "maxExpectedCalibrationError": 0.65,
+    "maxFalseAdvanceCount": 1,
+    "maxFalseMatchCount": 8,
+    "maxProcessingLatencyP95Ms": 25,
+    "minAbstentionPrecision": 0.95,
+    "minAbstentionRecall": 0.9,
+    "minCalibrationCoverage": 1,
+    "minLineAccuracy": 0.4,
+    "minRecoverySuccessRate": 0.5,
+    "minTransitionSuccessRate": 0,
+    "minTrackingCoverage": 0.95
+  },
+  "metricsVersion": 2,
+  "minimums": {
+    "minAbstentionDurationMs": 2900,
+    "minCalibrationWeightMs": 12900,
+    "minCaseCount": 10,
+    "minLabelledDurationMs": 14100,
+    "minProcessingLatencySamples": 19,
+    "minRecoveryAttempts": 2,
+    "minTrackingDurationMs": 10000,
+    "minTransitionAttempts": 4
+  },
+  "perScenarioMinimums": {
+    "ad_lib": {
+      "minAbstentionDurationMs": 500,
+      "minCalibrationWeightMs": 900,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 900,
+      "minProcessingLatencySamples": 2,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 400,
+      "minTransitionAttempts": 0
+    },
+    "asr_noise": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 1000,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1000,
+      "minProcessingLatencySamples": 2,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 1000,
+      "minTransitionAttempts": 0
+    },
+    "clean_vocals": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 2500,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 2500,
+      "minProcessingLatencySamples": 4,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 2500,
+      "minTransitionAttempts": 2
+    },
+    "instrumental": {
+      "minAbstentionDurationMs": 1000,
+      "minCalibrationWeightMs": 1000,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1000,
+      "minProcessingLatencySamples": 1,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 0,
+      "minTransitionAttempts": 0
+    },
+    "manual_jump": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 800,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1200,
+      "minProcessingLatencySamples": 2,
+      "minRecoveryAttempts": 1,
+      "minTrackingDurationMs": 800,
+      "minTransitionAttempts": 0
+    },
+    "normalization": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 1000,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1000,
+      "minProcessingLatencySamples": 1,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 1000,
+      "minTransitionAttempts": 0
+    },
+    "reacquisition": {
+      "minAbstentionDurationMs": 400,
+      "minCalibrationWeightMs": 1200,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 2000,
+      "minProcessingLatencySamples": 2,
+      "minRecoveryAttempts": 1,
+      "minTrackingDurationMs": 800,
+      "minTransitionAttempts": 0
+    },
+    "repeat": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 2500,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 2500,
+      "minProcessingLatencySamples": 3,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 2500,
+      "minTransitionAttempts": 2
+    },
+    "skip": {
+      "minAbstentionDurationMs": 0,
+      "minCalibrationWeightMs": 1000,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1000,
+      "minProcessingLatencySamples": 1,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 1000,
+      "minTransitionAttempts": 0
+    },
+    "wrong_song": {
+      "minAbstentionDurationMs": 1000,
+      "minCalibrationWeightMs": 1000,
+      "minCaseCount": 1,
+      "minLabelledDurationMs": 1000,
+      "minProcessingLatencySamples": 1,
+      "minRecoveryAttempts": 0,
+      "minTrackingDurationMs": 0,
+      "minTransitionAttempts": 0
+    }
+  },
+  "reportVersion": 2,
+  "semanticsId": "lyric-following-duration-v2",
+  "trackerId": "adaptive-tracker-v1",
+  "version": 2,
+  "expectedCaseIdentities": [
+    {
+      "caseId": "ad-lib",
+      "scenarioClass": "ad_lib"
+    },
+    {
+      "caseId": "asr-substitutions",
+      "scenarioClass": "asr_noise"
+    },
+    {
+      "caseId": "clean-progression",
+      "scenarioClass": "clean_vocals"
+    },
+    {
+      "caseId": "global-reacquire",
+      "scenarioClass": "reacquisition"
+    },
+    {
+      "caseId": "instrumental",
+      "scenarioClass": "instrumental"
+    },
+    {
+      "caseId": "manual-jump",
+      "scenarioClass": "manual_jump"
+    },
+    {
+      "caseId": "punctuation-case",
+      "scenarioClass": "normalization"
+    },
+    {
+      "caseId": "repeated-chorus",
+      "scenarioClass": "repeat"
+    },
+    {
+      "caseId": "skipped-verse",
+      "scenarioClass": "skip"
+    },
+    {
+      "caseId": "wrong-song",
+      "scenarioClass": "wrong_song"
+    }
+  ]
+}

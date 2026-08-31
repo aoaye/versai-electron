@@ -222,9 +222,14 @@ How sweet the sound`
   })
 
   it('evidence matcher tracker stays within design latency budget on corpus', () => {
-    const result = runLyricFollowingHarness({ trackerId: 'evidence-matcher-v1' })
+    const result = runLyricFollowingHarness({
+      trackerId: 'evidence-matcher-v1',
+      processingLatencyMode: 'runtime'
+    })
     expect(result.report.configuration.trackerId).toBe('evidence-matcher-v1')
-    expect(result.report.aggregate.matchLatencyP95Ms ?? 0).toBeLessThanOrEqual(15)
+    const p95 = result.report.aggregate.observations.processingLatency.p95Ms
+    expect(p95).not.toBeNull()
+    expect(p95!).toBeLessThanOrEqual(15)
   })
 
   it('semantic remains disabled by default', () => {

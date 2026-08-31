@@ -7,20 +7,21 @@ import {
   stableStringify,
   type LyricFollowingTrackerId
 } from '../../../src/shared/lyricTracking/replay/harness.ts'
+import { buildSyntheticCorpus } from '../../../src/shared/lyricTracking/replay/fixtures/syntheticCorpus.ts'
 import {
   FixtureValidationError,
   parseFixtureBundle
 } from '../../../src/shared/lyricTracking/replay/validateFixture.ts'
-import { evaluateThresholds, type LyricFollowingThresholds } from './thresholds.ts'
+import { evaluateThresholds, parseThresholds, type LyricFollowingThresholds } from './thresholds.ts'
+import { resolveOutputDirectory } from './outputPaths.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const defaultFixturePath = join(here, '../fixtures/synthetic-corpus.json')
-const defaultOutDir = join(here, '../results')
-const defaultThresholdsPath = join(here, '../thresholds.json')
+const defaultFixturePath = join(here, '../fixtures/synthetic-corpus.v2.json')
+const defaultOutDir = join(here, '../reports')
 
 function usage(): never {
   console.error(
-    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1|adaptive-tracker-v1] [--thresholds <path>|none] [--validate-only]`
+    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1|adaptive-tracker-v1] [--measurement disabled|runtime] [--thresholds <path>|none] [--validate-only]`
   )
   process.exit(1)
 }
@@ -31,12 +32,14 @@ function parseArgs(argv: string[]): {
   validateOnly: boolean
   trackerId: LyricFollowingTrackerId
   thresholdsPath: string | null
+  measurementMode: 'disabled' | 'runtime'
 } {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
   let trackerId: LyricFollowingTrackerId = 'lexical-baseline-v1'
-  let thresholdsPath: string | null = defaultThresholdsPath
+  let thresholdsPath: string | null = null
+  let measurementMode: 'disabled' | 'runtime' = 'disabled'
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -58,6 +61,10 @@ function parseArgs(argv: string[]): {
     } else if (arg === '--thresholds') {
       const value = argv[++i] ?? usage()
       thresholdsPath = value === 'none' ? null : value
+    } else if (arg === '--measurement') {
+      const value = argv[++i] ?? usage()
+      if (value !== 'disabled' && value !== 'runtime') usage()
+      measurementMode = value
     } else if (arg === '--validate-only') {
       validateOnly = true
     } else if (arg === '--help' || arg === '-h') {
@@ -68,13 +75,12 @@ function parseArgs(argv: string[]): {
     }
   }
 
-  return { fixturePath, outDir, validateOnly, trackerId, thresholdsPath }
+  return { fixturePath, outDir, validateOnly, trackerId, thresholdsPath, measurementMode }
 }
 
 async function main(): Promise<void> {
-  const { fixturePath, outDir, validateOnly, trackerId, thresholdsPath } = parseArgs(
-    process.argv.slice(2)
-  )
+  const { fixturePath, outDir, validateOnly, trackerId, thresholdsPath, measurementMode } =
+    parseArgs(process.argv.slice(2))
 
   let raw: unknown
   try {
@@ -95,25 +101,50 @@ async function main(): Promise<void> {
     throw error
   }
 
+  if (fixturePath === defaultFixturePath) {
+    const expectedBytes = `${stableStringify(buildSyntheticCorpus())}\n`
+    const actualBytes = readFileSync(fixturePath, 'utf8')
+    if (actualBytes !== expectedBytes) {
+      console.error(
+        'Checked-in synthetic fixture differs from stableStringify(buildSyntheticCorpus()) + newline'
+      )
+      process.exit(1)
+    }
+  }
+
   if (validateOnly) {
     console.log(`Fixture valid: ${fixturePath} (${bundle.cases.length} cases)`)
     return
   }
+  const resolvedOutDir = resolveOutputDirectory(
+    outDir,
+    defaultOutDir,
+    measurementMode === 'runtime'
+  )
 
-  const result = runLyricFollowingHarness({ fixture: bundle, fixturePath, trackerId })
-  mkdirSync(outDir, { recursive: true })
-  const jsonPath = join(outDir, 'report.json')
-  const mdPath = join(outDir, 'report.md')
+  const reportFixturePath =
+    fixturePath === defaultFixturePath ? 'fixtures/synthetic-corpus.v2.json' : fixturePath
+  const result = runLyricFollowingHarness({
+    fixture: bundle,
+    fixturePath: reportFixturePath,
+    trackerId,
+    processingLatencyMode: measurementMode
+  })
+  mkdirSync(resolvedOutDir, { recursive: true })
+  const reportStem =
+    measurementMode === 'runtime' ? `${trackerId}.runtime-report.v2` : `${trackerId}.report.v2`
+  const jsonPath = join(resolvedOutDir, `${reportStem}.json`)
+  const mdPath = join(resolvedOutDir, `${reportStem}.md`)
   writeFileSync(jsonPath, `${result.json}\n`, 'utf8')
   writeFileSync(mdPath, result.markdown, 'utf8')
   console.log(`Wrote ${jsonPath}`)
   console.log(`Wrote ${mdPath}`)
   console.log(stableStringify({ aggregate: result.report.aggregate }))
 
-  if (thresholdsPath && trackerId === 'adaptive-tracker-v1') {
+  if (thresholdsPath) {
     let thresholds: LyricFollowingThresholds
     try {
-      thresholds = JSON.parse(readFileSync(thresholdsPath, 'utf8')) as LyricFollowingThresholds
+      thresholds = parseThresholds(JSON.parse(readFileSync(thresholdsPath, 'utf8')))
     } catch (error) {
       console.error(`Failed to read thresholds ${thresholdsPath}:`, error)
       process.exit(1)

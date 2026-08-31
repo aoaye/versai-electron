@@ -21,21 +21,45 @@ function assertMonotonicEvents(caseId: string, events: { tMs: number }[], label:
   }
 }
 
-function assertGroundTruthIntervals(
+export function assertValidGroundTruthIntervals(
   caseId: string,
   intervals: LyricFollowingFixtureCase['groundTruth']
 ): void {
   for (let i = 0; i < intervals.length; i += 1) {
     const interval = intervals[i]!
-    if (interval.endMs < interval.startMs) {
+    if (interval.endMs <= interval.startMs) {
       throw new FixtureValidationError(
-        `${caseId}: groundTruth[${i}] endMs must be >= startMs (${interval.startMs} → ${interval.endMs})`
+        `${caseId}: groundTruth[${i}] must have positive duration (${interval.startMs} → ${interval.endMs})`
       )
     }
-    if (interval.state === 'TRACKING' && interval.acceptable.length === 0) {
+    if (i > 0 && interval.startMs < intervals[i - 1]!.endMs) {
       throw new FixtureValidationError(
-        `${caseId}: TRACKING interval[${i}] requires acceptable positions`
+        `${caseId}: groundTruth intervals must be ordered and non-overlapping`
       )
+    }
+    if (
+      (interval.state === 'TRACKING' || interval.state === 'REACQUIRING') &&
+      (interval.acceptable.length === 0 ||
+        interval.acceptable.some((position) => !position.lineId?.trim()))
+    ) {
+      throw new FixtureValidationError(
+        `${caseId}: ${interval.state} interval[${i}] requires non-empty lineId targets`
+      )
+    }
+    for (const [positionIndex, position] of interval.acceptable.entries()) {
+      if (
+        (interval.state === 'TRACKING' || interval.state === 'REACQUIRING') &&
+        !position.lineId?.trim()
+      ) {
+        throw new FixtureValidationError(
+          `${caseId}: ${interval.state} groundTruth[${i}].acceptable[${positionIndex}] requires a non-empty lineId`
+        )
+      }
+      if (!position.lineId && !position.slideId && !position.occurrenceId) {
+        throw new FixtureValidationError(
+          `${caseId}: groundTruth[${i}].acceptable[${positionIndex}] is empty`
+        )
+      }
     }
   }
 }
@@ -46,12 +70,17 @@ export function parseFixtureBundle(raw: unknown): LyricFollowingFixtureBundle {
     throw new FixtureValidationError(parsed.error.message)
   }
 
+  const ids = new Set<string>()
   for (const fixtureCase of parsed.data.cases) {
+    if (ids.has(fixtureCase.id)) {
+      throw new FixtureValidationError(`Duplicate case id: ${fixtureCase.id}`)
+    }
+    ids.add(fixtureCase.id)
     assertMonotonicEvents(fixtureCase.id, fixtureCase.transcriptEvents, 'transcriptEvents')
     if (fixtureCase.operatorEvents) {
       assertMonotonicEvents(fixtureCase.id, fixtureCase.operatorEvents, 'operatorEvents')
     }
-    assertGroundTruthIntervals(fixtureCase.id, fixtureCase.groundTruth)
+    assertValidGroundTruthIntervals(fixtureCase.id, fixtureCase.groundTruth)
   }
 
   return parsed.data
