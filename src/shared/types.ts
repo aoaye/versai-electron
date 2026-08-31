@@ -403,6 +403,29 @@ export interface AppSettings {
   liveSuggestionDiagnosticsEnabled?: boolean
   /** Dev lyric-tracking diagnostics panel (VRS-169). Default false. */
   lyricTrackingDiagnosticsEnabled?: boolean
+  /**
+   * SMPTE LTC ingest toggle (VRS-175). Disabled by default so no unattended
+   * audio channel is auditioned. Independent from MTC.
+   */
+  ltcEnabled?: boolean
+  /** Audio input device id used for LTC. Empty means no auto-grab. */
+  ltcAudioDeviceId?: string
+  /** Channel index within the LTC input device (0-based). */
+  ltcChannelIndex?: number
+  /** Expected frame rate; `auto` accepts any decoded rate. */
+  ltcExpectedFrameRate?: 'auto' | '23.976' | '24' | '25' | '29.97-ND' | '29.97-DF' | '30'
+  /** MIDI Time Code ingest toggle (VRS-175). */
+  mtcEnabled?: boolean
+  /** Web MIDI port id used for MTC. Empty means no auto-grab. */
+  mtcMidiPortId?: string
+  /** Expected frame rate; `auto` accepts any decoded rate. */
+  mtcExpectedFrameRate?: AppSettings['ltcExpectedFrameRate']
+  /** Operator wall offset applied to external TC displays (microseconds). */
+  timeCodeUserOffsetUs?: number
+  /** Milliseconds LTC/MTC may freewheel before the mapping segment closes. */
+  timeCodeFreewheelMs?: number
+  /** Operator-only diagnostics surface. Default false. */
+  timeCodeDiagnosticsEnabled?: boolean
 }
 
 export interface AudiencePayload {

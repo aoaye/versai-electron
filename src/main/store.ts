@@ -48,6 +48,16 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           automationLevel: 'suggestions_only',
           liveSuggestionDiagnosticsEnabled: false,
           lyricTrackingDiagnosticsEnabled: false,
+          ltcEnabled: false,
+          ltcAudioDeviceId: '',
+          ltcChannelIndex: 0,
+          ltcExpectedFrameRate: 'auto',
+          mtcEnabled: false,
+          mtcMidiPortId: '',
+          mtcExpectedFrameRate: 'auto',
+          timeCodeUserOffsetUs: 0,
+          timeCodeFreewheelMs: 2000,
+          timeCodeDiagnosticsEnabled: false,
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

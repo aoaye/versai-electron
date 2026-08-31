@@ -25,6 +25,12 @@ export interface AudioCaptureStartResult {
 
 export type AudioLevelListener = (rms: number) => void
 export type AudioErrorListener = (message: string) => void
+export interface AudioLtcChannelSample {
+  channelIndex: number
+  samples: Float32Array
+  arrivedAtWallMs: number
+}
+export type AudioLtcListener = (sample: AudioLtcChannelSample) => void
 
 const PROCESSOR_NAME = 'pcm-capture-processor'
 
@@ -156,6 +162,8 @@ export class AudioCaptureService {
   private startGeneration = 0
   private levelListeners = new Set<AudioLevelListener>()
   private errorListeners = new Set<AudioErrorListener>()
+  private ltcListeners = new Set<AudioLtcListener>()
+  private ltcChannelIndex = -1
   private recordingEnabled = false
   private recordingChannelCount = 1
 
@@ -192,6 +200,28 @@ export class AudioCaptureService {
   setRecordingEnabled(enabled: boolean): void {
     this.recordingEnabled = enabled
     this.worklet?.port.postMessage({ recordingEnabled: enabled })
+  }
+
+  /**
+   * Select a channel index for LTC tap on the worklet. Pass a negative value
+   * (default) to disable the tap. The ASR mono mix is unchanged.
+   */
+  setLtcChannelIndex(index: number): void {
+    const normalized = Number.isInteger(index) && index >= 0 ? index : -1
+    this.ltcChannelIndex = normalized
+    this.worklet?.port.postMessage({ ltcChannelIndex: normalized })
+  }
+
+  /** Currently active LTC tap channel index (or -1 when disabled). */
+  get currentLtcChannelIndex(): number {
+    return this.ltcChannelIndex
+  }
+
+  onLtcSamples(listener: AudioLtcListener): () => void {
+    this.ltcListeners.add(listener)
+    return () => {
+      this.ltcListeners.delete(listener)
+    }
   }
 
   onLevel(listener: AudioLevelListener): () => void {
@@ -322,6 +352,8 @@ export class AudioCaptureService {
           samples?: Float32Array
           interleaved?: Float32Array
           channelCount?: number
+          ltcChannel?: Float32Array
+          ltcChannelIndex?: number
         }>
       ) => {
         if (generation !== this.startGeneration) return
@@ -336,9 +368,27 @@ export class AudioCaptureService {
         if (this.recordingEnabled && event.data?.interleaved) {
           window.api.recording?.pushFrame(event.data.interleaved)
         }
+        if (
+          event.data?.ltcChannel &&
+          typeof event.data.ltcChannelIndex === 'number' &&
+          this.ltcListeners.size > 0
+        ) {
+          const arrivedAtWallMs =
+            typeof performance !== 'undefined' && typeof performance.timeOrigin === 'number'
+              ? performance.timeOrigin + performance.now()
+              : Date.now()
+          this.emitLtcSamples({
+            channelIndex: event.data.ltcChannelIndex,
+            samples: event.data.ltcChannel,
+            arrivedAtWallMs
+          })
+        }
       }
       if (this.recordingEnabled) {
         worklet.port.postMessage({ recordingEnabled: true })
+      }
+      if (this.ltcChannelIndex >= 0) {
+        worklet.port.postMessage({ ltcChannelIndex: this.ltcChannelIndex })
       }
 
       const source = context.createMediaStreamSource(opened.stream)
@@ -507,6 +557,10 @@ export class AudioCaptureService {
 
   private emitError(message: string): void {
     for (const listener of this.errorListeners) listener(message)
+  }
+
+  private emitLtcSamples(sample: AudioLtcChannelSample): void {
+    for (const listener of this.ltcListeners) listener(sample)
   }
 }
 

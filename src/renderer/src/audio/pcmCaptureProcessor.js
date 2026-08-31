@@ -1,5 +1,5 @@
 /**
- * Live ASR PCM capture worklet (VRS-135 / VRS-180 / VRS-141).
+ * Live ASR PCM capture worklet (VRS-135 / VRS-180 / VRS-141 / VRS-175).
  *
  * EXPLICIT MONO MIX TAP: the source MediaStream may be multichannel.
  * This processor averages all input channels into a single mono buffer for the
@@ -9,14 +9,26 @@
  * RECORDING TEE (VRS-141): when `recordingEnabled` is true (via port message),
  * also posts an interleaved Float32 buffer preserving channel count/order with
  * no downmix. ASR continues to receive only the mono tap.
+ *
+ * LTC CHANNEL TAP (VRS-175): when `ltcChannelIndex` is a non-negative integer,
+ * post a per-channel Float32 buffer for that channel index. The ASR mono mix
+ * is unchanged. When the channel index is out of range for the current stream
+ * (e.g. a mono mic when the operator picked channel 4), no LTC frame is
+ * posted for that block.
  */
 class PcmCaptureProcessor extends AudioWorkletProcessor {
   constructor() {
     super()
     this.recordingEnabled = false
+    this.ltcChannelIndex = -1
     this.port.onmessage = (event) => {
-      if (event?.data && typeof event.data === 'object' && 'recordingEnabled' in event.data) {
+      if (!event?.data || typeof event.data !== 'object') return
+      if ('recordingEnabled' in event.data) {
         this.recordingEnabled = Boolean(event.data.recordingEnabled)
+      }
+      if ('ltcChannelIndex' in event.data) {
+        const value = event.data.ltcChannelIndex
+        this.ltcChannelIndex = Number.isInteger(value) && value >= 0 ? value : -1
       }
     }
   }
@@ -49,6 +61,9 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     }
     const rms = Math.sqrt(sum / frameLength)
 
+    const transfer = [mono.buffer]
+    const payload = { rms, samples: mono, channelCount }
+
     if (this.recordingEnabled) {
       const interleaved = new Float32Array(frameLength * channelCount)
       for (let i = 0; i < frameLength; i++) {
@@ -57,13 +72,22 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
           interleaved[i * channelCount + c] = channel ? channel[i] : 0
         }
       }
-      this.port.postMessage({ rms, samples: mono, interleaved, channelCount }, [
-        mono.buffer,
-        interleaved.buffer
-      ])
-    } else {
-      this.port.postMessage({ rms, samples: mono, channelCount }, [mono.buffer])
+      payload.interleaved = interleaved
+      transfer.push(interleaved.buffer)
     }
+
+    if (this.ltcChannelIndex >= 0 && this.ltcChannelIndex < channelCount) {
+      const source = channels[this.ltcChannelIndex]
+      if (source) {
+        const ltcChannel = new Float32Array(frameLength)
+        ltcChannel.set(source)
+        payload.ltcChannel = ltcChannel
+        payload.ltcChannelIndex = this.ltcChannelIndex
+        transfer.push(ltcChannel.buffer)
+      }
+    }
+
+    this.port.postMessage(payload, transfer)
     return true
   }
 }
