@@ -1,0 +1,632 @@
+{
+  "cases": [
+    {
+      "description": "Clean singing through verse then chorus",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-clean:cfc99816:occ:0:L0",
+              "occurrenceId": "song-clean:cfc99816:occ:0",
+              "slideId": "replay-1"
+            },
+            {
+              "lineId": "song-clean:cfc99816:occ:0:L1",
+              "occurrenceId": "song-clean:cfc99816:occ:0",
+              "slideId": "replay-1"
+            }
+          ],
+          "endMs": 1500,
+          "startMs": 0,
+          "state": "TRACKING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-clean:cfc99816:occ:1:L0",
+              "occurrenceId": "song-clean:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1900,
+          "startMs": 1500,
+          "state": "TRACKING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-clean:cfc99816:occ:1:L1",
+              "occurrenceId": "song-clean:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 2500,
+          "startMs": 1900,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "clean-progression",
+      "song": {
+        "id": "song-clean",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "amazing grace how sweet",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "amazing grace how sweet"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "amazing grace how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "amazing grace how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 500
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "that saved a wretch like me",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "that saved a wretch like me"
+            },
+            "revision": null
+          },
+          "tMs": 1200
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 2000
+        }
+      ]
+    },
+    {
+      "description": "Common ASR word substitutions still track",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-asr:cfc99816:occ:0:L0",
+              "occurrenceId": "song-asr:cfc99816:occ:0",
+              "slideId": "replay-1"
+            },
+            {
+              "lineId": "song-asr:cfc99816:occ:0:L1",
+              "occurrenceId": "song-asr:cfc99816:occ:0",
+              "slideId": "replay-1"
+            },
+            {
+              "lineId": "song-asr:cfc99816:occ:1:L0",
+              "occurrenceId": "song-asr:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1000,
+          "startMs": 0,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "asr-substitutions",
+      "song": {
+        "id": "song-asr",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "amazing grace how sweet",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "amazing grace how sweet"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "that saved a rich like me",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "that saved a rich like me"
+            },
+            "revision": null
+          },
+          "tMs": 800
+        }
+      ]
+    },
+    {
+      "description": "Second chorus occurrence after verse",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-repeat:cfc99816:occ:1:L1",
+              "occurrenceId": "song-repeat:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 900,
+          "startMs": 0,
+          "state": "TRACKING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-repeat:cfc99816:occ:1:L0",
+              "occurrenceId": "song-repeat:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1900,
+          "startMs": 900,
+          "state": "TRACKING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-repeat:cfc99816:occ:1:L1",
+              "occurrenceId": "song-repeat:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 2500,
+          "startMs": 1900,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "repeated-chorus",
+      "song": {
+        "id": "song-repeat",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "that saved a wretch like me",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "that saved a wretch like me"
+            },
+            "revision": null
+          },
+          "tMs": 1000
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 2000
+        }
+      ]
+    },
+    {
+      "description": "Mid-song start on chorus lines",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-skip:cfc99816:occ:1:L1",
+              "occurrenceId": "song-skip:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1000,
+          "startMs": 0,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "skipped-verse",
+      "song": {
+        "id": "song-skip",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        }
+      ]
+    },
+    {
+      "description": "Spontaneous phrase outside lyrics",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-adlib:cfc99816:occ:1:L1",
+              "occurrenceId": "song-adlib:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 400,
+          "startMs": 0,
+          "state": "TRACKING"
+        },
+        {
+          "acceptable": [],
+          "endMs": 900,
+          "startMs": 400,
+          "state": "AD_LIB"
+        }
+      ],
+      "id": "ad-lib",
+      "song": {
+        "id": "song-adlib",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "everybody sing with me now",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "everybody sing with me now"
+            },
+            "revision": null
+          },
+          "tMs": 500
+        }
+      ]
+    },
+    {
+      "description": "Silence during instrumental break",
+      "groundTruth": [
+        {
+          "acceptable": [],
+          "endMs": 1000,
+          "startMs": 0,
+          "state": "INSTRUMENTAL"
+        }
+      ],
+      "id": "instrumental",
+      "operatorEvents": [
+        {
+          "tMs": 0,
+          "type": "silence_start"
+        }
+      ],
+      "song": {
+        "id": "song-instrumental",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": ""
+            },
+            "revision": null
+          },
+          "tMs": 0
+        }
+      ]
+    },
+    {
+      "description": "Operator jump recovers tracking",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-jump:cfc99816:occ:1:L0",
+              "occurrenceId": "song-jump:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1200,
+          "startMs": 800,
+          "state": "REACQUIRING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-jump:cfc99816:occ:1:L0",
+              "occurrenceId": "song-jump:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 2000,
+          "startMs": 1200,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "manual-jump",
+      "operatorEvents": [
+        {
+          "lineId": "song-jump:cfc99816:occ:1:L0",
+          "tMs": 800,
+          "type": "manual_jump"
+        }
+      ],
+      "song": {
+        "id": "song-jump",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "that saved a wretch like me",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "that saved a wretch like me"
+            },
+            "revision": null
+          },
+          "tMs": 1500
+        }
+      ]
+    },
+    {
+      "description": "Unrelated transcript does not force a match",
+      "groundTruth": [
+        {
+          "acceptable": [],
+          "endMs": 1000,
+          "startMs": 0,
+          "state": "UNCERTAIN"
+        }
+      ],
+      "id": "wrong-song",
+      "song": {
+        "id": "song-wrong",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "holy holy holy lord god almighty",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "holy holy holy lord god almighty"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        }
+      ]
+    },
+    {
+      "description": "Recovery after uncertainty",
+      "groundTruth": [
+        {
+          "acceptable": [],
+          "endMs": 400,
+          "startMs": 0,
+          "state": "UNCERTAIN"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-reacquire:cfc99816:occ:1:L1",
+              "occurrenceId": "song-reacquire:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 1200,
+          "startMs": 400,
+          "state": "REACQUIRING"
+        },
+        {
+          "acceptable": [
+            {
+              "lineId": "song-reacquire:cfc99816:occ:1:L1",
+              "occurrenceId": "song-reacquire:cfc99816:occ:1",
+              "slideId": "replay-2"
+            }
+          ],
+          "endMs": 2000,
+          "startMs": 1200,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "global-reacquire",
+      "song": {
+        "id": "song-reacquire",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": ""
+            },
+            "revision": null
+          },
+          "tMs": 0
+        },
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "how sweet the sound",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "how sweet the sound"
+            },
+            "revision": null
+          },
+          "tMs": 500
+        }
+      ]
+    },
+    {
+      "description": "Case and punctuation differences",
+      "groundTruth": [
+        {
+          "acceptable": [
+            {
+              "lineId": "song-normalize:cfc99816:occ:0:L0",
+              "occurrenceId": "song-normalize:cfc99816:occ:0",
+              "slideId": "replay-1"
+            },
+            {
+              "lineId": "song-normalize:cfc99816:occ:0:L1",
+              "occurrenceId": "song-normalize:cfc99816:occ:0",
+              "slideId": "replay-1"
+            }
+          ],
+          "endMs": 1000,
+          "startMs": 0,
+          "state": "TRACKING"
+        }
+      ],
+      "id": "punctuation-case",
+      "song": {
+        "id": "song-normalize",
+        "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
+        "updatedAt": "2026-01-01T00:00:00.000Z"
+      },
+      "transcriptEvents": [
+        {
+          "snapshot": {
+            "display": {
+              "committedText": "Amazing Grace, how sweet the SOUND!",
+              "provisionalTail": ""
+            },
+            "policyId": "local-agreement-2",
+            "retrieval": {
+              "committedText": "Amazing Grace, how sweet the SOUND!"
+            },
+            "revision": null
+          },
+          "tMs": 0
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "Licence-safe synthetic worship-style lyrics authored for VersAI benchmark fixtures. No private recordings or transcripts.",
+    "licence": "CC0-1.0 (fixture text)",
+    "source": "synthetic"
+  },
+  "version": 1
+}

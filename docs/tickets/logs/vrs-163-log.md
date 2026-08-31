@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-163
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -66,3 +66,9 @@ Gaps: unmarked lyric tracking assertions, blank-section and CRLF fixtures per ti
 **Verdict:** **PASS** — all seven dimensions pass; acceptance criteria verified.
 
 **Bugbot (iteration 2):** Split-rule chunks could map to line 0 — fixed in `sectionSlideChunks.ts` with trimmed matching and sequential cursor fallback; test added.
+
+---
+
+## Completion summary
+
+Merged via [PR #97](https://github.com/aoaye/versai-electron/pull/97). Shared `LyricTrackingDocument` types and `buildLyricsSlidesAndTracking` now produce slides and tracking from one parse; `parseLyricsIntoSections` lives in `src/shared/lyrics/`. Display-fit and fit paths remap tracking after pagination via `attachTrackingToFinalSlides`. Preview and agenda pass `songId` / `songUpdatedAt`. Fourteen unit tests cover invariants, edge cases, split-rule line ranges, and pagination remapping. All quality gates green on merge.
