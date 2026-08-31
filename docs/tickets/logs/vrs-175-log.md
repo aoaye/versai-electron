@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-175
 **Epic:** 33 — Professional Stage, Broadcast & Synchronized Media
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -253,7 +253,7 @@ suite gains 2 tests.
 ### Iteration 3
 
 **Date:** 2026-08-31
-**Verdict:** **PASS** (pending user confirm / PR)
+**Verdict:** **PASS**
 
 Remaining edge case from Iteration 2 re-review: `updateSettings({ freewheelMs })` rebuilt
 `FreewheelController` and dropped `lastObservation`, stalling FREEWHEEL→LOST during silence.
@@ -261,4 +261,27 @@ Remaining edge case from Iteration 2 re-review: `updateSettings({ freewheelMs })
 Fixed: `FreewheelController.setFreewheelMs` mutates budget in place; controller uses it instead of
 rebuild. Regression: `preserves lastObservation when freewheelMs is updated mid-FREEWHEEL`.
 
-Gates: typecheck/lint green; 43 timeCode tests pass. Ready for commit/PR.
+Gates: typecheck/lint green; 43 timeCode tests pass. Merged as PR #118.
+
+---
+
+## Completion Summary
+
+**Date:** 2026-08-31
+**PR:** https://github.com/aoaye/versai-electron/pull/118 (merged)
+
+Shipped observational SMPTE LTC and MIDI Time Code ingest on the VRS-174 service clock:
+
+- Shared SMPTE/DF math, freewheel FSM, LTC biphase decoder, MTC QF/full-frame assembler.
+- `ltcFrameAdapter` / `mtcFrameAdapter` publish append-only `LTC_FRAME` / `MTC_FRAME` mappings.
+- Live LTC: capture channel tap → Worker; MTC: Web MIDI. `useTimeCodeIngest` wires settings →
+  providers → diagnostics store. Service clock never paused or jumped.
+- Settings + read-only `TimeCodeDiagnosticsPanel`; isolation test blocks presentation imports.
+- Live multi-OS hardware soak and hardened noisy-tape decode remain **VRS-182**.
+
+**Issues encountered**
+
+1. Design review: phased A→B→C; hardware soak deferred to VRS-182.
+2. Implementation review: ingest unwired; freewheel recovery closed mappings; LTC dropout skipped
+   freewheel; INVALID sticky; async double-open; freewheelMs rebuild dropped observation — all fixed
+   before merge.
