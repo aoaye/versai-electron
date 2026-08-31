@@ -28,7 +28,7 @@ import { SaveTemplateDialog } from './components/workspace/dialogs/SaveTemplateD
 import { UnsavedChangesDialog } from './components/workspace/dialogs/UnsavedChangesDialog'
 import { CrashRecoveryDialog } from './components/workspace/dialogs/CrashRecoveryDialog'
 import { ScriptureStyleDialog } from './components/workspace/dialogs/ScriptureStyleDialog'
-import { PRESET_TEMPLATES, expandServiceTemplate } from './templates/presetTemplates'
+import { PRESET_TEMPLATES, expandServiceTemplateWithDisplayFit } from './templates/presetTemplates'
 import { TextT } from '@phosphor-icons/react'
 import {
   ProjectData,
@@ -665,7 +665,8 @@ function App(): React.JSX.Element {
         const parsedSlides = await lyricsToSlidesWithDisplayFit(full.lyrics, `${full.id}-preview`, {
           templates: settings.displayTemplates,
           assignments: settings.displayTemplateAssignments,
-          defaultPresentationFont: settings.defaultPresentationFont
+          defaultPresentationFont: settings.defaultPresentationFont,
+          roleContent: { title: full.title }
         })
 
         setTransientPreviewSlides(parsedSlides)
@@ -1354,7 +1355,12 @@ function App(): React.JSX.Element {
       let initialSlidesData: Record<string, ProjectSlide[]> | undefined
 
       if (selectedTemplate && selectedTemplate.items.length > 0) {
-        const expanded = expandServiceTemplate(selectedTemplate)
+        const settings = useSettingsStore.getState()
+        const expanded = await expandServiceTemplateWithDisplayFit(selectedTemplate, {
+          templates: settings.displayTemplates,
+          assignments: settings.displayTemplateAssignments,
+          defaultPresentationFont: settings.defaultPresentationFont
+        })
         initialItems = expanded.items
         initialSlidesData = expanded.slidesByItemId
       }
@@ -1428,39 +1434,46 @@ function App(): React.JSX.Element {
 
   const handleApplyTemplate = useCallback(
     (templateId: string): void => {
-      const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
-        (t) => t.id === templateId
-      )
-      if (!selectedTemplate) return
+      void (async () => {
+        const selectedTemplate = [...PRESET_TEMPLATES, ...customTemplates].find(
+          (t) => t.id === templateId
+        )
+        if (!selectedTemplate) return
 
-      // 1. Wipe existing timeline items and slide contents
-      clearAllSlides()
+        // 1. Wipe existing timeline items and slide contents
+        clearAllSlides()
 
-      // 2. Generate template items and slides
-      const { items: newItems, slidesByItemId: newSlidesByItemId } =
-        expandServiceTemplate(selectedTemplate)
-      replaceAllSlides(newSlidesByItemId)
+        // 2. Generate template items and slides (fit+paginate generated plain text)
+        const settings = useSettingsStore.getState()
+        const { items: newItems, slidesByItemId: newSlidesByItemId } =
+          await expandServiceTemplateWithDisplayFit(selectedTemplate, {
+            templates: settings.displayTemplates,
+            assignments: settings.displayTemplateAssignments,
+            defaultPresentationFont: settings.defaultPresentationFont
+          })
+        replaceAllSlides(newSlidesByItemId)
 
-      // 3. Update store timeline
-      setItems(newItems, true)
-      clearHistory()
+        // 3. Update store timeline
+        setItems(newItems, true)
+        clearHistory()
 
-      // 4. Update selections
-      if (newItems.length > 0) {
-        const firstItemId = newItems[0].id
-        setActiveServiceId(firstItemId)
-        const firstItemSlides = newSlidesByItemId[firstItemId] || []
-        clearTransientPreviewSlides()
-        setActiveSlideId(firstItemSlides[0]?.id || '')
-      } else {
-        setActiveServiceId('')
-        clearTransientPreviewSlides()
-        setActiveSlideId('')
-      }
+        // 4. Update selections
+        if (newItems.length > 0) {
+          const firstItemId = newItems[0].id
+          setActiveServiceId(firstItemId)
+          const firstItemSlides = newSlidesByItemId[firstItemId] || []
+          clearTransientPreviewSlides()
+          setActiveSlideId(firstItemSlides[0]?.id || '')
+        } else {
+          setActiveServiceId('')
+          clearTransientPreviewSlides()
+          setActiveSlideId('')
+        }
 
-      setHasUnsavedChanges(true)
-      setIsTemplateModalOpen(false)
-      toast(`Applied template: ${selectedTemplate.name}`, 'success')
+        setHasUnsavedChanges(true)
+        setIsTemplateModalOpen(false)
+        toast(`Applied template: ${selectedTemplate.name}`, 'success')
+      })()
     },
     [
       customTemplates,
@@ -1472,7 +1485,6 @@ function App(): React.JSX.Element {
       clearTransientPreviewSlides,
       setActiveSlideId,
       setHasUnsavedChanges,
-      setIsTemplateModalOpen,
       toast
     ]
   )
@@ -1750,7 +1762,8 @@ function App(): React.JSX.Element {
                 {
                   templates: settings.displayTemplates,
                   assignments: settings.displayTemplateAssignments,
-                  defaultPresentationFont: settings.defaultPresentationFont
+                  defaultPresentationFont: settings.defaultPresentationFont,
+                  roleContent: { title: full.title }
                 }
               )
               setTransientPreviewSlides(parsedSlides)
@@ -2126,7 +2139,8 @@ function App(): React.JSX.Element {
                               {
                                 templates: settings.displayTemplates,
                                 assignments: settings.displayTemplateAssignments,
-                                defaultPresentationFont: settings.defaultPresentationFont
+                                defaultPresentationFont: settings.defaultPresentationFont,
+                                roleContent: { title: full.title }
                               }
                             )
                             setTransientPreviewSlides(parsedSlides)
@@ -2307,6 +2321,9 @@ function App(): React.JSX.Element {
                     slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
                     activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
                     isScripture={activeServiceItem?.type === 'scripture'}
+                    contentType={
+                      activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
+                    }
                     onGoLive={() => {
                       presentPreview()
                       toast('Sent media live!', 'success')

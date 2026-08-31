@@ -5,6 +5,7 @@ import {
   buildStreamPayload,
   type OutputSnapshot
 } from '../utils/outputPayloads'
+import { resolveContentTypeForCue } from '../../../shared/displayTemplates'
 import {
   useMediaStore,
   useOutputStore,
@@ -31,6 +32,9 @@ export function useOutputPayloadSync(): void {
         displayTemplateAssignments,
         secondaryTranslationId
       } = useSettingsStore.getState()
+      const { liveId, items } = useServiceFlowStore.getState()
+      const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+      const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
 
       const snapshot: OutputSnapshot = {
         isBlackout,
@@ -52,7 +56,11 @@ export function useOutputPayloadSync(): void {
         displayTemplates,
         displayTemplateAssignments,
         secondaryTranslationId,
-        currentTime: new Date()
+        currentTime: new Date(),
+        liveContentType: resolveContentTypeForCue({
+          itemType: liveItem?.type,
+          slide: liveSlide
+        })
       }
 
       window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))

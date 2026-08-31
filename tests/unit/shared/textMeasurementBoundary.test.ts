@@ -66,7 +66,8 @@ describe('VRS-120 dependency and call-site audits', () => {
       'shared/textMeasurement/index.ts',
       'shared/types.ts',
       'renderer/src/utils/lyricsToSlides.ts',
-      'renderer/src/utils/scriptureSlidesWithDisplayFit.ts'
+      'renderer/src/utils/scriptureSlidesWithDisplayFit.ts',
+      'renderer/src/utils/generatedPlainTextSlidesWithDisplayFit.ts'
     ])
     const hits: string[] = []
     for (const file of walk(SRC_ROOT)) {
@@ -76,5 +77,23 @@ describe('VRS-120 dependency and call-site audits', () => {
       if (!allowed.has(fromSrc)) hits.push(fromSrc)
     }
     expect(hits).toEqual([])
+  })
+
+  it('authored deck parsers never call paginateGeneratedContent', () => {
+    const authored = [
+      'renderer/src/utils/parseSlideDeckContent.ts',
+      'renderer/src/components/workspace/SlideDeckEditor.tsx',
+      'renderer/src/components/designCanvas/DesignCanvas.tsx'
+    ]
+    for (const rel of authored) {
+      const text = readFileSync(path.join(SRC_ROOT, rel), 'utf8')
+      expect(text).not.toMatch(/paginateGeneratedContent/)
+      expect(text).not.toMatch(/fitAndPaginateGeneratedPlainTextSlides/)
+    }
+    const parseDeck = readFileSync(
+      path.join(SRC_ROOT, 'renderer/src/utils/parseSlideDeckContent.ts'),
+      'utf8'
+    )
+    expect(parseDeck).toMatch(/projectNativeDeckForPresentation/)
   })
 })

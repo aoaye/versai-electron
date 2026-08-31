@@ -151,7 +151,11 @@ export async function fitAndPaginateScriptureSlides(
     out.push(...pages)
   }
 
-  return out
+  return out.map((slide) =>
+    slide.generatedContentType === 'scripture'
+      ? slide
+      : { ...slide, generatedContentType: 'scripture' as const }
+  )
 }
 
 /**

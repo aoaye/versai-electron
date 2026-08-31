@@ -24,12 +24,14 @@ export function applyDoubleClickSlideLive(
   syncLiveOutputText(targetSlide.text)
   if (activeServiceId) {
     useServiceFlowStore.getState().setLiveId(activeServiceId)
+  } else {
+    useServiceFlowStore.getState().setLiveId('')
   }
   useMediaStore.getState().goLiveBackgroundMedia()
   recordLiveTransition({
     action: 'take',
     previousLiveId,
-    nextLiveId: activeServiceId || previousLiveId,
+    nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slideId
   })
@@ -80,12 +82,14 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   const activeServiceId = useServiceFlowStore.getState().activeId
   if (activeServiceId) {
     useServiceFlowStore.getState().setLiveId(activeServiceId)
+  } else {
+    useServiceFlowStore.getState().setLiveId('')
   }
   useMediaStore.getState().goLiveBackgroundMedia()
   recordLiveTransition({
     action: 'take',
     previousLiveId,
-    nextLiveId: activeServiceId || previousLiveId,
+    nextLiveId: activeServiceId || '',
     nextSlides: slides,
     nextSlideId: slides[0].id
   })

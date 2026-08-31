@@ -231,4 +231,80 @@ describe('output payload builders', () => {
     expect(audienceResolved.kind).toBe('inherited')
     expect(audienceResolved.variantId).toBeNull()
   })
+
+  it('liveContentType selects song/presentation/media/other assignment rows per output', () => {
+    const assignments = defaultDisplayTemplateAssignments()
+    assignments.defaults = {
+      ...assignments.defaults,
+      song: BUILTIN_TEMPLATE_IDS.lowerThird,
+      presentation: BUILTIN_TEMPLATE_IDS.presentationFullscreen,
+      media: BUILTIN_TEMPLATE_IDS.stageConfidence,
+      other: BUILTIN_TEMPLATE_IDS.scriptureLowerThird
+    }
+    assignments.byOutput = {
+      stage: {
+        song: BUILTIN_TEMPLATE_IDS.stageConfidence,
+        presentation: BUILTIN_TEMPLATE_IDS.stageConfidence,
+        media: BUILTIN_TEMPLATE_IDS.lowerThird,
+        other: BUILTIN_TEMPLATE_IDS.presentationFullscreen
+      },
+      stream: {
+        song: BUILTIN_TEMPLATE_IDS.presentationFullscreen,
+        presentation: BUILTIN_TEMPLATE_IDS.lowerThird,
+        media: BUILTIN_TEMPLATE_IDS.scriptureFullscreen,
+        other: BUILTIN_TEMPLATE_IDS.stageConfidence
+      }
+    }
+
+    const songSnap: OutputSnapshot = {
+      ...snapshot,
+      liveSlideId: 'song-1',
+      liveSlides: [{ id: 'song-1', text: 'Amazing grace' }],
+      displayTemplateAssignments: assignments,
+      liveContentType: 'song'
+    }
+    expect(buildAudiencePayload(songSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.lowerThird)
+    expect(buildStagePayload(songSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.stageConfidence)
+    expect(buildStreamPayload(songSnap).template.id).toBe(
+      BUILTIN_TEMPLATE_IDS.presentationFullscreen
+    )
+
+    const mediaSnap: OutputSnapshot = { ...songSnap, liveContentType: 'media' }
+    expect(buildAudiencePayload(mediaSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.stageConfidence)
+    expect(buildStagePayload(mediaSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.lowerThird)
+    expect(buildStreamPayload(mediaSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.scriptureFullscreen)
+
+    const otherSnap: OutputSnapshot = { ...songSnap, liveContentType: 'other' }
+    expect(buildAudiencePayload(otherSnap).template.id).toBe(
+      BUILTIN_TEMPLATE_IDS.scriptureLowerThird
+    )
+    expect(buildStagePayload(otherSnap).template.id).toBe(
+      BUILTIN_TEMPLATE_IDS.presentationFullscreen
+    )
+    expect(buildStreamPayload(otherSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.stageConfidence)
+
+    const presentationSnap: OutputSnapshot = {
+      ...songSnap,
+      liveContentType: 'presentation'
+    }
+    expect(buildAudiencePayload(presentationSnap).template.id).toBe(
+      BUILTIN_TEMPLATE_IDS.presentationFullscreen
+    )
+    expect(buildStreamPayload(presentationSnap).template.id).toBe(BUILTIN_TEMPLATE_IDS.lowerThird)
+  })
+
+  it('scripture slide still resolves scripture when liveContentType is song', () => {
+    const assignments = defaultDisplayTemplateAssignments()
+    assignments.defaults = {
+      ...assignments.defaults,
+      song: BUILTIN_TEMPLATE_IDS.lowerThird,
+      scripture: BUILTIN_TEMPLATE_IDS.scriptureFullscreen
+    }
+    const snap: OutputSnapshot = {
+      ...snapshot,
+      displayTemplateAssignments: assignments,
+      liveContentType: 'song'
+    }
+    expect(buildAudiencePayload(snap).template.id).toBe(BUILTIN_TEMPLATE_IDS.scriptureFullscreen)
+  })
 })

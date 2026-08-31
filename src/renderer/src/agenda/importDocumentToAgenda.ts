@@ -1,5 +1,7 @@
 import type { ProjectItem, ProjectSlide } from '../../../shared/types'
 import { parseImportedDocumentToSlides, type AgendaAddPlan } from './addToAgendaBuilders'
+import { fitGeneratedPlainTextSlidesWithDisplayFit } from '../utils/generatedPlainTextSlidesWithDisplayFit'
+import { useSettingsStore } from '../stores/settingsStore'
 
 type ImportToastType = 'success' | 'warning' | 'info' | 'danger'
 
@@ -181,6 +183,22 @@ export async function importDocumentToAgenda(
   const contentStr = readRes.data as string
   const newItemId = `doc-${Date.now()}`
   const parsedDoc = parseImportedDocumentToSlides(contentStr, ext, newItemId, baseName)
+  const settings = useSettingsStore.getState()
+  const stampedSlides = parsedDoc.slides.map((slide) => ({
+    ...slide,
+    roleContent: {
+      body: slide.text ?? '',
+      title: parsedDoc.title,
+      ...(parsedDoc.docType === 'presentation' ? { caption: slide.text ?? '' } : {})
+    }
+  }))
+  // Plain-text imports only — PPTX/PDF/native decks return earlier and never paginate.
+  const slides = await fitGeneratedPlainTextSlidesWithDisplayFit(stampedSlides, {
+    templates: settings.displayTemplates,
+    assignments: settings.displayTemplateAssignments,
+    defaultPresentationFont: settings.defaultPresentationFont,
+    contentType: parsedDoc.docType
+  })
   const item: ProjectItem = {
     id: newItemId,
     title: parsedDoc.title,
@@ -188,7 +206,7 @@ export async function importDocumentToAgenda(
   }
   return {
     ok: true,
-    plan: { item, slides: parsedDoc.slides, insert: 'append', select: 'if-empty' },
+    plan: { item, slides, insert: 'append', select: 'if-empty' },
     successMessage: `Added "${parsedDoc.title}" to Agenda`,
     successType: 'success'
   }

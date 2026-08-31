@@ -103,12 +103,19 @@ describe('agenda builders', () => {
     const song = buildBlankAgendaItem({ now: 5, type: 'song', count: 3 })
     expect(song.item.title).toBe('New Worship Song 3')
     expect(song.slides).toHaveLength(2)
+    expect(song.slides[0]?.roleContent?.title).toBe('New Worship Song 3')
+    expect(song.slides[0]?.roleContent?.body).toBeTruthy()
     expect(song.insert).toBe('append')
     expect(song.select).toBe('if-empty')
+
+    const other = buildBlankAgendaItem({ now: 7, type: 'other', count: 1 })
+    expect(other.slides[0]?.roleContent?.caption).toBeTruthy()
+    expect(other.slides[0]?.roleContent?.title).toBe('New Item 1')
 
     const scripture = buildBlankAgendaItem({ now: 6, type: 'scripture', count: 1 })
     expect(scripture.item.title).toContain('Scripture')
     expect(scripture.slides).toHaveLength(1)
+    expect(scripture.slides[0]?.roleContent).toBeUndefined()
   })
 })
 
