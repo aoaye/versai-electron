@@ -218,3 +218,11 @@ Fixed before merge:
 1. **Transient go-live stale `liveContentType`** — clear `liveId` when no agenda selection; stamp `generatedContentType` on generated slides; `resolveContentTypeForCue` prefers item type then slide stamp.
 2. **Caption/body across pages** — `applyPageContent` syncs `roleContent.body` / matching `caption` to each page’s text.
 3. **Library song preview row** — OutputPreview uses `resolveContentTypeForCue` so stamped `song` slides resolve the song matrix row without an active agenda item.
+
+---
+
+## Completion Summary
+
+Merged via [PR #94](https://github.com/aoaye/versai-electron/pull/94).
+
+Delivered assignment-matrix consumers for generated text: `liveContentType` / `generatedContentType` threading into payloads and previews, songs on the `song` row, shared plain-text fit+paginate for other/presentation cues, authored decks exempt. Post-PASS fixes for transient go-live, per-page caption/body, and library song preview. Residual: stale pages after post-build assignment edits (VRS-160); section markers (VRS-124).

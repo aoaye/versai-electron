@@ -560,7 +560,7 @@ Overflow becomes additional slides through the shared pipeline; splits fall on s
 ### VRS-122 — Add Carousel Navigation for Paginated Slides (Complete)
 Preview navigates pages without polluting the agenda; page position is visible to the operator.
 
-### VRS-123 — Apply Templates and Pagination to Generated Text Content (In review)
+### VRS-123 — Apply Templates and Pagination to Generated Text Content (Complete)
 One template/pagination path for songs, scripture, quick text, captions, and media overlays; native authored decks
 preserve their composition and never split automatically. Assignment-matrix consumers for generated text;
 lyrics resolve the song row; plain-text cues share display-fit.
