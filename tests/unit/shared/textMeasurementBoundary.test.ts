@@ -89,11 +89,31 @@ describe('VRS-120 dependency and call-site audits', () => {
       const text = readFileSync(path.join(SRC_ROOT, rel), 'utf8')
       expect(text).not.toMatch(/paginateGeneratedContent/)
       expect(text).not.toMatch(/fitAndPaginateGeneratedPlainTextSlides/)
+      expect(text).not.toMatch(/applySplitRules/)
     }
     const parseDeck = readFileSync(
       path.join(SRC_ROOT, 'renderer/src/utils/parseSlideDeckContent.ts'),
       'utf8'
     )
     expect(parseDeck).toMatch(/projectNativeDeckForPresentation/)
+  })
+
+  it('applySplitRules is only imported from generated wrappers (not authored paths)', () => {
+    const allowed = new Set([
+      'shared/textMeasurement/applySplitRules.ts',
+      'shared/textMeasurement/index.ts',
+      'shared/types.ts',
+      'renderer/src/utils/lyricsToSlides.ts',
+      'renderer/src/utils/generatedPlainTextSlidesWithDisplayFit.ts',
+      'renderer/src/utils/scriptureSlidesWithDisplayFit.ts'
+    ])
+    const hits: string[] = []
+    for (const file of walk(SRC_ROOT)) {
+      const text = readFileSync(file, 'utf8')
+      if (!text.includes('applySplitRules')) continue
+      const fromSrc = path.relative(SRC_ROOT, file).replaceAll('\\', '/')
+      if (!allowed.has(fromSrc)) hits.push(fromSrc)
+    }
+    expect(hits).toEqual([])
   })
 })

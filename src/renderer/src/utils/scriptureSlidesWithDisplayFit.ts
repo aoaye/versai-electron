@@ -3,7 +3,8 @@ import type {
   DisplayTemplateAssignments,
   AvailableBox,
   DisplayOutputId,
-  DisplayTemplateRegion
+  DisplayTemplateRegion,
+  DisplayTemplateSplitRules
 } from '../../../shared/displayTemplates/types'
 import {
   resolveAvailableBox,
@@ -14,8 +15,13 @@ import {
 } from '../../../shared/displayTemplates'
 import type { ProjectSlide } from '../../../shared/types'
 import type { TextMeasurer } from '../../../shared/textMeasurement'
-import { fitOrDetectOverflow, paginateGeneratedContent } from '../../../shared/textMeasurement'
-import { documentFromPlainText } from '../../../shared/slideDocuments'
+import {
+  applySplitRules,
+  effectiveSplitRules,
+  fitOrDetectOverflow,
+  paginateGeneratedContent
+} from '../../../shared/textMeasurement'
+import { documentFromPlainText, documentPlainText } from '../../../shared/slideDocuments'
 import type { RichTextDocument } from '../../../shared/slideDocuments/types'
 import { createDomTextMeasurer } from './domTextMeasurer'
 import type { PresentationFontId } from './outputBranding'
@@ -31,6 +37,8 @@ export interface ScriptureFitOptions {
   variantKey?: string
   languageTag?: string | null
   columnBoxes?: AvailableBox[]
+  /** Variant-materialized split rules applied before fit + pagination. */
+  splitRules?: DisplayTemplateSplitRules | null
 }
 
 export interface ScriptureDisplayFitContext {
@@ -93,6 +101,115 @@ export function resolvePaginatedSlideId(
 }
 
 /**
+ * Slice secondary text by character-ratio lockstep with a primary chunk range.
+ * Prefer shared `[n]` verse markers when both sides share them.
+ */
+function sliceSecondaryForPrimaryRange(
+  primaryPlain: string,
+  secondaryPlain: string,
+  startAbs: number,
+  endAbs: number
+): string {
+  if (!secondaryPlain || primaryPlain.length <= 0) return ''
+  const VERSE_RE = /\[\d+\]/g
+  const primaryMarkers = [...primaryPlain.matchAll(VERSE_RE)]
+  const secondaryMarkers = [...secondaryPlain.matchAll(VERSE_RE)]
+  if (primaryMarkers.length > 0 && primaryMarkers.length === secondaryMarkers.length) {
+    let startMarker = 0
+    let endMarker = primaryMarkers.length
+    for (let i = 0; i < primaryMarkers.length; i++) {
+      const idx = primaryMarkers[i]!.index ?? 0
+      if (idx <= startAbs) startMarker = i
+      if (idx < endAbs) endMarker = i + 1
+    }
+    const secStart = secondaryMarkers[startMarker]?.index ?? 0
+    const secEnd =
+      endMarker < secondaryMarkers.length
+        ? (secondaryMarkers[endMarker]!.index ?? secondaryPlain.length)
+        : secondaryPlain.length
+    return secondaryPlain.slice(secStart, secEnd).trim()
+  }
+  const secStart = Math.min(
+    secondaryPlain.length,
+    Math.round((startAbs / primaryPlain.length) * secondaryPlain.length)
+  )
+  const secEnd = Math.min(
+    secondaryPlain.length,
+    Math.round((endAbs / primaryPlain.length) * secondaryPlain.length)
+  )
+  return secondaryPlain.slice(secStart, secEnd).trim()
+}
+
+/**
+ * Pre-split scripture slides by template split-rule budgets (primary + secondary
+ * lockstep). No-op when rules are empty.
+ */
+export function expandScriptureSlidesBySplitRules(
+  slides: ProjectSlide[],
+  rules: DisplayTemplateSplitRules | undefined | null,
+  languageTag?: string | null
+): ProjectSlide[] {
+  if (!effectiveSplitRules(rules) || slides.length === 0) return slides
+
+  const out: ProjectSlide[] = []
+  for (const slide of slides) {
+    const primaryPlain = scriptureBodyText(slide)
+    const chunks = applySplitRules(primaryPlain, rules, { languageTag, lineMode: 'newline' })
+    if (chunks.length <= 1) {
+      out.push(slide)
+      continue
+    }
+
+    const secondaryPlain = slide.scripture?.secondary?.text ?? ''
+    let cursor = 0
+    chunks.forEach((chunk, chunkIndex) => {
+      const text = documentPlainText(chunk).trim()
+      if (!text) return
+      let start = primaryPlain.indexOf(text, cursor)
+      if (start < 0) start = cursor
+      const end = start + text.length
+      cursor = end
+      while (
+        cursor < primaryPlain.length &&
+        (primaryPlain[cursor] === '\n' || primaryPlain[cursor] === ' ')
+      ) {
+        cursor += 1
+      }
+
+      const id = `${slide.id}:r${chunkIndex}`
+      const next: ProjectSlide = {
+        ...slide,
+        id,
+        text
+      }
+      if (slide.scripture?.primary) {
+        const secondaryText = secondaryPlain
+          ? sliceSecondaryForPrimaryRange(primaryPlain, secondaryPlain, start, end)
+          : undefined
+        next.scripture = {
+          ...slide.scripture,
+          primary: { ...slide.scripture.primary, text },
+          ...(slide.scripture.secondary
+            ? {
+                secondary: {
+                  ...slide.scripture.secondary,
+                  text: secondaryText ?? ''
+                }
+              }
+            : {})
+        }
+        const ref = slide.scripture.primary.reference
+        const label = slide.scripture.primary.label
+        if (ref && label) next.text = `${ref} (${label})\n\n${text}`
+        else if (ref) next.text = `${ref}\n\n${text}`
+      }
+      out.push(next)
+    })
+  }
+  return out.length > 0 ? out : slides
+}
+
+/**
  * Fit + paginate already-built scripture slides at a shared group scale.
  */
 export async function fitAndPaginateScriptureSlides(
@@ -104,8 +221,11 @@ export async function fitAndPaginateScriptureSlides(
     return slides
   }
 
-  const sourceGroupId = `scripture:${slides[0]!.id}`
-  const arrangement = slides[0]?.scripture?.arrangement ?? 'stacked'
+  const preSplit = expandScriptureSlidesBySplitRules(slides, fit.splitRules, fit.languageTag)
+  if (preSplit.length === 0) return preSplit
+
+  const sourceGroupId = `scripture:${preSplit[0]!.id}`
+  const arrangement = preSplit[0]?.scripture?.arrangement ?? 'stacked'
   const groupBox =
     arrangement === 'side-by-side' && fit.columnBoxes && fit.columnBoxes.length > 0
       ? fit.columnBoxes.reduce((narrowest, col) =>
@@ -113,7 +233,7 @@ export async function fitAndPaginateScriptureSlides(
         )
       : fit.box
 
-  const groupContents = scriptureGroupFitContents(slides, arrangement)
+  const groupContents = scriptureGroupFitContents(preSplit, arrangement)
   const groupFit = await fitOrDetectOverflow({
     content: groupContents,
     region: fit.region,
@@ -127,7 +247,7 @@ export async function fitAndPaginateScriptureSlides(
   const templateRevision = fit.templateRevision ?? 0
   const out: ProjectSlide[] = []
 
-  for (const slide of slides) {
+  for (const slide of preSplit) {
     const pages = await paginateGeneratedContent({
       slide: {
         ...slide,
@@ -226,7 +346,8 @@ function resolveScriptureDisplayFit(
     authoritativeOutputId: authority,
     templateRevision: template.revision,
     variantKey: variant.variantId ?? undefined,
-    columnBoxes: columnBoxes && columnBoxes.length > 0 ? columnBoxes : undefined
+    columnBoxes: columnBoxes && columnBoxes.length > 0 ? columnBoxes : undefined,
+    splitRules: variant.template.splitRules
   }
 }
 

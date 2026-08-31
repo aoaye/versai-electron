@@ -1,19 +1,16 @@
 import { lyricsToSlides } from '../../../src/renderer/src/utils/lyricsToSlides'
 
-describe('lyricsToSlides', () => {
+describe('lyricsToSlides split rules (VRS-124)', () => {
   it('returns empty for null, undefined, and empty lyrics', () => {
     expect(lyricsToSlides(null, 'song-1')).toEqual([])
     expect(lyricsToSlides(undefined, 'song-1')).toEqual([])
     expect(lyricsToSlides('', 'song-1')).toEqual([])
   })
 
-  it('makes a single slide when there are no blank-line splits', () => {
+  it('preserves blank-line stanza split for unmarked lyrics when rules are empty', () => {
     expect(lyricsToSlides('Amazing grace\nHow sweet the sound', 'song-1')).toEqual([
       { id: 'song-1-1', text: 'Amazing grace\nHow sweet the sound' }
     ])
-  })
-
-  it('splits on blank lines and prefixes ids from 1', () => {
     const lyrics = 'Verse one\n\nChorus here\n\n\nVerse two'
     expect(lyricsToSlides(lyrics, 'preview')).toEqual([
       { id: 'preview-1', text: 'Verse one' },
@@ -22,11 +19,45 @@ describe('lyricsToSlides', () => {
     ])
   })
 
-  it('strips section markers but keeps blank-line boundaries', () => {
+  it('uses section markers as boundaries; markers never appear in slide text', () => {
     const lyrics = '[verse]\nLine one\n\n[chorus]\nChorus line'
-    expect(lyricsToSlides(lyrics, 's')).toEqual([
-      { id: 's-1', text: 'Line one' },
-      { id: 's-2', text: 'Chorus line' }
-    ])
+    const slides = lyricsToSlides(lyrics, 's')
+    expect(slides.map((s) => s.text)).toEqual(['Line one', 'Chorus line'])
+    expect(slides.every((s) => !s.text?.includes('['))).toBe(true)
+    expect(slides[0]?.roleContent?.section).toBe('Verse 1')
+    expect(slides[1]?.roleContent?.section).toBe('Chorus 1')
+  })
+
+  it('produces two-line slides when linesPerSlide is 2 within a section', () => {
+    const lyrics = '[verse]\nLine one\nLine two\nLine three\nLine four'
+    const slides = lyricsToSlides(lyrics, 'song', { splitRules: { linesPerSlide: 2 } })
+    expect(slides.map((s) => s.text)).toEqual(['Line one\nLine two', 'Line three\nLine four'])
+    expect(slides.every((s) => s.roleContent?.section === 'Verse 1')).toBe(true)
+  })
+
+  it('applies maxLines before measurement as an earlier cap', () => {
+    const lyrics = 'A\nB\nC\nD'
+    const slides = lyricsToSlides(lyrics, 'x', {
+      splitRules: { linesPerSlide: 4, maxLines: 2 }
+    })
+    expect(slides.map((s) => s.text)).toEqual(['A\nB', 'C\nD'])
+  })
+
+  it('skips empty sections', () => {
+    const lyrics = '[verse]\n\n\n[chorus]\nSung line'
+    const slides = lyricsToSlides(lyrics, 'e')
+    expect(slides.map((s) => s.text)).toEqual(['Sung line'])
+    expect(slides[0]?.roleContent?.section).toBe('Chorus 1')
+  })
+
+  it('section headers never appear mid-slide body', () => {
+    const lyrics = '[verse]\nAlpha\nBeta\n[chorus]\nGamma\nDelta'
+    const slides = lyricsToSlides(lyrics, 'm', { splitRules: { linesPerSlide: 2 } })
+    for (const slide of slides) {
+      expect(slide.text).not.toMatch(/\[verse\]|\[chorus\]/i)
+      expect(slide.text).not.toContain('[')
+    }
+    expect(slides[0]?.roleContent?.section).toBe('Verse 1')
+    expect(slides[1]?.roleContent?.section).toBe('Chorus 1')
   })
 })

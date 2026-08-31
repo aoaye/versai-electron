@@ -128,7 +128,7 @@ export interface SplitRulesInspectorProps {
 }
 
 /**
- * Split-rule fields are editable and persisted here; honouring budgets is VRS-124.
+ * Split-rule fields edit template budgets applied before measurement pagination.
  * Core Free.
  */
 export function SplitRulesInspector({
@@ -137,9 +137,15 @@ export function SplitRulesInspector({
   onChange
 }: SplitRulesInspectorProps): React.JSX.Element {
   const patch = (key: keyof DisplayTemplateSplitRules, raw: string): void => {
-    const parsed = raw.trim() === '' ? undefined : Number.parseFloat(raw)
-    if (parsed !== undefined && !Number.isFinite(parsed)) return
-    onChange({ ...splitRules, [key]: parsed })
+    if (raw.trim() === '') {
+      onChange({ ...splitRules, [key]: undefined })
+      return
+    }
+    const parsed = Number.parseFloat(raw)
+    if (!Number.isFinite(parsed)) return
+    // Coerce to positive integers; 0 / negative clear the field (treated as unset).
+    const coerced = Math.floor(parsed)
+    onChange({ ...splitRules, [key]: coerced >= 1 ? coerced : undefined })
   }
 
   return (
@@ -150,7 +156,8 @@ export function SplitRulesInspector({
     >
       <div className="text-[10px] font-bold uppercase text-text-secondary">Split rules</div>
       <p className="text-[9px] text-text-muted">
-        Declared for authoring; pagination behaviour arrives in VRS-124.
+        Active upper bounds before auto-fit and overflow pagination. Leave blank for
+        measurement-only splitting.
       </p>
       {(
         [
@@ -165,7 +172,8 @@ export function SplitRulesInspector({
           <Input
             data-testid={`split-rule-${key}`}
             type="number"
-            min={0}
+            min={1}
+            step={1}
             disabled={disabled}
             value={splitRules[key] ?? ''}
             onChange={(event) => patch(key, event.target.value)}

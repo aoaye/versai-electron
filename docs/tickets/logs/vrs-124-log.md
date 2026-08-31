@@ -141,3 +141,35 @@ Editor persistence already shipped (VRS-119); this ticket is behaviour only.
 Defer arrangement replay and AI structure to VRS-211; defer epic fidelity suite to VRS-160.
 
 ---
+
+## Implementation notes
+
+**Updated:** 2026-08-31
+
+### What shipped
+
+- Added process-neutral `applySplitRules` in `src/shared/textMeasurement/applySplitRules.ts`
+  (exported via `textMeasurement` / `shared/types`). Empty/invalid rules → identity; multiple
+  caps AND together; grapheme-safe via `textSegmenter` + `extractDocumentRange`; prefers
+  word/line boundaries; pathological long tokens stay intact (no mid-word chop).
+- `lyricsToSlides` is section-aware via `parseLyricsIntoSections`; applies rules per section;
+  stamps `roleContent.section` from labels; markers never in body. Unmarked + empty rules keep
+  blank-line stanza split.
+- Variant-materialized `splitRules` threaded into plain-text fit (`fitAndPaginateGeneratedPlainTextSlides`
+  / `fitGeneratedPlainTextSlidesWithDisplayFit` / `lyricsToSlidesWithDisplayFit`) and scripture
+  display-fit (`fitAndPaginateScriptureSlides`) **before** fit + `paginateGeneratedContent`.
+- `SplitRulesInspector` helper copy updated (rules are active); positive-integer coercion.
+- Tests: `applySplitRules.test.ts`, updated `lyricsToSlides` / display-fit / boundary audit.
+
+### Quality gates
+
+- `npm run typecheck` — pass (0 errors)
+- `npm run lint` — pass (0 warnings after prettier fix)
+- `npm test` — 203 passed, 1 skipped (1352 tests)
+
+### Residuals / follow-ups (out of scope)
+
+- `verseArrangement` replay / AI lyric structure → VRS-211
+- Epic fidelity / a11y suite → VRS-160
+- Sync `addToAgendaBuilders` still calls bare `lyricsToSlides` without template rules; production
+  async paths use `lyricsToSlidesWithDisplayFit` which resolves materialized rules.

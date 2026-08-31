@@ -11,6 +11,7 @@ import type { DisplayTemplateRegion } from '../../../src/shared/displayTemplates
 import type { ProjectSlide } from '../../../src/shared/types'
 import {
   fitAndPaginateGeneratedPlainTextSlides,
+  expandSlidesBySplitRules,
   isAuthoredSlideExemptFromGeneratedPagination,
   withGeneratedRoleContent
 } from '../../../src/renderer/src/utils/generatedPlainTextSlidesWithDisplayFit'
@@ -118,6 +119,33 @@ describe('generated plain-text display fit (VRS-123)', () => {
       measurer
     })
     expect(result).toEqual(authored)
+  })
+
+  it('expandSlidesBySplitRules never rewrites authored slides', () => {
+    const authored: ProjectSlide[] = [
+      {
+        id: 'deck-1',
+        text: 'A\nB\nC\nD',
+        elements: [{ type: 'text', x: 0, y: 0, w: 100, h: 20, text: 'A\nB\nC\nD' }]
+      }
+    ]
+    expect(expandSlidesBySplitRules(authored, { linesPerSlide: 2 })).toEqual(authored)
+  })
+
+  it('fitAndPaginate applies splitRules before measurement pagination', async () => {
+    const region = fixedRegion()
+    const measurer = createFakeTextMeasurer({
+      // Tall enough that rule-capped two-line chunks fit without further pages.
+      measureHeightPx: () => 10
+    })
+    const slides: ProjectSlide[] = [{ id: 'ann-1', text: 'A\nB\nC\nD' }]
+    const pages = await fitAndPaginateGeneratedPlainTextSlides(slides, {
+      region,
+      box: { width: 400, height: 200 },
+      measurer,
+      splitRules: { linesPerSlide: 2 }
+    })
+    expect(pages.map((p) => p.text)).toEqual(['A\nB', 'C\nD'])
   })
 
   it('lyrics path resolves song assignment row (not presentation)', () => {

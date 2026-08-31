@@ -1,28 +1,81 @@
-import { stripSectionMarkers } from './lyricsParser'
+import { parseLyricsIntoSections } from './lyricsParser'
 import type { ProjectSlide } from '../../../shared/types'
 import type {
   AvailableBox,
   DisplayOutputId,
-  DisplayTemplateRegion
+  DisplayTemplateRegion,
+  DisplayTemplateSplitRules
 } from '../../../shared/displayTemplates/types'
 import type { TextMeasurer } from '../../../shared/textMeasurement'
-import { fitGeneratedSlideGroup, paginateGeneratedContent } from '../../../shared/textMeasurement'
-import { documentFromPlainText } from '../../../shared/slideDocuments'
+import {
+  applySplitRules,
+  effectiveSplitRules,
+  fitGeneratedSlideGroup,
+  paginateGeneratedContent
+} from '../../../shared/textMeasurement'
+import { documentFromPlainText, documentPlainText } from '../../../shared/slideDocuments'
+
+export interface LyricsToSlidesOptions {
+  /** Variant-materialized template split rules (VRS-124). */
+  splitRules?: DisplayTemplateSplitRules | null
+  languageTag?: string | null
+}
 
 /**
- * Blank-line lyric splitting used by every current song → slides call site.
- * Section markers are stripped; `[Verse]`/`[Chorus]` do not affect boundaries.
+ * Section-aware lyric → slides. Markers bound sections; marker text never appears
+ * in slide bodies. When `splitRules` are set, `applySplitRules` chunks each
+ * section (e.g. `linesPerSlide: 2`). When rules are empty, unmarked lyrics keep
+ * blank-line stanza splits; marked sections emit one slide per section.
  */
 export function lyricsToSlides(
   lyrics: string | null | undefined,
-  idPrefix: string
+  idPrefix: string,
+  options?: LyricsToSlidesOptions | null
 ): ProjectSlide[] {
-  const cleanLyrics = lyrics ? stripSectionMarkers(lyrics) : ''
-  const verses = cleanLyrics ? cleanLyrics.split(/\n\s*\n+/) : []
-  return verses.map((verse, index) => ({
-    id: `${idPrefix}-${index + 1}`,
-    text: verse.trim()
-  }))
+  if (!lyrics?.trim()) return []
+
+  const rules = options?.splitRules
+  const languageTag = options?.languageTag
+  const hasRules = effectiveSplitRules(rules) !== null
+  const sections = parseLyricsIntoSections(lyrics)
+  const slides: ProjectSlide[] = []
+  let index = 0
+
+  for (const section of sections) {
+    if (!section.content.trim()) continue
+
+    let texts: string[]
+    if (hasRules) {
+      texts = applySplitRules(section.content, rules, {
+        languageTag,
+        lineMode: 'newline'
+      })
+        .map((doc) => documentPlainText(doc).trim())
+        .filter(Boolean)
+    } else if (!section.label) {
+      // Unmarked lyrics + empty rules: preserve blank-line stanza split.
+      texts = section.content
+        .split(/\n\s*\n+/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+    } else {
+      texts = [section.content.trim()]
+    }
+
+    for (const text of texts) {
+      index += 1
+      const slide: ProjectSlide = {
+        id: `${idPrefix}-${index}`,
+        text
+      }
+      if (section.label) {
+        slide.roleContent = { body: text, section: section.label }
+      }
+      slides.push(slide)
+    }
+  }
+
+  return slides
 }
 
 export interface LyricsFitOptions {
@@ -35,6 +88,8 @@ export interface LyricsFitOptions {
   templateRevision?: number
   variantKey?: string
   languageTag?: string | null
+  /** Variant-materialized split rules applied before fit + pagination. */
+  splitRules?: DisplayTemplateSplitRules | null
 }
 
 /**
@@ -53,7 +108,10 @@ export async function lyricsToSlidesWithFit(
   idPrefix: string,
   fit: LyricsFitOptions
 ): Promise<ProjectSlide[]> {
-  const slides = lyricsToSlides(lyrics, idPrefix)
+  const slides = lyricsToSlides(lyrics, idPrefix, {
+    splitRules: fit.splitRules,
+    languageTag: fit.languageTag
+  })
   if (slides.length === 0) return slides
   if (fit.region.sizeMode !== 'auto-fit' && fit.region.sizeMode !== 'fixed') {
     return slides
