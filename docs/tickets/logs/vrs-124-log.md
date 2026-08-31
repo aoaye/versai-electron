@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-124
 **Epic:** 26 — Advanced Authoring & Display Design
-**Status:** In progress
+**Status:** In review
 **Updated:** 2026-08-31
 
 ---
@@ -173,3 +173,61 @@ Defer arrangement replay and AI structure to VRS-211; defer epic fidelity suite 
 - Epic fidelity / a11y suite → VRS-160
 - Sync `addToAgendaBuilders` still calls bare `lyricsToSlides` without template rules; production
   async paths use `lyricsToSlidesWithDisplayFit` which resolves materialized rules.
+
+---
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-08-31  
+**Reviewer:** Independent agent (did not author the diff)  
+**Overall verdict:** **CHANGES_REQUIRED**
+
+### Quality gates (evidence)
+
+| Gate                | Result            | Evidence                                   |
+| ------------------- | ----------------- | ------------------------------------------ |
+| `npm run typecheck` | PASS (0 errors)   | exit 0; `typecheck:node` + `typecheck:web` |
+| `npm run lint`      | PASS (0 warnings) | exit 0                                     |
+| `npm test`          | PASS              | 203 passed, 1 skipped, 1352 tests; exit 0  |
+
+### Acceptance criteria verification
+
+| AC                                                            | Verdict     | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `linesPerSlide: 2` → two-line song slides when sections allow | **Met**     | `lyricsToSlides.ts` ~48–74 applies `applySplitRules` per section; `applySplitRules.ts` `lineBudget` ~67–73. Tests: `chunks by linesPerSlide: 2`; `produces two-line slides when linesPerSlide is 2 within a section`.                                                                                                                                                                                                   |
+| `maxLines` triggers splits before overflow measurement        | **Met**     | `lineBudget` takes `Math.min(maxLines, linesPerSlide)`; plain-text `fitAndPaginateGeneratedPlainTextSlides` calls `expandSlidesBySplitRules` at ~152 before fit/paginate. Tests: `maxLines forces earlier splits than linesPerSlide`; `applies maxLines before measurement as an earlier cap`; `fitAndPaginate applies splitRules before measurement pagination`.                                                       |
+| Section headers never mid-slide unless template allows        | **Met**     | Section parse via `parseLyricsIntoSections`; marker text never in body; labels on `roleContent.section` (`lyricsToSlides.ts` ~44–74). No template flag today that allows mid-slide markers (vacuous). Tests: `uses section markers as boundaries…`; `section headers never appear mid-slide body`.                                                                                                                      |
+| Bold/highlight/outline marks attached after split             | **Met**     | Chunks via `extractDocumentRange` (`applySplitRules.ts` ~220–248). Test: `preserves bold/highlight/outline marks across a split`.                                                                                                                                                                                                                                                                                       |
+| Emoji/combining chars never split within a grapheme           | **Partial** | Emoji/ZWJ covered: `never splits inside an emoji / ZWJ grapheme cluster` + RTL sample. Code uses `segmentGraphemes` / word boundaries / intact-token fallback (`applySplitRules.ts` ~139–158, ~213–228). **No committed combining-character fixture** despite AC wording. Probe: adjacent combining marks stay intact as one pathological token (no mid-grapheme chop); spaced combining packs without orphan `\u0301`. |
+| Native authored slides never call `applySplitRules`           | **Met**     | Import audit `applySplitRules is only imported from generated wrappers (not authored paths)`; authored parsers forbid the symbol; `expandSlidesBySplitRules` skips `isAuthoredSlideExemptFromGeneratedPagination` (~98–100). Test: `expandSlidesBySplitRules never rewrites authored slides`.                                                                                                                           |
+| typecheck / lint / test                                       | **Met**     | See gates above.                                                                                                                                                                                                                                                                                                                                                                                                        |
+
+### End-to-end path audit (claim vs behaviour)
+
+- **Songs (wired):** `lyricsToSlidesWithDisplayFit` resolves variant-materialized rules → `lyricsToSlides` → fit/paginate. Production callers: `App.tsx`, `useAddToAgenda`. OK.
+- **Plain text / other:** `expandSlidesBySplitRules` before fit; when fit context is null, still expands via `resolveGeneratedSplitRules` (`generatedPlainTextSlidesWithDisplayFit.ts` ~293–297). OK.
+- **Scripture (gap):** `expandScriptureSlidesBySplitRules` runs only inside `fitAndPaginateScriptureSlides` when `resolveScriptureDisplayFit` succeeds. `buildScriptureSlidesWithDisplayFit` / `fitScriptureSlidesWithDisplayFit` **`if (!fit) return base`** (~366–367, ~387–388) — no rule expand. Plain-text counterpart still expands on `!fit`. Templates with non-`auto-fit`/`fixed` body (or missing DOM) therefore honour `splitRules` for songs/plain text but not scripture.
+- **Sync residual (documented):** `addToAgendaBuilders` still calls bare `lyricsToSlides` without template rules.
+
+### Seven dimensions
+
+| Dimension    | Verdict              | Notes                                                                                                                                                                                                                        |
+| ------------ | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **PASS**             | Inspector copy updated (`RegionVisibilityInspector.tsx` ~158–160); positive-integer coercion; no new chrome (per ticket).                                                                                                    |
+| Correctness  | **CHANGES_REQUIRED** | Song + plain-text ACs met. Scripture generation does not apply `splitRules` when display-fit context is unavailable — diverges from plain-text contract and the design-review “same rules honouring” requirement.            |
+| Edge cases   | **PASS**             | Empty/invalid rules identity; empty sections skipped; whitespace-only → `[]`; pathological long token intact; authored exemption. Combining integrity holds in probe but uncommitted.                                        |
+| Performance  | **PASS**             | Build/generation-time only; compositor boundary audits unchanged; no live-path measure/split.                                                                                                                                |
+| Testing      | **CHANGES_REQUIRED** | Strong `applySplitRules` + lyrics + plain-text + authored import audit. Missing: combining-character fixture (AC5); no unit coverage of `expandScriptureSlidesBySplitRules` / scripture fit honouring rules before paginate. |
+| Architecture | **PASS**             | Process-neutral shared helper; reuses `textSegmenter` + `extractDocumentRange`; does not fork `paginateGeneratedContent`. Minor: `lineMode` is accepted but never read (`applySplitRules.ts` ~11–18 vs ~192).                |
+| Consistency  | **CHANGES_REQUIRED** | Plain-text `!fit` still applies rules; scripture `!fit` does not. Same product feature should not diverge by content type.                                                                                                   |
+
+### Concrete fixes required
+
+1. **Scripture `!fit` parity:** When `resolveScriptureDisplayFit` returns null, still resolve variant-materialized `splitRules` and run `expandScriptureSlidesBySplitRules` (mirror `fitGeneratedPlainTextSlidesWithDisplayFit` ~293–297) in `buildScriptureSlidesWithDisplayFit` and `fitScriptureSlidesWithDisplayFit`.
+2. **AC5 fixture:** Add a combining-character unit test in `applySplitRules.test.ts` (e.g. `e\u0301` clusters under `maxCharacters`) asserting no orphan combining mark and grapheme-roundtrip per chunk.
+3. **Scripture wiring test:** Unit-test that `expandScriptureSlidesBySplitRules` / `fitAndPaginateScriptureSlides` pre-chunks by `linesPerSlide`/`maxLines` before measurement pagination (fake measurer), including secondary lockstep when present.
+4. **Optional cleanup:** Use or drop unused `lineMode` so the public options surface matches behaviour.
+
+### Status
+
+Ticket + `vrs-master` → **In review**. Do not mark Complete; do not open PR until Iteration 2 PASS.
