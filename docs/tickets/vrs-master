@@ -742,12 +742,12 @@ Live presentation facts. Persist deterministic ordering, corrections, interrupti
 Start/End Service controls without placing database work on the render path. This is the measurement and
 re-anchoring foundation for later lyric matching, suggestions, and service intelligence.
 
-### VRS-163 — Introduce the Canonical Lyric Tracking Model (In review)
+### VRS-163 — Introduce the Canonical Lyric Tracking Model (Complete)
 Build one versioned song/section-occurrence/slide/line document from the same parser and pagination path used for
 display. Repeated sections share content definitions but retain distinct arrangement occurrences; deterministic
 revision-scoped IDs prevent the tracker and rendered deck from developing competing lyric structures.
 
-### VRS-164 — Build the Lyric-Following Replay and Evaluation Harness
+### VRS-164 — Build the Lyric-Following Replay and Evaluation Harness (In progress)
 Replay timestamped transcript, VAD, anchor, and labelled-position fixtures through production contracts under a
 virtual clock. Report structural accuracy, abstention, false matches/advances, latency, confidence calibration,
 and reacquisition before selecting algorithms or automation thresholds.

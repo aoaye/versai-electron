@@ -23,6 +23,9 @@ scripts/retrieval-benchmark/results/
 scripts/retrieval-benchmark/corpora/
 scripts/retrieval-benchmark/models/
 
+# VRS-164 lyric-following benchmark artefacts
+scripts/lyric-following-benchmark/results/
+
 # PPTX import test leftovers
 temp_pptx_imports
 
