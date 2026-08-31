@@ -767,12 +767,12 @@ Own one active tracker for the song actually on Live, feed bounded stabilized tr
 service/operator events, append interpreted position events asynchronously, and expose read-only snapshots. Manual
 presentation actions remain authoritative and persistence never blocks output.
 
-### VRS-168 — Ship Suggestion-Only Lyric Following (In review)
+### VRS-168 — Ship Suggestion-Only Lyric Following (Complete)
 Show honest current/suggested lyric positions and non-tracking states in a compact responsive operator surface.
 Snapshots never change Preview or Live; explicit cue/re-anchor actions reuse existing presentation commands and
 preserve focused keyboard behaviour.
 
-### VRS-169 — Calibrate Lyric Tracking and Expose Diagnostics
+### VRS-169 — Calibrate Lyric Tracking and Expose Diagnostics (In review)
 Trace transcript evidence through matcher, tracker, suggestion, operator response, and factual display outcome;
 export privacy-safe diagnostics and calibrate Suggestions, Auto-select, and Auto-display independently against
 replay plus consented local sessions. Failed automation gates leave Suggestions Only usable.

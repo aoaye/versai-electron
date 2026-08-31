@@ -65,9 +65,11 @@ jest.mock('../../../src/renderer/src/hooks/useLyricTrackingSession', () => ({
 
 describe('LyricFollowPanel (VRS-168)', () => {
   const manualAnchor = jest.fn(async () => ({ success: true, data: snapshot }))
+  const recordOperatorCue = jest.fn(async () => ({ success: true }))
 
   beforeEach(() => {
     manualAnchor.mockClear()
+    recordOperatorCue.mockClear()
     act(() => {
       useSettingsStore.setState({ automationLevel: 'suggestions_only', audioCaptureEnabled: true })
       usePresentationStore.setState({
@@ -80,7 +82,7 @@ describe('LyricFollowPanel (VRS-168)', () => {
       })
     })
     ;(window as unknown as { api: unknown }).api = {
-      lyricTracking: { manualAnchor }
+      lyricTracking: { manualAnchor, recordOperatorCue }
     }
   })
 
@@ -100,6 +102,7 @@ describe('LyricFollowPanel (VRS-168)', () => {
     await user.click(screen.getByTestId('lyric-follow-cue-current'))
     expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
     expect(usePresentationStore.getState().liveSlideId).toBe('live-keep')
+    expect(recordOperatorCue).toHaveBeenCalledWith({ slideId: 'slide-1' })
   })
 
   it('re-anchors via IPC without changing Preview or Live', async () => {
@@ -118,17 +121,8 @@ describe('LyricFollowPanel (VRS-168)', () => {
 
   it('collapse does not call unbind', async () => {
     const unbindLiveSong = jest.fn()
-    ;(
-      window as unknown as {
-        api: {
-          lyricTracking: {
-            manualAnchor: typeof manualAnchor
-            unbindLiveSong: typeof unbindLiveSong
-          }
-        }
-      }
-    ).api = {
-      lyricTracking: { manualAnchor, unbindLiveSong }
+    ;(window as unknown as { api: unknown }).api = {
+      lyricTracking: { manualAnchor, unbindLiveSong, recordOperatorCue }
     }
     const user = userEvent.setup()
     render(<LyricFollowPanel />)

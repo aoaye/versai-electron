@@ -59,4 +59,30 @@ export function registerLyricTrackingHandlers(): void {
       }, manualAnchorSchema)(event, ...raw)
     }
   )
+
+  ipcMain.handle(
+    'lyricTracking:getDiagnostics',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (options?: { includeRawText?: boolean }) => {
+          return getLyricTrackingCoordinator().getDiagnostics(options)
+        },
+        z.tuple([z.object({ includeRawText: z.boolean().optional() }).optional()])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'lyricTracking:recordOperatorCue',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { slideId: string }) => {
+          getLyricTrackingCoordinator().recordOperatorCue(input)
+        },
+        z.tuple([z.object({ slideId: z.string().min(1) })])
+      )(event, ...raw)
+    }
+  )
 }

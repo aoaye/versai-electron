@@ -18,6 +18,13 @@ import type {
 import type { ProjectSlide } from '../../types'
 import { BoundedQueue, CoalesceSlot } from './queues'
 import {
+  buildLyricDiagnosticsExport,
+  LyricDiagnosticRingBuffer,
+  percentile,
+  type LyricDiagnosticTrace,
+  type LyricDiagnosticsSnapshot
+} from '../diagnostics'
+import {
   type InterpretedLyricTrackerEvent,
   type LyricFollowSuggestion,
   type LyricTrackingHealth,
@@ -69,6 +76,11 @@ export class LyricTrackingCoordinator {
   private logicalMs = 0
   private bindWallMs = 0
   private lastPersistedKey: string | null = null
+  private readonly diagnostics = new LyricDiagnosticRingBuffer(64)
+  private readonly stageLatenciesMs: number[] = []
+  private traceSeq = 0
+  /** Last evidence/suggestion trace id for correlating operator/display outcomes. */
+  private lastEvidenceTraceId: string | null = null
 
   constructor(options?: LyricTrackingCoordinatorOptions) {
     this.matcher = options?.matcher ?? createLexicalEvidenceMatcher()
@@ -89,13 +101,31 @@ export class LyricTrackingCoordinator {
     committed: number
     provisionalPending: boolean
     dropped: number
+    provisionalOverwrites: number
   } {
     return {
       factual: this.factualQueue.size(),
       committed: this.committedQueue.size(),
       provisionalPending: this.provisionalSlot.hasValue(),
-      dropped: this.factualQueue.droppedCount() + this.committedQueue.droppedCount()
+      dropped: this.factualQueue.droppedCount() + this.committedQueue.droppedCount(),
+      provisionalOverwrites: this.provisionalSlot.overwriteCount()
     }
+  }
+
+  getDiagnostics(options?: { includeRawText?: boolean }): LyricDiagnosticsSnapshot {
+    const queue = this.queueStats()
+    const sorted = [...this.stageLatenciesMs].sort((a, b) => a - b)
+    const snapshot: LyricDiagnosticsSnapshot = {
+      schemaVersion: 1,
+      policyVersion: this.tracker.getSnapshot().policyVersion,
+      health: this.health,
+      queue,
+      latencyP50Ms: percentile(sorted, 50),
+      latencyP95Ms: percentile(sorted, 95),
+      traces: this.diagnostics.list(),
+      redacted: true
+    }
+    return buildLyricDiagnosticsExport(snapshot, options)
   }
 
   /**
@@ -103,6 +133,9 @@ export class LyricTrackingCoordinator {
    */
   bindLiveSong(context: LyricTrackingLiveSongContext): LyricTrackingSessionSnapshot {
     this.clearQueuedWork()
+    this.diagnostics.clear()
+    this.stageLatenciesMs.length = 0
+    this.lastEvidenceTraceId = null
     this.health = 'STARTING'
     this.lastError = null
     this.context = context
@@ -172,6 +205,9 @@ export class LyricTrackingCoordinator {
       this.tracker.apply({ type: 'end_song', tMs: this.advanceMs(this.logicalMs + 1) })
     }
     this.clearQueuedWork()
+    this.diagnostics.clear()
+    this.stageLatenciesMs.length = 0
+    this.lastEvidenceTraceId = null
     this.context = null
     this.document = null
     this.pendingOperator = null
@@ -267,6 +303,24 @@ export class LyricTrackingCoordinator {
       occurrenceId: input.occurrenceId,
       lineId: input.lineId
     })
+    this.recordTrace({
+      parentTraceId: this.lastEvidenceTraceId,
+      tMs,
+      transcriptCommittedPreview: null,
+      transcriptProvisionalPreview: null,
+      transcriptHasRevision: false,
+      evidence: null,
+      mode: result.snapshot.mode,
+      transitionReason: result.snapshot.transitionReason,
+      confidence: result.snapshot.confidence,
+      slideId: result.snapshot.slideId,
+      lineId: result.snapshot.lineId,
+      occurrenceId: result.snapshot.occurrenceId,
+      suggestedSlideId: result.snapshot.slideId,
+      displayedSlideId: null,
+      operatorAction: 'reanchor',
+      latency: { matchMs: null, trackerMs: null, totalMs: null }
+    })
     this.publish()
     this.queueInterpreted('LYRIC_TRACKER_STATE_CHANGED', result.snapshot.confidence, [
       'manual-anchor-ipc'
@@ -277,6 +331,32 @@ export class LyricTrackingCoordinator {
       ])
     }
     return this.getSnapshot()
+  }
+
+  /**
+   * Record a Preview cue for diagnostics only — does not mutate tracker state.
+   */
+  recordOperatorCue(input: { slideId: string }): void {
+    if (this.health === 'OFF') return
+    const trackerSnap = this.tracker.getSnapshot()
+    this.recordTrace({
+      parentTraceId: this.lastEvidenceTraceId,
+      tMs: this.logicalMs,
+      transcriptCommittedPreview: null,
+      transcriptProvisionalPreview: null,
+      transcriptHasRevision: false,
+      evidence: null,
+      mode: trackerSnap.mode,
+      transitionReason: trackerSnap.transitionReason,
+      confidence: trackerSnap.confidence,
+      slideId: input.slideId,
+      lineId: trackerSnap.lineId,
+      occurrenceId: trackerSnap.occurrenceId,
+      suggestedSlideId: input.slideId,
+      displayedSlideId: input.slideId,
+      operatorAction: 'cue',
+      latency: { matchMs: null, trackerMs: null, totalMs: null }
+    })
   }
 
   /** Soft failure — keep session bound but mark health DEGRADED. */
@@ -344,6 +424,24 @@ export class LyricTrackingCoordinator {
           tMs,
           slideId: work.payload.slideId
         })
+        this.recordTrace({
+          parentTraceId: this.lastEvidenceTraceId,
+          tMs,
+          transcriptCommittedPreview: null,
+          transcriptProvisionalPreview: null,
+          transcriptHasRevision: false,
+          evidence: null,
+          mode: result.snapshot.mode,
+          transitionReason: result.snapshot.transitionReason,
+          confidence: result.snapshot.confidence,
+          slideId: result.snapshot.slideId,
+          lineId: result.snapshot.lineId,
+          occurrenceId: result.snapshot.occurrenceId,
+          suggestedSlideId: result.snapshot.slideId,
+          displayedSlideId: work.payload.slideId,
+          operatorAction: 'reanchor',
+          latency: { matchMs: null, trackerMs: null, totalMs: null }
+        })
         this.publish()
         this.queueInterpreted('LYRIC_TRACKER_STATE_CHANGED', result.snapshot.confidence, sourceIds)
         if (result.snapshot.mode === 'TRACKING') {
@@ -360,11 +458,13 @@ export class LyricTrackingCoordinator {
     if (!this.document || !this.context) return
     if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
 
+    const started = this.nowMs()
     const wallDelta = Math.max(0, this.nowMs() - this.bindWallMs)
     const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
     const trackerSnap = this.tracker.getSnapshot()
     const anchorLineId = trackerSnap.lineId ?? trackerSnap.lastConfidentAnchor?.lineId
 
+    let scope: 'local' | 'global' = 'local'
     let evidence = this.matcher.match(
       {
         committedText: snapshot.retrieval.committedText,
@@ -388,6 +488,7 @@ export class LyricTrackingCoordinator {
       trackerSnap.mode === 'IDLE' ||
       trackerSnap.mode === 'UNCERTAIN'
     ) {
+      scope = 'global'
       evidence = this.matcher.match(
         {
           committedText: snapshot.retrieval.committedText,
@@ -399,7 +500,40 @@ export class LyricTrackingCoordinator {
       )
     }
 
+    const matchMs = Math.max(0, this.nowMs() - started)
+    const trackerStarted = this.nowMs()
     const result = this.tracker.apply({ type: 'evidence', tMs, evidence })
+    const trackerMs = Math.max(0, this.nowMs() - trackerStarted)
+    const totalMs = Math.max(0, this.nowMs() - started)
+    this.recordStageLatency(totalMs)
+    this.recordTrace({
+      parentTraceId: null,
+      tMs,
+      transcriptCommittedPreview: snapshot.retrieval.committedText,
+      transcriptProvisionalPreview: snapshot.display.provisionalTail,
+      transcriptHasRevision: Boolean(snapshot.revision),
+      evidence: {
+        scope,
+        topContentScore: evidence[0]?.contentScore ?? 0,
+        candidateCount: evidence.length,
+        usedProvisional: evidence.some((e) => e.usedProvisional),
+        lexicalScore: evidence[0]?.scores.lexical ?? null,
+        orderedTokenScore: evidence[0]?.scores.orderedToken ?? null,
+        semanticScore: evidence[0]?.scores.semantic ?? null
+      },
+      mode: result.snapshot.mode,
+      transitionReason: result.snapshot.transitionReason,
+      confidence: result.snapshot.confidence,
+      slideId: result.snapshot.slideId,
+      lineId: result.snapshot.lineId,
+      occurrenceId: result.snapshot.occurrenceId,
+      suggestedSlideId:
+        this.buildFollowSuggestions().find((s) => s.kind === 'current')?.slideId ?? null,
+      displayedSlideId: null,
+      operatorAction: null,
+      latency: { matchMs, trackerMs, totalMs }
+    })
+
     this.publish()
     this.queueInterpreted('LYRIC_TRACKER_STATE_CHANGED', result.snapshot.confidence, [])
     if (result.snapshot.mode === 'TRACKING' && result.transition) {
@@ -411,6 +545,36 @@ export class LyricTrackingCoordinator {
     this.factualQueue.drain()
     this.committedQueue.drain()
     this.provisionalSlot.take()
+  }
+
+  private recordStageLatency(totalMs: number): void {
+    this.stageLatenciesMs.push(totalMs)
+    if (this.stageLatenciesMs.length > 256) {
+      this.stageLatenciesMs.splice(0, this.stageLatenciesMs.length - 256)
+    }
+  }
+
+  private recordTrace(
+    partial: Omit<
+      LyricDiagnosticTrace,
+      'traceId' | 'serviceRunId' | 'itemId' | 'songId' | 'sourceRevision' | 'queue'
+    >
+  ): void {
+    this.traceSeq += 1
+    const queue = this.queueStats()
+    const traceId = `lt-${this.traceSeq}`
+    this.diagnostics.push({
+      traceId,
+      serviceRunId: this.context?.serviceRunId ?? null,
+      itemId: this.context?.itemId ?? null,
+      songId: this.context?.songId ?? null,
+      sourceRevision: this.document?.sourceRevision ?? null,
+      queue,
+      ...partial
+    })
+    if (partial.operatorAction == null && partial.evidence != null) {
+      this.lastEvidenceTraceId = traceId
+    }
   }
 
   private advanceMs(preferredMs: number): number {

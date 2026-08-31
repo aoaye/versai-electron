@@ -11,14 +11,16 @@ import {
   FixtureValidationError,
   parseFixtureBundle
 } from '../../../src/shared/lyricTracking/replay/validateFixture.ts'
+import { evaluateThresholds, type LyricFollowingThresholds } from './thresholds.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultFixturePath = join(here, '../fixtures/synthetic-corpus.json')
 const defaultOutDir = join(here, '../results')
+const defaultThresholdsPath = join(here, '../thresholds.json')
 
 function usage(): never {
   console.error(
-    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1|adaptive-tracker-v1] [--validate-only]`
+    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1|adaptive-tracker-v1] [--thresholds <path>|none] [--validate-only]`
   )
   process.exit(1)
 }
@@ -28,11 +30,13 @@ function parseArgs(argv: string[]): {
   outDir: string
   validateOnly: boolean
   trackerId: LyricFollowingTrackerId
+  thresholdsPath: string | null
 } {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
   let trackerId: LyricFollowingTrackerId = 'lexical-baseline-v1'
+  let thresholdsPath: string | null = defaultThresholdsPath
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -51,6 +55,9 @@ function parseArgs(argv: string[]): {
         usage()
       }
       trackerId = value
+    } else if (arg === '--thresholds') {
+      const value = argv[++i] ?? usage()
+      thresholdsPath = value === 'none' ? null : value
     } else if (arg === '--validate-only') {
       validateOnly = true
     } else if (arg === '--help' || arg === '-h') {
@@ -61,11 +68,13 @@ function parseArgs(argv: string[]): {
     }
   }
 
-  return { fixturePath, outDir, validateOnly, trackerId }
+  return { fixturePath, outDir, validateOnly, trackerId, thresholdsPath }
 }
 
 async function main(): Promise<void> {
-  const { fixturePath, outDir, validateOnly, trackerId } = parseArgs(process.argv.slice(2))
+  const { fixturePath, outDir, validateOnly, trackerId, thresholdsPath } = parseArgs(
+    process.argv.slice(2)
+  )
 
   let raw: unknown
   try {
@@ -100,6 +109,23 @@ async function main(): Promise<void> {
   console.log(`Wrote ${jsonPath}`)
   console.log(`Wrote ${mdPath}`)
   console.log(stableStringify({ aggregate: result.report.aggregate }))
+
+  if (thresholdsPath && trackerId === 'adaptive-tracker-v1') {
+    let thresholds: LyricFollowingThresholds
+    try {
+      thresholds = JSON.parse(readFileSync(thresholdsPath, 'utf8')) as LyricFollowingThresholds
+    } catch (error) {
+      console.error(`Failed to read thresholds ${thresholdsPath}:`, error)
+      process.exit(1)
+    }
+    const gate = evaluateThresholds(result.report, thresholds)
+    if (!gate.ok) {
+      console.error('Threshold regression:')
+      for (const failure of gate.failures) console.error(`  - ${failure}`)
+      process.exit(1)
+    }
+    console.log(`Thresholds PASS (${thresholdsPath})`)
+  }
 }
 
 main().catch((error) => {

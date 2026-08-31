@@ -11,6 +11,7 @@ import type {
   LyricTrackingLiveSongContext,
   LyricTrackingSessionSnapshot
 } from '../lyricTracking/coordinator'
+import type { LyricDiagnosticsSnapshot } from '../lyricTracking/diagnostics'
 import type {
   ListServiceEventsOptions,
   ServiceEvent,
@@ -148,6 +149,10 @@ export interface VersaiLyricTrackingApi {
     occurrenceId?: string
     lineId?: string
   }) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
+  getDiagnostics: (options?: {
+    includeRawText?: boolean
+  }) => Promise<IpcResponse<LyricDiagnosticsSnapshot>>
+  recordOperatorCue: (input: { slideId: string }) => Promise<IpcResponse<void>>
   onSnapshot: (callback: (snapshot: LyricTrackingSessionSnapshot) => void) => () => void
 }
 

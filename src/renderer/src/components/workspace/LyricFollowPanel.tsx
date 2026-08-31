@@ -35,7 +35,9 @@ export const LyricFollowPanel: React.FC = () => {
   const cueToPreview = useCallback(
     (slideId: string) => {
       setActionError(null)
-      setActiveSlideId(resolveDeckSlideId(slideId))
+      const deckSlideId = resolveDeckSlideId(slideId)
+      setActiveSlideId(deckSlideId)
+      void window.api?.lyricTracking?.recordOperatorCue?.({ slideId: deckSlideId })
     },
     [resolveDeckSlideId, setActiveSlideId]
   )

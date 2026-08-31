@@ -43,6 +43,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     recordingMaxGb,
     automationLevel,
     liveSuggestionDiagnosticsEnabled,
+    lyricTrackingDiagnosticsEnabled,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
@@ -233,6 +234,32 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             }}
             aria-label="Live suggestion diagnostics"
             data-testid="live-suggestion-diagnostics-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="lyric-tracking-diagnostics" visible={show('lyric-tracking-diagnostics')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="lyric-tracking-diagnostics-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Lyric tracking diagnostics
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Developer panel for evidence, transitions, queues, and latency during Live song
+              tracking. Exports are redacted by default.
+            </p>
+          </div>
+          <Switch
+            id="lyric-tracking-diagnostics-toggle"
+            checked={lyricTrackingDiagnosticsEnabled === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ lyricTrackingDiagnosticsEnabled: checked })
+            }}
+            aria-label="Lyric tracking diagnostics"
+            data-testid="lyric-tracking-diagnostics-toggle"
           />
         </div>
       </SettingsRow>
