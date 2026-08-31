@@ -666,7 +666,9 @@ function App(): React.JSX.Element {
           templates: settings.displayTemplates,
           assignments: settings.displayTemplateAssignments,
           defaultPresentationFont: settings.defaultPresentationFont,
-          roleContent: { title: full.title }
+          roleContent: { title: full.title },
+          songId: full.id,
+          songUpdatedAt: full.updatedAt
         })
 
         setTransientPreviewSlides(parsedSlides)
@@ -1763,7 +1765,9 @@ function App(): React.JSX.Element {
                   templates: settings.displayTemplates,
                   assignments: settings.displayTemplateAssignments,
                   defaultPresentationFont: settings.defaultPresentationFont,
-                  roleContent: { title: full.title }
+                  roleContent: { title: full.title },
+                  songId: full.id,
+                  songUpdatedAt: full.updatedAt
                 }
               )
               setTransientPreviewSlides(parsedSlides)
@@ -2140,7 +2144,9 @@ function App(): React.JSX.Element {
                                 templates: settings.displayTemplates,
                                 assignments: settings.displayTemplateAssignments,
                                 defaultPresentationFont: settings.defaultPresentationFont,
-                                roleContent: { title: full.title }
+                                roleContent: { title: full.title },
+                                songId: full.id,
+                                songUpdatedAt: full.updatedAt
                               }
                             )
                             setTransientPreviewSlides(parsedSlides)

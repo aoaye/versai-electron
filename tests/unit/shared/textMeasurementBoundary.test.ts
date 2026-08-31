@@ -103,6 +103,8 @@ describe('VRS-120 dependency and call-site audits', () => {
       'shared/textMeasurement/applySplitRules.ts',
       'shared/textMeasurement/index.ts',
       'shared/types.ts',
+      'shared/lyricTracking/sectionSlideChunks.ts',
+      'shared/lyricTracking/sourceRevision.ts',
       'renderer/src/utils/lyricsToSlides.ts',
       'renderer/src/utils/generatedPlainTextSlidesWithDisplayFit.ts',
       'renderer/src/utils/scriptureSlidesWithDisplayFit.ts'

@@ -1,4 +1,3 @@
-import { parseLyricsIntoSections } from './lyricsParser'
 import type { ProjectSlide } from '../../../shared/types'
 import type {
   AvailableBox,
@@ -7,18 +6,49 @@ import type {
   DisplayTemplateSplitRules
 } from '../../../shared/displayTemplates/types'
 import type { TextMeasurer } from '../../../shared/textMeasurement'
+import { fitGeneratedSlideGroup, paginateGeneratedContent } from '../../../shared/textMeasurement'
+import { documentFromPlainText } from '../../../shared/slideDocuments'
 import {
-  applySplitRules,
-  effectiveSplitRules,
-  fitGeneratedSlideGroup,
-  paginateGeneratedContent
-} from '../../../shared/textMeasurement'
-import { documentFromPlainText, documentPlainText } from '../../../shared/slideDocuments'
+  attachTrackingToFinalSlides,
+  buildLyricsSlidesAndTracking,
+  type LyricLogicalSlideMap,
+  type LyricTrackingDocument
+} from '../../../shared/lyricTracking'
 
 export interface LyricsToSlidesOptions {
   /** Variant-materialized template split rules (VRS-124). */
   splitRules?: DisplayTemplateSplitRules | null
   languageTag?: string | null
+  songId?: string
+  songUpdatedAt?: string | number | Date | null
+  templateRevision?: number
+}
+
+export interface LyricsToSlidesResult {
+  slides: ProjectSlide[]
+  document: LyricTrackingDocument
+  logicalSlideMaps: LyricLogicalSlideMap[]
+}
+
+/**
+ * Section-aware lyric → slides plus canonical tracking document (VRS-163).
+ * One parse feeds display and tracking; no second parser.
+ */
+export function buildLyricsToSlidesWithTracking(
+  lyrics: string | null | undefined,
+  idPrefix: string,
+  options?: LyricsToSlidesOptions | null
+): LyricsToSlidesResult {
+  const songId = options?.songId ?? idPrefix
+  return buildLyricsSlidesAndTracking({
+    lyrics,
+    idPrefix,
+    songId,
+    splitRules: options?.splitRules,
+    languageTag: options?.languageTag,
+    songUpdatedAt: options?.songUpdatedAt,
+    templateRevision: options?.templateRevision
+  })
 }
 
 /**
@@ -32,50 +62,7 @@ export function lyricsToSlides(
   idPrefix: string,
   options?: LyricsToSlidesOptions | null
 ): ProjectSlide[] {
-  if (!lyrics?.trim()) return []
-
-  const rules = options?.splitRules
-  const languageTag = options?.languageTag
-  const hasRules = effectiveSplitRules(rules) !== null
-  const sections = parseLyricsIntoSections(lyrics)
-  const slides: ProjectSlide[] = []
-  let index = 0
-
-  for (const section of sections) {
-    if (!section.content.trim()) continue
-
-    let texts: string[]
-    if (hasRules) {
-      texts = applySplitRules(section.content, rules, {
-        languageTag,
-        lineMode: 'newline'
-      })
-        .map((doc) => documentPlainText(doc).trim())
-        .filter(Boolean)
-    } else if (!section.label) {
-      // Unmarked lyrics + empty rules: preserve blank-line stanza split.
-      texts = section.content
-        .split(/\n\s*\n+/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-    } else {
-      texts = [section.content.trim()]
-    }
-
-    for (const text of texts) {
-      index += 1
-      const slide: ProjectSlide = {
-        id: `${idPrefix}-${index}`,
-        text
-      }
-      if (section.label) {
-        slide.roleContent = { body: text, section: section.label }
-      }
-      slides.push(slide)
-    }
-  }
-
-  return slides
+  return buildLyricsToSlidesWithTracking(lyrics, idPrefix, options).slides
 }
 
 export interface LyricsFitOptions {
@@ -90,34 +77,49 @@ export interface LyricsFitOptions {
   languageTag?: string | null
   /** Variant-materialized split rules applied before fit + pagination. */
   splitRules?: DisplayTemplateSplitRules | null
+  songId?: string
+  songUpdatedAt?: string | number | Date | null
+}
+
+export interface LyricsFitResult {
+  slides: ProjectSlide[]
+  document: LyricTrackingDocument
 }
 
 /**
  * Build lyric slides then attach VRS-120 fit metadata and VRS-121 pagination
  * for any stanza that still overflows at the shared group scale.
- *
- * Contract: call when template region + AvailableBox + measurer are available —
- * typically after template resolution at build / content-change time. Never call
- * from the live compositor.
- *
- * Production song preview / agenda paths use `lyricsToSlidesWithDisplayFit`,
- * which resolves template + AvailableBox and injects `createDomTextMeasurer`.
  */
 export async function lyricsToSlidesWithFit(
   lyrics: string | null | undefined,
   idPrefix: string,
   fit: LyricsFitOptions
 ): Promise<ProjectSlide[]> {
-  const slides = lyricsToSlides(lyrics, idPrefix, {
+  const result = await lyricsToSlidesWithFitAndTracking(lyrics, idPrefix, fit)
+  return result.slides
+}
+
+export async function lyricsToSlidesWithFitAndTracking(
+  lyrics: string | null | undefined,
+  idPrefix: string,
+  fit: LyricsFitOptions
+): Promise<LyricsFitResult> {
+  const built = buildLyricsToSlidesWithTracking(lyrics, idPrefix, {
     splitRules: fit.splitRules,
-    languageTag: fit.languageTag
+    languageTag: fit.languageTag,
+    songId: fit.songId ?? idPrefix,
+    songUpdatedAt: fit.songUpdatedAt,
+    templateRevision: fit.templateRevision
   })
-  if (slides.length === 0) return slides
-  if (fit.region.sizeMode !== 'auto-fit' && fit.region.sizeMode !== 'fixed') {
-    return slides
+  if (built.slides.length === 0) {
+    return { slides: [], document: built.document }
   }
+  if (fit.region.sizeMode !== 'auto-fit' && fit.region.sizeMode !== 'fixed') {
+    return { slides: built.slides, document: built.document }
+  }
+
   const sourceGroupId = fit.sourceGroupId ?? `lyrics:${idPrefix}`
-  const fitted = await fitGeneratedSlideGroup(slides, {
+  const fitted = await fitGeneratedSlideGroup(built.slides, {
     region: fit.region,
     box: fit.box,
     measurer: fit.measurer,
@@ -148,5 +150,12 @@ export async function lyricsToSlidesWithFit(
     out.push(...pages)
   }
 
-  return out
+  const document = attachTrackingToFinalSlides(
+    built.document,
+    built.logicalSlideMaps,
+    out,
+    built.document.linesById
+  )
+
+  return { slides: out, document }
 }

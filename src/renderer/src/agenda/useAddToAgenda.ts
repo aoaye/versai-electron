@@ -104,7 +104,9 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
         templates: settings.displayTemplates,
         assignments: settings.displayTemplateAssignments,
         defaultPresentationFont: settings.defaultPresentationFont,
-        roleContent: { title: full.title }
+        roleContent: { title: full.title },
+        songId: full.id,
+        songUpdatedAt: full.updatedAt
       })
       commitAgendaPlan(plan, commitDeps)
       window.api.songs.logRecentUsage(full.id).then((res) => {
