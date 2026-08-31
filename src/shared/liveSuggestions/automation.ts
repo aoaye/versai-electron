@@ -1,3 +1,5 @@
+import { isLyricCapabilityCalibratedPass } from '../lyricTracking/automation/capabilityRecord'
+
 export const AUTOMATION_LEVELS = [
   'suggestions_only',
   'auto_select_slides',
@@ -19,13 +21,61 @@ export type AutomationCapability =
 
 const ENABLED_IN_V1: ReadonlySet<AutomationCapability> = new Set(['suggestions'])
 
-/** v1 gate: only suggestions_only is enabled (VRS-147). */
+/**
+ * Central capability gate (VRS-147 + VRS-171).
+ * Lyric auto-select/display additionally require a VRS-169 PASS calibration record.
+ */
 export function isAutomationEnabled(
   level: AutomationLevel | undefined,
   capability: AutomationCapability
 ): boolean {
-  if (!ENABLED_IN_V1.has(capability)) return false
-  return (level ?? DEFAULT_AUTOMATION_LEVEL) === 'suggestions_only'
+  const effective = level ?? DEFAULT_AUTOMATION_LEVEL
+
+  if (capability === 'suggestions') {
+    return ENABLED_IN_V1.has('suggestions') && effective === 'suggestions_only'
+  }
+
+  if (capability === 'auto_select_slides') {
+    return (
+      effective === 'auto_select_slides' && isLyricCapabilityCalibratedPass('auto_select_slides')
+    )
+  }
+
+  if (capability === 'auto_display_lyrics') {
+    return (
+      (effective === 'auto_display_lyrics' || effective === 'fully_automatic') &&
+      isLyricCapabilityCalibratedPass('auto_display_lyrics')
+    )
+  }
+
+  // Scripture / fully_automatic remain roadmap-gated.
+  return false
+}
+
+export type AutomationLevelAvailability = 'available' | 'blocked' | 'roadmap'
+
+export function automationLevelAvailability(level: AutomationLevel): AutomationLevelAvailability {
+  if (level === 'suggestions_only') return 'available'
+  if (level === 'auto_select_slides') {
+    return isLyricCapabilityCalibratedPass('auto_select_slides') ? 'available' : 'blocked'
+  }
+  if (level === 'auto_display_lyrics') {
+    return isLyricCapabilityCalibratedPass('auto_display_lyrics') ? 'available' : 'blocked'
+  }
+  return 'roadmap'
+}
+
+export function automationLevelStatusSuffix(level: AutomationLevel): string {
+  switch (automationLevelAvailability(level)) {
+    case 'available':
+      return ''
+    case 'blocked':
+      return ' (unavailable — calibration blocked)'
+    case 'roadmap':
+      return ' (coming soon)'
+    default:
+      return ''
+  }
 }
 
 export function automationLevelLabel(level: AutomationLevel): string {
