@@ -31,41 +31,47 @@ export class FtsLexicalSearchEngine implements LexicalSearchEngine {
       return []
     }
 
+    // Per-translation budget so one translation cannot starve peers under a shared LIMIT
+    // (VRS-133 agreement depends on each corpus member returning hits).
     const capped = clampScriptureSearchLimit(limit)
-    const placeholders = uniqueIds.map(() => '?').join(', ')
     const sqlite = getSqlite()
+    const out: LexicalSearchHit[] = []
 
     try {
-      const rows = sqlite
-        .prepare(
-          `SELECT canonical_verse_id AS canonicalVerseId,
-                  translation_id AS translationId,
-                  source,
-                  chunk_id AS chunkId,
-                  rank
-           FROM scripture_fts
-           WHERE scripture_fts MATCH ?
-             AND translation_id IN (${placeholders})
-             AND canonical_verse_id IS NOT NULL
-             AND canonical_verse_id != ''
-           ORDER BY rank
-           LIMIT ?`
-        )
-        .all(match, ...uniqueIds, capped) as Array<{
-        canonicalVerseId: string
-        translationId: string
-        source: LexicalHitSource
-        chunkId: string | null
-        rank: number
-      }>
+      const stmt = sqlite.prepare(
+        `SELECT canonical_verse_id AS canonicalVerseId,
+                translation_id AS translationId,
+                source,
+                chunk_id AS chunkId,
+                rank
+         FROM scripture_fts
+         WHERE scripture_fts MATCH ?
+           AND translation_id = ?
+           AND canonical_verse_id IS NOT NULL
+           AND canonical_verse_id != ''
+         ORDER BY rank
+         LIMIT ?`
+      )
 
-      return rows.map((row) => ({
-        canonicalVerseId: row.canonicalVerseId,
-        translationId: row.translationId,
-        source: row.source,
-        chunkId: row.chunkId,
-        rank: row.rank
-      }))
+      for (const translationId of uniqueIds) {
+        const rows = stmt.all(match, translationId, capped) as Array<{
+          canonicalVerseId: string
+          translationId: string
+          source: LexicalHitSource
+          chunkId: string | null
+          rank: number
+        }>
+        for (const row of rows) {
+          out.push({
+            canonicalVerseId: row.canonicalVerseId,
+            translationId: row.translationId,
+            source: row.source,
+            chunkId: row.chunkId,
+            rank: row.rank
+          })
+        }
+      }
+      return out
     } catch (err) {
       console.warn('scripture_fts MATCH failed, falling back to empty:', err)
       return []

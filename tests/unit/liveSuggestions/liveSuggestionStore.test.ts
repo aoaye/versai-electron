@@ -148,7 +148,12 @@ describe('liveSuggestionStore', () => {
 
     expect(mockRetrievalSearch).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ surface: 'live', translationIds: ['KJV'] })
+      expect.objectContaining({
+        surface: 'live',
+        translationIds: ['KJV'],
+        searchTranslationIds: ['KJV'],
+        displayTranslationId: 'KJV'
+      })
     )
     expect(useLiveSuggestionStore.getState().cards).toHaveLength(1)
   })

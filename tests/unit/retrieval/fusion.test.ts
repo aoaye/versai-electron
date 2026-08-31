@@ -75,6 +75,30 @@ describe('fusion', () => {
     expect(fused[0]?.chunkIds.sort()).toEqual(['c-lex', 'c-sem'])
   })
 
+  it('merges lexical hits from two translations and applies agreement boost with cap', () => {
+    const single = fuseSourceHits(
+      [{ source: 'lexical', canonicalVerseId: JHN_16, rank: 1, translationId: 'WEB' }],
+      60,
+      { agreementCap: 3 }
+    )
+    const multi = fuseSourceHits(
+      [
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 1, translationId: 'WEB' },
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 1, translationId: 'KJV' },
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 2, translationId: 'NIV' },
+        { source: 'lexical', canonicalVerseId: JHN_16, rank: 3, translationId: 'ESV' }
+      ],
+      60,
+      { agreementCap: 3 }
+    )
+    expect(multi).toHaveLength(1)
+    expect(multi[0]?.agreementCount).toBe(3)
+    expect(multi[0]?.agreementTranslationIds?.sort()).toEqual(['KJV', 'NIV', 'WEB'])
+    expect(multi[0]?.score ?? 0).toBeGreaterThan(single[0]?.score ?? 0)
+    // Cap drops the 4th translation (ESV at rank 3 is kept among best three ranks — WEB/KJV/NIV).
+    expect(multi[0]?.agreementTranslationIds).not.toContain('ESV')
+  })
+
   it('merges adjacent verse hits into a span within the configured window', () => {
     const ordinals: Record<string, number> = { [ROM_38]: 100, [ROM_39]: 101, 'GEN.1.1': 1 }
     const fused = fuseSourceHits(

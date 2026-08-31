@@ -3,6 +3,8 @@ import {
   emptyScriptureSelection,
   useScriptureStore
 } from '../../../src/renderer/src/stores/scriptureStore'
+import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { formatReference } from '../../../src/shared/scriptureReference'
 import {
   ScriptureBookInfo,
@@ -1093,7 +1095,9 @@ describe('ScriptureStore', () => {
     })
 
     expect(mockRetrievalSearch).toHaveBeenCalledWith('loved the world', {
+      searchTranslationIds: ['WEB'],
       translationIds: ['WEB'],
+      displayTranslationId: 'WEB',
       surface: 'manual',
       limit: 20,
       semanticK: 20
@@ -1105,6 +1109,86 @@ describe('ScriptureStore', () => {
     expect(state.retrievalPartialSemantic).toBe(true)
     expect(state.retrievalProfileVersion).toBe('v1.0.0')
     expect(state.lastSearchBackend).toBe('retrieval')
+  })
+
+  it('searches multiple installed translations while hydrating the display translation only', async () => {
+    act(() => {
+      useBibleStore.setState({
+        installedBibles: [
+          {
+            id: 'KJV',
+            name: 'King James Version',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          },
+          {
+            id: 'WEB',
+            name: 'World English Bible',
+            language: 'en',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        ]
+      })
+      useSettingsStore.setState({
+        searchCorpusMode: 'automatic',
+        searchTranslationIds: [],
+        primaryTranslationId: 'KJV'
+      })
+    })
+    mockRetrievalSearch.mockResolvedValueOnce({
+      success: true,
+      data: {
+        query: 'loved',
+        profileVersion: 'v1.0.0',
+        surface: 'manual',
+        candidates: [
+          {
+            canonicalVerseId: 'JHN.3.16',
+            spanEndVerseId: 'JHN.3.16',
+            score: 0.8,
+            sources: ['lexical'],
+            chunkIds: [],
+            agreementCount: 2
+          }
+        ],
+        partial: { semantic: false }
+      }
+    })
+    mockHydrateCanonicalRefs.mockResolvedValueOnce({
+      success: true,
+      data: [
+        {
+          canonicalVerseId: 'JHN.3.16',
+          spanEndVerseId: 'JHN.3.16',
+          bookNumber: 43,
+          bookName: 'John',
+          bookAbbreviation: 'Jhn',
+          chapter: 3,
+          verseStart: 16,
+          verseEnd: 16,
+          text: 'For God so loved the world',
+          score: 0.8,
+          sources: ['lexical']
+        }
+      ]
+    })
+
+    await act(async () => {
+      await useScriptureStore.getState().performRetrievalSearch('KJV', 'loved')
+    })
+
+    expect(mockRetrievalSearch).toHaveBeenCalledWith(
+      'loved',
+      expect.objectContaining({
+        searchTranslationIds: expect.arrayContaining(['KJV', 'WEB']),
+        displayTranslationId: 'KJV'
+      })
+    )
+    const searchIds = mockRetrievalSearch.mock.calls[0]?.[1]?.searchTranslationIds as string[]
+    expect(searchIds.length).toBeGreaterThanOrEqual(2)
+    expect(mockHydrateCanonicalRefs).toHaveBeenCalledWith('KJV', expect.any(Array))
   })
 
   it('ignores stale retrieval responses when a newer search supersedes them', async () => {

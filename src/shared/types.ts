@@ -322,6 +322,13 @@ export interface AppSettings {
   translationLabelFormat?: 'id' | 'name'
   primaryTranslationId?: string
   secondaryTranslationId?: string | null
+  /**
+   * Lexical search corpus policy (VRS-133 / design §36.2).
+   * Display translation remains `primaryTranslationId` (VRS-113).
+   */
+  searchCorpusMode?: import('./retrieval/searchCorpus').SearchCorpusMode
+  /** Used when `searchCorpusMode` is `selected`. */
+  searchTranslationIds?: string[]
   scriptureVerseLayout?: 'per-verse' | 'continuous'
   /** Display formats for generated output content (VRS-118). */
   displayTemplates?: import('./displayTemplates/types').DisplayTemplate[]

@@ -14,6 +14,7 @@ import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildScriptureSlidesWithDisplayFit } from '../utils/scriptureSlidesWithDisplayFit'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
+import { resolveSearchTranslationIds } from '../../../shared/retrieval/searchCorpus'
 import { useBibleStore } from './bibleStore'
 import { usePresentationStore } from './presentationStore'
 import { useSettingsStore } from './settingsStore'
@@ -65,15 +66,26 @@ async function runLiveSearch(
   error: string | null
   diagnosticsPatch: Partial<LiveSuggestionDiagnosticsSnapshot>
 }> {
-  const translationId = useSettingsStore.getState().primaryTranslationId
+  const settings = useSettingsStore.getState()
+  const translationId = settings.primaryTranslationId
   if (!translationId) {
     return { hydratedCards: [], error: null, diagnosticsPatch: {} }
   }
 
+  const installedIds = useBibleStore.getState().installedBibles.map((t) => t.id)
+  const searchTranslationIds = resolveSearchTranslationIds({
+    mode: settings.searchCorpusMode ?? 'automatic',
+    displayTranslationId: translationId,
+    selectedIds: settings.searchTranslationIds,
+    installedIds: installedIds.length > 0 ? installedIds : null
+  })
+
   const res = await window.api.retrieval.search(trigger.queryText, {
-    translationIds: [translationId],
+    searchTranslationIds,
+    translationIds: searchTranslationIds,
+    displayTranslationId: translationId,
     surface: 'live',
-    includeFusionDebug: useSettingsStore.getState().liveSuggestionDiagnosticsEnabled === true
+    includeFusionDebug: settings.liveSuggestionDiagnosticsEnabled === true
   })
   if (generation !== searchGeneration) {
     return { hydratedCards: [], error: null, diagnosticsPatch: {} }
