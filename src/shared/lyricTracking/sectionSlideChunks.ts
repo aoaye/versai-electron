@@ -15,16 +15,17 @@ function sectionLines(content: string): string[] {
 
 function lineRangeForText(
   content: string,
-  text: string
+  text: string,
+  searchFrom = 0
 ): { lineStart: number; lineEnd: number } | null {
   const lines = sectionLines(content)
   const chunkLines = text.split('\n')
   if (chunkLines.length === 0) return null
 
-  for (let start = 0; start <= lines.length - chunkLines.length; start += 1) {
+  for (let start = searchFrom; start <= lines.length - chunkLines.length; start += 1) {
     let matched = true
     for (let i = 0; i < chunkLines.length; i += 1) {
-      if (lines[start + i] !== chunkLines[i]) {
+      if ((lines[start + i] ?? '').trim() !== (chunkLines[i] ?? '').trim()) {
         matched = false
         break
       }
@@ -79,13 +80,24 @@ export function splitSectionIntoSlideChunks(
 
   const hasRules = effectiveSplitRules(rules) !== null
   if (hasRules) {
-    return applySplitRules(content, rules, { languageTag, lineMode: 'newline' })
+    const contentLines = sectionLines(content)
+    const texts = applySplitRules(content, rules, { languageTag, lineMode: 'newline' })
       .map((doc) => documentPlainText(doc).trim())
       .filter(Boolean)
-      .map((text) => {
-        const range = lineRangeForText(content, text)
-        return range ? { text, ...range } : { text, lineStart: 0, lineEnd: 0 }
-      })
+
+    let cursor = 0
+    return texts.map((text) => {
+      const range = lineRangeForText(content, text, cursor)
+      if (range) {
+        cursor = range.lineEnd + 1
+        return { text, ...range }
+      }
+      const chunkLineCount = text.split('\n').length
+      const lineStart = cursor
+      const lineEnd = Math.min(cursor + chunkLineCount - 1, contentLines.length - 1)
+      cursor = lineEnd + 1
+      return { text, lineStart, lineEnd }
+    })
   }
 
   if (!section.label) {

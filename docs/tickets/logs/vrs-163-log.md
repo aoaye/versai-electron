@@ -64,3 +64,5 @@ Gaps: unmarked lyric tracking assertions, blank-section and CRLF fixtures per ti
 **Quality gates:** `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 1384 passed (1 skipped).
 
 **Verdict:** **PASS** — all seven dimensions pass; acceptance criteria verified.
+
+**Bugbot (iteration 2):** Split-rule chunks could map to line 0 — fixed in `sectionSlideChunks.ts` with trimmed matching and sequential cursor fallback; test added.

@@ -155,6 +155,22 @@ describe('lyricTracking (VRS-163)', () => {
     expect(normalizeLyricMatchingText('café')).toBe('cafe')
   })
 
+  it('maps split-rule chunks to correct line ranges within a section', () => {
+    const lyrics = '[verse]\nLine one\nLine two\nLine three\nLine four'
+    const { document, slides } = buildLyricsSlidesAndTracking({
+      lyrics,
+      idPrefix,
+      songId,
+      splitRules: { linesPerSlide: 2 }
+    })
+    expect(slides).toHaveLength(2)
+    expect(slides.map((s) => s.text)).toEqual(['Line one\nLine two', 'Line three\nLine four'])
+    const slide0Lines = document.slides[0]!.lineIds.map((id) => document.linesById[id]?.displayText)
+    const slide1Lines = document.slides[1]!.lineIds.map((id) => document.linesById[id]?.displayText)
+    expect(slide0Lines).toEqual(['Line one', 'Line two'])
+    expect(slide1Lines).toEqual(['Line three', 'Line four'])
+  })
+
   it('includes split rules in source revision fingerprint', () => {
     const lyrics = '[verse]\nA\nB\nC'
     const revA = computeLyricSourceRevision({
