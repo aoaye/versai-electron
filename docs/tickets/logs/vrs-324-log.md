@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-324
 **Epic:** 32 — Canonical Song & Music Model
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -179,6 +179,29 @@ Findings fixed:
 ### Iteration 2
 
 **Date:** 2026-08-31
-**Verdict:** **PASS** (pending user confirm / PR)
+**Verdict:** **PASS**
 
-Gates: typecheck green; interchange + songIO tests pass. Ready for commit/PR.
+Gates: typecheck green; interchange + songIO tests pass. Merged as PR #116.
+
+---
+
+## Completion Summary
+
+**Date:** 2026-08-31
+**PR:** https://github.com/aoaye/versai-electron/pull/116 (merged)
+
+Shipped loss-aware ChordPro / OpenSong / OpenLyrics interchange on the VRS-172/173 model:
+
+- Shared adapters under `src/shared/songModel/interchange/` with
+  `ImportCapabilityReport` / `ExportDegradationReport`.
+- `SongImportReviewDialog` and `SongExportDegradationDialog` gate commit/write.
+- Chordful/keyed imports persist via `saveContentVersion({ createIfMissing })`;
+  App persist-then-opens by real `songId`. MediaSection bulk aggregates reports.
+- OpenSong `.` chord tabs retained; ChordPro `{key:}` → `SongVersionMeta` (no `Key:` tags);
+  TXT/JSON invent no chords. OpenLyrics export via `.openlyrics`.
+
+**Issues encountered**
+
+1. Design review: named persist/UI wiring before PROCEED.
+2. Implementation review: TXT mis-sniff, silent XML→TXT fallback, OpenSong blank-line chord
+   drop, line-boundary export silence, OpenLyrics export unreachable — fixed before merge.
