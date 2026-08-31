@@ -1,6 +1,7 @@
 import { buildLyricsSlidesAndTracking } from '../buildLyricTrackingDocument'
 import { createLexicalBaselineTracker } from './lexicalBaselineTracker'
 import { createEvidenceMatcherTracker } from './evidenceMatcherTrackerAdapter'
+import { createAdaptiveLyricTrackerAdapter } from './adaptiveLyricTrackerAdapter'
 import { aggregateMetrics, scoreCase } from './intervalMetrics'
 import { buildReportPayload, formatMarkdownReport, stableStringify } from './report'
 import { buildSyntheticCorpus } from './fixtures/syntheticCorpus'
@@ -12,7 +13,10 @@ import type {
   LyricFollowingTracker
 } from './types'
 
-export type LyricFollowingTrackerId = 'lexical-baseline-v1' | 'evidence-matcher-v1'
+export type LyricFollowingTrackerId =
+  | 'lexical-baseline-v1'
+  | 'evidence-matcher-v1'
+  | 'adaptive-tracker-v1'
 
 export interface RunHarnessOptions {
   fixture?: LyricFollowingFixtureBundle
@@ -29,6 +33,7 @@ export interface RunHarnessResult {
 
 function resolveTracker(trackerId: string, tracker?: LyricFollowingTracker): LyricFollowingTracker {
   if (tracker) return tracker
+  if (trackerId === 'adaptive-tracker-v1') return createAdaptiveLyricTrackerAdapter()
   if (trackerId === 'evidence-matcher-v1') return createEvidenceMatcherTracker()
   return createLexicalBaselineTracker()
 }

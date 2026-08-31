@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-165
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -91,3 +91,9 @@ Semantic remains **disabled** — VRS-164 / this run do not show a measurable wi
 **Quality gates:** re-verified typecheck/lint/full test suite.
 
 **Verdict:** **PASS**
+
+---
+
+## Completion summary
+
+Merged via [PR #99](https://github.com/aoaye/versai-electron/pull/99). Pure `LexicalEvidenceMatcher` with lexical/ordered-token evidence, bounded cache, and harness adapter `evidence-matcher-v1`. Semantic scoring remains disabled by default. Temporal occurrence choice continues in VRS-166.

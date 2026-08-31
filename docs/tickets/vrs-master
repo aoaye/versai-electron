@@ -752,12 +752,12 @@ Replay timestamped transcript, VAD, anchor, and labelled-position fixtures throu
 virtual clock. Report structural accuracy, abstention, false matches/advances, latency, confidence calibration,
 and reacquisition before selecting algorithms or automation thresholds.
 
-### VRS-165 — Implement Transcript-to-Lyric Evidence Matching (In review)
+### VRS-165 — Implement Transcript-to-Lyric Evidence Matching (Complete)
 Produce bounded, explainable lexical/ordered-token and measurement-gated semantic evidence for local and global
 lyric candidates. Matching stays side-effect free; repeated occurrences retain equal content evidence so the
 temporal tracker—not arbitrary score order—chooses position.
 
-### VRS-166 — Implement the Adaptive Lyric Tracker State Machine
+### VRS-166 — Implement the Adaptive Lyric Tracker State Machine (In review)
 Track section/slide/line position with hysteresis, dwell, repeat priors, manual anchors, and safe
 `TRACKING`/`AD_LIB`/`INSTRUMENTAL`/`UNCERTAIN`/`REACQUIRING` states. The pure replayable state machine predicts
 positions but cannot mutate Preview or Live.

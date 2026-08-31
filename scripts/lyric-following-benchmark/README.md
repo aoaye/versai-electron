@@ -26,11 +26,14 @@ Field recordings must not be committed. To evaluate a local fixture:
 
 The checked-in default corpus is synthetic (`fixtures/synthetic-corpus.json`).
 
-## Baseline
+## Trackers
 
-The lexical baseline tracker (`lexical-baseline-v1`) ships in VRS-164. VRS-165 adds
-`evidence-matcher-v1` (production lexical evidence matcher behind a thin tracker adapter).
+| Id                    | Role                               |
+| --------------------- | ---------------------------------- |
+| `lexical-baseline-v1` | VRS-164 deliberate simple baseline |
+| `evidence-matcher-v1` | VRS-165 matcher-only adapter       |
+| `adaptive-tracker-v1` | VRS-166 FSM + matcher              |
 
 ```bash
-npm run benchmark:lyric-following -- --tracker evidence-matcher-v1
+npm run benchmark:lyric-following -- --tracker adaptive-tracker-v1
 ```

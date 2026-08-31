@@ -18,7 +18,7 @@ const defaultOutDir = join(here, '../results')
 
 function usage(): never {
   console.error(
-    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1] [--validate-only]`
+    `Usage: benchmark:lyric-following [--fixture <path>] [--out <dir>] [--tracker lexical-baseline-v1|evidence-matcher-v1|adaptive-tracker-v1] [--validate-only]`
   )
   process.exit(1)
 }
@@ -42,7 +42,11 @@ function parseArgs(argv: string[]): {
       outDir = argv[++i] ?? usage()
     } else if (arg === '--tracker') {
       const value = argv[++i] ?? usage()
-      if (value !== 'lexical-baseline-v1' && value !== 'evidence-matcher-v1') {
+      if (
+        value !== 'lexical-baseline-v1' &&
+        value !== 'evidence-matcher-v1' &&
+        value !== 'adaptive-tracker-v1'
+      ) {
         console.error(`Unknown tracker: ${value}`)
         usage()
       }
