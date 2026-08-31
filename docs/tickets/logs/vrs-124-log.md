@@ -351,3 +351,15 @@ Ticket remains **In review**. Do not mark Complete in this review. Implementatio
 | `npm run typecheck` | PASS (0 errors) | exit 0                                |
 | `npm run lint`      | PASS            | exit 0                                |
 | `npm test`          | PASS            | 203 passed, 1 skipped, **1362** tests |
+
+---
+
+## Completion Summary
+
+Merged via [PR #95](https://github.com/aoaye/versai-electron/pull/95).
+
+Delivered shared `applySplitRules` as a budget pre-split before VRS-120/121 measurement pagination for songs (section-aware), plain-text, and scripture (including `!fit` and secondary lockstep). SplitRulesInspector copy/validation wired; authored decks remain exempt. Iteration 1→2 closed scripture `!fit`, combining fixtures, `lineMode`, and pre-marker unmarked intros. Post-PASS fixed verse-click for `:rN` / `:rN:pN` via `resolvePaginatedSlideId` + `sourceSlideId` on expand.
+
+**Issues:** Bugbot HIGH on `:rN` id navigation — fixed before merge. Sync agenda path still calls bare `lyricsToSlides` without template rules (known residual, out of this ticket’s primary generated-fit path).
+
+**Gates at ship:** typecheck 0 · lint 0 · 203 suites / 1362 tests.
