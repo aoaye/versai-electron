@@ -120,3 +120,52 @@ npm test           → 205/206 suites passed (1 skipped); 1368/1369 tests passed
 3. **(Secondary)** Align `buildFusionDebug` with `agreementCap` so diagnostics match fused scores (`fusion.ts:193–248` vs `:113–151`).
 
 Do **not** mark Complete or open a PR until Iteration 2 returns overall PASS.
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-08-31
+**Tree:** `vrs-133` @ `d2481bc` vs `main` (committed; working tree clean at review start)
+**Reviewers:** independent seven-dimension agent (did not author the code). Fresh full re-review after Iteration 1 fixes.
+
+### Overall: **PASS**
+
+| Dimension    | Verdict | Notes                                                                                                                                                                                        |
+| ------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | PASS    | Scripture library “Search in” (Automatic / Current / Selected) still wired; live inherits corpus resolve; hydrate remains display/primary only.                                              |
+| Correctness  | PASS    | Per-translation FTS `LIMIT` restores fair multi-corpus hits; agreement boost reachable; `buildFusionDebug` applies `agreementCap` like `fuseSourceHits`.                                     |
+| Edge cases   | PASS    | Starvation under Selected + shared limit fixed. Empty `installedBibles` → allow-all until load remains a brief race; Automatic/Selected still capped by `maxSearchTranslations` (default 3). |
+| Performance  | PASS    | Lexical now N FTS queries (N ≤ corpus size, typically ≤3) instead of one shared LIMIT; still pivot-only semantic; agreement cap O(hits).                                                     |
+| Testing      | PASS    | New lexical fairness test; store multi-corpus + display-hydrate test; prior fusion/corpus/install boundary tests remain green.                                                               |
+| Architecture | PASS    | Corpus resolve shared; fusion agreement on canonical; hydrate renderer-side; semantic unchanged; debug/fuse share cap options.                                                               |
+| Consistency  | PASS    | Matches retrieval/settings/store patterns; `translationIds` alias retained; profile `agreementCap` / `maxSearchTranslations` used end-to-end.                                                |
+
+### Iteration 1 fix verification
+
+| Fix                                          | Status | Evidence                                                                                                                                                                                                |
+| -------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Per-translation FTS LIMIT                 | Fixed  | `lexicalSearchEngine.ts:34–73` — loop per `translationId` with `LIMIT ?` = capped budget each. Test: `lexicalSearch.test.ts` “gives each translation its own LIMIT…” (WEB+KJV, limit 1 → both present). |
+| 2. Store multi-corpus + display hydrate      | Fixed  | `scriptureStore.test.ts` “searches multiple installed translations while hydrating the display translation only” — `searchTranslationIds.length ≥ 2`, hydrate called with `'KJV'` only.                 |
+| 3. `buildFusionDebug` applies `agreementCap` | Fixed  | `fusion.ts:193–234` mirrors fuse cap; `retrievalEngine.ts:235–236` passes `{ agreementCap: profile.agreementCap }`.                                                                                     |
+
+### Acceptance criteria evidence
+
+| AC                                                            | Status | Evidence                                                                                                                                                                                                   |
+| ------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Multi-translation lexical without extra semantic index     | Met    | Per-id FTS + `lexicalToSourceHits` preserves `translationId` (`retrievalEngine.ts:51–74`, `:206`). Semantic path unchanged (pivot-only). Corpus: `searchCorpus.ts`.                                        |
+| 2. Dedupe by canonical; display text from display translation | Met    | `fuseSourceHits` keys `byVerse` on canonical; hydrate: `scriptureStore.ts` / `liveSuggestionStore.ts` pass primary/`translationId` to hydrate, not search corpus list. Store test asserts hydrate `'KJV'`. |
+| 3. Install updates FTS only, not vector size (test)           | Met    | `multiTranslationInstallBoundary.test.ts` — FTS rebuild present; no chunk/vector rebuild calls.                                                                                                            |
+| 4. typecheck                                                  | Met    | `npm run typecheck` exit 0                                                                                                                                                                                 |
+| 5. lint                                                       | Met    | `npm run lint` exit 0                                                                                                                                                                                      |
+| 6. test                                                       | Met    | `npm test`: 205 passed, 1 skipped suites; 1370 passed, 1 skipped tests                                                                                                                                     |
+
+### Quality gates (this review)
+
+```
+npm run typecheck  → 0 errors (exit 0)
+npm run lint       → 0 warnings (exit 0)
+npm test           → 205/206 suites passed (1 skipped); 1370/1371 tests passed (1 skipped)
+```
+
+Focused re-check: lexicalSearch | fusion | searchCorpus | scriptureStore | multiTranslationInstall | liveSuggestionStore → 6 suites, 73 tests passed.
+
+Status remains **In review**. Do not mark Complete or open a PR from this review alone — awaiting user confirmation per agentic-review §7.
