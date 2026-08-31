@@ -1,0 +1,386 @@
+import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking'
+import {
+  BoundedQueue,
+  CoalesceSlot,
+  createLyricTrackingCoordinator
+} from '../../../src/shared/lyricTracking/coordinator'
+import type { ServiceEvent } from '../../../src/shared/serviceEvents'
+import type { StabilizedTranscriptSnapshot } from '../../../src/shared/transcriptStabilization'
+import { parseLibrarySongIdFromAgendaItemId } from '../../../src/renderer/src/live/lyricTrackingLiveBind'
+
+const LYRICS = `[verse]
+Amazing grace how sweet the sound
+That saved a wretch like me
+[chorus]
+How sweet the sound`
+
+function factual(
+  partial: Pick<ServiceEvent, 'eventType' | 'payload'> &
+    Partial<Pick<ServiceEvent, 'id' | 'startMs' | 'dataLevel'>>
+): ServiceEvent {
+  return {
+    id: partial.id ?? `evt-${Math.random().toString(36).slice(2)}`,
+    serviceRunId: 'run-1',
+    sequence: 1,
+    eventType: partial.eventType,
+    dataLevel: partial.dataLevel ?? 'FACTUAL',
+    source: 'OPERATOR',
+    startMs: partial.startMs ?? 0,
+    endMs: null,
+    observedAt: new Date(0),
+    confidence: null,
+    payload: partial.payload,
+    parentEventId: null,
+    supersedesEventId: null,
+    createdAt: new Date(0)
+  }
+}
+
+function transcript(
+  committed: string,
+  provisional = '',
+  withRevision = true
+): StabilizedTranscriptSnapshot {
+  return {
+    display: { committedText: committed, provisionalTail: provisional },
+    retrieval: { committedText: committed },
+    revision: withRevision ? { previousCommitted: '', committedText: committed } : null,
+    policyId: 'local-agreement-2'
+  }
+}
+
+describe('lyricTrackingCoordinator (VRS-167)', () => {
+  it('clears tracker position and queues on song switch bind', () => {
+    const songB = `[verse]
+Be thou my vision
+O lord of my heart`
+
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-a-1',
+      songId: 'a',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    coordinator.ingestTranscript(transcript('amazing grace how sweet the sound'))
+    expect(coordinator.getSnapshot().tracker?.lineId).not.toBeNull()
+
+    const snapB = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-b-1',
+      songId: 'b',
+      lyrics: songB,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    expect(snapB.health).toBe('ACTIVE')
+    expect(snapB.tracker?.lineId).toBeNull()
+    expect(coordinator.queueStats().provisionalPending).toBe(false)
+    expect(coordinator.queueStats().committed).toBe(0)
+    expect(coordinator.queueStats().factual).toBe(0)
+  })
+
+  it('seeds a manual anchor from initialSlideId on bind (take/song-switch)', () => {
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: LYRICS,
+      idPrefix: 'song-abc-1',
+      songId: 'abc',
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const targetSlide = document.slides[0]!.slideId
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    const snap = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z',
+      initialSlideId: targetSlide
+    })
+    expect(snap.health).toBe('ACTIVE')
+    expect(snap.tracker?.slideId).toBe(targetSlide)
+    expect(snap.tracker?.mode).toBe('TRACKING')
+  })
+
+  it('stays OFF until bindLiveSong and does not activate from factual alone', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    expect(coordinator.getSnapshot().health).toBe('OFF')
+
+    coordinator.ingestFactualEvent(
+      factual({
+        eventType: 'SONG_STARTED',
+        payload: { payloadVersion: 1, itemId: 'song-abc-1', title: 'Grace' }
+      })
+    )
+    expect(coordinator.getSnapshot().health).toBe('OFF')
+
+    const snap = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    expect(snap.health).toBe('ACTIVE')
+    expect(snap.itemId).toBe('song-abc-1')
+    expect(snap.tracker).not.toBeNull()
+  })
+
+  it('ignores INTERPRETED events so AI suggestions cannot become manual anchors', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: LYRICS,
+      idPrefix: 'song-abc-1',
+      songId: 'abc',
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const targetSlide = document.slides[0]?.slideId
+    expect(targetSlide).toBeTruthy()
+
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+
+    coordinator.ingestFactualEvent(
+      factual({
+        eventType: 'OPERATOR_ACTION',
+        dataLevel: 'INTERPRETED',
+        payload: { payloadVersion: 1, action: 'take' }
+      })
+    )
+    coordinator.ingestFactualEvent(
+      factual({
+        eventType: 'SLIDE_DISPLAYED',
+        dataLevel: 'INTERPRETED',
+        payload: { payloadVersion: 1, slideId: targetSlide!, itemId: 'song-abc-1' }
+      })
+    )
+    expect(coordinator.getSnapshot().tracker?.slideId).toBeNull()
+  })
+
+  it('re-anchors only after confirmed operator action + SLIDE_DISPLAYED', () => {
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: LYRICS,
+      idPrefix: 'song-abc-1',
+      songId: 'abc',
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const targetSlide = document.slides[Math.min(1, document.slides.length - 1)]!.slideId
+
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+
+    // Slide alone must not anchor
+    coordinator.ingestFactualEvent(
+      factual({
+        id: 'slide-alone',
+        eventType: 'SLIDE_DISPLAYED',
+        startMs: 5,
+        payload: { payloadVersion: 1, slideId: targetSlide, itemId: 'song-abc-1' }
+      })
+    )
+    expect(coordinator.getSnapshot().tracker?.slideId).toBeNull()
+
+    coordinator.ingestFactualEvent(
+      factual({
+        id: 'op-2',
+        eventType: 'OPERATOR_ACTION',
+        startMs: 20,
+        payload: { payloadVersion: 1, action: 'next' }
+      })
+    )
+    coordinator.ingestFactualEvent(
+      factual({
+        id: 'slide-2',
+        eventType: 'SLIDE_DISPLAYED',
+        startMs: 21,
+        payload: { payloadVersion: 1, slideId: targetSlide, itemId: 'song-abc-1' }
+      })
+    )
+
+    expect(coordinator.getSnapshot().tracker?.slideId).toBe(targetSlide)
+  })
+
+  it('stops on song end and service end', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    coordinator.ingestFactualEvent(
+      factual({
+        eventType: 'SONG_ENDED',
+        payload: { payloadVersion: 1, itemId: 'song-abc-1' }
+      })
+    )
+    expect(coordinator.getSnapshot().health).toBe('OFF')
+
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    coordinator.ingestFactualEvent(
+      factual({ eventType: 'SERVICE_ENDED', payload: { payloadVersion: 1 } })
+    )
+    expect(coordinator.getSnapshot().health).toBe('OFF')
+  })
+
+  it('keeps tracking when interpreted persistence throws', async () => {
+    const coordinator = createLyricTrackingCoordinator({
+      nowMs: () => 1000,
+      persistInterpreted: () => {
+        throw new Error('db down')
+      }
+    })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    expect(() =>
+      coordinator.ingestTranscript(transcript('amazing grace how sweet the sound'))
+    ).not.toThrow()
+    expect(coordinator.getSnapshot().health).toBe('ACTIVE')
+  })
+
+  it('requires a fresh bind after stop (no stale position resume)', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    coordinator.ingestTranscript(transcript('amazing grace how sweet the sound'))
+    const before = coordinator.getSnapshot().tracker?.lineId
+    coordinator.stop('restart')
+    expect(coordinator.getSnapshot().health).toBe('OFF')
+    expect(coordinator.getSnapshot().tracker).toBeNull()
+
+    const rebound = coordinator.bindLiveSong({
+      serviceRunId: 'run-2',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    expect(rebound.health).toBe('ACTIVE')
+    expect(rebound.tracker?.lineId === before && before != null).toBe(false)
+  })
+
+  it('queue helpers enforce hard bounds and coalesce provisionals', () => {
+    const q = new BoundedQueue<number>({ maxSize: 3 })
+    for (let i = 1; i <= 40; i++) q.push(i)
+    expect(q.size()).toBe(3)
+    expect(q.droppedCount()).toBe(37)
+    expect(q.drain()).toEqual([38, 39, 40])
+
+    const slot = new CoalesceSlot<string>()
+    for (let i = 0; i < 100; i++) slot.set(`v-${i}`)
+    expect(slot.overwriteCount()).toBe(99)
+    expect(slot.take()).toBe('v-99')
+    expect(slot.hasValue()).toBe(false)
+  })
+
+  it('appends interpreted events with provenance fields when persistence is provided', async () => {
+    const events: Array<{
+      eventType: string
+      confidence: number
+      policyVersion: number
+      sourceEventIds: string[]
+      slideId: string | null
+      itemId: string | null
+      songId: string | null
+    }> = []
+
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: LYRICS,
+      idPrefix: 'song-abc-1',
+      songId: 'abc',
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const targetSlide = document.slides[0]!.slideId
+
+    const coordinator = createLyricTrackingCoordinator({
+      nowMs: () => 1000,
+      persistInterpreted: (e) => {
+        events.push(e)
+      }
+    })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    coordinator.ingestFactualEvent(
+      factual({
+        id: 'op-a',
+        eventType: 'OPERATOR_ACTION',
+        startMs: 1,
+        payload: { payloadVersion: 1, action: 'take' }
+      })
+    )
+    coordinator.ingestFactualEvent(
+      factual({
+        id: 'slide-a',
+        eventType: 'SLIDE_DISPLAYED',
+        startMs: 2,
+        payload: { payloadVersion: 1, slideId: targetSlide, itemId: 'song-abc-1' }
+      })
+    )
+
+    await Promise.resolve()
+    expect(events.length).toBeGreaterThan(0)
+    const first = events[0]!
+    expect(first.policyVersion).toBeGreaterThan(0)
+    expect(first.sourceEventIds).toEqual(['op-a', 'slide-a'])
+    expect(first.itemId).toBe('song-abc-1')
+    expect(first.songId).toBe('abc')
+    expect(typeof first.confidence).toBe('number')
+  })
+  it('degrades without unbinding when soft-failure is reported', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const snap = coordinator.degrade('transcription_stopped')
+    expect(snap.health).toBe('DEGRADED')
+    expect(snap.itemId).toBe('song-abc-1')
+    expect(snap.lastError).toBe('transcription_stopped')
+  })
+})
+
+describe('parseLibrarySongIdFromAgendaItemId', () => {
+  it('extracts library song id from agenda item ids', () => {
+    expect(parseLibrarySongIdFromAgendaItemId('song-lib123-1710000000000')).toBe('lib123')
+    expect(parseLibrarySongIdFromAgendaItemId('song-uuid-with-dashes-1710000000000')).toBe(
+      'uuid-with-dashes'
+    )
+    expect(parseLibrarySongIdFromAgendaItemId('scripture-1')).toBeNull()
+  })
+})

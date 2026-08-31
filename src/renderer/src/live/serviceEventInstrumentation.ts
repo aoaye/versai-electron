@@ -6,6 +6,7 @@ import type {
 } from '../../../shared/serviceEvents'
 import { useServiceEventStore } from '../stores/serviceEventStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
+import { syncLyricTrackingForLiveItem } from './lyricTrackingLiveBind'
 
 /**
  * Ensure an ACTIVE run exists before recording Live facts.
@@ -184,6 +185,13 @@ export function recordLiveTransition(args: {
       planId: args.planId
     })
     if (!runId) return
+
+    // Bind before factual append so take/slide pairs are not dropped while unbound.
+    await syncLyricTrackingForLiveItem({
+      runId,
+      nextItem: next,
+      initialSlideId: slide?.id
+    })
 
     const batch: ServiceEventInput[] = [
       operatorAction(args.action),

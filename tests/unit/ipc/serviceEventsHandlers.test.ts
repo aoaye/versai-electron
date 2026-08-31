@@ -94,4 +94,28 @@ describe('serviceEvents IPC handlers', () => {
     })
     expect(result).toMatchObject({ success: false })
   })
+
+  it('rejects INTERPRETED events from the renderer IPC path', async () => {
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const append = registeredHandle('serviceEvents:append')
+    const started = (await start(operator, {
+      title: 'No forge',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    const result = await append(operator, started.data.id, {
+      eventType: 'SONG_POSITION_INFERRED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      confidence: 0.9,
+      payload: {
+        payloadVersion: 1,
+        mode: 'TRACKING',
+        policyVersion: 1,
+        sourceEventIds: []
+      }
+    })
+    expect(result).toMatchObject({ success: false })
+  })
 })

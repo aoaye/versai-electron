@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-166
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -83,3 +83,9 @@ Priors reduce false advances vs evidence-only (1 → 0). Line accuracy remains a
 **Quality gates:** adaptive suite 10/10; lint clean.
 
 **Verdict:** **PASS**
+
+---
+
+## Completion summary
+
+Merged via [PR #100](https://github.com/aoaye/versai-electron/pull/100). Pure `AdaptiveLyricTracker` FSM with hysteresis, dwell, occurrence priors, and manual anchors. Live orchestration continues in VRS-167.

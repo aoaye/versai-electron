@@ -7,6 +7,10 @@ import type { TranscriptionContextLayers } from '../../../shared/transcriptionCo
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
+import {
+  feedLyricTrackingTranscript,
+  getLyricTrackingCoordinator
+} from '../../lyricTracking/lyricTrackingHost'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -68,6 +72,7 @@ function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
   if (main && !main.isDestroyed()) {
     main.webContents.send('transcription:stabilized', snapshot)
   }
+  feedLyricTrackingTranscript(snapshot)
 }
 
 export function registerTranscriptionHandlers(): void {
@@ -93,6 +98,7 @@ export function registerTranscriptionHandlers(): void {
     return wrapHandler(async () => {
       await getTranscriptionHost().stop()
       broadcastStabilized(getTranscriptStabilizer().reset())
+      getLyricTrackingCoordinator().degrade('transcription_stopped')
       return getTranscriptionHost().getStatus()
     })(event)
   })

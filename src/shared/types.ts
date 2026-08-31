@@ -604,6 +604,7 @@ export type {
   VersaiMediaApi,
   VersaiProjectApi,
   VersaiServiceEventsApi,
+  VersaiLyricTrackingApi,
   VersaiSettingsApi,
   VersaiSlidesApi,
   VersaiSongsApi,

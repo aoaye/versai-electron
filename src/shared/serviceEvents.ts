@@ -7,8 +7,8 @@ export type ServiceRunStatus = 'ACTIVE' | 'ENDED' | 'INTERRUPTED'
 export type ServiceRunStartSource = 'EXPLICIT' | 'FIRST_LIVE' | 'RECORDING' | 'TRANSCRIPTION'
 
 /**
- * Architecture data levels. This ticket emits FACTUAL only;
- * INTERPRETED / SYNTHESIZED are reserved for later producers.
+ * Architecture data levels. FACTUAL is operator/system observation.
+ * INTERPRETED lyric-tracker events are emitted by VRS-167; SYNTHESIZED remains reserved.
  */
 export type ServiceEventDataLevel = 'FACTUAL' | 'INTERPRETED' | 'SYNTHESIZED'
 
@@ -21,6 +21,8 @@ export type ServiceEventType =
   | 'SONG_ENDED'
   | 'OUTPUT_MODE_CHANGED'
   | 'OPERATOR_ACTION'
+  | 'LYRIC_TRACKER_STATE_CHANGED'
+  | 'SONG_POSITION_INFERRED'
 
 /** Who produced the observation. */
 export type ServiceEventSource = 'OPERATOR' | 'SYSTEM' | 'FALLBACK'
@@ -118,6 +120,18 @@ export const operatorActionPayloadSchema = z.object({
   detail: z.string().optional()
 })
 
+export const lyricTrackerInterpretedPayloadSchema = z.object({
+  payloadVersion: payloadVersionSchema,
+  mode: z.string().min(1),
+  policyVersion: z.number().int().nonnegative(),
+  sourceEventIds: z.array(z.string()),
+  occurrenceId: z.string().nullable().optional(),
+  slideId: z.string().nullable().optional(),
+  lineId: z.string().nullable().optional(),
+  itemId: z.string().nullable().optional(),
+  songId: z.string().nullable().optional()
+})
+
 export type ServiceStartedPayload = z.infer<typeof serviceStartedPayloadSchema>
 export type ServiceEndedPayload = z.infer<typeof serviceEndedPayloadSchema>
 export type AgendaItemDisplayedPayload = z.infer<typeof agendaItemDisplayedPayloadSchema>
@@ -125,6 +139,7 @@ export type SlideDisplayedPayload = z.infer<typeof slideDisplayedPayloadSchema>
 export type SongBoundaryPayload = z.infer<typeof songBoundaryPayloadSchema>
 export type OutputModeChangedPayload = z.infer<typeof outputModeChangedPayloadSchema>
 export type OperatorActionPayload = z.infer<typeof operatorActionPayloadSchema>
+export type LyricTrackerInterpretedPayload = z.infer<typeof lyricTrackerInterpretedPayloadSchema>
 
 export type ServiceEventPayload =
   | ServiceStartedPayload
@@ -134,6 +149,7 @@ export type ServiceEventPayload =
   | SongBoundaryPayload
   | OutputModeChangedPayload
   | OperatorActionPayload
+  | LyricTrackerInterpretedPayload
 
 const payloadSchemaByType: Record<ServiceEventType, z.ZodType<ServiceEventPayload>> = {
   SERVICE_STARTED: serviceStartedPayloadSchema,
@@ -143,7 +159,9 @@ const payloadSchemaByType: Record<ServiceEventType, z.ZodType<ServiceEventPayloa
   SONG_STARTED: songBoundaryPayloadSchema,
   SONG_ENDED: songBoundaryPayloadSchema,
   OUTPUT_MODE_CHANGED: outputModeChangedPayloadSchema,
-  OPERATOR_ACTION: operatorActionPayloadSchema
+  OPERATOR_ACTION: operatorActionPayloadSchema,
+  LYRIC_TRACKER_STATE_CHANGED: lyricTrackerInterpretedPayloadSchema,
+  SONG_POSITION_INFERRED: lyricTrackerInterpretedPayloadSchema
 }
 
 export function parseServiceEventPayload(
@@ -215,5 +233,17 @@ export const SERVICE_EVENT_TYPES = [
   'SONG_STARTED',
   'SONG_ENDED',
   'OUTPUT_MODE_CHANGED',
-  'OPERATOR_ACTION'
+  'OPERATOR_ACTION',
+  'LYRIC_TRACKER_STATE_CHANGED',
+  'SONG_POSITION_INFERRED'
 ] as const satisfies readonly ServiceEventType[]
+
+/** Event types that may be persisted as INTERPRETED (VRS-167). */
+export const INTERPRETED_SERVICE_EVENT_TYPES = [
+  'LYRIC_TRACKER_STATE_CHANGED',
+  'SONG_POSITION_INFERRED'
+] as const satisfies readonly ServiceEventType[]
+
+export function isInterpretedServiceEventType(eventType: ServiceEventType): boolean {
+  return (INTERPRETED_SERVICE_EVENT_TYPES as readonly string[]).includes(eventType)
+}

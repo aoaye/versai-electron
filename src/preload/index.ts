@@ -3,6 +3,7 @@ import { electronAPI } from '@electron-toolkit/preload'
 import type { AudiencePayload, DisplayInfo, StagePayload, StreamPayload } from '../shared/types'
 import type { TranscriptionHypothesis } from '../shared/transcription'
 import type { StabilizedTranscriptSnapshot } from '../shared/transcriptStabilization'
+import type { LyricTrackingSessionSnapshot } from '../shared/lyricTracking/coordinator'
 import { VersaiAPI } from '../shared/types'
 
 // Custom APIs for renderer
@@ -71,6 +72,19 @@ const api: VersaiAPI = {
     appendBatch: (runId, events) => ipcRenderer.invoke('serviceEvents:appendBatch', runId, events),
     getOpenRun: () => ipcRenderer.invoke('serviceEvents:getOpenRun'),
     list: (runId, options) => ipcRenderer.invoke('serviceEvents:list', runId, options)
+  },
+  lyricTracking: {
+    getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
+    bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),
+    unbindLiveSong: (reason) => ipcRenderer.invoke('lyricTracking:unbindLiveSong', reason),
+    onSnapshot: (callback) => {
+      const handler = (_event: unknown, snapshot: LyricTrackingSessionSnapshot): void =>
+        callback(snapshot)
+      ipcRenderer.on('lyricTracking:snapshot', handler)
+      return () => {
+        ipcRenderer.removeListener('lyricTracking:snapshot', handler)
+      }
+    }
   },
   serviceClock: {
     getSnapshot: () => ipcRenderer.invoke('serviceClock:getSnapshot'),
