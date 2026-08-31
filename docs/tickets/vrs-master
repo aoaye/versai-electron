@@ -609,7 +609,7 @@ RRF fusion (`k=60`) + ordinal span expansion; versioned manual/live profiles (`F
 ### VRS-132 — Ship Manual Semantic Scripture Search (Complete)
 Scripture library Semantic search uses `retrieval.search` + hydrate; Low/Normal/High sensitivity; LIKE fallback; `result-list` scope. Live suggestions stay Epic 29.
 
-### VRS-133 — Add Multi-Translation Retrieval
+### VRS-133 — Add Multi-Translation Retrieval (In progress)
 `display_translation` separate from `search_translations`; semantic on the VRS-125 pivot set, lexical FTS5 on every installed translation, collapsed by canonical reference with agreement as evidence. Display in any translation without embedding it.
 
 ---

@@ -64,6 +64,8 @@ export interface SettingsState {
   translationLabelFormat: TranslationLabelFormat
   primaryTranslationId: string | null
   secondaryTranslationId: string | null
+  searchCorpusMode: import('../../../shared/retrieval/searchCorpus').SearchCorpusMode
+  searchTranslationIds: string[]
   scriptureVerseLayout: 'per-verse' | 'continuous'
   scriptureDualArrangement: ScriptureArrangement
   scriptureViewerColumns: 1 | 2
@@ -177,6 +179,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   translationLabelFormat: 'id',
   primaryTranslationId: null,
   secondaryTranslationId: null,
+  searchCorpusMode: 'automatic',
+  searchTranslationIds: [],
   scriptureVerseLayout: 'per-verse',
   scriptureDualArrangement: 'stacked',
   scriptureViewerColumns: 1,
@@ -328,6 +332,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         translationLabelFormat: readTranslationLabelFormat(res.data),
         primaryTranslationId: res.data.primaryTranslationId ?? null,
         secondaryTranslationId: res.data.secondaryTranslationId ?? null,
+        searchCorpusMode:
+          res.data.searchCorpusMode === 'current' || res.data.searchCorpusMode === 'selected'
+            ? res.data.searchCorpusMode
+            : 'automatic',
+        searchTranslationIds: Array.isArray(res.data.searchTranslationIds)
+          ? res.data.searchTranslationIds.filter(
+              (id): id is string => typeof id === 'string' && id.length > 0
+            )
+          : [],
         scriptureVerseLayout: res.data.scriptureVerseLayout || 'per-verse',
         scriptureDualArrangement: res.data.scriptureDualArrangement || 'stacked',
         scriptureViewerColumns: normalizeScriptureViewerColumns(res.data.scriptureViewerColumns),

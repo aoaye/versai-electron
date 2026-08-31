@@ -17,6 +17,10 @@ export interface RetrievalProfile {
   maxSpanVerses: number
   semanticTimeoutMs: number
   defaultTranslationIds: readonly string[]
+  /** Cap on Automatic / Selected corpus size (VRS-133). */
+  maxSearchTranslations: number
+  /** Max lexical translation RRF contributions per verse (VRS-133). */
+  agreementCap: number
 }
 
 const SHARED = {
@@ -27,7 +31,9 @@ const SHARED = {
   lexicalLimit: 50,
   spanWindow: 2,
   maxSpanVerses: 8,
-  defaultTranslationIds: [DESIGNATED_PIVOT_ID]
+  defaultTranslationIds: [DESIGNATED_PIVOT_ID],
+  maxSearchTranslations: 3,
+  agreementCap: 3
 } as const
 
 export const V1_MANUAL_RETRIEVAL_PROFILE: RetrievalProfile = {

@@ -21,7 +21,15 @@ import {
 
 export interface RetrievalSearchOptions {
   query: string
+  /**
+   * Lexical search corpus (VRS-133). Prefer this over `translationIds`.
+   * Semantic search remains pivot-only regardless of this list.
+   */
+  searchTranslationIds?: readonly string[]
+  /** @deprecated Alias for `searchTranslationIds` — kept for older callers. */
   translationIds?: readonly string[]
+  /** Display translation for hydrate (documented on the contract; engine does not hydrate). */
+  displayTranslationId?: string | null
   languageTag?: string | null
   surface?: RetrievalSurface
   limit?: number
@@ -43,14 +51,27 @@ function lexicalToSourceHits(
   translationIds: readonly string[],
   limit: number
 ): SourceHit[] {
-  return getLexicalSearchEngine()
-    .search(query, translationIds, limit)
-    .map((hit, index) => ({
-      source: 'lexical' as const,
-      canonicalVerseId: hit.canonicalVerseId,
-      rank: index + 1,
-      chunkId: hit.chunkId
-    }))
+  const hits = getLexicalSearchEngine().search(query, translationIds, limit)
+  const byTranslation = new Map<string, typeof hits>()
+  for (const hit of hits) {
+    const list = byTranslation.get(hit.translationId) ?? []
+    list.push(hit)
+    byTranslation.set(hit.translationId, list)
+  }
+  const out: SourceHit[] = []
+  for (const [translationId, list] of byTranslation) {
+    list.sort((a, b) => a.rank - b.rank)
+    list.forEach((hit, index) => {
+      out.push({
+        source: 'lexical',
+        canonicalVerseId: hit.canonicalVerseId,
+        rank: index + 1,
+        chunkId: hit.chunkId,
+        translationId
+      })
+    })
+  }
+  return out
 }
 
 export function mapSemanticHitsToVerses(
@@ -153,9 +174,13 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       const surface = options.surface ?? 'manual'
       const profile = deps.profileFor(surface)
       const translationIds =
-        options.translationIds && options.translationIds.length > 0
+        (options.searchTranslationIds && options.searchTranslationIds.length > 0
+          ? options.searchTranslationIds
+          : null) ??
+        (options.translationIds && options.translationIds.length > 0
           ? options.translationIds
-          : profile.defaultTranslationIds
+          : null) ??
+        profile.defaultTranslationIds
       const limit = options.limit && options.limit > 0 ? Math.min(options.limit, 50) : profile.limit
       const semanticK =
         options.semanticK && options.semanticK > 0
@@ -194,7 +219,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 
       const fused = fuseSourceHits(
         [...referenceHits, ...lexicalHits, ...semanticHits],
-        profile.rrfK
+        profile.rrfK,
+        {
+          agreementCap: profile.agreementCap
+        }
       )
       const expanded = expandAdjacentCandidates(
         fused,

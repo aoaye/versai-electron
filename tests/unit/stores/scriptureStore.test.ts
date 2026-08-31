@@ -1093,7 +1093,9 @@ describe('ScriptureStore', () => {
     })
 
     expect(mockRetrievalSearch).toHaveBeenCalledWith('loved the world', {
+      searchTranslationIds: ['WEB'],
       translationIds: ['WEB'],
+      displayTranslationId: 'WEB',
       surface: 'manual',
       limit: 20,
       semanticK: 20

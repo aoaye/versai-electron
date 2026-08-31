@@ -12,6 +12,7 @@ import type {
 import { shouldFetchSecondaryVerses } from '../../../shared/translationSelection'
 import type { RetrievalSensitivity } from '../../../shared/retrieval/sensitivity'
 import { sensitivityOverrides } from '../../../shared/retrieval/sensitivity'
+import { resolveSearchTranslationIds } from '../../../shared/retrieval/searchCorpus'
 import {
   applyPointerGesture,
   expandWholeChapter,
@@ -29,6 +30,7 @@ import {
   removeScriptureRecents
 } from '../storage/localPreferences'
 import { segmentsFromLegacyRange } from '../../../shared/scriptureReference'
+import { useBibleStore } from './bibleStore'
 import { useSettingsStore } from './settingsStore'
 
 let previewLoadGeneration = 0
@@ -729,7 +731,15 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
     }
 
     const { retrievalSensitivity } = get()
+    const settings = useSettingsStore.getState()
     const overrides = sensitivityOverrides(retrievalSensitivity)
+    const installed = useBibleStore.getState().installedBibles.map((t) => t.id)
+    const searchTranslationIds = resolveSearchTranslationIds({
+      mode: settings.searchCorpusMode ?? 'automatic',
+      displayTranslationId: translationId,
+      selectedIds: settings.searchTranslationIds,
+      installedIds: installed.length > 0 ? installed : null
+    })
 
     try {
       set({
@@ -740,7 +750,9 @@ export const useScriptureStore = create<ScriptureState>((set, get) => ({
         retrievalSearchError: null
       })
       const res = await window.api.retrieval.search(trimmed, {
-        translationIds: [translationId],
+        searchTranslationIds,
+        translationIds: searchTranslationIds,
+        displayTranslationId: translationId,
         surface: 'manual',
         limit: overrides.limit,
         semanticK: overrides.semanticK

@@ -72,7 +72,9 @@ export function registerRetrievalHandlers(): void {
       async (
         query: string,
         options?: {
+          searchTranslationIds?: string[]
           translationIds?: string[]
+          displayTranslationId?: string | null
           languageTag?: string | null
           surface?: RetrievalSurface
           limit?: number
@@ -82,7 +84,9 @@ export function registerRetrievalHandlers(): void {
       ) =>
         getRetrievalEngine().search({
           query,
+          searchTranslationIds: options?.searchTranslationIds,
           translationIds: options?.translationIds,
+          displayTranslationId: options?.displayTranslationId,
           languageTag: options?.languageTag,
           surface: options?.surface,
           limit: options?.limit,
@@ -93,7 +97,9 @@ export function registerRetrievalHandlers(): void {
         z.string().min(1).max(2048),
         z
           .object({
+            searchTranslationIds: z.array(z.string().min(1)).max(32).optional(),
             translationIds: z.array(z.string().min(1)).max(32).optional(),
+            displayTranslationId: z.string().min(1).nullable().optional(),
             languageTag: z.string().nullable().optional(),
             surface: z.enum(['manual', 'live']).optional(),
             limit: z.number().int().positive().max(50).optional(),

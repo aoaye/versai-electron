@@ -36,6 +36,7 @@ import { useElementWidth } from '../../hooks/useElementWidth'
 import { getScripturePickerDensity } from './scripturePickerDensity'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { RetrievalSensitivity } from '../../../../shared/retrieval/sensitivity'
+import type { SearchCorpusMode } from '../../../../shared/retrieval/searchCorpus'
 
 interface ScriptureLibraryBrowserProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
@@ -108,7 +109,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   } = useScriptureStore()
 
   const { toast } = useToast()
-  const { scriptureVerseLayout, scriptureBrowseMode } = useSettingsStore()
+  const {
+    scriptureVerseLayout,
+    scriptureBrowseMode,
+    searchCorpusMode,
+    searchTranslationIds,
+    updateSettings
+  } = useSettingsStore()
+  const { installedBibles } = useBibleStore()
   const { setTransientPreviewSlides, setActiveSlideId } = usePresentationStore()
   const { presentGeneratedSlides } = usePresentLive()
   const previewGenerationRef = useRef(0)
@@ -406,6 +414,12 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
     { id: 'low', label: 'Low' },
     { id: 'normal', label: 'Normal' },
     { id: 'high', label: 'High' }
+  ]
+
+  const corpusOptions: Array<{ id: SearchCorpusMode; label: string }> = [
+    { id: 'automatic', label: 'Automatic' },
+    { id: 'current', label: 'Current only' },
+    { id: 'selected', label: 'Selected' }
   ]
 
   // Load full passage (from favorites / recents / search results clicks)
@@ -806,7 +820,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       Search
                     </Button>
                   </div>
-                  <div className="flex items-center justify-between gap-2xs px-2xs">
+                  <div className="flex items-center justify-between gap-2xs px-2xs flex-wrap">
                     <div className="flex items-center gap-2xs">
                       <span className="text-[9px] text-text-muted uppercase tracking-wide">
                         Sensitivity
@@ -828,7 +842,59 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         </Button>
                       ))}
                     </div>
+                    <div className="flex items-center gap-2xs">
+                      <span className="text-[9px] text-text-muted uppercase tracking-wide">
+                        Search in
+                      </span>
+                      {corpusOptions.map((option) => (
+                        <Button
+                          key={option.id}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            void updateSettings({ searchCorpusMode: option.id })
+                          }}
+                          className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
+                            searchCorpusMode === option.id
+                              ? 'bg-action-accent/20 text-action-primary'
+                              : 'text-text-muted hover:text-text-primary'
+                          }`}
+                          data-testid={`search-corpus-${option.id}`}
+                        >
+                          {option.label}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
+                  {searchCorpusMode === 'selected' && (
+                    <div className="flex flex-wrap gap-2xs px-2xs">
+                      {installedBibles.map((bible) => {
+                        const selected = searchTranslationIds.includes(bible.id)
+                        return (
+                          <Button
+                            key={bible.id}
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const next = selected
+                                ? searchTranslationIds.filter((id) => id !== bible.id)
+                                : [...searchTranslationIds, bible.id]
+                              void updateSettings({ searchTranslationIds: next })
+                            }}
+                            className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
+                              selected
+                                ? 'bg-action-accent/20 text-action-primary'
+                                : 'text-text-muted hover:text-text-primary'
+                            }`}
+                          >
+                            {bible.id}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  )}
                   {(retrievalSemanticAvailable === false ||
                     retrievalPartialSemantic ||
                     retrievalSearchError ||

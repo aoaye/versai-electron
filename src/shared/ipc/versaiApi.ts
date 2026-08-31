@@ -497,7 +497,9 @@ export interface VersaiRetrievalApi {
   search: (
     query: string,
     options?: {
+      searchTranslationIds?: string[]
       translationIds?: string[]
+      displayTranslationId?: string | null
       languageTag?: string | null
       surface?: 'manual' | 'live'
       limit?: number

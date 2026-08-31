@@ -7,6 +7,8 @@ export interface SourceHit {
   canonicalVerseId: string
   rank: number
   chunkId?: string | null
+  /** Present on lexical hits — which translation produced the hit (VRS-133). */
+  translationId?: string | null
 }
 
 export interface RetrievalCandidate {
@@ -15,6 +17,9 @@ export interface RetrievalCandidate {
   score: number
   sources: RetrievalSource[]
   chunkIds: string[]
+  /** Distinct lexical translation ids that contributed after the agreement cap. */
+  agreementCount?: number
+  agreementTranslationIds?: string[]
 }
 
 export interface RetrievalFusionSourceContribution {
@@ -56,26 +61,40 @@ function hasReference(candidate: RetrievalCandidate): boolean {
   return candidate.sources.includes('reference')
 }
 
-/** Keep the best (lowest) list rank per verse per source before RRF. */
+/** Keep the best (lowest) list rank per verse per source (and per translation for lexical). */
 function bestRankBySourceVerse(hits: readonly SourceHit[]): {
-  ranks: Array<{ source: RetrievalSource; canonicalVerseId: string; rank: number }>
+  ranks: Array<{
+    source: RetrievalSource
+    canonicalVerseId: string
+    rank: number
+    translationId?: string | null
+  }>
   chunkIdsByVerse: Map<string, Array<string | null | undefined>>
 } {
   const ranks = new Map<
     string,
-    { source: RetrievalSource; canonicalVerseId: string; rank: number }
+    {
+      source: RetrievalSource
+      canonicalVerseId: string
+      rank: number
+      translationId?: string | null
+    }
   >()
   const chunkIdsByVerse = new Map<string, Array<string | null | undefined>>()
 
   for (const hit of hits) {
     if (!hit.canonicalVerseId) continue
-    const key = `${hit.source}\0${hit.canonicalVerseId}`
+    const key =
+      hit.source === 'lexical' && hit.translationId
+        ? `${hit.source}\0${hit.canonicalVerseId}\0${hit.translationId}`
+        : `${hit.source}\0${hit.canonicalVerseId}`
     const previous = ranks.get(key)
     if (!previous || hit.rank < previous.rank) {
       ranks.set(key, {
         source: hit.source,
         canonicalVerseId: hit.canonicalVerseId,
-        rank: hit.rank
+        rank: hit.rank,
+        translationId: hit.translationId
       })
     }
     const chunks = chunkIdsByVerse.get(hit.canonicalVerseId) ?? []
@@ -86,23 +105,70 @@ function bestRankBySourceVerse(hits: readonly SourceHit[]): {
   return { ranks: [...ranks.values()], chunkIdsByVerse }
 }
 
-/** Collapse hits that share a canonical verse id; RRF-sum scores across sources. */
-export function fuseSourceHits(hits: readonly SourceHit[], rrfK: number): RetrievalCandidate[] {
-  const { ranks, chunkIdsByVerse } = bestRankBySourceVerse(hits)
-  const byVerse = new Map<string, { score: number; sources: RetrievalSource[] }>()
+export interface FuseSourceHitsOptions {
+  /** Max lexical translation contributions per verse (VRS-133 agreement boost cap). */
+  agreementCap?: number
+}
 
+/** Collapse hits that share a canonical verse id; RRF-sum scores across sources. */
+export function fuseSourceHits(
+  hits: readonly SourceHit[],
+  rrfK: number,
+  options?: FuseSourceHitsOptions
+): RetrievalCandidate[] {
+  const agreementCap =
+    options?.agreementCap && options.agreementCap > 0
+      ? options.agreementCap
+      : Number.POSITIVE_INFINITY
+  const { ranks, chunkIdsByVerse } = bestRankBySourceVerse(hits)
+  const byVerse = new Map<
+    string,
+    {
+      score: number
+      sources: RetrievalSource[]
+      agreementTranslationIds: string[]
+    }
+  >()
+
+  // Apply agreement cap: keep best (lowest rank) lexical translation hits per verse.
+  const lexicalByVerse = new Map<string, typeof ranks>()
+  const nonLexical: typeof ranks = []
   for (const hit of ranks) {
+    if (hit.source === 'lexical') {
+      const list = lexicalByVerse.get(hit.canonicalVerseId) ?? []
+      list.push(hit)
+      lexicalByVerse.set(hit.canonicalVerseId, list)
+    } else {
+      nonLexical.push(hit)
+    }
+  }
+  const cappedLexical: typeof ranks = []
+  for (const [, list] of lexicalByVerse) {
+    list.sort(
+      (a, b) => a.rank - b.rank || (a.translationId ?? '').localeCompare(b.translationId ?? '')
+    )
+    cappedLexical.push(...list.slice(0, Number.isFinite(agreementCap) ? agreementCap : list.length))
+  }
+
+  for (const hit of [...nonLexical, ...cappedLexical]) {
     const add = reciprocalRankScore(hit.rank, rrfK)
     const current = byVerse.get(hit.canonicalVerseId)
     if (!current) {
       byVerse.set(hit.canonicalVerseId, {
         score: add,
-        sources: [hit.source]
+        sources: [hit.source],
+        agreementTranslationIds:
+          hit.source === 'lexical' && hit.translationId ? [hit.translationId] : []
       })
       continue
     }
     current.score += add
     current.sources.push(hit.source)
+    if (hit.source === 'lexical' && hit.translationId) {
+      if (!current.agreementTranslationIds.includes(hit.translationId)) {
+        current.agreementTranslationIds.push(hit.translationId)
+      }
+    }
   }
 
   return [...byVerse.entries()]
@@ -111,7 +177,9 @@ export function fuseSourceHits(hits: readonly SourceHit[], rrfK: number): Retrie
       spanEndVerseId: canonicalVerseId,
       score: value.score,
       sources: uniqueSources(value.sources),
-      chunkIds: uniqueChunkIds(chunkIdsByVerse.get(canonicalVerseId) ?? [])
+      chunkIds: uniqueChunkIds(chunkIdsByVerse.get(canonicalVerseId) ?? []),
+      agreementCount: value.agreementTranslationIds.length,
+      agreementTranslationIds: value.agreementTranslationIds
     }))
     .sort(
       (a, b) =>
@@ -228,12 +296,17 @@ export function expandAdjacentCandidates(
 
     const first = group[0].candidate
     const last = group[group.length - 1].candidate
+    const agreementIds = [
+      ...new Set(group.flatMap((row) => row.candidate.agreementTranslationIds ?? []))
+    ]
     expanded.push({
       canonicalVerseId: first.canonicalVerseId,
       spanEndVerseId: last.canonicalVerseId,
       score: Math.max(...group.map((row) => row.candidate.score)),
       sources: uniqueSources(group.flatMap((row) => row.candidate.sources)),
-      chunkIds: uniqueChunkIds(group.flatMap((row) => row.candidate.chunkIds))
+      chunkIds: uniqueChunkIds(group.flatMap((row) => row.candidate.chunkIds)),
+      agreementCount: agreementIds.length,
+      agreementTranslationIds: agreementIds
     })
   }
 

@@ -30,7 +30,7 @@ const activeTasksToasts = new Map<string, string>()
 
 export const useBibleStore = create<BibleState>((set, get) => {
   // Register the background installation progress listener
-  if (window.api && window.api.bible) {
+  if (typeof window !== 'undefined' && window.api && window.api.bible) {
     window.api.bible.onInstallProgress((data) => {
       const storeState = useBibleStore.getState()
       if (data.status === 'completed') {
