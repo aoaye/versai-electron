@@ -110,3 +110,9 @@ Per concern (recommended ticket boundaries):
 ### Overall verdict
 
 **Split.** Feature blockers for Epic 26 are Complete; verification demand is real; the ticket as scoped violates one-concern and would mix greenfield harness work with epic closure. Stop before implementation until the split is approved and tickets are filed.
+
+---
+
+## Parked (2026-08-31)
+
+User directed: park VRS-160 and start VRS-133. Design-review **Split** verdict stands; no suite code was written. Resume by approving child tickets A–F, then continue from this log — do not delete the log or reset status to `Not started`.
