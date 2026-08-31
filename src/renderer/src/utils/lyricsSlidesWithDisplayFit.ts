@@ -3,13 +3,15 @@ import type {
   DisplayTemplateAssignments
 } from '../../../shared/displayTemplates/types'
 import type { ProjectSlide } from '../../../shared/types'
-import { lyricsToSlides } from './lyricsToSlides'
+import type { LyricTrackingDocument } from '../../../shared/lyricTracking'
+import { buildLyricsToSlidesWithTracking } from './lyricsToSlides'
 import {
   fitGeneratedPlainTextSlidesWithDisplayFit,
   resolveGeneratedSplitRules,
   withGeneratedRoleContent,
   type GeneratedRoleContentOptions
 } from './generatedPlainTextSlidesWithDisplayFit'
+import { attachTrackingToFinalSlides } from '../../../shared/lyricTracking'
 import type { PresentationFontId } from './outputBranding'
 
 export interface LyricsDisplayFitContext {
@@ -20,36 +22,62 @@ export interface LyricsDisplayFitContext {
   /** Optional semantic roles when producers have title/section/caption text. */
   roleContent?: GeneratedRoleContentOptions
   languageTag?: string | null
+  songId?: string
+  songUpdatedAt?: string | number | Date | null
+}
+
+export interface LyricsDisplayFitResult {
+  slides: ProjectSlide[]
+  document: LyricTrackingDocument
 }
 
 /**
  * Primary song/lyrics → slides path with VRS-120 fit metadata and VRS-121
  * pagination when a display template body region + AvailableBox can be resolved.
- *
- * Resolves the assignment-matrix **song** row (VRS-123). Falls back to bare
- * `lyricsToSlides` when template/box context is unavailable. Split rules come
- * from the variant-materialized template (VRS-124).
  */
-export async function lyricsToSlidesWithDisplayFit(
+export async function lyricsToSlidesWithDisplayFitAndTracking(
   lyrics: string | null | undefined,
   idPrefix: string,
   context: LyricsDisplayFitContext = {}
-): Promise<ProjectSlide[]> {
+): Promise<LyricsDisplayFitResult> {
   const splitRules = resolveGeneratedSplitRules({
     templates: context.templates,
     assignments: context.assignments,
     contentType: 'song'
   })
-  const base = lyricsToSlides(lyrics, idPrefix, {
+  const built = buildLyricsToSlidesWithTracking(lyrics, idPrefix, {
     splitRules,
-    languageTag: context.languageTag
-  }).map((slide) => withGeneratedRoleContent(slide, context.roleContent))
-  if (base.length === 0) return base
+    languageTag: context.languageTag,
+    songId: context.songId ?? idPrefix,
+    songUpdatedAt: context.songUpdatedAt
+  })
+  const base = built.slides.map((slide) => withGeneratedRoleContent(slide, context.roleContent))
+  if (base.length === 0) {
+    return { slides: [], document: built.document }
+  }
 
-  return fitGeneratedPlainTextSlidesWithDisplayFit(base, {
+  const fitted = await fitGeneratedPlainTextSlidesWithDisplayFit(base, {
     templates: context.templates,
     assignments: context.assignments,
     defaultPresentationFont: context.defaultPresentationFont,
     contentType: 'song'
   })
+
+  const document = attachTrackingToFinalSlides(
+    built.document,
+    built.logicalSlideMaps,
+    fitted,
+    built.document.linesById
+  )
+
+  return { slides: fitted, document }
+}
+
+export async function lyricsToSlidesWithDisplayFit(
+  lyrics: string | null | undefined,
+  idPrefix: string,
+  context: LyricsDisplayFitContext = {}
+): Promise<ProjectSlide[]> {
+  const result = await lyricsToSlidesWithDisplayFitAndTracking(lyrics, idPrefix, context)
+  return result.slides
 }
