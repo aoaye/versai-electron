@@ -977,7 +977,7 @@ field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live muta
 > supplies the canonical sections, arrangements, lines, chord anchors, keys, notation, authoring, and loss-aware
 > interchange needed by musician displays and future collaboration without placing them on the AI critical path.
 
-### VRS-172 — Establish the Canonical Versioned Song and Chord Model (In review)
+### VRS-172 — Establish the Canonical Versioned Song and Chord Model (Complete)
 
 Persist immutable song versions, section definitions and occurrences, arrangements, lyric lines, key/tempo metadata,
 and structured chord events with stable lyric anchors. Migrate legacy songs without changing their rendered output,
