@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-172
 **Epic:** 32 — Canonical Song & Music Model
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -113,3 +113,18 @@ were schema-only; migration edge fixtures and tip-repair ordering were missing.
 
 Bugbot: no bugs. Independent general review: all seven dimensions PASS. Gates: typecheck, lint,
 `npm test -- --runInBand` (218 suites / 1527 passed). Ticket moved to **In review** for PR.
+
+## Completion Summary
+
+Merged via [PR #112](https://github.com/aoaye/versai-electron/pull/112) (`d34ab71` → `main` as `ba477ae`).
+
+Shipped the Core-Free canonical song/music model:
+
+- Immutable `song_versions` with dual-written tip `songs.lyrics` / `verseArrangement` and
+  `songs.latest_version_id`; definition-owned lines, arrangements/occurrences, and `chord_events`.
+- Pure chord parse/transpose/render; VRS-163 adapter without a second lyric parser; agenda/Live
+  `librarySongId` / `songVersionId` / `songVersionPolicy` (default pinned) with historical snapshot reads.
+- Idempotent flat→canonical migration; ChordPro imports still strip chords until VRS-173.
+
+Design review took three iterations to PROCEED; implementation review two iterations to PASS.
+Gates at merge: typecheck, lint, 218 suites / 1527 tests; CI green.
