@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-313
 **Epic:** 50 — Live Intelligence Recovery & Calibration
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -234,3 +234,28 @@ Quality gates on this branch:
 - `npm test -- --runInBand` — 215 suites / 1508 tests passed (1 skipped)
 
 Ticket moved to **In review** for PR. Complete after merge to `main`.
+
+## Completion Summary
+
+Merged via [PR #109](https://github.com/aoaye/versai-electron/pull/109) (`37d5971` → `main` as `38815d1`).
+
+Shipped a v2 lyric-following replay contract only (no live tracker/coordinator/IPC/renderer
+changes):
+
+- Case-scoped tracker factory with accepted reset receipts and order-invariant harness runs.
+- Duration-weighted tracking/abstention scoring, REACQUIRING/transition attempts with right-censored
+  latency, and TRACKING+line-match success semantics with piecewise carry-forward.
+- Actual-correctness Brier/ECE (ten fixed bins), null denominators, per-class/worst-case aggregates.
+- Report parsing that independently rescores primitive evidence; fixture-bound
+  `expectedCaseIdentities`; synthetic-regression designation only.
+- Explicit `--measurement disabled|runtime` latency observation; runtime outputs cannot land under
+  checked-in `reports/`.
+- Fixture/report/threshold v2 assets and regenerated deterministic checked-in reports.
+
+Issues resolved during implementation review: forged derived metrics, reserved tracker identity,
+path-guard bypasses, disabled-mode latency threshold false fails, and non-TRACKING false `0 ms`
+attempt success. Design review took four iterations to freeze contracts; implementation review five
+iterations to PASS.
+
+Gates at merge: typecheck, lint, and `npm test -- --runInBand` (215 suites / 1508 passed); CI
+`build-and-test` green on the PR.
