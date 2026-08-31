@@ -1281,6 +1281,544 @@ corrections, selective rerun/staleness, retention/delete/export, accessibility, 
 Close the epic with per-capability PASS/BLOCKED gates for quality/evidence, corrections/regeneration, privacy/deletion,
 fault recovery, long sessions, packaged platforms, and concurrent live workloads with factual fallback intact.
 
+## EPIC 39: LOCAL CONTROL & PRODUCTION AUTOMATION
+
+> Added as the local production-control wave after entitlements and Stage foundations. Define one
+> command/cue registry, then ship the versioned local API, pairing/permissions, Companion/Stream Deck,
+> MIDI, guarded DMX/Art-Net/sACN, armed time-coded cues, and automation management/preflight—without
+> surrendering Live or clock authority. Core path: VRS-230 → VRS-231 → VRS-232 → VRS-233, with
+> VRS-234/235/236 in parallel, then VRS-237.
+
+### VRS-230 — Define the production action, command, cue, and feedback model
+
+Define a versioned registry of typed commands, read-only queries, events, cues, targets, results,
+and feedback values.
+
+### VRS-231 — Implement the versioned local control API
+
+Add a main-process WebSocket API plus minimal HTTP health/discovery endpoints over VRS-230.
+
+### VRS-232 — Secure local-control pairing, permissions, revocation, and audit
+
+Add short-lived pairing, securely stored per-client credentials, scoped read/control permissions,
+read-only mode, expiry/rotation, revoke-all, connection inventory, and privacy-safe command audit.
+
+### VRS-233 — Ship Companion and Stream Deck control mappings
+
+Publish a versioned Companion module/reference profile covering connection/pairing, actions,
+feedback, variables, presets, reconnect, and migration.
+
+### VRS-234 — Add MIDI control, learn, mapping, and feedback
+
+Add MIDI input/output device discovery, stable identity hints, reconnect, learn mode, mapping
+profiles, channel/message filters, value transforms, debounce/hysteresis, and LED/motor feedback.
+
+### VRS-235 — Add guarded DMX, Art-Net, and sACN lighting cues
+
+Define lighting endpoints, universes, channels, named looks, fades, priorities, and blackout/release
+semantics.
+
+### VRS-236 — Execute armed time-coded cues without surrendering clock authority
+
+Add versioned cue sequences whose triggers are service time or bounded external-frame mappings.
+
+### VRS-237 — Add automation management, preflight, and epic verification
+
+Add one automation workspace for connections, mappings, cue sequences, arming, conflicts,
+import/export, diagnostics, and dry-run simulation.
+
+---
+
+## EPIC 40: MANAGED CONTENT CATALOGUE, DOWNLOADS & UPDATES
+
+> Added as the shared managed-distribution client for releases, songbooks, translations, templates,
+> and models. Freeze catalogue/manifest/trust contracts, then providers/channels, resumable secure
+> download, atomic install/rollback, update policy, offline transfer, and channel integration
+> verification. Core path: VRS-238 → VRS-239 → VRS-240 → VRS-241 → VRS-242/243 → VRS-244.
+
+### VRS-238 — Define managed catalogue, manifest, package, and trust contracts
+
+Define versioned catalogue, artifact, signed-manifest, dependency, compatibility, entitlement,
+territory, provenance, channel, revocation, and installed-state contracts.
+
+### VRS-239 — Add catalogue providers, channels, polling, and local inventory
+
+Introduce a provider boundary with bundled/fixture, local-file, and future HTTPS-manifest adapters.
+
+### VRS-240 — Download and cache artifacts resumably and securely
+
+Add a main-process download manager with bounded concurrency, HTTP range resume, conditional
+validation, temporary content-addressed storage, streaming size/checksum/signature verification,
+cancellation,…
+
+### VRS-241 — Install, activate, repair, roll back, and remove packages atomically
+
+Implement a transaction-like installer lifecycle: stage, inspect, migrate/index through a package
+adapter, health-check, atomically activate, retain bounded rollback, and clean up.
+
+### VRS-242 — Add update policy, approval, notification, and organization controls
+
+Add per-channel/package policy resolution with local preference, organization constraint,
+entitlement, rollout ring, metered-network, schedule, disk, and active-run state.
+
+### VRS-243 — Support manual and offline package transfer
+
+Add Import Package for signed VersAI bundles downloaded from the customer website or copied by
+removable media.
+
+### VRS-244 — Integrate managed channels and verify the distribution client
+
+Connect VRS-008 application-update metadata and representative songbook, Bible-fixture, template-
+pack, and AI-model adapters.
+
+---
+
+## EPIC 41: SCRIPTURE ACQUISITION, LICENSING & GUIDED IMPORT
+
+> Added as the scripture-specific acquisition and import wave over Epic 40 packages and Epic 24 canon.
+> Model translation catalogue/licence state, website acquisition/entitlement refresh, safe package
+> install, guided canonical import, visual wizard, and offline verification. Core path: VRS-245 →
+> VRS-246 → VRS-247 and VRS-248 → VRS-249, then VRS-250.
+
+### VRS-245 — Define the translation catalogue and licence-state model
+
+Define catalogue and installed-source metadata for translation identity, language/script, canon,
+versification, publisher/licensor, provenance, copyright/attribution, territory, acquisition kind,
+offline/device…
+
+### VRS-246 — Link website acquisition, restore, and entitlement refresh
+
+Add safe browser links for acquire/manage/restore, carrying only opaque return context.
+
+### VRS-247 — Install and manage translation packages safely
+
+Implement the Bible package adapter over Epic 40. Validate identity, canon/book mappings,
+versification spans, counts, encoding, language/search metadata, attribution, and entitlement; stage
+canonical imports and…
+
+### VRS-248 — Build a canonical guided scripture-import pipeline
+
+Create staged adapters for supported structured and delimited sources with encoding/format
+detection, source hashing, language/canon/versification selection, data-driven book alias mapping,
+duplicate/conflict…
+
+### VRS-249 — Ship the visual Bible import and recovery wizard
+
+Add a keyboard-accessible wizard for source selection, detected format/encoding, identity/licence
+declaration, language/canon/versification, book mapping, issue review, sample preview, duplicate
+policy, progress,…
+
+### VRS-250 — Verify scripture acquisition, licensing, import, and offline use
+
+Create a licence-safe fixture corpus and packaged matrix spanning free/licensed/org/user-imported
+translations, multiple canons/versifications/scripts, acquisition/restore, offline grace, device/org
+changes,…
+
+---
+
+## EPIC 42: PLANNING CENTER & EXTERNAL PLANNING INTEGRATIONS
+
+> Added as the first external planning integration after provider-neutral contracts. Connect Planning
+> Center with public OAuth/PKCE, normalize plans, match songs/arrangements/keys, review/materialize
+> transactionally, refresh with provenance, and verify security/fidelity. Core path: VRS-251 → VRS-252
+> → VRS-253 → VRS-254 → VRS-255 → VRS-256 → VRS-257.
+
+### VRS-251 — Define provider-neutral planning integration and provenance contracts
+
+Define a provider-neutral connector contract for accounts, containers/service types, plans, ordered
+items, times, notes, people references, songs/arrangements/keys, media/attachments, cursors,
+permissions, and…
+
+### VRS-252 — Connect Planning Center with public OAuth and PKCE
+
+Implement a Planning Center `services`-scope connector using Authorization Code + PKCE in the system
+browser.
+
+### VRS-253 — Browse and normalize Planning Center service plans
+
+Implement paginated browse/search for accessible service types and plans, then fetch a bounded
+source snapshot with ordered items and selectively included relationships.
+
+### VRS-254 — Match external songs, arrangements, and keys to canonical songs
+
+Build deterministic candidate retrieval from stored provider links, exact identifiers, normalized
+title/author/CCLI- like identifiers where legitimately available, and canonical metadata.
+
+### VRS-255 — Review and materialize imported plans transactionally
+
+Add an import review showing source order, mapped local type/resource, song decision,
+notes/duration, unsupported data, warnings, and local result.
+
+### VRS-256 — Refresh imported plans with provenance-aware reconciliation
+
+Compare the saved source snapshot, fresh normalized snapshot, and current local project.
+
+### VRS-257 — Verify Planning Center integration security and fidelity
+
+Create recorded/licence-safe JSON:API fixtures and an opt-in sandbox-account matrix covering OAuth,
+pagination, plan shapes, songs/arrangements/keys, notes/media metadata, import, refresh,
+permissions, rate limiting,…
+
+---
+
+## EPIC 43: CLOUD WORKSPACE, SYNCHRONIZATION & COLLABORATION CLIENT
+
+> Added as the cloud workspace and collaboration client after local entitlements. Hosted
+> identity/org/location, synchronizable aggregates, durable offline sync, library/asset mirroring,
+> realtime plan/notes and native-slide collaboration, presence/comments/history, org
+> publishing/governance, and Live-authority protection. Core path: VRS-258 → VRS-259 → VRS-260, then
+> VRS-261–265, closed by VRS-266.
+
+### VRS-258 — Add hosted identity, device, organization, and location context
+
+Implement a hosted identity provider boundary using system-browser authorization with PKCE, secure
+main-process token storage, device registration/naming/revocation state, membership/role discovery,
+and…
+
+### VRS-259 — Define synchronizable aggregates, versions, and client contracts
+
+Define versioned shared contracts for workspace/project, agenda, native slide document,
+song/version, template, note, comment, tag/settings subset, and media metadata.
+
+### VRS-260 — Implement the durable offline synchronization engine
+
+Add per-context durable outbox/inbox, idempotency keys, cursors, tombstones, retry/backoff,
+dependency ordering, bootstrap plus incremental pull, optimistic local revisions, explicit conflict
+records, and atomic…
+
+### VRS-261 — Mirror location libraries and synchronize assets safely
+
+Implement content-addressed resumable asset upload/download with deduplication, integrity checks,
+availability state, references, garbage-collection protection, and bandwidth/disk policy.
+
+### VRS-262 — Collaborate on service plans and notes in real time
+
+Add a collaboration-session provider contract and client adapter for versioned operations/snapshots
+over WebSocket.
+
+### VRS-263 — Add Google-Docs-style native slide collaboration
+
+Define collaborative operations/convergence for slide/element identity, ordering, properties,
+transforms, grouping, deletion, and structured rich text.
+
+### VRS-264 — Add presence, comments, mentions, history, and restore UX
+
+Add session presence and document/agenda/item/slide/element/text-range comments with mentions,
+resolve/reopen, and permission-aware notifications.
+
+### VRS-265 — Add organization publishing and location-governance UX
+
+Add organization-admin location/resource browser, audited access disclosure, publish review, target
+locations, version, provenance, effective/withdrawal time, update policy, and managed-resource
+status.
+
+### VRS-266 — Protect Live authority and verify the cloud client epic
+
+Make one local device explicitly authoritative for each Live session; collaboration transports
+expose no presentation commands.
+
+---
+
+## EPIC 44: LOCAL SERVICE ARCHIVE & CROSS-SERVICE SEARCH
+
+> Added as the searchable local archive over Epic 38 records. Define archive/evidence/retention
+> contracts, select indexing/retrieval profile, incremental ingestion, hybrid cross-service search,
+> archive workspace, saved queries/exports, recover/reindex/delete, and verification. Core path:
+> VRS-267 → VRS-268 → VRS-269 → VRS-270 → VRS-271 → VRS-272/273 → VRS-274.
+
+### VRS-267 — Define the local service archive, evidence, and retention contracts
+
+Define versioned `ArchivedService`, `ArchiveEvidenceRef`, `ArchiveRetentionPolicy`, and
+`ArchiveVisibility` contracts over Epic 38 records.
+
+### VRS-268 — Select the cross-service indexing and retrieval profile
+
+Build a reproducible benchmark comparing SQLite FTS plus exact chunked cosine, persisted SQLite
+vector search where viable, and a bounded sidecar ANN index where justified.
+
+### VRS-269 — Build the incremental local archive ingestion and lifecycle pipeline
+
+Add a main-process archive repository and bounded job queue that projects committed VRS-267 records
+into versioned structured, FTS, and selected semantic indexes.
+
+### VRS-270 — Implement evidence-linked hybrid cross-service search
+
+Implement a main-process `ArchiveSearchService` that combines typed SQL filters, exact
+entity/reference matching, FTS, and the VRS-268 semantic profile through deterministic fusion.
+
+### VRS-271 — Ship the local archive and service-detail workspace
+
+Add an Archive workspace with service list/grid, filters, facets, saved query state, search result
+groups, and a service-detail route reusing Epic 38 timeline/transcript/topic/note components.
+
+### VRS-272 — Add saved archive queries, collections, and evidence exports
+
+Add local saved queries and user-curated evidence collections containing stable references plus
+optional manual labels/notes.
+
+### VRS-273 — Recover, migrate, reindex, and delete local archives safely
+
+Add an archive maintenance service with preflight, resumable migration/reindex, integrity audit,
+orphan cleanup, backup-aware repair, model retirement, and scoped/full rebuild.
+
+### VRS-274 — Verify archive relevance, privacy, scale, and recovery
+
+Run versioned small/medium/large archive corpora and fault/privacy fixtures through the complete
+Epic 44 pipeline.
+
+---
+
+## EPIC 45: SPEAKER PERCEPTION, REVIEWED IDENTITY & ADAPTATION
+
+> Added as post-service speaker perception after archive contracts. Benchmark and integrate
+> diarization, define reviewed participant/identity contracts, assignment review, opt-in recognition,
+> consented enrollment, bounded adaptation profiles, and privacy/accuracy/deletion gates. Core path:
+> VRS-275 → VRS-276 → VRS-277 → VRS-278 → VRS-279 → VRS-280/281 → VRS-282.
+
+### VRS-275 — Benchmark post-service speaker diarization profiles
+
+Build a consented/licence-safe benchmark for post-service diarization over retained VRS-141
+recordings aligned to VRS-218 transcript segments.
+
+### VRS-276 — Integrate post-service speaker diarization with transcript evidence
+
+Add a registered post-service `speaker.diarize` analysis task that consumes an explicitly retained
+recording and transcript generation.
+
+### VRS-277 — Define reviewed participant and speaker identity contracts
+
+Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSuggestion`,
+`VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts.
+
+### VRS-278 — Ship speaker assignment and diarization review
+
+Extend Service Review/archive detail with synchronized waveform/timeline, transcript turns, cluster
+colors, overlap and uncertainty, participant assignment, split/merge/relabel, bulk accept, and
+undo/revert.
+
+### VRS-279 — Benchmark opt-in speaker recognition profiles
+
+Create a consented local benchmark for closed-set speaker suggestion using reviewed turns.
+
+### VRS-280 — Add consented speaker enrollment and recognition suggestions
+
+Implement local, capability-gated enrollment from explicitly selected reviewed turns and the exact
+VRS-279 profile.
+
+### VRS-281 — Derive bounded reviewed speaker adaptation profiles
+
+Derive versioned statistical profiles from accepted turns: speaking rate, pause distribution,
+supported language, explicitly selected Bible translation, duration distributions, reviewed
+topic/scripture frequencies,…
+
+### VRS-282 — Verify speaker privacy, accuracy, correction, and deletion
+
+Run end-to-end diarization, anonymous/manual identity, optional recognition, and adaptation fixtures
+through service review, archive, deletion, and model-upgrade flows.
+
+---
+
+## EPIC 46: KNOWLEDGE GRAPH & ORGANISATIONAL INSIGHTS
+
+> Added as the derived organisational knowledge graph over archive and speaker identity. Ontology,
+> incremental rebuildable projection, bounded query/metrics, exploration UI, cross-service patterns,
+> reviewed insights, and integrity/privacy/scale verification. Core path: VRS-283 → VRS-284 → VRS-285
+> → VRS-286/287 → VRS-288 → VRS-289.
+
+### VRS-283 — Define the versioned derived knowledge-graph ontology
+
+Define an allowlisted, versioned `GraphNode`, `GraphEdge`, `GraphEvidenceRef`, and
+`GraphProjectionGeneration` ontology.
+
+### VRS-284 — Build the incremental rebuildable graph projection
+
+Implement a local relational adjacency projection with versioned node/edge generations, indexes for
+registered traversals, and an incremental background builder.
+
+### VRS-285 — Implement bounded graph query, filter, and metric services
+
+Add a main-process `KnowledgeGraphService` with registered typed operations: neighbors, shortest
+evidence path within bounds, timeline-filtered subgraph, entity co-occurrence, series membership,
+and aggregate counts.
+
+### VRS-286 — Ship graph and timeline exploration
+
+Add a 2D exploration workspace with a focused entity, bounded neighborhood, timeline/range filters,
+type toggles, path inspection, list/table equivalent, and evidence drawer.
+
+### VRS-287 — Detect evidence-linked cross-service patterns
+
+Add a registered statistical insight pipeline for allowlisted questions: co-occurrence with expected
+baseline, frequency/trend over time, recurring series, topic/scripture/song associations, reviewed
+speaker-topic…
+
+### VRS-288 — Add reviewed insights and evidence drill-down
+
+Add an Insights workspace over VRS-287 candidates with metric/method cards, confidence/sample
+warnings, timeline and segment drill-down, supporting/contradicting evidence, filters,
+Accept/Save/Dismiss/Annotate, and…
+
+### VRS-289 — Verify graph integrity, privacy, scale, and statistical validity
+
+Run deterministic projection/property tests, synthetic known/no-pattern corpora, privacy/deletion
+fixtures, large dense/sparse graphs, correction/identity migration, crash/rebuild, and packaged
+UI/accessibility tests.
+
+---
+
+## EPIC 47: EVIDENCE-LINKED MINISTRY ASSISTANT & BIBLE STUDY
+
+> Added as the evidence-linked read-only Ministry Assistant and Bible Study mode. Tool/citation/safety
+> contracts, local model/routing profile, archive query orchestrator, citation-complete answers,
+> assistant workspace, organisational Bible Study, faithfulness evaluation, and release verification.
+> Core path: VRS-290 → VRS-291 → VRS-292 → VRS-293 → VRS-294/295 → VRS-296 → VRS-297.
+
+### VRS-290 — Define read-only assistant tools, citations, answers, and safety contracts
+
+Define registered read-only `AssistantTool`, `AssistantQueryPlan`, `AssistantEvidenceSet`,
+`AssistantClaimCitation`, and `AssistantAnswer` contracts.
+
+### VRS-291 — Select the local assistant model and context-routing profile
+
+Extend the VRS-209 harness with exact assistant tasks: filter extraction, tool selection, multi-step
+planning, evidence compression, citation binding, contradiction handling, abstention, and
+Bible/archive synthesis.
+
+### VRS-292 — Implement the bounded read-only archive query orchestrator
+
+Implement an `AssistantOrchestrator` in the isolated main-process generation host.
+
+### VRS-293 — Compose citation-complete evidence-linked answers
+
+Implement schema-constrained claim blocks whose factual/statistical fields bind evidence IDs before
+prose rendering.
+
+### VRS-294 — Ship the evidence-linked Ministry Assistant workspace
+
+Add a read-only Assistant workspace with question composer, explicit archive/time/person/type scope,
+streaming status, answer claim blocks, inline citations, evidence drawer, saved history,
+retry/refine, feedback,…
+
+### VRS-295 — Add evidence-linked organisational Bible Study mode
+
+Add a Bible Study tool/task profile that grounds canonical scripture text in installed/licensed
+translations and separately retrieves displayed, quoted, mentioned, topic-linked, and note-linked
+service evidence.
+
+### VRS-296 — Build assistant faithfulness, privacy, and feedback evaluation
+
+Create a licence-safe assistant evaluation suite with expected filters/plans/evidence/claims,
+unanswerable questions, contradictions, deleted/private sources, prompt injection, multilingual
+text, Bible translation…
+
+### VRS-297 — Verify assistant faithfulness, safety, performance, and recovery
+
+Run VRS-296 plus packaged end-to-end, deletion/invalidation, model/index/graph upgrade, low
+disk/memory, crash/restart, cancellation, malicious archive content, and concurrent live workloads.
+
+---
+
+## EPIC 48: MEDIA & CLIP DISCOVERY
+
+> Added as media/clip discovery aligned to service evidence. Alignment/rights/clip contracts,
+> audio/video alignment, semantic moment search, reviewed clip candidates, non-destructive trim
+> review, source matching/export, and privacy/alignment/recovery verification. Core path: VRS-298 →
+> VRS-299 → VRS-300 → VRS-301 → VRS-302 → VRS-303 → VRS-304.
+
+### VRS-298 — Define service-media alignment, rights, and clip contracts
+
+Define versioned `ServiceMediaSource`, `MediaClockMap`, `ClipCandidate`, `ClipEdit`,
+`ClipExportManifest`, and `MediaRightsPolicy` contracts.
+
+### VRS-299 — Align retained audio and video with service evidence
+
+Implement a media-ingest/alignment service using trusted recording/service timestamps first,
+explicit operator anchors second, and measured waveform/audio fingerprints only as optional
+evidence.
+
+### VRS-300 — Implement semantic moment and recording search
+
+Extend archive search results with rights-filtered `MediaMomentResult` hydration: evidence time
+range, configurable context expansion, aligned source time, mapping error/confidence, available
+proxy/source, transcript…
+
+### VRS-301 — Generate evidence-linked reviewed clip candidates
+
+Add a bounded post-service candidate pipeline using reviewed VRS-224 facts/moments, topic
+boundaries, exact quotes, scripture events, and optional user queries.
+
+### VRS-302 — Ship non-destructive clip review and trimming
+
+Add a Clip Review workspace with local player, waveform, transcript/caption track, evidence/topic
+markers, proposed and manual in/out points, handles, multiple source angles, title/description,
+rights/consent…
+
+### VRS-303 — Match video sources and export reviewed clips safely
+
+Add source-angle matching by shared clock map and availability, then a supervised export queue using
+bundled/verified media tooling.
+
+### VRS-304 — Verify media discovery privacy, alignment, export, and recovery
+
+Run end-to-end rights/consent, clock drift/gap, semantic search, candidate usefulness, trim, multi-
+source, captions, export timing/quality, deletion, low disk, corrupt/missing media,
+cancel/crash/restart, and…
+
+---
+
+## EPIC 49: CONTEXTUAL PRESENTATION INTELLIGENCE
+
+> Added as generalized contextual presentation intelligence after live scripture suggestions. Unified
+> suggestion/predictive-cue contracts, context windows and candidate providers, replay harness,
+> explainable ranking, suggestion-only cues, threshold calibration, calibrated actions only, and
+> automation-safety verification. Core path: VRS-305 → VRS-306 → VRS-307 → VRS-308 → VRS-309 → VRS-310
+> → VRS-311 → VRS-312.
+
+### VRS-305 — Define unified contextual suggestion and predictive-cue contracts
+
+Define `PresentationContextSnapshot`, `ResourceCandidate`, `PredictiveCue`, `SuggestionOutcome`, and
+capability-policy contracts.
+
+### VRS-306 — Build bounded context windows and resource candidate providers
+
+Implement a main-process context coordinator with bounded, immutable snapshots and registered
+candidate providers: plan-next/recent, current resource neighbors, exact/semantic scripture, local
+songs, native/imported…
+
+### VRS-307 — Build the predictive presentation replay and evaluation harness
+
+Extend the virtual-clock harnesses with presentation context, plan revisions, resource libraries,
+provider outputs, manual navigation/take actions, and factual Preview/Live outcomes.
+
+### VRS-308 — Rank explainable cross-content next-action suggestions
+
+Implement a pure replayable ranker with source-specific calibration, explicit-plan precedence,
+phase/resource policy, freshness/decay, incumbency, diversity caps, hysteresis/dwell, manual
+suppression, and abstention.
+
+### VRS-309 — Ship suggestion-only contextual presentation cues
+
+Add a compact responsive suggestion-only queue showing a bounded next cue per resource category,
+reason/evidence, freshness, confidence/uncertainty, plan relationship, and unavailable/degraded
+states.
+
+### VRS-310 — Calibrate contextual cue and automation thresholds
+
+Use replay plus consented rehearsals/services to calibrate Suggestions, prefetch, Auto-select-to-
+Preview, and Auto-display independently for each resource type, service phase, hardware/profile, and
+degraded state.
+
+### VRS-311 — Enable only calibrated predictive presentation actions
+
+Implement VRS-310-approved actions only through registered presentation/resource commands and the
+central automation guard.
+
+### VRS-312 — Verify contextual presentation intelligence and automation safety
+
+Run end-to-end replay, consented rehearsal, packaged-app, long-service, rapid plan/manual change,
+missing/corrupt asset, provider/model/index failure, capability refresh, cancel/restart, and
+concurrent workload tests.
+
 ---
 
 ## EPIC 50: LIVE INTELLIGENCE RECOVERY & CALIBRATION
@@ -1389,7 +1927,18 @@ Feature wave after Epic 23 (added 2026-08-17):
   song quality/metadata assistance, and a combined safety/performance release gate.
 - **Epic 38** — first whole-service intelligence wave: retained transcript evidence, replay-gated service phases,
   correctable actual timeline, plan comparison, topics, factual/notable extraction, reviewed notes, and Service Review.
-  Speaker identity/adaptation and the searchable cross-service archive remain later epics.
+- **Epic 39** — local production control: shared command/cue registry, local API, pairing, Companion/Stream Deck, MIDI,
+  guarded lighting cues, and armed time-coded automation without surrendering Live/clock authority.
+- **Epic 40** — managed catalogue/download/update client for releases, songbooks, translations, templates, and models.
+- **Epic 41** — scripture acquisition, licensing, guided import, and offline translation packages over Epic 40.
+- **Epic 42** — Planning Center and provider-neutral planning import/refresh with provenance and review.
+- **Epic 43** — cloud workspace sync and collaboration client with Live-authority protection.
+- **Epic 44** — local service archive and cross-service search over Epic 38 records.
+- **Epic 45** — post-service speaker diarization, reviewed identity, opt-in recognition, and adaptation.
+- **Epic 46** — derived organisational knowledge graph, patterns, and reviewed insights.
+- **Epic 47** — evidence-linked Ministry Assistant and organisational Bible Study (read-only).
+- **Epic 48** — media/clip discovery aligned to service evidence with reviewed export.
+- **Epic 49** — contextual presentation intelligence: suggestion-only cues first, calibrated actions later.
 - **Epic 50** — immediate recovery for invalid lyric replay, English ASR/stabilization, and live scripture query/ranking;
   semantic readiness and end-to-end/field calibration follow before beta or automation. Musical providers and lyric
   Auto-select/Auto-display remain later fail-closed stages.
