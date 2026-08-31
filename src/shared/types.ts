@@ -70,6 +70,12 @@ export interface ProjectItem {
   loop?: boolean
   preload?: 'auto' | 'metadata' | 'none'
   scriptureSelection?: ScriptureSelection
+  /** Library song id when this agenda item was prepared from the catalog (VRS-172). */
+  librarySongId?: string | null
+  /** Pinned song version; required when songVersionPolicy is pinned. */
+  songVersionId?: string | null
+  /** Default at agenda prepare is pinned (VRS-172). */
+  songVersionPolicy?: 'pinned' | 'follow_latest'
 }
 
 // --- Slides ---
@@ -459,6 +465,8 @@ export interface SongWithTags {
   composer: string | null
   lyrics: string | null
   verseArrangement: string | null
+  /** Tip version pointer; null only before canonical migration. */
+  latestVersionId?: string | null
   isFavorite: boolean
   createdAt: Date
   updatedAt: Date

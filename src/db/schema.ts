@@ -15,7 +15,9 @@ export const songs = sqliteTable('songs', {
   artist: text('artist'),
   composer: text('composer'),
   lyrics: text('lyrics'),
-  verseArrangement: text('verse_arrangement'), // Example: V1 C V2 C B C
+  verseArrangement: text('verse_arrangement'), // Example: V1 C V2 C B C — latest projection
+  /** Tip pointer for follow_latest / dual-write (VRS-172). Nullable until first version exists. */
+  latestVersionId: text('latest_version_id'),
   isFavorite: integer('is_favorite', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
@@ -496,5 +498,124 @@ export const clockMappingSegments = sqliteTable(
       table.serviceRunId,
       table.observationEndUs
     )
+  })
+)
+
+// --- VRS-172 Canonical song / chord model ---
+
+export const songVersions = sqliteTable(
+  'song_versions',
+  {
+    id: text('id').primaryKey(),
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    label: text('label'),
+    originalKey: text('original_key'),
+    defaultKey: text('default_key'),
+    tempoBpm: integer('tempo_bpm'),
+    timeSignature: text('time_signature'),
+    /** Immutable flat projection snapshot for pinned historical reads (VRS-172). */
+    projectedLyrics: text('projected_lyrics'),
+    projectedVerseArrangement: text('projected_verse_arrangement'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    songIdx: index('song_versions_song_idx').on(table.songId)
+  })
+)
+
+export const songSectionDefinitions = sqliteTable(
+  'song_section_definitions',
+  {
+    id: text('id').primaryKey(),
+    songVersionId: text('song_version_id')
+      .notNull()
+      .references(() => songVersions.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    label: text('label').notNull(),
+    contentHash: text('content_hash').notNull(),
+    ordinal: integer('ordinal').notNull()
+  },
+  (table) => ({
+    versionIdx: index('song_section_definitions_version_idx').on(table.songVersionId)
+  })
+)
+
+export const lyricLines = sqliteTable(
+  'lyric_lines',
+  {
+    id: text('id').primaryKey(),
+    definitionId: text('definition_id')
+      .notNull()
+      .references(() => songSectionDefinitions.id, { onDelete: 'cascade' }),
+    ordinal: integer('ordinal').notNull(),
+    displayText: text('display_text').notNull(),
+    matchingText: text('matching_text').notNull()
+  },
+  (table) => ({
+    definitionIdx: index('lyric_lines_definition_idx').on(table.definitionId)
+  })
+)
+
+export const songArrangements = sqliteTable(
+  'song_arrangements',
+  {
+    id: text('id').primaryKey(),
+    songVersionId: text('song_version_id')
+      .notNull()
+      .references(() => songVersions.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(true)
+  },
+  (table) => ({
+    versionIdx: index('song_arrangements_version_idx').on(table.songVersionId)
+  })
+)
+
+export const songSectionOccurrences = sqliteTable(
+  'song_section_occurrences',
+  {
+    id: text('id').primaryKey(),
+    arrangementId: text('arrangement_id')
+      .notNull()
+      .references(() => songArrangements.id, { onDelete: 'cascade' }),
+    definitionId: text('definition_id')
+      .notNull()
+      .references(() => songSectionDefinitions.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    parseIndex: integer('parse_index').notNull(),
+    label: text('label').notNull().default('')
+  },
+  (table) => ({
+    arrangementIdx: index('song_section_occurrences_arrangement_idx').on(table.arrangementId)
+  })
+)
+
+export const chordEvents = sqliteTable(
+  'chord_events',
+  {
+    id: text('id').primaryKey(),
+    lineId: text('line_id')
+      .notNull()
+      .references(() => lyricLines.id, { onDelete: 'cascade' }),
+    anchorKind: text('anchor_kind').notNull(),
+    startOffset: integer('start_offset'),
+    endOffset: integer('end_offset'),
+    boundaryPosition: text('boundary_position'),
+    beat: real('beat'),
+    measure: integer('measure'),
+    sourceToken: text('source_token').notNull(),
+    status: text('status').notNull(),
+    rootPc: integer('root_pc'),
+    accidental: text('accidental'),
+    quality: text('quality'),
+    extensionsJson: text('extensions_json'),
+    bassRootPc: integer('bass_root_pc'),
+    bassAccidental: text('bass_accidental'),
+    warning: text('warning')
+  },
+  (table) => ({
+    lineIdx: index('chord_events_line_idx').on(table.lineId)
   })
 )
