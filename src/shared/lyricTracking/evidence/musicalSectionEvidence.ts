@@ -36,7 +36,10 @@ export interface MusicalSectionEvidenceProvider {
   isEnabled(): boolean
 }
 
-/** Measured strategy decision for VRS-170 (no viable packaged musical runtime). */
+/**
+ * Conservative VRS-170 ship decision: no provider had completed an audio/hardware benchmark.
+ * This is not a finding that all external runtimes are unsuitable.
+ */
 export type MusicalSectionStrategyDecision = 'reject' | 'select'
 
 export const MUSICAL_SECTION_STRATEGY: {
@@ -51,7 +54,7 @@ export const MUSICAL_SECTION_STRATEGY: {
   retainedPath: 'vad_only',
   sourceTicket: 'VRS-170',
   rationale:
-    'No packageable onset/chroma/fingerprint runtime measured in-repo. Energy/tempo cannot identify chorus; live fingerprinting is fragile for worship keys/tempos/arrangements; contention risk with ASR/render. Retain VAD silence_start/silence_end INSTRUMENTAL path.'
+    'No onset/chroma/fingerprint candidate completed an audio, packaging, or contention benchmark. Retain VAD silence_start/silence_end INSTRUMENTAL path until a provider beats it on held-out field audio.'
 }
 
 export function isMusicalSectionStrategySelected(): boolean {

@@ -5,7 +5,7 @@ export type LyricAutomationCapability =
   | 'auto_select_slides'
   | 'auto_display_lyrics'
 
-export type LyricCalibrationStatus = 'pass' | 'blocked'
+export type LyricCalibrationStatus = 'pass' | 'available_unvalidated' | 'blocked'
 
 export interface LyricCapabilityCalibration {
   status: LyricCalibrationStatus
@@ -23,8 +23,9 @@ export const LYRIC_AUTOMATION_CALIBRATION = {
   sourceTicket: 'VRS-169',
   capabilities: {
     suggestions_only: {
-      status: 'pass',
-      rationale: 'Synthetic corpus thresholds passed; operator-gated Suggestions Only.'
+      status: 'available_unvalidated',
+      rationale:
+        'Operator-gated Suggestions Only remains available; historical synthetic calibration is invalidated pending tracker-isolated replay.'
     },
     auto_select_slides: {
       status: 'blocked',

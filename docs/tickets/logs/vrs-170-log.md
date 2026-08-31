@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-170
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -10,7 +10,7 @@
 ## Design Review
 
 **Date:** 2026-08-31
-**Verdict:** **Proceed** (measured REJECT / VAD-only)
+**Verdict:** **Proceed** (conservative no-ship / VAD-only)
 
 ### Blocker status
 
@@ -42,8 +42,14 @@ No packageable onset/chroma/fingerprint musical runtime exists in-repo. Prototyp
 ## Strategy decision
 
 **Date:** 2026-08-31  
-**Decision:** **REJECT** musical section providers for v1  
+**Decision:** **DO NOT SHIP** a musical section provider in v1
 **Retained path:** VAD-only (`silence_start` / `silence_end` → `INSTRUMENTAL` / `REACQUIRING`)
+
+This was not a measured comparison of external runtimes. No candidate package was installed, no
+audio was processed, and no packaged-platform RTF/memory/contention benchmark was run. The evidence
+supported rejecting an **unmeasured production integration**, not concluding that all external
+runtimes were unsuitable. See `scripts/musical-section-benchmark/README.md` for the external survey
+and the benchmark required to revisit this decision.
 
 ### Candidates considered (not implemented)
 
@@ -79,4 +85,8 @@ Quality gates: typecheck, lint, musical/adaptive tracker unit tests.
 
 **Merged:** 2026-08-31 as PR #105 (`b5be8d8`).
 
-Shipped typed MusicalSectionEvidenceProvider + no-op with measured REJECT of musical providers. VAD-only INSTRUMENTAL path retained; Epic 31 core delivery complete.
+Shipped typed `MusicalSectionEvidenceProvider` plus a no-op implementation and made the
+conservative decision not to ship an unmeasured provider. No external candidate was installed or
+benchmarked, so this is not evidence that available runtimes are unsuitable. VAD-only
+`INSTRUMENTAL` handling remains the v1 path; the required comparison is documented in
+`scripts/musical-section-benchmark/README.md`.

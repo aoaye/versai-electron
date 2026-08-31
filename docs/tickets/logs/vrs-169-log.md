@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-169
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -93,11 +93,11 @@ Missing vs ticket case list: no consented noisy-vocal / mid-song-start field ses
 
 ### Capability gates
 
-| Capability            | Decision             | Rationale                                                                                                                        |
-| --------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Suggestions Only      | **PASS** (synthetic) | Zero false advances; aggregate thresholds pass; Suggestions Only remains operator-gated. Weak cases documented; no field corpus. |
-| Auto-select (Preview) | **BLOCKED**          | No consented service/rehearsal calibration; false matches and weak reacquisition/chorus cases remain.                            |
-| Auto-display (Live)   | **BLOCKED**          | Same as auto-select; Live mutation requires field-proven gates (VRS-171).                                                        |
+| Capability            | Decision                     | Rationale                                                                                                                       |
+| --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Suggestions Only      | **AVAILABLE (uncalibrated)** | Operator confirmation prevents automatic Preview/Live mutation. The historical synthetic threshold result is invalidated below. |
+| Auto-select (Preview) | **BLOCKED**                  | No consented service/rehearsal calibration; false matches and weak reacquisition/chorus cases remain.                           |
+| Auto-display (Live)   | **BLOCKED**                  | Same as auto-select; Live mutation requires field-proven gates (VRS-171).                                                       |
 
 ### Known weak cases
 
@@ -130,7 +130,9 @@ Missing vs ticket case list: no consented noisy-vocal / mid-song-start field ses
 
 **Overall:** **PASS**
 
-Quality gates: `npm run typecheck`, `npm run lint`, `npm test` (1448 passed), `benchmark:lyric-following -- --tracker adaptive-tracker-v1` → Thresholds PASS.
+Quality gates at implementation time: `npm run typecheck`, `npm run lint`, `npm test` (1448 passed).
+`benchmark:lyric-following -- --tracker adaptive-tracker-v1` printed Thresholds PASS, but the
+post-completion audit below invalidated that result as calibration evidence.
 
 ---
 
@@ -138,4 +140,26 @@ Quality gates: `npm run typecheck`, `npm run lint`, `npm test` (1448 passed), `b
 
 **Merged:** 2026-08-31 as PR #103 (`fbb1e56`).
 
-Shipped opt-in lyric tracking diagnostics (settings gate), redacted-by-default export with raw-text consent, coordinator ring-buffer traces correlated via `parentTraceId`/`displayedSlideId`, and synthetic calibration with threshold regression gates. Capability decisions: Suggestions Only PASS; auto-select and auto-display BLOCKED for VRS-171.
+Shipped opt-in lyric tracking diagnostics (settings gate), redacted-by-default export with raw-text
+consent, coordinator ring-buffer traces correlated via `parentTraceId`/`displayedSlideId`, and
+synthetic threshold regression infrastructure. Suggestions Only remains available because every cue
+requires operator confirmation; auto-select and auto-display remain BLOCKED for VRS-171.
+
+**Post-completion methodology correction (2026-08-31):**
+
+Only the checked-in synthetic corpus ran; no consented local session or packaged-hardware matrix
+ran. The audit also found that `runLyricFollowingHarness` reuses one adaptive tracker across cases
+while each case restarts at `tMs = 0`. Later reset commands can be rejected as out-of-order,
+corrupting later-case predictions and allowing empty scoring paths to default to perfect values.
+The historical threshold PASS is therefore invalid as release-calibration evidence.
+
+The scorer also has known limitations: endpoint-only interval sampling, macro-averaging cases with
+different sample counts, `trackingCoverage` duplicating line accuracy, no-sample
+transition/reacquisition latency appearing as zero, and a confidence score that does not use actual
+position correctness for TRACKING intervals. In particular, the historical 100% abstention, 0 ms
+reacquisition, and 99.3% confidence-calibration values must not be interpreted literally.
+
+Auto-select and Auto-display remain BLOCKED pending corrected metrics, decision-level simulation,
+held-out consented field data, packaged-target contention tests, and shadow/canary evidence. Full
+methodology and metric definitions are documented in
+`scripts/lyric-following-benchmark/README.md`.
