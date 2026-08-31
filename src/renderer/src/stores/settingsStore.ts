@@ -92,6 +92,16 @@ export interface SettingsState {
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
   lyricTrackingDiagnosticsEnabled: boolean
+  ltcEnabled: boolean
+  ltcAudioDeviceId: string
+  ltcChannelIndex: number
+  ltcExpectedFrameRate: NonNullable<AppSettings['ltcExpectedFrameRate']>
+  mtcEnabled: boolean
+  mtcMidiPortId: string
+  mtcExpectedFrameRate: NonNullable<AppSettings['mtcExpectedFrameRate']>
+  timeCodeUserOffsetUs: number
+  timeCodeFreewheelMs: number
+  timeCodeDiagnosticsEnabled: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -208,6 +218,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
   lyricTrackingDiagnosticsEnabled: false,
+  ltcEnabled: false,
+  ltcAudioDeviceId: '',
+  ltcChannelIndex: 0,
+  ltcExpectedFrameRate: 'auto',
+  mtcEnabled: false,
+  mtcMidiPortId: '',
+  mtcExpectedFrameRate: 'auto',
+  timeCodeUserOffsetUs: 0,
+  timeCodeFreewheelMs: 2000,
+  timeCodeDiagnosticsEnabled: false,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -382,6 +402,25 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
+        ltcEnabled: res.data.ltcEnabled === true,
+        ltcAudioDeviceId: res.data.ltcAudioDeviceId ?? '',
+        ltcChannelIndex:
+          typeof res.data.ltcChannelIndex === 'number' && res.data.ltcChannelIndex >= 0
+            ? Math.floor(res.data.ltcChannelIndex)
+            : 0,
+        ltcExpectedFrameRate: res.data.ltcExpectedFrameRate ?? 'auto',
+        mtcEnabled: res.data.mtcEnabled === true,
+        mtcMidiPortId: res.data.mtcMidiPortId ?? '',
+        mtcExpectedFrameRate: res.data.mtcExpectedFrameRate ?? 'auto',
+        timeCodeUserOffsetUs:
+          typeof res.data.timeCodeUserOffsetUs === 'number'
+            ? Math.trunc(res.data.timeCodeUserOffsetUs)
+            : 0,
+        timeCodeFreewheelMs:
+          typeof res.data.timeCodeFreewheelMs === 'number' && res.data.timeCodeFreewheelMs >= 0
+            ? Math.max(0, Math.floor(res.data.timeCodeFreewheelMs))
+            : 2000,
+        timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
         outputs: normalizeOutputs(
           (legacyPatch.outputs as AppSettings['outputs']) ?? res.data.outputs,
           get().outputs || DEFAULT_OUTPUTS

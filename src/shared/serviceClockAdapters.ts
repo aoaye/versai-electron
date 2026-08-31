@@ -123,6 +123,82 @@ export function mediaPtsAdapter(input: {
   })
 }
 
+/**
+ * SMPTE LTC frame index → service µs. `frameRate` is the nominal integer rate
+ * (24/25/30) — 23.976/29.97 both project to their nominal via `driftEstimate`
+ * when needed, but this adapter is intentionally straight for the ticket.
+ */
+export function ltcFrameAdapter(input: {
+  serviceRunId: string
+  sourceId: string
+  frameAnchor: number
+  frameRate: number
+  dropFrame?: boolean
+  serviceUsAnchor: ServiceTimeUs
+  offsetUs?: ServiceTimeUs
+  uncertaintyUs?: ServiceTimeUs
+  quality?: number
+  discontinuityReason?: string | null
+  supersedesSegmentId?: string | null
+  driftEstimate?: number
+}): ClockMappingSegmentInput {
+  if (!(input.frameRate > 0)) {
+    throw new Error('ltcFrameAdapter requires a positive frameRate')
+  }
+  return baseSegment({
+    serviceRunId: input.serviceRunId,
+    sourceKind: 'LTC_FRAME',
+    sourceId: input.sourceId,
+    sourceUnit: 'frames',
+    sourceAnchor: input.frameAnchor,
+    serviceUsAnchor: input.serviceUsAnchor,
+    frameRate: input.frameRate,
+    dropFrame: input.dropFrame ?? false,
+    offsetUs: input.offsetUs,
+    uncertaintyUs: input.uncertaintyUs ?? Math.ceil(1_000_000 / input.frameRate),
+    quality: input.quality ?? 1,
+    discontinuityReason: input.discontinuityReason,
+    supersedesSegmentId: input.supersedesSegmentId,
+    driftEstimate: input.driftEstimate
+  })
+}
+
+/** MIDI Time Code frame index → service µs. */
+export function mtcFrameAdapter(input: {
+  serviceRunId: string
+  sourceId: string
+  frameAnchor: number
+  frameRate: number
+  dropFrame?: boolean
+  serviceUsAnchor: ServiceTimeUs
+  offsetUs?: ServiceTimeUs
+  uncertaintyUs?: ServiceTimeUs
+  quality?: number
+  discontinuityReason?: string | null
+  supersedesSegmentId?: string | null
+  driftEstimate?: number
+}): ClockMappingSegmentInput {
+  if (!(input.frameRate > 0)) {
+    throw new Error('mtcFrameAdapter requires a positive frameRate')
+  }
+  return baseSegment({
+    serviceRunId: input.serviceRunId,
+    sourceKind: 'MTC_FRAME',
+    sourceId: input.sourceId,
+    sourceUnit: 'frames',
+    sourceAnchor: input.frameAnchor,
+    serviceUsAnchor: input.serviceUsAnchor,
+    frameRate: input.frameRate,
+    dropFrame: input.dropFrame ?? false,
+    offsetUs: input.offsetUs,
+    uncertaintyUs: input.uncertaintyUs ?? Math.ceil(1_000_000 / input.frameRate),
+    quality: input.quality ?? 1,
+    discontinuityReason: input.discontinuityReason,
+    supersedesSegmentId: input.supersedesSegmentId,
+    driftEstimate: input.driftEstimate
+  })
+}
+
 /** Transcript-relative milliseconds → service µs. */
 export function transcriptMsAdapter(input: {
   serviceRunId: string

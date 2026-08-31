@@ -17,6 +17,7 @@ import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
+import { useTimeCodeIngest } from './hooks/useTimeCodeIngest'
 import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
@@ -134,6 +135,7 @@ function App(): React.JSX.Element {
   const { toast } = useToast()
   useLiveAudioCapture()
   useLiveTranscription()
+  useTimeCodeIngest()
   useLiveSuggestions()
   useTranscriptionContext()
 

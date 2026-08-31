@@ -31,6 +31,20 @@ export interface AudioSectionProps {
   matchingIds: Set<string> | null
 }
 
+type TimeCodeFrameRateSetting = NonNullable<
+  ReturnType<typeof useSettingsStore.getState>['ltcExpectedFrameRate']
+>
+
+const FRAME_RATE_OPTIONS: Array<{ value: TimeCodeFrameRateSetting; label: string }> = [
+  { value: 'auto', label: 'Auto' },
+  { value: '23.976', label: '23.976 fps' },
+  { value: '24', label: '24 fps' },
+  { value: '25', label: '25 fps' },
+  { value: '29.97-ND', label: '29.97 fps (non-drop)' },
+  { value: '29.97-DF', label: '29.97 fps (drop-frame)' },
+  { value: '30', label: '30 fps' }
+]
+
 export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const {
     audioCaptureEnabled,
@@ -46,6 +60,16 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     automationLevel,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
+    ltcEnabled,
+    ltcAudioDeviceId,
+    ltcChannelIndex,
+    ltcExpectedFrameRate,
+    mtcEnabled,
+    mtcMidiPortId,
+    mtcExpectedFrameRate,
+    timeCodeUserOffsetUs,
+    timeCodeFreewheelMs,
+    timeCodeDiagnosticsEnabled,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
@@ -537,6 +561,289 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           data-testid="service-recording-max-gb"
           className="mt-2xs max-w-[8rem] h-8 text-xs"
         />
+      </SettingsRow>
+
+      <SettingsRow id="time-code-ltc-enabled" visible={show('time-code-ltc-enabled')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="time-code-ltc-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Ingest SMPTE LTC
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Decode SMPTE LTC from a selected audio channel. Off by default. Never advances slides
+              or seeks media in this release.
+            </p>
+          </div>
+          <Switch
+            id="time-code-ltc-toggle"
+            checked={ltcEnabled === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ ltcEnabled: checked })
+            }}
+            aria-label="Ingest SMPTE LTC"
+            data-testid="time-code-ltc-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="time-code-ltc-device" visible={show('time-code-ltc-device')}>
+        <Label className="text-xs font-semibold text-text-secondary">
+          LTC device filter (optional)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          LTC decodes from the selected channel of your live capture device — VersAI does not open a
+          second input stack. Leave this on &ldquo;No device selected&rdquo; for LTC to follow
+          whatever input the live capture uses. Pick a device here to require an exact match; if it
+          disagrees with the live capture device, LTC reports DISCONNECTED instead of silently
+          reading the wrong input.
+        </p>
+        <Select
+          value={ltcAudioDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID}
+          onValueChange={(value) => {
+            void updateSettings({
+              ltcAudioDeviceId: value === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? '' : value
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="LTC audio device"
+            data-testid="time-code-ltc-device-select"
+          >
+            <SelectValue placeholder="No device selected" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SYSTEM_DEFAULT_AUDIO_DEVICE_ID}>No device selected</SelectItem>
+            {devices
+              .filter(
+                (device) => device.deviceId && device.deviceId !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+              )
+              .map((device) => (
+                <SelectItem key={device.deviceId} value={device.deviceId}>
+                  {device.label}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="time-code-ltc-channel" visible={show('time-code-ltc-channel')}>
+        <Label
+          htmlFor="time-code-ltc-channel"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          LTC channel index (primary control)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          0-based channel index within the live capture input. This is the primary LTC control: LTC
+          always taps the live capture device — the field above is only a device filter. Use the
+          topology inspector to identify which channel of your interface carries LTC.
+        </p>
+        <Input
+          id="time-code-ltc-channel"
+          type="number"
+          min={0}
+          max={63}
+          value={ltcChannelIndex ?? 0}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ ltcChannelIndex: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="LTC channel index"
+          data-testid="time-code-ltc-channel"
+          className="mt-2xs max-w-[8rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="time-code-ltc-frame-rate" visible={show('time-code-ltc-frame-rate')}>
+        <Label className="text-xs font-semibold text-text-secondary">LTC expected rate</Label>
+        <p className="text-[10px] text-text-muted">
+          Auto accepts whatever rate the decoder observes. Explicit rates flag mismatches in the
+          diagnostics panel.
+        </p>
+        <Select
+          value={ltcExpectedFrameRate ?? 'auto'}
+          onValueChange={(value) => {
+            void updateSettings({
+              ltcExpectedFrameRate: value as TimeCodeFrameRateSetting
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="LTC expected frame rate"
+            data-testid="time-code-ltc-frame-rate-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FRAME_RATE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="time-code-mtc-enabled" visible={show('time-code-mtc-enabled')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="time-code-mtc-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Ingest MIDI Time Code
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Decode MTC quarter-frame and full-frame messages on a Web MIDI port. Off by default.
+              Never advances slides or seeks media in this release.
+            </p>
+          </div>
+          <Switch
+            id="time-code-mtc-toggle"
+            checked={mtcEnabled === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ mtcEnabled: checked })
+            }}
+            aria-label="Ingest MIDI Time Code"
+            data-testid="time-code-mtc-toggle"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="time-code-mtc-port" visible={show('time-code-mtc-port')}>
+        <Label htmlFor="time-code-mtc-port" className="text-xs font-semibold text-text-secondary">
+          MTC MIDI port id
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Web MIDI port id (as reported by the browser). Leave blank to keep MTC inactive.
+        </p>
+        <Input
+          id="time-code-mtc-port"
+          type="text"
+          value={mtcMidiPortId ?? ''}
+          onChange={(event) => {
+            void updateSettings({ mtcMidiPortId: event.target.value })
+          }}
+          aria-label="MTC MIDI port id"
+          data-testid="time-code-mtc-port"
+          className="mt-2xs max-w-sm h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="time-code-mtc-frame-rate" visible={show('time-code-mtc-frame-rate')}>
+        <Label className="text-xs font-semibold text-text-secondary">MTC expected rate</Label>
+        <p className="text-[10px] text-text-muted">
+          Full-frame SysEx and quarter-frame messages carry a 2-bit rate. Auto trusts the sender.
+        </p>
+        <Select
+          value={mtcExpectedFrameRate ?? 'auto'}
+          onValueChange={(value) => {
+            void updateSettings({
+              mtcExpectedFrameRate: value as TimeCodeFrameRateSetting
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="MTC expected frame rate"
+            data-testid="time-code-mtc-frame-rate-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FRAME_RATE_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="time-code-user-offset" visible={show('time-code-user-offset')}>
+        <Label
+          htmlFor="time-code-user-offset"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Operator time-code offset (µs)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Signed microsecond bias applied to external TC in diagnostics and mapping segments. Does
+          not alter the service clock.
+        </p>
+        <Input
+          id="time-code-user-offset"
+          type="number"
+          value={timeCodeUserOffsetUs ?? 0}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ timeCodeUserOffsetUs: Math.trunc(value) })
+          }}
+          aria-label="Time-code operator offset in microseconds"
+          data-testid="time-code-user-offset"
+          className="mt-2xs max-w-[10rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="time-code-freewheel-ms" visible={show('time-code-freewheel-ms')}>
+        <Label
+          htmlFor="time-code-freewheel-ms"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Freewheel duration (ms)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          How long each provider may continue reporting frames after signal loss before its mapping
+          segment closes. Default 2000 ms.
+        </p>
+        <Input
+          id="time-code-freewheel-ms"
+          type="number"
+          min={0}
+          max={30000}
+          value={timeCodeFreewheelMs ?? 2000}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ timeCodeFreewheelMs: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="Time-code freewheel duration in milliseconds"
+          data-testid="time-code-freewheel-ms"
+          className="mt-2xs max-w-[10rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="time-code-diagnostics" visible={show('time-code-diagnostics')}>
+        <div className="flex items-center justify-between gap-sm max-w-lg">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="time-code-diagnostics-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Time code diagnostics
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Operator-only read-out of LTC / MTC lock, drift, offset, and errors. No slide or media
+              automation is exposed by this panel.
+            </p>
+          </div>
+          <Switch
+            id="time-code-diagnostics-toggle"
+            checked={timeCodeDiagnosticsEnabled === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ timeCodeDiagnosticsEnabled: checked })
+            }}
+            aria-label="Time code diagnostics"
+            data-testid="time-code-diagnostics-toggle"
+          />
+        </div>
       </SettingsRow>
 
       <SettingsRow id="service-recording-wipe" visible={show('service-recording-wipe')}>

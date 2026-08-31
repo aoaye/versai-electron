@@ -244,6 +244,66 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['recording', 'wipe', 'delete', 'clear', 'archive']
   },
   {
+    id: 'time-code-ltc-enabled',
+    section: 'audio',
+    label: 'Ingest SMPTE LTC',
+    keywords: ['ltc', 'smpte', 'time code', 'timecode', 'audio', 'sync']
+  },
+  {
+    id: 'time-code-ltc-device',
+    section: 'audio',
+    label: 'LTC device filter',
+    keywords: ['ltc', 'device', 'input', 'audio', 'filter']
+  },
+  {
+    id: 'time-code-ltc-channel',
+    section: 'audio',
+    label: 'LTC channel index',
+    keywords: ['ltc', 'channel', 'index', 'primary']
+  },
+  {
+    id: 'time-code-ltc-frame-rate',
+    section: 'audio',
+    label: 'LTC expected rate',
+    keywords: ['ltc', 'frame rate', '30', '29.97', 'drop-frame', 'df']
+  },
+  {
+    id: 'time-code-mtc-enabled',
+    section: 'audio',
+    label: 'Ingest MIDI Time Code',
+    keywords: ['mtc', 'midi', 'time code', 'timecode', 'sync', 'quarter frame']
+  },
+  {
+    id: 'time-code-mtc-port',
+    section: 'audio',
+    label: 'MTC MIDI port id',
+    keywords: ['mtc', 'midi', 'port', 'web midi']
+  },
+  {
+    id: 'time-code-mtc-frame-rate',
+    section: 'audio',
+    label: 'MTC expected rate',
+    keywords: ['mtc', 'frame rate', 'sysex', 'quarter frame']
+  },
+  {
+    id: 'time-code-user-offset',
+    section: 'audio',
+    label: 'Operator time-code offset',
+    keywords: ['offset', 'bias', 'µs', 'microseconds', 'lag']
+  },
+  {
+    id: 'time-code-freewheel-ms',
+    section: 'audio',
+    label: 'Freewheel duration',
+    keywords: ['freewheel', 'lost', 'timeout', 'ms']
+  },
+  {
+    id: 'time-code-diagnostics',
+    section: 'audio',
+    label: 'Time code diagnostics',
+    keywords: ['diagnostics', 'time code', 'timecode', 'lock', 'drift', 'freewheel']
+  },
+  {
     id: 'keyboard-shortcuts',
     section: 'shortcuts',
     label: 'Custom Keyboard Shortcuts',
