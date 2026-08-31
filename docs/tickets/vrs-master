@@ -569,9 +569,10 @@ lyrics resolve the song row; plain-text cues share display-fit.
 Max characters, words, or lines per slide; two-line song verse slides; per-template overrides.
 Honour `splitRules` before measurement pagination; section-aware song boundaries.
 
-### VRS-160 — Verify Authoring Fidelity, Accessibility, Migration, and Performance
+### VRS-160 — Verify Authoring Fidelity, Accessibility, Migration, and Performance (In progress)
 End-to-end migrations, visual regressions, complex-script/RTL coverage, missing font/asset recovery, large-deck
 performance, output parity, live-output isolation, and proof that all authoring tools remain Core Free.
+**Design review (2026-08-31):** Split — epic verification spans multiple concerns; see `docs/tickets/logs/vrs-160-log.md`.
 
 ---
 
