@@ -6,6 +6,7 @@ import type {
   LyricFollowingTracker,
   ReplayOperatorEvent,
   ReplayTranscriptEvent,
+  TrackerResetReceipt,
   TrackerPrediction
 } from './types'
 
@@ -41,11 +42,12 @@ export class LexicalBaselineTracker implements LyricFollowingTracker {
     this.forwardWindow = options?.forwardWindow ?? 6
   }
 
-  reset(document: LyricTrackingDocument): void {
+  reset(document: LyricTrackingDocument): TrackerResetReceipt {
     this.positions = buildOrderedLyricPositions(document)
     this.currentLineIndex = 0
     this.lastCommitted = ''
     this.inSilence = false
+    return { accepted: true, tMs: 0, sourceRevision: document.sourceRevision }
   }
 
   ingestOperator(event: ReplayOperatorEvent): TrackerPrediction | null {
@@ -53,17 +55,17 @@ export class LexicalBaselineTracker implements LyricFollowingTracker {
       const targetIndex = this.resolveJumpTarget(event)
       if (targetIndex !== null) {
         this.currentLineIndex = targetIndex
-        return this.prediction(event.tMs, 'TRACKING', 0)
+        return this.prediction(event.tMs, 'TRACKING', null)
       }
-      return this.prediction(event.tMs, 'REACQUIRING', 0, 0.2)
+      return this.prediction(event.tMs, 'REACQUIRING', null, 0.2)
     }
     if (event.type === 'silence_start') {
       this.inSilence = true
-      return this.prediction(event.tMs, 'INSTRUMENTAL', 0, 0.9)
+      return this.prediction(event.tMs, 'INSTRUMENTAL', null, 0.9)
     }
     if (event.type === 'silence_end') {
       this.inSilence = false
-      return this.prediction(event.tMs, 'REACQUIRING', 0, 0.4)
+      return this.prediction(event.tMs, 'REACQUIRING', null, 0.4)
     }
     return null
   }
@@ -74,25 +76,25 @@ export class LexicalBaselineTracker implements LyricFollowingTracker {
     this.lastCommitted = committed
 
     if (!committedNorm.trim()) {
-      return this.prediction(event.tMs, this.inSilence ? 'INSTRUMENTAL' : 'UNCERTAIN', 0, 0.1)
+      return this.prediction(event.tMs, this.inSilence ? 'INSTRUMENTAL' : 'UNCERTAIN', null, 0.1)
     }
 
     if (this.positions.length === 0) {
-      return this.prediction(event.tMs, 'UNCERTAIN', 0, 0)
+      return this.prediction(event.tMs, 'UNCERTAIN', null, 0)
     }
 
     const best = this.findBestMatch(committedNorm)
     if (!best || best.score < this.minMatchScore) {
       if (!best || best.score === 0) {
-        return this.prediction(event.tMs, 'UNCERTAIN', 0, 0.1)
+        return this.prediction(event.tMs, 'UNCERTAIN', null, 0.1)
       }
-      return this.prediction(event.tMs, 'AD_LIB', 0, 0.15)
+      return this.prediction(event.tMs, 'AD_LIB', null, 0.15)
     }
 
     this.inSilence = false
 
     this.currentLineIndex = best.index
-    return this.prediction(event.tMs, 'TRACKING', 0, Math.min(1, best.score / 10))
+    return this.prediction(event.tMs, 'TRACKING', null, Math.min(1, best.score / 10))
   }
 
   private findBestMatch(committedNorm: string): { index: number; score: number } | null {
@@ -128,7 +130,7 @@ export class LexicalBaselineTracker implements LyricFollowingTracker {
   private prediction(
     tMs: number,
     state: LyricFollowingState,
-    processingLatencyMs: number,
+    processingLatencyMs: number | null,
     confidence = 0.7
   ): TrackerPrediction {
     const pos = this.positions[this.currentLineIndex]

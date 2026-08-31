@@ -1,0 +1,3934 @@
+{
+  "aggregate": {
+    "abstentionPrecision": 1,
+    "abstentionRecall": 0.9655172413793104,
+    "brierScore": 0.6109194615286052,
+    "calibrationBins": [
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0,
+        "meanConfidence": null,
+        "upper": 0.1,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": 1,
+        "confidenceWeightMs": 350,
+        "correctWeightMs": 2800,
+        "lower": 0.1,
+        "meanConfidence": 0.125,
+        "upper": 0.2,
+        "upperInclusive": false,
+        "weightMs": 2800
+      },
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0.2,
+        "meanConfidence": null,
+        "upper": 0.3,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0.3,
+        "meanConfidence": null,
+        "upper": 0.4,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0.4,
+        "meanConfidence": null,
+        "upper": 0.5,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0.5,
+        "meanConfidence": null,
+        "upper": 0.6,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": 1,
+        "confidenceWeightMs": 1021.0606060606062,
+        "correctWeightMs": 1500,
+        "lower": 0.6,
+        "meanConfidence": 0.6807070707070708,
+        "upper": 0.7,
+        "upperInclusive": false,
+        "weightMs": 1500
+      },
+      {
+        "accuracy": null,
+        "confidenceWeightMs": 0,
+        "correctWeightMs": 0,
+        "lower": 0.7,
+        "meanConfidence": null,
+        "upper": 0.8,
+        "upperInclusive": false,
+        "weightMs": 0
+      },
+      {
+        "accuracy": 0.23076923076923078,
+        "confidenceWeightMs": 2137.5,
+        "correctWeightMs": 600,
+        "lower": 0.8,
+        "meanConfidence": 0.8221153846153846,
+        "upper": 0.9,
+        "upperInclusive": false,
+        "weightMs": 2600
+      },
+      {
+        "accuracy": 0.3,
+        "confidenceWeightMs": 6000,
+        "correctWeightMs": 1800,
+        "lower": 0.9,
+        "meanConfidence": 1,
+        "upper": 1,
+        "upperInclusive": true,
+        "weightMs": 6000
+      }
+    ],
+    "calibrationCoverage": 1,
+    "caseCount": 10,
+    "expectedCalibrationError": 0.6718170072821236,
+    "falseAdvanceCount": 1,
+    "falseMatchCount": 9,
+    "lineAccuracy": 0.39,
+    "observations": {
+      "processingLatency": {
+        "meanMs": null,
+        "mode": "disabled",
+        "nondeterministic": false,
+        "p50Ms": null,
+        "p95Ms": null,
+        "sampleCount": 0,
+        "samplesMs": [],
+        "totalMs": 0
+      }
+    },
+    "recoveryLatencyMeanMs": 0,
+    "recoverySuccessRate": 0.5,
+    "sectionAccuracy": 0.8,
+    "semanticsId": "lyric-following-duration-v2",
+    "slideAccuracy": 0.8,
+    "trackingCoverage": 1,
+    "transitionLatencyMeanMs": 0,
+    "transitionSuccessRate": 0.25,
+    "version": 2,
+    "weights": {
+      "abstentionEligibleDurationMs": 12900,
+      "abstentionFnMs": 100,
+      "abstentionFpMs": 0,
+      "abstentionTpMs": 2800,
+      "abstentionUncoveredDurationMs": 0,
+      "calibrationEligibleDurationMs": 12900,
+      "calibrationSquaredErrorWeight": 7880.861053719008,
+      "calibrationUncoveredDurationMs": 0,
+      "calibrationWeightMs": 12900,
+      "excludedReacquiringDurationMs": 1200,
+      "labelledDurationMs": 14100,
+      "lineCorrectDurationMs": 3900,
+      "recoveryAttempts": 2,
+      "recoverySuccessLatencyTotalMs": 0,
+      "recoverySuccesses": 1,
+      "sectionCorrectDurationMs": 8000,
+      "slideCorrectDurationMs": 8000,
+      "trackingDurationMs": 10000,
+      "trackingUncoveredDurationMs": 0,
+      "transitionAttempts": 4,
+      "transitionSuccessLatencyTotalMs": 0,
+      "transitionSuccesses": 1,
+      "validTrackingDurationMs": 10000
+    }
+  },
+  "configuration": {
+    "fixturePath": "fixtures/synthetic-corpus.v2.json",
+    "platform": "node",
+    "trackerId": "evidence-matcher-v1"
+  },
+  "evidenceDesignation": "synthetic-regression",
+  "generatedAt": "1970-01-01T00:00:00.000Z",
+  "metrics": [
+    {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 0.8,
+      "brierScore": 0.8766666666666667,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 60,
+          "correctWeightMs": 400,
+          "lower": 0.1,
+          "meanConfidence": 0.15,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 400
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 500,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 500
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "ad-lib",
+      "expectedCalibrationError": 0.9333333333333333,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "ad_lib",
+      "scoringEvidence": {
+        "caseId": "ad-lib",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-adlib:cfc99816:occ:1:L1",
+                "occurrenceId": "song-adlib:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 400,
+            "startMs": 0,
+            "state": "TRACKING"
+          },
+          {
+            "acceptable": [],
+            "endMs": 900,
+            "startMs": 400,
+            "state": "AD_LIB"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 1,
+            "lineId": "song-adlib:cfc99816:occ:1:L0",
+            "occurrenceId": "song-adlib:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 0
+          },
+          {
+            "confidence": 0.15,
+            "lineId": null,
+            "occurrenceId": null,
+            "processingLatencyMs": null,
+            "slideId": null,
+            "state": "AD_LIB",
+            "tMs": 500
+          }
+        ],
+        "scenarioClass": "ad_lib"
+      },
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 900,
+        "abstentionFnMs": 100,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 400,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 900,
+        "calibrationSquaredErrorWeight": 789,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 900,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 900,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 400,
+        "slideCorrectDurationMs": 400,
+        "trackingDurationMs": 400,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 400
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.10182047750229563,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 680.909090909091,
+          "correctWeightMs": 1000,
+          "lower": 0.6,
+          "meanConfidence": 0.680909090909091,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "asr-substitutions",
+      "expectedCalibrationError": 0.319090909090909,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": 1,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "asr_noise",
+      "scoringEvidence": {
+        "caseId": "asr-substitutions",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-asr:cfc99816:occ:0:L0",
+                "occurrenceId": "song-asr:cfc99816:occ:0",
+                "slideId": "replay-1"
+              },
+              {
+                "lineId": "song-asr:cfc99816:occ:0:L1",
+                "occurrenceId": "song-asr:cfc99816:occ:0",
+                "slideId": "replay-1"
+              },
+              {
+                "lineId": "song-asr:cfc99816:occ:1:L0",
+                "occurrenceId": "song-asr:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1000,
+            "startMs": 0,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 0.6803030303030304,
+            "lineId": "song-asr:cfc99816:occ:0:L0",
+            "occurrenceId": "song-asr:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 0
+          },
+          {
+            "confidence": 0.6833333333333333,
+            "lineId": "song-asr:cfc99816:occ:0:L1",
+            "occurrenceId": "song-asr:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 800
+          }
+        ],
+        "scenarioClass": "asr_noise"
+      },
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 101.82047750229563,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 1000,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.36024123048668505,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 340.1515151515152,
+          "correctWeightMs": 500,
+          "lower": 0.6,
+          "meanConfidence": 0.6803030303030304,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 500
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0.375,
+          "confidenceWeightMs": 660,
+          "correctWeightMs": 300,
+          "lower": 0.8,
+          "meanConfidence": 0.825,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 800
+        },
+        {
+          "accuracy": 0.5833333333333334,
+          "confidenceWeightMs": 1200,
+          "correctWeightMs": 700,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1200
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "clean-progression",
+      "expectedCalibrationError": 0.4079393939393939,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 2,
+      "lineAccuracy": 0.6,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "clean_vocals",
+      "scoringEvidence": {
+        "caseId": "clean-progression",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-clean:cfc99816:occ:0:L0",
+                "occurrenceId": "song-clean:cfc99816:occ:0",
+                "slideId": "replay-1"
+              },
+              {
+                "lineId": "song-clean:cfc99816:occ:0:L1",
+                "occurrenceId": "song-clean:cfc99816:occ:0",
+                "slideId": "replay-1"
+              }
+            ],
+            "endMs": 1500,
+            "startMs": 0,
+            "state": "TRACKING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-clean:cfc99816:occ:1:L0",
+                "occurrenceId": "song-clean:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1900,
+            "startMs": 1500,
+            "state": "TRACKING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-clean:cfc99816:occ:1:L1",
+                "occurrenceId": "song-clean:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 2500,
+            "startMs": 1900,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 0.6803030303030304,
+            "lineId": "song-clean:cfc99816:occ:0:L0",
+            "occurrenceId": "song-clean:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 0
+          },
+          {
+            "confidence": 1,
+            "lineId": "song-clean:cfc99816:occ:0:L0",
+            "occurrenceId": "song-clean:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 500
+          },
+          {
+            "confidence": 0.8250000000000001,
+            "lineId": "song-clean:cfc99816:occ:0:L1",
+            "occurrenceId": "song-clean:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 1200
+          },
+          {
+            "confidence": 1,
+            "lineId": "song-clean:cfc99816:occ:1:L0",
+            "occurrenceId": "song-clean:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 2000
+          }
+        ],
+        "scenarioClass": "clean_vocals"
+      },
+      "sectionAccuracy": 0.8,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.8,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [
+        {
+          "censorMs": 1900,
+          "intervalIndex": 1,
+          "latencyMs": null,
+          "outcome": "right_censored",
+          "startMs": 1500
+        },
+        {
+          "censorMs": 2500,
+          "intervalIndex": 2,
+          "latencyMs": null,
+          "outcome": "right_censored",
+          "startMs": 1900
+        }
+      ],
+      "transitionSuccessRate": 0,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 2500,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 2500,
+        "calibrationSquaredErrorWeight": 900.6030762167126,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 2500,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 2500,
+        "lineCorrectDurationMs": 1500,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 2000,
+        "slideCorrectDurationMs": 2000,
+        "trackingDurationMs": 2500,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 2,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 2500
+      }
+    },
+    {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.9366666666666666,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 40,
+          "correctWeightMs": 400,
+          "lower": 0.1,
+          "meanConfidence": 0.1,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 400
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 800,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 800
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "global-reacquire",
+      "expectedCalibrationError": 0.9666666666666667,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [
+        {
+          "censorMs": 1200,
+          "intervalIndex": 1,
+          "latencyMs": null,
+          "outcome": "right_censored",
+          "startMs": 400
+        }
+      ],
+      "recoverySuccessRate": 0,
+      "scenarioClass": "reacquisition",
+      "scoringEvidence": {
+        "caseId": "global-reacquire",
+        "groundTruth": [
+          {
+            "acceptable": [],
+            "endMs": 400,
+            "startMs": 0,
+            "state": "UNCERTAIN"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-reacquire:cfc99816:occ:1:L1",
+                "occurrenceId": "song-reacquire:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1200,
+            "startMs": 400,
+            "state": "REACQUIRING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-reacquire:cfc99816:occ:1:L1",
+                "occurrenceId": "song-reacquire:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 2000,
+            "startMs": 1200,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 0.1,
+            "lineId": null,
+            "occurrenceId": null,
+            "processingLatencyMs": null,
+            "slideId": null,
+            "state": "UNCERTAIN",
+            "tMs": 0
+          },
+          {
+            "confidence": 1,
+            "lineId": "song-reacquire:cfc99816:occ:1:L0",
+            "occurrenceId": "song-reacquire:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 500
+          }
+        ],
+        "scenarioClass": "reacquisition"
+      },
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1200,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 400,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1200,
+        "calibrationSquaredErrorWeight": 1124,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1200,
+        "excludedReacquiringDurationMs": 800,
+        "labelledDurationMs": 2000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 1,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 800,
+        "slideCorrectDurationMs": 800,
+        "trackingDurationMs": 800,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 800
+      }
+    },
+    {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.81,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 100,
+          "correctWeightMs": 1000,
+          "lower": 0.1,
+          "meanConfidence": 0.1,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "instrumental",
+      "expectedCalibrationError": 0.9,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": null,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "instrumental",
+      "scoringEvidence": {
+        "caseId": "instrumental",
+        "groundTruth": [
+          {
+            "acceptable": [],
+            "endMs": 1000,
+            "startMs": 0,
+            "state": "INSTRUMENTAL"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 0.9,
+            "lineId": null,
+            "occurrenceId": null,
+            "processingLatencyMs": null,
+            "slideId": null,
+            "state": "INSTRUMENTAL",
+            "tMs": 0
+          },
+          {
+            "confidence": 0.1,
+            "lineId": null,
+            "occurrenceId": null,
+            "processingLatencyMs": null,
+            "slideId": null,
+            "state": "INSTRUMENTAL",
+            "tMs": 0
+          }
+        ],
+        "scenarioClass": "instrumental"
+      },
+      "sectionAccuracy": null,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": null,
+      "trackingCoverage": null,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 1000,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 810,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 0,
+        "slideCorrectDurationMs": 0,
+        "trackingDurationMs": 0,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 0
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.4403906250000001,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0.375,
+          "confidenceWeightMs": 652.5,
+          "correctWeightMs": 300,
+          "lower": 0.8,
+          "meanConfidence": 0.815625,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 800
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "manual-jump",
+      "expectedCalibrationError": 0.44062500000000004,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0.375,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": 0,
+      "recoveryRecords": [
+        {
+          "censorMs": 1200,
+          "intervalIndex": 0,
+          "latencyMs": 0,
+          "outcome": "success",
+          "startMs": 800
+        }
+      ],
+      "recoverySuccessRate": 1,
+      "scenarioClass": "manual_jump",
+      "scoringEvidence": {
+        "caseId": "manual-jump",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-jump:cfc99816:occ:1:L0",
+                "occurrenceId": "song-jump:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1200,
+            "startMs": 800,
+            "state": "REACQUIRING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-jump:cfc99816:occ:1:L0",
+                "occurrenceId": "song-jump:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 2000,
+            "startMs": 1200,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 1,
+            "lineId": "song-jump:cfc99816:occ:1:L0",
+            "occurrenceId": "song-jump:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 0
+          },
+          {
+            "confidence": 0.8,
+            "lineId": "song-jump:cfc99816:occ:1:L0",
+            "occurrenceId": "song-jump:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 800
+          },
+          {
+            "confidence": 0.8250000000000001,
+            "lineId": "song-jump:cfc99816:occ:0:L1",
+            "occurrenceId": "song-jump:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 1500
+          }
+        ],
+        "scenarioClass": "manual_jump"
+      },
+      "sectionAccuracy": 0.375,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.375,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 800,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 800,
+        "calibrationSquaredErrorWeight": 352.31250000000006,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 800,
+        "excludedReacquiringDurationMs": 400,
+        "labelledDurationMs": 1200,
+        "lineCorrectDurationMs": 300,
+        "recoveryAttempts": 1,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 1,
+        "sectionCorrectDurationMs": 300,
+        "slideCorrectDurationMs": 300,
+        "trackingDurationMs": 800,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 800
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 1000,
+          "correctWeightMs": 1000,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1000
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "punctuation-case",
+      "expectedCalibrationError": 0,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": 1,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "normalization",
+      "scoringEvidence": {
+        "caseId": "punctuation-case",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-normalize:cfc99816:occ:0:L0",
+                "occurrenceId": "song-normalize:cfc99816:occ:0",
+                "slideId": "replay-1"
+              },
+              {
+                "lineId": "song-normalize:cfc99816:occ:0:L1",
+                "occurrenceId": "song-normalize:cfc99816:occ:0",
+                "slideId": "replay-1"
+              }
+            ],
+            "endMs": 1000,
+            "startMs": 0,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 1,
+            "lineId": "song-normalize:cfc99816:occ:0:L0",
+            "occurrenceId": "song-normalize:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 0
+          }
+        ],
+        "scenarioClass": "normalization"
+      },
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 0,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 1000,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.83225,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 825.0000000000001,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": 0.8250000000000001,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": 0.06666666666666667,
+          "confidenceWeightMs": 1500,
+          "correctWeightMs": 100,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1500
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "repeated-chorus",
+      "expectedCalibrationError": 0.89,
+      "falseAdvanceCount": 1,
+      "falseMatchCount": 3,
+      "lineAccuracy": 0.04,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "repeat",
+      "scoringEvidence": {
+        "caseId": "repeated-chorus",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-repeat:cfc99816:occ:1:L1",
+                "occurrenceId": "song-repeat:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 900,
+            "startMs": 0,
+            "state": "TRACKING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-repeat:cfc99816:occ:1:L0",
+                "occurrenceId": "song-repeat:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1900,
+            "startMs": 900,
+            "state": "TRACKING"
+          },
+          {
+            "acceptable": [
+              {
+                "lineId": "song-repeat:cfc99816:occ:1:L1",
+                "occurrenceId": "song-repeat:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 2500,
+            "startMs": 1900,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 1,
+            "lineId": "song-repeat:cfc99816:occ:1:L0",
+            "occurrenceId": "song-repeat:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 0
+          },
+          {
+            "confidence": 0.8250000000000001,
+            "lineId": "song-repeat:cfc99816:occ:0:L1",
+            "occurrenceId": "song-repeat:cfc99816:occ:0",
+            "processingLatencyMs": null,
+            "slideId": "replay-1",
+            "state": "TRACKING",
+            "tMs": 1000
+          },
+          {
+            "confidence": 1,
+            "lineId": "song-repeat:cfc99816:occ:1:L0",
+            "occurrenceId": "song-repeat:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 2000
+          }
+        ],
+        "scenarioClass": "repeat"
+      },
+      "sectionAccuracy": 0.6,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.6,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": 0,
+      "transitionRecords": [
+        {
+          "censorMs": 1900,
+          "intervalIndex": 1,
+          "latencyMs": 0,
+          "outcome": "success",
+          "startMs": 900
+        },
+        {
+          "censorMs": 2500,
+          "intervalIndex": 2,
+          "latencyMs": null,
+          "outcome": "right_censored",
+          "startMs": 1900
+        }
+      ],
+      "transitionSuccessRate": 0.5,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 2500,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 2500,
+        "calibrationSquaredErrorWeight": 2080.625,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 2500,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 2500,
+        "lineCorrectDurationMs": 100,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1500,
+        "slideCorrectDurationMs": 1500,
+        "trackingDurationMs": 2500,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 2,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 1,
+        "validTrackingDurationMs": 2500
+      }
+    },
+    {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 1,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 1000,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1000
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "skipped-verse",
+      "expectedCalibrationError": 1,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "skip",
+      "scoringEvidence": {
+        "caseId": "skipped-verse",
+        "groundTruth": [
+          {
+            "acceptable": [
+              {
+                "lineId": "song-skip:cfc99816:occ:1:L1",
+                "occurrenceId": "song-skip:cfc99816:occ:1",
+                "slideId": "replay-2"
+              }
+            ],
+            "endMs": 1000,
+            "startMs": 0,
+            "state": "TRACKING"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 1,
+            "lineId": "song-skip:cfc99816:occ:1:L0",
+            "occurrenceId": "song-skip:cfc99816:occ:1",
+            "processingLatencyMs": null,
+            "slideId": "replay-2",
+            "state": "TRACKING",
+            "tMs": 0
+          }
+        ],
+        "scenarioClass": "skip"
+      },
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 1000,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.7224999999999999,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 150,
+          "correctWeightMs": 1000,
+          "lower": 0.1,
+          "meanConfidence": 0.15,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseId": "wrong-song",
+      "expectedCalibrationError": 0.85,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": null,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoveryRecords": [],
+      "recoverySuccessRate": null,
+      "scenarioClass": "wrong_song",
+      "scoringEvidence": {
+        "caseId": "wrong-song",
+        "groundTruth": [
+          {
+            "acceptable": [],
+            "endMs": 1000,
+            "startMs": 0,
+            "state": "UNCERTAIN"
+          }
+        ],
+        "predictions": [
+          {
+            "confidence": 0.15,
+            "lineId": null,
+            "occurrenceId": null,
+            "processingLatencyMs": null,
+            "slideId": null,
+            "state": "AD_LIB",
+            "tMs": 0
+          }
+        ],
+        "scenarioClass": "wrong_song"
+      },
+      "sectionAccuracy": null,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": null,
+      "trackingCoverage": null,
+      "transitionLatencyMeanMs": null,
+      "transitionRecords": [],
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 1000,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 722.4999999999999,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 0,
+        "slideCorrectDurationMs": 0,
+        "trackingDurationMs": 0,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 0
+      }
+    }
+  ],
+  "perScenarioClass": {
+    "ad_lib": {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 0.8,
+      "brierScore": 0.8766666666666667,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 60,
+          "correctWeightMs": 400,
+          "lower": 0.1,
+          "meanConfidence": 0.15,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 400
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 500,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 500
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.9333333333333333,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 900,
+        "abstentionFnMs": 100,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 400,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 900,
+        "calibrationSquaredErrorWeight": 789,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 900,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 900,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 400,
+        "slideCorrectDurationMs": 400,
+        "trackingDurationMs": 400,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 400
+      }
+    },
+    "asr_noise": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.10182047750229563,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 680.909090909091,
+          "correctWeightMs": 1000,
+          "lower": 0.6,
+          "meanConfidence": 0.680909090909091,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.319090909090909,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": 1,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 101.82047750229563,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 1000,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    "clean_vocals": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.36024123048668505,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 340.1515151515152,
+          "correctWeightMs": 500,
+          "lower": 0.6,
+          "meanConfidence": 0.6803030303030304,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 500
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0.375,
+          "confidenceWeightMs": 660,
+          "correctWeightMs": 300,
+          "lower": 0.8,
+          "meanConfidence": 0.825,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 800
+        },
+        {
+          "accuracy": 0.5833333333333334,
+          "confidenceWeightMs": 1200,
+          "correctWeightMs": 700,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1200
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.4079393939393939,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 2,
+      "lineAccuracy": 0.6,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 0.8,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.8,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": 0,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 2500,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 2500,
+        "calibrationSquaredErrorWeight": 900.6030762167126,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 2500,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 2500,
+        "lineCorrectDurationMs": 1500,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 2000,
+        "slideCorrectDurationMs": 2000,
+        "trackingDurationMs": 2500,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 2,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 2500
+      }
+    },
+    "instrumental": {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.81,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 100,
+          "correctWeightMs": 1000,
+          "lower": 0.1,
+          "meanConfidence": 0.1,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.9,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": null,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": null,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": null,
+      "trackingCoverage": null,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 1000,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 810,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 0,
+        "slideCorrectDurationMs": 0,
+        "trackingDurationMs": 0,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 0
+      }
+    },
+    "manual_jump": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.4403906250000001,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0.375,
+          "confidenceWeightMs": 652.5,
+          "correctWeightMs": 300,
+          "lower": 0.8,
+          "meanConfidence": 0.815625,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 800
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.44062500000000004,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0.375,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": 0,
+      "recoverySuccessRate": 1,
+      "sectionAccuracy": 0.375,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.375,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 800,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 800,
+        "calibrationSquaredErrorWeight": 352.31250000000006,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 800,
+        "excludedReacquiringDurationMs": 400,
+        "labelledDurationMs": 1200,
+        "lineCorrectDurationMs": 300,
+        "recoveryAttempts": 1,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 1,
+        "sectionCorrectDurationMs": 300,
+        "slideCorrectDurationMs": 300,
+        "trackingDurationMs": 800,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 800
+      }
+    },
+    "normalization": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 1000,
+          "correctWeightMs": 1000,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1000
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": 1,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 0,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 1000,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    "reacquisition": {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.9366666666666666,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 40,
+          "correctWeightMs": 400,
+          "lower": 0.1,
+          "meanConfidence": 0.1,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 400
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 800,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 800
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.9666666666666667,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": 0,
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1200,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 400,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1200,
+        "calibrationSquaredErrorWeight": 1124,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1200,
+        "excludedReacquiringDurationMs": 800,
+        "labelledDurationMs": 2000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 1,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 800,
+        "slideCorrectDurationMs": 800,
+        "trackingDurationMs": 800,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 800
+      }
+    },
+    "repeat": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 0.83225,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 825.0000000000001,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": 0.8250000000000001,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": 0.06666666666666667,
+          "confidenceWeightMs": 1500,
+          "correctWeightMs": 100,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1500
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.89,
+      "falseAdvanceCount": 1,
+      "falseMatchCount": 3,
+      "lineAccuracy": 0.04,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 0.6,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 0.6,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": 0,
+      "transitionSuccessRate": 0.5,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 2500,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 2500,
+        "calibrationSquaredErrorWeight": 2080.625,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 2500,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 2500,
+        "lineCorrectDurationMs": 100,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1500,
+        "slideCorrectDurationMs": 1500,
+        "trackingDurationMs": 2500,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 2,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 1,
+        "validTrackingDurationMs": 2500
+      }
+    },
+    "skip": {
+      "abstentionPrecision": null,
+      "abstentionRecall": null,
+      "brierScore": 1,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.1,
+          "meanConfidence": null,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 0,
+          "confidenceWeightMs": 1000,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": 1,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 1000
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 1,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 1,
+      "lineAccuracy": 0,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": 1,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": 1,
+      "trackingCoverage": 1,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 0,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 1000,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 1000,
+        "slideCorrectDurationMs": 1000,
+        "trackingDurationMs": 1000,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 1000
+      }
+    },
+    "wrong_song": {
+      "abstentionPrecision": 1,
+      "abstentionRecall": 1,
+      "brierScore": 0.7224999999999999,
+      "calibrationBins": [
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0,
+          "meanConfidence": null,
+          "upper": 0.1,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": 1,
+          "confidenceWeightMs": 150,
+          "correctWeightMs": 1000,
+          "lower": 0.1,
+          "meanConfidence": 0.15,
+          "upper": 0.2,
+          "upperInclusive": false,
+          "weightMs": 1000
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.2,
+          "meanConfidence": null,
+          "upper": 0.3,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.3,
+          "meanConfidence": null,
+          "upper": 0.4,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.4,
+          "meanConfidence": null,
+          "upper": 0.5,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.5,
+          "meanConfidence": null,
+          "upper": 0.6,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.6,
+          "meanConfidence": null,
+          "upper": 0.7,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.7,
+          "meanConfidence": null,
+          "upper": 0.8,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.8,
+          "meanConfidence": null,
+          "upper": 0.9,
+          "upperInclusive": false,
+          "weightMs": 0
+        },
+        {
+          "accuracy": null,
+          "confidenceWeightMs": 0,
+          "correctWeightMs": 0,
+          "lower": 0.9,
+          "meanConfidence": null,
+          "upper": 1,
+          "upperInclusive": true,
+          "weightMs": 0
+        }
+      ],
+      "calibrationCoverage": 1,
+      "caseCount": 1,
+      "expectedCalibrationError": 0.85,
+      "falseAdvanceCount": 0,
+      "falseMatchCount": 0,
+      "lineAccuracy": null,
+      "observations": {
+        "processingLatency": {
+          "meanMs": null,
+          "mode": "disabled",
+          "nondeterministic": false,
+          "p50Ms": null,
+          "p95Ms": null,
+          "sampleCount": 0,
+          "samplesMs": [],
+          "totalMs": 0
+        }
+      },
+      "recoveryLatencyMeanMs": null,
+      "recoverySuccessRate": null,
+      "sectionAccuracy": null,
+      "semanticsId": "lyric-following-duration-v2",
+      "slideAccuracy": null,
+      "trackingCoverage": null,
+      "transitionLatencyMeanMs": null,
+      "transitionSuccessRate": null,
+      "version": 2,
+      "weights": {
+        "abstentionEligibleDurationMs": 1000,
+        "abstentionFnMs": 0,
+        "abstentionFpMs": 0,
+        "abstentionTpMs": 1000,
+        "abstentionUncoveredDurationMs": 0,
+        "calibrationEligibleDurationMs": 1000,
+        "calibrationSquaredErrorWeight": 722.4999999999999,
+        "calibrationUncoveredDurationMs": 0,
+        "calibrationWeightMs": 1000,
+        "excludedReacquiringDurationMs": 0,
+        "labelledDurationMs": 1000,
+        "lineCorrectDurationMs": 0,
+        "recoveryAttempts": 0,
+        "recoverySuccessLatencyTotalMs": 0,
+        "recoverySuccesses": 0,
+        "sectionCorrectDurationMs": 0,
+        "slideCorrectDurationMs": 0,
+        "trackingDurationMs": 0,
+        "trackingUncoveredDurationMs": 0,
+        "transitionAttempts": 0,
+        "transitionSuccessLatencyTotalMs": 0,
+        "transitionSuccesses": 0,
+        "validTrackingDurationMs": 0
+      }
+    }
+  },
+  "provenance": {
+    "createdAt": "2026-01-01T00:00:00.000Z",
+    "description": "Licence-safe synthetic worship-style lyrics authored for VersAI benchmark fixtures. No private recordings or transcripts.",
+    "licence": "CC0-1.0 (fixture text)",
+    "source": "synthetic"
+  },
+  "semanticsId": "lyric-following-duration-v2",
+  "version": 2,
+  "worstCases": {
+    "abstentionPrecision": "ad-lib",
+    "abstentionRecall": "ad-lib",
+    "brierScore": "skipped-verse",
+    "calibrationCoverage": "ad-lib",
+    "expectedCalibrationError": "skipped-verse",
+    "falseAdvanceCount": "repeated-chorus",
+    "falseMatchCount": "repeated-chorus",
+    "lineAccuracy": "ad-lib",
+    "recoveryLatencyMeanMs": "manual-jump",
+    "recoverySuccessRate": "global-reacquire",
+    "sectionAccuracy": "manual-jump",
+    "slideAccuracy": "manual-jump",
+    "trackingCoverage": "ad-lib",
+    "transitionLatencyMeanMs": "repeated-chorus",
+    "transitionSuccessRate": "clean-progression"
+  }
+}

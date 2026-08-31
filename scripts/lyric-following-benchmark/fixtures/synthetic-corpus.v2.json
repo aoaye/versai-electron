@@ -46,6 +46,7 @@
         }
       ],
       "id": "clean-progression",
+      "scenarioClass": "clean_vocals",
       "song": {
         "id": "song-clean",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -137,6 +138,7 @@
         }
       ],
       "id": "asr-substitutions",
+      "scenarioClass": "asr_noise",
       "song": {
         "id": "song-asr",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -214,6 +216,7 @@
         }
       ],
       "id": "repeated-chorus",
+      "scenarioClass": "repeat",
       "song": {
         "id": "song-repeat",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -281,6 +284,7 @@
         }
       ],
       "id": "skipped-verse",
+      "scenarioClass": "skip",
       "song": {
         "id": "song-skip",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -326,6 +330,7 @@
         }
       ],
       "id": "ad-lib",
+      "scenarioClass": "ad_lib",
       "song": {
         "id": "song-adlib",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -379,6 +384,7 @@
           "type": "silence_start"
         }
       ],
+      "scenarioClass": "instrumental",
       "song": {
         "id": "song-instrumental",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -437,6 +443,7 @@
           "type": "manual_jump"
         }
       ],
+      "scenarioClass": "manual_jump",
       "song": {
         "id": "song-jump",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -484,6 +491,7 @@
         }
       ],
       "id": "wrong-song",
+      "scenarioClass": "wrong_song",
       "song": {
         "id": "song-wrong",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -541,6 +549,7 @@
         }
       ],
       "id": "global-reacquire",
+      "scenarioClass": "reacquisition",
       "song": {
         "id": "song-reacquire",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -599,6 +608,7 @@
         }
       ],
       "id": "punctuation-case",
+      "scenarioClass": "normalization",
       "song": {
         "id": "song-normalize",
         "lyrics": "[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me\n[chorus]\nHow sweet the sound\nHow sweet the sound",
@@ -628,5 +638,5 @@
     "licence": "CC0-1.0 (fixture text)",
     "source": "synthetic"
   },
-  "version": 1
+  "version": 2
 }

@@ -12,6 +12,7 @@ import type {
   LyricFollowingTracker,
   ReplayOperatorEvent,
   ReplayTranscriptEvent,
+  TrackerResetReceipt,
   TrackerPrediction
 } from './types'
 
@@ -34,15 +35,25 @@ export class AdaptiveLyricTrackerAdapter implements LyricFollowingTracker {
     this.tracker = options?.tracker ?? createAdaptiveLyricTracker(options?.policy)
   }
 
-  reset(document: LyricTrackingDocument): void {
+  reset(document: LyricTrackingDocument): TrackerResetReceipt {
     this.document = document
     this.tracker.bindDocument(document)
     this.matcher.invalidateCache()
-    this.tracker.apply({
+    const result = this.tracker.apply({
       type: 'reset',
       tMs: 0,
       sourceRevision: document.sourceRevision
     })
+    const accepted =
+      result.snapshot.tMs === 0 &&
+      result.snapshot.sourceRevision === document.sourceRevision &&
+      result.snapshot.transitionReason !== 'ignored_out_of_order'
+    return {
+      accepted,
+      tMs: 0,
+      sourceRevision: document.sourceRevision,
+      reason: result.snapshot.transitionReason ?? undefined
+    }
   }
 
   ingestOperator(event: ReplayOperatorEvent): TrackerPrediction | null {
@@ -78,7 +89,7 @@ export class AdaptiveLyricTrackerAdapter implements LyricFollowingTracker {
         slideId: null,
         lineId: null,
         confidence: 0,
-        processingLatencyMs: 0
+        processingLatencyMs: null
       }
     }
 
@@ -120,20 +131,18 @@ export class AdaptiveLyricTrackerAdapter implements LyricFollowingTracker {
         { mode: 'global', maxCandidates: 64 }
       )
     }
-
     const result = this.tracker.apply({
       type: 'evidence',
       tMs: event.tMs,
       evidence
     })
 
-    const latency = evidence[0]?.matchLatencyMs ?? 0
-    return this.toPrediction(result.snapshot, latency)
+    return this.toPrediction(result.snapshot)
   }
 
   private toPrediction(
     snapshot: ReturnType<AdaptiveLyricTracker['getSnapshot']>,
-    processingLatencyMs = 0
+    processingLatencyMs: number | null = null
   ): TrackerPrediction {
     return {
       tMs: snapshot.tMs,
