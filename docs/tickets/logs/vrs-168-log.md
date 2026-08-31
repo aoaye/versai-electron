@@ -84,4 +84,8 @@ Missing slide IDs in deck; repeated chorus occurrences; stale snapshot after son
 
 **Verdict:** **PASS**
 
+### Security review — 2026-08-31
+
+[Security Review](835d8e19-bbb2-4a54-bc4b-c718e79cec71): **no medium+ findings**. `manualAnchor` and `bindLiveSong` slides payload stay on the operator main-window gate with Zod validation; structural IDs resolve only against the bound document; INTERPRETED persist remains main-only.
+
 ---
