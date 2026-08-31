@@ -190,30 +190,65 @@ export function fuseSourceHits(
 }
 
 /** Per-source RRF contributions for diagnostics (VRS-228). */
-export function buildFusionDebug(hits: readonly SourceHit[], rrfK: number): RetrievalFusionDebug {
+export function buildFusionDebug(
+  hits: readonly SourceHit[],
+  rrfK: number,
+  options?: FuseSourceHitsOptions
+): RetrievalFusionDebug {
+  const agreementCap =
+    options?.agreementCap && options.agreementCap > 0
+      ? options.agreementCap
+      : Number.POSITIVE_INFINITY
   const referenceHits = hits.filter((hit) => hit.source === 'reference')
   const lexicalHits = hits.filter((hit) => hit.source === 'lexical')
   const semanticHits = hits.filter((hit) => hit.source === 'semantic')
   const { ranks } = bestRankBySourceVerse(hits)
   const chunkBySourceVerse = new Map<string, string | null | undefined>()
   for (const hit of hits) {
-    const key = `${hit.source}\0${hit.canonicalVerseId}`
+    const key =
+      hit.source === 'lexical' && hit.translationId
+        ? `${hit.source}\0${hit.canonicalVerseId}\0${hit.translationId}`
+        : `${hit.source}\0${hit.canonicalVerseId}`
     if (!chunkBySourceVerse.has(key)) {
       chunkBySourceVerse.set(key, hit.chunkId)
     }
   }
+
+  const lexicalByVerse = new Map<string, typeof ranks>()
+  const nonLexical: typeof ranks = []
+  for (const hit of ranks) {
+    if (hit.source === 'lexical') {
+      const list = lexicalByVerse.get(hit.canonicalVerseId) ?? []
+      list.push(hit)
+      lexicalByVerse.set(hit.canonicalVerseId, list)
+    } else {
+      nonLexical.push(hit)
+    }
+  }
+  const cappedLexical: typeof ranks = []
+  for (const [, list] of lexicalByVerse) {
+    list.sort(
+      (a, b) => a.rank - b.rank || (a.translationId ?? '').localeCompare(b.translationId ?? '')
+    )
+    cappedLexical.push(...list.slice(0, Number.isFinite(agreementCap) ? agreementCap : list.length))
+  }
+
   const contributionsByVerse = new Map<string, RetrievalFusionSourceContribution[]>()
   const fusedScoreByVerse = new Map<string, number>()
   const sourcesByVerse = new Map<string, RetrievalSource[]>()
 
-  for (const hit of ranks) {
+  for (const hit of [...nonLexical, ...cappedLexical]) {
     const contribution = reciprocalRankScore(hit.rank, rrfK)
+    const chunkKey =
+      hit.source === 'lexical' && hit.translationId
+        ? `${hit.source}\0${hit.canonicalVerseId}\0${hit.translationId}`
+        : `${hit.source}\0${hit.canonicalVerseId}`
     const list = contributionsByVerse.get(hit.canonicalVerseId) ?? []
     list.push({
       source: hit.source,
       rank: hit.rank,
       rrfContribution: contribution,
-      chunkId: chunkBySourceVerse.get(`${hit.source}\0${hit.canonicalVerseId}`)
+      chunkId: chunkBySourceVerse.get(chunkKey)
     })
     contributionsByVerse.set(hit.canonicalVerseId, list)
     fusedScoreByVerse.set(

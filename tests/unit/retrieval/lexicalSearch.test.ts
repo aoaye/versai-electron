@@ -135,6 +135,50 @@ describe('VRS-129 lexical FTS retrieval', () => {
     expect(engine.search('loved', [], 10)).toEqual([])
   })
 
+  it('gives each translation its own LIMIT so peers are not starved (VRS-133)', () => {
+    createTestDatabase({ seedCanonical: true })
+    // WEB has many strong "loved" hits; KJV has one. A shared LIMIT of 1 would
+    // previously return only WEB and drop KJV agreement evidence.
+    seedTranslation('WEB', [
+      {
+        verseId: 'JHN.3.16',
+        bookNumber: 43,
+        chapter: 3,
+        verse: 16,
+        text: 'For God so loved the world',
+        canonicalVerseId: 'JHN.3.16'
+      },
+      {
+        verseId: 'JHN.3.17',
+        bookNumber: 43,
+        chapter: 3,
+        verse: 17,
+        text: 'God loved us first',
+        canonicalVerseId: 'JHN.3.17'
+      }
+    ])
+    seedTranslation('KJV', [
+      {
+        verseId: 'JHN.3.16',
+        bookNumber: 43,
+        chapter: 3,
+        verse: 16,
+        text: 'For God so loved the world',
+        canonicalVerseId: 'JHN.3.16'
+      }
+    ])
+    rebuildVerseFtsForTranslation('WEB')
+    rebuildVerseFtsForTranslation('KJV')
+
+    const engine = new FtsLexicalSearchEngine()
+    const hits = engine.search('loved', ['WEB', 'KJV'], 1)
+    const translations = new Set(hits.map((h) => h.translationId))
+    expect(translations.has('WEB')).toBe(true)
+    expect(translations.has('KJV')).toBe(true)
+    expect(hits.filter((h) => h.translationId === 'WEB')).toHaveLength(1)
+    expect(hits.filter((h) => h.translationId === 'KJV')).toHaveLength(1)
+  })
+
   it('indexes chunk search_text with pivot as translationId', () => {
     createTestDatabase({ seedCanonical: true })
     seedTranslation('WEB', [

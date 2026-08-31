@@ -233,7 +233,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 
       const allHits = [...referenceHits, ...lexicalHits, ...semanticHits]
       const fusionDebug = options.includeFusionDebug
-        ? buildFusionDebug(allHits, profile.rrfK)
+        ? buildFusionDebug(allHits, profile.rrfK, { agreementCap: profile.agreementCap })
         : undefined
 
       return {
