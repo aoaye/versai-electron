@@ -775,7 +775,7 @@ Trace transcript evidence through matcher, tracker, suggestion, operator respons
 export privacy-safe diagnostics and calibrate Suggestions, Auto-select, and Auto-display independently against
 replay plus consented local sessions. Failed automation gates leave Suggestions Only usable.
 
-### VRS-170 — Select the Instrumental Tracking Strategy (In review)
+### VRS-170 — Select the Instrumental Tracking Strategy (Complete)
 Measured REJECT of musical section providers; typed no-op `MusicalSectionEvidenceProvider` retained. VAD-only
 INSTRUMENTAL path unchanged; no unused native musical dependencies.
 
