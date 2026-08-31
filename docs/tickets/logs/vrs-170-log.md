@@ -72,3 +72,11 @@ Skipped feature-family prototypes (steps 2–4) rather than add unused native de
 **Overall:** **PASS**
 
 Quality gates: typecheck, lint, musical/adaptive tracker unit tests.
+
+---
+
+## Completion summary
+
+**Merged:** 2026-08-31 as PR #105 (`b5be8d8`).
+
+Shipped typed MusicalSectionEvidenceProvider + no-op with measured REJECT of musical providers. VAD-only INSTRUMENTAL path retained; Epic 31 core delivery complete.
