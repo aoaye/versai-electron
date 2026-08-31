@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-173
 **Epic:** 32 — Canonical Song & Music Model
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -98,8 +98,35 @@ Fixed: apply prefix-delta + clamp before exceed check; regression
 ### Iteration 3
 
 **Date:** 2026-08-31
-**Verdict:** **PASS** (pending user confirm)
+**Verdict:** **PASS**
 
 - Metadata-only path omits lyrics; concert `sourceToken` edit; move-anchor UI;
   remap shift/clamp; `saveContentVersion` ID remap; gates: typecheck/lint green;
-  `songEditorCommands` 10/9+ tests pass. Interchange remains VRS-324.
+  `songEditorCommands` tests pass. Interchange remains VRS-324.
+
+---
+
+## Completion Summary
+
+**Date:** 2026-08-31
+**PR:** https://github.com/aoaye/versai-electron/pull/114 (merged)
+
+Shipped chord-aware authoring on top of the VRS-172 canonical model:
+
+- Shared `SongEditorDocument` / `applySongEditorCommand` / `projectChordsForDisplay` /
+  `useSongEditorHistory`, with concert baseline = `defaultKey ?? originalKey` and
+  `semitones = display − concert − capo`.
+- Structure-driven `SongEditor` + `SongMusicControls`; chords live as line-anchored events,
+  not lyric text. Move via `↦` + lyric caret; edit uses concert `sourceToken`.
+- Persistence: `getStructure` / `saveContentVersion` with `remapPersistedStructureIds` so
+  immutable versions do not collide on global PKs. Tip dual-write from `projectFlatFromStructure`.
+- Metadata-only editor saves omit lyrics/arrangement so `updateSong` cannot rebuild and wipe
+  chords. Format interchange deliberately deferred to **VRS-324**.
+
+**Issues encountered**
+
+1. Design review: ticket too large → split interchange to VRS-324; named projection formula.
+2. Implementation review: metadata wipe via `updateSong(lyrics)`, projected token edit,
+   missing move UI, end-anchor remap order — all fixed before merge.
+3. Flaky unrelated latency test (`lyricEvidenceMatcher`) failed once under full suite; passed
+   on re-run; not part of this ticket.

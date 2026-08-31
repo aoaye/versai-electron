@@ -983,7 +983,7 @@ Persist immutable song versions, section definitions and occurrences, arrangemen
 and structured chord events with stable lyric anchors. Migrate legacy songs without changing their rendered output,
 and provide pure transposition plus letter/Nashville/Roman projections.
 
-### VRS-173 — Add Chord-Aware Song Authoring and Transposition (In review)
+### VRS-173 — Add Chord-Aware Song Authoring and Transposition (Complete)
 
 Chord lane, structured editor commands with undo, session display key/capo/notation projection, and
 structure-preserving save so chords and keys survive open/edit without wiping on lyrics rebuild.
