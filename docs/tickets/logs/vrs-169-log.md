@@ -131,3 +131,11 @@ Missing vs ticket case list: no consented noisy-vocal / mid-song-start field ses
 **Overall:** **PASS**
 
 Quality gates: `npm run typecheck`, `npm run lint`, `npm test` (1448 passed), `benchmark:lyric-following -- --tracker adaptive-tracker-v1` → Thresholds PASS.
+
+---
+
+## Completion summary
+
+**Merged:** 2026-08-31 as PR #103 (`fbb1e56`).
+
+Shipped opt-in lyric tracking diagnostics (settings gate), redacted-by-default export with raw-text consent, coordinator ring-buffer traces correlated via `parentTraceId`/`displayedSlideId`, and synthetic calibration with threshold regression gates. Capability decisions: Suggestions Only PASS; auto-select and auto-display BLOCKED for VRS-171.

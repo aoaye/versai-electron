@@ -83,6 +83,9 @@ export const LyricFollowPanel: React.FC = () => {
                 Lyrics
               </span>
             </h2>
+            <span data-testid="lyric-follow-automation" className="text-muted text-[10px]">
+              Suggestions only
+            </span>
             <span
               data-testid="lyric-follow-mode"
               className="text-foreground rounded-sm bg-background-secondary px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide"

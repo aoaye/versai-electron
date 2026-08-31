@@ -14,7 +14,9 @@ import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCaptu
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
 import {
   AUTOMATION_LEVELS,
+  automationLevelAvailability,
   automationLevelLabel,
+  automationLevelStatusSuffix,
   type AutomationLevel
 } from '../../../../../shared/liveSuggestions/automation'
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
@@ -177,8 +179,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
         <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
         <p className="text-[10px] text-text-muted">
-          Controls how much VersAI acts on live speech. Only Suggestions only is enabled in this
-          release; higher levels appear for roadmap visibility and internal testing.
+          Suggestions only is enabled. Auto-select and auto-display lyrics stay unavailable until
+          field calibration records PASS (VRS-169 / VRS-171). Scripture automation remains roadmap.
         </p>
         <Select
           value={selectedAutomationLevel}
@@ -195,16 +197,16 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           </SelectTrigger>
           <SelectContent>
             {AUTOMATION_LEVELS.map((level) => {
-              const enabled = level === 'suggestions_only'
+              const available = automationLevelAvailability(level) === 'available'
               return (
                 <SelectItem
                   key={level}
                   value={level}
-                  disabled={!enabled}
+                  disabled={!available}
                   data-testid={`live-automation-level-${level}`}
                 >
                   {automationLevelLabel(level)}
-                  {!enabled ? ' (coming soon)' : ''}
+                  {automationLevelStatusSuffix(level)}
                 </SelectItem>
               )
             })}

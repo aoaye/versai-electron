@@ -772,7 +772,7 @@ Show honest current/suggested lyric positions and non-tracking states in a compa
 Snapshots never change Preview or Live; explicit cue/re-anchor actions reuse existing presentation commands and
 preserve focused keyboard behaviour.
 
-### VRS-169 — Calibrate Lyric Tracking and Expose Diagnostics (In review)
+### VRS-169 — Calibrate Lyric Tracking and Expose Diagnostics (Complete)
 Trace transcript evidence through matcher, tracker, suggestion, operator response, and factual display outcome;
 export privacy-safe diagnostics and calibrate Suggestions, Auto-select, and Auto-display independently against
 replay plus consented local sessions. Failed automation gates leave Suggestions Only usable.
@@ -782,7 +782,7 @@ Compare VAD-only holding with bounded musical feature providers against accuracy
 latency, sustained RTF, memory, and contention gates. Integrate a provider only if it measurably helps; otherwise
 retain the explicit no-op/VAD baseline without claiming instrumental section recognition.
 
-### VRS-171 — Enable Graduated Lyric Automation
+### VRS-171 — Enable Graduated Lyric Automation (In review)
 Enable calibrated Auto-select and Auto-display capabilities independently through the central automation guard and
 existing presentation commands. All non-tracking/stale/degraded states fail closed, and manual actions cancel,
 re-anchor, and temporarily suppress automation.
