@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-133
 **Epic:** 27 — Scripture Retrieval Platform
-**Status:** In review
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -169,3 +169,15 @@ npm test           → 205/206 suites passed (1 skipped); 1370/1371 tests passed
 Focused re-check: lexicalSearch | fusion | searchCorpus | scriptureStore | multiTranslationInstall | liveSuggestionStore → 6 suites, 73 tests passed.
 
 Status remains **In review**. Do not mark Complete or open a PR from this review alone — awaiting user confirmation per agentic-review §7.
+
+---
+
+## Completion Summary
+
+Merged via [PR #96](https://github.com/aoaye/versai-electron/pull/96).
+
+Delivered multi-translation lexical search corpus separate from display translation: `searchTranslationIds` / `displayTranslationId` on IPC and engine, `resolveSearchTranslationIds` with Automatic (display + pivot) / Current / Selected modes, Scripture search UI, cross-translation agreement boost with cap, and per-translation FTS budgets so peers are not starved. Manual and live paths search many translations but hydrate primary only; semantic index stays pivot-only. Install boundary test asserts verse FTS rebuild without vector/chunk rebuild.
+
+**Issues:** Iteration 1 review found shared FTS LIMIT starving agreement — fixed with per-translation queries and store multi-corpus test before merge.
+
+**Gates at ship:** typecheck 0 · lint 0 · 205 suites / 1370 tests.
