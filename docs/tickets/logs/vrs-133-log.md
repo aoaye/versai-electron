@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-133
 **Epic:** 27 — Scripture Retrieval Platform
-**Status:** In progress
+**Status:** In review
 **Updated:** 2026-08-31
 
 ---
@@ -68,3 +68,55 @@
 ### Size
 
 Single concern (multi-translation search corpus + agreement). Proceed without split.
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-08-31
+**Tree:** `vrs-133` vs `main` (committed + working tree)
+**Reviewers:** bugbot, security-review, independent seven-dimension agent (did not author the code).
+
+### Overall: **CHANGES_REQUIRED**
+
+| Dimension    | Verdict          | Notes                                                                                                                                   |
+| ------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | PASS             | Scripture library “Search in” corpus control (Automatic / Current / Selected) wired to settings; live inherits the same corpus resolve. |
+| Correctness  | CHANGES_REQUIRED | Shared FTS `LIMIT` across the corpus can starve non-dominant translations and suppress agreement boost (see Bugbot).                    |
+| Edge cases   | CHANGES_REQUIRED | Same starvation under Selected (≤3 ids) + `lexicalLimit: 50`; empty `installedBibles` treats filter as allow-all until load.            |
+| Performance  | PASS             | Still one lexical FTS query + pivot-only semantic; agreement cap is O(hits).                                                            |
+| Testing      | CHANGES_REQUIRED | Missing store test that search uses multiple ids while hydrate uses display only (design-review test plan).                             |
+| Architecture | PASS             | Corpus resolve in shared module; fusion agreement on canonical; hydrate stays renderer-side; semantic unchanged.                        |
+| Consistency  | PASS             | Matches existing retrieval/settings/store patterns; `translationIds` alias retained.                                                    |
+
+### Independent reviewer outcomes
+
+| Source          | Outcome                                                                                                                                                                                                         |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bugbot          | **High:** `retrievalEngine.ts` / `lexicalSearchEngine.ts` — multi-id FTS uses one global `lexicalLimit`; a stronger translation can consume the budget so peers contribute zero hits and agreement never fires. |
+| Security-review | No medium+ issues. Zod caps (32 ids), parameterized FTS `IN (?)`, renderer filters installed ids. `displayTranslationId` unused in main (documented).                                                           |
+
+### Acceptance criteria evidence
+
+| AC                                                            | Status                                             | Evidence                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Multi-translation lexical without extra semantic index     | Met (path exists; fairness gap under shared LIMIT) | Lexical: `retrievalEngine.ts:206` + `lexicalToSourceHits` (`:51–74`) passes `searchTranslationIds`. Semantic: `semanticToSourceHits` (`:117–137`) takes no translation list — pivot `IndexService` only. Corpus: `searchCorpus.ts:23–66`.                                                                           |
+| 2. Dedupe by canonical; display text from display translation | Met                                                | Collapse: `fusion.ts:113–189` keys `byVerse` on `canonicalVerseId`. Hydrate display: `scriptureStore.ts:772–773`, `liveSuggestionStore.ts:101–102` use primary/`translationId`, not the search corpus list.                                                                                                         |
+| 3. Install updates FTS only, not vector size (test)           | Met (call-site boundary)                           | Install: `bibleRepository.ts:189` `rebuildVerseFtsForTranslation` only. Test: `multiTranslationInstallBoundary.test.ts:9–19` asserts FTS rebuild present and no `generateChunks` / `IndexService` / `rebuildChunkFtsForPivot`. (Static source boundary, not byte-size measurement — allowed by design-review “or”.) |
+| 4. typecheck                                                  | Met                                                | `npm run typecheck` exit 0 (node + web `tsc --noEmit`).                                                                                                                                                                                                                                                             |
+| 5. lint                                                       | Met                                                | `npm run lint` exit 0 (`eslint --cache .`).                                                                                                                                                                                                                                                                         |
+| 6. test                                                       | Met                                                | `npm test`: 205 passed, 1 skipped suites; 1368 passed, 1 skipped tests.                                                                                                                                                                                                                                             |
+
+### Quality gates (this review)
+
+```
+npm run typecheck  → 0 errors (exit 0)
+npm run lint       → 0 warnings (exit 0)
+npm test           → 205/206 suites passed (1 skipped); 1368/1369 tests passed (1 skipped)
+```
+
+### Top fixes required before re-review
+
+1. **Per-translation lexical budget** — Query each corpus translation with its own limit (or equivalent UNION / fair share) before fusion so agreement boost is reachable when multiple translations are selected. Cite: `lexicalSearchEngine.ts:35–52`, `retrievalEngine.ts:206`.
+2. **Store coverage for multi-corpus + display hydrate** — Unit test with ≥2 installed translations and Automatic/Selected mode asserting `searchTranslationIds` length ≥ 2 while `hydrateCanonicalRefs` is called with the display/primary id only (design-review test plan item). Current store tests only exercise single-id corpora (`scriptureStore.test.ts:1095–1102`, `liveSuggestionStore.test.ts:148–157`).
+3. **(Secondary)** Align `buildFusionDebug` with `agreementCap` so diagnostics match fused scores (`fusion.ts:193–248` vs `:113–151`).
+
+Do **not** mark Complete or open a PR until Iteration 2 returns overall PASS.
