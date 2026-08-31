@@ -1,4 +1,7 @@
-import { buildLyricsSlidesAndTracking } from '../buildLyricTrackingDocument'
+import {
+  attachTrackingToFinalSlides,
+  buildLyricsSlidesAndTracking
+} from '../buildLyricTrackingDocument'
 import { createLexicalEvidenceMatcher } from '../evidence/lexicalEvidenceMatcher'
 import type { LyricEvidenceMatcher } from '../evidence/types'
 import { createAdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
@@ -12,9 +15,11 @@ import type {
   SlideDisplayedPayload,
   SongBoundaryPayload
 } from '../../serviceEvents'
+import type { ProjectSlide } from '../../types'
 import { BoundedQueue, CoalesceSlot } from './queues'
 import {
   type InterpretedLyricTrackerEvent,
+  type LyricFollowSuggestion,
   type LyricTrackingHealth,
   type LyricTrackingLiveSongContext,
   type LyricTrackingSessionSnapshot
@@ -113,18 +118,36 @@ export class LyricTrackingCoordinator {
         songId: context.songId,
         songUpdatedAt: context.songUpdatedAt
       })
-      this.document = built.document
-      if (context.sourceRevision && context.sourceRevision !== built.document.sourceRevision) {
+      if (context.slides && context.slides.length > 0) {
+        const finalSlides = context.slides.map(
+          (slide): ProjectSlide => ({
+            id: slide.id,
+            text: slide.text ?? '',
+            sourceSlideId: slide.sourceSlideId,
+            pageIndex: slide.pageIndex,
+            pageCount: slide.pageCount
+          })
+        )
+        this.document = attachTrackingToFinalSlides(
+          built.document,
+          built.logicalSlideMaps,
+          finalSlides,
+          built.document.linesById
+        )
+      } else {
+        this.document = built.document
+      }
+      if (context.sourceRevision && context.sourceRevision !== this.document.sourceRevision) {
         this.health = 'DEGRADED'
         this.lastError = 'Lyric revision mismatch; using derived document revision'
       }
       this.matcher.invalidateCache()
-      this.tracker.bindDocument(built.document)
+      this.tracker.bindDocument(this.document)
       const resetMs = this.advanceMs(this.logicalMs + 1)
       this.tracker.apply({
         type: 'reset',
         tMs: resetMs,
-        sourceRevision: built.document.sourceRevision
+        sourceRevision: this.document.sourceRevision
       })
       if (context.initialSlideId) {
         const tMs = this.advanceMs(resetMs + 1)
@@ -217,6 +240,43 @@ export class LyricTrackingCoordinator {
 
   stop(reason = 'stopped'): LyricTrackingSessionSnapshot {
     return this.unbindLiveSong(reason)
+  }
+
+  /**
+   * Operator re-anchor without mutating Preview or Live (VRS-168).
+   */
+  manualAnchor(input: {
+    slideId: string
+    sourceRevision?: string
+    occurrenceId?: string
+    lineId?: string
+  }): LyricTrackingSessionSnapshot {
+    if (!this.context || !this.document) return this.publish()
+    if (this.health === 'OFF' || this.health === 'ERROR') return this.publish()
+    if (input.sourceRevision && input.sourceRevision !== this.document.sourceRevision) {
+      this.health = 'DEGRADED'
+      this.lastError = 'Re-anchor revision mismatch'
+      return this.publish()
+    }
+
+    const tMs = this.advanceMs(this.logicalMs + 1)
+    const result = this.tracker.apply({
+      type: 'manual_anchor',
+      tMs,
+      slideId: input.slideId,
+      occurrenceId: input.occurrenceId,
+      lineId: input.lineId
+    })
+    this.publish()
+    this.queueInterpreted('LYRIC_TRACKER_STATE_CHANGED', result.snapshot.confidence, [
+      'manual-anchor-ipc'
+    ])
+    if (result.snapshot.mode === 'TRACKING') {
+      this.queueInterpreted('SONG_POSITION_INFERRED', result.snapshot.confidence, [
+        'manual-anchor-ipc'
+      ])
+    }
+    return this.getSnapshot()
   }
 
   /** Soft failure — keep session bound but mark health DEGRADED. */
@@ -393,6 +453,56 @@ export class LyricTrackingCoordinator {
     }
   }
 
+  private buildFollowSuggestions(): LyricFollowSuggestion[] {
+    if (!this.document || this.health === 'OFF') return []
+    const snap = this.tracker.getSnapshot()
+    const out: LyricFollowSuggestion[] = []
+    const seen = new Set<string>()
+
+    const pushOccurrence = (
+      occurrenceId: string,
+      score: number,
+      kind: LyricFollowSuggestion['kind'],
+      preferredSlideId?: string | null
+    ): void => {
+      if (seen.has(occurrenceId)) return
+      const occ = this.document!.occurrencesById[occurrenceId]
+      if (!occ) return
+      const def = this.document!.definitionsById[occ.definitionId]
+      const slides = this.document!.slides.filter((s) => s.occurrenceId === occurrenceId)
+      const slide =
+        (preferredSlideId ? slides.find((s) => s.slideId === preferredSlideId) : undefined) ??
+        slides[0]
+      if (!slide) return
+      const lineId = slide.lineIds[0]
+      const line = lineId ? this.document!.linesById[lineId] : undefined
+      const occurrenceLabel =
+        typeof occ.occurrenceIndex === 'number'
+          ? `${occ.label || def?.label || occ.type} #${occ.occurrenceIndex + 1}`
+          : occ.label || def?.label || occ.type
+      out.push({
+        slideId: slide.slideId,
+        occurrenceId,
+        sectionLabel: occ.label || def?.label || occ.type,
+        occurrenceLabel,
+        linePreview: (line?.displayText ?? '').slice(0, 80),
+        score,
+        kind
+      })
+      seen.add(occurrenceId)
+    }
+
+    if (snap.mode === 'TRACKING' && snap.occurrenceId) {
+      pushOccurrence(snap.occurrenceId, snap.confidence, 'current', snap.slideId)
+    }
+
+    for (const predicted of snap.predictedNext.slice(0, 3)) {
+      pushOccurrence(predicted.occurrenceId, predicted.score, 'alternative')
+    }
+
+    return out
+  }
+
   private buildSnapshot(): LyricTrackingSessionSnapshot {
     return {
       health: this.health,
@@ -401,6 +511,7 @@ export class LyricTrackingCoordinator {
       songId: this.context?.songId ?? null,
       sourceRevision: this.document?.sourceRevision ?? null,
       tracker: this.health === 'OFF' ? null : this.tracker.getSnapshot(),
+      followSuggestions: this.buildFollowSuggestions(),
       lastError: this.lastError,
       policyVersion: this.tracker.getSnapshot().policyVersion,
       updatedAtMs: this.nowMs()

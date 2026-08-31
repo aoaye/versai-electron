@@ -86,3 +86,11 @@ Preview never binds; non-song items ignored; lyric revision mismatch → DEGRADE
 **Verdict:** **PASS**
 
 ---
+
+## Completion Summary
+
+Merged via [PR #101](https://github.com/aoaye/versai-electron/pull/101) into `main` (`0264b99`).
+
+Shipped a main-process `LyricTrackingCoordinator` with Live-only bind from `recordLiveTransition`, factual + stabilized transcript ingest through bounded queues, take seeding via `initialSlideId`, soft-degrade on transcription stop, and async INTERPRETED persistence. Renderer gets a read-only snapshot API; Preview never starts tracking. Review fixed take/bind race, INTERPRETED IPC forge, and song-switch OOO reset.
+
+---

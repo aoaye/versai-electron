@@ -190,7 +190,8 @@ export function recordLiveTransition(args: {
     await syncLyricTrackingForLiveItem({
       runId,
       nextItem: next,
-      initialSlideId: slide?.id
+      initialSlideId: slide?.id,
+      slides: args.nextSlides
     })
 
     const batch: ServiceEventInput[] = [

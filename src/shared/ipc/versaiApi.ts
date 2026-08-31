@@ -142,6 +142,12 @@ export interface VersaiLyricTrackingApi {
     context: LyricTrackingLiveSongContext
   ) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
   unbindLiveSong: (reason?: string) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
+  manualAnchor: (input: {
+    slideId: string
+    sourceRevision?: string
+    occurrenceId?: string
+    lineId?: string
+  }) => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
   onSnapshot: (callback: (snapshot: LyricTrackingSessionSnapshot) => void) => () => void
 }
 

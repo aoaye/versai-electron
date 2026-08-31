@@ -80,6 +80,46 @@ O lord of my heart`
     expect(coordinator.queueStats().factual).toBe(0)
   })
 
+  it('manualAnchor re-anchors without requiring factual operator events', () => {
+    const { document } = buildLyricsSlidesAndTracking({
+      lyrics: LYRICS,
+      idPrefix: 'song-abc-1',
+      songId: 'abc',
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const targetSlide = document.slides[0]!.slideId
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    const snap = coordinator.manualAnchor({ slideId: targetSlide })
+    expect(snap.tracker?.slideId).toBe(targetSlide)
+    expect(snap.followSuggestions.some((s) => s.kind === 'current')).toBe(true)
+  })
+
+  it('labels repeated sections distinctly in followSuggestions', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    const snap = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-abc-1',
+      songId: 'abc',
+      lyrics: LYRICS,
+      songUpdatedAt: '2026-01-01T00:00:00.000Z',
+      initialSlideId: buildLyricsSlidesAndTracking({
+        lyrics: LYRICS,
+        idPrefix: 'song-abc-1',
+        songId: 'abc',
+        songUpdatedAt: '2026-01-01T00:00:00.000Z'
+      }).document.slides[0]!.slideId
+    })
+    const labels = snap.followSuggestions.map((s) => s.occurrenceLabel)
+    expect(labels.some((label) => /#\d/.test(label))).toBe(true)
+  })
+
   it('seeds a manual anchor from initialSlideId on bind (take/song-switch)', () => {
     const { document } = buildLyricsSlidesAndTracking({
       lyrics: LYRICS,
