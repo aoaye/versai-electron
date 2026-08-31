@@ -1,4 +1,11 @@
 import type { LyricTrackingDocument } from '../types'
+import {
+  createSafeMusicalSectionEvidenceProvider,
+  isMusicalSectionStrategySelected,
+  noopMusicalSectionEvidenceProvider,
+  type MusicalSectionEvidence,
+  type MusicalSectionEvidenceProvider
+} from '../evidence/musicalSectionEvidence'
 import { buildOrderedLyricPositions } from '../orderedLines'
 import { mergeLyricTrackerPolicy, type LyricTrackerPolicy } from './policy'
 import { predictNextOccurrences, rankEvidenceWithPriors } from './priors'
@@ -51,17 +58,26 @@ function idleState(tMs = 0): InternalState {
   }
 }
 
+export interface AdaptiveLyricTrackerOptions {
+  /** Optional musical section provider; defaults to no-op (VRS-170 REJECT). */
+  musicalProvider?: MusicalSectionEvidenceProvider
+}
+
 /**
  * Pure adaptive lyric tracker FSM (VRS-166).
  * Does not mutate Preview, Live, IPC, or database state.
  */
 export class AdaptiveLyricTracker {
   private readonly policy: LyricTrackerPolicy
+  private readonly musicalProvider: MusicalSectionEvidenceProvider
   private document: LyricTrackingDocument | null = null
   private state: InternalState = idleState()
 
-  constructor(policy?: Partial<LyricTrackerPolicy>) {
+  constructor(policy?: Partial<LyricTrackerPolicy>, options?: AdaptiveLyricTrackerOptions) {
     this.policy = mergeLyricTrackerPolicy(policy)
+    this.musicalProvider = createSafeMusicalSectionEvidenceProvider(
+      options?.musicalProvider ?? noopMusicalSectionEvidenceProvider
+    )
   }
 
   getSnapshot(): LyricTrackerSnapshot {
@@ -72,12 +88,33 @@ export class AdaptiveLyricTracker {
     return this.state.history
   }
 
+  /** Bound musical provider (always safe-wrapped). */
+  getMusicalProvider(): MusicalSectionEvidenceProvider {
+    return this.musicalProvider
+  }
+
+  /**
+   * Poll optional musical evidence. With VRS-170 REJECT this never changes tracker state.
+   * Returns sanitized rows for diagnostics/tests only.
+   */
+  pollMusicalEvidence(tMs: number): MusicalSectionEvidence[] {
+    const rows = this.musicalProvider.poll(tMs)
+    if (!isMusicalSectionStrategySelected() || rows.length === 0) {
+      return rows
+    }
+    // Future SELECT path would feed transition policy here — never Preview/Live.
+    return rows
+  }
+
   /** Bind document without emitting a transition (tests / harness reset helper). */
   bindDocument(document: LyricTrackingDocument): void {
     this.document = document
   }
 
   apply(command: LyricTrackerCommand): LyricTrackerApplyResult {
+    // Soft-poll musical provider on every command so a throwing/overflowing provider
+    // cannot break the transcript/VAD path (VRS-170 safety).
+    this.pollMusicalEvidence(command.tMs)
     if (command.tMs < this.state.lastEventMs) {
       const snapshot = {
         ...this.toSnapshot(this.state),
@@ -131,6 +168,7 @@ export class AdaptiveLyricTracker {
     sourceRevision: string,
     reason: LyricTrackerTransitionReason = 'reset'
   ): LyricTrackerApplyResult {
+    this.musicalProvider.reset()
     const from = this.state.mode
     this.state = {
       ...idleState(tMs),
@@ -151,6 +189,7 @@ export class AdaptiveLyricTracker {
   }
 
   private handleEndSong(tMs: number): LyricTrackerApplyResult {
+    this.musicalProvider.reset()
     const from = this.state.mode
     this.document = null
     this.state = {
@@ -584,7 +623,8 @@ export class AdaptiveLyricTracker {
 }
 
 export function createAdaptiveLyricTracker(
-  policy?: Partial<LyricTrackerPolicy>
+  policy?: Partial<LyricTrackerPolicy>,
+  options?: AdaptiveLyricTrackerOptions
 ): AdaptiveLyricTracker {
-  return new AdaptiveLyricTracker(policy)
+  return new AdaptiveLyricTracker(policy, options)
 }

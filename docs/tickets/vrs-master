@@ -727,14 +727,12 @@ switching. A production endpoint, hosting controls, and remote recording storage
 
 ---
 
-## EPIC 31: ADAPTIVE LYRIC FOLLOWING
+## EPIC 31: ADAPTIVE LYRIC FOLLOWING — Complete (2026-08-31)
 
-> Added 2026-08-18. The first post-transcription intelligence feature. It begins with an authoritative factual
-> service history, then layers lyric-position interpretation and graduated operator assistance on top. Manual
-> actions remain authoritative and re-anchor later tracking; factual, interpreted, and synthesized records stay
-> distinct. The core delivery path is VRS-163 → VRS-164 → VRS-165 → VRS-166 → VRS-167 → VRS-168 → VRS-169,
-> with VRS-161 supplying the event foundation. VRS-170 is an optional measured enhancement; VRS-171 enables only
-> the automation levels that VRS-169 explicitly passes.
+> Added 2026-08-18. Core delivery path VRS-163 → VRS-169 shipped with Suggestions Only lyric following.
+> VRS-161 supplies the event foundation. VRS-170 measured REJECT of musical section providers (VAD-only
+> instrumental retained). VRS-171 encodes fail-closed automation: only Suggestions Only is enabled;
+> Auto-select and Auto-display remain BLOCKED until field calibration PASSes.
 
 ### VRS-161 — Establish an Authoritative Service Event Stream (Complete)
 Add explicit service-run boundaries and an append-only, typed event stream for operator actions and resulting
@@ -777,15 +775,13 @@ Trace transcript evidence through matcher, tracker, suggestion, operator respons
 export privacy-safe diagnostics and calibrate Suggestions, Auto-select, and Auto-display independently against
 replay plus consented local sessions. Failed automation gates leave Suggestions Only usable.
 
-### VRS-170 — Select the Instrumental Tracking Strategy
-Compare VAD-only holding with bounded musical feature providers against accuracy, reacquisition, packaging,
-latency, sustained RTF, memory, and contention gates. Integrate a provider only if it measurably helps; otherwise
-retain the explicit no-op/VAD baseline without claiming instrumental section recognition.
+### VRS-170 — Select the Instrumental Tracking Strategy (In review)
+Measured REJECT of musical section providers; typed no-op `MusicalSectionEvidenceProvider` retained. VAD-only
+INSTRUMENTAL path unchanged; no unused native musical dependencies.
 
-### VRS-171 — Enable Graduated Lyric Automation (In review)
-Enable calibrated Auto-select and Auto-display capabilities independently through the central automation guard and
-existing presentation commands. All non-tracking/stale/degraded states fail closed, and manual actions cancel,
-re-anchor, and temporarily suppress automation.
+### VRS-171 — Enable Graduated Lyric Automation (Complete)
+Fail-closed capability policy from VRS-169: Suggestions Only enabled; Auto-select and Auto-display BLOCKED until
+field calibration PASSes. Manual cue/re-anchor remain the only Preview/Live mutation paths.
 
 ---
 
@@ -1076,7 +1072,8 @@ Feature wave after Epic 23 (added 2026-08-17):
 - **Epic 30** — multilingual local intelligence before remote: explicit language contracts, a measured ASR policy
   including AlignAtt/`audio_ctx` tuning, packaged fallback, localized references, cross-lingual retrieval, and
   end-to-end verification. Remote provider parity remains last and deferred.
-- **Epic 31** — adaptive lyric following, beginning with the authoritative service event stream in VRS-161.
+- **Epic 31** — adaptive lyric following (**Complete** 2026-08-31): Suggestions Only path shipped;
+  musical providers REJECTED (VAD-only); Auto-select/Auto-display BLOCKED pending field calibration.
 - **Epic 32** — canonical song/chord persistence and Core-Free authoring; VRS-163 remains usable before it, but
   musician Stage chords wait for VRS-172/173.
 - **Epic 33** — first professional Stage/broadcast/synchronized-media wave. VRS-183 is the explicit post-v1

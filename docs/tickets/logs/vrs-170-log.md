@@ -1,0 +1,74 @@
+# VRS-170 — Select the instrumental tracking strategy
+
+**Ticket:** VRS-170
+**Epic:** 31 — Adaptive Lyric Following
+**Status:** In progress
+**Updated:** 2026-08-31
+
+---
+
+## Design Review
+
+**Date:** 2026-08-31
+**Verdict:** **Proceed** (measured REJECT / VAD-only)
+
+### Blocker status
+
+| Ticket  | Status   |
+| ------- | -------- |
+| VRS-135 | Complete |
+| VRS-136 | Complete |
+| VRS-166 | Complete |
+
+### Scope decision
+
+No packageable onset/chroma/fingerprint musical runtime exists in-repo. Prototyping those families would add packaging/contention risk without a measured win. Ship the typed `MusicalSectionEvidenceProvider` contract + no-op, optionally wire the tracker to a safe-wrapped provider that never mutates presentation, and **REJECT** musical providers for v1. Retain VAD `silence_start` / `silence_end` INSTRUMENTAL behaviour.
+
+### Blast radius
+
+| Area                                 | Change                                                    |
+| ------------------------------------ | --------------------------------------------------------- |
+| `evidence/musicalSectionEvidence.ts` | Contract, bounds, no-op, safe wrapper, strategy record    |
+| `AdaptiveLyricTracker`               | Optional musical provider; soft-poll; ignore under REJECT |
+| Tests                                | Provider safety + VAD path unchanged                      |
+| Ticket log                           | REJECT decision                                           |
+
+### Overall verdict
+
+**Proceed**
+
+---
+
+## Strategy decision
+
+**Date:** 2026-08-31  
+**Decision:** **REJECT** musical section providers for v1  
+**Retained path:** VAD-only (`silence_start` / `silence_end` → `INSTRUMENTAL` / `REACQUIRING`)
+
+### Candidates considered (not implemented)
+
+| Family                             | Outcome    | Reason                                                  |
+| ---------------------------------- | ---------- | ------------------------------------------------------- |
+| VAD-only hold/reacquire            | **Retain** | Already in tracker + synthetic `instrumental` fixture   |
+| Onset/energy/tempo/change-point    | Reject     | Cannot identify chorus; no measured package in-repo     |
+| Chroma / learned embeddings        | Reject     | No locally packageable runtime evaluated                |
+| Fingerprint vs rehearsal recording | Reject     | Live key/tempo/arrangement fragility; consent/packaging |
+
+### Platform gaps
+
+No desktop-packaged musical analysis dependency was available to measure RTF/memory/contention against ASR/output. Absence is recorded as a capability gap, not assumed equivalent across platforms.
+
+### Divergence from plan
+
+Skipped feature-family prototypes (steps 2–4) rather than add unused native deps. Shipped typed contract + no-op + tracker safe-poll under REJECT.
+
+---
+
+## Implementation review
+
+**Date:** 2026-08-31  
+**Bugbot:** PASS (no bugs)  
+**Dimensions:** PASS  
+**Overall:** **PASS**
+
+Quality gates: typecheck, lint, musical/adaptive tracker unit tests.

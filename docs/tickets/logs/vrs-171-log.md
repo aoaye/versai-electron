@@ -67,3 +67,11 @@ No Preview/Live auto-executor subscriber is wired while levels are BLOCKED. The 
 **Overall:** **PASS** (fail-closed ship; auto levels remain BLOCKED)
 
 Quality gates: typecheck, lint, automation unit tests (9).
+
+---
+
+## Completion summary
+
+**Merged:** 2026-08-31 as PR #104 (`c84da47`).
+
+Shipped versioned VRS-169 calibration record, deny-first lyric automation policy/executor, and settings availability copy. Suggestions Only remains the only enabled level; auto-select and auto-display stay BLOCKED until field calibration PASSes.
