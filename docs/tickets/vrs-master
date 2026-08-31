@@ -988,7 +988,7 @@ and provide pure transposition plus letter/Nashville/Roman projections.
 Chord lane, structured editor commands with undo, session display key/capo/notation projection, and
 structure-preserving save so chords and keys survive open/edit without wiping on lyrics rebuild.
 
-### VRS-324 — Add Loss-Aware Chord Format Interchange
+### VRS-324 — Add Loss-Aware Chord Format Interchange (In review)
 
 ChordPro/OpenSong/OpenLyrics import/export adapters with retained/unsupported reports, export
 degradation warnings, and golden round-trips. Split from VRS-173 on 2026-08-31 after design review.

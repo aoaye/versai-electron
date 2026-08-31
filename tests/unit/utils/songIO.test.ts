@@ -172,7 +172,10 @@ describe('songIO utility', () => {
   })
 
   describe('ChordPro parser', () => {
-    it('strips inline chords and maps directives', () => {
+    // VRS-324: ChordPro chord + section characterization lives in songInterchange.test.ts.
+    // We keep one bridge assertion here to prove the ParsedSong facade projects sections
+    // and arrangement codes now that inline chords are retained via the new adapter.
+    it('projects labeled sections + arrangement through the new adapter', () => {
       const chordpro = [
         '{title: Great Is Thy Faithfulness}',
         '{artist: Thomas Chisholm}',
@@ -188,7 +191,7 @@ describe('songIO utility', () => {
         artist: 'Thomas Chisholm',
         composer: null,
         lyrics: '[chorus]\nGreat is thy faithfulness, O God my Father',
-        verseArrangement: null,
+        verseArrangement: 'C1',
         isFavorite: false,
         tagNames: []
       })
@@ -196,7 +199,9 @@ describe('songIO utility', () => {
   })
 
   describe('OpenSong XML parser', () => {
-    it('parses OpenSong XML, strips chords, and maps sections', () => {
+    // VRS-324: OpenSong `.` chord tab retention is covered in songInterchange.test.ts.
+    // Bridge assertion here confirms sections + arrangement flow through ParsedSong.
+    it('projects verse section and arrangement through the new adapter', () => {
       const openSongXml = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<song>',
@@ -218,7 +223,7 @@ describe('songIO utility', () => {
         artist: 'Dallan Forgaill',
         composer: null,
         lyrics: '[verse]\nBe Thou my Vision, O Lord of my heart',
-        verseArrangement: null,
+        verseArrangement: 'V1',
         isFavorite: false,
         tagNames: ['Hymn', 'Celtic']
       })
@@ -226,7 +231,8 @@ describe('songIO utility', () => {
   })
 
   describe('OpenLyrics XML parser', () => {
-    it('parses OpenLyrics XML schema', () => {
+    // VRS-324: OpenLyrics HTML stripping + <chord/> handling live in songInterchange.test.ts.
+    it('projects titles/authors/themes/verses through the new adapter', () => {
       const openLyricsXml = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<song xmlns="http://openlyrics.info/namespace/2009/song" version="0.8">',
@@ -257,7 +263,7 @@ describe('songIO utility', () => {
         artist: 'Hillsong Worship',
         composer: null,
         lyrics: '[verse]\nMy hope is built on nothing less\nThan Jesus blood and righteousness',
-        verseArrangement: null,
+        verseArrangement: 'V1',
         isFavorite: false,
         tagNames: ['Worship', 'Hope']
       })

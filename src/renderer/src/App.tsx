@@ -1,5 +1,14 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { parseImportedSong, serializeSongToTxt, serializeSongToJson } from './utils/songIO'
+import {
+  exportSong,
+  formatFromExtension,
+  importSongs,
+  reportRequiresReview,
+  type ExportDegradationReport,
+  type ImportCapabilityReport,
+  type ImportedSong,
+  type InterchangeFormat
+} from '../../shared/songModel'
 import { lyricsToSlidesWithDisplayFit } from './utils/lyricsSlidesWithDisplayFit'
 import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
 import { migrateNativeDeckDocument, serializeNativeDeckEnvelope } from '../../shared/slideDocuments'
@@ -27,6 +36,8 @@ import { ApplyTemplateDialog } from './components/workspace/dialogs/ApplyTemplat
 import { SaveTemplateDialog } from './components/workspace/dialogs/SaveTemplateDialog'
 import { UnsavedChangesDialog } from './components/workspace/dialogs/UnsavedChangesDialog'
 import { CrashRecoveryDialog } from './components/workspace/dialogs/CrashRecoveryDialog'
+import { SongImportReviewDialog } from './components/workspace/dialogs/SongImportReviewDialog'
+import { SongExportDegradationDialog } from './components/workspace/dialogs/SongExportDegradationDialog'
 import { ScriptureStyleDialog } from './components/workspace/dialogs/ScriptureStyleDialog'
 import { PRESET_TEMPLATES, expandServiceTemplateWithDisplayFit } from './templates/presetTemplates'
 import { TextT } from '@phosphor-icons/react'
@@ -186,6 +197,18 @@ function App(): React.JSX.Element {
     onRestore?: () => void
     onDiscard?: () => void
   }>({ isOpen: false })
+  const [importReviewDialog, setImportReviewDialog] = useState<{
+    isOpen: boolean
+    reports: ImportCapabilityReport[]
+    songs: ImportedSong[]
+    onConfirm?: () => void | Promise<void>
+  }>({ isOpen: false, reports: [], songs: [] })
+  const [exportDegradationDialog, setExportDegradationDialog] = useState<{
+    isOpen: boolean
+    report: ExportDegradationReport | null
+    targetName: string
+    onConfirm?: () => void | Promise<void>
+  }>({ isOpen: false, report: null, targetName: '' })
   /** VRS-067: last-project open in flight — shell stays interactive */
   const [isOpeningProject, setIsOpeningProject] = useState(false)
 
@@ -1075,6 +1098,26 @@ function App(): React.JSX.Element {
     })
   }, [checkUnsavedChanges])
 
+  const persistImportedSong = useCallback(
+    async (imported: ImportedSong): Promise<{ songId: string; success: boolean }> => {
+      const songId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+      const res = await window.api.songs.saveContentVersion({
+        songId,
+        title: imported.title,
+        artist: imported.artist,
+        composer: imported.composer,
+        isFavorite: imported.isFavorite,
+        tags: imported.tagNames,
+        structure: imported.structure,
+        projectedLyrics: imported.projectedLyrics,
+        projectedVerseArrangement: imported.projectedVerseArrangement,
+        createIfMissing: true
+      })
+      return { songId, success: Boolean(res.success) }
+    },
+    []
+  )
+
   const handleImportSongAction = useCallback(async (): Promise<void> => {
     checkUnsavedChanges(async () => {
       const filters = [
@@ -1103,70 +1146,73 @@ function App(): React.JSX.Element {
       const parts = filePath.split(/[/\\]/)
       const fileName = parts[parts.length - 1]
 
+      let result
       try {
-        const parsedSongs = parseImportedSong(readRes.data, fileName)
-        if (parsedSongs.length === 0) {
-          toast('No songs found in the selected file.', 'warning')
-          return
-        }
-
-        if (parsedSongs.length === 1) {
-          const imported = parsedSongs[0]
-          const tempSong: SongWithTags = {
-            id: `imported-${Date.now()}`,
-            title: imported.title,
-            artist: imported.artist,
-            composer: imported.composer,
-            lyrics: imported.lyrics,
-            verseArrangement: imported.verseArrangement,
-            isFavorite: false,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            tags: imported.tagNames.map((t, idx) => ({
-              id: `tag-temp-${idx}-${Date.now()}`,
-              name: t,
-              createdAt: new Date()
-            }))
-          }
-          setIsNewSong(true)
-          setEditingSong(tempSong)
-          setIsImportingSong(false)
-          setCenterPaneTab('editor')
-          toast(`Loaded imported song "${tempSong.title}" for review.`, 'success')
-        } else {
-          const { createSong, fetchSongs } = useSongStore.getState()
-          let successCount = 0
-          for (const imported of parsedSongs) {
-            const newId = `song-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
-            const success = await createSong(
-              {
-                id: newId,
-                title: imported.title,
-                artist: imported.artist,
-                composer: imported.composer,
-                lyrics: imported.lyrics,
-                verseArrangement: imported.verseArrangement,
-                isFavorite: imported.isFavorite,
-                createdAt: new Date(),
-                updatedAt: new Date()
-              },
-              imported.tagNames,
-              { skipRefresh: true }
-            )
-            if (success) {
-              successCount++
-            }
-          }
-          await fetchSongs()
-          void window.api.songs.rebuildFts()
-          toast(`Successfully bulk imported ${successCount} songs to library.`, 'success')
-        }
+        result = importSongs(readRes.data, fileName)
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
         toast(`Failed to parse file: ${message}`, 'danger')
+        return
+      }
+
+      if (result.songs.length === 0) {
+        toast('No songs found in the selected file.', 'warning')
+        return
+      }
+
+      const commit = async (): Promise<void> => {
+        setImportReviewDialog({ isOpen: false, reports: [], songs: [] })
+        if (result.songs.length === 1) {
+          const imported = result.songs[0]
+          const { songId, success } = await persistImportedSong(imported)
+          if (!success) {
+            toast('Failed to import song', 'danger')
+            return
+          }
+          const { fetchSongs } = useSongStore.getState()
+          await fetchSongs()
+          void window.api.songs.rebuildFts()
+          const persisted = (await window.api.songs.getById(songId)).data
+          if (persisted) {
+            handlePreviewLibrarySong(persisted)
+          }
+          toast(`Imported song "${imported.title}".`, 'success')
+        } else {
+          const { fetchSongs } = useSongStore.getState()
+          let successCount = 0
+          for (const imported of result.songs) {
+            const { success } = await persistImportedSong(imported)
+            if (success) successCount++
+          }
+          await fetchSongs()
+          void window.api.songs.rebuildFts()
+          toast(`Bulk imported ${successCount} songs to library.`, 'success')
+        }
+      }
+
+      const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
+      const forceReview =
+        chordfulFormats.includes(result.report.format) ||
+        result.songs.some(
+          (s) =>
+            s.structure.chords.length > 0 ||
+            s.meta.originalKey !== null ||
+            s.meta.defaultKey !== null ||
+            s.meta.tempoBpm !== null ||
+            s.meta.timeSignature !== null
+        )
+      if (reportRequiresReview(result.report) || forceReview) {
+        setImportReviewDialog({
+          isOpen: true,
+          reports: [result.report],
+          songs: result.songs,
+          onConfirm: commit
+        })
+      } else {
+        await commit()
       }
     })
-  }, [checkUnsavedChanges, toast])
+  }, [checkUnsavedChanges, toast, persistImportedSong, handlePreviewLibrarySong])
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
@@ -1174,7 +1220,10 @@ function App(): React.JSX.Element {
         song.lyrics != null ? song : (await window.api.songs.getById(song.id)).data || song
       const filters = [
         { name: 'JSON Song File', extensions: ['json'] },
-        { name: 'Text Lyrics File', extensions: ['txt'] }
+        { name: 'Text Lyrics File', extensions: ['txt'] },
+        { name: 'ChordPro File', extensions: ['chordpro', 'pro', 'cho'] },
+        { name: 'OpenSong XML', extensions: ['xml'] },
+        { name: 'OpenLyrics', extensions: ['openlyrics'] }
       ]
 
       const selectRes = await window.api.fs.selectSavePath({
@@ -1188,15 +1237,57 @@ function App(): React.JSX.Element {
       }
 
       const savePath = selectRes.data
-      const isJson = savePath.endsWith('.json')
-      const content = isJson ? serializeSongToJson(full) : serializeSongToTxt(full)
+      const format = formatFromExtension(savePath)
 
-      const writeRes = await window.api.fs.writeFile(savePath, content)
-      if (writeRes.success) {
-        toast(`Song exported successfully to ${savePath.split(/[/\\]/).pop()}`, 'success')
-      } else {
-        toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
+      // Structure-aware export: always pull the canonical structure for chord/meta round-trip.
+      const structureRes = await window.api.songs.getStructure(full.id)
+      const structure =
+        structureRes.success && structureRes.data
+          ? structureRes.data
+          : (await import('../../shared/songModel')).buildPersistedStructureFromLyrics({
+              songId: full.id,
+              lyrics: full.lyrics,
+              verseArrangement: full.verseArrangement
+            })
+
+      const exportInput = {
+        title: full.title,
+        artist: full.artist,
+        composer: full.composer,
+        tagNames: full.tags.map((t) => t.name),
+        structure,
+        projectedLyrics: structure.version.projectedLyrics ?? full.lyrics ?? null,
+        projectedVerseArrangement:
+          structure.version.projectedVerseArrangement ?? full.verseArrangement ?? null
       }
+      const { content, report } = exportSong(format, exportInput)
+
+      const writeAndToast = async (): Promise<void> => {
+        const writeRes = await window.api.fs.writeFile(savePath, content)
+        if (writeRes.success) {
+          toast(`Song exported successfully to ${savePath.split(/[/\\]/).pop()}`, 'success')
+        } else {
+          toast(`Export failed: ${writeRes.error?.message || 'Unknown error'}`, 'danger')
+        }
+      }
+
+      if (report.items.length > 0) {
+        setExportDegradationDialog({
+          isOpen: true,
+          report,
+          targetName: savePath.split(/[/\\]/).pop() ?? format,
+          onConfirm: async () => {
+            setExportDegradationDialog({
+              isOpen: false,
+              report: null,
+              targetName: ''
+            })
+            await writeAndToast()
+          }
+        })
+        return
+      }
+      await writeAndToast()
     },
     [toast]
   )
@@ -2625,6 +2716,26 @@ function App(): React.JSX.Element {
       <ScriptureStyleDialog
         isOpen={isScriptureStyleModalOpen}
         onClose={() => setIsScriptureStyleModalOpen(false)}
+      />
+
+      <SongImportReviewDialog
+        isOpen={importReviewDialog.isOpen}
+        onClose={() => setImportReviewDialog({ isOpen: false, reports: [], songs: [] })}
+        reports={importReviewDialog.reports}
+        songCount={importReviewDialog.songs.length}
+        onConfirm={() => {
+          if (importReviewDialog.onConfirm) void importReviewDialog.onConfirm()
+        }}
+      />
+
+      <SongExportDegradationDialog
+        isOpen={exportDegradationDialog.isOpen}
+        onClose={() => setExportDegradationDialog({ isOpen: false, report: null, targetName: '' })}
+        report={exportDegradationDialog.report}
+        targetName={exportDegradationDialog.targetName}
+        onConfirm={() => {
+          if (exportDegradationDialog.onConfirm) void exportDegradationDialog.onConfirm()
+        }}
       />
     </>
   )
