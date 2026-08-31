@@ -36,7 +36,8 @@ export const ARRANGEMENT_CODE: Record<SongSectionType, string> = {
 export function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
   if (!lyrics?.trim()) return []
 
-  const lines = lyrics.split('\n')
+  const normalized = lyrics.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+  const lines = normalized.split('\n')
   const sections: ParsedSection[] = []
   const typeCounts: Partial<Record<SongSectionType, number>> = {}
 
@@ -85,8 +86,8 @@ export function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
   }
 
   if (currentType === null) {
-    if (lyrics.trim()) {
-      return [{ type: 'verse', label: '', content: lyrics.trim(), index: 0 }]
+    if (normalized.trim()) {
+      return [{ type: 'verse', label: '', content: normalized.trim(), index: 0 }]
     }
     return []
   }

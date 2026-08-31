@@ -105,6 +105,51 @@ describe('lyricTracking (VRS-163)', () => {
     expect(withTracking.slides).toEqual(slidesOnly)
   })
 
+  it('maps unmarked stanza slides to one occurrence with correct line ranges', () => {
+    const lyrics = 'Verse one\n\nChorus here\n\n\nVerse two'
+    const { document, slides } = buildLyricsSlidesAndTracking({ lyrics, idPrefix, songId })
+    expect(slides).toHaveLength(3)
+    const occIds = document.slides.map((s) => s.occurrenceId)
+    expect(new Set(occIds).size).toBe(1)
+    expect(document.slides[0]?.lineIds).toHaveLength(1)
+    expect(document.slides[1]?.lineIds).toHaveLength(1)
+    expect(document.slides[2]?.lineIds).toHaveLength(1)
+    expect(document.linesById[document.slides[0]!.lineIds[0]!]?.displayText).toBe('Verse one')
+    expect(document.linesById[document.slides[1]!.lineIds[0]!]?.displayText).toBe('Chorus here')
+    expect(document.linesById[document.slides[2]!.lineIds[0]!]?.displayText).toBe('Verse two')
+  })
+
+  it('skips blank marked sections without breaking tracking for following content', () => {
+    const lyrics = '[verse]\n\n[chorus]\nChorus line'
+    const { document, slides } = buildLyricsSlidesAndTracking({ lyrics, idPrefix, songId })
+    expect(slides.map((s) => s.text)).toEqual(['Chorus line'])
+    expect(document.occurrences).toHaveLength(1)
+    expect(document.occurrences[0]?.type).toBe('chorus')
+    expect(document.slides[0]?.lineIds).toHaveLength(1)
+  })
+
+  it('parses CRLF line endings into the same tracking model as LF', () => {
+    const lf = '[verse]\nLine one\nLine two'
+    const crlf = '[verse]\r\nLine one\r\nLine two'
+    const lfResult = buildLyricsSlidesAndTracking({ lyrics: lf, idPrefix, songId })
+    const crlfResult = buildLyricsSlidesAndTracking({ lyrics: crlf, idPrefix, songId })
+    expect(crlfResult.slides.map((s) => s.text)).toEqual(lfResult.slides.map((s) => s.text))
+    const lineTexts = (result: ReturnType<typeof buildLyricsSlidesAndTracking>): string[] =>
+      result.document.slides[0]!.lineIds.map(
+        (id) => result.document.linesById[id]?.displayText ?? ''
+      )
+    expect(lineTexts(crlfResult)).toEqual(lineTexts(lfResult))
+  })
+
+  it('maps malformed section markers to verse without crashing tracking', () => {
+    const lyrics = '[unknown]\nMystery line\n[chorus]\nChorus line'
+    const { document, slides } = buildLyricsSlidesAndTracking({ lyrics, idPrefix, songId })
+    expect(slides).toHaveLength(2)
+    expect(document.occurrences).toHaveLength(2)
+    expect(document.occurrences[0]?.type).toBe('verse')
+    expect(document.occurrences[1]?.type).toBe('chorus')
+  })
+
   it('normalizes matching text for transcript use', () => {
     expect(normalizeLyricMatchingText('  Hello, World!  ')).toBe('hello world')
     expect(normalizeLyricMatchingText('café')).toBe('cafe')

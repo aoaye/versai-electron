@@ -46,3 +46,21 @@ Unit tests for definitions/occurrences/lines, determinism, characterization pari
 ### Overall verdict
 
 **Proceed** — single concern; extend existing pipeline without second parser.
+
+---
+
+## Implementation Review
+
+### Iteration 1 — 2026-08-31
+
+**Verdict:** **CHANGES_REQUIRED** (Edge cases, Testing)
+
+Gaps: unmarked lyric tracking assertions, blank-section and CRLF fixtures per ticket plan.
+
+### Iteration 2 — 2026-08-31
+
+**Changes:** Added unmarked stanza, blank-section, CRLF, and malformed-marker tracking tests; normalized `\r\n`/`\r` in shared parser.
+
+**Quality gates:** `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` 1384 passed (1 skipped).
+
+**Verdict:** **PASS** — all seven dimensions pass; acceptance criteria verified.
