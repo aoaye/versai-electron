@@ -56,6 +56,39 @@ export function registerSongHandlers(): void {
   )
 
   ipcMain.handle(
+    'songs:getStructure',
+    wrapHandler(
+      async (songId: string, options?: { versionId?: string | null }) => {
+        const { getSongStructure } = await import('../../../db/repositories/songRepository')
+        return getSongStructure(songId, options ?? {})
+      },
+      z.tuple([idSchema, z.object({ versionId: z.string().nullable().optional() }).optional()])
+    )
+  )
+
+  ipcMain.handle(
+    'songs:saveContentVersion',
+    wrapHandler(async (input: unknown) => {
+      const { saveContentVersion } = await import('../../../db/repositories/songRepository')
+      const parsed = z
+        .object({
+          songId: z.string().min(1),
+          title: z.string().min(1),
+          artist: z.string().nullable().optional(),
+          composer: z.string().nullable().optional(),
+          isFavorite: z.boolean().optional(),
+          tags: z.array(z.string()).optional(),
+          structure: z.any(),
+          projectedLyrics: z.string().nullable(),
+          projectedVerseArrangement: z.string().nullable(),
+          createIfMissing: z.boolean().optional()
+        })
+        .parse(input)
+      return saveContentVersion(parsed)
+    })
+  )
+
+  ipcMain.handle(
     'songs:toggleFavorite',
     wrapHandler(async (id: string) => toggleSongFavorite(id), z.tuple([idSchema]))
   )

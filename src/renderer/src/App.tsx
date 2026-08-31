@@ -930,18 +930,54 @@ function App(): React.JSX.Element {
         title: string
         artist: string | null
         composer: string | null
-        lyrics: string | null
-        verseArrangement: string | null
+        lyrics?: string | null
+        verseArrangement?: string | null
         isFavorite: boolean
       },
-      tags: string[]
+      tags: string[],
+      options?: { songId: string; usedContentVersion: boolean }
     ): Promise<void> => {
-      const { createSong, updateSong } = useSongStore.getState()
+      const { createSong, updateSong, fetchSongs } = useSongStore.getState()
+
+      // Structure-aware path: SongEditor already persisted via saveContentVersion.
+      if (options?.usedContentVersion) {
+        await fetchSongs()
+        toast(
+          isNewSong ? `Created song "${songData.title}"` : `Updated song "${songData.title}"`,
+          'success'
+        )
+        const tipSong: SongWithTags = {
+          id: options.songId,
+          title: songData.title,
+          artist: songData.artist,
+          composer: songData.composer,
+          lyrics: songData.lyrics ?? null,
+          verseArrangement: songData.verseArrangement ?? null,
+          isFavorite: songData.isFavorite,
+          createdAt: editingSong?.createdAt ?? new Date(),
+          updatedAt: new Date(),
+          tags: tags.map((t, idx) => ({
+            id: `tag-${idx}-${Date.now()}`,
+            name: t,
+            createdAt: new Date()
+          })),
+          latestVersionId: null
+        }
+        setEditingSong(null)
+        setIsNewSong(false)
+        handlePreviewLibrarySong(tipSong)
+        return
+      }
 
       if (isNewSong) {
-        const newId = `song-${Date.now()}`
+        const newId = options?.songId ?? `song-${Date.now()}`
         const newSongData = {
-          ...songData,
+          title: songData.title,
+          artist: songData.artist,
+          composer: songData.composer,
+          lyrics: songData.lyrics ?? null,
+          verseArrangement: songData.verseArrangement ?? null,
+          isFavorite: songData.isFavorite,
           id: newId,
           createdAt: new Date(),
           updatedAt: new Date()
@@ -951,7 +987,6 @@ function App(): React.JSX.Element {
           toast(`Created song "${songData.title}"`, 'success')
           setEditingSong(null)
           setIsNewSong(false)
-          // Preview the newly created song
           const createdSong: SongWithTags = {
             ...newSongData,
             tags: tags.map((t, idx) => ({
@@ -965,15 +1000,37 @@ function App(): React.JSX.Element {
           toast('Failed to create song', 'danger')
         }
       } else if (editingSong) {
-        const success = await updateSong(editingSong.id, songData, tags)
+        const metadataOnly: Partial<{
+          title: string
+          artist: string | null
+          composer: string | null
+          lyrics: string | null
+          verseArrangement: string | null
+          isFavorite: boolean
+        }> = {
+          title: songData.title,
+          artist: songData.artist,
+          composer: songData.composer,
+          isFavorite: songData.isFavorite
+        }
+        // Only include lyrics/arrangement when explicitly provided (content path).
+        if (songData.lyrics !== undefined) metadataOnly.lyrics = songData.lyrics
+        if (songData.verseArrangement !== undefined) {
+          metadataOnly.verseArrangement = songData.verseArrangement
+        }
+        const success = await updateSong(editingSong.id, metadataOnly, tags)
         if (success) {
           toast(`Updated song "${songData.title}"`, 'success')
           setEditingSong(null)
           setIsNewSong(false)
-          // Preview the updated song
           const updatedSong: SongWithTags = {
             ...editingSong,
             ...songData,
+            lyrics: songData.lyrics !== undefined ? songData.lyrics : editingSong.lyrics,
+            verseArrangement:
+              songData.verseArrangement !== undefined
+                ? songData.verseArrangement
+                : editingSong.verseArrangement,
             tags: tags.map((t, idx) => ({
               id: `tag-${idx}-${Date.now()}`,
               name: t,

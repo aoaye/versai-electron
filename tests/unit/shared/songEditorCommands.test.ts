@@ -1,0 +1,368 @@
+import {
+  applySongEditorCommand,
+  projectFlatFromStructure
+} from '../../../src/shared/songModel/applySongEditorCommand'
+import {
+  documentFromStructure,
+  emptySongEditorDocument,
+  pitchClassFromKey
+} from '../../../src/shared/songModel/editorTypes'
+import {
+  computeDisplaySemitones,
+  projectChordsForDisplay
+} from '../../../src/shared/songModel/projectChordsForDisplay'
+import {
+  commitSongEditorDocument,
+  createSongEditorHistory,
+  isSongEditorHistoryDirty,
+  markSongEditorSaved,
+  redoSongEditorHistory,
+  undoSongEditorHistory
+} from '../../../src/shared/songModel/songEditorHistory'
+import { buildPersistedStructureFromLyrics } from '../../../src/shared/songModel/buildFromLyrics'
+import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
+import {
+  createSong,
+  getSongById,
+  getSongStructure,
+  saveContentVersion,
+  updateSong
+} from '../../../src/db/repositories/songRepository'
+
+describe('VRS-173 song editor commands + projection', () => {
+  it('inserts chords and remaps or removes on lyric delete', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'Hello world'
+    }).doc
+    const lineId = doc.structure.lines[0]!.id
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'C',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+      chordId: 'c1'
+    }).doc
+    expect(doc.structure.chords).toHaveLength(1)
+
+    const blocked = applySongEditorCommand(doc, {
+      type: 'replace_line_text',
+      lineId,
+      displayText: '',
+      resolveConflicts: 'block'
+    })
+    expect(blocked.conflicts.length).toBeGreaterThan(0)
+
+    const removed = applySongEditorCommand(doc, {
+      type: 'replace_line_text',
+      lineId,
+      displayText: '',
+      resolveConflicts: 'remove'
+    })
+    expect(removed.doc.structure.chords).toHaveLength(0)
+  })
+
+  it('undo restores mixed lyric+chord batches', () => {
+    let history = createSongEditorHistory(emptySongEditorDocument({ songId: 's1' }))
+    let doc = applySongEditorCommand(history.present, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'A'
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    const lineId = history.present.structure.lines[0]!.id
+    doc = applySongEditorCommand(history.present, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    expect(history.present.structure.chords).toHaveLength(1)
+    history = undoSongEditorHistory(history)
+    expect(history.present.structure.chords).toHaveLength(0)
+    history = redoSongEditorHistory(history)
+    expect(history.present.structure.chords).toHaveLength(1)
+    expect(isSongEditorHistoryDirty(history)).toBe(true)
+    history = markSongEditorSaved(history)
+    expect(isSongEditorHistoryDirty(history)).toBe(false)
+  })
+
+  it('computes display semitones from concert baseline, display key, and capo', () => {
+    const structure = buildPersistedStructureFromLyrics({
+      songId: 's1',
+      lyrics: '[verse]\nHi'
+    })
+    structure.version.meta.originalKey = 'C'
+    structure.version.meta.defaultKey = 'C'
+    const doc = documentFromStructure({
+      songId: 's1',
+      title: 'T',
+      artist: null,
+      composer: null,
+      isFavorite: false,
+      tags: [],
+      structure
+    })
+    expect(pitchClassFromKey('C')).toBe(0)
+    expect(
+      computeDisplaySemitones(doc, {
+        displayKey: 'D',
+        capo: 0,
+        notationSystem: 'letter',
+        enharmonicPrefer: null
+      })
+    ).toBe(2)
+    expect(
+      computeDisplaySemitones(doc, {
+        displayKey: 'D',
+        capo: 2,
+        notationSystem: 'letter',
+        enharmonicPrefer: null
+      })
+    ).toBe(0)
+
+    doc.structure.chords = [
+      {
+        id: 'c1',
+        lineId: doc.structure.lines[0]!.id,
+        anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+        chord: {
+          root: 0,
+          accidental: null,
+          quality: 'maj',
+          extensions: [],
+          bass: null,
+          sourceToken: 'C',
+          status: 'ok'
+        }
+      }
+    ]
+    const projected = projectChordsForDisplay(doc, {
+      displayKey: 'D',
+      capo: 0,
+      notationSystem: 'letter',
+      enharmonicPrefer: '#'
+    })
+    expect(projected[0]!.rendered).toMatch(/^D/)
+    expect(doc.structure.chords[0]!.chord.sourceToken).toBe('C')
+  })
+
+  it('derives projected lyrics from structure without wiping chords', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_section',
+      sectionType: 'chorus',
+      content: 'Sing'
+    }).doc
+    const lineId = doc.structure.lines[0]!.id
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'Am',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 }
+    }).doc
+    const flat = projectFlatFromStructure(doc.structure)
+    expect(flat.projectedLyrics).toContain('[chorus]')
+    expect(flat.projectedLyrics).toContain('Sing')
+    expect(doc.structure.chords).toHaveLength(1)
+  })
+  it('shifts zero-width anchors when text is inserted before them', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'Hello'
+    }).doc
+    const lineId = doc.structure.lines[0]!.id
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'C',
+      anchor: { kind: 'lyric_range', startOffset: 2, endOffset: 2 },
+      chordId: 'c1'
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'replace_line_text',
+      lineId,
+      displayText: 'xxHello',
+      resolveConflicts: 'remove'
+    }).doc
+    const chord = doc.structure.chords[0]!
+    expect(chord.anchor).toEqual({ kind: 'lyric_range', startOffset: 4, endOffset: 4 })
+  })
+
+  it('clamps end zero-width anchors when suffix is deleted', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'Hello'
+    }).doc
+    const lineId = doc.structure.lines[0]!.id
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'C',
+      anchor: { kind: 'lyric_range', startOffset: 5, endOffset: 5 },
+      chordId: 'c1'
+    }).doc
+    const result = applySongEditorCommand(doc, {
+      type: 'replace_line_text',
+      lineId,
+      displayText: 'Hell',
+      resolveConflicts: 'block'
+    })
+    expect(result.conflicts).toHaveLength(0)
+    expect(result.doc.structure.chords[0]!.anchor).toEqual({
+      kind: 'lyric_range',
+      startOffset: 4,
+      endOffset: 4
+    })
+  })
+
+  it('moves a chord to another line and offset', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'One\nTwo'
+    }).doc
+    const [lineA, lineB] = doc.structure.lines.slice().sort((a, b) => a.ordinal - b.ordinal)
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId: lineA!.id,
+      sourceToken: 'G',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+      chordId: 'c1'
+    }).doc
+    doc = applySongEditorCommand(doc, {
+      type: 'move_chord_anchor',
+      chordId: 'c1',
+      lineId: lineB!.id,
+      anchor: { kind: 'lyric_range', startOffset: 1, endOffset: 1 }
+    }).doc
+    expect(doc.structure.chords[0]!.lineId).toBe(lineB!.id)
+    expect(doc.structure.chords[0]!.anchor).toEqual({
+      kind: 'lyric_range',
+      startOffset: 1,
+      endOffset: 1
+    })
+  })
+})
+
+describe('VRS-173 structure-preserving save', () => {
+  beforeEach(() => {
+    createTestDatabase({ seedCanonical: false, finalizeCanonical: false })
+  })
+  afterEach(() => {
+    closeActiveTestDatabase()
+  })
+
+  it('round-trips chords and keys through saveContentVersion', async () => {
+    await createSong(
+      {
+        id: 's1',
+        title: 'Song',
+        lyrics: '[verse]\nHello',
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      []
+    )
+    const structure = (await getSongStructure('s1'))!
+    structure.version.meta.originalKey = 'G'
+    structure.version.meta.defaultKey = 'G'
+    structure.chords = [
+      {
+        id: 'chord-1',
+        lineId: structure.lines[0]!.id,
+        anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+        chord: {
+          root: 7,
+          accidental: null,
+          quality: 'maj',
+          extensions: [],
+          bass: null,
+          sourceToken: 'G',
+          status: 'ok'
+        }
+      }
+    ]
+    const flat = projectFlatFromStructure(structure)
+    await saveContentVersion({
+      songId: 's1',
+      title: 'Song',
+      structure,
+      projectedLyrics: flat.projectedLyrics,
+      projectedVerseArrangement: flat.projectedVerseArrangement
+    })
+    const reloaded = await getSongStructure('s1')
+    expect(reloaded?.chords).toHaveLength(1)
+    expect(reloaded?.chords[0]?.chord.sourceToken).toBe('G')
+    expect(reloaded?.version.meta.originalKey).toBe('G')
+    const tip = await getSongById('s1')
+    expect(tip?.lyrics).toContain('Hello')
+  })
+
+  it('metadata-only update still does not create a content version', async () => {
+    await createSong(
+      {
+        id: 's1',
+        title: 'Song',
+        lyrics: '[verse]\nHello',
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      []
+    )
+    const before = (await getSongById('s1'))!.latestVersionId
+    await updateSong('s1', { title: 'Renamed' })
+    expect((await getSongById('s1'))!.latestVersionId).toBe(before)
+  })
+
+  it('metadata-only updateSong without lyrics keeps persisted chords', async () => {
+    await createSong(
+      {
+        id: 's1',
+        title: 'Song',
+        lyrics: '[verse]\nHello',
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      []
+    )
+    const structure = (await getSongStructure('s1'))!
+    structure.chords = [
+      {
+        id: 'chord-1',
+        lineId: structure.lines[0]!.id,
+        anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+        chord: {
+          root: 0,
+          accidental: null,
+          quality: 'maj',
+          extensions: [],
+          bass: null,
+          sourceToken: 'C',
+          status: 'ok'
+        }
+      }
+    ]
+    const flat = projectFlatFromStructure(structure)
+    await saveContentVersion({
+      songId: 's1',
+      title: 'Song',
+      structure,
+      projectedLyrics: flat.projectedLyrics,
+      projectedVerseArrangement: flat.projectedVerseArrangement
+    })
+    const before = (await getSongById('s1'))!.latestVersionId
+    await updateSong('s1', { title: 'Renamed Only' })
+    expect((await getSongById('s1'))!.latestVersionId).toBe(before)
+    expect((await getSongStructure('s1'))?.chords).toHaveLength(1)
+    expect((await getSongStructure('s1'))?.chords[0]?.chord.sourceToken).toBe('C')
+  })
+})

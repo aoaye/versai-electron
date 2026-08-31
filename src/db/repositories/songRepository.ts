@@ -520,3 +520,131 @@ export async function getMostUsedSongs(limit = 10): Promise<SongWithTags[]> {
     tags: tagMappings[r.id] || []
   }))
 }
+
+export interface SaveSongContentVersionInput {
+  songId: string
+  title: string
+  artist?: string | null
+  composer?: string | null
+  isFavorite?: boolean
+  tags?: string[]
+  structure: import('../../shared/songModel/types').PersistedSongStructure
+  projectedLyrics: string | null
+  projectedVerseArrangement: string | null
+  /** When true, create the logical song row if missing. */
+  createIfMissing?: boolean
+}
+
+/**
+ * Persist an immutable content version from an editor structure (VRS-173).
+ * Always inserts a new song_versions row; dual-writes tip projection + latest_version_id.
+ */
+export async function saveContentVersion(input: SaveSongContentVersionInput): Promise<{
+  songId: string
+  versionId: string
+}> {
+  const db = getDb()
+  const { newSongModelId } = await import('../../shared/songModel/ids')
+  const { remapPersistedStructureIds } =
+    await import('../../shared/songModel/remapPersistedStructureIds')
+  const versionId = newSongModelId()
+  const now = new Date()
+
+  // Fresh ids for every nested row — PKs are global; onConflictDoNothing would drop
+  // chords/lines when reusing ids from a prior tip version.
+  const structure = remapPersistedStructureIds(input.structure, {
+    songId: input.songId,
+    versionId,
+    createdAt: now
+  })
+  structure.version.projectedLyrics = input.projectedLyrics
+  structure.version.projectedVerseArrangement = input.projectedVerseArrangement
+
+  db.transaction((tx) => {
+    const existing = tx.select().from(songs).where(eq(songs.id, input.songId)).get()
+    if (!existing) {
+      if (!input.createIfMissing) {
+        throw new Error(`Song not found: ${input.songId}`)
+      }
+      tx.insert(songs)
+        .values({
+          id: input.songId,
+          title: input.title,
+          artist: input.artist ?? null,
+          composer: input.composer ?? null,
+          lyrics: input.projectedLyrics,
+          verseArrangement: input.projectedVerseArrangement,
+          latestVersionId: null,
+          isFavorite: input.isFavorite ?? false,
+          createdAt: now,
+          updatedAt: now
+        })
+        .run()
+    } else {
+      tx.update(songs)
+        .set({
+          title: input.title,
+          artist: input.artist ?? null,
+          composer: input.composer ?? null,
+          isFavorite: input.isFavorite ?? existing.isFavorite,
+          updatedAt: now
+        })
+        .where(eq(songs.id, input.songId))
+        .run()
+    }
+
+    insertPersistedSongStructure(tx, structure, {
+      dualWriteLyrics: input.projectedLyrics,
+      dualWriteArrangement: input.projectedVerseArrangement,
+      updateSongTimestamps: true
+    })
+
+    if (input.tags !== undefined) {
+      tx.delete(songTags).where(eq(songTags.songId, input.songId)).run()
+      for (const tagName of input.tags) {
+        let tag = tx.select().from(tags).where(eq(tags.name, tagName)).get()
+        if (!tag) {
+          const tagId = `tag-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`
+          const newTag = { id: tagId, name: tagName, createdAt: now }
+          tx.insert(tags).values(newTag).run()
+          tag = newTag
+        }
+        tx.insert(songTags).values({ songId: input.songId, tagId: tag.id }).run()
+      }
+    }
+  })
+
+  try {
+    upsertSongFts({
+      id: input.songId,
+      title: input.title,
+      artist: input.artist ?? null,
+      lyrics: input.projectedLyrics
+    })
+  } catch (err) {
+    console.warn('Failed to upsert song FTS after saveContentVersion:', err)
+  }
+
+  return { songId: input.songId, versionId }
+}
+
+export async function getSongStructure(
+  songId: string,
+  options: { versionId?: string | null } = {}
+): Promise<import('../../shared/songModel/types').PersistedSongStructure | null> {
+  const db = getDb()
+  const song = await db.select().from(songs).where(eq(songs.id, songId)).get()
+  if (!song) return null
+  const versionId = options.versionId ?? song.latestVersionId
+  if (!versionId) {
+    const { buildPersistedStructureFromLyrics } =
+      await import('../../shared/songModel/buildFromLyrics')
+    return buildPersistedStructureFromLyrics({
+      songId,
+      lyrics: song.lyrics,
+      verseArrangement: song.verseArrangement
+    })
+  }
+  const { loadPersistedSongStructure } = await import('./songVersionRepository')
+  return loadPersistedSongStructure(versionId)
+}
