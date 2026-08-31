@@ -30,6 +30,9 @@ export type {
 export { paginateGeneratedContent } from './paginateGeneratedContent'
 export type { PaginateGeneratedContentInput, PaginateSlideBase } from './paginateGeneratedContent'
 
+export { applySplitRules, effectiveSplitRules, normalizeSplitRuleValue } from './applySplitRules'
+export type { ApplySplitRulesOptions, EffectiveSplitRules } from './applySplitRules'
+
 export {
   authorityPageCountFromSlides,
   hashGeneratedContent,

@@ -4,7 +4,8 @@ import type {
   DisplayOutputId,
   DisplayTemplate,
   DisplayTemplateAssignments,
-  DisplayTemplateRegion
+  DisplayTemplateRegion,
+  DisplayTemplateSplitRules
 } from '../../../shared/displayTemplates/types'
 import {
   resolveAvailableBox,
@@ -14,8 +15,13 @@ import {
 } from '../../../shared/displayTemplates'
 import type { ProjectSlide } from '../../../shared/types'
 import type { TextMeasurer } from '../../../shared/textMeasurement'
-import { fitGeneratedSlideGroup, paginateGeneratedContent } from '../../../shared/textMeasurement'
-import { documentFromPlainText } from '../../../shared/slideDocuments'
+import {
+  applySplitRules,
+  effectiveSplitRules,
+  fitGeneratedSlideGroup,
+  paginateGeneratedContent
+} from '../../../shared/textMeasurement'
+import { documentFromPlainText, documentPlainText } from '../../../shared/slideDocuments'
 import { createDomTextMeasurer } from './domTextMeasurer'
 import type { PresentationFontId } from './outputBranding'
 
@@ -43,6 +49,8 @@ export interface GeneratedPlainTextFitOptions {
   variantKey?: string
   sourceGroupId?: string
   languageTag?: string | null
+  /** Variant-materialized split rules applied before fit + pagination. */
+  splitRules?: DisplayTemplateSplitRules | null
 }
 
 /**
@@ -75,8 +83,60 @@ export function withGeneratedRoleContent(
 }
 
 /**
+ * Expand generated plain-text slides by template split-rule budgets before fit.
+ * No-op when rules are empty/invalid. Preserves roleContent.section on chunks.
+ */
+export function expandSlidesBySplitRules(
+  slides: ProjectSlide[],
+  rules: DisplayTemplateSplitRules | undefined | null,
+  languageTag?: string | null
+): ProjectSlide[] {
+  if (!effectiveSplitRules(rules) || slides.length === 0) return slides
+
+  const out: ProjectSlide[] = []
+  for (const slide of slides) {
+    if (isAuthoredSlideExemptFromGeneratedPagination(slide)) {
+      out.push(slide)
+      continue
+    }
+    const sourceText = slide.roleContent?.body ?? slide.text ?? ''
+    const chunks = applySplitRules(sourceText, rules, { languageTag, lineMode: 'newline' })
+    if (chunks.length <= 1) {
+      const only = chunks[0]
+      if (!only) continue
+      const text = documentPlainText(only).trim()
+      if (!text) continue
+      out.push({
+        ...slide,
+        text,
+        roleContent: slide.roleContent ? { ...slide.roleContent, body: text } : slide.roleContent
+      })
+      continue
+    }
+
+    chunks.forEach((chunk, chunkIndex) => {
+      const text = documentPlainText(chunk).trim()
+      if (!text) return
+      const id = chunks.length === 1 ? slide.id : `${slide.id}:r${chunkIndex}`
+      const next: ProjectSlide = {
+        ...slide,
+        id,
+        text,
+        richText: chunk
+      }
+      if (slide.roleContent) {
+        next.roleContent = { ...slide.roleContent, body: text }
+      }
+      out.push(next)
+    })
+  }
+  return out
+}
+
+/**
  * Fit + paginate already-built plain-text generated slides at a shared group scale.
  * Callers supply region/box/measurer (tests inject `createFakeTextMeasurer`).
+ * Split rules (when present) pre-chunk content before fit + measurement pagination.
  */
 export async function fitAndPaginateGeneratedPlainTextSlides(
   slides: ProjectSlide[],
@@ -89,8 +149,11 @@ export async function fitAndPaginateGeneratedPlainTextSlides(
     return slides
   }
 
-  const sourceGroupId = fit.sourceGroupId ?? `generated:${contentType}:${slides[0]!.id}`
-  const fitted = await fitGeneratedSlideGroup(slides, {
+  const preSplit = expandSlidesBySplitRules(slides, fit.splitRules, fit.languageTag)
+  if (preSplit.length === 0) return preSplit
+
+  const sourceGroupId = fit.sourceGroupId ?? `generated:${contentType}:${preSplit[0]!.id}`
+  const fitted = await fitGeneratedSlideGroup(preSplit, {
     region: fit.region,
     box: fit.box,
     measurer: fit.measurer,
@@ -122,6 +185,27 @@ export async function fitAndPaginateGeneratedPlainTextSlides(
   }
 
   return out
+}
+
+/**
+ * Resolve variant-materialized split rules for a content-type row without requiring DOM.
+ */
+export function resolveGeneratedSplitRules(
+  context: GeneratedDisplayFitContext
+): DisplayTemplateSplitRules {
+  const authority = resolvePaginationAuthority(context.assignments)
+  const template = resolveDisplayTemplate({
+    templates: context.templates,
+    assignments: context.assignments,
+    outputId: authority,
+    contentType: context.contentType
+  })
+  const variant = resolveVariant({
+    template,
+    outputWidth: template.referenceWidth,
+    outputHeight: template.referenceHeight
+  })
+  return variant.template.splitRules ?? {}
 }
 
 function resolveGeneratedPlainTextDisplayFit(
@@ -171,7 +255,8 @@ function resolveGeneratedPlainTextDisplayFit(
     measurer,
     authoritativeOutputId: authority,
     templateRevision: template.revision,
-    variantKey: variant.variantId ?? undefined
+    variantKey: variant.variantId ?? undefined,
+    splitRules: variant.template.splitRules
   }
 }
 
@@ -205,7 +290,12 @@ export async function fitGeneratedPlainTextSlidesWithDisplayFit(
   }
 
   const fit = resolveGeneratedPlainTextDisplayFit(context)
-  if (!fit) return withGeneratedContentType(slides, context.contentType)
+  if (!fit) {
+    // Still honour split rules when DOM/fit context is unavailable.
+    const rules = resolveGeneratedSplitRules(context)
+    const expanded = expandSlidesBySplitRules(slides, rules)
+    return withGeneratedContentType(expanded, context.contentType)
+  }
 
   const pages = await fitAndPaginateGeneratedPlainTextSlides(slides, fit, context.contentType)
   return withGeneratedContentType(pages, context.contentType)

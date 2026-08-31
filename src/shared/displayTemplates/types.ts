@@ -42,7 +42,7 @@ export type DisplayTemplateBackground =
   | { mode: 'none' }
   | { mode: 'custom'; color: string }
 
-/** Declared and persisted here; honouring split budgets is VRS-124. */
+/** Declared and persisted here; generation honouring is VRS-124. */
 export interface DisplayTemplateSplitRules {
   maxCharacters?: number
   maxWords?: number

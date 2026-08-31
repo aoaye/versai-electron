@@ -565,8 +565,9 @@ One template/pagination path for songs, scripture, quick text, captions, and med
 preserve their composition and never split automatically. Assignment-matrix consumers for generated text;
 lyrics resolve the song row; plain-text cues share display-fit.
 
-### VRS-124 — Add Configurable Split Rules
+### VRS-124 — Add Configurable Split Rules (In review)
 Max characters, words, or lines per slide; two-line song verse slides; per-template overrides.
+Honour `splitRules` before measurement pagination; section-aware song boundaries.
 
 ### VRS-160 — Verify Authoring Fidelity, Accessibility, Migration, and Performance
 End-to-end migrations, visual regressions, complex-script/RTL coverage, missing font/asset recovery, large-deck

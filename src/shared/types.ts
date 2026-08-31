@@ -550,6 +550,8 @@ export {
 } from './displayTemplates/index'
 
 export type {
+  ApplySplitRulesOptions,
+  EffectiveSplitRules,
   FitOrDetectOverflowInput,
   FitOrDetectOverflowResult,
   FitGeneratedSlideContentInput,
@@ -564,11 +566,13 @@ export type {
   GeneratedPageIdentity
 } from './textMeasurement'
 export {
+  applySplitRules,
   authorityPageCountFromSlides,
   computeMinResolvedScale,
   createFakeTextMeasurer,
   effectiveAutoFitFloor,
   effectiveSpanSizesPt,
+  effectiveSplitRules,
   estimateFakeHeightPx,
   fitGeneratedSlideContent,
   fitGeneratedSlideGroup,
@@ -576,6 +580,7 @@ export {
   hashGeneratedContent,
   hashStringFnv1a,
   isGeneratedPageStale,
+  normalizeSplitRuleValue,
   paginateGeneratedContent
 } from './textMeasurement'
 

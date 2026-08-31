@@ -4,8 +4,11 @@ import { documentPlainText } from '../../../src/shared/slideDocuments'
 import { createFakeTextMeasurer } from '../../../src/shared/textMeasurement'
 import type { ScriptureVerseInfo } from '../../../src/shared/types'
 import {
+  buildScriptureSlidesWithDisplayFit,
   buildScriptureSlidesWithFit,
-  fitAndPaginateScriptureSlides
+  expandScriptureSlidesBySplitRules,
+  fitAndPaginateScriptureSlides,
+  fitScriptureSlidesWithDisplayFit
 } from '../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit'
 import { buildScriptureSlides } from '../../../src/renderer/src/utils/scriptureSlides'
 
@@ -206,6 +209,124 @@ describe('buildScriptureSlidesWithFit (VRS-121)', () => {
   })
 })
 
+describe('scripture splitRules wiring (VRS-124)', () => {
+  it('expandScriptureSlidesBySplitRules chunks primary by linesPerSlide', () => {
+    const slides = buildScriptureSlides(
+      [
+        verse({
+          verse: 1,
+          text: 'Line one\nLine two\nLine three\nLine four'
+        })
+      ],
+      {
+        layout: 'per-verse',
+        translationLabel: 'KJV',
+        rangeStart: 1,
+        rangeEnd: 1
+      }
+    )
+    const expanded = expandScriptureSlidesBySplitRules(slides, { linesPerSlide: 2 })
+    expect(expanded).toHaveLength(2)
+    expect(expanded.map((s) => s.scripture?.primary?.text)).toEqual([
+      'Line one\nLine two',
+      'Line three\nLine four'
+    ])
+  })
+
+  it('fitAndPaginateScriptureSlides pre-chunks by splitRules before measurement', async () => {
+    const slides = buildScriptureSlides([verse({ verse: 1, text: 'A\nB\nC\nD' })], {
+      layout: 'per-verse',
+      translationLabel: 'KJV',
+      rangeStart: 1,
+      rangeEnd: 1
+    })
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    const measurer = createFakeTextMeasurer({
+      // Tall enough that rule-capped chunks fit without further measurement pages.
+      measureHeightPx: () => 10
+    })
+    const pages = await fitAndPaginateScriptureSlides(slides, {
+      region,
+      box: { width: 400, height: 200 },
+      measurer,
+      splitRules: { linesPerSlide: 2, maxLines: 2 },
+      authoritativeOutputId: 'audience',
+      templateRevision: 1
+    })
+    expect(pages.map((p) => p.scripture?.primary?.text ?? p.text)).toEqual(['A\nB', 'C\nD'])
+  })
+
+  it('pre-chunks secondary in lockstep with primary splitRules', async () => {
+    const base = buildScriptureSlides([verse({ verse: 1, text: 'P1\nP2\nP3\nP4' })], {
+      layout: 'per-verse',
+      translationLabel: 'KJV',
+      rangeStart: 1,
+      rangeEnd: 1,
+      arrangement: 'stacked',
+      alignedSecondaries: [
+        {
+          status: 'aligned',
+          block: {
+            label: 'ESV',
+            reference: 'John 3:1',
+            text: 'S1\nS2\nS3\nS4'
+          }
+        }
+      ]
+    })
+    const expanded = expandScriptureSlidesBySplitRules(base, { linesPerSlide: 2 })
+    expect(expanded).toHaveLength(2)
+    expect(expanded.map((s) => s.scripture?.primary?.text)).toEqual(['P1\nP2', 'P3\nP4'])
+    expect(expanded.map((s) => s.scripture?.secondary?.text)).toEqual(['S1\nS2', 'S3\nS4'])
+
+    const region = autoFitRegion({ sizeMode: 'fixed' })
+    const measurer = createFakeTextMeasurer({ measureHeightPx: () => 10 })
+    const pages = await fitAndPaginateScriptureSlides(base, {
+      region,
+      box: { width: 400, height: 200 },
+      measurer,
+      splitRules: { linesPerSlide: 2 },
+      authoritativeOutputId: 'audience',
+      templateRevision: 1
+    })
+    expect(pages.map((p) => p.scripture?.primary?.text)).toEqual(['P1\nP2', 'P3\nP4'])
+    expect(pages.map((p) => p.scripture?.secondary?.text)).toEqual(['S1\nS2', 'S3\nS4'])
+  })
+
+  it('honours splitRules when display-fit context is unavailable (!fit)', async () => {
+    const template = createBlankDisplayTemplate('scripture-nofit')
+    template.splitRules = { linesPerSlide: 2 }
+    // No visible region → resolveScriptureDisplayFit returns null; rules still apply.
+    template.regions = template.regions.map((r) => ({ ...r, visible: false }))
+
+    const verses = [verse({ verse: 1, text: 'A\nB\nC\nD' })]
+    const options = {
+      layout: 'per-verse' as const,
+      translationLabel: 'KJV',
+      rangeStart: 1,
+      rangeEnd: 1
+    }
+    const context = {
+      templates: [template],
+      assignments: {
+        defaults: {
+          scripture: template.id,
+          song: template.id,
+          presentation: template.id,
+          other: template.id
+        }
+      }
+    }
+
+    const built = await buildScriptureSlidesWithDisplayFit(verses, options, context)
+    expect(built.map((s) => s.scripture?.primary?.text)).toEqual(['A\nB', 'C\nD'])
+
+    const base = buildScriptureSlides(verses, options)
+    const fitted = await fitScriptureSlidesWithDisplayFit(base, options, context)
+    expect(fitted.map((s) => s.scripture?.primary?.text)).toEqual(['A\nB', 'C\nD'])
+  })
+})
+
 describe('resolvePaginatedSlideId (VRS-121)', () => {
   it('maps continuous base ids to :p0 after pagination', async () => {
     const { resolvePaginatedSlideId } =
@@ -218,6 +339,44 @@ describe('resolvePaginatedSlideId (VRS-121)', () => {
       ])
     ).toBe(`${baseId}:p0`)
     expect(resolvePaginatedSlideId(baseId, [{ id: baseId }])).toBe(baseId)
+  })
+
+  it('maps base ids to :r0 after split-rule expand (VRS-124)', async () => {
+    const { resolvePaginatedSlideId, expandScriptureSlidesBySplitRules } =
+      await import('../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit')
+    const baseId = 'KJV-43-3-16-continuous'
+    const slides = [
+      {
+        id: baseId,
+        text: 'A\nB\nC\nD',
+        scripture: {
+          arrangement: 'stacked' as const,
+          primary: {
+            translationId: 'KJV',
+            label: 'KJV',
+            reference: 'John 3:16',
+            text: 'A\nB\nC\nD'
+          }
+        }
+      }
+    ]
+    const expanded = expandScriptureSlidesBySplitRules(slides, { linesPerSlide: 2 })
+    expect(expanded.map((s) => s.id)).toEqual([`${baseId}:r0`, `${baseId}:r1`])
+    expect(expanded[0]?.sourceSlideId).toBe(baseId)
+    expect(resolvePaginatedSlideId(baseId, expanded)).toBe(`${baseId}:r0`)
+  })
+
+  it('maps base ids to :r0:p0 when split rules and measurement pages combine', async () => {
+    const { resolvePaginatedSlideId } =
+      await import('../../../src/renderer/src/utils/scriptureSlidesWithDisplayFit')
+    const baseId = 'KJV-43-3-16-continuous'
+    expect(
+      resolvePaginatedSlideId(baseId, [
+        { id: `${baseId}:r0:p0`, sourceSlideId: `${baseId}:r0` },
+        { id: `${baseId}:r0:p1`, sourceSlideId: `${baseId}:r0` },
+        { id: `${baseId}:r1:p0`, sourceSlideId: `${baseId}:r1` }
+      ])
+    ).toBe(`${baseId}:r0:p0`)
   })
 })
 
