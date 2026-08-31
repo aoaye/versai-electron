@@ -1283,6 +1283,74 @@ fault recovery, long sessions, packaged platforms, and concurrent live workloads
 
 ---
 
+## EPIC 50: LIVE INTELLIGENCE RECOVERY & CALIBRATION
+
+> Added 2026-08-31 after implementation audits of Epics 27–31. Repair proven correctness defects immediately, then
+> establish deployable semantic readiness and representative end-to-end evidence before automation calibration.
+> Musical evidence and automatic actions remain later, fail-closed stages. This epic does not duplicate VRS-203–208
+> multilingual work, VRS-216/217 scripture automation authority, or VRS-305–312 generalized presentation prediction.
+> Immediate/before calibration: VRS-313–315 and VRS-322. Before beta/automation: VRS-316–318 and VRS-323. Later:
+> VRS-319–321.
+
+### VRS-313 — Repair Lyric-Following Replay Validity
+
+Create a fresh tracker per case and replace invalid endpoint/default/macro metrics with versioned weighted coverage,
+recovery, abstention, latency, and actual-correctness calibration before any lyric field decision.
+
+### VRS-314 — Align English ASR Scheduling and Stabilization
+
+Make scheduler hypotheses compatible with stabilization, measure VRS-134's display/retrieval two-tier policy, and
+separate Moonshine model-size effects from context-window effects while retaining the current 2000 ms default until
+reproducible evidence supports a change.
+
+### VRS-315 — Bound Live Scripture Query Context
+
+Bound revision-aware query context by utterance, words, characters, and age so stale early-service transcript does
+not dilute current scripture retrieval; preserve trigger reasons and privacy-safe span diagnostics.
+
+### VRS-322 — Normalize Live Scripture Promotion Scores
+
+Keep raw RRF for ordering but map source evidence into a bounded versioned promotion score so passing semantic-only
+paraphrases can promote while weak/stale input abstains under regression-only synthetic gates.
+
+### VRS-316 — Make Live Semantic Retrieval Ready and Observable
+
+Ship verifiable precomputed artifacts and readiness states, return lexical/reference results without semantic delay,
+and discard stale enrichment while exposing granular unavailable/building/timeout/failure outcomes.
+
+### VRS-323 — Schedule ASR and Embedding Work by Live Priority
+
+Replace the unqualified global ML lock with bounded ASR-priority scheduling, stale embedding cancellation, queue
+diagnostics, and frozen packaged-hardware contention gates.
+
+### VRS-317 — Benchmark Live Audio to Scripture Suggestions End to End
+
+Replay production audio/hypotheses through stabilization, retrieval, temporal cards, operator response, and factual
+outcome; provide per-stage and end-to-end held-out evidence to the existing VRS-216 calibration gate.
+
+### VRS-318 — Calibrate Lyric Following on Representative Worship Audio
+
+Run the corrected packaged pipeline only on prerecorded live-worship audio with a separately documented lawful-
+acquisition basis plus separate audio, transcription/evaluation, lyric, annotation, performer/speaker-release, and
+privacy rights; preserve private local handling, held-out services, uncertainty, and per-condition floors.
+
+### VRS-319 — Benchmark Musical-Section Evidence Providers
+
+Compare packageable onset/tempo, chroma/structure, and fingerprint/alignment candidates with VAD-only on VRS-318
+audio and target hardware; SELECT only a held-out, packaged, contention-safe improvement.
+
+### VRS-320 — Graduate Lyric Auto-Select Through Shadow and Canary
+
+Evaluate the exact fail-closed policy against operator outcomes in shadow mode, then permit only an opt-in
+rehearsal canary with manual suppression, rollback, and ordinary Preview commands if frozen gates pass.
+
+### VRS-321 — Gate Lyric Auto-Display on Audience-Safe Evidence
+
+Require a separate stricter Live-shadow and controlled-rehearsal gate with zero wrong-song/uncertain/instrumental
+takes, bounded timing errors, ordinary Take outcomes, manual override, and kill-switch evidence.
+
+---
+
 # RECOMMENDED MVP CUTOFF
 
 Ship MVP after:
@@ -1322,6 +1390,9 @@ Feature wave after Epic 23 (added 2026-08-17):
 - **Epic 38** — first whole-service intelligence wave: retained transcript evidence, replay-gated service phases,
   correctable actual timeline, plan comparison, topics, factual/notable extraction, reviewed notes, and Service Review.
   Speaker identity/adaptation and the searchable cross-service archive remain later epics.
+- **Epic 50** — immediate recovery for invalid lyric replay, English ASR/stabilization, and live scripture query/ranking;
+  semantic readiness and end-to-end/field calibration follow before beta or automation. Musical providers and lyric
+  Auto-select/Auto-display remain later fail-closed stages.
 
 Decision gates precede production features: **VRS-125/VRS-131** select the English retrieval architecture/profile;
 **VRS-134** selects English ASR; **VRS-203** selects multilingual ASR policy including AlignAtt and `audio_ctx`;
