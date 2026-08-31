@@ -249,6 +249,10 @@ O lord of my heart`
     )
 
     expect(coordinator.getSnapshot().tracker?.slideId).toBe(targetSlide)
+    const reanchor = coordinator
+      .getDiagnostics()
+      .traces.find((t) => t.operatorAction === 'reanchor' && t.displayedSlideId === targetSlide)
+    expect(reanchor).toBeTruthy()
   })
 
   it('stops on song end and service end', () => {

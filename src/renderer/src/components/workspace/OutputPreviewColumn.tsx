@@ -7,6 +7,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../ui'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { OutputPreview } from './OutputPreview'
 import { LyricFollowPanel } from './LyricFollowPanel'
+import { LyricTrackingDiagnosticsPanel } from './LyricTrackingDiagnosticsPanel'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useLiveDiagnosticsFeed } from '../../hooks/useLiveDiagnosticsFeed'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
@@ -84,6 +85,7 @@ export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcce
           </>
         ) : null}
       </ResizablePanelGroup>
+      <LyricTrackingDiagnosticsPanel />
     </div>
   )
 }

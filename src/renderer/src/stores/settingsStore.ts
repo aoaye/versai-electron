@@ -91,6 +91,7 @@ export interface SettingsState {
   recordingMaxGb: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
+  lyricTrackingDiagnosticsEnabled: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
@@ -206,6 +207,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   recordingMaxGb: 10,
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
+  lyricTrackingDiagnosticsEnabled: false,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -379,6 +381,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           typeof res.data.recordingMaxGb === 'number' ? Math.max(0, res.data.recordingMaxGb) : 10,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
+        lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
         outputs: normalizeOutputs(
           (legacyPatch.outputs as AppSettings['outputs']) ?? res.data.outputs,
           get().outputs || DEFAULT_OUTPUTS

@@ -395,6 +395,8 @@ export interface AppSettings {
     | 'fully_automatic'
   /** Dev/beta live suggestion diagnostics panel (VRS-148). Default false. */
   liveSuggestionDiagnosticsEnabled?: boolean
+  /** Dev lyric-tracking diagnostics panel (VRS-169). Default false. */
+  lyricTrackingDiagnosticsEnabled?: boolean
 }
 
 export interface AudiencePayload {

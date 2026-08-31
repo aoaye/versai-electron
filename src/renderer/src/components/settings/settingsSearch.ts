@@ -178,6 +178,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['diagnostics', 'suggestions', 'tracker', 'retrieval', 'export json']
   },
   {
+    id: 'lyric-tracking-diagnostics',
+    section: 'audio',
+    label: 'Lyric tracking diagnostics',
+    keywords: ['diagnostics', 'lyric', 'tracking', 'evidence', 'calibration', 'export']
+  },
+  {
     id: 'live-audio-device',
     section: 'audio',
     label: 'Input device',

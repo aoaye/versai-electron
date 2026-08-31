@@ -47,6 +47,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           desiredEmbeddingTier: 'fast',
           automationLevel: 'suggestions_only',
           liveSuggestionDiagnosticsEnabled: false,
+          lyricTrackingDiagnosticsEnabled: false,
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }
