@@ -265,6 +265,68 @@ Ticket + `vrs-master` → **In review**. Do not mark Complete; do not open PR un
 
 ### Residuals
 
-- Ticket remains **In review** pending independent Iteration 2 implementation review PASS.
 - Sync `addToAgendaBuilders` still calls bare `lyricsToSlides` without template rules (documented residual from Iteration 1).
 - `verseArrangement` / epic fidelity → VRS-211 / VRS-160.
+- Independent Iteration 2 review recorded below (**PASS**); ticket stays **In review** until ship workflow.
+
+---
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-08-31  
+**Reviewer:** Independent agent (did not author the diff)  
+**Commits reviewed:** `98b7525` … `6225600` (branch `vrs-124` vs `main`, working tree clean)  
+**Overall verdict:** **PASS**
+
+### Quality gates (evidence)
+
+| Gate                | Result            | Evidence                                      |
+| ------------------- | ----------------- | --------------------------------------------- |
+| `npm run typecheck` | PASS (0 errors)   | exit 0; `typecheck:node` + `typecheck:web`    |
+| `npm run lint`      | PASS (0 warnings) | exit 0                                        |
+| `npm test`          | PASS              | 203 passed, 1 skipped, **1360** tests; exit 0 |
+
+### Iteration 1 → Iteration 2 fix verification
+
+| #   | Required fix                                   | Verdict | Evidence                                                                                                                                                                                                                                                                       |
+| --- | ---------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Scripture `!fit` still applies `splitRules`    | **Met** | `resolveScriptureSplitRules` (~215–231); `buildScriptureSlidesWithDisplayFit` / `fitScriptureSlidesWithDisplayFit` expand on `!fit` (~390–415); non-fit `sizeMode` early return expands (~241–243). Test: `honours splitRules when display-fit context is unavailable (!fit)`. |
+| 2   | Combining-character AC5 fixture                | **Met** | `never splits combining-character graphemes mid-cluster` — NFD `e\u0301` spaced + packed under `maxCharacters: 2`; no orphan `\u0301`; grapheme round-trip.                                                                                                                    |
+| 3   | Scripture wiring / pre-chunk before pagination | **Met** | Tests: `expandScriptureSlidesBySplitRules chunks primary by linesPerSlide`; `fitAndPaginateScriptureSlides pre-chunks by splitRules before measurement`; `pre-chunks secondary in lockstep…`.                                                                                  |
+| 4   | Honour `lineMode` on public options            | **Met** | `countLines` / `sliceSatisfies` take `lineMode`; default `'newline'` (`applySplitRules.ts` ~66–76, ~102, ~205).                                                                                                                                                                |
+| 5   | Pre-marker lyrics as unmarked intro (Bugbot)   | **Met** | `parseLyricsIntoSections` `flushUnmarkedIntro` (~75–92); `deriveArrangementString` omits empty labels; tests in `lyricsParser.test.ts` + `keeps pre-marker lyrics as slides (unmarked intro)`.                                                                                 |
+
+### Acceptance criteria verification
+
+| AC                                                            | Verdict | Evidence                                                                                                           |
+| ------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `linesPerSlide: 2` → two-line song slides when sections allow | **Met** | `lyricsToSlides.ts` ~48–74; test `produces two-line slides when linesPerSlide is 2 within a section`.              |
+| `maxLines` triggers splits before overflow measurement        | **Met** | `lineBudget` min of caps; plain-text + scripture expand before paginate; tests for maxLines / scripture pre-chunk. |
+| Section headers never mid-slide unless template allows        | **Met** | Section parse; markers not in body; `roleContent.section` for labels; pre-marker intro has no section stamp.       |
+| Bold/highlight/outline marks attached after split             | **Met** | `extractDocumentRange` chunks; test `preserves bold/highlight/outline marks across a split`.                       |
+| Emoji and combining-character fixtures never split grapheme   | **Met** | Emoji/ZWJ + combining NFD fixtures in `applySplitRules.test.ts`.                                                   |
+| Native authored slides never call `applySplitRules`           | **Met** | Import audit allowlist; authored parsers forbid symbol; `expandSlidesBySplitRules` skips authored exemption.       |
+| typecheck / lint / test                                       | **Met** | See gates above.                                                                                                   |
+
+### End-to-end path audit
+
+- **Songs:** `lyricsToSlidesWithDisplayFit` → variant rules → section-aware `lyricsToSlides` → fit/paginate. Pre-marker content retained as unmarked intro.
+- **Plain text:** `expandSlidesBySplitRules` before fit; `!fit` still expands via `resolveGeneratedSplitRules`.
+- **Scripture:** Parity restored — expand on fit path, on non-fit `sizeMode`, and when display-fit resolve is null; secondary lockstep covered by tests.
+- **Residual (documented, out of scope):** sync `addToAgendaBuilders` bare `lyricsToSlides` without template rules; `verseArrangement` → VRS-211.
+
+### Seven dimensions
+
+| Dimension    | Verdict  | Notes                                                                                                                                                             |
+| ------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| UX           | **PASS** | Inspector copy + positive-integer coercion; rules active as product expects; no new chrome.                                                                       |
+| Correctness  | **PASS** | All ACs met; Iteration 1 scripture `!fit` gap closed; pre-marker lyrics no longer dropped.                                                                        |
+| Edge cases   | **PASS** | Empty/invalid rules identity; empty sections; whitespace → `[]`; pathological token; combining/emoji; unmarked intro; authored exemption.                         |
+| Performance  | **PASS** | Generation-time only; no compositor/live-path measure or split.                                                                                                   |
+| Testing      | **PASS** | Combining fixture, scripture wiring + `!fit` + secondary lockstep, pre-marker regressions; production modules imported.                                           |
+| Architecture | **PASS** | Shared `applySplitRules`; no second paginator; `lineMode` matches behaviour; process-neutral helper.                                                              |
+| Consistency  | **PASS** | Scripture `!fit` mirrors plain-text; sizeMode early-return on scripture also expands (plain-text public `!fit` path still covers non-fit modes via resolve-null). |
+
+### Status
+
+Ticket remains **In review**. Do not mark Complete in this review. Implementation review PASS — ticket may ship (open PR / merge per workflow when ready).
