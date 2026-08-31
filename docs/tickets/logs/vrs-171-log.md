@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-171
 **Epic:** 31 — Adaptive Lyric Following
-**Status:** In progress
+**Status:** Complete
 **Updated:** 2026-08-31
 
 ---
@@ -22,11 +22,11 @@
 
 ### Scope from VRS-169 calibration
 
-| Capability       | VRS-169 | This ticket                                     |
-| ---------------- | ------- | ----------------------------------------------- |
-| Suggestions only | PASS    | Remains enabled via central guard               |
-| Auto-select      | BLOCKED | Encode deny; settings copy; no Preview mutation |
-| Auto-display     | BLOCKED | Encode deny; settings copy; no Live mutation    |
+| Capability       | VRS-169                  | This ticket                                             |
+| ---------------- | ------------------------ | ------------------------------------------------------- |
+| Suggestions only | AVAILABLE (uncalibrated) | Remains enabled because every cue is operator-confirmed |
+| Auto-select      | BLOCKED                  | Encode deny; settings copy; no Preview mutation         |
+| Auto-display     | BLOCKED                  | Encode deny; settings copy; no Live mutation            |
 
 No Preview/Live auto-executor subscriber is wired while levels are BLOCKED. The pure policy + calibration record are the shippable gate so a future PASS only requires updating the record and enabling the executor.
 
@@ -74,4 +74,7 @@ Quality gates: typecheck, lint, automation unit tests (9).
 
 **Merged:** 2026-08-31 as PR #104 (`c84da47`).
 
-Shipped versioned VRS-169 calibration record, deny-first lyric automation policy/executor, and settings availability copy. Suggestions Only remains the only enabled level; auto-select and auto-display stay BLOCKED until field calibration PASSes.
+Shipped a versioned VRS-169 capability record, deny-first lyric automation policy/executor, and
+settings availability copy. Suggestions Only remains the only enabled level because every cue is
+operator-confirmed; its historical synthetic calibration was later invalidated. Auto-select and
+auto-display stay BLOCKED until corrected replay and field calibration PASS.

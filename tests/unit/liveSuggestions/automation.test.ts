@@ -16,6 +16,14 @@ describe('automation level gate (VRS-147 / VRS-171)', () => {
     expect(isAutomationEnabled('suggestions_only', 'suggestions')).toBe(true)
   })
 
+  it('keeps Suggestions Only available without treating it as calibrated', () => {
+    expect(capabilityRecord.lyricCapabilityCalibration('suggestions_only').status).toBe(
+      'available_unvalidated'
+    )
+    expect(capabilityRecord.isLyricCapabilityCalibratedPass('suggestions_only')).toBe(false)
+    expect(automationLevelAvailability('suggestions_only')).toBe('available')
+  })
+
   it('blocks higher automation capabilities while calibration is blocked', () => {
     expect(isAutomationEnabled('auto_display_scripture', 'auto_display_scripture')).toBe(false)
     expect(isAutomationEnabled('fully_automatic', 'fully_automatic')).toBe(false)
