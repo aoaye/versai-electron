@@ -210,6 +210,27 @@ export function expandScriptureSlidesBySplitRules(
 }
 
 /**
+ * Resolve variant-materialized scripture split rules without requiring DOM/fit.
+ */
+export function resolveScriptureSplitRules(
+  context: ScriptureDisplayFitContext
+): DisplayTemplateSplitRules {
+  const authority = resolvePaginationAuthority(context.assignments)
+  const template = resolveDisplayTemplate({
+    templates: context.templates,
+    assignments: context.assignments,
+    outputId: authority,
+    contentType: 'scripture'
+  })
+  const variant = resolveVariant({
+    template,
+    outputWidth: template.referenceWidth,
+    outputHeight: template.referenceHeight
+  })
+  return variant.template.splitRules ?? {}
+}
+
+/**
  * Fit + paginate already-built scripture slides at a shared group scale.
  */
 export async function fitAndPaginateScriptureSlides(
@@ -218,7 +239,8 @@ export async function fitAndPaginateScriptureSlides(
 ): Promise<ProjectSlide[]> {
   if (slides.length === 0) return slides
   if (fit.region.sizeMode !== 'auto-fit' && fit.region.sizeMode !== 'fixed') {
-    return slides
+    // Still honour split-rule budgets when measurement fit is not applicable.
+    return expandScriptureSlidesBySplitRules(slides, fit.splitRules, fit.languageTag)
   }
 
   const preSplit = expandScriptureSlidesBySplitRules(slides, fit.splitRules, fit.languageTag)
@@ -353,7 +375,8 @@ function resolveScriptureDisplayFit(
 
 /**
  * Primary scripture → slides path with display-template fit + pagination.
- * Falls back to sync `buildScriptureSlides` when template/box context is missing.
+ * When template/box/DOM fit context is missing, still expands by variant
+ * `splitRules` (parity with plain-text `!fit` behaviour).
  */
 export async function buildScriptureSlidesWithDisplayFit(
   verses: ScriptureVerseInfo[],
@@ -364,15 +387,18 @@ export async function buildScriptureSlidesWithDisplayFit(
   if (base.length === 0) return base
 
   const fit = resolveScriptureDisplayFit(options, context)
-  if (!fit) return base
+  if (!fit) {
+    const rules = resolveScriptureSplitRules(context)
+    return expandScriptureSlidesBySplitRules(base, rules)
+  }
 
   return buildScriptureSlidesWithFit(verses, options, fit)
 }
 
 /**
  * Fit + paginate already-built slides (e.g. after secondary alignment) using
- * display-template authority geometry. Falls back to the input slides when
- * template/box context is unavailable.
+ * display-template authority geometry. When fit context is unavailable, still
+ * expands by variant-materialized `splitRules`.
  */
 export async function fitScriptureSlidesWithDisplayFit(
   slides: ProjectSlide[],
@@ -384,6 +410,9 @@ export async function fitScriptureSlidesWithDisplayFit(
     { arrangement: options.arrangement ?? slides[0]?.scripture?.arrangement },
     context
   )
-  if (!fit) return slides
+  if (!fit) {
+    const rules = resolveScriptureSplitRules(context)
+    return expandScriptureSlidesBySplitRules(slides, rules)
+  }
   return fitAndPaginateScriptureSlides(slides, fit)
 }

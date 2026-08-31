@@ -60,4 +60,23 @@ describe('lyricsToSlides split rules (VRS-124)', () => {
     expect(slides[0]?.roleContent?.section).toBe('Verse 1')
     expect(slides[1]?.roleContent?.section).toBe('Chorus 1')
   })
+
+  it('keeps pre-marker lyrics as slides (unmarked intro)', () => {
+    const lyrics = 'Spoken intro line\nSecond intro line\n[verse]\nVerse line one\nVerse line two'
+    const slides = lyricsToSlides(lyrics, 'pre')
+    expect(slides.map((s) => s.text)).toEqual([
+      'Spoken intro line\nSecond intro line',
+      'Verse line one\nVerse line two'
+    ])
+    expect(slides[0]?.roleContent?.section).toBeUndefined()
+    expect(slides[1]?.roleContent?.section).toBe('Verse 1')
+
+    const withRules = lyricsToSlides(lyrics, 'pre2', { splitRules: { linesPerSlide: 1 } })
+    expect(withRules.map((s) => s.text)).toEqual([
+      'Spoken intro line',
+      'Second intro line',
+      'Verse line one',
+      'Verse line two'
+    ])
+  })
 })

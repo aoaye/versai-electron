@@ -78,8 +78,20 @@ describe('parseLyricsIntoSections', () => {
     expect(result.map((s) => s.index)).toEqual([0, 1, 2])
   })
 
-  it('ignores lines before the first marker', () => {
-    const lyrics = 'intro text ignored\n[verse]\nActual content'
+  it('keeps content before the first marker as an unmarked intro section', () => {
+    const lyrics = 'intro text kept\n[verse]\nActual content'
+    const result = parseLyricsIntoSections(lyrics)
+    expect(result).toHaveLength(2)
+    expect(result[0]).toMatchObject({ type: 'verse', label: '', content: 'intro text kept' })
+    expect(result[1]).toMatchObject({
+      type: 'verse',
+      label: 'Verse 1',
+      content: 'Actual content'
+    })
+  })
+
+  it('skips whitespace-only content before the first marker', () => {
+    const lyrics = '   \n\n[verse]\nActual content'
     const result = parseLyricsIntoSections(lyrics)
     expect(result).toHaveLength(1)
     expect(result[0].content).toBe('Actual content')
@@ -95,6 +107,13 @@ describe('deriveArrangementString', () => {
     const lyrics = '[verse]\nA\n[chorus]\nB\n[verse]\nC\n[bridge]\nD'
     const sections = parseLyricsIntoSections(lyrics)
     expect(deriveArrangementString(sections)).toBe('V1 C2 V3 B4')
+  })
+
+  it('omits unmarked intro from the arrangement string', () => {
+    const lyrics = 'spoken intro\n[verse]\nA\n[chorus]\nB'
+    const sections = parseLyricsIntoSections(lyrics)
+    expect(sections[0]?.label).toBe('')
+    expect(deriveArrangementString(sections)).toBe('V1 C2')
   })
 
   it('uses correct shortcodes for all types', () => {

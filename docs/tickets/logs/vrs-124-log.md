@@ -231,3 +231,40 @@ Defer arrangement replay and AI structure to VRS-211; defer epic fidelity suite 
 ### Status
 
 Ticket + `vrs-master` → **In review**. Do not mark Complete; do not open PR until Iteration 2 PASS.
+
+---
+
+## Implementation Review — Iteration 1 → fixes (Iteration 2)
+
+**Date:** 2026-08-31  
+**Status:** In review (awaiting Iteration 2 PASS review)
+
+### Iteration 1 CHANGES_REQUIRED (summary)
+
+| #   | Item                                                              | Dimension                 |
+| --- | ----------------------------------------------------------------- | ------------------------- |
+| 1   | Scripture `!fit` skipped `splitRules` (plain-text still expanded) | Correctness / Consistency |
+| 2   | No combining-character fixture for AC5                            | Testing                   |
+| 3   | No scripture wiring test for pre-chunk before pagination          | Testing                   |
+| 4   | `lineMode` accepted but unread on public options                  | Architecture              |
+| 5   | (Bugbot) Pre-marker lyrics dropped by `parseLyricsIntoSections`   | Correctness               |
+
+### Iteration 2 fixes
+
+1. **Scripture `!fit` parity** — Added `resolveScriptureSplitRules`. When `resolveScriptureDisplayFit` returns null, `buildScriptureSlidesWithDisplayFit` / `fitScriptureSlidesWithDisplayFit` still expand via `expandScriptureSlidesBySplitRules`. Non-`auto-fit`/`fixed` early return in `fitAndPaginateScriptureSlides` also expands by rules.
+2. **Combining-character fixture** — `applySplitRules.test.ts`: NFD `e\u0301` clusters under `maxCharacters`; asserts no orphan `\u0301` and grapheme round-trip (spaced + packed).
+3. **Scripture wiring tests** — `expandScriptureSlidesBySplitRules` / `fitAndPaginateScriptureSlides` pre-chunk by `linesPerSlide`/`maxLines` with fake measurer; secondary lockstep; `!fit` honouring rules.
+4. **`lineMode`** — Honoured in `countLines` / `sliceSatisfies` (default `'newline'`).
+5. **Pre-marker lyrics (Bugbot)** — `parseLyricsIntoSections` emits unmarked intro (empty label) for content before the first `[section]`; `deriveArrangementString` omits unlabeled intros; `lyricsToSlides` regression test.
+
+### Quality gates (Iteration 2)
+
+- `npm run typecheck` — pass (0 errors)
+- `npm run lint` — pass (0 warnings)
+- `npm test` — 203 passed, 1 skipped (1360 tests)
+
+### Residuals
+
+- Ticket remains **In review** pending independent Iteration 2 implementation review PASS.
+- Sync `addToAgendaBuilders` still calls bare `lyricsToSlides` without template rules (documented residual from Iteration 1).
+- `verseArrangement` / epic fidelity → VRS-211 / VRS-160.

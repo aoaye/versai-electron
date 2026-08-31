@@ -98,6 +98,45 @@ describe('applySplitRules (VRS-124)', () => {
     }
   })
 
+  it('never splits combining-character graphemes mid-cluster', () => {
+    // e + combining acute = one grapheme (NFC would be é; keep NFD for the fixture).
+    const acuteE = 'e\u0301'
+    const text = `${acuteE} ${acuteE} ${acuteE} ${acuteE}`
+    const chunks = applySplitRules(text, { maxCharacters: 2 }, { lineMode: 'newline' })
+    expect(chunks.length).toBeGreaterThan(1)
+
+    for (const chunk of chunks) {
+      const plain = documentPlainText(chunk)
+      // Grapheme round-trip: segmenter reassembly equals the chunk text.
+      expect(
+        segmentGraphemes(plain)
+          .map((g) => g.segment)
+          .join('')
+      ).toBe(plain)
+      // No orphan combining mark as a leading or standalone unit.
+      expect(plain.startsWith('\u0301')).toBe(false)
+      for (const g of segmentGraphemes(plain)) {
+        if (g.segment.includes('\u0301')) {
+          expect(g.segment.length).toBeGreaterThan(1)
+          expect(g.segment.startsWith('\u0301')).toBe(false)
+        }
+      }
+    }
+
+    // Adjacent NFD clusters without spaces still must not mid-chop a cluster.
+    const packed = acuteE.repeat(4)
+    const packedChunks = applySplitRules(packed, { maxCharacters: 2 })
+    for (const chunk of packedChunks) {
+      const plain = documentPlainText(chunk)
+      expect(
+        segmentGraphemes(plain)
+          .map((g) => g.segment)
+          .join('')
+      ).toBe(plain)
+      expect(plain).not.toMatch(/^\u0301/)
+    }
+  })
+
   it('handles an RTL sample without mid-grapheme cuts', () => {
     const text = 'שלום עולם יפה מאוד היום'
     const chunks = applySplitRules(text, { maxWords: 2 })

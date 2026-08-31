@@ -41,6 +41,8 @@ export const SECTION_TYPE_LABELS: Record<SongSectionType, string> = {
  * - A line matching `^\[type\]$` (case-insensitive) starts a new section.
  * - Unrecognised `[foo]` tokens fall back to type `verse`.
  * - Content between markers is collected; leading/trailing blank lines trimmed.
+ * - Content before the first marker becomes an unmarked intro section
+ *   (type `verse`, empty label) so it is not dropped from slide generation.
  * - If there are no markers at all, the entire text is returned as a single
  *   section of type `verse` (unlabelled — label will be "").
  * - Each recognised type is auto-numbered independently:
@@ -56,7 +58,7 @@ export function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
   let currentType: SongSectionType | null = null
   let contentLines: string[] = []
 
-  const flush = (): void => {
+  const flushLabeled = (): void => {
     if (currentType === null) return
     const content = contentLines.join('\n').trim()
     typeCounts[currentType] = (typeCounts[currentType] ?? 0) + 1
@@ -70,37 +72,57 @@ export function parseLyricsIntoSections(lyrics: string): ParsedSection[] {
     contentLines = []
   }
 
+  const flushUnmarkedIntro = (): void => {
+    const content = contentLines.join('\n').trim()
+    contentLines = []
+    if (!content) return
+    sections.push({
+      type: 'verse',
+      label: '',
+      content,
+      index: sections.length
+    })
+  }
+
   for (const line of lines) {
     const match = line.match(MARKER_RE)
     if (match) {
-      flush()
+      if (currentType === null) {
+        // Pre-marker body → unmarked intro (slides keep this content).
+        flushUnmarkedIntro()
+      } else {
+        flushLabeled()
+      }
       const token = match[1].toLowerCase()
       currentType = TYPE_MAP[token] ?? 'verse'
     } else {
-      if (currentType !== null) {
-        contentLines.push(line)
-      }
-      // Lines before the first marker are ignored (no implicit section)
+      contentLines.push(line)
     }
   }
 
-  flush()
-
-  // If no markers found, treat the whole text as an unmarked block
-  if (sections.length === 0 && lyrics.trim()) {
-    return [{ type: 'verse', label: '', content: lyrics.trim(), index: 0 }]
+  if (currentType === null) {
+    // No markers: single unmarked block (same as historical behaviour).
+    if (lyrics.trim()) {
+      return [{ type: 'verse', label: '', content: lyrics.trim(), index: 0 }]
+    }
+    return []
   }
 
+  flushLabeled()
   return sections
 }
 
 /**
  * Derive a compact arrangement string from an ordered section list.
  * Example: [Verse 1, Chorus 1, Verse 2, Chorus 1] → "V1 C1 V2 C2"
- * Note: numbering here reflects parse order, not re-use of identical sections.
+ * Note: numbering reflects labeled-section parse order, not re-use of identical
+ * sections. Unmarked intro (empty label) is omitted from the arrangement string.
  */
 export function deriveArrangementString(sections: ParsedSection[]): string {
-  return sections.map((s) => `${ARRANGEMENT_CODE[s.type]}${s.index + 1}`).join(' ')
+  return sections
+    .filter((s) => Boolean(s.label))
+    .map((s, i) => `${ARRANGEMENT_CODE[s.type]}${i + 1}`)
+    .join(' ')
 }
 
 /**

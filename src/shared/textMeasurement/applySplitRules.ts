@@ -11,8 +11,8 @@ import { segmentGraphemes, segmentWords } from '../textSegmenter'
 export interface ApplySplitRulesOptions {
   languageTag?: string | null
   /**
-   * When `'newline'`, treat each newline-delimited line as a unit for
-   * `linesPerSlide` / `maxLines`. Default counts newline lines the same way.
+   * Line-budget mode for `linesPerSlide` / `maxLines`.
+   * `'newline'` (default) counts each `\n`-delimited row as one line.
    */
   lineMode?: 'newline'
 }
@@ -59,9 +59,20 @@ function countWords(text: string, languageTag?: string | null): number {
   return segmentWords(text, languageTag).filter((part) => part.isWordLike !== false).length
 }
 
-function countLines(text: string): number {
+/**
+ * Count lines for `maxLines` / `linesPerSlide`.
+ * `lineMode: 'newline'` (default) treats each `\n`-delimited row as one line.
+ */
+function countLines(
+  text: string,
+  lineMode: ApplySplitRulesOptions['lineMode'] = 'newline'
+): number {
   if (!text) return 0
-  return text.split('\n').length
+  switch (lineMode) {
+    case 'newline':
+    default:
+      return text.split('\n').length
+  }
 }
 
 function lineBudget(rules: EffectiveSplitRules): number | undefined {
@@ -75,7 +86,8 @@ function lineBudget(rules: EffectiveSplitRules): number | undefined {
 function sliceSatisfies(
   slice: string,
   rules: EffectiveSplitRules,
-  languageTag?: string | null
+  languageTag?: string | null,
+  lineMode?: ApplySplitRulesOptions['lineMode']
 ): boolean {
   if (
     rules.maxCharacters !== undefined &&
@@ -87,7 +99,7 @@ function sliceSatisfies(
     return false
   }
   const lines = lineBudget(rules)
-  if (lines !== undefined && countLines(slice) > lines) {
+  if (lines !== undefined && countLines(slice, lineMode ?? 'newline') > lines) {
     return false
   }
   return true
@@ -190,6 +202,7 @@ export function applySplitRules(
   }
 
   const languageTag = options?.languageTag
+  const lineMode = options?.lineMode ?? 'newline'
   const chunks: RichTextDocument[] = []
   let start = 0
 
@@ -203,7 +216,7 @@ export function applySplitRules(
     for (const end of candidates) {
       const slice = plain.slice(start, end)
       if (!slice.trim()) continue
-      if (sliceSatisfies(slice, effective, languageTag)) {
+      if (sliceSatisfies(slice, effective, languageTag, lineMode)) {
         chosen = end
       } else if (chosen !== null) {
         break
