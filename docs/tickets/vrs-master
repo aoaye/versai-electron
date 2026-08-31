@@ -762,12 +762,12 @@ Track section/slide/line position with hysteresis, dwell, repeat priors, manual 
 `TRACKING`/`AD_LIB`/`INSTRUMENTAL`/`UNCERTAIN`/`REACQUIRING` states. The pure replayable state machine predicts
 positions but cannot mutate Preview or Live.
 
-### VRS-167 — Orchestrate Live Lyric Tracking and Manual Re-Anchoring (In review)
+### VRS-167 — Orchestrate Live Lyric Tracking and Manual Re-Anchoring (Complete)
 Own one active tracker for the song actually on Live, feed bounded stabilized transcript evidence, consume factual
 service/operator events, append interpreted position events asynchronously, and expose read-only snapshots. Manual
 presentation actions remain authoritative and persistence never blocks output.
 
-### VRS-168 — Ship Suggestion-Only Lyric Following
+### VRS-168 — Ship Suggestion-Only Lyric Following (In review)
 Show honest current/suggested lyric positions and non-tracking states in a compact responsive operator surface.
 Snapshots never change Preview or Live; explicit cue/re-anchor actions reuse existing presentation commands and
 preserve focused keyboard behaviour.

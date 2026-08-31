@@ -77,6 +77,7 @@ const api: VersaiAPI = {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),
     unbindLiveSong: (reason) => ipcRenderer.invoke('lyricTracking:unbindLiveSong', reason),
+    manualAnchor: (input) => ipcRenderer.invoke('lyricTracking:manualAnchor', input),
     onSnapshot: (callback) => {
       const handler = (_event: unknown, snapshot: LyricTrackingSessionSnapshot): void =>
         callback(snapshot)

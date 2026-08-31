@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { LyricTrackerSnapshot } from '../tracker/types'
+import type { LyricTrackerMode, LyricTrackerSnapshot } from '../tracker/types'
 import { LYRIC_TRACKER_POLICY_VERSION } from '../tracker/types'
 
 export type LyricTrackingHealth = 'OFF' | 'STARTING' | 'ACTIVE' | 'DEGRADED' | 'ERROR'
@@ -14,6 +14,28 @@ export interface LyricTrackingLiveSongContext {
   songUpdatedAt?: string | number | Date | null
   /** Confirmed Live slide at bind time (VRS-167 take/song-switch seed). */
   initialSlideId?: string
+  /**
+   * Final Live deck slides (post fit/pagination). When provided, the tracking
+   * document is remapped so structural slide IDs match the operator deck.
+   */
+  slides?: Array<{
+    id: string
+    text?: string
+    sourceSlideId?: string
+    pageIndex?: number
+    pageCount?: number
+  }>
+}
+
+/** Operator-facing suggestion row derived from the bound lyric document (VRS-168). */
+export interface LyricFollowSuggestion {
+  slideId: string
+  occurrenceId: string
+  sectionLabel: string
+  occurrenceLabel: string
+  linePreview: string
+  score: number
+  kind: 'current' | 'alternative'
 }
 
 export interface LyricTrackingSessionSnapshot {
@@ -23,6 +45,7 @@ export interface LyricTrackingSessionSnapshot {
   songId: string | null
   sourceRevision: string | null
   tracker: LyricTrackerSnapshot | null
+  followSuggestions: LyricFollowSuggestion[]
   lastError: string | null
   policyVersion: typeof LYRIC_TRACKER_POLICY_VERSION
   updatedAtMs: number
@@ -50,7 +73,27 @@ export const lyricTrackingLiveSongContextSchema = z.object({
   lyrics: z.string(),
   sourceRevision: z.string().optional(),
   songUpdatedAt: z.union([z.string(), z.number(), z.date()]).nullable().optional(),
-  initialSlideId: z.string().min(1).optional()
+  initialSlideId: z.string().min(1).optional(),
+  slides: z
+    .array(
+      z
+        .object({
+          id: z.string().min(1),
+          text: z.string().optional(),
+          sourceSlideId: z.string().optional(),
+          pageIndex: z.number().optional(),
+          pageCount: z.number().optional()
+        })
+        .passthrough()
+    )
+    .optional()
+})
+
+export const lyricManualAnchorSchema = z.object({
+  slideId: z.string().min(1),
+  sourceRevision: z.string().min(1).optional(),
+  occurrenceId: z.string().min(1).optional(),
+  lineId: z.string().min(1).optional()
 })
 
 export function emptyLyricTrackingSessionSnapshot(updatedAtMs = 0): LyricTrackingSessionSnapshot {
@@ -61,8 +104,32 @@ export function emptyLyricTrackingSessionSnapshot(updatedAtMs = 0): LyricTrackin
     songId: null,
     sourceRevision: null,
     tracker: null,
+    followSuggestions: [],
     lastError: null,
     policyVersion: LYRIC_TRACKER_POLICY_VERSION,
     updatedAtMs
+  }
+}
+
+export function isConfidentTrackingMode(mode: LyricTrackerMode | null | undefined): boolean {
+  return mode === 'TRACKING'
+}
+
+export function lyricFollowModeLabel(mode: LyricTrackerMode | null | undefined): string {
+  switch (mode) {
+    case 'TRACKING':
+      return 'Tracking'
+    case 'AD_LIB':
+      return 'Ad lib'
+    case 'INSTRUMENTAL':
+      return 'Instrumental'
+    case 'UNCERTAIN':
+      return 'Uncertain'
+    case 'REACQUIRING':
+      return 'Reacquiring'
+    case 'IDLE':
+      return 'Idle'
+    default:
+      return 'Off'
   }
 }

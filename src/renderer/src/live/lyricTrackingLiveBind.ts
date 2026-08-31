@@ -1,4 +1,4 @@
-import type { ProjectItem } from '../../../shared/types'
+import type { ProjectItem, ProjectSlide } from '../../../shared/types'
 import type { LyricTrackingSessionSnapshot } from '../../../shared/lyricTracking/coordinator'
 
 /**
@@ -20,6 +20,8 @@ export async function syncLyricTrackingForLiveItem(args: {
   nextItem: ProjectItem | undefined
   /** Confirmed Live slide after take — seeds manual anchor after bind. */
   initialSlideId?: string
+  /** Final Live/agenda deck so tracking slide IDs match operator slides. */
+  slides?: ProjectSlide[]
 }): Promise<LyricTrackingSessionSnapshot | null> {
   const api = window.api?.lyricTracking
   if (!api) return null
@@ -50,6 +52,15 @@ export async function syncLyricTrackingForLiveItem(args: {
       const unbound = await api.unbindLiveSong('lyrics_unavailable')
       return unbound.success ? (unbound.data ?? null) : null
     }
+
+    const slides = (args.slides ?? []).map((slide) => ({
+      id: slide.id,
+      text: slide.text,
+      sourceSlideId: slide.sourceSlideId,
+      pageIndex: slide.pageIndex,
+      pageCount: slide.pageCount
+    }))
+
     const bound = await api.bindLiveSong({
       serviceRunId: args.runId,
       itemId: next.id,
@@ -57,7 +68,8 @@ export async function syncLyricTrackingForLiveItem(args: {
       title: next.title,
       lyrics: res.data.lyrics,
       songUpdatedAt: res.data.updatedAt,
-      initialSlideId: args.initialSlideId
+      initialSlideId: args.initialSlideId,
+      slides: slides.length > 0 ? slides : undefined
     })
     return bound.success ? (bound.data ?? null) : null
   } catch {

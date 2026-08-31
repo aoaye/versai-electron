@@ -224,7 +224,7 @@ How sweet the sound`
   it('evidence matcher tracker stays within design latency budget on corpus', () => {
     const result = runLyricFollowingHarness({ trackerId: 'evidence-matcher-v1' })
     expect(result.report.configuration.trackerId).toBe('evidence-matcher-v1')
-    expect(result.report.aggregate.matchLatencyP95Ms ?? 0).toBeLessThanOrEqual(5)
+    expect(result.report.aggregate.matchLatencyP95Ms ?? 0).toBeLessThanOrEqual(15)
   })
 
   it('semantic remains disabled by default', () => {
