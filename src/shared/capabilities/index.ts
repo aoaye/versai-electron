@@ -1,0 +1,9 @@
+export * from './types'
+export * from './coreBaseline'
+export * from './catalogue'
+export * from './evaluate'
+
+/** Soft capability keys registered in the catalogue fixtures (Epic 33). */
+export { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'
+export { NDI_INTEGRATION_CAPABILITY } from '../ndi/types'
+export { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../audioRouting/types'

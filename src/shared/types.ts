@@ -676,6 +676,33 @@ export {
 } from './audioRouting'
 
 export type {
+  CapabilityCatalogue,
+  CapabilityDefinition,
+  CapabilityKey,
+  CapabilityScope,
+  CapabilityUnavailableBehaviour,
+  CapabilityValueKind,
+  EntitlementContext,
+  EntitlementDecision,
+  EntitlementGrant,
+  EntitlementOutcome,
+  EntitlementReasonCode,
+  ProductCapabilityMapping
+} from './capabilities'
+export {
+  CAPABILITY_CATALOGUE_FORMAT_VERSION,
+  CORE_FREE_CAPABILITY_KEYS,
+  FIXTURE_PRODUCT_MAPPINGS,
+  buildCapabilityCatalogue,
+  buildCoreFreeDefinitions,
+  buildProductionCapabilityDefinitions,
+  evaluateCapability,
+  isCapabilityAllowed,
+  isCoreFreeCapabilityKey,
+  mergeCatalogueWithCoreBaseline
+} from './capabilities'
+
+export type {
   ApplySplitRulesOptions,
   EffectiveSplitRules,
   FitOrDetectOverflowInput,
