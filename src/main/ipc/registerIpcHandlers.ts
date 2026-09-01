@@ -22,6 +22,7 @@ import { registerStageRuntimeHandlers } from './handlers/stageRuntime'
 import { registerNdiHandlers } from './handlers/ndi'
 import { registerEntitlementHandlers } from './handlers/entitlements'
 import { registerWorkspacePopoutHandlers } from './handlers/workspacePopouts'
+import { registerStructuredGenerationHandlers } from './handlers/structuredGeneration'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -48,4 +49,5 @@ export function registerIpcHandlers(): void {
   registerNdiHandlers()
   registerEntitlementHandlers()
   registerWorkspacePopoutHandlers()
+  registerStructuredGenerationHandlers()
 }

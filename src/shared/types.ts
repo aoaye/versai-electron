@@ -804,6 +804,7 @@ export type {
   VersaiAudienceApi,
   VersaiBibleApi,
   VersaiRetrievalApi,
+  VersaiStructuredGenerationApi,
   VersaiDiagnosticsApi,
   VersaiDisplayApi,
   VersaiFsApi,

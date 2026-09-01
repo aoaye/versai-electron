@@ -1,0 +1,77 @@
+import decisionManifest from '../../shared/structuredGeneration/manifests/decision-manifest.v1.json'
+import modelCandidates from '../../shared/structuredGeneration/manifests/model-candidates.v1.json'
+import type { StructuredTaskId } from '../../shared/structuredGeneration/types'
+
+export interface StructuredGenerationModelManifest {
+  id: string
+  runtime: 'deterministic' | 'llama-cpp-gguf' | 'transformers-js-onnx'
+  quantization: string
+  sourceRevision: string
+  licence: string
+  downloadBytesApprox: number
+  approvedTasks: StructuredTaskId[]
+  packageSha256?: string
+  packageBytes?: number
+}
+
+const candidateById = new Map(modelCandidates.candidates.map((entry) => [entry.id, entry]))
+
+function tasksForModel(modelId: string): StructuredTaskId[] {
+  if (modelId === decisionManifest.minimumTier.modelId) {
+    return decisionManifest.minimumTier.approvedTasks as StructuredTaskId[]
+  }
+  if (modelId === decisionManifest.balancedTier.modelId) {
+    return decisionManifest.balancedTier.approvedTasks as StructuredTaskId[]
+  }
+  if (modelId === 'deterministic-parser') {
+    return decisionManifest.deterministicFallback.tasks as StructuredTaskId[]
+  }
+  return []
+}
+
+export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelManifest[] = [
+  {
+    id: decisionManifest.minimumTier.modelId,
+    runtime: decisionManifest.minimumTier.runtime as StructuredGenerationModelManifest['runtime'],
+    quantization: decisionManifest.minimumTier.quantization,
+    sourceRevision: candidateById.get(decisionManifest.minimumTier.modelId)?.sourceRevision ?? '',
+    licence: candidateById.get(decisionManifest.minimumTier.modelId)?.licence ?? '',
+    downloadBytesApprox:
+      candidateById.get(decisionManifest.minimumTier.modelId)?.downloadBytesApprox ?? 0,
+    approvedTasks: tasksForModel(decisionManifest.minimumTier.modelId)
+  },
+  {
+    id: decisionManifest.balancedTier.modelId,
+    runtime: decisionManifest.balancedTier.runtime as StructuredGenerationModelManifest['runtime'],
+    quantization: decisionManifest.balancedTier.quantization,
+    sourceRevision: candidateById.get(decisionManifest.balancedTier.modelId)?.sourceRevision ?? '',
+    licence: candidateById.get(decisionManifest.balancedTier.modelId)?.licence ?? '',
+    downloadBytesApprox:
+      candidateById.get(decisionManifest.balancedTier.modelId)?.downloadBytesApprox ?? 0,
+    approvedTasks: tasksForModel(decisionManifest.balancedTier.modelId)
+  },
+  {
+    id: 'deterministic-parser',
+    runtime: 'deterministic',
+    quantization: 'none',
+    sourceRevision: 'builtin',
+    licence: 'VersAI',
+    downloadBytesApprox: 0,
+    approvedTasks: tasksForModel('deterministic-parser'),
+    packageSha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    packageBytes: 0
+  }
+]
+
+export function getStructuredGenerationModelManifest(
+  modelId: string
+): StructuredGenerationModelManifest | undefined {
+  return STRUCTURED_GENERATION_MODEL_MANIFESTS.find((entry) => entry.id === modelId)
+}
+
+export function isTaskApprovedForModel(modelId: string, taskId: StructuredTaskId): boolean {
+  const manifest = getStructuredGenerationModelManifest(modelId)
+  return manifest?.approvedTasks.includes(taskId) ?? false
+}
+
+export const DEFAULT_STRUCTURED_GENERATION_MODEL_ID = 'deterministic-parser'

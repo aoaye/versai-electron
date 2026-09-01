@@ -33,6 +33,11 @@ import type {
   StartServiceRecordingInput
 } from '../serviceRecording'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
+import type {
+  StructuredGenerationEngineStatus,
+  StructuredGenerationModelSnapshot,
+  StructuredGenerationRunResult
+} from '../structuredGeneration/ipcTypes'
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
 import type {
@@ -643,6 +648,33 @@ export interface VersaiRetrievalApi {
   ) => Promise<IpcResponse<RetrievalSearchResult>>
 }
 
+export interface VersaiStructuredGenerationApi {
+  run: (payload: {
+    taskId: string
+    input: {
+      document: {
+        hash?: string
+        atoms: Array<{ id: string; text: string }>
+      }
+      allowedTaxonomyIds?: string[]
+    }
+    priority?: 'background' | 'interactive' | 'live-advisory'
+  }) => Promise<IpcResponse<StructuredGenerationRunResult>>
+  cancel: (runId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+  getStatus: () => Promise<IpcResponse<StructuredGenerationEngineStatus>>
+  listModels: () => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
+  installModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
+  activateModel: (modelId: string) => Promise<IpcResponse<StructuredGenerationModelSnapshot>>
+  onInstallProgress: (
+    callback: (payload: {
+      modelId: string
+      phase: string
+      progress: number
+      error?: string
+    }) => void
+  ) => () => void
+}
+
 export interface VersaiAPI {
   stream: VersaiStreamApi
   fs: VersaiFsApi
@@ -666,6 +698,7 @@ export interface VersaiAPI {
   entitlements: VersaiEntitlementsApi
   bible: VersaiBibleApi
   retrieval: VersaiRetrievalApi
+  structuredGeneration: VersaiStructuredGenerationApi
   slides: VersaiSlidesApi
   media: VersaiMediaApi
   workspacePopout: VersaiWorkspacePopoutApi
