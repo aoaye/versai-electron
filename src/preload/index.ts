@@ -210,6 +210,27 @@ const api: VersaiAPI = {
       }
     }
   },
+  ndi: {
+    getStatus: () => ipcRenderer.invoke('ndi:getStatus'),
+    applySettings: (settings) => ipcRenderer.invoke('ndi:applySettings', settings),
+    start: () => ipcRenderer.invoke('ndi:start'),
+    stop: () => ipcRenderer.invoke('ndi:stop'),
+    onChanged: (callback) => {
+      const handler = (_event: unknown, status: unknown): void =>
+        callback(status as import('../shared/ndi').NdiRuntimeStatus)
+      ipcRenderer.on('ndi:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('ndi:changed', handler)
+      }
+    },
+    onStreamWindowReady: (callback) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('ndi:stream-window-ready', handler)
+      return () => {
+        ipcRenderer.removeListener('ndi:stream-window-ready', handler)
+      }
+    }
+  },
   stream: {
     sendSyncPayload: (payload) => ipcRenderer.send('stream:sync-payload', payload),
     onSyncPayload: (callback): (() => void) => {

@@ -44,6 +44,11 @@ import {
   normaliseStageRouteLibrary,
   type StageRouteLibrary
 } from '../../../shared/stageRoutes'
+import {
+  defaultNdiOutputSettings,
+  normalizeNdiOutputSettings,
+  type NdiOutputSettings
+} from '../../../shared/ndi'
 import { syncLegacyStageOutput, primaryRouteFromLegacyOutput } from '../outputs/stageRouteSync'
 import {
   readTranslationLabelFormat,
@@ -89,6 +94,7 @@ export interface SettingsState {
   displayTemplateAssignments: DisplayTemplateAssignments
   stageProfiles: StageProfileLibrary
   stageRoutes: StageRouteLibrary
+  ndi: NdiOutputSettings
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
@@ -217,6 +223,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   displayTemplateAssignments: defaultDisplayTemplateAssignments(),
   stageProfiles: defaultStageProfileLibrary(),
   stageRoutes: defaultStageRouteLibrary(defaultStageProfileLibrary().activeProfileId),
+  ndi: defaultNdiOutputSettings(),
   outputs: { ...DEFAULT_OUTPUTS },
   timerPresets: [300, 600],
   leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
@@ -368,6 +375,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.stageRoutes = stageRoutes
       }
 
+      const ndi = normalizeNdiOutputSettings(rawData.ndi)
+      if (!rawData.ndi) {
+        legacyPatch.ndi = ndi
+      }
+
       const normalizedOutputs = normalizeOutputs(
         (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
         get().outputs || DEFAULT_OUTPUTS
@@ -473,8 +485,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 2000,
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
         outputs: outputsWithStage,
+        ndi,
         shortcuts: mergeWithDefaults(res.data.shortcuts)
       })
+      void window.api.ndi?.applySettings(ndi)
     }
   },
 
@@ -515,8 +529,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     if (settings.stageProfiles) {
       next.stageProfiles = normaliseStageProfileLibrary(settings.stageProfiles)
     }
+    if (settings.ndi) {
+      next.ndi = normalizeNdiOutputSettings({ ...get().ndi, ...settings.ndi })
+      settings = { ...settings, ndi: next.ndi }
+    }
     set(next)
     await window.api.settings.update(settings)
+    if (next.ndi) {
+      void window.api.ndi?.applySettings(next.ndi)
+    }
   },
 
   updatePanelStates: async (states) => {

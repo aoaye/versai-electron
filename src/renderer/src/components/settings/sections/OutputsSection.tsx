@@ -7,6 +7,7 @@ import {
   SelectValue,
   Switch,
   Textarea,
+  Input,
   useToast
 } from '../../ui'
 import { useSettingsStore } from '../../../stores'
@@ -18,6 +19,11 @@ import {
   upsertStageRoute,
   type StageRoute
 } from '../../../../../shared/stageRoutes'
+import {
+  NDI_INTEGRATION_CAPABILITY,
+  isNdiStartAllowed,
+  type NdiRuntimeStatus
+} from '../../../../../shared/ndi'
 import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
 import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
 import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
@@ -79,14 +85,26 @@ function unassignedLabel(roleId: 'audience' | 'stage' | 'stream'): string {
 
 export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, screens }) => {
   const { toast } = useToast()
-  const { outputs, stageRoutes, stageProfiles, updateSettings } = useSettingsStore()
+  const { outputs, stageRoutes, stageProfiles, ndi, updateSettings } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
   const [stageProfileEditorOpen, setStageProfileEditorOpen] = useState(false)
   const [messageDraft, setMessageDraft] = useState('')
   const [messageTargets, setMessageTargets] = useState<Set<string> | 'all'>('all')
+  const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
+  const [ndiNameDraft, setNdiNameDraft] = useState<string | null>(null)
   // Soft-unblock until VRS-187: multi-route enable is allowed; helper still gates when false.
   const hasMultiRouteCapability = true
+  // Soft-unblock until VRS-187: NDI start allowed; helper still gates when false.
+  const hasNdiCapability = true
+  const ndiNameValue = ndiNameDraft ?? ndi?.sourceName ?? ''
+
+  React.useEffect(() => {
+    void window.api.ndi?.getStatus().then((res) => {
+      if (res?.success && res.data) setNdiStatus(res.data)
+    })
+    return window.api.ndi?.onChanged?.((status) => setNdiStatus(status))
+  }, [])
 
   const toggleMessageTarget = (profileId: string): void => {
     if (messageTargets === 'all') {
@@ -544,6 +562,106 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
           isOpen={stageProfileEditorOpen}
           onClose={() => setStageProfileEditorOpen(false)}
         />
+      </SettingsRow>
+
+      <SettingsRow id="ndi-output" visible={show('ndi-output')}>
+        <span className="text-xs font-semibold text-text-secondary">NDI network output</span>
+        <p className="text-[10px] text-text-muted">
+          Sends the Stream compositor as a discoverable NDI High Bandwidth SDR source (linux/x64).
+          The Stream capture window stays separate and is never labelled NDI. Capability key:{' '}
+          {NDI_INTEGRATION_CAPABILITY}.
+        </p>
+        <div className="mt-2xs flex flex-col gap-2xs">
+          <div className="flex items-center justify-between gap-sm">
+            <span className="text-[10px] text-text-secondary">Enable NDI send</span>
+            <Switch
+              checked={!!ndi?.enabled}
+              disabled={!isNdiStartAllowed(hasNdiCapability)}
+              onCheckedChange={(enabled) => {
+                if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
+                  toast('NDI requires integration.ndi', 'warning')
+                  return
+                }
+                void updateSettings({ ndi: { ...ndi, enabled } })
+              }}
+              aria-label="Enable NDI network output"
+            />
+          </div>
+          <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
+            Source name
+            <Input
+              className="h-8 text-xs"
+              value={ndiNameValue}
+              onChange={(e) => setNdiNameDraft(e.target.value)}
+              onBlur={() => {
+                const next = (ndiNameDraft ?? ndi?.sourceName ?? '').trim()
+                setNdiNameDraft(null)
+                if (next !== (ndi?.sourceName ?? '')) {
+                  void updateSettings({ ndi: { ...ndi, sourceName: next } })
+                }
+              }}
+              maxLength={64}
+            />
+          </label>
+          <p className="text-[10px] text-text-muted">
+            Colour range: full (HB SDR BGRA). Resolution follows the Stream capture window
+            (1920×1080).
+          </p>
+          <div className="flex flex-wrap gap-sm">
+            <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
+              Frame rate
+              <Select
+                value={String(ndi?.fps ?? 30)}
+                onValueChange={(v) => void updateSettings({ ndi: { ...ndi, fps: Number(v) } })}
+              >
+                <SelectTrigger className="h-8 w-28 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 fps</SelectItem>
+                  <SelectItem value="60">60 fps</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
+              Audio
+              <Select
+                value={ndi?.audioSource ?? 'silence'}
+                onValueChange={(v) =>
+                  void updateSettings({
+                    ndi: { ...ndi, audioSource: v === 'program' ? 'program' : 'silence' }
+                  })
+                }
+              >
+                <SelectTrigger className="h-8 w-36 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="silence">Silence clock</SelectItem>
+                  <SelectItem value="program">Program (live capture)</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <div className="flex items-center gap-2xs self-end pb-1">
+              <Switch
+                checked={ndi?.transparent !== false}
+                onCheckedChange={(transparent) =>
+                  void updateSettings({ ndi: { ...ndi, transparent } })
+                }
+                aria-label="Transparent NDI alpha"
+              />
+              <span className="text-[10px] text-text-muted">Transparent</span>
+            </div>
+          </div>
+          <p className="text-[10px] text-text-muted" data-testid="ndi-status-line">
+            Status:{' '}
+            <span className="text-text-secondary font-semibold">{ndiStatus?.phase ?? '…'}</span>
+            {ndiStatus?.detail ? ` — ${ndiStatus.detail}` : ''}
+            {ndiStatus?.diagnostics
+              ? ` · frames ${ndiStatus.diagnostics.framesAccepted} · dropped ${ndiStatus.diagnostics.framesDropped}`
+              : ''}
+          </p>
+        </div>
       </SettingsRow>
     </SettingsSectionChrome>
   )

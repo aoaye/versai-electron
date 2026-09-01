@@ -54,6 +54,13 @@ linux:
     - deb
   maintainer: electronjs.org
   category: Utility
+  extraResources:
+    - from: resources/ndi/linux-x64
+      to: ndi
+      filter:
+        - '**/*'
+    - from: resources/ndi/NOTICE.md
+      to: ndi/NOTICE.md
 appImage:
   artifactName: ${name}-${version}.${ext}
 npmRebuild: false

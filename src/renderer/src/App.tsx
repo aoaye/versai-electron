@@ -103,6 +103,7 @@ import {
 } from '../../shared/scriptureReference'
 import { useAutosaveSession } from './autosave/useAutosaveSession'
 import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
+import { useNdiStatus } from './hooks/useNdiStatus'
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -137,6 +138,7 @@ function App(): React.JSX.Element {
   useLiveAudioCapture()
   useLiveTranscription()
   useTimeCodeIngest()
+  const { phase: ndiPhase } = useNdiStatus()
   useLiveSuggestions()
   useTranscriptionContext()
 
@@ -2611,6 +2613,7 @@ function App(): React.JSX.Element {
 
         <WorkspaceFooter
           outputs={outputs}
+          ndiPhase={ndiPhase}
           shortcuts={shortcuts}
           isClear={isClear}
           isLogoOnly={isLogoOnly}

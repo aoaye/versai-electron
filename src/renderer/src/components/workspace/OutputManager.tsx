@@ -1,11 +1,21 @@
 import React, { useState } from 'react'
 import { useSettingsStore } from '../../stores'
 import { OutputProfile } from '../../../../shared/types'
-import { Monitor, Gear, VideoCamera, Desktop, CaretDown, CaretRight } from '@phosphor-icons/react'
+import {
+  Monitor,
+  Gear,
+  VideoCamera,
+  Desktop,
+  CaretDown,
+  CaretRight,
+  Broadcast
+} from '@phosphor-icons/react'
 import { OutputConfigModal } from './OutputConfigModal'
 import { Button, Switch, useToast } from '../ui'
 import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
 import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
+import type { NdiRuntimeStatus } from '../../../../shared/ndi'
+import { isNdiStartAllowed } from '../../../../shared/ndi'
 
 const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
   audience: 'Audience display',
@@ -14,7 +24,7 @@ const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
 }
 
 export const OutputManager: React.FC = () => {
-  const { outputs, updateSettings } = useSettingsStore()
+  const { outputs, ndi, updateSettings } = useSettingsStore()
   const { toast } = useToast()
   const [expanded, setExpanded] = useState(false)
   const [configModalOpen, setConfigModalOpen] = useState(false)
@@ -24,6 +34,9 @@ export const OutputManager: React.FC = () => {
   const [displays, setDisplays] = useState<
     { id: number; label: string; bounds: { width: number; height: number }; isPrimary: boolean }[]
   >([])
+  const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
+  // Soft-unblock until VRS-187
+  const hasNdiCapability = true
 
   React.useEffect(() => {
     window.api.display?.getScreens().then((res) => {
@@ -32,6 +45,13 @@ export const OutputManager: React.FC = () => {
       }
     })
     return window.api.display?.onDisplaysChanged?.((next) => setDisplays(next))
+  }, [])
+
+  React.useEffect(() => {
+    void window.api.ndi?.getStatus().then((res) => {
+      if (res?.success && res.data) setNdiStatus(res.data)
+    })
+    return window.api.ndi?.onChanged?.((status) => setNdiStatus(status))
   }, [])
 
   const openConfig = (id: 'audience' | 'stage' | 'stream'): void => {
@@ -48,9 +68,17 @@ export const OutputManager: React.FC = () => {
     return `${d.label} ${d.bounds.width}×${d.bounds.height}${d.isPrimary ? ' · Primary' : ''}`
   }
 
-  const enabledCount = [outputs?.audience, outputs?.stage, outputs?.stream].filter(
-    (p) => p?.enabled
-  ).length
+  const enabledCount =
+    [outputs?.audience, outputs?.stage, outputs?.stream].filter((p) => p?.enabled).length +
+    (ndi?.enabled ? 1 : 0)
+
+  const setNdiEnabled = async (enabled: boolean): Promise<void> => {
+    if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
+      toast('NDI requires integration.ndi', 'warning')
+      return
+    }
+    await updateSettings({ ndi: { ...ndi, enabled } })
+  }
 
   const setRoleEnabled = async (
     role: 'audience' | 'stage' | 'stream',
@@ -186,6 +214,31 @@ export const OutputManager: React.FC = () => {
             renderProfileRow(outputs.stage, <Desktop size={12} />, ROLE_LABELS.stage)}
           {outputs?.stream &&
             renderProfileRow(outputs.stream, <VideoCamera size={12} />, ROLE_LABELS.stream)}
+          <div className="flex items-center justify-between bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors gap-xs">
+            <div className="flex items-center gap-xs min-w-0 flex-1">
+              <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
+                <Broadcast size={12} />
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-text-primary leading-none mb-[2px] truncate">
+                  NDI network
+                </span>
+                <span className="text-[8px] text-text-muted leading-none truncate">
+                  {ndi?.sourceName ?? 'VersAI Stream'} · {ndiStatus?.phase ?? '…'}
+                  {ndiStatus?.phase === 'unavailable' ? ' · not on this platform' : ''}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2xs shrink-0">
+              <Switch
+                checked={!!ndi?.enabled}
+                onCheckedChange={(checked) => void setNdiEnabled(checked)}
+                aria-label={ndi?.enabled ? 'Turn off NDI' : 'Turn on NDI'}
+                title={ndi?.enabled ? 'Turn off NDI' : 'Turn on NDI'}
+                className="scale-75 origin-right"
+              />
+            </div>
+          </div>
         </div>
       )}
 
