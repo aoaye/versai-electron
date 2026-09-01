@@ -95,18 +95,18 @@ export const OutputManager: React.FC = () => {
 
     if (enabled) {
       if (role === 'audience') {
-        let displayId = profile.displayId
-        if (displayId === undefined) {
-          const external = displays.find((d) => !d.isPrimary)
-          if (external) {
-            displayId = external.id
-          }
+        if (profile.displayId === undefined) {
+          toast(
+            'Assign an Audience display first — VersAI will not pick a screen automatically.',
+            'warning'
+          )
+          return
         }
-        await window.api.audience.openWindow(displayId)
+        await window.api.audience.openWindow(profile.displayId)
         await updateSettings({
           outputs: {
             ...outputs,
-            audience: { ...profile, enabled: true, displayId }
+            audience: { ...profile, enabled: true, displayId: profile.displayId }
           }
         })
         return

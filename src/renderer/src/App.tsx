@@ -92,11 +92,13 @@ import {
   useServiceEventStore,
   useServiceRecordingStore,
   useEntitlementStore,
+  useProductionPreflightStore,
   startEntitlementStoreSync
 } from './stores'
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
+import { ProductionPreflightDialog } from './components/preflight/ProductionPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
 import {
@@ -383,12 +385,12 @@ function App(): React.JSX.Element {
       activeProject?.name?.trim() ||
       window.prompt('Enter a title for this service:', 'Untitled service')?.trim()
     if (!title) return
-    void useServiceEventStore.getState().startRun({
-      title,
-      planId: activeProject?.id ?? null,
-      startSource: 'EXPLICIT'
-    })
+    useProductionPreflightStore.getState().openForStart(title, activeProject?.id ?? null)
   }, [activeProject?.id, activeProject?.name])
+
+  const handleOpenProductionPreflight = useCallback(() => {
+    useProductionPreflightStore.getState().openAnytime()
+  }, [])
 
   const handleEndService = useCallback(() => {
     void useServiceEventStore.getState().endRun()
@@ -2182,6 +2184,7 @@ function App(): React.JSX.Element {
           serviceFallbackNotice={serviceFallbackNotice}
           entitlementRunDeferredNotice={entitlementRunDeferred?.detail ?? null}
           onStartService={handleStartService}
+          onOpenProductionPreflight={handleOpenProductionPreflight}
           onEndService={handleEndService}
           onDiscardService={handleDiscardService}
           onDismissServiceFallbackNotice={() =>
@@ -2196,6 +2199,7 @@ function App(): React.JSX.Element {
         />
 
         <RecordingPreflightDialog />
+        <ProductionPreflightDialog />
 
         {/* 2. Main Workspace Layout */}
         <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">

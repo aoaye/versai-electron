@@ -102,6 +102,7 @@ export interface WorkspaceHeaderProps {
   /** Non-modal entitlement change during ACTIVE run (VRS-188). */
   entitlementRunDeferredNotice?: string | null
   onStartService?: () => void
+  onOpenProductionPreflight?: () => void
   onEndService?: () => void
   onDiscardService?: () => void
   onDismissServiceFallbackNotice?: () => void
@@ -158,6 +159,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   serviceFallbackNotice = null,
   entitlementRunDeferredNotice = null,
   onStartService,
+  onOpenProductionPreflight,
   onEndService,
   onDiscardService,
   onDismissServiceFallbackNotice,
@@ -218,6 +220,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             }
           ]
         : [
+            {
+              id: 'production-preflight',
+              label: 'Production Preflight…',
+              onClick: () => onOpenProductionPreflight?.()
+            },
             {
               id: 'start-service',
               label: 'Start Service',

@@ -26,16 +26,9 @@ export async function openEnabledOutputWindows(
   if (!outputs) return
 
   if (outputs.audience?.enabled) {
-    let audienceDisplayId = outputs.audience.displayId
-    if (audienceDisplayId === undefined) {
-      const res = await window.api.display?.getScreens()
-      const displays = res?.success && res.data ? res.data : []
-      const external = displays.find((d) => !d.isPrimary)
-      if (external) {
-        audienceDisplayId = external.id
-        await opts?.updateAudienceDisplayId?.(external.id)
-      }
-    }
+    const audienceDisplayId = outputs.audience.displayId
+    // VRS-182: never open Audience without an explicit display assignment.
+    if (audienceDisplayId === undefined) return
     await window.api.audience.openWindow(audienceDisplayId)
   }
 

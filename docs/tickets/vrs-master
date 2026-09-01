@@ -1051,10 +1051,10 @@ never silently downmix before recording or routing policy.
 Map Main/Click/Cue/stems through one physical multichannel interface with saved matrices, latency/sample-rate
 diagnostics, guarded test tones, and fail-silent device-loss behaviour. Multiple physical devices are deferred.
 
-### VRS-182 — Add Production Preflight and Verify the Professional Output Epic
+### VRS-182 — Add Production Preflight for Professional Outputs
 
-Check Stage, NDI, audio, recording, time code, entitlement, storage, and load before service start; then verify the
-combined packaged system across Windows, macOS, and Linux with sustained and fault-injection runs.
+Check Stage, NDI, audio, recording, time code, entitlement, storage, and load before Start Service;
+record proceed-with-warnings on the VRS-188 run snapshot. Packaged marathon verification → VRS-326.
 
 ### VRS-183 — Add the Deferred Chord-Aware Musician Stage Widget
 
@@ -1337,6 +1337,11 @@ Add versioned cue sequences whose triggers are service time or bounded external-
 
 Add one automation workspace for connections, mappings, cue sequences, arming, conflicts,
 import/export, diagnostics, and dry-run simulation.
+
+### VRS-326 — Verify Professional Outputs with Packaged Multi-Subsystem Scenarios
+
+Packaged Win/mac/Linux concurrent Stage+NDI+audio+recording+timecode scenarios, fault injection,
+virtual long-service clock, and privacy-safe diagnostics export (split from VRS-182).
 
 ---
 

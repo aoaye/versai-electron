@@ -226,6 +226,11 @@ export interface StartServiceRunInput {
   planId?: string | null
   startSource: ServiceRunStartSource
   startedAt?: Date
+  /** Explicit Start acknowledgement from production preflight (VRS-182). */
+  preflight?: {
+    completed: boolean
+    acknowledgedWarningIds?: string[]
+  }
 }
 
 export interface ListServiceEventsOptions {
