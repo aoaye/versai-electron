@@ -59,4 +59,6 @@ VRS-200 migrated slide deck editing onto the VRS-198 document session model.
 
 **Tests:** `slideDeckDocumentAdapter`, `slideDeckDocumentActions`, and `slideDeckDocumentController` unit tests.
 
+**PR:** [#146](https://github.com/aoaye/versai-electron/pull/146) merged.
+
 **Deferred:** Layout-reset batch dirty guard → VRS-201 (same as VRS-199).
