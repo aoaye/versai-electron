@@ -34,3 +34,36 @@ Tamper/wrong context/unknown key/corrupt/atomic interrupt → invalidate premium
 Unit: sign/verify, tamper, grace boundary, refresh-failure retain, clock rollback, rotation overlap, context isolation, corrupt recovery.
 
 ---
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-09-01  
+**Verdict:** CHANGES_REQUIRED
+
+Bugbot: persisted monotonic false-rollback after reboot; stale generation after cache await.  
+generalPurpose: DST tolerance too tight; clock wipe bypass; missing corrupt/recovery tests.  
+Security: no high/critical; medium note on unsigned clock metadata (same-user FS).
+
+---
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-09-01  
+**Fixes:** 2h rollback tolerance; ignore persisted monotonic; generation checks after awaits; wall-floor from max(record, clock); corrupt + recovery tests.
+
+**Overall: PASS**
+
+---
+
+## Completion Summary
+
+Shipped signed offline entitlement caching on top of VRS-185:
+
+- Ed25519 canonicalize/verify + public trust-store rotation overlap; 60-day client offline grace cap.
+- Main `FileEntitlementCacheStore` under `userData/entitlements` with atomic writes; never persists `accessToken`.
+- Resolver caches verified hosted envelopes; on transient failure serves last-verified until grace; clock rollback / tamper / unknown key → Core.
+- Unit tests: sign/verify, tamper, rotation, grace boundary, offline retain, rollback, recovery, corrupt FS, context isolation.
+
+Residual: clock evidence is not itself signed (same-user local edit + clock set can weaken rollback within the signed offline window). Mid-run freeze remains VRS-188.
+
+---
