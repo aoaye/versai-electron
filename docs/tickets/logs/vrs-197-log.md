@@ -39,3 +39,65 @@ Corrupted/missing snapshot still falls back via VRS-193 path. Agenda dnd-kit unc
 ### Test plan
 
 Delete obsolete unit suites; rewrite viewport e2e for Dockview visibility/overflow/relaunch; migration tests remain green; typecheck/lint/test/build.
+
+---
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-09-01  
+**Reviewers:** Bugbot (independent)
+
+**Verdict:** PASS (no findings)
+
+| Dimension    | Verdict | Notes                                                                                                            |
+| ------------ | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| Correctness  | PASS    | Orphaned shell deleted; App still mounts Dockview only; migration hydrate retained                               |
+| Architecture | PASS    | Sole layout authority remains `WorkspaceLayoutSnapshot`; `react-resizable-panels` kept for Output Preview column |
+| Testing      | PASS    | Guard test + rewritten Dockview e2e; legacy unit suites removed                                                  |
+| Gates        | PASS    | typecheck, lint (0 warnings), test (1794 pass), build                                                            |
+
+**Final verdict:** PASS
+
+---
+
+## Completion Summary
+
+**Date:** 2026-09-01
+
+Retired the legacy fixed-pane workspace shell. Dockview + `WorkspaceLayoutSnapshot` is the sole workspace layout engine for Epic 35.
+
+### What shipped
+
+- **Deleted:** `WorkspaceLayout.tsx`, `paneLayout.ts`, `LeftPanelStack.tsx`, UI barrel export, and their unit tests.
+- **Store:** Removed live writers `updatePanelStates`, `setLeftPanelOrder`, `setLeftPanelCollapsed`. Hydrate still normalizes `panelStates` / `leftPanelOrder` for VRS-193 migration only.
+- **Panels:** Removed unused `dragHandle` / `collapseControl` props from ServiceFlow and SongLibraryBrowser.
+- **E2E:** Rewrote `workspace-viewport.test.ts` for Dockview panel IDs — overflow matrix, Workspace menu hide/reveal Output Preview, relaunch persistence, scripture fit inside panel bounds.
+- **Guard test:** `legacyPaneEngineRetired.test.ts` fails if deleted files or live writers return.
+- **Docs:** `vrs-master` updated; `windowBounds.ts` comment no longer references LeftPanelStack.
+
+### Deliberately retained
+
+- `react-resizable-panels` + `shadcn/resizable` — used by `OutputPreviewColumn` (feature column split, not workspace layout).
+- `panelStates.ts` / `leftPanelStack.ts` + migration path — read-only fixtures for legacy settings without a Dockview snapshot.
+- `dnd-kit` — Agenda item ordering and other feature DnD.
+
+### Verification matrix evidence
+
+| Scenario                              | Evidence                                                                           |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| Min / typical window overflow         | Rewritten e2e viewport tests (1024×768, 1920×1080)                                 |
+| Hide/reveal panel                     | e2e Workspace menu Output Preview toggle                                           |
+| Relaunch restore                      | e2e userDataDir hide → relaunch asserts panel still hidden                         |
+| Migration / corrupt / reset / presets | Existing VRS-193–194 unit suites retained                                          |
+| Pop-out / child window                | Existing VRS-195 coverage retained                                                 |
+| Preview/Live invariance               | Layout paths only touch Dockview/settings layout fields (unchanged content stores) |
+| Linux package/build                   | `npm run build` + CI `build-and-test`                                              |
+| Win/macOS packaged smoke              | Not executed in this agent environment; covered by release packaging when run      |
+
+### Verification
+
+- `npm run typecheck` — pass
+- `npm run lint` — 0 warnings
+- `npm test` — 1794 passed (1 skipped)
+- `npm run build` — pass
+- Bugbot — no findings
