@@ -26,3 +26,53 @@
     transparent
   );
 }
+
+.versai-dockview-tab {
+  position: relative;
+  min-width: 0;
+}
+
+.versai-dockview-tab--active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--action-primary, #3b82f6);
+  pointer-events: none;
+}
+
+.versai-dockview-tab__hide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  margin-right: 2px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted, #6b7785);
+  cursor: pointer;
+}
+
+.versai-dockview-tab__hide:hover {
+  background: var(--dv-icon-hover-background-color);
+  color: var(--text-primary, #e8eef7);
+}
+
+.versai-dockview-tab__hide:focus-visible {
+  outline: 2px solid var(--action-primary, #3b82f6);
+  outline-offset: 1px;
+}
+
+.dockview-theme-versai .tabs-container .tab {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.dockview-theme-versai .tabs-container .tab:focus-visible {
+  outline: 2px solid var(--action-primary, #3b82f6);
+  outline-offset: -2px;
+}

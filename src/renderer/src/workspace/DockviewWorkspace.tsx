@@ -8,16 +8,15 @@ import React, {
   useState
 } from 'react'
 import {
-  DockviewDefaultTab,
   DockviewReact,
   type DockviewApi,
   type DockviewReadyEvent,
   type IDockviewPanel,
-  type IDockviewPanelHeaderProps,
   type IDockviewPanelProps
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import './dockviewTheme.css'
+import { VersaiDockviewTab } from './VersaiDockviewTab'
 import {
   WORKSPACE_PANEL_DEFINITIONS,
   isWorkspacePanelId,
@@ -493,24 +492,15 @@ export function DockviewWorkspace({
   )
 
   const defaultTabComponent = useCallback(
-    (props: IDockviewPanelHeaderProps) => {
-      const panelId = props.api.id
-      const hideClose = !canHideWorkspacePanel(panelId)
-      return (
-        <DockviewDefaultTab
-          {...props}
-          hideClose={hideClose}
-          closeActionOverride={
-            hideClose
-              ? undefined
-              : () => {
-                  const panel = apiRef.current?.getPanel(panelId)
-                  if (panel) hidePanel(panel)
-                }
-          }
-        />
-      )
-    },
+    (props: Parameters<typeof VersaiDockviewTab>[0]) => (
+      <VersaiDockviewTab
+        {...props}
+        onHidePanel={(panelId) => {
+          const panel = apiRef.current?.getPanel(panelId)
+          if (panel) hidePanel(panel)
+        }}
+      />
+    ),
     [hidePanel]
   )
 

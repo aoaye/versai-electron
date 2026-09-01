@@ -72,7 +72,7 @@ describe('LiveTranscriptPanel', () => {
     expect(provisional).toHaveTextContent('for theirs is')
   })
 
-  it('hides the body when collapsed and keeps the header', async () => {
+  it('hides the body when collapsed', async () => {
     render(<LiveTranscriptPanel collapsed />)
     expect(screen.getByTestId('live-transcript-panel')).toBeInTheDocument()
     expect(screen.queryByTestId('live-transcript-body')).not.toBeInTheDocument()

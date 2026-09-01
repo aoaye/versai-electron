@@ -10,8 +10,6 @@ import {
   Copy,
   X,
   Gear,
-  Monitor,
-  TextT,
   Info
 } from '@phosphor-icons/react'
 import { useTheme } from '../../hooks/useTheme'
@@ -30,12 +28,7 @@ interface TitleBarProps {
   onRedo: () => void
   canUndo: boolean
   canRedo: boolean
-  onToggleMonitor: () => void
-  isMonitorActive: boolean
-  onToggleTextTool: () => void
-  isTextToolActive: boolean
-  /** When false, Monitor / Focus Editor View items are disabled (Dockview remapping → VRS-194). */
-  layoutViewControlsEnabled?: boolean
+  workspaceMenu?: React.ReactNode
   onOpenSettings: () => void
   onCheckUpdates?: () => void
 }
@@ -52,11 +45,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   onRedo,
   canUndo,
   canRedo,
-  onToggleMonitor,
-  isMonitorActive,
-  onToggleTextTool,
-  isTextToolActive,
-  layoutViewControlsEnabled = true,
+  workspaceMenu,
   onOpenSettings,
   onCheckUpdates
 }) => {
@@ -157,23 +146,6 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     }
   ]
 
-  const viewItems = [
-    {
-      id: 'toggle-monitor',
-      label: isMonitorActive ? 'Toggle Monitor Display ●' : 'Toggle Monitor Display',
-      icon: <Monitor size={12} />,
-      disabled: !layoutViewControlsEnabled,
-      onClick: onToggleMonitor
-    },
-    {
-      id: 'toggle-focus',
-      label: isTextToolActive ? 'Toggle Focus Editor ●' : 'Toggle Focus Editor',
-      icon: <TextT size={12} />,
-      disabled: !layoutViewControlsEnabled,
-      onClick: onToggleTextTool
-    }
-  ]
-
   const helpItems = [
     ...(onCheckUpdates
       ? [
@@ -240,16 +212,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             }
             items={editItems}
           />
-          <Dropdown
-            align="left"
-            contentClassName="w-[180px] z-[110]"
-            trigger={
-              <Button type="button" variant="ghost" size="sm" className={menuTriggerClassName}>
-                View
-              </Button>
-            }
-            items={viewItems}
-          />
+          {workspaceMenu}
           <Dropdown
             align="left"
             contentClassName="w-[170px] z-[110]"

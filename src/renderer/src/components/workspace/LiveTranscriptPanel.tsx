@@ -2,20 +2,14 @@ import React, { useEffect, useRef } from 'react'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
 import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
-import { PANE_DENSITY_CLASS } from './paneDensity'
 import { recentCommittedLines } from './liveTranscriptText'
 
 export interface LiveTranscriptPanelProps {
-  dragHandle?: React.ReactNode
-  collapseControl?: React.ReactNode
+  /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
   collapsed?: boolean
 }
 
-export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
-  dragHandle,
-  collapseControl,
-  collapsed = false
-}) => {
+export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({ collapsed = false }) => {
   const snapshot = useStabilizedTranscript()
   const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
   const lines = recentCommittedLines(snapshot.display.committedText)
@@ -43,24 +37,12 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       className="@container flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background-elevated"
       aria-label="Live transcript"
     >
-      <header className="flex shrink-0 items-center gap-2xs border-b border-border-subtle bg-background-secondary/40 px-md py-sm">
-        <div className="flex min-w-0 items-center gap-xs">
-          {dragHandle}
-          {collapseControl}
-          <h2 className="min-w-0 truncate text-[10px] font-bold uppercase tracking-wider text-text-muted">
-            <span className={PANE_DENSITY_CLASS.labelVisible}>Live transcript</span>
-            <span className={PANE_DENSITY_CLASS.iconOnly} aria-hidden>
-              ASR
-            </span>
-          </h2>
-        </div>
-      </header>
       {collapsed ? null : (
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
-            className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words ${PANE_DENSITY_CLASS.padding}`}
+            className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words p-2xs @[301px]:p-xs`}
             data-testid="live-transcript-body"
           >
             {transcriptionError ? (

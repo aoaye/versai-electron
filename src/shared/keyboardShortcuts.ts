@@ -1,6 +1,11 @@
 import type { KeyboardShortcuts } from './types'
 
-export type ShortcutCategory = 'navigation' | 'presentation' | 'outputs' | 'application'
+export type ShortcutCategory =
+  | 'navigation'
+  | 'presentation'
+  | 'outputs'
+  | 'application'
+  | 'workspace'
 
 export type ShortcutActionId = keyof KeyboardShortcuts
 
@@ -14,7 +19,8 @@ export const SHORTCUT_CATEGORY_LABELS: Record<ShortcutCategory, string> = {
   navigation: 'Navigation',
   presentation: 'Presentation',
   outputs: 'Outputs',
-  application: 'Application'
+  application: 'Application',
+  workspace: 'Workspace'
 }
 
 /** Single source of default bindings (VRS-071). */
@@ -37,7 +43,17 @@ export const DEFAULT_SHORTCUTS: KeyboardShortcuts = {
   logo: 'Ctrl+L',
   clear: 'Escape',
   save: 'Ctrl+S',
-  search: 'Ctrl+F'
+  search: 'Ctrl+F',
+  focusAgenda: 'Ctrl+Alt+1',
+  focusLibrary: 'Ctrl+Alt+2',
+  focusLiveTranscript: 'Ctrl+Alt+3',
+  focusEditorViewer: 'Ctrl+Alt+4',
+  focusOutputPreview: 'Ctrl+Alt+5',
+  focusMediaBrowser: 'Ctrl+Alt+6',
+  toggleOutputPreview: 'Ctrl+Shift+O',
+  toggleEditorFocus: 'Ctrl+Shift+E',
+  maximizeActivePanel: 'Ctrl+Shift+M',
+  cycleWorkspacePanel: 'Ctrl+`'
 }
 
 export const SHORTCUT_ACTIONS: ShortcutActionMeta[] = [
@@ -59,7 +75,17 @@ export const SHORTCUT_ACTIONS: ShortcutActionMeta[] = [
   { id: 'logo', label: 'Logo Mode', category: 'outputs' },
   { id: 'clear', label: 'Clear Output', category: 'outputs' },
   { id: 'save', label: 'Save Plan', category: 'application' },
-  { id: 'search', label: 'Focus Search', category: 'application' }
+  { id: 'search', label: 'Focus Search', category: 'application' },
+  { id: 'focusAgenda', label: 'Focus Agenda Panel', category: 'workspace' },
+  { id: 'focusLibrary', label: 'Focus Library Panel', category: 'workspace' },
+  { id: 'focusLiveTranscript', label: 'Focus Live Transcript Panel', category: 'workspace' },
+  { id: 'focusEditorViewer', label: 'Focus Editor / Viewer Panel', category: 'workspace' },
+  { id: 'focusOutputPreview', label: 'Focus Output Preview Panel', category: 'workspace' },
+  { id: 'focusMediaBrowser', label: 'Focus Media Browser Panel', category: 'workspace' },
+  { id: 'toggleOutputPreview', label: 'Toggle Output Preview Visibility', category: 'workspace' },
+  { id: 'toggleEditorFocus', label: 'Toggle Editor Focus', category: 'workspace' },
+  { id: 'maximizeActivePanel', label: 'Maximize / Restore Active Panel', category: 'workspace' },
+  { id: 'cycleWorkspacePanel', label: 'Cycle Workspace Panels', category: 'workspace' }
 ]
 
 /** Chords that must not be reassigned (OS / edit / reserved aliases). */
@@ -233,7 +259,8 @@ export function actionsByCategory(): Record<ShortcutCategory, ShortcutActionMeta
     navigation: [],
     presentation: [],
     outputs: [],
-    application: []
+    application: [],
+    workspace: []
   }
   for (const action of SHORTCUT_ACTIONS) {
     groups[action.category].push(action)

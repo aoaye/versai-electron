@@ -12,9 +12,9 @@ describe('ServiceFlow collapse', () => {
     onSelect: jest.fn()
   }
 
-  it('keeps the Agenda header and hides the empty list when collapsed', () => {
+  it('keeps the toolbar shell and hides the empty list when collapsed', () => {
     render(<ServiceFlow {...base} collapsed />)
-    expect(screen.getByText('Agenda')).toBeInTheDocument()
+    expect(screen.getByTestId('service-flow')).toBeInTheDocument()
     expect(screen.queryByText('No items in service')).not.toBeInTheDocument()
   })
 
