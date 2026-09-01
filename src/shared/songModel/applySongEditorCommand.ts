@@ -386,6 +386,13 @@ export function applySongEditorCommand(
       next.structure.version = { ...doc.structure.version, ...command.structure.version }
       break
     }
+    case 'apply_projection_slide_groups': {
+      next.structure = {
+        ...structure,
+        projectionSlideGroups: command.projectionSlideGroups
+      }
+      break
+    }
     default:
       break
   }

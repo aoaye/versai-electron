@@ -8,7 +8,10 @@ import {
   validateLyricFormattingProposal,
   LYRIC_FORMATTING_TASK_VERSION
 } from '../../../src/shared/structuredGeneration/tasks/lyricFormatting'
-import { validateSlideGroupingProposal } from '../../../src/shared/structuredGeneration/tasks/slideGrouping'
+import {
+  validateSlideGroupingProposal,
+  SLIDE_GROUPING_TASK_VERSION
+} from '../../../src/shared/structuredGeneration/tasks/slideGrouping'
 import { validateAnomalyClassificationProposal } from '../../../src/shared/structuredGeneration/tasks/anomalyClassification'
 import {
   taxonomySuggestionFixture,
@@ -98,12 +101,42 @@ describe('structuredGeneration validators (VRS-209)', () => {
       {
         schemaVersion: 1,
         sourceHash: doc.hash,
-        taskVersion: '1.0.0',
+        taskVersion: SLIDE_GROUPING_TASK_VERSION,
         groups: [{ sourceSpanIds: ['a1', 'a2'] }],
         warnings: []
       }
     )
     expect(result.ok).toBe(true)
+  })
+
+  it('rejects duplicate span usage in slide grouping', () => {
+    const doc = buildSourceDocument(atoms)
+    const result = validateSlideGroupingProposal(
+      { document: doc },
+      {
+        schemaVersion: 1,
+        sourceHash: doc.hash,
+        taskVersion: SLIDE_GROUPING_TASK_VERSION,
+        groups: [{ sourceSpanIds: ['a1', 'a1'] }],
+        warnings: []
+      }
+    )
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects slide grouping proposals with forbidden fit fields', () => {
+    const doc = buildSourceDocument(atoms)
+    const result = validateSlideGroupingProposal(
+      { document: doc },
+      {
+        schemaVersion: 1,
+        sourceHash: doc.hash,
+        taskVersion: SLIDE_GROUPING_TASK_VERSION,
+        groups: [{ sourceSpanIds: ['a1', 'a2'], resolvedFontScale: 0.5 }],
+        warnings: []
+      }
+    )
+    expect(result.ok).toBe(false)
   })
 
   it('rejects disallowed taxonomy ids', () => {

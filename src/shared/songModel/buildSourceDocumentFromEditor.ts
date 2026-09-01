@@ -55,6 +55,23 @@ export function buildSourceDocumentFromSongEditor(doc: SongEditorDocument): Sour
   return buildSourceDocument(atoms)
 }
 
+export function buildSourceDocumentFromStructure(
+  structure: PersistedSongStructure
+): SourceDocument {
+  const atoms: SourceAtom[] = []
+  for (const occurrence of orderedOccurrences(structure)) {
+    const lines = linesForDefinition(structure, occurrence.definitionId)
+    lines.forEach((line, index) => {
+      const suffix = index < lines.length - 1 ? '\n' : ''
+      atoms.push({
+        id: sourceSpanIdForLine(line.id),
+        text: `${line.displayText}${suffix}`
+      })
+    })
+  }
+  return buildSourceDocument(atoms)
+}
+
 export function buildSourceDocumentFromPastedLyrics(raw: string): SourceDocument {
   const atoms = raw
     .replace(/\r\n/g, '\n')
@@ -68,4 +85,8 @@ export function buildSourceDocumentFromPastedLyrics(raw: string): SourceDocument
 
 export function songEditorSourceFingerprint(doc: SongEditorDocument): string {
   return buildSourceDocumentFromSongEditor(doc).hash
+}
+
+export function structureSourceFingerprint(structure: PersistedSongStructure): string {
+  return buildSourceDocumentFromStructure(structure).hash
 }
