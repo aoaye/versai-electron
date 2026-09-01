@@ -16,9 +16,11 @@ type FakeDeckState = {
   undoStack: number
   redoStack: number
   closeDecision?: DocumentCloseDecision
+  saveShouldFail?: boolean
 }
 
 const sessions = new Map<DocumentSessionId, FakeDeckState>()
+const missingResourceIds = new Set<string>()
 
 function stateFor(sessionId: DocumentSessionId): FakeDeckState {
   const s = sessions.get(sessionId)
@@ -34,6 +36,13 @@ export const fakeSlideDeckAdapter: DocumentSessionAdapter = {
   },
 
   async load(sessionId, resourceRef) {
+    if (resourceRef.resourceId && missingResourceIds.has(resourceRef.resourceId)) {
+      sessions.set(sessionId, { title: 'Missing Deck', dirty: false, undoStack: 0, redoStack: 0 })
+      return {
+        title: 'Missing Deck',
+        errorMessage: 'This slide deck was deleted or is unavailable.'
+      }
+    }
     const title = resourceRef.resourceId ? `Deck ${resourceRef.resourceId}` : 'Untitled Deck'
     sessions.set(sessionId, { title, dirty: false, undoStack: 0, redoStack: 0 })
     return { title }
@@ -41,6 +50,7 @@ export const fakeSlideDeckAdapter: DocumentSessionAdapter = {
 
   async save(sessionId) {
     const s = stateFor(sessionId)
+    if (s.saveShouldFail) return false
     s.dirty = false
     return true
   },
@@ -92,6 +102,26 @@ export const fakeSlideDeckAdapter: DocumentSessionAdapter = {
 
 export function fakeSlideDeckResetSessions(): void {
   sessions.clear()
+  missingResourceIds.clear()
+}
+
+export function fakeSlideDeckSetResourceMissing(resourceId: string): void {
+  missingResourceIds.add(resourceId)
+}
+
+export function fakeSlideDeckSetSaveFails(sessionId: DocumentSessionId, fails: boolean): void {
+  stateFor(sessionId).saveShouldFail = fails
+}
+
+export function fakeSlideDeckSetCloseDecision(
+  sessionId: DocumentSessionId,
+  decision: DocumentCloseDecision
+): void {
+  stateFor(sessionId).closeDecision = decision
+}
+
+export function fakeSlideDeckActiveSessionCount(): number {
+  return sessions.size
 }
 
 export function fakeSlideDeckOpenResourceRef(resourceId: string): DocumentResourceRef {
