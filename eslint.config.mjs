@@ -13,6 +13,7 @@ export default defineConfig(
       '**/out',
       '**/.agents/**',
       'scripts/transcribe-spike/results/**',
+      'scripts/structured-generation-spike/results/**',
       'scripts/transcribe-spike/vendor/**',
       'scripts/transcribe-spike/.venv/**',
       'scripts/retrieval-benchmark/results/**',

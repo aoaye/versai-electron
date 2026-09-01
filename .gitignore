@@ -12,6 +12,9 @@ coverage
 
 # VRS-134 transcription spike artefacts
 scripts/transcribe-spike/results/
+
+# VRS-209 structured-generation spike artefacts
+scripts/structured-generation-spike/results/
 scripts/transcribe-spike/models/
 scripts/transcribe-spike/vendor/
 scripts/transcribe-spike/fixtures/synthetic/*.wav

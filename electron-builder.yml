@@ -5,6 +5,7 @@ directories:
 files:
   - '!**/.vscode/*'
   - '!scripts/transcribe-spike/**'
+  - '!scripts/structured-generation-spike/**'
   - '!scripts/ndi-benchmark/**'
   - '!scripts/retrieval-benchmark/**'
   - '!scripts/lyric-following-benchmark/**'

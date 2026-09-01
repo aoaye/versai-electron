@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-01T00:00:00.000Z",
+  "candidates": [
+    {
+      "id": "qwen3-0.6b",
+      "family": "Qwen3",
+      "parameterCountB": 0.6,
+      "licence": "Apache-2.0",
+      "sourceRevision": "Qwen/Qwen3-0.6B",
+      "quantizations": ["Q4_K_M", "Q8_0"],
+      "runtimes": ["transformers-js-onnx", "llama-cpp-gguf"],
+      "capabilities": [
+        "json-schema-constrained",
+        "short-classification",
+        "span-referencing",
+        "multilingual"
+      ],
+      "downloadBytesApprox": 450000000,
+      "contextLimit": 32768,
+      "platforms": ["win32", "darwin", "linux"]
+    },
+    {
+      "id": "qwen3-1.7b",
+      "family": "Qwen3",
+      "parameterCountB": 1.7,
+      "licence": "Apache-2.0",
+      "sourceRevision": "Qwen/Qwen3-1.7B",
+      "quantizations": ["Q4_K_M", "Q8_0"],
+      "runtimes": ["transformers-js-onnx", "llama-cpp-gguf"],
+      "capabilities": [
+        "json-schema-constrained",
+        "short-classification",
+        "span-referencing",
+        "multilingual"
+      ],
+      "downloadBytesApprox": 1200000000,
+      "contextLimit": 32768,
+      "platforms": ["win32", "darwin", "linux"]
+    },
+    {
+      "id": "llama-3.2-1b-instruct",
+      "family": "Llama",
+      "parameterCountB": 1.0,
+      "licence": "Llama-3.2-Community",
+      "sourceRevision": "meta-llama/Llama-3.2-1B-Instruct",
+      "quantizations": ["Q4_K_M"],
+      "runtimes": ["llama-cpp-gguf"],
+      "capabilities": ["json-schema-constrained", "short-classification"],
+      "downloadBytesApprox": 800000000,
+      "contextLimit": 8192,
+      "platforms": ["win32", "darwin", "linux"]
+    },
+    {
+      "id": "deterministic-parser",
+      "family": "deterministic",
+      "parameterCountB": 0,
+      "licence": "VersAI",
+      "sourceRevision": "builtin",
+      "quantizations": ["none"],
+      "runtimes": ["deterministic"],
+      "capabilities": ["span-referencing"],
+      "downloadBytesApprox": 0,
+      "contextLimit": 0,
+      "platforms": ["win32", "darwin", "linux"]
+    }
+  ]
+}

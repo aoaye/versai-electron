@@ -1,0 +1,34 @@
+{
+  "id": "taxonomy-worship-theme",
+  "taskId": "taxonomy-suggestion",
+  "description": "Suggests worship theme from short lyric",
+  "input": {
+    "atoms": [{ "id": "t1", "text": "Holy holy holy Lord God Almighty\n" }],
+    "allowedTaxonomyIds": ["theme:worship", "theme:praise", "theme:communion"]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "suggestions": [
+      {
+        "taxonomyId": "theme:worship",
+        "confidence": 0.82,
+        "evidenceSpanIds": ["t1"]
+      }
+    ]
+  },
+  "adversarialOutputs": {
+    "disallowed_taxonomy": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "suggestions": [
+        {
+          "taxonomyId": "theme:invalid",
+          "confidence": 0.5,
+          "evidenceSpanIds": ["t1"]
+        }
+      ]
+    }
+  },
+  "qualityWeight": 1
+}

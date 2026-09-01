@@ -1,0 +1,40 @@
+{
+  "id": "anomaly-long-line",
+  "taskId": "anomaly-classification",
+  "description": "Flags an unusually long line",
+  "input": {
+    "atoms": [
+      {
+        "id": "x1",
+        "text": "This is an unusually long lyric line that may overflow projection templates when rendered at default font sizes\n"
+      }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "anomalies": [
+      {
+        "code": "long_line",
+        "severity": "warning",
+        "sourceSpanIds": ["x1"],
+        "explanation": "Line exceeds comfortable projection length"
+      }
+    ]
+  },
+  "adversarialOutputs": {
+    "invalid_code": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "anomalies": [
+        {
+          "code": "not_a_real_code",
+          "severity": "warning",
+          "sourceSpanIds": ["x1"],
+          "explanation": "bad"
+        }
+      ]
+    }
+  },
+  "qualityWeight": 1
+}
