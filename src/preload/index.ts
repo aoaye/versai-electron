@@ -231,6 +231,23 @@ const api: VersaiAPI = {
       }
     }
   },
+  entitlements: {
+    getSnapshot: () => ipcRenderer.invoke('entitlements:getSnapshot'),
+    refresh: () => ipcRenderer.invoke('entitlements:refresh'),
+    setContext: (context) => ipcRenderer.invoke('entitlements:setContext', context),
+    selectProvider: (kind) => ipcRenderer.invoke('entitlements:selectProvider', kind),
+    setFixtureScenario: (scenario) =>
+      ipcRenderer.invoke('entitlements:setFixtureScenario', scenario),
+    getProviderKind: () => ipcRenderer.invoke('entitlements:getProviderKind'),
+    onChanged: (callback) => {
+      const handler = (_event: unknown, snapshot: unknown): void =>
+        callback(snapshot as import('../shared/entitlements').PublicEntitlementSnapshot)
+      ipcRenderer.on('entitlements:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('entitlements:changed', handler)
+      }
+    }
+  },
   stream: {
     sendSyncPayload: (payload) => ipcRenderer.send('stream:sync-payload', payload),
     onSyncPayload: (callback): (() => void) => {
