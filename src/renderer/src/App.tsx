@@ -24,7 +24,7 @@ import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
-import { useToast, WorkspaceLayout, Tabs, PanelErrorBoundary, Button } from './components/ui'
+import { useToast, Tabs, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
@@ -73,8 +73,8 @@ import {
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
-import { LeftPanelStack } from './components/workspace/LeftPanelStack'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
+import { DockviewWorkspace } from './workspace/DockviewWorkspace'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
@@ -320,6 +320,7 @@ function App(): React.JSX.Element {
   const timerPresets = useSettingsStore((s) => s.timerPresets)
   const addTimerPreset = useSettingsStore((s) => s.addTimerPreset)
   const removeTimerPreset = useSettingsStore((s) => s.removeTimerPreset)
+  const liveTranscriptVisible = useSettingsStore((s) => s.liveTranscriptVisible !== false)
   const { isBlackout, isLogoOnly, isClear, setBlackout, setLogoOnly, setClear, setOutputMode } =
     useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
@@ -2163,6 +2164,7 @@ function App(): React.JSX.Element {
           onToggleOutput={handleToggleOutput}
           isEditorFocused={isEditorFocused}
           onToggleEditorFocus={handleToggleEditorFocus}
+          layoutViewControlsEnabled={false}
           isTimerActive={isTimerActive}
           countdownTimeLeft={countdownTimeLeft}
           timerPresets={timerPresets}
@@ -2235,396 +2237,374 @@ function App(): React.JSX.Element {
               </div>
             </div>
           )}
-          <WorkspaceLayout
-            left={
-              <LeftPanelStack
-                renderServiceFlow={({ dragHandle, collapseControl, collapsed }) => (
-                  <PanelErrorBoundary
-                    area="service"
-                    onError={logPanelError}
-                    onRemoveItem={
-                      activeServiceId
-                        ? () => {
-                            handleRemoveItem(activeServiceId)
-                          }
-                        : undefined
-                    }
-                  >
-                    <ServiceFlow
-                      dragHandle={dragHandle}
-                      collapseControl={collapseControl}
-                      collapsed={collapsed}
-                      items={items}
-                      activeId={activeServiceId}
-                      liveId={liveId}
-                      onSelect={handleSelectService}
-                      onDoubleClickItem={handleDoubleClickItem}
-                      onUndo={undo}
-                      onRedo={redo}
-                      canUndo={canUndo()}
-                      canRedo={canRedo()}
-                      onAddItem={addFromToolbar}
-                      onRemoveItem={handleRemoveItem}
-                      onReorder={setItems}
-                      onDuplicateItem={handleDuplicateItem}
-                      onRenameItem={handleRenameItem}
-                      onMoveUp={handleMoveUp}
-                      onMoveDown={handleMoveDown}
-                      onEditNotes={handleOpenEditNotes}
-                      onClearAll={() => setIsClearAllModalOpen(true)}
-                      onApplyTemplate={() => setIsTemplateModalOpen(true)}
-                      onSaveTemplate={() => {
-                        setNewTemplateName('')
-                        setNewTemplateDesc('')
-                        setIsSaveTemplateModalOpen(true)
-                      }}
-                      suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
-                      onAddSuggestedSong={(id) => {
-                        const song = useSongStore.getState().songs.find((s) => s.id === id)
-                        if (song) handleAddSongToFlow(song)
-                      }}
-                      isOpeningProject={isOpeningProject}
-                    />
-                  </PanelErrorBoundary>
-                )}
-                renderLibraryBrowser={({ dragHandle, collapseControl, collapsed }) => (
-                  <PanelErrorBoundary
-                    area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
-                    onError={logPanelError}
-                  >
-                    <SongLibraryBrowser
-                      dragHandle={dragHandle}
-                      collapseControl={collapseControl}
-                      collapsed={collapsed}
-                      onSelectSong={handlePreviewLibrarySong}
-                      onDoubleClickSong={handleAddSongToFlow}
-                      onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
-                      onAddSongToFlow={handleAddSongToFlow}
-                      onDeleteSong={handleDeleteSong}
-                      onEditSong={(song) => {
-                        if (editingSong?.id === song.id) {
+          <DockviewWorkspace
+            key={`dockview-lt-${liveTranscriptVisible ? 'on' : 'off'}`}
+            liveTranscriptVisible={liveTranscriptVisible}
+            panels={{
+              'service-flow': (
+                <PanelErrorBoundary
+                  area="service"
+                  onError={logPanelError}
+                  onRemoveItem={
+                    activeServiceId
+                      ? () => {
+                          handleRemoveItem(activeServiceId)
+                        }
+                      : undefined
+                  }
+                >
+                  <ServiceFlow
+                    items={items}
+                    activeId={activeServiceId}
+                    liveId={liveId}
+                    onSelect={handleSelectService}
+                    onDoubleClickItem={handleDoubleClickItem}
+                    onUndo={undo}
+                    onRedo={redo}
+                    canUndo={canUndo()}
+                    canRedo={canRedo()}
+                    onAddItem={addFromToolbar}
+                    onRemoveItem={handleRemoveItem}
+                    onReorder={setItems}
+                    onDuplicateItem={handleDuplicateItem}
+                    onRenameItem={handleRenameItem}
+                    onMoveUp={handleMoveUp}
+                    onMoveDown={handleMoveDown}
+                    onEditNotes={handleOpenEditNotes}
+                    onClearAll={() => setIsClearAllModalOpen(true)}
+                    onApplyTemplate={() => setIsTemplateModalOpen(true)}
+                    onSaveTemplate={() => {
+                      setNewTemplateName('')
+                      setNewTemplateDesc('')
+                      setIsSaveTemplateModalOpen(true)
+                    }}
+                    suggestedSongs={mostUsedSongs.map((s) => ({ id: s.id, title: s.title }))}
+                    onAddSuggestedSong={(id) => {
+                      const song = useSongStore.getState().songs.find((s) => s.id === id)
+                      if (song) handleAddSongToFlow(song)
+                    }}
+                    isOpeningProject={isOpeningProject}
+                  />
+                </PanelErrorBoundary>
+              ),
+              'library-browser': (
+                <PanelErrorBoundary
+                  area={activeLibraryTab === 'scriptures' ? 'scripture' : 'database'}
+                  onError={logPanelError}
+                >
+                  <SongLibraryBrowser
+                    onSelectSong={handlePreviewLibrarySong}
+                    onDoubleClickSong={handleAddSongToFlow}
+                    onAddSelectedToFlow={() => previewSong && handleAddSongToFlow(previewSong)}
+                    onAddSongToFlow={handleAddSongToFlow}
+                    onDeleteSong={handleDeleteSong}
+                    onEditSong={(song) => {
+                      if (editingSong?.id === song.id) {
+                        setCenterPaneTab('editor')
+                        return
+                      }
+                      checkUnsavedChanges(() => {
+                        void (async () => {
+                          const full = await loadFullSong(song)
+                          setEditingSong(full)
+                          setIsNewSong(false)
+                          setIsImportingSong(false)
                           setCenterPaneTab('editor')
-                          return
-                        }
-                        checkUnsavedChanges(() => {
-                          void (async () => {
-                            const full = await loadFullSong(song)
-                            setEditingSong(full)
-                            setIsNewSong(false)
-                            setIsImportingSong(false)
-                            setCenterPaneTab('editor')
-                            clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+                          clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
-                            setPreviewSong(full)
-                            setPreviewTitle('')
-                            const settings = useSettingsStore.getState()
-                            const parsedSlides = await lyricsToSlidesWithDisplayFit(
-                              full.lyrics,
-                              `${full.id}-preview`,
-                              {
-                                templates: settings.displayTemplates,
-                                assignments: settings.displayTemplateAssignments,
-                                defaultPresentationFont: settings.defaultPresentationFont,
-                                roleContent: { title: full.title },
-                                songId: full.id,
-                                songUpdatedAt: full.updatedAt
-                              }
-                            )
-                            setTransientPreviewSlides(parsedSlides)
-                            setActiveSlideId(parsedSlides[0]?.id || '')
-                            setActiveServiceId('')
-                          })()
-                        })
-                      }}
-                      onExportSong={handleExportSong}
-                      activeTab={activeLibraryTab}
-                      onTabChange={(tab) => {
-                        if (tab === 'scriptures') {
-                          checkUnsavedChanges(() => {
-                            setActiveLibraryTab(tab)
-                            setCenterPaneTab('scriptures')
-                            setEditingSong(null)
-                            setIsNewSong(false)
-                          })
-                        } else {
-                          setActiveLibraryTab(tab)
-                          if (centerPaneTab === 'scriptures') {
-                            setCenterPaneTab('slides')
-                          }
-                        }
-                      }}
-                      selectedSongId={previewSong?.id}
-                      onPreviewScripture={handlePreviewScripture}
-                      onAddScriptureToFlow={handleAddScriptureToFlow}
-                      projectId={activeProject?.id}
-                    />
-                  </PanelErrorBoundary>
-                )}
-                renderLiveTranscript={({ dragHandle, collapseControl, collapsed }) => (
-                  <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                    <LiveTranscriptPanel
-                      dragHandle={dragHandle}
-                      collapseControl={collapseControl}
-                      collapsed={collapsed}
-                    />
-                  </PanelErrorBoundary>
-                )}
-              />
-            }
-            leftCollapsed={panelStates?.left.collapsed}
-            onLeftCollapseChange={(collapsed) => updatePanelStates({ left: { collapsed } })}
-            leftSizePct={panelStates?.left.sizePct}
-            onLeftPaneChange={(patch) => updatePanelStates({ left: patch })}
-            topCenter={
-              <PanelErrorBoundary area="displays" onError={logPanelError}>
-                <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
-              </PanelErrorBoundary>
-            }
-            topCenterCollapsed={panelStates?.right.collapsed}
-            onTopCenterCollapseChange={(collapsed) => updatePanelStates({ right: { collapsed } })}
-            rightSizePct={panelStates?.right.sizePct}
-            onRightPaneChange={(patch) => updatePanelStates({ right: patch })}
-            bottomCenter={
-              <PanelErrorBoundary
-                area="editors"
-                onError={logPanelError}
-                onRemoveItem={
-                  editingSlideDeck !== null || editingSong !== null || isNewSong
-                    ? () => {
+                          setPreviewSong(full)
+                          setPreviewTitle('')
+                          const settings = useSettingsStore.getState()
+                          const parsedSlides = await lyricsToSlidesWithDisplayFit(
+                            full.lyrics,
+                            `${full.id}-preview`,
+                            {
+                              templates: settings.displayTemplates,
+                              assignments: settings.displayTemplateAssignments,
+                              defaultPresentationFont: settings.defaultPresentationFont,
+                              roleContent: { title: full.title },
+                              songId: full.id,
+                              songUpdatedAt: full.updatedAt
+                            }
+                          )
+                          setTransientPreviewSlides(parsedSlides)
+                          setActiveSlideId(parsedSlides[0]?.id || '')
+                          setActiveServiceId('')
+                        })()
+                      })
+                    }}
+                    onExportSong={handleExportSong}
+                    activeTab={activeLibraryTab}
+                    onTabChange={(tab) => {
+                      if (tab === 'scriptures') {
                         checkUnsavedChanges(() => {
-                          setEditingSlideDeck(null)
-                          setIsSlideEditorDirty(false)
+                          setActiveLibraryTab(tab)
+                          setCenterPaneTab('scriptures')
                           setEditingSong(null)
                           setIsNewSong(false)
-                          setIsSongEditorDirty(false)
                         })
+                      } else {
+                        setActiveLibraryTab(tab)
+                        if (centerPaneTab === 'scriptures') {
+                          setCenterPaneTab('slides')
+                        }
                       }
-                    : undefined
-                }
-              >
-                {editingSlideDeck !== null ? (
-                  <SlideDeckEditor
-                    key={editingSlideDeck.id}
-                    deck={editingSlideDeck}
-                    onSave={handleSaveSlideDeck}
-                    onClose={() => {
-                      setEditingSlideDeck(null)
-                      setIsSlideEditorDirty(false)
                     }}
-                    onDirtyChange={setIsSlideEditorDirty}
-                  />
-                ) : editingSong !== null || isNewSong ? (
-                  <div className="flex flex-col h-full bg-background overflow-hidden">
-                    <div className="border-b border-border-subtle bg-background-secondary/30 flex justify-between items-center shrink-0">
-                      <div className="flex-1">
-                        <Tabs
-                          variant="underline"
-                          className="border-none w-auto"
-                          activeId={centerPaneTab}
-                          onChange={(id) =>
-                            setCenterPaneTab(
-                              id as 'slides' | 'editor' | 'scriptures' | 'deck-editor'
-                            )
-                          }
-                          items={[
-                            {
-                              id: 'editor',
-                              label: (
-                                <span className="uppercase tracking-wider text-xs font-bold">
-                                  Song Editor: {editingSong ? editingSong.title : 'New Song'}
-                                </span>
-                              )
-                            },
-                            {
-                              id: 'slides',
-                              label: (
-                                <span className="uppercase tracking-wider text-xs font-bold">
-                                  Slide Viewer
-                                </span>
-                              )
-                            }
-                          ]}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex-1 min-h-0 relative">
-                      {centerPaneTab === 'editor' ? (
-                        <SongEditor
-                          ref={songEditorRef}
-                          key={editingSong ? editingSong.id : 'new-song'}
-                          song={editingSong}
-                          onSave={handleSaveSong}
-                          onCancel={() => {
-                            checkUnsavedChanges(() => {
-                              setEditingSong(null)
-                              setIsNewSong(false)
-                            })
-                          }}
-                          onDelete={handleDeleteSong}
-                          onDirtyChange={setIsSongEditorDirty}
-                        />
-                      ) : (
-                        <SlideEditor
-                          slides={previewSlides}
-                          activeSlideId={activeSlideId}
-                          liveSlideId={liveSlideId}
-                          onSelectSlide={setActiveSlideId}
-                          onDoubleClickSlide={handleDoubleClickSlide}
-                          serviceTitle={
-                            previewTitle ||
-                            (previewSong
-                              ? `Preview: ${previewSong.title}`
-                              : activeServiceItem.title)
-                          }
-                          isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
-                          isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
-                          onConvertToNative={
-                            previewSlideDeck &&
-                            isImportedDeck(previewSlideDeck) &&
-                            !isPdfDeck(previewSlideDeck)
-                              ? () => handleConvertToNative(previewSlideDeck)
-                              : undefined
-                          }
-                        />
-                      )}
-                    </div>
-                  </div>
-                ) : activeLibraryTab === 'scriptures' ? (
-                  <ScriptureViewer
-                    key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                    selectedSongId={previewSong?.id}
                     onPreviewScripture={handlePreviewScripture}
                     onAddScriptureToFlow={handleAddScriptureToFlow}
                     projectId={activeProject?.id}
                   />
-                ) : isPlayableMediaPath(previewBackgroundMedia) &&
-                  isForegroundMediaPath(
-                    previewBackgroundMedia,
-                    resolveMediaTypeForPath(previewBackgroundMedia)
-                  ) &&
-                  !previewSong &&
-                  !previewSlideDeck ? (
-                  <MediaPreview
-                    mediaPath={previewBackgroundMedia}
-                    slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
-                    activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
-                    isScripture={activeServiceItem?.type === 'scripture'}
-                    contentType={
-                      activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
-                    }
-                    onGoLive={() => {
-                      presentPreview()
-                      toast('Sent media live!', 'success')
-                    }}
-                    onClose={() => {
-                      setPreviewBackgroundMedia('')
-                      const activeItem = items.find((it) => it.id === activeServiceId)
-                      if (!activeItem || activeItem.type !== 'media') {
-                        clearTransientPreviewSlides()
-                        setActiveSlideId('')
+                </PanelErrorBoundary>
+              ),
+              'live-transcript': (
+                <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                  <LiveTranscriptPanel />
+                </PanelErrorBoundary>
+              ),
+              'output-preview': (
+                <PanelErrorBoundary area="displays" onError={logPanelError}>
+                  <OutputPreviewColumn onAcceptSuggestion={handleAcceptSuggestion} />
+                </PanelErrorBoundary>
+              ),
+              'editor-viewer': (
+                <PanelErrorBoundary
+                  area="editors"
+                  onError={logPanelError}
+                  onRemoveItem={
+                    editingSlideDeck !== null || editingSong !== null || isNewSong
+                      ? () => {
+                          checkUnsavedChanges(() => {
+                            setEditingSlideDeck(null)
+                            setIsSlideEditorDirty(false)
+                            setEditingSong(null)
+                            setIsNewSong(false)
+                            setIsSongEditorDirty(false)
+                          })
+                        }
+                      : undefined
+                  }
+                >
+                  {editingSlideDeck !== null ? (
+                    <SlideDeckEditor
+                      key={editingSlideDeck.id}
+                      deck={editingSlideDeck}
+                      onSave={handleSaveSlideDeck}
+                      onClose={() => {
+                        setEditingSlideDeck(null)
+                        setIsSlideEditorDirty(false)
+                      }}
+                      onDirtyChange={setIsSlideEditorDirty}
+                    />
+                  ) : editingSong !== null || isNewSong ? (
+                    <div className="flex flex-col h-full bg-background overflow-hidden">
+                      <div className="border-b border-border-subtle bg-background-secondary/30 flex justify-between items-center shrink-0">
+                        <div className="flex-1">
+                          <Tabs
+                            variant="underline"
+                            className="border-none w-auto"
+                            activeId={centerPaneTab}
+                            onChange={(id) =>
+                              setCenterPaneTab(
+                                id as 'slides' | 'editor' | 'scriptures' | 'deck-editor'
+                              )
+                            }
+                            items={[
+                              {
+                                id: 'editor',
+                                label: (
+                                  <span className="uppercase tracking-wider text-xs font-bold">
+                                    Song Editor: {editingSong ? editingSong.title : 'New Song'}
+                                  </span>
+                                )
+                              },
+                              {
+                                id: 'slides',
+                                label: (
+                                  <span className="uppercase tracking-wider text-xs font-bold">
+                                    Slide Viewer
+                                  </span>
+                                )
+                              }
+                            ]}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-h-0 relative">
+                        {centerPaneTab === 'editor' ? (
+                          <SongEditor
+                            ref={songEditorRef}
+                            key={editingSong ? editingSong.id : 'new-song'}
+                            song={editingSong}
+                            onSave={handleSaveSong}
+                            onCancel={() => {
+                              checkUnsavedChanges(() => {
+                                setEditingSong(null)
+                                setIsNewSong(false)
+                              })
+                            }}
+                            onDelete={handleDeleteSong}
+                            onDirtyChange={setIsSongEditorDirty}
+                          />
+                        ) : (
+                          <SlideEditor
+                            slides={previewSlides}
+                            activeSlideId={activeSlideId}
+                            liveSlideId={liveSlideId}
+                            onSelectSlide={setActiveSlideId}
+                            onDoubleClickSlide={handleDoubleClickSlide}
+                            serviceTitle={
+                              previewTitle ||
+                              (previewSong
+                                ? `Preview: ${previewSong.title}`
+                                : activeServiceItem.title)
+                            }
+                            isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
+                            isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
+                            onConvertToNative={
+                              previewSlideDeck &&
+                              isImportedDeck(previewSlideDeck) &&
+                              !isPdfDeck(previewSlideDeck)
+                                ? () => handleConvertToNative(previewSlideDeck)
+                                : undefined
+                            }
+                          />
+                        )}
+                      </div>
+                    </div>
+                  ) : activeLibraryTab === 'scriptures' ? (
+                    <ScriptureViewer
+                      key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
+                      onPreviewScripture={handlePreviewScripture}
+                      onAddScriptureToFlow={handleAddScriptureToFlow}
+                      projectId={activeProject?.id}
+                    />
+                  ) : isPlayableMediaPath(previewBackgroundMedia) &&
+                    isForegroundMediaPath(
+                      previewBackgroundMedia,
+                      resolveMediaTypeForPath(previewBackgroundMedia)
+                    ) &&
+                    !previewSong &&
+                    !previewSlideDeck ? (
+                    <MediaPreview
+                      mediaPath={previewBackgroundMedia}
+                      slideText={previewSlides.find((s) => s.id === activeSlideId)?.text || ''}
+                      activeSlide={previewSlides.find((s) => s.id === activeSlideId)}
+                      isScripture={activeServiceItem?.type === 'scripture'}
+                      contentType={
+                        activeServiceItem?.type === 'media' ? 'media' : activeServiceItem?.type
                       }
-                    }}
-                    mediaTitle={
-                      previewBackgroundMedia
-                        .replace(/\\/g, '/')
-                        .split('/')
-                        .pop()
-                        ?.split('.')
-                        .shift() || 'Media File'
-                    }
-                  />
-                ) : isSongActive || previewSong || previewSlideDeck ? (
-                  <SlideEditor
-                    slides={previewSlides}
-                    activeSlideId={activeSlideId}
-                    liveSlideId={liveSlideId}
-                    onSelectSlide={setActiveSlideId}
-                    onDoubleClickSlide={handleDoubleClickSlide}
-                    serviceTitle={
-                      previewTitle ||
-                      (previewSong
-                        ? `Preview: ${previewSong.title}`
-                        : previewSlideDeck
-                          ? `Preview: ${previewSlideDeck.title}`
-                          : activeServiceItem.title)
-                    }
-                    onEditSlideDeck={
-                      previewSlideDeck && !isImportedDeck(previewSlideDeck)
-                        ? () => handleEditSlideDeck(previewSlideDeck)
-                        : undefined
-                    }
-                    isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
-                    isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
-                    onConvertToNative={
-                      previewSlideDeck &&
-                      isImportedDeck(previewSlideDeck) &&
-                      !isPdfDeck(previewSlideDeck)
-                        ? () => handleConvertToNative(previewSlideDeck)
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
-                    <TextT size={32} className="text-text-muted/40 mb-xs" />
-                    <span className="text-xs font-semibold text-text-primary">
-                      No Song Selected
-                    </span>
-                    <span className="text-[10px] text-text-muted max-w-[280px]">
-                      Select a song or slide deck, or an item in the Agenda to view its slides.
-                    </span>
-                  </div>
-                )}
-              </PanelErrorBoundary>
-            }
-            bottom={
-              <PanelErrorBoundary area="media" onError={logPanelError}>
-                <MediaBrowser
-                  onSelectMedia={(selection, options) => {
-                    const asBackground =
-                      !!options?.asBackground ||
-                      options?.mediaType === 'background' ||
-                      isNeatConfigName(selection) ||
-                      !isPlayableMediaPath(selection)
+                      onGoLive={() => {
+                        presentPreview()
+                        toast('Sent media live!', 'success')
+                      }}
+                      onClose={() => {
+                        setPreviewBackgroundMedia('')
+                        const activeItem = items.find((it) => it.id === activeServiceId)
+                        if (!activeItem || activeItem.type !== 'media') {
+                          clearTransientPreviewSlides()
+                          setActiveSlideId('')
+                        }
+                      }}
+                      mediaTitle={
+                        previewBackgroundMedia
+                          .replace(/\\/g, '/')
+                          .split('/')
+                          .pop()
+                          ?.split('.')
+                          .shift() || 'Media File'
+                      }
+                    />
+                  ) : isSongActive || previewSong || previewSlideDeck ? (
+                    <SlideEditor
+                      slides={previewSlides}
+                      activeSlideId={activeSlideId}
+                      liveSlideId={liveSlideId}
+                      onSelectSlide={setActiveSlideId}
+                      onDoubleClickSlide={handleDoubleClickSlide}
+                      serviceTitle={
+                        previewTitle ||
+                        (previewSong
+                          ? `Preview: ${previewSong.title}`
+                          : previewSlideDeck
+                            ? `Preview: ${previewSlideDeck.title}`
+                            : activeServiceItem.title)
+                      }
+                      onEditSlideDeck={
+                        previewSlideDeck && !isImportedDeck(previewSlideDeck)
+                          ? () => handleEditSlideDeck(previewSlideDeck)
+                          : undefined
+                      }
+                      isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
+                      isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
+                      onConvertToNative={
+                        previewSlideDeck &&
+                        isImportedDeck(previewSlideDeck) &&
+                        !isPdfDeck(previewSlideDeck)
+                          ? () => handleConvertToNative(previewSlideDeck)
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center bg-background text-text-muted select-none p-lg text-center gap-xs">
+                      <TextT size={32} className="text-text-muted/40 mb-xs" />
+                      <span className="text-xs font-semibold text-text-primary">
+                        No Song Selected
+                      </span>
+                      <span className="text-[10px] text-text-muted max-w-[280px]">
+                        Select a song or slide deck, or an item in the Agenda to view its slides.
+                      </span>
+                    </div>
+                  )}
+                </PanelErrorBoundary>
+              ),
+              'media-browser': (
+                <PanelErrorBoundary area="media" onError={logPanelError}>
+                  <MediaBrowser
+                    onSelectMedia={(selection, options) => {
+                      const asBackground =
+                        !!options?.asBackground ||
+                        options?.mediaType === 'background' ||
+                        isNeatConfigName(selection) ||
+                        !isPlayableMediaPath(selection)
 
-                    // Motion loops + Background Media tab — Output Preview BG only
-                    if (asBackground) {
+                      // Motion loops + Background Media tab — Output Preview BG only
+                      if (asBackground) {
+                        setPreviewBackgroundMedia(selection)
+                        const label =
+                          options?.title ||
+                          selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
+                          selection
+                        toast(`Background set to "${label}"`, 'success')
+                        return
+                      }
+
+                      // Foreground file media — Media Preview without inventing overlay text
+                      setActiveLibraryTab('songs')
+                      setPreviewSong(null)
+                      setPreviewSlideDeck(null)
+                      setPreviewTitle('')
                       setPreviewBackgroundMedia(selection)
+                      clearTransientPreviewSlides()
+                      setActiveSlideId('')
+                      setActiveServiceId('')
+                      setCenterPaneTab('slides')
                       const label =
                         options?.title ||
                         selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                        selection
-                      toast(`Background set to "${label}"`, 'success')
-                      return
-                    }
-
-                    // Foreground file media — Media Preview without inventing overlay text
-                    setActiveLibraryTab('songs')
-                    setPreviewSong(null)
-                    setPreviewSlideDeck(null)
-                    setPreviewTitle('')
-                    setPreviewBackgroundMedia(selection)
-                    clearTransientPreviewSlides()
-                    setActiveSlideId('')
-                    setActiveServiceId('')
-                    setCenterPaneTab('slides')
-                    const label =
-                      options?.title ||
-                      selection.replace(/\\/g, '/').split('/').pop()?.split('.').shift() ||
-                      'Media File'
-                    toast(`Previewing media "${label}"`, 'success')
-                  }}
-                  onDoubleClickMedia={handleDoubleClickMedia}
-                  onAddMediaToFlow={handleAddMediaToFlow}
-                  onPreviewSlideDeck={handlePreviewSlideDeck}
-                  onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
-                  onEditSlideDeck={handleEditSlideDeck}
-                  onConvertToNative={handleConvertToNative}
-                />
-              </PanelErrorBoundary>
-            }
-            bottomCollapsed={panelStates?.bottom.collapsed}
-            onBottomCollapseChange={(collapsed) => updatePanelStates({ bottom: { collapsed } })}
-            bottomSizePct={panelStates?.bottom.sizePct}
-            onBottomPaneChange={(patch) => updatePanelStates({ bottom: patch })}
+                        'Media File'
+                      toast(`Previewing media "${label}"`, 'success')
+                    }}
+                    onDoubleClickMedia={handleDoubleClickMedia}
+                    onAddMediaToFlow={handleAddMediaToFlow}
+                    onPreviewSlideDeck={handlePreviewSlideDeck}
+                    onAddSlideDeckToFlow={handleAddSlideDeckToFlow}
+                    onEditSlideDeck={handleEditSlideDeck}
+                    onConvertToNative={handleConvertToNative}
+                  />
+                </PanelErrorBoundary>
+              )
+            }}
           />
         </main>
 

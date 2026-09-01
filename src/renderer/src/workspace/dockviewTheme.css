@@ -1,0 +1,28 @@
+/**
+ * Dockview CSS variables mapped to VersAI tokens (VRS-191).
+ * Import after dockview base styles.
+ */
+
+.dockview-theme-versai {
+  --dv-background-color: var(--background);
+  --dv-group-view-background-color: var(--background-elevated);
+  --dv-tabs-and-actions-container-background-color: var(--background-secondary);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--background-elevated);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--background-secondary);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--background-tertiary);
+  --dv-tab-divider-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --dv-activegroup-visiblepanel-tab-color: var(--text-primary, #e8eef7);
+  --dv-activegroup-hiddenpanel-tab-color: var(--text-secondary, #9aa7b8);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--text-secondary, #9aa7b8);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--text-muted, #6b7785);
+  --dv-separator-border: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --dv-paneview-header-border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  --dv-icon-hover-background-color: var(--background-tertiary);
+  --dv-floating-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --dv-overlay-background-color: color-mix(
+    in srgb,
+    var(--action-primary, #3b82f6) 18%,
+    transparent
+  );
+}

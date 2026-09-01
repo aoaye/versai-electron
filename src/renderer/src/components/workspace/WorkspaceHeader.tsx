@@ -79,6 +79,8 @@ export interface WorkspaceHeaderProps {
   onToggleOutput: () => void
   isEditorFocused: boolean
   onToggleEditorFocus: () => void
+  /** When false, Monitor / Editor Focus are disabled (Dockview remapping → VRS-194). */
+  layoutViewControlsEnabled?: boolean
   isTimerActive: boolean
   countdownTimeLeft: number
   timerPresets: number[]
@@ -138,6 +140,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onToggleOutput,
   isEditorFocused,
   onToggleEditorFocus,
+  layoutViewControlsEnabled = true,
   isTimerActive,
   countdownTimeLeft,
   timerPresets,
@@ -403,7 +406,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         variant="ghost"
         size="sm"
         onClick={onToggleOutput}
-        title="Toggle Output Display Panel"
+        disabled={!layoutViewControlsEnabled}
+        title={
+          layoutViewControlsEnabled
+            ? 'Toggle Output Display Panel'
+            : 'Output panel toggle remaps in VRS-194'
+        }
         aria-label="Toggle Output Display Panel"
         className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
           isOutputVisible
@@ -419,7 +427,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         variant="ghost"
         size="sm"
         onClick={onToggleEditorFocus}
-        title="Toggle Full-Screen Editor View"
+        disabled={!layoutViewControlsEnabled}
+        title={
+          layoutViewControlsEnabled
+            ? 'Toggle Full-Screen Editor View'
+            : 'Editor focus remaps in VRS-194'
+        }
         aria-label="Toggle Full-Screen Editor View"
         className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
           isEditorFocused
