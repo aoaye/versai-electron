@@ -12,6 +12,14 @@ import {
 } from './leftPanelStack'
 import { WORKSPACE_PANEL_IDS, isWorkspacePanelId } from './workspacePanels'
 import { normalizePopoutsMeta, type WorkspacePopoutPersistedMeta } from './workspacePopoutBounds'
+import {
+  layoutContainsForbiddenDocumentContent,
+  normalizeDocumentSessionLayoutBindings,
+  normalizeDocumentSessionSnapshot,
+  type DocumentSessionLayoutBinding,
+  type DocumentSessionSnapshot
+} from './documentSessionSnapshot'
+import { isKnownDocumentComponentKey } from './documentPanels'
 
 export type WorkspaceLayoutLeftPanelId = (typeof LEFT_PANEL_IDS)[number]
 
@@ -54,6 +62,10 @@ export interface WorkspaceLayoutSnapshot {
   floating?: WorkspaceLayoutFloatingMeta[]
   /** Best-effort display-independent pop-out bounds (VRS-195). */
   popouts?: WorkspacePopoutPersistedMeta[]
+  /** Session ↔ Dockview panel bindings (VRS-198). Identity only — no editor payloads. */
+  documentBindings?: DocumentSessionLayoutBinding[]
+  /** Restorable document session descriptors (VRS-198). */
+  documentSessions?: DocumentSessionSnapshot
 }
 
 export function isLegacyMigrationDockview(
@@ -118,6 +130,7 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
     return null
   }
   if (jsonBytes > WORKSPACE_LAYOUT_MAX_BYTES) return null
+  if (layoutContainsForbiddenDocumentContent(input)) return null
 
   const raw = input as Partial<WorkspaceLayoutSnapshot>
   if (raw.schemaVersion !== WORKSPACE_LAYOUT_SCHEMA_VERSION) return null
@@ -130,6 +143,14 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
   }
   if (typeof raw.updatedAt !== 'number' || !Number.isFinite(raw.updatedAt)) return null
   if (!raw.dockview || typeof raw.dockview !== 'object') return null
+
+  const documentBindings = normalizeDocumentSessionLayoutBindings(raw.documentBindings)
+  if (raw.documentBindings != null && documentBindings === undefined) return null
+  if (documentBindings?.some((b) => !isKnownDocumentComponentKey(b.componentKey))) return null
+
+  const documentSessions = normalizeDocumentSessionSnapshot(raw.documentSessions)
+  if (raw.documentSessions != null && documentSessions === null) return null
+  if (layoutContainsForbiddenDocumentContent(raw.documentSessions)) return null
 
   if (isLegacyMigrationDockview(raw.dockview)) {
     const marker = raw.dockview
@@ -148,7 +169,9 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
           typeof marker.liveTranscriptVisible === 'boolean' ? marker.liveTranscriptVisible : true
       },
       floating: normalizeFloating(raw.floating),
-      popouts: normalizePopoutsMeta(raw.popouts)
+      popouts: normalizePopoutsMeta(raw.popouts),
+      ...(documentBindings ? { documentBindings } : {}),
+      ...(documentSessions ? { documentSessions } : {})
     }
   }
 
@@ -160,7 +183,9 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
     updatedAt: raw.updatedAt,
     dockview: raw.dockview as Record<string, unknown>,
     floating: normalizeFloating(raw.floating),
-    popouts: normalizePopoutsMeta(raw.popouts)
+    popouts: normalizePopoutsMeta(raw.popouts),
+    ...(documentBindings ? { documentBindings } : {}),
+    ...(documentSessions ? { documentSessions } : {})
   }
 }
 
