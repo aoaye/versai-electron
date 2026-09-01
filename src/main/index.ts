@@ -6,6 +6,7 @@ import { installMediaPermissionHandler } from './audio/mediaPermissions'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase, isDatabaseInitialized, markInterruptedOnStartup } from '../db'
+import { releaseRunCapabilityFreeze } from './entitlements/runCapabilityFreeze'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
@@ -53,6 +54,8 @@ app.whenReady().then(() => {
   try {
     initDatabase()
     markInterruptedOnStartup()
+    // INTERRUPTED runs must not keep a fabricated ACTIVE freeze across restart (VRS-188).
+    releaseRunCapabilityFreeze()
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)

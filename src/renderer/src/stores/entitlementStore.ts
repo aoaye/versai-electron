@@ -31,13 +31,19 @@ const EMPTY_SNAPSHOT: PublicEntitlementSnapshot = Object.freeze({
 interface EntitlementState {
   snapshot: PublicEntitlementSnapshot
   hydrated: boolean
+  runDeferred: import('../../../shared/capabilities/runSnapshot').RunCapabilityDeferredChange | null
   setSnapshot: (snapshot: PublicEntitlementSnapshot) => void
+  setRunDeferred: (
+    change: import('../../../shared/capabilities/runSnapshot').RunCapabilityDeferredChange | null
+  ) => void
 }
 
 export const useEntitlementStore = create<EntitlementState>((set) => ({
   snapshot: EMPTY_SNAPSHOT,
   hydrated: false,
-  setSnapshot: (snapshot) => set({ snapshot, hydrated: true })
+  runDeferred: null,
+  setSnapshot: (snapshot) => set({ snapshot, hydrated: true }),
+  setRunDeferred: (runDeferred) => set({ runDeferred })
 }))
 
 export function getCapabilityDecisionFromStore(key: CapabilityKey): EntitlementDecision | null {
@@ -46,6 +52,14 @@ export function getCapabilityDecisionFromStore(key: CapabilityKey): EntitlementD
 
 export function isCapabilityAllowedInStore(key: CapabilityKey): boolean {
   return isCapabilityDecisionAllowed(getCapabilityDecisionFromStore(key))
+}
+
+/** Sticky-allow using ACTIVE run freeze on the open service run (VRS-188). */
+export function isCapabilityAllowedForLiveSessionInStore(
+  key: CapabilityKey,
+  frozenDecision: EntitlementDecision | null | undefined
+): boolean {
+  return frozenDecision?.outcome === 'ALLOWED' || isCapabilityAllowedInStore(key)
 }
 
 export function explainCapabilityInStore(key: CapabilityKey): CapabilityExplanation {
@@ -96,12 +110,20 @@ export function startEntitlementStoreSync(): () => void {
     if (cancelled || !res.success || !res.data) return
     useEntitlementStore.getState().setSnapshot(res.data)
   })
+  void api.getRunDeferredChange?.().then((res) => {
+    if (cancelled || !res.success) return
+    useEntitlementStore.getState().setRunDeferred(res.data ?? null)
+  })
 
   const unsub = api.onChanged((snapshot) => {
     useEntitlementStore.getState().setSnapshot(snapshot)
   })
+  const unsubDeferred = api.onRunDeferredChanged?.((change) => {
+    useEntitlementStore.getState().setRunDeferred(change)
+  })
   return () => {
     cancelled = true
     unsub()
+    unsubDeferred?.()
   }
 }

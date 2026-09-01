@@ -17,12 +17,13 @@ jest.mock('electron', () => ({
   }
 }))
 
-const requireCapabilityNow = jest.fn()
-const isCapabilityAllowedNow = jest.fn(() => false)
+const requireCapabilityForLiveSession = jest.fn()
+const isCapabilityAllowedForLiveSession = jest.fn(() => false)
 
 jest.mock('../../src/main/entitlements/capabilityGate', () => ({
-  requireCapabilityNow: (...args: unknown[]) => requireCapabilityNow(...args),
-  isCapabilityAllowedNow: (...args: unknown[]) => isCapabilityAllowedNow(...args)
+  requireCapabilityForLiveSession: (...args: unknown[]) => requireCapabilityForLiveSession(...args),
+  isCapabilityAllowedForLiveSession: (...args: unknown[]) =>
+    isCapabilityAllowedForLiveSession(...args)
 }))
 
 jest.mock('../../src/main/stageRuntime/stageRuntimeService', () => ({
@@ -58,12 +59,12 @@ function registeredHandle(channel: string): HandleFn {
 describe('ndi IPC capability gate (VRS-187)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    isCapabilityAllowedNow.mockReturnValue(false)
+    isCapabilityAllowedForLiveSession.mockReturnValue(false)
     registerNdiHandlers()
   })
 
-  it('denies ndi:start when requireCapabilityNow throws', async () => {
-    requireCapabilityNow.mockImplementation(() => {
+  it('denies ndi:start when requireCapabilityForLiveSession throws', async () => {
+    requireCapabilityForLiveSession.mockImplementation(() => {
       throw new CapabilityDeniedError(
         explainCapabilityDecision({
           outcome: 'DENIED',
@@ -89,7 +90,7 @@ describe('ndi IPC capability gate (VRS-187)', () => {
   })
 
   it('starts NDI when capability is allowed', async () => {
-    requireCapabilityNow.mockReturnValue({
+    requireCapabilityForLiveSession.mockReturnValue({
       outcome: 'ALLOWED',
       reason: 'allowed',
       key: NDI_INTEGRATION_CAPABILITY,

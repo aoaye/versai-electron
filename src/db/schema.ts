@@ -427,7 +427,9 @@ export const serviceRuns = sqliteTable('service_runs', {
   endedAt: integer('ended_at', { mode: 'timestamp' }),
   startSource: text('start_source').notNull(),
   status: text('status').notNull(),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+  /** Immutable capability freeze JSON (VRS-188). Null on legacy rows. */
+  capabilitySnapshotJson: text('capability_snapshot_json')
 })
 
 export const serviceEvents = sqliteTable(

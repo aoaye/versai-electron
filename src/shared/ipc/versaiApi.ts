@@ -356,8 +356,16 @@ export interface VersaiEntitlementsApi {
     scenario: import('../entitlements').FixtureEntitlementScenario
   ) => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
   getProviderKind: () => Promise<IpcResponse<import('../entitlements').EntitlementProviderKind>>
+  getRunDeferredChange: () => Promise<
+    IpcResponse<import('../capabilities/runSnapshot').RunCapabilityDeferredChange | null>
+  >
   onChanged: (
     callback: (snapshot: import('../entitlements').PublicEntitlementSnapshot) => void
+  ) => () => void
+  onRunDeferredChanged: (
+    callback: (
+      change: import('../capabilities/runSnapshot').RunCapabilityDeferredChange | null
+    ) => void
   ) => () => void
 }
 

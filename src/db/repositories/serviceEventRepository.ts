@@ -14,9 +14,22 @@ import {
   type ServiceRun,
   type StartServiceRunInput
 } from '../../shared/serviceEvents'
+import {
+  parseRunCapabilitySnapshot,
+  serializeRunCapabilitySnapshot,
+  type ServiceRunCapabilitySnapshot
+} from '../../shared/capabilities/runSnapshot'
 import { clearServiceClock, getServiceClockStartMs, startServiceClock } from '../serviceClock'
 
 function mapRun(row: typeof serviceRuns.$inferSelect): ServiceRun {
+  let capabilitySnapshot: ServiceRun['capabilitySnapshot'] = null
+  if (row.capabilitySnapshotJson) {
+    try {
+      capabilitySnapshot = parseRunCapabilitySnapshot(JSON.parse(row.capabilitySnapshotJson))
+    } catch {
+      capabilitySnapshot = null
+    }
+  }
   return {
     id: row.id,
     planId: row.planId ?? null,
@@ -25,7 +38,8 @@ function mapRun(row: typeof serviceRuns.$inferSelect): ServiceRun {
     endedAt: row.endedAt ?? null,
     startSource: row.startSource as ServiceRun['startSource'],
     status: row.status as ServiceRun['status'],
-    createdAt: row.createdAt
+    createdAt: row.createdAt,
+    capabilitySnapshot
   }
 }
 
@@ -215,6 +229,26 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
   const updated = db.select().from(serviceRuns).where(eq(serviceRuns.id, runId)).get()
   if (!updated) throw new Error('Service run not found after end')
   return mapRun(updated)
+}
+
+/** Persist the immutable capability freeze for an ACTIVE run (VRS-188). */
+export function persistRunCapabilitySnapshot(
+  runId: string,
+  snapshot: ServiceRunCapabilitySnapshot
+): void {
+  const db = getDb()
+  const run = db.select().from(serviceRuns).where(eq(serviceRuns.id, runId)).get()
+  if (!run) throw new Error('Service run not found')
+  if (run.status !== 'ACTIVE') {
+    throw new Error('Capability snapshot can only be bound to an ACTIVE run')
+  }
+  if (run.capabilitySnapshotJson) {
+    throw new Error('Capability snapshot already bound for this run')
+  }
+  db.update(serviceRuns)
+    .set({ capabilitySnapshotJson: serializeRunCapabilitySnapshot(snapshot) })
+    .where(eq(serviceRuns.id, runId))
+    .run()
 }
 
 /** Deletes an interrupted (or active) run and all events after explicit confirmation. */

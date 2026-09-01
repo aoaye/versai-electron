@@ -3,6 +3,7 @@ export * from './coreBaseline'
 export * from './catalogue'
 export * from './evaluate'
 export * from './enforce'
+export * from './runSnapshot'
 
 /** Soft capability keys registered in the catalogue fixtures (Epic 33). */
 export { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'

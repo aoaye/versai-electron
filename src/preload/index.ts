@@ -239,12 +239,23 @@ const api: VersaiAPI = {
     setFixtureScenario: (scenario) =>
       ipcRenderer.invoke('entitlements:setFixtureScenario', scenario),
     getProviderKind: () => ipcRenderer.invoke('entitlements:getProviderKind'),
+    getRunDeferredChange: () => ipcRenderer.invoke('entitlements:getRunDeferredChange'),
     onChanged: (callback) => {
       const handler = (_event: unknown, snapshot: unknown): void =>
         callback(snapshot as import('../shared/entitlements').PublicEntitlementSnapshot)
       ipcRenderer.on('entitlements:changed', handler)
       return () => {
         ipcRenderer.removeListener('entitlements:changed', handler)
+      }
+    },
+    onRunDeferredChanged: (callback) => {
+      const handler = (_event: unknown, change: unknown): void =>
+        callback(
+          change as import('../shared/capabilities/runSnapshot').RunCapabilityDeferredChange | null
+        )
+      ipcRenderer.on('entitlements:runDeferredChanged', handler)
+      return () => {
+        ipcRenderer.removeListener('entitlements:runDeferredChanged', handler)
       }
     }
   },

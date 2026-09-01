@@ -8,7 +8,12 @@ import {
   setEntitlementFixtureScenario,
   subscribeEntitlementSnapshot
 } from '../../entitlements/entitlementService'
-import { isCapabilityAllowedNow } from '../../entitlements/capabilityGate'
+import { isCapabilityAllowedForLiveSession } from '../../entitlements/capabilityGate'
+import {
+  getRunCapabilityDeferredChange,
+  refreshRunCapabilityDeferredFromCurrent,
+  subscribeRunCapabilityDeferred
+} from '../../entitlements/runCapabilityFreeze'
 import { getNdiOutputService } from '../../ndi/ndiOutputService'
 import { isOperatorWebContents } from '../../stageRuntime/stageRuntimeService'
 import {
@@ -48,18 +53,24 @@ function normalizeContext(raw: unknown): EntitlementSubjectContext {
 
 function syncDomainCapabilities(): void {
   try {
-    getNdiOutputService().setCapability(isCapabilityAllowedNow(NDI_INTEGRATION_CAPABILITY))
+    // Sticky-allow while an ACTIVE run freeze holds NDI ALLOWED (VRS-188).
+    getNdiOutputService().setCapability(
+      isCapabilityAllowedForLiveSession(NDI_INTEGRATION_CAPABILITY)
+    )
   } catch {
     // NDI service may not be ready in some test harnesses.
   }
 }
 
 function broadcast(): void {
-  syncDomainCapabilities()
   const snapshot = getEntitlementSnapshot()
+  refreshRunCapabilityDeferredFromCurrent(snapshot.decisions)
+  syncDomainCapabilities()
+  const deferred = getRunCapabilityDeferredChange()
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) {
       win.webContents.send('entitlements:changed', snapshot)
+      win.webContents.send('entitlements:runDeferredChanged', deferred)
     }
   }
 }
@@ -67,10 +78,24 @@ function broadcast(): void {
 export function registerEntitlementHandlers(): void {
   syncDomainCapabilities()
   subscribeEntitlementSnapshot(() => broadcast())
+  subscribeRunCapabilityDeferred(() => {
+    // Re-broadcast deferred without full entitlement refresh.
+    const deferred = getRunCapabilityDeferredChange()
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) {
+        win.webContents.send('entitlements:runDeferredChanged', deferred)
+      }
+    }
+  })
 
   ipcMain.handle('entitlements:getSnapshot', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorWebContents(event.sender)) return unauthorized()
     return { success: true, data: getEntitlementSnapshot() }
+  })
+
+  ipcMain.handle('entitlements:getRunDeferredChange', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorWebContents(event.sender)) return unauthorized()
+    return { success: true, data: getRunCapabilityDeferredChange() }
   })
 
   ipcMain.handle('entitlements:refresh', async (event: IpcMainInvokeEvent) => {

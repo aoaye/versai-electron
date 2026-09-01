@@ -11,6 +11,23 @@ import {
 } from '../../../shared/serviceEvents'
 import * as serviceEventRepository from '../../../db/repositories/serviceEventRepository'
 import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking/lyricTrackingHost'
+import {
+  bindRunCapabilityFreeze,
+  releaseRunCapabilityFreeze
+} from '../../entitlements/runCapabilityFreeze'
+import { isCapabilityAllowedForLiveSession } from '../../entitlements/capabilityGate'
+import { getNdiOutputService } from '../../ndi/ndiOutputService'
+import { NDI_INTEGRATION_CAPABILITY } from '../../../shared/ndi'
+
+function syncNdiAfterFreezeRelease(): void {
+  try {
+    getNdiOutputService().setCapability(
+      isCapabilityAllowedForLiveSession(NDI_INTEGRATION_CAPABILITY)
+    )
+  } catch {
+    // NDI may be unavailable in tests.
+  }
+}
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -104,7 +121,9 @@ export function registerServiceEventsHandlers(): void {
         startSource: input.startSource,
         startedAt
       }
-      return serviceEventRepository.startRun(body)
+      const run = await serviceEventRepository.startRun(body)
+      const capabilitySnapshot = bindRunCapabilityFreeze(run)
+      return { ...run, capabilitySnapshot }
     }, startRunSchema)(event, ...raw)
   })
 
@@ -112,6 +131,8 @@ export function registerServiceEventsHandlers(): void {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
       const ended = await serviceEventRepository.endRun(runId, toDate(endedAt))
+      releaseRunCapabilityFreeze()
+      syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
       return ended
     }, endRunSchema)(event, ...raw)
@@ -123,6 +144,8 @@ export function registerServiceEventsHandlers(): void {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (runId) => {
         await serviceEventRepository.discardRun(runId)
+        releaseRunCapabilityFreeze()
+        syncNdiAfterFreezeRelease()
         stopLyricTracking('run_discarded')
       }, discardRunSchema)(event, ...raw)
     }

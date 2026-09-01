@@ -99,10 +99,13 @@ export interface WorkspaceHeaderProps {
   serviceRunStatus?: 'ACTIVE' | 'ENDED' | 'INTERRUPTED' | null
   serviceElapsedLabel?: string
   serviceFallbackNotice?: string | null
+  /** Non-modal entitlement change during ACTIVE run (VRS-188). */
+  entitlementRunDeferredNotice?: string | null
   onStartService?: () => void
   onEndService?: () => void
   onDiscardService?: () => void
   onDismissServiceFallbackNotice?: () => void
+  onDismissEntitlementRunDeferredNotice?: () => void
   /** VRS-141 optional local service recording */
   recordingActive?: boolean
   onOpenRecordingPreflight?: () => void
@@ -153,10 +156,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   serviceRunStatus = null,
   serviceElapsedLabel = '00:00',
   serviceFallbackNotice = null,
+  entitlementRunDeferredNotice = null,
   onStartService,
   onEndService,
   onDiscardService,
   onDismissServiceFallbackNotice,
+  onDismissEntitlementRunDeferredNotice,
   recordingActive = false,
   onOpenRecordingPreflight,
   onStopRecording
@@ -643,6 +648,26 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent"
             onClick={() => onDismissServiceFallbackNotice?.()}
             aria-label="Dismiss service fallback notice"
+          >
+            Dismiss
+          </Button>
+        </div>
+      ) : null}
+      {entitlementRunDeferredNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="entitlement-run-deferred-notice"
+          className="px-md py-xs bg-background-elevated border-b border-border-subtle text-[11px] text-text-secondary flex items-center justify-between gap-md"
+        >
+          <span className="min-w-0 truncate">{entitlementRunDeferredNotice}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto p-0 text-text-muted hover:underline hover:bg-transparent"
+            onClick={() => onDismissEntitlementRunDeferredNotice?.()}
+            aria-label="Dismiss entitlement change notice"
           >
             Dismiss
           </Button>

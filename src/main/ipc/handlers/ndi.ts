@@ -1,7 +1,10 @@
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { CapabilityDeniedError, toIpcCapabilityError } from '../../../shared/capabilities/enforce'
 import { NDI_INTEGRATION_CAPABILITY } from '../../../shared/ndi'
-import { isCapabilityAllowedNow, requireCapabilityNow } from '../../entitlements/capabilityGate'
+import {
+  isCapabilityAllowedForLiveSession,
+  requireCapabilityForLiveSession
+} from '../../entitlements/capabilityGate'
 import { getNdiOutputService } from '../../ndi/ndiOutputService'
 import { isOperatorWebContents } from '../../stageRuntime/stageRuntimeService'
 
@@ -20,7 +23,7 @@ function broadcastStatus(): void {
 
 export function registerNdiHandlers(): void {
   const service = getNdiOutputService()
-  service.setCapability(isCapabilityAllowedNow(NDI_INTEGRATION_CAPABILITY))
+  service.setCapability(isCapabilityAllowedForLiveSession(NDI_INTEGRATION_CAPABILITY))
   service.subscribe(() => broadcastStatus())
 
   ipcMain.handle('ndi:getStatus', async (event: IpcMainInvokeEvent) => {
@@ -36,7 +39,7 @@ export function registerNdiHandlers(): void {
   ipcMain.handle('ndi:start', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorWebContents(event.sender)) return unauthorized()
     try {
-      requireCapabilityNow(NDI_INTEGRATION_CAPABILITY)
+      requireCapabilityForLiveSession(NDI_INTEGRATION_CAPABILITY)
     } catch (err) {
       if (err instanceof CapabilityDeniedError) {
         return { success: false, error: toIpcCapabilityError(err.explanation) }
