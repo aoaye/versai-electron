@@ -11,7 +11,6 @@ import {
 } from '../../shared/songModel'
 import { lyricsToSlidesWithDisplayFit } from './utils/lyricsSlidesWithDisplayFit'
 import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
-import { migrateNativeDeckDocument, serializeNativeDeckEnvelope } from '../../shared/slideDocuments'
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
@@ -51,8 +50,7 @@ import {
   SlideInfo,
   ProjectSlide,
   MediaInfo,
-  DisplayInfo,
-  SlideElement
+  DisplayInfo
 } from '../../shared/types'
 import { logPanelError, logPerfMs } from './diagnostics/log'
 import { startPerfTimer } from './boot/perfMetrics'
@@ -63,7 +61,6 @@ import { useStageRuntime, useStageTimerControls } from './hooks/useStageRuntime'
 import { OutputPreviewColumn } from './components/workspace/OutputPreviewColumn'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor } from './components/workspace/SlideEditor'
-import { SlideDeckEditor } from './components/workspace/SlideDeckEditor'
 import { MediaPreview } from './components/workspace/MediaPreview'
 import {
   isForegroundMediaPath,
@@ -79,9 +76,13 @@ import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
 import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/songDocumentActions'
+import { openSlideDeckDocumentFromLibrary } from './documents/slideDeckDocumentActions'
 import { registerSongClosePrompt } from './documents/songDocumentController'
+import { registerSlideDeckClosePrompt } from './documents/slideDeckDocumentController'
+import { convertSlideDeckToNative } from './documents/slideDeckDocumentConvert'
+import { isImportedSlideDeck, isPdfSlideDeck } from './documents/slideDeckDocumentUtils'
 import { getDocumentAdapter } from './documents/registry'
-import type { DocumentCloseDecision } from '../../shared/documentSession'
+import type { DocumentCloseDecision, DocumentSessionId } from '../../shared/documentSession'
 import { finalizeDocumentSessionClose } from './documents/documentSessionLifecycle'
 import { useWorkspacePopoutSync } from './workspace/useWorkspacePopoutSync'
 import type { WorkspacePopoutPersistedMeta } from '../../shared/workspacePopoutBounds'
@@ -203,14 +204,12 @@ function App(): React.JSX.Element {
     'slides' | 'editor' | 'scriptures' | 'deck-editor'
   >('slides')
 
-  // Slide Deck Editing States
-  const [editingSlideDeck, setEditingSlideDeck] = useState<SlideInfo | null>(null)
-  const [isSlideEditorDirty, setIsSlideEditorDirty] = useState(false)
+  // Slide Deck Editing — per-session document panels (VRS-200)
 
   const hasDirtyDocumentSessions = useDocumentWorkspaceStore((s) =>
     Object.values(s.sessions).some((sess) => sess.isDirty)
   )
-  const songCloseResolverRef = useRef<((decision: DocumentCloseDecision) => void) | null>(null)
+  const documentCloseResolverRef = useRef<((decision: DocumentCloseDecision) => void) | null>(null)
   const [unsavedChangesDialog, setUnsavedChangesDialog] = useState<{
     isOpen: boolean
     title?: string
@@ -238,51 +237,46 @@ function App(): React.JSX.Element {
   /** VRS-067: last-project open in flight — shell stays interactive */
   const [isOpeningProject, setIsOpeningProject] = useState(false)
 
-  const checkUnsavedChanges = useCallback(
-    (action: () => void | Promise<void>) => {
-      if (isSlideEditorDirty) {
-        const confirm = window.confirm('You have unsaved slide changes. Discard them?')
-        if (confirm) {
-          setIsSlideEditorDirty(false)
-          action()
-        }
-      } else {
-        action()
-      }
-    },
-    [isSlideEditorDirty]
-  )
-
-  useUnsavedChangesGuard(hasDirtyDocumentSessions || isSlideEditorDirty)
+  useUnsavedChangesGuard(hasDirtyDocumentSessions)
 
   useEffect(() => {
-    registerSongClosePrompt(async (sessionId, title, isDirty) => {
+    const promptDocumentClose = async (
+      sessionId: DocumentSessionId,
+      title: string,
+      isDirty: boolean
+    ): Promise<DocumentCloseDecision> => {
       if (!isDirty) return 'discarded'
       return new Promise((resolve) => {
-        songCloseResolverRef.current = resolve
+        documentCloseResolverRef.current = resolve
         setUnsavedChangesDialog({
           isOpen: true,
           title: `Unsaved changes in "${title}"`,
           onConfirm: () => {
             setUnsavedChangesDialog({ isOpen: false })
-            songCloseResolverRef.current?.('discarded')
-            songCloseResolverRef.current = null
+            documentCloseResolverRef.current?.('discarded')
+            documentCloseResolverRef.current = null
           },
           onSaveAndConfirm: async () => {
             const session = useDocumentWorkspaceStore.getState().sessions[sessionId]
-            if (!session || session.kind !== 'song') return
-            const ok = await getDocumentAdapter('song').save(sessionId)
+            if (!session) return
+            const ok = await getDocumentAdapter(session.kind).save(sessionId)
             if (ok) {
               useDocumentWorkspaceStore.getState().setSessionDirty(sessionId, false)
               setUnsavedChangesDialog({ isOpen: false })
-              songCloseResolverRef.current?.('saved')
-              songCloseResolverRef.current = null
+              documentCloseResolverRef.current?.('saved')
+              documentCloseResolverRef.current = null
             }
           }
         })
       })
-    })
-    return () => registerSongClosePrompt(null)
+    }
+
+    registerSongClosePrompt(promptDocumentClose)
+    registerSlideDeckClosePrompt(promptDocumentClose)
+    return () => {
+      registerSongClosePrompt(null)
+      registerSlideDeckClosePrompt(null)
+    }
   }, [])
 
   // Auto-switch center pane tab is handled directly in onTabChange
@@ -714,27 +708,23 @@ function App(): React.JSX.Element {
         return
       }
       if (item && item.type === 'scripture') {
-        checkUnsavedChanges(() => {
-          setActiveLibraryTab('scriptures')
-          setCenterPaneTab('scriptures')
-          clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
+        setActiveLibraryTab('scriptures')
+        setCenterPaneTab('scriptures')
+        clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
 
-          const selection = item.scriptureSelection
-          if (selection) {
-            void useScriptureStore.getState().applyScriptureSelection(selection)
-          }
+        const selection = item.scriptureSelection
+        if (selection) {
+          void useScriptureStore.getState().applyScriptureSelection(selection)
+        }
 
-          setPreviewSong(null)
-          setPreviewSlideDeck(null)
-          setPreviewTitle('')
-          clearTransientPreviewSlides()
-          setActiveServiceId(id)
-          const firstSlideId = getSlidesForItem(id)[0]?.id || ''
-          setActiveSlideId(firstSlideId)
-          setLoop(
-            item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
-          )
-        })
+        setPreviewSong(null)
+        setPreviewSlideDeck(null)
+        setPreviewTitle('')
+        clearTransientPreviewSlides()
+        setActiveServiceId(id)
+        const firstSlideId = getSlidesForItem(id)[0]?.id || ''
+        setActiveSlideId(firstSlideId)
+        setLoop(true)
       } else {
         setActiveLibraryTab('songs')
         setCenterPaneTab('slides')
@@ -754,7 +744,6 @@ function App(): React.JSX.Element {
     },
     [
       items,
-      checkUnsavedChanges,
       setActiveLibraryTab,
       setCenterPaneTab,
       setPreviewSong,
@@ -803,38 +792,33 @@ function App(): React.JSX.Element {
         return
       }
       if (item && item.type === 'scripture') {
-        checkUnsavedChanges(() => {
-          setActiveLibraryTab('scriptures')
-          setCenterPaneTab('scriptures')
+        setActiveLibraryTab('scriptures')
+        setCenterPaneTab('scriptures')
 
-          const selection = item.scriptureSelection
-          if (selection) {
-            void useScriptureStore.getState().applyScriptureSelection(selection)
-          }
+        const selection = item.scriptureSelection
+        if (selection) {
+          void useScriptureStore.getState().applyScriptureSelection(selection)
+        }
 
-          setPreviewSong(null)
-          setPreviewTitle('')
-          const itemSlides = getSlidesForItem(itemId)
-          const firstSlide = itemSlides[0]
+        setPreviewSong(null)
+        setPreviewTitle('')
+        const itemSlides = getSlidesForItem(itemId)
+        const firstSlide = itemSlides[0]
 
-          // Set preview selection (slides live in serviceFlowStore)
-          clearTransientPreviewSlides()
-          setActiveServiceId(itemId)
-          if (firstSlide) {
-            setActiveSlideId(firstSlide.id)
-          }
+        clearTransientPreviewSlides()
+        setActiveServiceId(itemId)
+        if (firstSlide) {
+          setActiveSlideId(firstSlide.id)
+        }
 
-          presentAgendaItem(
-            itemSlides,
-            itemId,
-            Boolean(useMediaStore.getState().previewBackgroundMedia)
-          )
-          setLoop(
-            item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true
-          )
-          setPreviewBackgroundMedia('')
-          toast('Sent item live instantly!', 'success')
-        })
+        presentAgendaItem(
+          itemSlides,
+          itemId,
+          Boolean(useMediaStore.getState().previewBackgroundMedia)
+        )
+        setLoop(true)
+        setPreviewBackgroundMedia('')
+        toast('Sent item live instantly!', 'success')
       } else {
         setActiveLibraryTab('songs')
         setCenterPaneTab('slides')
@@ -862,7 +846,6 @@ function App(): React.JSX.Element {
     },
     [
       items,
-      checkUnsavedChanges,
       setActiveLibraryTab,
       setCenterPaneTab,
       clearTransientPreviewSlides,
@@ -990,25 +973,25 @@ function App(): React.JSX.Element {
     [handlePreviewScripture]
   )
 
-  const isImportedDeck = useCallback((deck: SlideInfo | null): boolean => {
-    if (!deck || !deck.content) return false
-    try {
-      const data = JSON.parse(deck.content)
-      return data && typeof data === 'object' && !Array.isArray(data) && data.type === 'powerpoint'
-    } catch {
-      return false
-    }
+  const handleEditSlideDeck = useCallback((deck: SlideInfo): void => {
+    void openSlideDeckDocumentFromLibrary(deck)
   }, [])
 
-  const isPdfDeck = useCallback((deck: SlideInfo | null): boolean => {
-    if (!deck || !deck.content) return false
-    try {
-      const data = JSON.parse(deck.content)
-      return data && typeof data === 'object' && !Array.isArray(data) && data.importType === 'pdf'
-    } catch {
-      return false
-    }
-  }, [])
+  const handleConvertToNative = useCallback(
+    async (deck: SlideInfo): Promise<void> => {
+      if (
+        !window.confirm(
+          `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
+        )
+      ) {
+        return
+      }
+      const store = useDocumentWorkspaceStore.getState()
+      const sessionId = store.findSessionByResource({ kind: 'slide-deck', resourceId: deck.id })
+      await convertSlideDeckToNative(deck, { sessionId, toast })
+    },
+    [toast]
+  )
 
   const handlePreviewSlideDeck = useCallback(
     (deck: SlideInfo): void => {
@@ -1049,114 +1032,6 @@ function App(): React.JSX.Element {
       toast(`Presenting media live`, 'success')
     },
     [setActiveLibraryTab, toast, presentMediaHotTake]
-  )
-
-  const handleEditSlideDeck = useCallback(
-    (deck: SlideInfo): void => {
-      checkUnsavedChanges(() => {
-        setEditingSlideDeck(deck)
-      })
-    },
-    [checkUnsavedChanges]
-  )
-
-  const handleConvertToNative = useCallback(
-    async (deck: SlideInfo): Promise<void> => {
-      if (
-        window.confirm(
-          `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
-        )
-      ) {
-        try {
-          const parsed = JSON.parse(deck.content || '{}')
-
-          let nativeSlides: ProjectSlide[] = []
-          if (parsed.slides) {
-            nativeSlides = parsed.slides.map((s: ProjectSlide) => {
-              const { elements, ...rest } = s
-              const textFromElements = elements
-                ? elements
-                    .map((e: SlideElement) => e.text || '')
-                    .filter(Boolean)
-                    .join('\n')
-                : ''
-              const visualPath = s.backgroundImage || s.imagePath
-              return {
-                ...rest,
-                text: textFromElements || s.text || '',
-                // Keep designed slide as background; editable text sits on top
-                layout: 'text-only' as const,
-                backgroundType: visualPath ? ('image' as const) : rest.backgroundType || 'color',
-                backgroundImage: visualPath || rest.backgroundImage,
-                backgroundColor: rest.backgroundColor || '#000000',
-                imagePath: undefined,
-                textColor: rest.textColor || '#ffffff',
-                elements: undefined
-              }
-            })
-          } else if (Array.isArray(parsed)) {
-            nativeSlides = parsed
-          }
-
-          const payload = serializeNativeDeckEnvelope(
-            migrateNativeDeckDocument(nativeSlides),
-            parsed.loop !== undefined ? parsed.loop : true
-          )
-          await window.api.slides.update(deck.id, { content: payload })
-          toast(`Converted "${deck.title}" to a native editable deck`, 'success')
-
-          const { fetchSlides } = useSlideStore.getState()
-          await fetchSlides()
-
-          const updatedDeck = await window.api.slides.getById(deck.id)
-          if (updatedDeck && updatedDeck.success && updatedDeck.data) {
-            handlePreviewSlideDeck(updatedDeck.data)
-          }
-        } catch (e) {
-          console.error(e)
-          toast('Failed to convert slide deck', 'danger')
-        }
-      }
-    },
-    [handlePreviewSlideDeck, toast]
-  )
-
-  const handleSaveSlideDeck = useCallback(
-    async (deckId: string, deckTitle: string, deckContent: string): Promise<void> => {
-      try {
-        const res = await window.api.slides.update(deckId, {
-          title: deckTitle,
-          content: deckContent
-        })
-        if (res.success) {
-          toast(`Saved slide deck "${deckTitle}"`, 'success')
-
-          const { fetchSlides } = useSlideStore.getState()
-          await fetchSlides()
-
-          if (previewSlideDeck && previewSlideDeck.id === deckId) {
-            const parsed = parseSlideDeckContent(deckContent)
-            setTransientPreviewSlides(parsed.slides)
-            setLoop(parsed.loop)
-            setActiveSlideId(parsed.slides[0]?.id || '')
-          }
-
-          setEditingSlideDeck((prev) => {
-            if (prev && prev.id === deckId) {
-              return { ...prev, title: deckTitle, content: deckContent, updatedAt: new Date() }
-            }
-            return prev
-          })
-          setIsSlideEditorDirty(false)
-        } else {
-          toast(res.error?.message || 'Failed to save slide deck', 'danger')
-        }
-      } catch (err) {
-        console.error('Failed to save slide deck:', err)
-        toast('An error occurred while saving', 'danger')
-      }
-    },
-    [previewSlideDeck, setTransientPreviewSlides, setLoop, setActiveSlideId, toast]
   )
 
   const handleDeleteSong = useCallback(
@@ -1209,100 +1084,98 @@ function App(): React.JSX.Element {
   )
 
   const handleImportSongAction = useCallback(async (): Promise<void> => {
-    checkUnsavedChanges(async () => {
-      const filters = [
-        {
-          name: 'All Supported Formats',
-          extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
-        },
-        { name: 'JSON Song Files', extensions: ['json'] },
-        { name: 'Text Lyrics Files', extensions: ['txt'] },
-        { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
-        { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
-      ]
+    const filters = [
+      {
+        name: 'All Supported Formats',
+        extensions: ['json', 'txt', 'chordpro', 'pro', 'chopro', 'cho', 'crd', 'xml']
+      },
+      { name: 'JSON Song Files', extensions: ['json'] },
+      { name: 'Text Lyrics Files', extensions: ['txt'] },
+      { name: 'ChordPro Files', extensions: ['chordpro', 'pro', 'chopro', 'cho', 'crd'] },
+      { name: 'OpenSong/OpenLyrics XML Files', extensions: ['xml'] }
+    ]
 
-      const selectRes = await window.api.fs.selectFile(filters)
-      if (!selectRes.success || !selectRes.data) {
-        return
-      }
+    const selectRes = await window.api.fs.selectFile(filters)
+    if (!selectRes.success || !selectRes.data) {
+      return
+    }
 
-      const filePath = selectRes.data
-      const readRes = await window.api.fs.readFile(filePath)
-      if (!readRes.success || !readRes.data) {
-        toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
-        return
-      }
+    const filePath = selectRes.data
+    const readRes = await window.api.fs.readFile(filePath)
+    if (!readRes.success || !readRes.data) {
+      toast(`Failed to read file: ${readRes.error?.message || 'Unknown error'}`, 'danger')
+      return
+    }
 
-      const parts = filePath.split(/[/\\]/)
-      const fileName = parts[parts.length - 1]
+    const parts = filePath.split(/[/\\]/)
+    const fileName = parts[parts.length - 1]
 
-      let result
-      try {
-        result = importSongs(readRes.data, fileName)
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err)
-        toast(`Failed to parse file: ${message}`, 'danger')
-        return
-      }
+    let result
+    try {
+      result = importSongs(readRes.data, fileName)
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      toast(`Failed to parse file: ${message}`, 'danger')
+      return
+    }
 
-      if (result.songs.length === 0) {
-        toast('No songs found in the selected file.', 'warning')
-        return
-      }
+    if (result.songs.length === 0) {
+      toast('No songs found in the selected file.', 'warning')
+      return
+    }
 
-      const commit = async (): Promise<void> => {
-        setImportReviewDialog({ isOpen: false, reports: [], songs: [] })
-        if (result.songs.length === 1) {
-          const imported = result.songs[0]
-          const { songId, success } = await persistImportedSong(imported)
-          if (!success) {
-            toast('Failed to import song', 'danger')
-            return
-          }
-          const { fetchSongs } = useSongStore.getState()
-          await fetchSongs()
-          void window.api.songs.rebuildFts()
-          const persisted = (await window.api.songs.getById(songId)).data
-          if (persisted) {
-            handlePreviewLibrarySong(persisted)
-          }
-          toast(`Imported song "${imported.title}".`, 'success')
-        } else {
-          const { fetchSongs } = useSongStore.getState()
-          let successCount = 0
-          for (const imported of result.songs) {
-            const { success } = await persistImportedSong(imported)
-            if (success) successCount++
-          }
-          await fetchSongs()
-          void window.api.songs.rebuildFts()
-          toast(`Bulk imported ${successCount} songs to library.`, 'success')
+    const commit = async (): Promise<void> => {
+      setImportReviewDialog({ isOpen: false, reports: [], songs: [] })
+      if (result.songs.length === 1) {
+        const imported = result.songs[0]
+        const { songId, success } = await persistImportedSong(imported)
+        if (!success) {
+          toast('Failed to import song', 'danger')
+          return
         }
-      }
-
-      const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
-      const forceReview =
-        chordfulFormats.includes(result.report.format) ||
-        result.songs.some(
-          (s) =>
-            s.structure.chords.length > 0 ||
-            s.meta.originalKey !== null ||
-            s.meta.defaultKey !== null ||
-            s.meta.tempoBpm !== null ||
-            s.meta.timeSignature !== null
-        )
-      if (reportRequiresReview(result.report) || forceReview) {
-        setImportReviewDialog({
-          isOpen: true,
-          reports: [result.report],
-          songs: result.songs,
-          onConfirm: commit
-        })
+        const { fetchSongs } = useSongStore.getState()
+        await fetchSongs()
+        void window.api.songs.rebuildFts()
+        const persisted = (await window.api.songs.getById(songId)).data
+        if (persisted) {
+          handlePreviewLibrarySong(persisted)
+        }
+        toast(`Imported song "${imported.title}".`, 'success')
       } else {
-        await commit()
+        const { fetchSongs } = useSongStore.getState()
+        let successCount = 0
+        for (const imported of result.songs) {
+          const { success } = await persistImportedSong(imported)
+          if (success) successCount++
+        }
+        await fetchSongs()
+        void window.api.songs.rebuildFts()
+        toast(`Bulk imported ${successCount} songs to library.`, 'success')
       }
-    })
-  }, [checkUnsavedChanges, toast, persistImportedSong, handlePreviewLibrarySong])
+    }
+
+    const chordfulFormats: InterchangeFormat[] = ['chordpro', 'opensong', 'openlyrics']
+    const forceReview =
+      chordfulFormats.includes(result.report.format) ||
+      result.songs.some(
+        (s) =>
+          s.structure.chords.length > 0 ||
+          s.meta.originalKey !== null ||
+          s.meta.defaultKey !== null ||
+          s.meta.tempoBpm !== null ||
+          s.meta.timeSignature !== null
+      )
+    if (reportRequiresReview(result.report) || forceReview) {
+      setImportReviewDialog({
+        isOpen: true,
+        reports: [result.report],
+        songs: result.songs,
+        onConfirm: commit
+      })
+    } else {
+      await commit()
+    }
+  }, [toast, persistImportedSong, handlePreviewLibrarySong])
 
   const handleExportSong = useCallback(
     async (song: SongWithTags): Promise<void> => {
@@ -2371,10 +2244,8 @@ function App(): React.JSX.Element {
                       activeTab={activeLibraryTab}
                       onTabChange={(tab) => {
                         if (tab === 'scriptures') {
-                          checkUnsavedChanges(() => {
-                            setActiveLibraryTab(tab)
-                            setCenterPaneTab('scriptures')
-                          })
+                          setActiveLibraryTab(tab)
+                          setCenterPaneTab('scriptures')
                         } else {
                           setActiveLibraryTab(tab)
                           if (centerPaneTab === 'scriptures') {
@@ -2400,32 +2271,8 @@ function App(): React.JSX.Element {
                   </PanelErrorBoundary>
                 ),
                 'editor-viewer': (
-                  <PanelErrorBoundary
-                    area="editors"
-                    onError={logPanelError}
-                    onRemoveItem={
-                      editingSlideDeck !== null
-                        ? () => {
-                            checkUnsavedChanges(() => {
-                              setEditingSlideDeck(null)
-                              setIsSlideEditorDirty(false)
-                            })
-                          }
-                        : undefined
-                    }
-                  >
-                    {editingSlideDeck !== null ? (
-                      <SlideDeckEditor
-                        key={editingSlideDeck.id}
-                        deck={editingSlideDeck}
-                        onSave={handleSaveSlideDeck}
-                        onClose={() => {
-                          setEditingSlideDeck(null)
-                          setIsSlideEditorDirty(false)
-                        }}
-                        onDirtyChange={setIsSlideEditorDirty}
-                      />
-                    ) : activeLibraryTab === 'scriptures' ? (
+                  <PanelErrorBoundary area="editors" onError={logPanelError}>
+                    {activeLibraryTab === 'scriptures' ? (
                       <ScriptureViewer
                         key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
                         onPreviewScripture={handlePreviewScripture}
@@ -2484,16 +2331,18 @@ function App(): React.JSX.Element {
                               : activeServiceItem.title)
                         }
                         onEditSlideDeck={
-                          previewSlideDeck && !isImportedDeck(previewSlideDeck)
+                          previewSlideDeck && !isImportedSlideDeck(previewSlideDeck)
                             ? () => handleEditSlideDeck(previewSlideDeck)
                             : undefined
                         }
-                        isImported={previewSlideDeck ? isImportedDeck(previewSlideDeck) : false}
-                        isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
+                        isImported={
+                          previewSlideDeck ? isImportedSlideDeck(previewSlideDeck) : false
+                        }
+                        isPdf={previewSlideDeck ? isPdfSlideDeck(previewSlideDeck) : false}
                         onConvertToNative={
                           previewSlideDeck &&
-                          isImportedDeck(previewSlideDeck) &&
-                          !isPdfDeck(previewSlideDeck)
+                          isImportedSlideDeck(previewSlideDeck) &&
+                          !isPdfSlideDeck(previewSlideDeck)
                             ? () => handleConvertToNative(previewSlideDeck)
                             : undefined
                         }
@@ -2663,9 +2512,9 @@ function App(): React.JSX.Element {
         isOpen={unsavedChangesDialog.isOpen}
         title={unsavedChangesDialog.title}
         onClose={() => {
-          if (songCloseResolverRef.current) {
-            songCloseResolverRef.current('cancelled')
-            songCloseResolverRef.current = null
+          if (documentCloseResolverRef.current) {
+            documentCloseResolverRef.current('cancelled')
+            documentCloseResolverRef.current = null
           }
           setUnsavedChangesDialog({ isOpen: false })
         }}
