@@ -1,11 +1,11 @@
 /**
- * Placeholder document panel host for VRS-198 fake adapters.
- * Real editors replace this content in VRS-199/200.
+ * Document panel host — routes to real editors by kind (VRS-199).
  */
 
 import React from 'react'
 import { parseDocumentPanelId } from '../../../shared/documentSession'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
+import { SongDocumentPanel } from '../components/workspace/SongDocumentPanel'
 
 export interface DocumentPanelHostProps {
   panelId: string
@@ -29,6 +29,10 @@ export function DocumentPanelHost({ panelId }: DocumentPanelHostProps): React.JS
     )
   }
 
+  if (session.kind === 'song') {
+    return <SongDocumentPanel panelId={panelId} />
+  }
+
   return (
     <div
       className="flex h-full min-h-0 flex-col overflow-hidden bg-background p-4"
@@ -43,11 +47,6 @@ export function DocumentPanelHost({ panelId }: DocumentPanelHostProps): React.JS
       ) : null}
       {session.lifecycle === 'error' ? (
         <p className="mt-2 text-xs text-destructive">{session.errorMessage}</p>
-      ) : null}
-      {session.isDirty ? (
-        <p className="mt-2 text-xs text-amber-600" data-testid="document-dirty-indicator">
-          Unsaved changes
-        </p>
       ) : null}
     </div>
   )

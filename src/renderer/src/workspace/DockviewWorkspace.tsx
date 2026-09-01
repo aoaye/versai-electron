@@ -44,6 +44,7 @@ import {
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
 import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
+import { bindDocumentPanelDock } from './documentPanelDock'
 import { isDocumentPanelId } from '../../../shared/documentSession'
 import { DOCUMENT_PANEL_DEFINITIONS } from '../../../shared/documentPanels'
 import { DocumentPanelHost } from './DocumentPanelHost'
@@ -356,6 +357,11 @@ export function DockviewWorkspace({
     }
     return true
   }, [applySnapshot, captureAndEmit, captureLayoutSnapshot, clearPersistTimer])
+
+  useEffect(() => {
+    bindDocumentPanelDock(apiRef.current)
+    return () => bindDocumentPanelDock(null)
+  }, [apiEpoch])
 
   useEffect(() => {
     if (!onControllerReady) return
