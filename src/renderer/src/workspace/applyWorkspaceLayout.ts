@@ -8,7 +8,9 @@ import {
   isLegacyMigrationDockview,
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
+import { isWorkspaceLayoutBuiltinMarker } from '../../../shared/workspaceLayoutPresets'
 import { buildDefaultDockviewLayout } from './buildDefaultDockviewLayout'
+import { buildWorkflowLayout } from './buildWorkflowLayout'
 import { applyLiveTranscriptVisibility } from './workspacePanelActions'
 
 export type ApplyWorkspaceLayoutResult = {
@@ -77,6 +79,23 @@ export function applyWorkspaceLayoutSnapshot(
       return { ok: true, usedFallback: false }
     } catch (err) {
       return fallback(err instanceof Error ? err.message : 'default-build-failed')
+    }
+  }
+
+  if (isWorkspaceLayoutBuiltinMarker(dockview)) {
+    try {
+      api.clear()
+    } catch {
+      /* ignore */
+    }
+    try {
+      buildWorkflowLayout(api, dockview.__versaiBuiltinPreset, { liveTranscriptVisible })
+      if (!api.getPanel('editor-viewer')) {
+        return fallback('missing-editor-after-builtin')
+      }
+      return { ok: true, usedFallback: false }
+    } catch (err) {
+      return fallback(err instanceof Error ? err.message : 'builtin-preset-failed')
     }
   }
 

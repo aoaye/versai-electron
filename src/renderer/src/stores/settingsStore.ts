@@ -70,13 +70,22 @@ import {
   type QuickAccessSection
 } from '../storage/localPreferences'
 import {
-  type WorkspaceLayoutSnapshot,
+  createDefaultWorkspaceLayoutSnapshot,
   normalizeWorkspaceLayoutSnapshot,
   migrateLegacyWorkspaceLayout,
-  createDefaultWorkspaceLayoutSnapshot,
   workspaceLayoutSnapshotsEqual,
-  resolveWorkspaceLayoutInput
+  resolveWorkspaceLayoutInput,
+  type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
+import {
+  createUserPresetId,
+  EDITOR_FOCUS_PRESET_ID,
+  findPresetNameConflict,
+  normalizePresetName,
+  normalizeWorkspaceUserPresets,
+  WORKSPACE_USER_PRESET_MAX_COUNT,
+  type WorkspaceUserPreset
+} from '../../../shared/workspaceLayoutPresets'
 import { diagLog } from '../diagnostics/log'
 
 export interface SettingsState {
@@ -139,6 +148,8 @@ export interface SettingsState {
   timeCodeFreewheelMs: number
   timeCodeDiagnosticsEnabled: boolean
   workspaceLayout: WorkspaceLayoutSnapshot | null
+  workspaceUserPresets: WorkspaceUserPreset[]
+  activeWorkflowPresetId: string | null
   /** True after the first successful `loadSettings` attempt finishes (VRS-193). */
   settingsHydrated: boolean
 
@@ -149,6 +160,17 @@ export interface SettingsState {
   updateSettings: (settings: Partial<AppSettings>) => Promise<void>
   updateWorkspaceLayout: (snapshot: WorkspaceLayoutSnapshot) => Promise<void>
   resetWorkspaceLayout: () => Promise<void>
+  setActiveWorkflowPresetId: (id: string | null) => Promise<void>
+  saveWorkspaceUserPreset: (
+    name: string,
+    snapshot: WorkspaceLayoutSnapshot
+  ) => Promise<{ ok: true; preset: WorkspaceUserPreset } | { ok: false; error: string }>
+  renameWorkspaceUserPreset: (
+    id: string,
+    name: string
+  ) => Promise<{ ok: true } | { ok: false; error: string }>
+  replaceWorkspaceUserPreset: (id: string, snapshot: WorkspaceLayoutSnapshot) => Promise<void>
+  deleteWorkspaceUserPreset: (id: string) => Promise<void>
   updatePanelStates: (
     states: Partial<Record<keyof PanelStates, Partial<PanelStates[keyof PanelStates]>>>
   ) => Promise<void>
@@ -274,6 +296,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   timeCodeFreewheelMs: 2000,
   timeCodeDiagnosticsEnabled: false,
   workspaceLayout: null,
+  workspaceUserPresets: [],
+  activeWorkflowPresetId: null,
   settingsHydrated: false,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
@@ -538,6 +562,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ndi,
         audioRouting,
         workspaceLayout,
+        workspaceUserPresets: normalizeWorkspaceUserPresets(res.data.workspaceUserPresets),
+        activeWorkflowPresetId:
+          typeof res.data.activeWorkflowPresetId === 'string'
+            ? res.data.activeWorkflowPresetId === EDITOR_FOCUS_PRESET_ID
+              ? null
+              : res.data.activeWorkflowPresetId
+            : res.data.activeWorkflowPresetId === null
+              ? null
+              : null,
         shortcuts: mergeWithDefaults(res.data.shortcuts),
         settingsHydrated: true
       })
@@ -632,8 +665,85 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   resetWorkspaceLayout: async () => {
     const snap = createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true })
-    set({ workspaceLayout: snap })
-    await window.api.settings.update({ workspaceLayout: snap })
+    set({ workspaceLayout: snap, activeWorkflowPresetId: 'default-live' })
+    await window.api.settings.update({
+      workspaceLayout: snap,
+      activeWorkflowPresetId: 'default-live'
+    })
+  },
+
+  setActiveWorkflowPresetId: async (id) => {
+    set({ activeWorkflowPresetId: id })
+    await window.api.settings.update({ activeWorkflowPresetId: id })
+  },
+
+  saveWorkspaceUserPreset: async (name, snapshot) => {
+    const normalizedName = normalizePresetName(name)
+    if (!normalizedName) {
+      return { ok: false as const, error: 'Enter a valid preset name.' }
+    }
+    const snap = normalizeWorkspaceLayoutSnapshot(snapshot)
+    if (!snap) {
+      return { ok: false as const, error: 'Current layout could not be saved.' }
+    }
+    const current = get().workspaceUserPresets
+    if (current.length >= WORKSPACE_USER_PRESET_MAX_COUNT) {
+      return {
+        ok: false as const,
+        error: `Maximum of ${WORKSPACE_USER_PRESET_MAX_COUNT} custom presets reached.`
+      }
+    }
+    if (findPresetNameConflict(normalizedName, current)) {
+      return { ok: false as const, error: 'A preset with that name already exists.' }
+    }
+    const preset: WorkspaceUserPreset = {
+      id: createUserPresetId(),
+      name: normalizedName,
+      snapshot: snap,
+      updatedAt: Date.now()
+    }
+    const workspaceUserPresets = [...current, preset]
+    set({ workspaceUserPresets, activeWorkflowPresetId: preset.id })
+    await window.api.settings.update({
+      workspaceUserPresets,
+      activeWorkflowPresetId: preset.id
+    })
+    return { ok: true as const, preset }
+  },
+
+  renameWorkspaceUserPreset: async (id, name) => {
+    const normalizedName = normalizePresetName(name)
+    if (!normalizedName) {
+      return { ok: false as const, error: 'Enter a valid preset name.' }
+    }
+    const current = get().workspaceUserPresets
+    if (findPresetNameConflict(normalizedName, current, id)) {
+      return { ok: false as const, error: 'A preset with that name already exists.' }
+    }
+    const workspaceUserPresets = current.map((p) =>
+      p.id === id ? { ...p, name: normalizedName, updatedAt: Date.now() } : p
+    )
+    set({ workspaceUserPresets })
+    await window.api.settings.update({ workspaceUserPresets })
+    return { ok: true as const }
+  },
+
+  replaceWorkspaceUserPreset: async (id, snapshot) => {
+    const snap = normalizeWorkspaceLayoutSnapshot(snapshot)
+    if (!snap) return
+    const workspaceUserPresets = get().workspaceUserPresets.map((p) =>
+      p.id === id ? { ...p, snapshot: snap, updatedAt: Date.now() } : p
+    )
+    set({ workspaceUserPresets, activeWorkflowPresetId: id })
+    await window.api.settings.update({ workspaceUserPresets, activeWorkflowPresetId: id })
+  },
+
+  deleteWorkspaceUserPreset: async (id) => {
+    const workspaceUserPresets = get().workspaceUserPresets.filter((p) => p.id !== id)
+    const activeWorkflowPresetId =
+      get().activeWorkflowPresetId === id ? null : get().activeWorkflowPresetId
+    set({ workspaceUserPresets, activeWorkflowPresetId })
+    await window.api.settings.update({ workspaceUserPresets, activeWorkflowPresetId })
   },
 
   updatePanelStates: async (states) => {

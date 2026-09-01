@@ -17,7 +17,12 @@ import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
 import { Button, Dropdown, Input, SegmentedControl } from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
+import { WorkspaceLayoutsMenu } from './WorkspaceLayoutsMenu'
 import { headerDensityFromWidth } from './headerDensity'
+import type {
+  BuiltinWorkflowPresetId,
+  WorkspaceUserPreset
+} from '../../../../shared/workspaceLayoutPresets'
 import { useElementWidth } from '../../hooks/useElementWidth'
 
 const formatTime = (seconds: number): string => {
@@ -91,6 +96,14 @@ export interface WorkspaceHeaderProps {
   onFloatActiveWorkspacePanel?: () => void
   onHideActiveWorkspacePanel?: () => void
   onResetWorkspaceLayout?: () => void
+  activeWorkflowPresetId?: string | null
+  workspaceUserPresets?: readonly WorkspaceUserPreset[]
+  onApplyBuiltinWorkflowPreset?: (id: BuiltinWorkflowPresetId) => void
+  onApplyUserWorkflowPreset?: (id: string) => void
+  onSaveWorkflowPreset?: () => void
+  onRenameWorkflowPreset?: (id: string) => void
+  onReplaceWorkflowPreset?: (id: string) => void
+  onDeleteWorkflowPreset?: (id: string) => void
   isTimerActive: boolean
   countdownTimeLeft: number
   timerPresets: number[]
@@ -158,6 +171,14 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onFloatActiveWorkspacePanel,
   onHideActiveWorkspacePanel,
   onResetWorkspaceLayout,
+  activeWorkflowPresetId = null,
+  workspaceUserPresets = [],
+  onApplyBuiltinWorkflowPreset,
+  onApplyUserWorkflowPreset,
+  onSaveWorkflowPreset,
+  onRenameWorkflowPreset,
+  onReplaceWorkflowPreset,
+  onDeleteWorkflowPreset,
   isTimerActive,
   countdownTimeLeft,
   timerPresets,
@@ -419,6 +440,21 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
 
   const viewControls = (
     <div className="flex items-center gap-xs min-w-0" data-testid="toolbar-context-view">
+      {onApplyBuiltinWorkflowPreset && onSaveWorkflowPreset ? (
+        <WorkspaceLayoutsMenu
+          activePresetId={activeWorkflowPresetId}
+          editorFocusActive={isEditorFocused}
+          userPresets={workspaceUserPresets}
+          onApplyBuiltin={onApplyBuiltinWorkflowPreset}
+          onToggleEditorFocus={onToggleEditorFocus}
+          onApplyUserPreset={onApplyUserWorkflowPreset ?? (() => undefined)}
+          onSaveCurrentPreset={onSaveWorkflowPreset}
+          onRenameUserPreset={onRenameWorkflowPreset ?? (() => undefined)}
+          onReplaceUserPreset={onReplaceWorkflowPreset ?? (() => undefined)}
+          onDeleteUserPreset={onDeleteWorkflowPreset ?? (() => undefined)}
+          iconOnly={iconOnly}
+        />
+      ) : null}
       {onSelectWorkspacePanel ? (
         <WorkspacePanelsMenu
           presentIds={workspacePresentPanelIds ?? []}
@@ -438,10 +474,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         disabled={!layoutViewControlsEnabled}
         title={
           layoutViewControlsEnabled
-            ? 'Toggle Output Display Panel'
+            ? 'Toggle Output Preview panel visibility'
             : 'Output panel toggle remaps in VRS-194'
         }
-        aria-label="Toggle Output Display Panel"
+        aria-label="Toggle Output Preview panel visibility"
         className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
           isOutputVisible
             ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
@@ -459,10 +495,10 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         disabled={!layoutViewControlsEnabled}
         title={
           layoutViewControlsEnabled
-            ? 'Toggle Full-Screen Editor View'
+            ? 'Toggle Editor Focus (maximize Editor / Viewer)'
             : 'Editor focus remaps in VRS-194'
         }
-        aria-label="Toggle Full-Screen Editor View"
+        aria-label="Toggle Editor Focus"
         className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'

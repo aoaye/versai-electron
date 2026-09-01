@@ -320,6 +320,10 @@ export interface AppSettings {
   panelStates?: PanelStates
   /** Versioned Dockview layout (VRS-193). Sole live layout authority once set. */
   workspaceLayout?: import('./workspaceLayoutSnapshot').WorkspaceLayoutSnapshot
+  /** Saved operator layout presets (VRS-194). */
+  workspaceUserPresets?: import('./workspaceLayoutPresets').WorkspaceUserPreset[]
+  /** Built-in or user preset id last applied; cleared when layout is customized. */
+  activeWorkflowPresetId?: string | null
   selectedTab?: string
   recentProjects?: ProjectMetadata[]
   startupBehavior?: 'dashboard' | 'last-project' | 'new-project'
