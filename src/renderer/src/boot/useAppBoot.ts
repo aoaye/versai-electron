@@ -178,6 +178,7 @@ export function useAppBoot(opts: {
             setActiveSlideId: (id) => usePresentationStore.getState().setActiveSlideId(id),
             setLiveSlides: (next) => usePresentationStore.getState().setLiveSlides(next),
             setLiveSlideId: (id) => usePresentationStore.getState().setLiveSlideId(id),
+            setPreviewSource: (source) => usePresentationStore.getState().setPreviewSource(source),
             updateSettings: (partial) => useSettingsStore.getState().updateSettings(partial),
             setHasUnsavedChanges
           })

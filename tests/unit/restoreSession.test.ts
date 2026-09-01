@@ -136,6 +136,44 @@ describe('buildSessionRestorePlan', () => {
     expect(plan.liveOutputText).toBe('Verse 1')
   })
 
+  it('restores previewSource and documentRecovery metadata', () => {
+    const previewSource = {
+      kind: 'transient' as const,
+      sourceId: 'song-1',
+      title: 'Song',
+      sourceRevision: '100',
+      capturedAt: 1
+    }
+    const documentRecovery = {
+      schemaVersion: 1 as const,
+      savedAt: 2,
+      sessions: [
+        {
+          sessionId: 'sess-1',
+          kind: 'song' as const,
+          title: 'Draft',
+          isDirty: true
+        }
+      ]
+    }
+    const plan = buildSessionRestorePlan(
+      sampleSnapshot({
+        session: {
+          activeId: '',
+          liveId: '',
+          activeSlideId: '',
+          liveSlideId: '',
+          previewSource,
+          activeDocumentSessionId: 'sess-1'
+        },
+        documentRecovery
+      })
+    )
+    expect(plan.previewSource).toEqual(previewSource)
+    expect(plan.activeDocumentSessionId).toBe('sess-1')
+    expect(plan.documentRecovery?.sessions).toHaveLength(1)
+  })
+
   it('handles empty session ids', () => {
     const plan = buildSessionRestorePlan(
       sampleSnapshot({

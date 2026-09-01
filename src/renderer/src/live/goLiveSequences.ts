@@ -28,6 +28,7 @@ export function applyDoubleClickSlideLive(
     useServiceFlowStore.getState().setLiveId('')
   }
   useMediaStore.getState().goLiveBackgroundMedia()
+  usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
     previousLiveId,
@@ -60,6 +61,7 @@ export function applyAgendaItemLive(
   if (hasPreviewBackground) {
     useMediaStore.getState().goLiveBackgroundMedia()
   }
+  usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
     previousLiveId,
@@ -86,6 +88,7 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
     useServiceFlowStore.getState().setLiveId('')
   }
   useMediaStore.getState().goLiveBackgroundMedia()
+  usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'take',
     previousLiveId,

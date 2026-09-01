@@ -12,6 +12,11 @@ import {
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
 import { syncLiveOutputText } from '../live/liveOutputSync'
+import { normalizePresentationPreviewSource } from '../../../shared/presentationSource'
+import type { PresentationPreviewSource } from '../../../shared/presentationSource'
+import type { DocumentSessionRecoverySnapshot } from '../../../shared/documentSessionRecovery'
+import { normalizeDocumentRecoverySnapshot } from '../../../shared/documentSessionRecovery'
+import type { DocumentSessionId } from '../../../shared/documentSession'
 
 /** Pure mapping from autosave snapshot → values applied during crash restore. */
 export interface SessionRestorePlan {
@@ -28,6 +33,9 @@ export interface SessionRestorePlan {
   selectedTab?: string
   panelStates?: PanelStates
   workspaceLayout?: WorkspaceLayoutSnapshot
+  previewSource?: PresentationPreviewSource | null
+  activeDocumentSessionId?: DocumentSessionId | null
+  documentRecovery?: DocumentSessionRecoverySnapshot
   hasUnsavedChanges: true
 }
 
@@ -62,6 +70,12 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
   // left-stack order during crash restore of pre-VRS-193 autosaves.
   const workspaceLayout =
     normalizeWorkspaceLayoutSnapshot(snapshot.session.workspaceLayout) ?? undefined
+  const previewSource = snapshot.session.previewSource
+    ? normalizePresentationPreviewSource(snapshot.session.previewSource)
+    : null
+  const documentRecovery = snapshot.documentRecovery
+    ? (normalizeDocumentRecoverySnapshot(snapshot.documentRecovery) ?? undefined)
+    : undefined
 
   return {
     project: snapshot.project,
@@ -77,6 +91,9 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
     selectedTab: snapshot.session.selectedTab,
     panelStates,
     workspaceLayout,
+    previewSource,
+    activeDocumentSessionId: snapshot.session.activeDocumentSessionId ?? null,
+    documentRecovery,
     hasUnsavedChanges: true
   }
 }
@@ -105,6 +122,7 @@ export interface ApplySessionRestoreDeps {
   setActiveSlideId: (id: string) => void
   setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
+  setPreviewSource: (source: PresentationPreviewSource | null) => void
   updateSettings: (partial: {
     selectedTab?: string
     panelStates?: PanelStates
@@ -129,6 +147,7 @@ export async function applySessionRestore(
   deps.setActiveSlideId(plan.activeSlideId)
   deps.setLiveSlides(plan.liveSlides)
   deps.setLiveSlideId(plan.liveSlideId)
+  deps.setPreviewSource(plan.previewSource ?? null)
   syncLiveOutputText(plan.liveOutputText)
 
   deps.setActiveProject(plan.project)
@@ -149,5 +168,21 @@ export async function applySessionRestore(
   }
 
   deps.setHasUnsavedChanges(true)
+
+  if (plan.workspaceLayout || plan.documentRecovery) {
+    const { reconcileDocumentWorkspace } = await import('../workspace/reconcileDocumentWorkspace')
+    await reconcileDocumentWorkspace({
+      layoutSnapshot: plan.workspaceLayout,
+      recoverySnapshot: plan.documentRecovery,
+      activeDocumentSessionId: plan.activeDocumentSessionId
+    })
+  }
+
+  if (plan.previewSource && plan.previewSlides.length === 0) {
+    const { refreshPreviewFromSource } = await import('../documents/documentPresentationBridge')
+    await refreshPreviewFromSource()
+    deps.setActiveSlideId(plan.activeSlideId)
+  }
+
   return plan
 }

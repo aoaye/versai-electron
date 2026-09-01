@@ -1,5 +1,9 @@
 import { create } from 'zustand'
 import { ProjectSlide } from '../../../shared/types'
+import type {
+  PresentationLiveSnapshot,
+  PresentationPreviewSource
+} from '../../../shared/presentationSource'
 import { useServiceFlowStore } from './serviceFlowStore'
 import { useMediaStore } from './mediaStore'
 import { useOutputStore } from './outputStore'
@@ -20,6 +24,8 @@ export interface PresentationState {
   activeSlideId: string
   liveSlides: ProjectSlide[]
   liveSlideId: string
+  previewSource: PresentationPreviewSource | null
+  liveTakenFrom: PresentationLiveSnapshot | null
   countdownDuration: number
   countdownTimeLeft: number
   isTimerActive: boolean
@@ -32,6 +38,9 @@ export interface PresentationState {
   setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
   setLoop: (loop: boolean) => void
+  setPreviewSource: (source: PresentationPreviewSource | null) => void
+  clearPreviewSource: () => void
+  recordLiveTake: () => void
   goLive: () => void
   nextSlide: () => void
   prevSlide: () => void
@@ -48,6 +57,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   activeSlideId: '',
   liveSlides: [],
   liveSlideId: '',
+  previewSource: null,
+  liveTakenFrom: null,
   countdownDuration: 300,
   countdownTimeLeft: 300,
   isTimerActive: false,
@@ -77,6 +88,17 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     get().setupAutoAdvance()
   },
   setLoop: (loop) => set({ loop }),
+  setPreviewSource: (previewSource) => set({ previewSource }),
+  clearPreviewSource: () => set({ previewSource: null }),
+  recordLiveTake: () => {
+    const { previewSource } = get()
+    set({
+      liveTakenFrom: {
+        takenFrom: previewSource,
+        takenAt: Date.now()
+      }
+    })
+  },
   goLive: () => {
     const timer = startPerfTimer()
     const previewSlides = resolvePreviewSlides(get())
@@ -98,6 +120,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     }
     useMediaStore.getState().goLiveBackgroundMedia()
     get().setupAutoAdvance()
+    get().recordLiveTake()
     logPerfMs('slide_transition_ms', timer.end(), { action: 'goLive', slideId: activeSlideId })
     recordLiveTransition({
       action: 'take',

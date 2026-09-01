@@ -33,6 +33,8 @@ export interface OpenDocumentInput {
   /** Explicit unsaved draft token when restoring a session without a saved resource. */
   unsavedToken?: string
   titleHint?: string
+  /** Stable session id when restoring from layout/recovery snapshots. */
+  sessionId?: DocumentSessionId
 }
 
 export interface DocumentWorkspaceState {
@@ -121,13 +123,17 @@ export const useDocumentWorkspaceStore = create<DocumentWorkspaceState>((set, ge
 
   openDocument: async (input) => {
     const resourceRef = buildResourceRef(input)
-    const existingId = get().findSessionByResource(resourceRef)
+    if (input.sessionId && get().sessions[input.sessionId]) {
+      get().focusSession(input.sessionId)
+      return input.sessionId
+    }
+    const existingId = input.sessionId ? null : get().findSessionByResource(resourceRef)
     if (existingId) {
       get().focusSession(existingId)
       return existingId
     }
 
-    const sessionId = createDocumentSessionId()
+    const sessionId = input.sessionId ?? createDocumentSessionId()
     const adapter = getDocumentAdapter(input.kind)
     const nowMs = Date.now()
     const loading = makeRecord(

@@ -28,6 +28,7 @@ import {
   workspaceLayoutSnapshotsEqual,
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
+import { enrichWorkspaceLayoutSnapshot } from './buildDocumentLayoutSnapshot'
 import { createVersaiDockviewTheme } from './versaiDockviewTheme'
 import {
   applyWorkspaceLayoutSnapshot,
@@ -159,7 +160,8 @@ export function DockviewWorkspace({
         updatedAt: Date.now(),
         dockview
       }
-      const snapshot = normalizeWorkspaceLayoutSnapshot(raw) ?? raw
+      const normalized = normalizeWorkspaceLayoutSnapshot(raw) ?? raw
+      const snapshot = enrichWorkspaceLayoutSnapshot(normalized)
       lastEmittedSnapshotRef.current = snapshot
       onLayoutSnapshotChangeRef.current?.(snapshot)
     },

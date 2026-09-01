@@ -48,6 +48,33 @@ export function markSongSessionConflict(sessionId: DocumentSessionId, message: s
   // Conflict handling surfaced via store lifecycle in SongDocumentPanel reload path.
 }
 
+export function hydrateSongRecoveryDraft(sessionId: DocumentSessionId, payload: string): boolean {
+  try {
+    const parsed = JSON.parse(payload) as Partial<SongWithTags>
+    const now = new Date()
+    const song: SongWithTags = {
+      id: parsed.id ?? `recovery-${sessionId}`,
+      title: parsed.title ?? 'Untitled Song',
+      artist: parsed.artist ?? null,
+      composer: parsed.composer ?? null,
+      lyrics: parsed.lyrics ?? null,
+      verseArrangement: parsed.verseArrangement ?? null,
+      isFavorite: parsed.isFavorite ?? false,
+      tags: parsed.tags ?? [],
+      createdAt: parsed.createdAt ? new Date(parsed.createdAt) : now,
+      updatedAt: parsed.updatedAt ? new Date(parsed.updatedAt) : now
+    }
+    sessions.set(sessionId, {
+      song,
+      isNew: !parsed.id,
+      baselineUpdatedAt: song.updatedAt ? new Date(song.updatedAt).getTime() : Date.now()
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function resetSongDocumentSessions(): void {
   sessions.clear()
 }

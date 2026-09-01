@@ -9,8 +9,6 @@ import {
   type ImportedSong,
   type InterchangeFormat
 } from '../../shared/songModel'
-import { lyricsToSlidesWithDisplayFit } from './utils/lyricsSlidesWithDisplayFit'
-import { parseSlideDeckContent } from './utils/parseSlideDeckContent'
 import { usePresentLive } from './live/usePresentLive'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
@@ -80,6 +78,12 @@ import { openSlideDeckDocumentFromLibrary } from './documents/slideDeckDocumentA
 import { registerSongClosePrompt } from './documents/songDocumentController'
 import { registerSlideDeckClosePrompt } from './documents/slideDeckDocumentController'
 import { convertSlideDeckToNative } from './documents/slideDeckDocumentConvert'
+import {
+  previewLibrarySong,
+  previewLibrarySlideDeck,
+  previewScriptureSlides
+} from './documents/documentPresentationBridge'
+import { closeAllDirtyDocumentSessions } from './workspace/reconcileDocumentWorkspace'
 import { isImportedSlideDeck, isPdfSlideDeck } from './documents/slideDeckDocumentUtils'
 import { getDocumentAdapter } from './documents/registry'
 import type { DocumentCloseDecision, DocumentSessionId } from '../../shared/documentSession'
@@ -360,7 +364,6 @@ function App(): React.JSX.Element {
     activeSlideId,
     liveSlideId,
     setLoop,
-    setTransientPreviewSlides,
     clearTransientPreviewSlides,
     setActiveSlideId,
     nextSlide,
@@ -412,18 +415,22 @@ function App(): React.JSX.Element {
   } = useSettingsStore()
 
   const handleResetWorkspaceLayout = useCallback(() => {
-    const confirmed = window.confirm(
-      'Reset workspace layout to the default arrangement? Your project, Preview, Live, and other settings are not changed.'
-    )
-    if (!confirmed) return
-    if (dockviewControllerRef.current) {
-      dockviewControllerRef.current.resetLayout()
-      void setActiveWorkflowPresetId('default-live')
+    void (async () => {
+      const confirmed = window.confirm(
+        'Reset workspace layout to the default arrangement? Your project, Preview, Live, and other settings are not changed.'
+      )
+      if (!confirmed) return
+      const canCloseDirty = await closeAllDirtyDocumentSessions()
+      if (!canCloseDirty) return
+      if (dockviewControllerRef.current) {
+        dockviewControllerRef.current.resetLayout()
+        void setActiveWorkflowPresetId('default-live')
+        setEditorFocusActive(false)
+        return
+      }
+      void resetWorkspaceLayout()
       setEditorFocusActive(false)
-      return
-    }
-    void resetWorkspaceLayout()
-    setEditorFocusActive(false)
+    })()
   }, [resetWorkspaceLayout, setActiveWorkflowPresetId])
   const handleWorkspaceLayoutSnapshotChange = useCallback(
     (snapshot: WorkspaceLayoutSnapshot) => {
@@ -883,30 +890,10 @@ function App(): React.JSX.Element {
         setPreviewSlideDeck(null)
         setPreviewTitle('')
         void window.api.songs.logRecentUsage(full.id)
-        const settings = useSettingsStore.getState()
-        const parsedSlides = await lyricsToSlidesWithDisplayFit(full.lyrics, `${full.id}-preview`, {
-          templates: settings.displayTemplates,
-          assignments: settings.displayTemplateAssignments,
-          defaultPresentationFont: settings.defaultPresentationFont,
-          roleContent: { title: full.title },
-          songId: full.id,
-          songUpdatedAt: full.updatedAt
-        })
-
-        setTransientPreviewSlides(parsedSlides)
-        setActiveSlideId(parsedSlides[0]?.id || '')
-        setActiveServiceId('')
+        await previewLibrarySong(full)
       })()
     },
-    [
-      loadFullSong,
-      setTransientPreviewSlides,
-      setActiveSlideId,
-      setActiveServiceId,
-      setCenterPaneTab,
-      setPreviewBackgroundMedia,
-      setActiveLibraryTab
-    ]
+    [loadFullSong, setCenterPaneTab, setPreviewBackgroundMedia, setActiveLibraryTab]
   )
 
   const handlePreviewScripture = useCallback(
@@ -918,22 +905,27 @@ function App(): React.JSX.Element {
 
       if (scriptureSlides.length === 0) {
         if (!alreadyPreviewing) {
-          setTransientPreviewSlides(scriptureSlides)
+          usePresentationStore.getState().setTransientPreviewSlides(scriptureSlides)
         }
         setPreviewTitle(title)
         return
       }
 
-      // Scripture viewer owns the center pane — clear foreground media overlay
       clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
       setPreviewSong(null)
       setPreviewSlideDeck(null)
       setPreviewTitle(title)
-      setTransientPreviewSlides(scriptureSlides)
       const currentActiveId = presentation.activeSlideId
       const isAlreadyPreviewed = scriptureSlides.some((slide) => slide.id === currentActiveId)
-      if (!isAlreadyPreviewed) {
-        setActiveSlideId(scriptureSlides[0]?.id || '')
+      const sourceRevision =
+        scriptureSlides.length > 0
+          ? scriptureSlides.map((slide) => slide.id).join(':')
+          : `empty:${title}`
+      previewScriptureSlides(title, scriptureSlides, `scripture:${title}`, sourceRevision)
+      if (isAlreadyPreviewed) {
+        usePresentationStore.getState().setActiveSlideId(currentActiveId)
+      } else if (scriptureSlides.length > 0) {
+        usePresentationStore.getState().setActiveSlideId(scriptureSlides[0]?.id || '')
       }
 
       const activeItem = items.find((it) => it.id === activeServiceId)
@@ -957,8 +949,6 @@ function App(): React.JSX.Element {
       activeServiceId,
       selectedScripture,
       primaryTranslationId,
-      setTransientPreviewSlides,
-      setActiveSlideId,
       setActiveServiceId,
       setPreviewBackgroundMedia
     ]
@@ -1000,26 +990,11 @@ function App(): React.JSX.Element {
       setPreviewSlideDeck(deck)
       setPreviewTitle('')
 
-      const parsed = parseSlideDeckContent(deck.content, {
-        emptyFallback: { id: `${deck.id}-preview-1`, text: deck.title }
-      })
-
-      setTransientPreviewSlides(parsed.slides)
-      setLoop(parsed.loop)
-      setActiveSlideId(parsed.slides[0]?.id || '')
-      setActiveServiceId('')
+      previewLibrarySlideDeck(deck)
       setActiveLibraryTab('songs')
       setCenterPaneTab('slides')
     },
-    [
-      setTransientPreviewSlides,
-      setLoop,
-      setActiveSlideId,
-      setActiveServiceId,
-      setCenterPaneTab,
-      setPreviewBackgroundMedia,
-      setActiveLibraryTab
-    ]
+    [setCenterPaneTab, setPreviewBackgroundMedia, setActiveLibraryTab]
   )
 
   const handleDoubleClickMedia = useCallback(
