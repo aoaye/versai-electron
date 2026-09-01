@@ -103,8 +103,9 @@ describe('output payload builders', () => {
     expect(stream.template.id).toBe(audience.template.id)
   })
 
-  it('stage payload includes currentTime and omits liveBackgroundMedia and transition defaults', () => {
+  it('stage payload includes route metadata, currentTime, and service elapsed', () => {
     const payload = buildStagePayload(snapshot)
+    expect(payload.routeId).toBe('route:primary')
     expect(payload.currentTime).toEqual(snapshot.currentTime)
     expect(payload).not.toHaveProperty('liveBackgroundMedia')
     expect(payload).not.toHaveProperty('defaultTransition')

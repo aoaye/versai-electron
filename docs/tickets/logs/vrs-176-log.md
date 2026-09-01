@@ -96,3 +96,17 @@ Evidence:
 - ServiceClock: Stage-local 1Hz poll; no serviceEventStore in output sync
 - Selectors + compositor tests: `tests/unit/stageProfiles.test.ts`, `stageProfileCompositor.test.tsx`
 - Capability: `STAGE_MULTI_PROFILE_CAPABILITY`; chords deferred `STAGE_CHORD_WIDGET_DEFERRED_TO`
+
+---
+
+## Completion Summary
+
+**Shipped in PR #121** (merged 2026-09-01).
+
+Added `src/shared/stageProfiles/` — versioned profiles, widget registry, validation, migrate/normalize, built-in
+presets, duplicate/import/export, selectors, and `outputs.stage.multiProfile` key (enforcement → VRS-187).
+
+Persisted `AppSettings.stageProfiles`; `StagePayload` + `StageProfileCompositor`; Stage profile editor in Settings.
+Audience templates unchanged. Media overlay fix keeps clock/countdown during Video Playing.
+
+Deferred to VRS-177: multi-window routing, operator messages, service-time countdowns, disconnect recovery.

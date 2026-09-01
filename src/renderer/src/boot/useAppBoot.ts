@@ -33,6 +33,8 @@ export function scheduleDeferredEnabledOutputs(): void {
   const run = (): void => {
     const current = useSettingsStore.getState()
     void openEnabledOutputWindows(current.outputs, {
+      stageRoutes: current.stageRoutes,
+      stageProfiles: current.stageProfiles,
       updateAudienceDisplayId: async (displayId) => {
         const outs = useSettingsStore.getState().outputs
         if (!outs) return

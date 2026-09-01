@@ -118,6 +118,18 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['template', 'region', 'layout', 'lower third', 'display design', 'compositor']
   },
   {
+    id: 'stage-routes',
+    section: 'outputs',
+    label: 'Stage routes',
+    keywords: ['stage', 'route', 'multi', 'display', 'binding', 'disconnect', 'aux']
+  },
+  {
+    id: 'stage-messages',
+    section: 'outputs',
+    label: 'Stage operator messages',
+    keywords: ['message', 'operator', 'stage', 'announcement', 'temporary']
+  },
+  {
     id: 'stage-profiles',
     section: 'outputs',
     label: 'Stage profiles',

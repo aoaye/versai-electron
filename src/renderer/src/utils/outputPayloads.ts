@@ -23,11 +23,20 @@ import {
 import {
   buildStageWidgetDataMap,
   defaultStageProfileLibrary,
-  getActiveStageProfile,
+  getStageProfileById,
   normaliseStageProfileLibrary,
   type StageProfileLibrary,
   type StageSelectorContext
 } from '../../../shared/stageProfiles'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  defaultStageRouteLibrary,
+  getStageRoute,
+  normaliseStageRouteLibrary,
+  type StageRoute
+} from '../../../shared/stageRoutes'
+import { messageForProfile } from '../../../shared/stageMessages'
+import type { StageRuntimeSnapshot } from '../../../shared/stageRuntime'
 
 export interface OutputSnapshot {
   isBlackout: boolean
@@ -49,6 +58,7 @@ export interface OutputSnapshot {
   displayTemplates?: AppSettings['displayTemplates']
   displayTemplateAssignments?: AppSettings['displayTemplateAssignments']
   stageProfiles?: StageProfileLibrary
+  stageRoutes?: import('../../../shared/stageRoutes').StageRouteLibrary
   secondaryTranslationId?: string | null
   currentTime: Date
   /**
@@ -190,12 +200,28 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
   }
 }
 
-export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
+export function buildStagePayloadForRoute(
+  snapshot: OutputSnapshot,
+  route: StageRoute,
+  runtime?: Pick<StageRuntimeSnapshot, 'countdownDisplay' | 'message' | 'serviceMs'> | null
+): StagePayload {
   const profile = withNormalizedProfile(snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE)
   const library = snapshot.stageProfiles
     ? normaliseStageProfileLibrary(snapshot.stageProfiles)
     : defaultStageProfileLibrary()
-  const stageProfile = getActiveStageProfile(library)
+  const stageProfile = getStageProfileById(library, route.profileId)
+  const countdownDisplay = runtime?.countdownDisplay
+  const isTimerActive = countdownDisplay?.isActive ?? snapshot.isTimerActive
+  const countdownTimeLeft = countdownDisplay?.secondsLeft ?? snapshot.countdownTimeLeft
+  const serviceElapsedMs = runtime?.serviceMs ?? snapshot.serviceElapsedMs ?? null
+  const targetedMessage = messageForProfile(
+    runtime?.message ?? null,
+    route.profileId,
+    runtime?.serviceMs ?? null
+  )
+  // When runtime is provided, targeting is authoritative — never fall back to a
+  // shared snapshot message (that would leak non-targeted text to other routes).
+  const operatorMessage = runtime != null ? targetedMessage : (snapshot.operatorMessage ?? null)
   const selectorCtx: StageSelectorContext = {
     liveSlideId: snapshot.liveSlideId,
     liveSlides: snapshot.liveSlides,
@@ -203,21 +229,25 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     itemNotes: snapshot.itemNotes,
     slideNotes: snapshot.slideNotes ?? activeSlide(snapshot)?.notes,
     currentTime: snapshot.currentTime,
-    serviceElapsedMs: snapshot.serviceElapsedMs,
-    isTimerActive: snapshot.isTimerActive,
-    countdownTimeLeft: snapshot.countdownTimeLeft,
-    operatorMessage: snapshot.operatorMessage
+    serviceElapsedMs,
+    isTimerActive,
+    countdownTimeLeft,
+    operatorMessage
   }
   return {
+    routeId: route.id,
+    routeName: route.name,
+    bindingStatus: route.bindingStatus,
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
     isClear: snapshot.isClear,
     activeLiveSlide: activeSlide(snapshot),
     liveOutputText: snapshot.liveOutputText,
     isLiveScripture: isLiveScriptureFromSnapshot(snapshot),
-    isTimerActive: snapshot.isTimerActive,
-    countdownTimeLeft: snapshot.countdownTimeLeft,
+    isTimerActive,
+    countdownTimeLeft,
     currentTime: snapshot.currentTime,
+    serviceElapsedMs,
     churchLogoPath: snapshot.churchLogoPath,
     defaultPresentationFont: snapshot.defaultPresentationFont,
     translationDisplay: resolvedDisplay(snapshot, profile),
@@ -227,6 +257,27 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     widgetData: buildStageWidgetDataMap(stageProfile, selectorCtx),
     playback: snapshot.playback
   }
+}
+
+export function buildStagePayload(
+  snapshot: OutputSnapshot,
+  runtime?: Pick<StageRuntimeSnapshot, 'countdownDisplay' | 'message' | 'serviceMs'> | null
+): StagePayload {
+  const library = snapshot.stageProfiles
+    ? normaliseStageProfileLibrary(snapshot.stageProfiles)
+    : defaultStageProfileLibrary()
+  const routes = snapshot.stageRoutes
+    ? normaliseStageRouteLibrary(snapshot.stageRoutes, library.activeProfileId)
+    : defaultStageRouteLibrary(library.activeProfileId)
+  const primary = getStageRoute(routes, PRIMARY_STAGE_ROUTE_ID) ??
+    routes.routes[0] ?? {
+      id: PRIMARY_STAGE_ROUTE_ID,
+      name: 'Stage',
+      profileId: library.activeProfileId,
+      enabled: false,
+      bindingStatus: 'available' as const
+    }
+  return buildStagePayloadForRoute(snapshot, primary, runtime)
 }
 
 export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {

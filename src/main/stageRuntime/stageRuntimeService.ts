@@ -1,0 +1,86 @@
+import { BrowserWindow } from 'electron'
+import {
+  applyStageCountdownCommand,
+  computeCountdownDisplay,
+  DEFAULT_STAGE_COUNTDOWN,
+  type StageCountdown,
+  type StageCountdownCommand
+} from '../../shared/stageTimers'
+import {
+  applyStageMessageCommand,
+  type StageMessageCommand,
+  type StageOperatorMessage
+} from '../../shared/stageMessages'
+import type { StageRuntimeSnapshot } from '../../shared/stageRuntime'
+import { getServiceClockSnapshot } from '../serviceEvents/serviceClock'
+import { getMainWindow } from '../windowManager'
+
+export type { StageRuntimeSnapshot }
+
+let countdown: StageCountdown = { ...DEFAULT_STAGE_COUNTDOWN }
+let message: StageOperatorMessage | null = null
+
+function nowServiceMs(): number | null {
+  return getServiceClockSnapshot().serviceMs
+}
+
+function buildSnapshot(): StageRuntimeSnapshot {
+  const serviceMs = nowServiceMs()
+  return {
+    countdown,
+    countdownDisplay: computeCountdownDisplay(countdown, serviceMs),
+    message,
+    serviceMs,
+    updatedAtMs: Date.now()
+  }
+}
+
+function publish(): StageRuntimeSnapshot {
+  const snap = buildSnapshot()
+  const main = getMainWindow()
+  if (main && !main.isDestroyed()) {
+    main.webContents.send('stageRuntime:changed', snap)
+  }
+  return snap
+}
+
+export function getStageRuntimeSnapshot(): StageRuntimeSnapshot {
+  return buildSnapshot()
+}
+
+export function applyStageRuntimeCountdown(command: StageCountdownCommand): StageRuntimeSnapshot {
+  countdown = applyStageCountdownCommand(countdown, command, nowServiceMs())
+  return publish()
+}
+
+export function applyStageRuntimeMessage(command: StageMessageCommand): StageRuntimeSnapshot {
+  message = applyStageMessageCommand(message, command, nowServiceMs())
+  return publish()
+}
+
+/** Tick expired messages without operator action. */
+export function pruneStageRuntime(): StageRuntimeSnapshot {
+  message = applyStageMessageCommand(message, { type: 'clear_expired' }, nowServiceMs())
+  return buildSnapshot()
+}
+
+/** For tests. */
+export function resetStageRuntimeForTests(): void {
+  countdown = { ...DEFAULT_STAGE_COUNTDOWN }
+  message = null
+}
+
+export function isOperatorWebContents(contents: Electron.WebContents): boolean {
+  const main = getMainWindow()
+  return Boolean(main && !main.isDestroyed() && contents.id === main.webContents.id)
+}
+
+export function isStageRouteWebContents(contents: Electron.WebContents): boolean {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (win.webContents.id === contents.id) {
+      const url = win.webContents.getURL()
+      return url.includes('stage.html')
+    }
+  }
+  return false
+}

@@ -43,6 +43,7 @@ export {
 export {
   defaultStageProfileLibrary,
   getActiveStageProfile,
+  getStageProfileById,
   normaliseStageProfileLibrary
 } from './normalize'
 

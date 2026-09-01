@@ -252,3 +252,23 @@ export function recordOutputModeChange(args: {
     }
   ])
 }
+
+/** Audit Stage timer/message actions when a service run is ACTIVE (VRS-177). */
+export function recordStageOperatorAction(
+  action: 'stage-message' | 'stage-timer' | 'stage-route',
+  detail: string
+): void {
+  const store = useServiceEventStore.getState()
+  if (store.openRun?.status !== 'ACTIVE') return
+  store.appendBatch([
+    {
+      eventType: 'OPERATOR_ACTION',
+      source: 'OPERATOR',
+      payload: {
+        payloadVersion: 1,
+        action,
+        detail
+      }
+    }
+  ])
+}

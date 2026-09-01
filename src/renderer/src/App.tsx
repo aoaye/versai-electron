@@ -59,6 +59,7 @@ import { startPerfTimer } from './boot/perfMetrics'
 import { useAppBoot } from './boot/useAppBoot'
 import { useOutputPayloadSync } from './outputs/useOutputPayloadSync'
 import { useDisplayHotplug } from './outputs/useDisplayHotplug'
+import { useStageRuntime, useStageTimerControls } from './hooks/useStageRuntime'
 import { OutputPreviewColumn } from './components/workspace/OutputPreviewColumn'
 import { MediaBrowser } from './components/workspace/MediaBrowser'
 import { SlideEditor } from './components/workspace/SlideEditor'
@@ -287,8 +288,6 @@ function App(): React.JSX.Element {
     transientPreviewSlides,
     activeSlideId,
     liveSlideId,
-    countdownTimeLeft,
-    isTimerActive,
     setLoop,
     setTransientPreviewSlides,
     clearTransientPreviewSlides,
@@ -296,11 +295,20 @@ function App(): React.JSX.Element {
     nextSlide,
     prevSlide,
     nextPreviewSlide,
-    prevPreviewSlide,
+    prevPreviewSlide
+  } = usePresentationStore()
+  const {
+    isTimerActive,
+    countdownTimeLeft,
     startTimer,
     stopTimer,
-    resetTimer
-  } = usePresentationStore()
+    resumeTimer,
+    addTimerSeconds,
+    subtractTimerSeconds,
+    resetTimer,
+    clearTimer
+  } = useStageTimerControls()
+  useStageRuntime()
   const timerPresets = useSettingsStore((s) => s.timerPresets)
   const addTimerPreset = useSettingsStore((s) => s.addTimerPreset)
   const removeTimerPreset = useSettingsStore((s) => s.removeTimerPreset)
@@ -2147,7 +2155,11 @@ function App(): React.JSX.Element {
           timerPresets={timerPresets}
           onStartTimer={startTimer}
           onStopTimer={stopTimer}
+          onResumeTimer={resumeTimer}
+          onAddTimerSeconds={addTimerSeconds}
+          onSubtractTimerSeconds={subtractTimerSeconds}
           onResetTimer={resetTimer}
+          onClearTimer={clearTimer}
           onRemoveTimerPreset={removeTimerPreset}
           onAddTimerPreset={addTimerPreset}
           onNotify={toast}
