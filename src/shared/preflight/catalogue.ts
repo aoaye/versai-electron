@@ -11,6 +11,11 @@ import type { StageRouteLibrary } from '../stageRoutes/types'
 import { countEnabledRoutes } from '../stageRoutes/normalize'
 import type { NdiRuntimeStatus } from '../ndi/types'
 import type { AudioRoutingEngineStatus } from '../audioRouting/types'
+import {
+  summarizeEntitlementSnapshot,
+  resolveEntitlementOperationalState
+} from '../entitlements/lifecycleDisplay'
+import type { PublicEntitlementSnapshot } from '../entitlements/types'
 
 export type PreflightSeverity = 'ready' | 'warning' | 'blocked_for_capability' | 'unavailable'
 
@@ -69,6 +74,18 @@ export interface ProductionPreflightContext {
   timecodeConfigured: boolean
   timecodeLocked: boolean | null
   decisions: Readonly<Record<string, EntitlementDecision>>
+  /** Optional public entitlement snapshot fields for the entitlements.snapshot row (VRS-189). */
+  entitlementSnapshot?: Pick<
+    PublicEntitlementSnapshot,
+    | 'product'
+    | 'status'
+    | 'errorCode'
+    | 'errorDetail'
+    | 'issuedAtMs'
+    | 'refreshAtMs'
+    | 'offlineValidUntilMs'
+    | 'context'
+  > | null
 }
 
 function decisionAllowed(
@@ -322,13 +339,30 @@ export function buildProductionPreflightReport(
   }
 
   // Entitlements summary
+  const entitlementDetail = ctx.entitlementSnapshot
+    ? summarizeEntitlementSnapshot(ctx.entitlementSnapshot, ctx.nowMs)
+    : 'Current decisions are shown above. Starting Service freezes allowed local capabilities for this run (VRS-188).'
+  const operational = ctx.entitlementSnapshot
+    ? resolveEntitlementOperationalState(ctx.entitlementSnapshot, ctx.nowMs)
+    : 'ready'
+  const entitlementSeverity: PreflightSeverity =
+    operational === 'error' ||
+    operational === 'offline' ||
+    operational === 'stale' ||
+    ctx.entitlementSnapshot?.product.lifecycle === 'expired' ||
+    ctx.entitlementSnapshot?.product.lifecycle === 'revoked_device' ||
+    ctx.entitlementSnapshot?.product.lifecycle === 'payment_issue' ||
+    ctx.entitlementSnapshot?.product.lifecycle === 'quota_limited'
+      ? 'warning'
+      : 'ready'
   results.push({
     id: 'entitlements.snapshot',
     subsystem: 'entitlements',
-    severity: 'ready',
-    title: 'Entitlements',
-    detail:
-      'Current decisions are shown above. Starting Service freezes allowed local capabilities for this run (VRS-188).',
+    severity: entitlementSeverity,
+    title: ctx.entitlementSnapshot
+      ? `Entitlements — ${ctx.entitlementSnapshot.product.displayName}`
+      : 'Entitlements',
+    detail: `${entitlementDetail} Starting Service freezes allowed local capabilities for this run (VRS-188).`,
     configured: true,
     blockingCore: false
   })

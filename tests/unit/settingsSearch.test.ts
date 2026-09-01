@@ -93,6 +93,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-audio-vad-sensitivity')).toBe(true)
   })
 
+  it('matches entitlement / plan keywords to account', () => {
+    const result = resolveSettingsSearch('entitlement')
+    expect(result.section).toBe('account')
+    expect(result.matchingIds?.has('account-plan')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

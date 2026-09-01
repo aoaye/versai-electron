@@ -27,7 +27,8 @@ interface ProductionPreflightState {
 
 async function collectReport(): Promise<ProductionPreflightReport> {
   const settings = useSettingsStore.getState()
-  const decisions = useEntitlementStore.getState().snapshot.decisions
+  const entitlementSnap = useEntitlementStore.getState().snapshot
+  const decisions = entitlementSnap.decisions
   const profiles = normaliseStageProfileLibrary(settings.stageProfiles)
   const routes = settings.stageRoutes
     ? normaliseStageRouteLibrary(settings.stageRoutes, profiles.activeProfileId)
@@ -64,7 +65,17 @@ async function collectReport(): Promise<ProductionPreflightReport> {
     recordingStorageWritable: null,
     timecodeConfigured: false,
     timecodeLocked: null,
-    decisions
+    decisions,
+    entitlementSnapshot: {
+      product: entitlementSnap.product,
+      status: entitlementSnap.status,
+      errorCode: entitlementSnap.errorCode,
+      errorDetail: entitlementSnap.errorDetail,
+      issuedAtMs: entitlementSnap.issuedAtMs,
+      refreshAtMs: entitlementSnap.refreshAtMs,
+      offlineValidUntilMs: entitlementSnap.offlineValidUntilMs,
+      context: entitlementSnap.context
+    }
   })
 }
 

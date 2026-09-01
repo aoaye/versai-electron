@@ -17,20 +17,27 @@ const EMPTY_SNAPSHOT: PublicEntitlementSnapshot = Object.freeze({
   product: {
     productId: 'product:core-free',
     displayName: 'Core',
-    lifecycle: 'core' as const
+    lifecycle: 'core' as const,
+    description: null,
+    manageUrl: null,
+    billingManagedBy: null
   },
   status: 'ready' as const,
   errorCode: null,
   errorDetail: null,
   issuedAtMs: null,
+  refreshAtMs: null,
   expiresAtMs: null,
   offlineValidUntilMs: null,
-  decisions: {}
+  decisions: {},
+  usageObservations: Object.freeze([])
 })
 
 interface EntitlementState {
   snapshot: PublicEntitlementSnapshot
   hydrated: boolean
+  /** Wall clock when the snapshot was last applied in the renderer (for stale/offline labels). */
+  receivedAtMs: number
   runDeferred: import('../../../shared/capabilities/runSnapshot').RunCapabilityDeferredChange | null
   setSnapshot: (snapshot: PublicEntitlementSnapshot) => void
   setRunDeferred: (
@@ -41,8 +48,9 @@ interface EntitlementState {
 export const useEntitlementStore = create<EntitlementState>((set) => ({
   snapshot: EMPTY_SNAPSHOT,
   hydrated: false,
+  receivedAtMs: 0,
   runDeferred: null,
-  setSnapshot: (snapshot) => set({ snapshot, hydrated: true }),
+  setSnapshot: (snapshot) => set({ snapshot, hydrated: true, receivedAtMs: Date.now() }),
   setRunDeferred: (runDeferred) => set({ runDeferred })
 }))
 
@@ -63,7 +71,8 @@ export function isCapabilityAllowedForLiveSessionInStore(
 }
 
 export function explainCapabilityInStore(key: CapabilityKey): CapabilityExplanation {
-  const decision = getCapabilityDecisionFromStore(key) ?? {
+  const snapshot = useEntitlementStore.getState().snapshot
+  const decision = snapshot.decisions[key] ?? {
     outcome: 'UNKNOWN' as const,
     reason: 'unknown_key' as const,
     key,
@@ -71,7 +80,9 @@ export function explainCapabilityInStore(key: CapabilityKey): CapabilityExplanat
     remaining: null,
     detail: 'Capability decision unavailable'
   }
-  return explainCapabilityDecision(decision)
+  return explainCapabilityDecision(decision, {
+    upgradeUrl: snapshot.product.manageUrl ?? null
+  })
 }
 
 export function useCapabilityDecision(key: CapabilityKey): {
@@ -82,6 +93,7 @@ export function useCapabilityDecision(key: CapabilityKey): {
 } {
   const hydrated = useEntitlementStore((s) => s.hydrated)
   const decision = useEntitlementStore((s) => s.snapshot.decisions[key] ?? null)
+  const manageUrl = useEntitlementStore((s) => s.snapshot.product.manageUrl ?? null)
   const explanation = explainCapabilityDecision(
     decision ?? {
       outcome: 'UNKNOWN',
@@ -90,7 +102,8 @@ export function useCapabilityDecision(key: CapabilityKey): {
       limit: null,
       remaining: null,
       detail: 'Capability decision unavailable'
-    }
+    },
+    { upgradeUrl: manageUrl }
   )
   return {
     allowed: explanation.available,

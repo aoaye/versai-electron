@@ -268,6 +268,8 @@ export interface VersaiAppApi {
   installUpdate: () => Promise<IpcResponse<void>>
   exportBackup: () => Promise<IpcResponse<void>>
   importBackup: () => Promise<IpcResponse<void>>
+  /** HTTPS + allowlisted provider manage URLs only (VRS-189). */
+  openExternal: (url: string) => Promise<IpcResponse<{ href: string }>>
 }
 
 export interface VersaiDiagnosticsApi {
@@ -356,6 +358,8 @@ export interface VersaiEntitlementsApi {
     scenario: import('../entitlements').FixtureEntitlementScenario
   ) => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
   getProviderKind: () => Promise<IpcResponse<import('../entitlements').EntitlementProviderKind>>
+  /** True only in unpackaged builds — fixture QA UI must gate on this. */
+  fixturesAllowed: () => Promise<IpcResponse<boolean>>
   getRunDeferredChange: () => Promise<
     IpcResponse<import('../capabilities/runSnapshot').RunCapabilityDeferredChange | null>
   >

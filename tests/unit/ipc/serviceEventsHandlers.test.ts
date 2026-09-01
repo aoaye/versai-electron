@@ -42,9 +42,11 @@ jest.mock('../../../src/main/entitlements/entitlementService', () => ({
     errorCode: null,
     errorDetail: null,
     issuedAtMs: null,
+    refreshAtMs: null,
     expiresAtMs: null,
     offlineValidUntilMs: null,
-    decisions: {}
+    decisions: {},
+    usageObservations: []
   })
 }))
 
