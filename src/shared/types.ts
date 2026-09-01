@@ -803,7 +803,8 @@ export type {
   VersaiEntitlementsApi,
   VersaiStreamApi,
   VersaiTranscriptionApi,
-  VersaiWindowApi
+  VersaiWindowApi,
+  VersaiWorkspacePopoutApi
 } from './ipc/versaiApi'
 
 export interface SlideInfo {

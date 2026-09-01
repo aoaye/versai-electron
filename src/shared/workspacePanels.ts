@@ -40,7 +40,7 @@ export interface WorkspacePanelDefinition {
   floatable: boolean
   /** Group maximize / restore allowed. */
   maximizable: boolean
-  /** OS pop-out window eligibility (VRS-195). Always false until then. */
+  /** OS pop-out window eligibility (VRS-195). */
   popOutEligible: boolean
   defaultRegion: WorkspacePanelDefaultRegion
   /** Default collapsed on first run (Live transcript). */
@@ -59,7 +59,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     closePolicy: 'hide',
     floatable: true,
     maximizable: true,
-    popOutEligible: false,
+    popOutEligible: true,
     defaultRegion: 'left',
     defaultCollapsed: false,
     errorArea: 'service'
@@ -74,7 +74,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     closePolicy: 'hide',
     floatable: true,
     maximizable: true,
-    popOutEligible: false,
+    popOutEligible: true,
     defaultRegion: 'left',
     defaultCollapsed: false,
     errorArea: 'database'
@@ -104,7 +104,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     closePolicy: 'required',
     floatable: true,
     maximizable: true,
-    popOutEligible: false,
+    popOutEligible: true,
     defaultRegion: 'center',
     defaultCollapsed: false,
     errorArea: 'editors'
@@ -119,7 +119,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     closePolicy: 'hide',
     floatable: true,
     maximizable: true,
-    popOutEligible: false,
+    popOutEligible: true,
     defaultRegion: 'right',
     defaultCollapsed: false,
     errorArea: 'displays'
@@ -134,7 +134,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     closePolicy: 'hide',
     floatable: true,
     maximizable: true,
-    popOutEligible: false,
+    popOutEligible: true,
     defaultRegion: 'bottom',
     defaultCollapsed: false,
     errorArea: 'media'

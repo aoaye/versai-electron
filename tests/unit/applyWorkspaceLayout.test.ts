@@ -82,10 +82,10 @@ describe('applyWorkspaceLayoutSnapshot (VRS-193)', () => {
     expect(state.added).toContain('editor-viewer')
   })
 
-  it('strips popoutGroups from captured Dockview JSON', () => {
+  it('retains popoutGroups in captured Dockview JSON', () => {
     const { api } = createMockApi()
     const json = captureWorkspaceLayoutDockview(api)
-    expect(json.popoutGroups).toBeUndefined()
+    expect(json.popoutGroups).toEqual([{ id: 'pop' }])
     expect(json.panels).toBeTruthy()
   })
 })

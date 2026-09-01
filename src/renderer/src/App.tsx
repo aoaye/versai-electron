@@ -75,6 +75,8 @@ import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
+import { useWorkspacePopoutSync } from './workspace/useWorkspacePopoutSync'
+import type { WorkspacePopoutPersistedMeta } from '../../shared/workspacePopoutBounds'
 import type { WorkspacePanelId } from '../../shared/workspacePanels'
 import { WORKSPACE_PANEL_IDS } from '../../shared/workspacePanels'
 import type { WorkspaceLayoutSnapshot } from '../../shared/workspaceLayoutSnapshot'
@@ -396,6 +398,24 @@ function App(): React.JSX.Element {
     },
     [updateWorkspaceLayout]
   )
+  const handleWorkspacePopoutsMetaChange = useCallback(
+    (popouts: WorkspacePopoutPersistedMeta[]) => {
+      const current = useSettingsStore.getState().workspaceLayout
+      if (!current) return
+      void updateWorkspaceLayout({
+        ...current,
+        popouts,
+        presetOrigin: 'custom',
+        updatedAt: Date.now()
+      })
+    },
+    [updateWorkspaceLayout]
+  )
+  useWorkspacePopoutSync({
+    theme,
+    layoutSnapshot: workspaceLayout,
+    onPopoutsMetaChange: handleWorkspacePopoutsMetaChange
+  })
 
   const serviceOpenRun = useServiceEventStore((s) => s.openRun)
   const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)

@@ -68,6 +68,11 @@ import type {
   EmbeddingModelTier,
   RetrievalModelSnapshot
 } from '../types'
+import type {
+  WorkspacePopoutBounds,
+  WorkspacePopoutPersistedMeta,
+  WorkspacePopoutRelativeBounds
+} from '../workspacePopoutBounds'
 
 export interface VersaiStreamApi {
   openWindow: (displayId?: number, options?: { transparent?: boolean }) => Promise<void>
@@ -291,6 +296,29 @@ export interface VersaiDiagnosticsApi {
       arrayBuffers: number
     }>
   >
+}
+
+export interface VersaiWorkspacePopoutApi {
+  getPopoutUrl: () => Promise<IpcResponse<string>>
+  setPendingBounds: (entries: WorkspacePopoutPersistedMeta[]) => Promise<IpcResponse<void>>
+  list: () => Promise<
+    IpcResponse<Array<{ groupId: string; displayId: number; bounds: WorkspacePopoutBounds }>>
+  >
+  broadcastTheme: (theme: 'dark' | 'light' | 'system') => Promise<IpcResponse<void>>
+  relocateAll: () => Promise<IpcResponse<void>>
+  closeAll: (options?: { redock?: boolean }) => Promise<IpcResponse<void>>
+  onBoundsChanged: (
+    callback: (
+      entries: Array<{
+        groupId: string
+        displayId: number
+        bounds: WorkspacePopoutBounds
+        relativeBounds: WorkspacePopoutRelativeBounds
+      }>
+    ) => void
+  ) => () => void
+  onRedockAll: (callback: () => void) => () => void
+  onThemeSync: (callback: (theme: 'dark' | 'light' | 'system') => void) => () => void
 }
 
 export interface VersaiWindowApi {
@@ -640,4 +668,5 @@ export interface VersaiAPI {
   retrieval: VersaiRetrievalApi
   slides: VersaiSlidesApi
   media: VersaiMediaApi
+  workspacePopout: VersaiWorkspacePopoutApi
 }
