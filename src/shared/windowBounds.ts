@@ -3,9 +3,9 @@ import type { WindowState } from './types'
 /**
  * Main-window floor after VRS-090 shrink guards + header degradation.
  *
- * Width: 320px left + 300px right + a usable center column + `main` padding/borders.
- * Height: TitleBar + workspace header + footer + padding + 260px bottom browser
- * + LeftPanelStack 150px×2 with room for the no-plan banner.
+ * Width: usable Dockview columns for Agenda, Library, Editor, and Preview.
+ * Height: TitleBar + workspace header + footer + padding + Media Browser strip
+ * with room for the no-plan banner.
  * Matches the existing store default so older 1024×768 restores stay valid.
  */
 export const MAIN_WINDOW_MIN_WIDTH = 1024

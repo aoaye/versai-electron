@@ -63,8 +63,7 @@ export interface ServiceFlowProps {
   onClearAll?: () => void
   onApplyTemplate?: () => void
   onSaveTemplate?: () => void
-  dragHandle?: React.ReactNode
-  collapseControl?: React.ReactNode
+  /** @deprecated Dockview owns visibility — kept for collapse tests until callers drop it. */
   collapsed?: boolean
   /** VRS-061: frequently used songs when the flow is empty */
   suggestedSongs?: { id: string; title: string }[]

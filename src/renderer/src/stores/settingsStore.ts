@@ -14,12 +14,7 @@ import {
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
 import { normalizeScriptureBrowseMode } from '../../../shared/scriptureBrowseMode'
-import {
-  DEFAULT_PANEL_STATES,
-  mergePanelStates,
-  normalizePanelStates,
-  panelStatesEqual
-} from '../../../shared/panelStates'
+import { DEFAULT_PANEL_STATES, normalizePanelStates } from '../../../shared/panelStates'
 import {
   DEFAULT_LEFT_PANEL_COLLAPSED,
   DEFAULT_LEFT_PANEL_ORDER,
@@ -171,15 +166,10 @@ export interface SettingsState {
   ) => Promise<{ ok: true } | { ok: false; error: string }>
   replaceWorkspaceUserPreset: (id: string, snapshot: WorkspaceLayoutSnapshot) => Promise<void>
   deleteWorkspaceUserPreset: (id: string) => Promise<void>
-  updatePanelStates: (
-    states: Partial<Record<keyof PanelStates, Partial<PanelStates[keyof PanelStates]>>>
-  ) => Promise<void>
   addRecentProject: (project: ProjectMetadata) => Promise<void>
   clearRecentProjects: () => Promise<void>
   addTimerPreset: (seconds: number) => Promise<void>
   removeTimerPreset: (seconds: number) => Promise<void>
-  setLeftPanelOrder: (order: string[]) => Promise<void>
-  setLeftPanelCollapsed: (id: LeftPanelId, collapsed: boolean) => Promise<void>
   setQuickAccessCollapsed: (section: QuickAccessSection, collapsed: boolean) => Promise<void>
   reconcileTranslations: (installedIds: readonly string[]) => Promise<void>
   setPrimaryTranslation: (id: string, installedIds: readonly string[]) => Promise<void>
@@ -746,14 +736,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     await window.api.settings.update({ workspaceUserPresets, activeWorkflowPresetId })
   },
 
-  updatePanelStates: async (states) => {
-    const current = get().panelStates
-    const updated = mergePanelStates(current, states)
-    if (panelStatesEqual(current, updated)) return
-    set({ panelStates: updated })
-    await window.api.settings.update({ panelStates: updated })
-  },
-
   addRecentProject: async (project) => {
     const current = get().recentProjects
     // Remove if already exists by path to avoid duplicates
@@ -780,18 +762,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const updated = get().timerPresets.filter((p) => p !== seconds)
     set({ timerPresets: updated })
     await window.api.settings.update({ timerPresets: updated })
-  },
-
-  setLeftPanelOrder: async (order) => {
-    const leftPanelOrder = normalizeLeftPanelOrder(order)
-    set({ leftPanelOrder })
-    await window.api.settings.update({ leftPanelOrder })
-  },
-
-  setLeftPanelCollapsed: async (id, collapsed) => {
-    const leftPanelCollapsed = { ...get().leftPanelCollapsed, [id]: collapsed }
-    set({ leftPanelCollapsed })
-    await window.api.settings.update({ leftPanelCollapsed })
   },
 
   setQuickAccessCollapsed: async (section, collapsed) => {

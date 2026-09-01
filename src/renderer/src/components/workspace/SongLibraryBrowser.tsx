@@ -38,8 +38,7 @@ interface SongLibraryBrowserProps {
   activeTab: 'songs' | 'scriptures'
   onTabChange: (tab: 'songs' | 'scriptures') => void
   selectedSongId?: string
-  dragHandle?: React.ReactNode
-  collapseControl?: React.ReactNode
+  /** @deprecated Dockview owns visibility — kept for collapse tests until callers drop it. */
   collapsed?: boolean
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
