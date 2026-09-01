@@ -80,6 +80,10 @@ import type { WorkspacePopoutPersistedMeta } from '../../shared/workspacePopoutB
 import type { WorkspacePanelId } from '../../shared/workspacePanels'
 import { WORKSPACE_PANEL_IDS } from '../../shared/workspacePanels'
 import type { WorkspaceLayoutSnapshot } from '../../shared/workspaceLayoutSnapshot'
+import {
+  createBuiltinWorkflowLayoutSnapshot,
+  type BuiltinWorkflowPresetId
+} from '../../shared/workspaceLayoutPresets'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
@@ -285,10 +289,16 @@ function App(): React.JSX.Element {
   const [workspaceActivePanelId, setWorkspaceActivePanelId] = useState<WorkspacePanelId | null>(
     'editor-viewer'
   )
+  const [outputPreviewVisible, setOutputPreviewVisible] = useState(true)
+  const [editorFocusActive, setEditorFocusActive] = useState(false)
   const handleDockviewControllerReady = useCallback(
     (controller: DockviewWorkspaceController | null) => {
       dockviewControllerRef.current = controller
       setWorkspaceActivePanelId(controller?.getActivePanelId() ?? null)
+      if (controller) {
+        setOutputPreviewVisible(controller.isOutputPreviewVisible())
+        setEditorFocusActive(controller.isEditorFocusActive())
+      }
     },
     []
   )
@@ -308,6 +318,10 @@ function App(): React.JSX.Element {
   }, [])
   const handleWorkspacePresenceChange = useCallback((ids: WorkspacePanelId[]) => {
     setWorkspacePresentPanelIds(ids)
+    const controller = dockviewControllerRef.current
+    if (controller) {
+      setOutputPreviewVisible(controller.isOutputPreviewVisible())
+    }
   }, [])
   const handleWorkspaceActivePanelChange = useCallback((id: WorkspacePanelId | null) => {
     setWorkspaceActivePanelId(id)
@@ -365,13 +379,19 @@ function App(): React.JSX.Element {
     useOutputStore()
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
   const {
-    panelStates,
     recentProjects,
     startupBehavior,
     updateSettings,
     updateWorkspaceLayout,
     resetWorkspaceLayout,
     workspaceLayout,
+    workspaceUserPresets,
+    activeWorkflowPresetId,
+    setActiveWorkflowPresetId,
+    saveWorkspaceUserPreset,
+    renameWorkspaceUserPreset,
+    replaceWorkspaceUserPreset,
+    deleteWorkspaceUserPreset,
     addRecentProject,
     shortcuts,
     defaultLocation,
@@ -388,15 +408,21 @@ function App(): React.JSX.Element {
     if (!confirmed) return
     if (dockviewControllerRef.current) {
       dockviewControllerRef.current.resetLayout()
+      void setActiveWorkflowPresetId('default-live')
+      setEditorFocusActive(false)
       return
     }
     void resetWorkspaceLayout()
-  }, [resetWorkspaceLayout])
+    setEditorFocusActive(false)
+  }, [resetWorkspaceLayout, setActiveWorkflowPresetId])
   const handleWorkspaceLayoutSnapshotChange = useCallback(
     (snapshot: WorkspaceLayoutSnapshot) => {
+      if (snapshot.presetOrigin === 'custom') {
+        void setActiveWorkflowPresetId(null)
+      }
       void updateWorkspaceLayout(snapshot)
     },
-    [updateWorkspaceLayout]
+    [updateWorkspaceLayout, setActiveWorkflowPresetId]
   )
   const handleWorkspacePopoutsMetaChange = useCallback(
     (popouts: WorkspacePopoutPersistedMeta[]) => {
@@ -416,6 +442,104 @@ function App(): React.JSX.Element {
     layoutSnapshot: workspaceLayout,
     onPopoutsMetaChange: handleWorkspacePopoutsMetaChange
   })
+  const handleApplyBuiltinWorkflowPreset = useCallback(
+    (presetId: BuiltinWorkflowPresetId) => {
+      const snapshot = createBuiltinWorkflowLayoutSnapshot(presetId)
+      dockviewControllerRef.current?.applyLayoutSnapshot(snapshot)
+      void updateWorkspaceLayout(snapshot)
+      void setActiveWorkflowPresetId(presetId)
+      setEditorFocusActive(false)
+    },
+    [updateWorkspaceLayout, setActiveWorkflowPresetId]
+  )
+  const handleApplyUserWorkflowPreset = useCallback(
+    (presetId: string) => {
+      const preset = workspaceUserPresets.find((p) => p.id === presetId)
+      if (!preset) return
+      dockviewControllerRef.current?.applyLayoutSnapshot(preset.snapshot)
+      const appliedSnapshot: WorkspaceLayoutSnapshot = {
+        ...preset.snapshot,
+        updatedAt: Date.now(),
+        presetOrigin: 'custom'
+      }
+      void updateWorkspaceLayout(appliedSnapshot)
+      void setActiveWorkflowPresetId(presetId)
+      setEditorFocusActive(false)
+    },
+    [workspaceUserPresets, updateWorkspaceLayout, setActiveWorkflowPresetId]
+  )
+  const handleSaveWorkflowPreset = useCallback(async () => {
+    const name = window.prompt('Save current layout as preset:')
+    if (!name) return
+    const snapshot = dockviewControllerRef.current?.captureWorkingLayoutSnapshot()
+    if (!snapshot) {
+      toast('Workspace is not ready to save a layout.', 'warning')
+      return
+    }
+    const result = await saveWorkspaceUserPreset(name, snapshot)
+    if (!result.ok) {
+      toast(result.error, 'warning')
+      return
+    }
+    toast(`Saved layout preset “${result.preset.name}”.`, 'success')
+  }, [saveWorkspaceUserPreset, toast])
+  const handleRenameWorkflowPreset = useCallback(
+    async (presetId: string) => {
+      const preset = workspaceUserPresets.find((p) => p.id === presetId)
+      if (!preset) return
+      const name = window.prompt('Rename preset:', preset.name)
+      if (!name) return
+      const result = await renameWorkspaceUserPreset(presetId, name)
+      if (!result.ok) {
+        toast(result.error, 'warning')
+        return
+      }
+      toast('Preset renamed.', 'success')
+    },
+    [workspaceUserPresets, renameWorkspaceUserPreset, toast]
+  )
+  const handleReplaceWorkflowPreset = useCallback(
+    async (presetId: string) => {
+      const preset = workspaceUserPresets.find((p) => p.id === presetId)
+      if (!preset) return
+      const confirmed = window.confirm(
+        `Replace “${preset.name}” with the current panel arrangement?`
+      )
+      if (!confirmed) return
+      const snapshot = dockviewControllerRef.current?.captureWorkingLayoutSnapshot()
+      if (!snapshot) {
+        toast('Workspace is not ready to capture the current layout.', 'warning')
+        return
+      }
+      await replaceWorkspaceUserPreset(presetId, snapshot)
+      toast(`Replaced preset “${preset.name}”.`, 'success')
+    },
+    [workspaceUserPresets, replaceWorkspaceUserPreset, toast]
+  )
+  const handleDeleteWorkflowPreset = useCallback(
+    async (presetId: string) => {
+      const preset = workspaceUserPresets.find((p) => p.id === presetId)
+      if (!preset) return
+      const confirmed = window.confirm(`Delete preset “${preset.name}”?`)
+      if (!confirmed) return
+      await deleteWorkspaceUserPreset(presetId)
+      toast('Preset deleted.', 'info')
+    },
+    [workspaceUserPresets, deleteWorkspaceUserPreset, toast]
+  )
+  const handleToggleOutput = useCallback(() => {
+    const controller = dockviewControllerRef.current
+    if (!controller) return
+    setOutputPreviewVisible(controller.toggleOutputPreview())
+    setEditorFocusActive(false)
+    void setActiveWorkflowPresetId(null)
+  }, [setActiveWorkflowPresetId])
+  const handleToggleEditorFocus = useCallback(() => {
+    const controller = dockviewControllerRef.current
+    if (!controller) return
+    const active = controller.toggleEditorFocus()
+    setEditorFocusActive(active)
+  }, [])
 
   const serviceOpenRun = useServiceEventStore((s) => s.openRun)
   const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)
@@ -2182,16 +2306,6 @@ function App(): React.JSX.Element {
 
   const projectName = activeProject?.name || 'No Active Plan'
 
-  const isOutputVisible = !panelStates?.right.collapsed
-  const handleToggleOutput = (): void => {
-    // Remapped to Dockview in VRS-194 — do not dual-write legacy panelStates.
-  }
-
-  const isEditorFocused = panelStates?.left.collapsed && panelStates?.bottom.collapsed
-  const handleToggleEditorFocus = (): void => {
-    // Remapped to Dockview in VRS-194 — do not dual-write legacy panelStates.
-  }
-
   return (
     <>
       <div className="w-full min-w-0 min-h-0 h-screen bg-background text-text-primary flex flex-col overflow-hidden relative">
@@ -2205,10 +2319,10 @@ function App(): React.JSX.Element {
           canUndo={canUndo()}
           canRedo={canRedo()}
           onToggleMonitor={handleToggleOutput}
-          isMonitorActive={isOutputVisible}
+          isMonitorActive={outputPreviewVisible}
           onToggleTextTool={handleToggleEditorFocus}
-          isTextToolActive={isEditorFocused}
-          layoutViewControlsEnabled={false}
+          isTextToolActive={editorFocusActive}
+          layoutViewControlsEnabled
           onOpenSettings={() => setIsSettingsModalOpen(true)}
           onCheckUpdates={() => toast('Checking for updates...', 'info')}
         />
@@ -2234,11 +2348,19 @@ function App(): React.JSX.Element {
           defaultTransitionDuration={defaultTransitionDuration}
           onTransitionChange={(t) => updateSettings({ defaultTransition: t })}
           onDurationChange={(ms) => updateSettings({ defaultTransitionDuration: ms })}
-          isOutputVisible={isOutputVisible}
+          isOutputVisible={outputPreviewVisible}
           onToggleOutput={handleToggleOutput}
-          isEditorFocused={isEditorFocused}
+          isEditorFocused={editorFocusActive}
           onToggleEditorFocus={handleToggleEditorFocus}
-          layoutViewControlsEnabled={false}
+          layoutViewControlsEnabled
+          activeWorkflowPresetId={activeWorkflowPresetId}
+          workspaceUserPresets={workspaceUserPresets}
+          onApplyBuiltinWorkflowPreset={handleApplyBuiltinWorkflowPreset}
+          onApplyUserWorkflowPreset={handleApplyUserWorkflowPreset}
+          onSaveWorkflowPreset={handleSaveWorkflowPreset}
+          onRenameWorkflowPreset={handleRenameWorkflowPreset}
+          onReplaceWorkflowPreset={handleReplaceWorkflowPreset}
+          onDeleteWorkflowPreset={handleDeleteWorkflowPreset}
           workspacePresentPanelIds={workspacePresentPanelIds}
           workspaceActivePanelId={workspaceActivePanelId}
           onSelectWorkspacePanel={handleSelectWorkspacePanel}

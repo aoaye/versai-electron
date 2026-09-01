@@ -7,21 +7,32 @@ import { migrateLegacyWorkspaceLayout } from '../../src/shared/workspaceLayoutSn
 
 function createMockApi(options?: { fromJSONThrows?: boolean }): {
   api: DockviewApi
-  state: { cleared: number; fromJSONCalls: unknown[]; added: string[] }
+  state: { cleared: number; fromJSONCalls: unknown[]; added: string[]; closed: string[] }
 } {
-  const state = { cleared: 0, fromJSONCalls: [] as unknown[], added: [] as string[] }
-  const panels = new Map<string, { id: string }>()
+  const state = {
+    cleared: 0,
+    fromJSONCalls: [] as unknown[],
+    added: [] as string[],
+    closed: [] as string[]
+  }
+  const panels = new Map<string, { id: string; api: Record<string, unknown> }>()
 
   const api = {
+    width: 1200,
+    height: 800,
     clear: () => {
       state.cleared += 1
       panels.clear()
       state.added = []
+      state.closed = []
     },
     fromJSON: (json: unknown) => {
       if (options?.fromJSONThrows) throw new Error('fromJSON-failed')
       state.fromJSONCalls.push(json)
-      panels.set('editor-viewer', { id: 'editor-viewer' })
+      panels.set('editor-viewer', {
+        id: 'editor-viewer',
+        api: { setSize: (): void => undefined, setConstraints: (): void => undefined }
+      })
     },
     toJSON: () => ({
       panels: { 'editor-viewer': { id: 'editor-viewer' } },
@@ -32,8 +43,12 @@ function createMockApi(options?: { fromJSONThrows?: boolean }): {
       const panel = {
         id: opts.id,
         api: {
+          close: () => state.closed.push(opts.id),
           setSize: (): void => undefined,
-          setConstraints: (): void => undefined
+          setConstraints: (): void => undefined,
+          setActive: (): void => undefined,
+          maximize: (): void => undefined,
+          isMaximized: () => false
         }
       }
       panels.set(opts.id, panel)
@@ -46,7 +61,7 @@ function createMockApi(options?: { fromJSONThrows?: boolean }): {
   return { api, state }
 }
 
-describe('applyWorkspaceLayoutSnapshot (VRS-193)', () => {
+describe('applyWorkspaceLayoutSnapshot (VRS-193 / VRS-194)', () => {
   it('falls back to default when snapshot is missing', () => {
     const { api, state } = createMockApi()
     const result = applyWorkspaceLayoutSnapshot(api, null)
@@ -54,6 +69,19 @@ describe('applyWorkspaceLayoutSnapshot (VRS-193)', () => {
     expect(result.reason).toBe('missing-snapshot')
     expect(state.cleared).toBeGreaterThan(0)
     expect(state.added).toContain('editor-viewer')
+  })
+
+  it('applies builtin workflow preset markers', () => {
+    const { api, state } = createMockApi()
+    const result = applyWorkspaceLayoutSnapshot(api, {
+      schemaVersion: 1,
+      presetOrigin: 'default',
+      updatedAt: 1,
+      dockview: { __versaiBuiltinPreset: 'media', version: 1 }
+    })
+    expect(result.ok).toBe(true)
+    expect(result.usedFallback).toBe(false)
+    expect(state.closed).toContain('live-transcript')
   })
 
   it('applies legacy migration via buildDefaultDockviewLayout', () => {

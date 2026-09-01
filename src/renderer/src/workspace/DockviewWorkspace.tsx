@@ -56,6 +56,14 @@ export type DockviewWorkspaceController = {
   floatActive: () => void
   hideActive: () => void
   resetLayout: () => void
+  applyLayoutSnapshot: (snapshot: WorkspaceLayoutSnapshot) => void
+  captureLayoutSnapshot: () => WorkspaceLayoutSnapshot | null
+  /** Layout to persist/save — pre-focus snapshot while Editor Focus is active. */
+  captureWorkingLayoutSnapshot: () => WorkspaceLayoutSnapshot | null
+  toggleOutputPreview: () => boolean
+  isOutputPreviewVisible: () => boolean
+  toggleEditorFocus: () => boolean
+  isEditorFocusActive: () => boolean
   isPresent: (id: WorkspacePanelId) => boolean
   getPresentIds: () => WorkspacePanelId[]
   getActivePanelId: () => WorkspacePanelId | null
@@ -119,6 +127,8 @@ export function DockviewWorkspace({
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const suppressPersistRef = useRef(false)
   const lastEmittedSnapshotRef = useRef<WorkspaceLayoutSnapshot | null>(null)
+  const editorFocusReturnRef = useRef<WorkspaceLayoutSnapshot | null>(null)
+  const editorFocusActiveRef = useRef(false)
 
   const publishPresence = useCallback(
     (api: DockviewApi) => {
@@ -153,12 +163,14 @@ export function DockviewWorkspace({
   const schedulePersist = useCallback(
     (api: DockviewApi) => {
       if (suppressPersistRef.current) return
+      if (editorFocusActiveRef.current) return
       const gen = persistGenRef.current
       clearPersistTimer()
       persistTimerRef.current = setTimeout(() => {
         persistTimerRef.current = null
         if (gen !== persistGenRef.current) return
         if (suppressPersistRef.current) return
+        if (editorFocusActiveRef.current) return
         captureAndEmit(api, 'custom')
       }, WORKSPACE_LAYOUT_PERSIST_DEBOUNCE_MS)
     },
@@ -236,8 +248,100 @@ export function DockviewWorkspace({
   const resetLayout = useCallback(() => {
     const api = apiRef.current
     if (!api) return
+    editorFocusActiveRef.current = false
+    editorFocusReturnRef.current = null
     applySnapshot(api, createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true }))
   }, [applySnapshot])
+
+  const clearEditorFocusState = useCallback(() => {
+    editorFocusActiveRef.current = false
+    editorFocusReturnRef.current = null
+  }, [])
+
+  const applyLayoutSnapshot = useCallback(
+    (snapshot: WorkspaceLayoutSnapshot) => {
+      const api = apiRef.current
+      if (!api) return
+      clearEditorFocusState()
+      applySnapshot(api, snapshot)
+    },
+    [applySnapshot, clearEditorFocusState]
+  )
+
+  const captureLayoutSnapshot = useCallback((): WorkspaceLayoutSnapshot | null => {
+    const api = apiRef.current
+    if (!api) return null
+    return {
+      schemaVersion: 1,
+      presetOrigin: 'custom',
+      updatedAt: Date.now(),
+      dockview: captureWorkspaceLayoutDockview(api)
+    }
+  }, [])
+
+  const captureWorkingLayoutSnapshot = useCallback((): WorkspaceLayoutSnapshot | null => {
+    if (editorFocusActiveRef.current && editorFocusReturnRef.current) {
+      return editorFocusReturnRef.current
+    }
+    return captureLayoutSnapshot()
+  }, [captureLayoutSnapshot])
+
+  const isOutputPreviewVisible = useCallback(() => {
+    return Boolean(apiRef.current?.getPanel('output-preview'))
+  }, [])
+
+  const toggleOutputPreview = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return false
+    clearEditorFocusState()
+    const panel = api.getPanel('output-preview')
+    if (panel) {
+      panel.api.close()
+      publishPresence(api)
+      schedulePersist(api)
+      return false
+    }
+    focusOrRevealWorkspacePanel(api, 'output-preview')
+    publishPresence(api)
+    schedulePersist(api)
+    return true
+  }, [clearEditorFocusState, publishPresence, schedulePersist])
+
+  const isEditorFocusActive = useCallback(() => editorFocusActiveRef.current, [])
+
+  const toggleEditorFocus = useCallback(() => {
+    const api = apiRef.current
+    if (!api) return false
+
+    if (editorFocusActiveRef.current) {
+      const saved = editorFocusReturnRef.current
+      editorFocusActiveRef.current = false
+      editorFocusReturnRef.current = null
+      if (saved) {
+        applySnapshot(api, saved)
+        captureAndEmit(api, 'custom')
+      } else {
+        const editor = api.getPanel('editor-viewer')
+        if (editor?.api.isMaximized()) editor.api.exitMaximized()
+      }
+      return false
+    }
+
+    const captured = captureLayoutSnapshot()
+    if (captured) {
+      editorFocusReturnRef.current = captured
+    }
+    editorFocusActiveRef.current = true
+    clearPersistTimer()
+    persistGenRef.current += 1
+    const editor = api.getPanel('editor-viewer')
+    if (editor && !editor.api.isMaximized()) {
+      editor.api.maximize()
+    } else if (!editor) {
+      focusOrRevealWorkspacePanel(api, 'editor-viewer').api.maximize()
+    }
+    return true
+  }, [applySnapshot, captureAndEmit, captureLayoutSnapshot, clearPersistTimer])
 
   useEffect(() => {
     if (!onControllerReady) return
@@ -252,6 +356,13 @@ export function DockviewWorkspace({
       floatActive,
       hideActive,
       resetLayout,
+      applyLayoutSnapshot,
+      captureLayoutSnapshot,
+      captureWorkingLayoutSnapshot,
+      toggleOutputPreview,
+      isOutputPreviewVisible,
+      toggleEditorFocus,
+      isEditorFocusActive,
       isPresent: (id) => Boolean(api.getPanel(id)),
       getPresentIds: () => collectPresentIds(api),
       getActivePanelId: () => {
@@ -267,6 +378,13 @@ export function DockviewWorkspace({
     floatActive,
     hideActive,
     resetLayout,
+    applyLayoutSnapshot,
+    captureLayoutSnapshot,
+    captureWorkingLayoutSnapshot,
+    toggleOutputPreview,
+    isOutputPreviewVisible,
+    toggleEditorFocus,
+    isEditorFocusActive,
     onControllerReady
   ])
 
@@ -335,7 +453,7 @@ export function DockviewWorkspace({
     return () => {
       clearPersistTimer()
       const api = apiRef.current
-      if (api && !suppressPersistRef.current) {
+      if (api && !suppressPersistRef.current && !editorFocusActiveRef.current) {
         captureAndEmit(api, 'custom')
       }
     }

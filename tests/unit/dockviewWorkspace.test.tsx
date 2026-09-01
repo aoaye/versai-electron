@@ -161,6 +161,16 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(src).toMatch(/onLayoutSnapshotChange/)
   })
 
+  it('skips debounced persist while Editor Focus is active (VRS-194)', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../../src/renderer/src/workspace/DockviewWorkspace.tsx'),
+      'utf8'
+    )
+    expect(src).toMatch(/editorFocusActiveRef\.current\) return/)
+    expect(src).toMatch(/toggleEditorFocus/)
+    expect(src).toMatch(/editorFocusReturnRef/)
+  })
+
   it('restores from a provided layout snapshot on ready', async () => {
     const onChange = jest.fn()
     const snapshot = {

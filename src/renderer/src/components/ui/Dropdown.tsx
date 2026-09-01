@@ -18,6 +18,10 @@ export interface DropdownItem {
   shortcut?: string
   disabled?: boolean
   separatorBefore?: boolean
+  /** Secondary line for layout/preset menus (VRS-194). */
+  description?: string
+  /** Show active indicator for the current selection. */
+  active?: boolean
 }
 
 export interface DropdownProps {
@@ -58,15 +62,27 @@ export const Dropdown: React.FC<DropdownProps> = ({
               <DropdownMenuItem
                 disabled={item.disabled}
                 onClick={item.onClick}
+                title={item.description}
                 className={cn(
-                  'flex items-center gap-xs text-xs font-semibold cursor-pointer',
+                  'flex items-start gap-xs text-xs font-semibold cursor-pointer',
                   item.variant === 'danger'
                     ? 'text-action-danger focus:text-action-danger focus:bg-action-danger/10'
-                    : 'text-text-primary hover:bg-background-secondary focus:bg-background-secondary'
+                    : 'text-text-primary hover:bg-background-secondary focus:bg-background-secondary',
+                  item.active && 'bg-background-secondary/80'
                 )}
               >
-                {item.icon && <span className="flex items-center">{item.icon}</span>}
-                <span className="flex-1">{item.label}</span>
+                {item.icon && <span className="flex items-center pt-[1px]">{item.icon}</span>}
+                <span className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                  <span className={cn('leading-tight', item.active && 'text-action-primary')}>
+                    {item.active ? '● ' : ''}
+                    {item.label}
+                  </span>
+                  {item.description ? (
+                    <span className="text-[10px] font-normal leading-snug text-text-muted">
+                      {item.description}
+                    </span>
+                  ) : null}
+                </span>
                 {item.shortcut ? (
                   <DropdownMenuShortcut>{item.shortcut}</DropdownMenuShortcut>
                 ) : null}
