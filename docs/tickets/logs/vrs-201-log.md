@@ -1,0 +1,41 @@
+# VRS-201 — Coordinate documents with Preview, Live, persistence, and recovery
+
+**Ticket:** VRS-201  
+**Epic:** 36 — Multi-Document Workspace  
+**Status:** In progress  
+**Updated:** 2026-09-01
+
+---
+
+## Design Review
+
+**Date:** 2026-09-01  
+**Verdict:** Proceed — one ticket, two ordered phases (Preview/Live bridges, then recovery/reconciliation).
+
+### Blast radius
+
+| Area                | Paths                                                                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Shared contracts    | `presentationSource.ts`, `documentSessionRecovery.ts`, `documentSessionSnapshot.ts`, `workspaceLayoutSnapshot.ts`, `AutosaveSession` |
+| Presentation        | `presentationStore.ts`, `previewSlides.ts`, `goLiveSequences.ts`, `usePresentLive.ts`                                                |
+| Document bridge     | `documentPresentationBridge.ts`, adapter recovery hooks, `documentWorkspaceStore.ts`                                                 |
+| App / workspace     | `App.tsx`, `DockviewWorkspace.tsx`, `applyWorkspaceLayout.ts`, `reconcileDocumentWorkspace.ts`                                       |
+| Autosave / recovery | `autosave/engine.ts`, `useAutosaveSession.ts`, `useAppBoot.ts`, main autosave/crash recovery                                         |
+| Tests               | presentation, restore, document workspace, bridge, recovery, e2e go-live extensions                                                  |
+
+### Duplication check
+
+Extend `selectPreviewSlides` and `goLiveSequences`; keep `documentWorkspaceStore.buildSessionSnapshot` for descriptors only. Recovery drafts live in a separate artifact, not settings/layout JSON. Refactor App preview handlers into `documentPresentationBridge`.
+
+### Edge cases
+
+Focus must not change Preview/Live; present copies immutable live payload; stale preview when source edited; crash restores bounded dirty drafts with stable session IDs; layout reset prompts before discarding dirty sessions; missing resources become placeholders.
+
+### Test plan
+
+Unit: preview source, bridge, recovery round-trip, reconciliation ordering, adapter drafts. Integration: multi-doc preview/take isolation, crash restore, layout reset guard. Gates pass.
+
+### Implementation phases
+
+1. **Phase A:** Preview/Live source contracts, document preview/present actions, stale UI, decouple focus from preview selection.
+2. **Phase B:** `DocumentSessionRecoverySnapshot`, autosave/discard wiring, Dockview binding capture, `reconcileDocumentWorkspace`, layout-reset dirty guard.
