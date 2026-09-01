@@ -2,6 +2,8 @@ import React from 'react'
 import { DockviewDefaultTab, type IDockviewPanelHeaderProps } from 'dockview-react'
 import { X } from '@phosphor-icons/react'
 import { getWorkspacePanelDefinition, isWorkspacePanelId } from '../../../shared/workspacePanels'
+import { isDocumentPanelId } from '../../../shared/documentSession'
+import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { canHideWorkspacePanel } from './workspacePanelActions'
 
 export interface VersaiDockviewTabProps extends IDockviewPanelHeaderProps {
@@ -16,10 +18,16 @@ export function VersaiDockviewTab({
   ...props
 }: VersaiDockviewTabProps): React.JSX.Element {
   const panelId = props.api.id
+  const documentSession = useDocumentWorkspaceStore((s) => {
+    if (!isDocumentPanelId(panelId)) return null
+    const sessionId = panelId.slice(4)
+    return s.sessions[sessionId] ?? null
+  })
   const registryTitle = isWorkspacePanelId(panelId)
     ? getWorkspacePanelDefinition(panelId).title
-    : props.api.title
-  const hideClose = !canHideWorkspacePanel(panelId)
+    : (documentSession?.title ?? props.api.title)
+  const isDocumentPanel = isDocumentPanelId(panelId)
+  const hideClose = isDocumentPanel ? false : !canHideWorkspacePanel(panelId)
   const isActive = props.api.isActive
 
   return (
@@ -40,8 +48,8 @@ export function VersaiDockviewTab({
         <button
           type="button"
           className="versai-dockview-tab__hide shrink-0"
-          title={`Hide ${registryTitle}`}
-          aria-label={`Hide ${registryTitle}`}
+          title={isDocumentPanel ? `Close ${registryTitle}` : `Hide ${registryTitle}`}
+          aria-label={isDocumentPanel ? `Close ${registryTitle}` : `Hide ${registryTitle}`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()

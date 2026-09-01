@@ -44,6 +44,9 @@ import {
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
 import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
+import { isDocumentPanelId } from '../../../shared/documentSession'
+import { DOCUMENT_PANEL_DEFINITIONS } from '../../../shared/documentPanels'
+import { DocumentPanelHost } from './DocumentPanelHost'
 
 export const WORKSPACE_LAYOUT_PERSIST_DEBOUNCE_MS = 400
 
@@ -77,6 +80,8 @@ export interface DockviewWorkspaceProps {
   onControllerReady?: (controller: DockviewWorkspaceController | null) => void
   onPresenceChange?: (presentIds: WorkspacePanelId[]) => void
   onActivePanelChange?: (panelId: WorkspacePanelId | null) => void
+  /** When false, document panel close/hide is blocked (VRS-198). */
+  onBeforeDocumentPanelRemove?: (panelId: string) => Promise<boolean>
 }
 
 const WorkspacePanelsContext = createContext<DockviewWorkspacePanels | null>(null)
@@ -100,7 +105,8 @@ export function DockviewWorkspace({
   onLayoutSnapshotChange,
   onControllerReady,
   onPresenceChange,
-  onActivePanelChange
+  onActivePanelChange,
+  onBeforeDocumentPanelRemove
 }: DockviewWorkspaceProps): React.JSX.Element {
   const theme = useMemo(() => createVersaiDockviewTheme(), [])
   const liveVisibleRef = useRef(liveTranscriptVisible)
@@ -210,10 +216,19 @@ export function DockviewWorkspace({
     [captureAndEmit, clearPersistTimer, publishPresence]
   )
 
-  const hidePanel = useCallback((panel: IDockviewPanel) => {
-    if (!canHideWorkspacePanel(panel.id) || !isWorkspacePanelId(panel.id)) return
-    panel.api.close()
-  }, [])
+  const hidePanel = useCallback(
+    async (panel: IDockviewPanel) => {
+      if (isDocumentPanelId(panel.id)) {
+        const allowed = (await onBeforeDocumentPanelRemove?.(panel.id)) ?? true
+        if (!allowed) return
+        panel.api.close()
+        return
+      }
+      if (!canHideWorkspacePanel(panel.id) || !isWorkspacePanelId(panel.id)) return
+      panel.api.close()
+    },
+    [onBeforeDocumentPanelRemove]
+  )
 
   const focusOrReveal = useCallback(
     (id: WorkspacePanelId) => {
@@ -474,6 +489,20 @@ export function DockviewWorkspace({
             tabIndex={-1}
           >
             {node}
+          </div>
+        )
+      }
+    }
+    for (const def of DOCUMENT_PANEL_DEFINITIONS) {
+      const componentKey = def.componentKey
+      map[componentKey] = function DocumentPanelContent(props: IDockviewPanelProps) {
+        return (
+          <div
+            className="@container flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-background outline-none"
+            data-workspace-panel={props.api.id}
+            tabIndex={-1}
+          >
+            <DocumentPanelHost panelId={props.api.id} />
           </div>
         )
       }
