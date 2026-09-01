@@ -279,6 +279,16 @@ export interface KeyboardShortcuts {
   clear: string
   save: string
   search: string
+  focusAgenda: string
+  focusLibrary: string
+  focusLiveTranscript: string
+  focusEditorViewer: string
+  focusOutputPreview: string
+  focusMediaBrowser: string
+  toggleOutputPreview: string
+  toggleEditorFocus: string
+  maximizeActivePanel: string
+  cycleWorkspacePanel: string
 }
 
 export interface TemplateItemSpec {

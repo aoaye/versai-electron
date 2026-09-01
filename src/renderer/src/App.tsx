@@ -73,6 +73,7 @@ import {
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
+import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
 import { useWorkspacePopoutSync } from './workspace/useWorkspacePopoutSync'
@@ -2263,7 +2264,14 @@ function App(): React.JSX.Element {
     nextPreviewSlide,
     prevPreviewSlide,
     slides: previewSlides,
-    setActiveSlideId
+    setActiveSlideId,
+    onFocusWorkspacePanel: handleSelectWorkspacePanel,
+    onToggleOutputPreview: handleToggleOutput,
+    onToggleEditorFocus: handleToggleEditorFocus,
+    onMaximizeActiveWorkspacePanel: handleMaximizeActiveWorkspacePanel,
+    onCycleWorkspacePanel: () => undefined,
+    workspacePresentPanelIds,
+    workspaceActivePanelId
   })
 
   useAppBoot({
@@ -2318,11 +2326,28 @@ function App(): React.JSX.Element {
           onRedo={redo}
           canUndo={canUndo()}
           canRedo={canRedo()}
-          onToggleMonitor={handleToggleOutput}
-          isMonitorActive={outputPreviewVisible}
-          onToggleTextTool={handleToggleEditorFocus}
-          isTextToolActive={editorFocusActive}
-          layoutViewControlsEnabled
+          workspaceMenu={
+            <WorkspaceMenu
+              presentIds={workspacePresentPanelIds}
+              activePanelId={workspaceActivePanelId}
+              activeWorkflowPresetId={activeWorkflowPresetId}
+              editorFocusActive={editorFocusActive}
+              userPresets={workspaceUserPresets}
+              outputPreviewVisible={outputPreviewVisible}
+              onSelectPanel={handleSelectWorkspacePanel}
+              onMaximizeActive={handleMaximizeActiveWorkspacePanel}
+              onFloatActive={handleFloatActiveWorkspacePanel}
+              onHideActive={handleHideActiveWorkspacePanel}
+              onResetLayout={handleResetWorkspaceLayout}
+              onApplyBuiltinWorkflowPreset={handleApplyBuiltinWorkflowPreset}
+              onToggleEditorFocus={handleToggleEditorFocus}
+              onApplyUserWorkflowPreset={handleApplyUserWorkflowPreset}
+              onSaveWorkflowPreset={handleSaveWorkflowPreset}
+              onToggleOutputPreview={handleToggleOutput}
+              shortcuts={shortcuts}
+              menuTriggerClassName="px-2xs py-[4px] h-auto rounded-sm text-[11px] font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary transition-colors cursor-default"
+            />
+          }
           onOpenSettings={() => setIsSettingsModalOpen(true)}
           onCheckUpdates={() => toast('Checking for updates...', 'info')}
         />

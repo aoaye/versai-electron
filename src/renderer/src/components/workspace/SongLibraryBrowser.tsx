@@ -192,8 +192,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
   activeTab,
   onTabChange,
   selectedSongId,
-  dragHandle,
-  collapseControl,
   collapsed = false,
   onPreviewScripture,
   onAddScriptureToFlow,
@@ -325,10 +323,8 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onPointerDownCapture={ensureSongsLoaded}
     >
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-xs">
-          {dragHandle}
-          {collapseControl}
-          <div className="flex items-center gap-sm ml-xs">
+        <div className="flex items-center gap-sm min-w-0">
+          <div className="flex items-center gap-sm">
             <Button
               type="button"
               variant="ghost"

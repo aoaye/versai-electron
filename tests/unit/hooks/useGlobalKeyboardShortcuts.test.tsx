@@ -263,4 +263,15 @@ describe('handleGlobalKeyDown', () => {
     expect(d.setActiveSlideId).toHaveBeenCalledWith('s1')
     expect(DEFAULT_SHORTCUTS.nextSlide).toBe('ArrowRight')
   })
+
+  it('focuses workspace panels via workspace shortcuts (VRS-196)', () => {
+    const onFocusWorkspacePanel = jest.fn()
+    const d = deps({
+      onFocusWorkspacePanel,
+      workspacePresentPanelIds: ['service-flow', 'editor-viewer'],
+      workspaceActivePanelId: 'service-flow'
+    })
+    handleGlobalKeyDown(key({ key: '4', ctrlKey: true, altKey: true }), d)
+    expect(onFocusWorkspacePanel).toHaveBeenCalledWith('editor-viewer')
+  })
 })

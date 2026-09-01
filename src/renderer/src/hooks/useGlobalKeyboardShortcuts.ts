@@ -1,12 +1,15 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import type { KeyboardShortcuts, OutputMode, ProjectSlide } from '../../../shared/types'
+import type { WorkspacePanelId } from '../../../shared/workspacePanels'
+import { WORKSPACE_PANEL_IDS } from '../../../shared/workspacePanels'
 import type { ToastType } from '../components/ui/Toast'
 import {
   JUMP_SLIDE_ACTIONS,
   jumpSlideIndex,
   matchShortcut,
   mergeWithDefaults,
-  resolveJumpSlideIndex
+  resolveJumpSlideIndex,
+  type ShortcutActionId
 } from '../../../shared/keyboardShortcuts'
 import { useKeyboardScopeState } from '../keyboard/KeyboardScopeContext'
 import {
@@ -43,6 +46,13 @@ export interface GlobalKeyboardShortcutDeps {
   setActiveSlideId: (id: string) => void
   activeScope?: KeyboardScopeId | null
   getScopeHandlers?: (id: KeyboardScopeId) => KeyboardScopeHandlers | undefined
+  onFocusWorkspacePanel?: (id: WorkspacePanelId) => void
+  onToggleOutputPreview?: () => void
+  onToggleEditorFocus?: () => void
+  onMaximizeActiveWorkspacePanel?: () => void
+  onCycleWorkspacePanel?: () => void
+  workspacePresentPanelIds?: readonly WorkspacePanelId[]
+  workspaceActivePanelId?: WorkspacePanelId | null
 }
 
 function dispatchScopedHandlers(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): boolean {
@@ -53,6 +63,77 @@ function dispatchScopedHandlers(e: KeyboardEvent, deps: GlobalKeyboardShortcutDe
   for (const [chord, handler] of Object.entries(handlers)) {
     if (matchShortcut(e, chord) && handler(e)) return true
   }
+  return false
+}
+
+function handleWorkspaceShortcuts(e: KeyboardEvent, deps: GlobalKeyboardShortcutDeps): boolean {
+  const {
+    shortcuts,
+    onFocusWorkspacePanel,
+    onToggleOutputPreview,
+    onToggleEditorFocus,
+    onMaximizeActiveWorkspacePanel,
+    onCycleWorkspacePanel,
+    workspacePresentPanelIds = [],
+    workspaceActivePanelId = null
+  } = deps
+  if (
+    !onFocusWorkspacePanel &&
+    !onToggleOutputPreview &&
+    !onToggleEditorFocus &&
+    !onMaximizeActiveWorkspacePanel &&
+    !onCycleWorkspacePanel
+  ) {
+    return false
+  }
+
+  const activeShortcuts = mergeWithDefaults(shortcuts)
+  const focusMap: Array<[ShortcutActionId, WorkspacePanelId]> = [
+    ['focusAgenda', 'service-flow'],
+    ['focusLibrary', 'library-browser'],
+    ['focusLiveTranscript', 'live-transcript'],
+    ['focusEditorViewer', 'editor-viewer'],
+    ['focusOutputPreview', 'output-preview'],
+    ['focusMediaBrowser', 'media-browser']
+  ]
+
+  for (const [actionId, panelId] of focusMap) {
+    if (matchShortcut(e, activeShortcuts[actionId])) {
+      e.preventDefault()
+      onFocusWorkspacePanel?.(panelId)
+      return true
+    }
+  }
+
+  if (onToggleOutputPreview && matchShortcut(e, activeShortcuts.toggleOutputPreview)) {
+    e.preventDefault()
+    onToggleOutputPreview()
+    return true
+  }
+
+  if (onToggleEditorFocus && matchShortcut(e, activeShortcuts.toggleEditorFocus)) {
+    e.preventDefault()
+    onToggleEditorFocus()
+    return true
+  }
+
+  if (onMaximizeActiveWorkspacePanel && matchShortcut(e, activeShortcuts.maximizeActivePanel)) {
+    e.preventDefault()
+    onMaximizeActiveWorkspacePanel()
+    return true
+  }
+
+  if (onCycleWorkspacePanel && matchShortcut(e, activeShortcuts.cycleWorkspacePanel)) {
+    e.preventDefault()
+    const present = WORKSPACE_PANEL_IDS.filter((id) => workspacePresentPanelIds.includes(id))
+    if (present.length === 0) return true
+    const currentIdx = workspaceActivePanelId ? present.indexOf(workspaceActivePanelId) : -1
+    const next = present[(currentIdx + 1) % present.length]
+    onFocusWorkspacePanel?.(next)
+    onCycleWorkspacePanel()
+    return true
+  }
+
   return false
 }
 
@@ -115,6 +196,15 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 
   if (dispatchScopedHandlers(e, deps)) {
     e.preventDefault()
+    return
+  }
+
+  if (
+    activeScope !== 'text-entry' &&
+    activeScope !== 'deck-editor' &&
+    activeScope !== 'display-template-editor' &&
+    handleWorkspaceShortcuts(e, deps)
+  ) {
     return
   }
 

@@ -397,8 +397,6 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   onClearAll,
   onApplyTemplate,
   onSaveTemplate,
-  dragHandle,
-  collapseControl,
   collapsed = false,
   suggestedSongs = [],
   onAddSuggestedSong,
@@ -430,27 +428,18 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
       data-testid="service-flow"
       className="@container flex h-full min-h-0 w-full flex-col bg-background-elevated select-none"
     >
-      {/* Header */}
-      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
+      {/* Toolbar — actions only; panel title lives on Dockview tab (VRS-196) */}
+      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-end shrink-0">
         <div className="flex items-center gap-xs">
-          {dragHandle}
-          {collapseControl}
-          <span
-            className={`text-[10px] font-black uppercase tracking-widest text-text-muted ${PANE_DENSITY_CLASS.labelVisible}`}
-          >
-            Agenda
-          </span>
           {isOpeningProject && (
             <span
-              className="text-[9px] font-semibold text-action-primary animate-pulse"
+              className="text-[9px] font-semibold text-action-primary animate-pulse mr-xs"
               data-testid="opening-project-indicator"
             >
               <span className={PANE_DENSITY_CLASS.compactOnly}>Opening…</span>
               <span className={PANE_DENSITY_CLASS.comfortableOnly}>Opening project…</span>
             </span>
           )}
-        </div>
-        <div className="flex items-center gap-xs">
           {onUndo && (
             <Button
               variant="ghost"
