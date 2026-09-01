@@ -177,7 +177,14 @@ export function useDisplayHotplug(opts: {
             void window.api.audience.openWindow(audienceReopen)
           }
           for (const reopen of routesToReopen) {
-            void openStageRouteAndSync(reopen.routeId, reopen.displayId)
+            void openStageRouteAndSync(reopen.routeId, reopen.displayId).then((opened) => {
+              if (!opened) {
+                toast(
+                  `Could not reopen Stage route ${reopen.routeId} — check entitlements.`,
+                  'warning'
+                )
+              }
+            })
           }
         })
       }

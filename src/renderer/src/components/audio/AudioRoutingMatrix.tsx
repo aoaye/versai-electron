@@ -14,6 +14,8 @@ import {
   type AudioSourceBusId
 } from '../../../../shared/audioRouting'
 import { getAudioRoutingEngine } from '../../audio/audioRoutingEngine'
+import { useCapabilityDecision } from '../../stores/entitlementStore'
+import { CapabilityLockHint } from '../capabilities/CapabilityLockHint'
 import {
   Button,
   Input,
@@ -46,10 +48,14 @@ async function listOutputDevices(): Promise<OutputDeviceOption[]> {
 
 /**
  * One-device multichannel routing matrix (VRS-181).
- * Soft-capability gated; never creates aggregate multi-device outputs.
+ * Entitlement-gated via audio.routing.multichannel; never creates aggregate multi-device outputs.
  */
 export const AudioRoutingMatrix: React.FC<AudioRoutingMatrixProps> = ({ library, onChange }) => {
-  const hasCapability = true // soft-unblock until VRS-187
+  const {
+    allowed: hasCapability,
+    explanation,
+    lockMessage
+  } = useCapabilityDecision(AUDIO_ROUTING_MULTICHANNEL_CAPABILITY)
   const [devices, setDevices] = useState<OutputDeviceOption[]>([])
   const [status, setStatus] = useState<AudioRoutingEngineStatus | null>(null)
   const [toneArmed, setToneArmed] = useState(false)
@@ -90,7 +96,7 @@ export const AudioRoutingMatrix: React.FC<AudioRoutingMatrixProps> = ({ library,
 
   const setEnabled = async (enabled: boolean): Promise<void> => {
     if (enabled && !isAudioRoutingActivationAllowed(hasCapability)) {
-      setNotice('Multichannel routing requires audio.routing.multichannel')
+      setNotice(lockMessage || 'Multichannel routing requires audio.routing.multichannel')
       return
     }
     if (enabled && !profile.device) {
@@ -272,8 +278,10 @@ export const AudioRoutingMatrix: React.FC<AudioRoutingMatrixProps> = ({ library,
         <div className="flex items-center gap-2xs self-end pb-1">
           <Switch
             checked={!!profile.enabled}
+            disabled={!profile.enabled && !isAudioRoutingActivationAllowed(hasCapability)}
             onCheckedChange={(v) => void setEnabled(v)}
             aria-label="Enable multichannel routing"
+            aria-describedby={!explanation.available ? 'audio-routing-lock' : undefined}
             data-testid="audio-routing-enable"
             data-capability-gate={AUDIO_ROUTING_MULTICHANNEL_CAPABILITY}
           />
@@ -308,6 +316,7 @@ export const AudioRoutingMatrix: React.FC<AudioRoutingMatrixProps> = ({ library,
           {notice}
         </p>
       )}
+      <CapabilityLockHint id="audio-routing-lock" explanation={explanation} />
 
       <div className="overflow-x-auto border border-border-subtle rounded-md">
         <table className="text-[9px] w-full border-collapse">

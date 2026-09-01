@@ -4,12 +4,14 @@
  */
 
 import {
+  AUDIO_ROUTING_MULTICHANNEL_CAPABILITY,
   AUDIO_SOURCE_BUSES,
   buildBusGainMatrix,
   type AudioRoutingEngineStatus,
   type AudioRoutingProfile,
   type AudioSourceBusId
 } from '../../../shared/audioRouting'
+import { isCapabilityAllowedInStore } from '../stores/entitlementStore'
 
 const TEST_TONE_TIMEOUT_MS = 10_000
 const METER_INTERVAL_MS = 100
@@ -65,6 +67,10 @@ export class AudioRoutingEngine {
   }
 
   async activate(profile: AudioRoutingProfile): Promise<AudioRoutingEngineStatus> {
+    if (!isCapabilityAllowedInStore(AUDIO_ROUTING_MULTICHANNEL_CAPABILITY)) {
+      this.setPhase('inactive', 'Multichannel routing requires audio.routing.multichannel')
+      return this.getStatus()
+    }
     await this.deactivate('restarting', { preserveGeneration: true })
     this.profile = profile
     if (!profile.device?.deviceId) {

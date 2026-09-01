@@ -23,9 +23,6 @@ const FRAME_QUEUE_CAP = 2
 const RECONNECT_BUDGET = 3
 const CAPTURE_SLACK_MS = 4
 
-/** Soft-unblock until VRS-187: product path treats capability as granted. */
-const PRODUCT_HAS_NDI_CAPABILITY = true
-
 function emptyDiagnostics(partial?: Partial<NdiRuntimeDiagnostics>): NdiRuntimeDiagnostics {
   return {
     framesAccepted: 0,
@@ -69,7 +66,7 @@ export class NdiOutputService {
   private unsubscribePcm: (() => void) | null = null
   private reconnectAttempts = 0
   private wantsRunning = false
-  private hasCapability = PRODUCT_HAS_NDI_CAPABILITY
+  private hasCapability = false
   private lastSenderDropped = 0
 
   subscribe(listener: NdiStatusListener): () => void {

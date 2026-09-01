@@ -90,7 +90,8 @@ import {
   useScriptureStore,
   useSlideStore,
   useServiceEventStore,
-  useServiceRecordingStore
+  useServiceRecordingStore,
+  startEntitlementStoreSync
 } from './stores'
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
@@ -346,6 +347,10 @@ function App(): React.JSX.Element {
       .getState()
       .setPlanHints(activeProject?.name ?? null, activeProject?.id ?? null)
   }, [activeProject?.id, activeProject?.name])
+
+  useEffect(() => {
+    return startEntitlementStoreSync()
+  }, [])
 
   useEffect(() => {
     if (serviceOpenRun?.status !== 'ACTIVE') return

@@ -12,6 +12,8 @@ export interface IpcResponse<T = unknown> {
   error?: {
     message: string
     code?: string
+    /** Present when code is CAPABILITY_DENIED (VRS-187). */
+    capability?: import('./capabilities/enforce').CapabilityExplanation
   }
 }
 
@@ -678,6 +680,7 @@ export {
 export type {
   CapabilityCatalogue,
   CapabilityDefinition,
+  CapabilityExplanation,
   CapabilityKey,
   CapabilityScope,
   CapabilityUnavailableBehaviour,
@@ -691,15 +694,22 @@ export type {
 } from './capabilities'
 export {
   CAPABILITY_CATALOGUE_FORMAT_VERSION,
+  CAPABILITY_DENIED_IPC_CODE,
   CORE_FREE_CAPABILITY_KEYS,
   FIXTURE_PRODUCT_MAPPINGS,
+  CapabilityDeniedError,
   buildCapabilityCatalogue,
   buildCoreFreeDefinitions,
   buildProductionCapabilityDefinitions,
   evaluateCapability,
+  explainCapabilityDecision,
+  formatCapabilityLockMessage,
   isCapabilityAllowed,
+  isCapabilityDecisionAllowed,
   isCoreFreeCapabilityKey,
-  mergeCatalogueWithCoreBaseline
+  mergeCatalogueWithCoreBaseline,
+  requireCapability,
+  toIpcCapabilityError
 } from './capabilities'
 
 export type {

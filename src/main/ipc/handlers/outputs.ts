@@ -11,6 +11,10 @@ import {
   getStreamWindow
 } from '../../windowManager'
 import { PRIMARY_STAGE_ROUTE_ID } from '../../../shared/stageRoutes'
+import {
+  assertStageMultiRouteAllowed,
+  stageMultiRouteDeniedResponse
+} from '../../entitlements/stageCapabilityGate'
 
 export function registerOutputHandlers(): void {
   ipcMain.on('audience:sync-payload', (_event, payload) => {
@@ -45,12 +49,30 @@ export function registerOutputHandlers(): void {
   })
 
   ipcMain.handle('stage:open', async (_event, displayId?: number) => {
+    try {
+      assertStageMultiRouteAllowed(PRIMARY_STAGE_ROUTE_ID)
+    } catch (err) {
+      const denied = stageMultiRouteDeniedResponse(err)
+      if (denied) return denied
+      throw err
+    }
     createStageWindow(displayId)
+    return { success: true, data: { routeId: PRIMARY_STAGE_ROUTE_ID } }
   })
 
   ipcMain.handle('stage:openRoute', async (_event, routeId: string, displayId?: number) => {
-    if (typeof routeId !== 'string' || !routeId) return
+    if (typeof routeId !== 'string' || !routeId) {
+      return { success: false, error: { message: 'Invalid stage route id' } }
+    }
+    try {
+      assertStageMultiRouteAllowed(routeId)
+    } catch (err) {
+      const denied = stageMultiRouteDeniedResponse(err)
+      if (denied) return denied
+      throw err
+    }
     createStageRouteWindow(routeId, displayId)
+    return { success: true, data: { routeId } }
   })
 
   ipcMain.handle('stage:close', async () => {
