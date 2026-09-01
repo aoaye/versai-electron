@@ -118,6 +118,20 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['template', 'region', 'layout', 'lower third', 'display design', 'compositor']
   },
   {
+    id: 'stage-profiles',
+    section: 'outputs',
+    label: 'Stage profiles',
+    keywords: [
+      'stage',
+      'confidence',
+      'widget',
+      'next slide',
+      'countdown',
+      'worship leader',
+      'stage profile'
+    ]
+  },
+  {
     id: 'song-library',
     section: 'media',
     label: 'Song Library Data',

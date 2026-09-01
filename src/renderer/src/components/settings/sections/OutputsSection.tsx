@@ -6,6 +6,7 @@ import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { Button } from '@/components/ui/Button'
 import { DisplayTemplateEditor } from '../../displayTemplateEditor'
+import { StageProfileEditor } from '../../stageProfileEditor'
 
 export interface OutputsSectionProps {
   matchingIds: Set<string> | null
@@ -61,6 +62,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const { outputs, updateSettings } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
+  const [stageProfileEditorOpen, setStageProfileEditorOpen] = useState(false)
 
   const applyDisplayAssignment = (
     roleId: 'audience' | 'stage' | 'stream',
@@ -227,6 +229,28 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         <DisplayTemplateEditor
           isOpen={templateEditorOpen}
           onClose={() => setTemplateEditorOpen(false)}
+        />
+      </SettingsRow>
+
+      <SettingsRow id="stage-profiles" visible={show('stage-profiles')}>
+        <span className="text-xs font-semibold text-text-secondary">Stage profiles</span>
+        <p className="text-[10px] text-text-muted">
+          Semantic Stage widgets (current/next, notes, clocks, messages) independent of Audience
+          templates. One active profile is Core Free; multi-active uses outputs.stage.multiProfile.
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          className="mt-2xs h-8 text-xs"
+          data-testid="open-stage-profile-editor"
+          data-capability-gate="none"
+          onClick={() => setStageProfileEditorOpen(true)}
+        >
+          Open Stage profile editor
+        </Button>
+        <StageProfileEditor
+          isOpen={stageProfileEditorOpen}
+          onClose={() => setStageProfileEditorOpen(false)}
         />
       </SettingsRow>
     </SettingsSectionChrome>

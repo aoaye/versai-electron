@@ -82,10 +82,12 @@ describe('output rendering parity', () => {
     expect(container.textContent).toContain(direct.trim())
   })
 
-  it('stage payload carries a resolved display template', () => {
+  it('stage payload carries a resolved display template and stage profile', () => {
     const stage = buildStagePayload(snapshot)
     expect(stage.template).toBeDefined()
     expect(stage.template.regions.some((r) => r.role === 'body')).toBe(true)
     expect(stage.profile).not.toHaveProperty('layout')
+    expect(stage.stageProfile.id).toBe('builtin:stage-confidence')
+    expect(stage.widgetData).toBeDefined()
   })
 })
