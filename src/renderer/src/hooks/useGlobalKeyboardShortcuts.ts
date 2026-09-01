@@ -187,6 +187,11 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
       void routeDocumentCommand('save')
       return
     }
+    if (activeDocument?.kind === 'slide-deck' && activeDocument.commands.canSave) {
+      e.preventDefault()
+      void routeDocumentCommand('save')
+      return
+    }
     e.preventDefault()
     handleSavePlan()
     return

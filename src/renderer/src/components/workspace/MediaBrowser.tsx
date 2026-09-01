@@ -53,6 +53,7 @@ import {
   SOLID_BLACK_BACKGROUND
 } from './neatConfigs'
 import { PANE_DENSITY_CLASS } from './paneDensity'
+import { closeSlideDeckSessionsForResource } from '../../documents/slideDeckDocumentActions'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 
 const MEDIA_GRID_SCOPE_HANDLERS = {
@@ -759,6 +760,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       if (action === 'delete') {
         if (window.confirm(`Are you sure you want to delete "${deck.title}"?`)) {
           await deleteSlideDeck(deck.id)
+          closeSlideDeckSessionsForResource(deck.id)
           toast(`Deleted slide deck "${deck.title}"`, 'success')
         }
         return

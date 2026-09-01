@@ -34,3 +34,17 @@ First-save resource adoption without changing session/panel ID; dirty close via 
 ### Test plan
 
 Unit: song adapter load/save/dedup; dock panel reveal; command close cancels. Integration: two saved + two new sessions. Gates pass.
+
+## Completion Summary
+
+VRS-199 migrated the Song Editor onto the VRS-198 document session model.
+
+**Adapter and panel:** `songDocumentAdapter`, `songDocumentController`, and `songDocumentSave` implement per-session load/save/undo/close. `SongDocumentPanel` mounts one `SongEditor` per Dockview `doc-*` tab.
+
+**Dockview and App:** `documentPanelDock` adds/focuses document panels; `openSongDocument` / `openSongDocumentFromLibrary` route New Song, Library Edit, and Search Edit without mutating Preview/Live. Singleton `editingSong` / central `SongEditor` removed from `editor-viewer`.
+
+**Close and commands:** Dirty-close uses the existing unsaved dialog per session; Ctrl+S routes to the active dirty song session. First save adopts `resourceId` without changing session/panel ID.
+
+**PR:** [#145](https://github.com/aoaye/versai-electron/pull/145) merged.
+
+**Deferred:** External revision conflict UI, batch close on layout reset/quit → follow-up with VRS-201.

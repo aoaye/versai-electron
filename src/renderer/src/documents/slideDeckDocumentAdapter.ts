@@ -1,0 +1,228 @@
+/**
+ * Real slide-deck document adapter (VRS-200).
+ */
+
+import type { SlideInfo } from '../../../shared/types'
+import type {
+  DocumentCommandState,
+  DocumentResourceRef,
+  DocumentSessionId
+} from '../../../shared/documentSession'
+import type { DocumentSessionAdapter } from './types'
+import {
+  getSlideDeckEditorHandle,
+  promptSlideDeckDocumentClose,
+  registerSlideDeckEditorHandle
+} from './slideDeckDocumentController'
+import {
+  isNativeEditableSlideDeck,
+  slideDeckSessionMode,
+  type SlideDeckSessionMode
+} from './slideDeckDocumentUtils'
+
+type SlideDeckSessionData = {
+  deck: SlideInfo | null
+  mode: SlideDeckSessionMode
+  activeSlideId: string
+  baselineUpdatedAt: number | null
+  externalRevisionConflict: string | null
+}
+
+function deckUpdatedAtMs(deck: SlideInfo): number {
+  return deck.updatedAt ? new Date(deck.updatedAt).getTime() : Date.now()
+}
+
+function emptySessionData(overrides?: Partial<SlideDeckSessionData>): SlideDeckSessionData {
+  return {
+    deck: null,
+    mode: 'native-editable',
+    activeSlideId: '',
+    baselineUpdatedAt: null,
+    externalRevisionConflict: null,
+    ...overrides
+  }
+}
+
+const sessions = new Map<DocumentSessionId, SlideDeckSessionData>()
+
+export function getSlideDeckForSession(sessionId: DocumentSessionId): SlideInfo | null {
+  return sessions.get(sessionId)?.deck ?? null
+}
+
+export function getSlideDeckSessionModeForSession(
+  sessionId: DocumentSessionId
+): SlideDeckSessionMode | null {
+  return sessions.get(sessionId)?.mode ?? null
+}
+
+export function getSlideDeckActiveSlideId(sessionId: DocumentSessionId): string {
+  return sessions.get(sessionId)?.activeSlideId ?? ''
+}
+
+export function setSlideDeckActiveSlideId(sessionId: DocumentSessionId, slideId: string): void {
+  const data = sessions.get(sessionId)
+  if (!data) return
+  sessions.set(sessionId, { ...data, activeSlideId: slideId })
+}
+
+export function getSlideDeckBaselineUpdatedAt(sessionId: DocumentSessionId): number | null {
+  return sessions.get(sessionId)?.baselineUpdatedAt ?? null
+}
+
+export function getSlideDeckConflictMessage(sessionId: DocumentSessionId): string | null {
+  return sessions.get(sessionId)?.externalRevisionConflict ?? null
+}
+
+export function clearSlideDeckConflict(sessionId: DocumentSessionId): void {
+  const data = sessions.get(sessionId)
+  if (!data) return
+  sessions.set(sessionId, { ...data, externalRevisionConflict: null })
+}
+
+export function markSlideDeckSessionConflict(sessionId: DocumentSessionId, message: string): void {
+  const data = sessions.get(sessionId)
+  if (!data) return
+  sessions.set(sessionId, { ...data, externalRevisionConflict: message })
+}
+
+export function refreshSlideDeckSession(sessionId: DocumentSessionId, deck: SlideInfo): void {
+  const data = sessions.get(sessionId)
+  if (!data) return
+  sessions.set(sessionId, {
+    deck,
+    mode: slideDeckSessionMode(deck),
+    activeSlideId: data.activeSlideId,
+    baselineUpdatedAt: deckUpdatedAtMs(deck),
+    externalRevisionConflict: null
+  })
+}
+
+export async function reloadSlideDeckDocumentSession(
+  sessionId: DocumentSessionId
+): Promise<boolean> {
+  const data = sessions.get(sessionId)
+  const deckId = data?.deck?.id
+  if (!deckId) return false
+  try {
+    const res = await window.api.slides.getById(deckId)
+    if (!res.success || !res.data) {
+      markSlideDeckSessionConflict(sessionId, 'This slide deck was deleted or is unavailable.')
+      return false
+    }
+    refreshSlideDeckSession(sessionId, res.data)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function resetSlideDeckDocumentSessions(): void {
+  sessions.clear()
+}
+
+export const slideDeckDocumentAdapter: DocumentSessionAdapter = {
+  kind: 'slide-deck',
+
+  defaultUnsavedTitle(): string {
+    return 'Untitled Deck'
+  },
+
+  async load(sessionId, resourceRef) {
+    if (!resourceRef.resourceId) {
+      sessions.set(sessionId, emptySessionData())
+      return { title: 'Untitled Deck' }
+    }
+
+    try {
+      const res = await window.api.slides.getById(resourceRef.resourceId)
+      if (!res.success || !res.data) {
+        sessions.set(sessionId, emptySessionData())
+        return {
+          title: 'Missing Deck',
+          errorMessage: 'This slide deck was deleted or is unavailable.'
+        }
+      }
+      const deck = res.data
+      const mode = slideDeckSessionMode(deck)
+      sessions.set(sessionId, {
+        deck,
+        mode,
+        activeSlideId: '',
+        baselineUpdatedAt: deckUpdatedAtMs(deck),
+        externalRevisionConflict: null
+      })
+      return { title: deck.title }
+    } catch {
+      sessions.set(sessionId, emptySessionData())
+      return {
+        title: 'Missing Deck',
+        errorMessage: 'Failed to load this slide deck.'
+      }
+    }
+  },
+
+  async save(sessionId) {
+    const mode = sessions.get(sessionId)?.mode
+    if (mode !== 'native-editable') return false
+    const handle = getSlideDeckEditorHandle(sessionId)
+    if (!handle) return false
+    return handle.save()
+  },
+
+  undo(sessionId) {
+    const mode = sessions.get(sessionId)?.mode
+    if (mode !== 'native-editable') return false
+    return getSlideDeckEditorHandle(sessionId)?.undo() ?? false
+  },
+
+  redo(sessionId) {
+    const mode = sessions.get(sessionId)?.mode
+    if (mode !== 'native-editable') return false
+    return getSlideDeckEditorHandle(sessionId)?.redo() ?? false
+  },
+
+  getCommandState(sessionId): DocumentCommandState {
+    const mode = sessions.get(sessionId)?.mode
+    if (mode !== 'native-editable') {
+      return { canSave: false, canUndo: false, canRedo: false }
+    }
+    const handle = getSlideDeckEditorHandle(sessionId)
+    if (!handle) return { canSave: false, canUndo: false, canRedo: false }
+    return handle.getCommandState()
+  },
+
+  isDirty(sessionId) {
+    const mode = sessions.get(sessionId)?.mode
+    if (mode !== 'native-editable') return false
+    return getSlideDeckEditorHandle(sessionId)?.isDirty() ?? false
+  },
+
+  setDirty(sessionId, dirty) {
+    void sessionId
+    void dirty
+  },
+
+  async resolveClose(sessionId, isDirty) {
+    const data = sessions.get(sessionId)
+    const title = data?.deck?.title ?? 'Untitled Deck'
+    return promptSlideDeckDocumentClose(sessionId, title, isDirty)
+  },
+
+  dispose(sessionId) {
+    registerSlideDeckEditorHandle(sessionId, null)
+    sessions.delete(sessionId)
+  }
+}
+
+export function slideDeckSessionResourceRef(
+  sessionId: DocumentSessionId
+): DocumentResourceRef | null {
+  const data = sessions.get(sessionId)
+  if (!data?.deck) return null
+  return { kind: 'slide-deck', resourceId: data.deck.id }
+}
+
+export function isSlideDeckSessionEditable(sessionId: DocumentSessionId): boolean {
+  const deck = getSlideDeckForSession(sessionId)
+  return deck ? isNativeEditableSlideDeck(deck) : false
+}

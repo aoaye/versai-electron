@@ -1,14 +1,18 @@
 /**
- * Document adapter registry (VRS-198 / VRS-199).
+ * Document adapter registry (VRS-198 / VRS-199 / VRS-200).
  */
 
 import type { DocumentKind } from '../../../shared/documentKinds'
 import { fakeSlideDeckAdapter } from './fake/fakeSlideDeckAdapter'
 import { fakeSongAdapter } from './fake/fakeSongAdapter'
 import { songDocumentAdapter } from './songDocumentAdapter'
+import { slideDeckDocumentAdapter } from './slideDeckDocumentAdapter'
 import type { DocumentAdapterRegistry, DocumentSessionAdapter } from './types'
 
-const PRODUCTION_ADAPTERS: DocumentSessionAdapter[] = [songDocumentAdapter, fakeSlideDeckAdapter]
+const PRODUCTION_ADAPTERS: DocumentSessionAdapter[] = [
+  songDocumentAdapter,
+  slideDeckDocumentAdapter
+]
 
 export const documentAdapterRegistry: DocumentAdapterRegistry = new Map(
   PRODUCTION_ADAPTERS.map((adapter) => [adapter.kind, adapter])

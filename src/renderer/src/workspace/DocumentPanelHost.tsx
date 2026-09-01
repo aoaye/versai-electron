@@ -1,11 +1,12 @@
 /**
- * Document panel host — routes to real editors by kind (VRS-199).
+ * Document panel host — routes to real editors by kind (VRS-199 / VRS-200).
  */
 
 import React from 'react'
 import { parseDocumentPanelId } from '../../../shared/documentSession'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { SongDocumentPanel } from '../components/workspace/SongDocumentPanel'
+import { SlideDeckDocumentPanel } from '../components/workspace/SlideDeckDocumentPanel'
 
 export interface DocumentPanelHostProps {
   panelId: string
@@ -31,6 +32,10 @@ export function DocumentPanelHost({ panelId }: DocumentPanelHostProps): React.JS
 
   if (session.kind === 'song') {
     return <SongDocumentPanel panelId={panelId} />
+  }
+
+  if (session.kind === 'slide-deck') {
+    return <SlideDeckDocumentPanel panelId={panelId} />
   }
 
   return (
