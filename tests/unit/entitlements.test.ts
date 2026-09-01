@@ -3,7 +3,6 @@ import {
   CoreEntitlementProvider,
   ENTITLEMENT_ENVELOPE_FORMAT_VERSION,
   EntitlementProviderError,
-  EntitlementResolver,
   FixtureEntitlementProvider,
   HostedEntitlementProviderAdapter,
   assertPublicSnapshotSafe,
@@ -12,6 +11,7 @@ import {
   type EntitlementSnapshotEnvelope,
   type HostedEntitlementTransport
 } from '../../src/shared/entitlements'
+import { EntitlementResolver } from '../../src/shared/entitlements/resolver'
 
 describe('CoreEntitlementProvider', () => {
   it('resolves Core baseline with no network side effects', async () => {

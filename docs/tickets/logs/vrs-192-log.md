@@ -79,3 +79,9 @@ Enabled controlled Dockview docking for VRS-192:
 - Tests cover policy, menu labels, reveal-without-dup, focus non-steal, live-transcript apply, DnD/float contract, and active-panel action enablement.
 
 Deferred: persistence (VRS-193), Monitor/Editor Focus remapping (VRS-194), OS pop-outs (VRS-195), chrome polish (VRS-196).
+
+### Follow-up on merge
+
+Unblocked CI by keeping Node-only entitlement signing/resolver/memoryCache off the renderer-safe
+`shared/entitlements` barrel and out of `shared/types` re-exports (pre-existing main build failure
+pulling `node:crypto` into the Vite client bundle).

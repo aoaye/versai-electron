@@ -728,27 +728,17 @@ export type {
 export {
   ENTITLEMENT_ENVELOPE_FORMAT_VERSION,
   FIXTURE_ENTITLEMENT_SCENARIOS,
-  MAX_OFFLINE_GRACE_MS,
   CoreEntitlementProvider,
   EntitlementProviderError,
-  EntitlementResolver,
   FixtureEntitlementProvider,
   HostedEntitlementProviderAdapter,
-  MemoryEntitlementCache,
   assertPublicSnapshotSafe,
   buildCoreFreeGrants,
   buildDecisionsFromGrants,
-  computeOfflineDeadlineMs,
-  detectClockRollback,
   emptyEntitlementSubjectContext,
-  emptyEntitlementTrustStore,
   entitlementContextKey,
-  generateEntitlementSigningKeyPair,
   isFixtureEntitlementScenario,
-  signEntitlementEnvelope,
-  stripEntitlementSecrets,
-  toPublicEntitlementSnapshot,
-  verifyEntitlementEnvelope
+  toPublicEntitlementSnapshot
 } from './entitlements'
 
 export type {

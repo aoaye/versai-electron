@@ -1,17 +1,19 @@
 import {
   CoreEntitlementProvider,
   FixtureEntitlementProvider,
-  MAX_OFFLINE_GRACE_MS,
-  computeOfflineDeadlineMs,
-  detectClockRollback,
   emptyEntitlementSubjectContext,
-  generateEntitlementSigningKeyPair,
-  signEntitlementEnvelope,
   toPublicEntitlementSnapshot,
-  verifyEntitlementEnvelope,
   type EntitlementSnapshotEnvelope,
   type EntitlementSubjectContext
 } from '../../src/shared/entitlements'
+import {
+  MAX_OFFLINE_GRACE_MS,
+  computeOfflineDeadlineMs,
+  detectClockRollback,
+  generateEntitlementSigningKeyPair,
+  signEntitlementEnvelope,
+  verifyEntitlementEnvelope
+} from '../../src/shared/entitlements/signing'
 import {
   FIXTURE_PRODUCT_MAPPINGS,
   evaluateCapability,
