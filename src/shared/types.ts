@@ -703,6 +703,36 @@ export {
 } from './capabilities'
 
 export type {
+  EntitlementLifecycleState,
+  EntitlementProductDisplay,
+  EntitlementProviderErrorCode,
+  EntitlementProviderKind,
+  EntitlementProviderRequest,
+  EntitlementSignatureMetadata,
+  EntitlementSnapshotEnvelope,
+  EntitlementSubjectContext,
+  FixtureEntitlementScenario,
+  PublicEntitlementSnapshot,
+  PublicEntitlementStatus
+} from './entitlements'
+export {
+  ENTITLEMENT_ENVELOPE_FORMAT_VERSION,
+  FIXTURE_ENTITLEMENT_SCENARIOS,
+  CoreEntitlementProvider,
+  EntitlementProviderError,
+  EntitlementResolver,
+  FixtureEntitlementProvider,
+  HostedEntitlementProviderAdapter,
+  assertPublicSnapshotSafe,
+  buildCoreFreeGrants,
+  buildDecisionsFromGrants,
+  emptyEntitlementSubjectContext,
+  entitlementContextKey,
+  isFixtureEntitlementScenario,
+  toPublicEntitlementSnapshot
+} from './entitlements'
+
+export type {
   ApplySplitRulesOptions,
   EffectiveSplitRules,
   FitOrDetectOverflowInput,
@@ -757,6 +787,7 @@ export type {
   VersaiStageApi,
   VersaiStageRuntimeApi,
   VersaiNdiApi,
+  VersaiEntitlementsApi,
   VersaiStreamApi,
   VersaiTranscriptionApi,
   VersaiWindowApi

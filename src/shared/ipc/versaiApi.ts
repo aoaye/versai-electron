@@ -340,6 +340,24 @@ export interface VersaiNdiApi {
   onStreamWindowReady: (callback: () => void) => () => void
 }
 
+export interface VersaiEntitlementsApi {
+  getSnapshot: () => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
+  refresh: () => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
+  setContext: (
+    context: import('../entitlements').EntitlementSubjectContext
+  ) => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
+  selectProvider: (
+    kind: import('../entitlements').EntitlementProviderKind
+  ) => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
+  setFixtureScenario: (
+    scenario: import('../entitlements').FixtureEntitlementScenario
+  ) => Promise<IpcResponse<import('../entitlements').PublicEntitlementSnapshot>>
+  getProviderKind: () => Promise<IpcResponse<import('../entitlements').EntitlementProviderKind>>
+  onChanged: (
+    callback: (snapshot: import('../entitlements').PublicEntitlementSnapshot) => void
+  ) => () => void
+}
+
 export interface VersaiBibleApi {
   install: (
     taskId: string
@@ -602,6 +620,7 @@ export interface VersaiAPI {
   stage: VersaiStageApi
   stageRuntime: VersaiStageRuntimeApi
   ndi: VersaiNdiApi
+  entitlements: VersaiEntitlementsApi
   bible: VersaiBibleApi
   retrieval: VersaiRetrievalApi
   slides: VersaiSlidesApi

@@ -20,6 +20,7 @@ import { registerRecordingHandlers } from './handlers/recording'
 import { registerLyricTrackingHandlers } from './handlers/lyricTracking'
 import { registerStageRuntimeHandlers } from './handlers/stageRuntime'
 import { registerNdiHandlers } from './handlers/ndi'
+import { registerEntitlementHandlers } from './handlers/entitlements'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -44,4 +45,5 @@ export function registerIpcHandlers(): void {
   registerLyricTrackingHandlers()
   registerStageRuntimeHandlers()
   registerNdiHandlers()
+  registerEntitlementHandlers()
 }
