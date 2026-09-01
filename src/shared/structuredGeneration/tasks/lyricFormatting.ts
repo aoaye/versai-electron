@@ -9,6 +9,7 @@ import {
   validateSpanCoverage
 } from '../sourceSpans'
 import type { StructuredPrompt, StructuredTask, ValidationResult } from '../types'
+import { segmentGraphemes } from '../../textSegmenter'
 
 export const LYRIC_FORMATTING_TASK_VERSION = '1.0.0'
 export const LYRIC_FORMATTING_SCHEMA_VERSION = 1 as const
@@ -49,6 +50,51 @@ export function buildLyricFormattingPrompt(input: LyricFormattingInput): Structu
   }
 }
 
+const FORBIDDEN_PROPOSAL_KEYS = new Set([
+  'replacementText',
+  'lyrics',
+  'text',
+  'content',
+  'rewrittenText'
+])
+
+function collectForbiddenReplacementFields(value: unknown, path = ''): string[] {
+  if (!value || typeof value !== 'object') return []
+  const errors: string[] = []
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    const nextPath = path ? `${path}.${key}` : key
+    if (FORBIDDEN_PROPOSAL_KEYS.has(key)) {
+      errors.push(`Forbidden replacement field: ${nextPath}`)
+    }
+    if (nested && typeof nested === 'object') {
+      errors.push(...collectForbiddenReplacementFields(nested, nextPath))
+    }
+  }
+  return errors
+}
+
+function validateSplitOffsets(
+  atoms: SourceAtom[],
+  spanIds: string[],
+  splitOffsets: unknown
+): string[] {
+  if (splitOffsets === undefined) return []
+  if (!Array.isArray(splitOffsets)) return ['splitOffsets must be an array']
+  const combined = spanIds.map((id) => atoms.find((atom) => atom.id === id)?.text ?? '').join('')
+  const graphemeCount = segmentGraphemes(combined.replace(/\n$/, '')).length
+  const errors: string[] = []
+  for (const offset of splitOffsets) {
+    if (typeof offset !== 'number' || !Number.isInteger(offset)) {
+      errors.push('splitOffsets must contain integers')
+      continue
+    }
+    if (offset < 0 || offset > graphemeCount) {
+      errors.push(`splitOffsets out of grapheme range: ${offset}`)
+    }
+  }
+  return errors
+}
+
 export function validateLyricFormattingProposal(
   input: LyricFormattingInput,
   raw: unknown
@@ -70,6 +116,7 @@ export function validateLyricFormattingProposal(
   if (!Array.isArray(o.sections)) {
     return { ok: false, errors: [...errors, 'sections must be an array'] }
   }
+  errors.push(...collectForbiddenReplacementFields(o))
 
   const assignedInOrder: string[] = []
 
@@ -96,6 +143,13 @@ export function validateLyricFormattingProposal(
         errors.push(
           ...validateSpanCoverage(input.document.atoms, slideSpans).filter(
             (message) => message.startsWith('Duplicate') || message.startsWith('Unknown')
+          )
+        )
+        errors.push(
+          ...validateSplitOffsets(
+            input.document.atoms,
+            slideSpans,
+            (slide as Record<string, unknown>).splitOffsets
           )
         )
         slideSpanLists.push(slideSpans)

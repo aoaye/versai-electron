@@ -365,4 +365,26 @@ describe('VRS-173 structure-preserving save', () => {
     expect((await getSongStructure('s1'))?.chords).toHaveLength(1)
     expect((await getSongStructure('s1'))?.chords[0]?.chord.sourceToken).toBe('C')
   })
+
+  it('applies lyric structure proposals as one undoable transaction (VRS-211)', () => {
+    let history = createSongEditorHistory(emptySongEditorDocument({ songId: 's1' }))
+    let doc = applySongEditorCommand(history.present, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'Hello\nWorld'
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    const replacement = buildPersistedStructureFromLyrics({
+      songId: 's1',
+      lyrics: '[verse]\nHello\n\n[chorus]\nWorld'
+    })
+    doc = applySongEditorCommand(history.present, {
+      type: 'apply_lyric_structure',
+      structure: replacement
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    expect(history.present.structure.occurrences.length).toBeGreaterThan(1)
+    history = undoSongEditorHistory(history)
+    expect(history.present.structure.occurrences).toHaveLength(1)
+  })
 })

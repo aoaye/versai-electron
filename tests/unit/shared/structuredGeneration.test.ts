@@ -135,6 +135,44 @@ describe('structuredGeneration validators (VRS-209)', () => {
     expect(validateSpanCoverage(atoms, ['a1']).length).toBeGreaterThan(0)
   })
 
+  it('rejects proposals with replacement lyric fields', () => {
+    const input = lyricFormattingFixture(atoms)
+    const result = validateLyricFormattingProposal(input, {
+      schemaVersion: 1,
+      sourceHash: input.document.hash,
+      taskVersion: LYRIC_FORMATTING_TASK_VERSION,
+      replacementText: 'rewritten',
+      sections: [
+        {
+          proposedType: 'verse',
+          sourceSpanIds: ['a1', 'a2'],
+          slides: [{ sourceSpanIds: ['a1', 'a2'] }]
+        }
+      ],
+      warnings: []
+    })
+    expect(result.ok).toBe(false)
+  })
+
+  it('validates grapheme split offsets on Unicode fixtures', () => {
+    const unicodeAtoms = [{ id: 'u1', text: 'café\n' }]
+    const input = lyricFormattingFixture(unicodeAtoms)
+    const result = validateLyricFormattingProposal(input, {
+      schemaVersion: 1,
+      sourceHash: input.document.hash,
+      taskVersion: LYRIC_FORMATTING_TASK_VERSION,
+      sections: [
+        {
+          proposedType: 'verse',
+          sourceSpanIds: ['u1'],
+          slides: [{ sourceSpanIds: ['u1'], splitOffsets: [99] }]
+        }
+      ],
+      warnings: []
+    })
+    expect(result.ok).toBe(false)
+  })
+
   it('accepts anomaly classification with known spans', () => {
     const doc = buildSourceDocument(atoms)
     const result = validateAnomalyClassificationProposal(
