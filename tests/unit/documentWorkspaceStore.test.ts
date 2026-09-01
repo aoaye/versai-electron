@@ -6,13 +6,22 @@ import {
   fakeSongOpenResourceRef
 } from '../../src/renderer/src/documents/fake/fakeSongAdapter'
 import { fakeSlideDeckResetSessions } from '../../src/renderer/src/documents/fake/fakeSlideDeckAdapter'
+import {
+  createFakeDocumentAdapterRegistry,
+  setDocumentAdapterRegistryForTests
+} from '../../src/renderer/src/documents/registry'
 import { documentPanelIdForSession } from '../../src/shared/documentSession'
 
 describe('documentWorkspaceStore (VRS-198)', () => {
   beforeEach(() => {
+    setDocumentAdapterRegistryForTests(createFakeDocumentAdapterRegistry())
     useDocumentWorkspaceStore.getState().resetDocumentWorkspace()
     fakeSongResetSessions()
     fakeSlideDeckResetSessions()
+  })
+
+  afterEach(() => {
+    setDocumentAdapterRegistryForTests(null)
   })
 
   it('opens multiple fake sessions with independent state', async () => {

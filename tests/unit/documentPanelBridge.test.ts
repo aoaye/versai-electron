@@ -5,11 +5,20 @@ import {
   fakeSongSetCloseDecision
 } from '../../src/renderer/src/documents/fake/fakeSongAdapter'
 import { documentPanelIdForSession } from '../../src/shared/documentSession'
+import {
+  createFakeDocumentAdapterRegistry,
+  setDocumentAdapterRegistryForTests
+} from '../../src/renderer/src/documents/registry'
 
 describe('documentPanelBridge (VRS-198)', () => {
   beforeEach(() => {
+    setDocumentAdapterRegistryForTests(createFakeDocumentAdapterRegistry())
     useDocumentWorkspaceStore.getState().resetDocumentWorkspace()
     fakeSongResetSessions()
+  })
+
+  afterEach(() => {
+    setDocumentAdapterRegistryForTests(null)
   })
 
   it('blocks Dockview removal when dirty close is cancelled', async () => {

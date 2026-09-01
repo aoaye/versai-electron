@@ -4,7 +4,8 @@ import React, {
   useCallback,
   forwardRef,
   useImperativeHandle,
-  useMemo
+  useMemo,
+  useRef
 } from 'react'
 import { SongWithTags, SongSectionType } from '../../../../shared/types'
 import { Button, Input } from '../ui'
@@ -48,6 +49,10 @@ const PILL_COLORS: Record<SongSectionType, string> = {
 
 export interface SongEditorRef {
   save: () => Promise<boolean>
+  undo: () => boolean
+  redo: () => boolean
+  isDirty: () => boolean
+  getCommandState: () => { canSave: boolean; canUndo: boolean; canRedo: boolean }
 }
 
 export interface SongEditorProps {
@@ -84,6 +89,7 @@ function contentFingerprint(doc: { structure: PersistedSongStructure }): string 
 
 export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
   ({ song, onSave, onCancel, onDelete, onDirtyChange }, ref) => {
+    const rootRef = useRef<HTMLDivElement | null>(null)
     const history = useSongEditorHistory(
       emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
     )
@@ -250,10 +256,36 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       }
     }, [doc, song, onSave, savedContentFp, history])
 
-    useImperativeHandle(ref, () => ({ save: handleSave }), [handleSave])
+    useImperativeHandle(
+      ref,
+      () => ({
+        save: handleSave,
+        undo: () => {
+          if (!history.canUndo) return false
+          history.undo()
+          return true
+        },
+        redo: () => {
+          if (!history.canRedo) return false
+          history.redo()
+          return true
+        },
+        isDirty: () => history.isDirty,
+        getCommandState: () => ({
+          canSave: history.isDirty,
+          canUndo: history.canUndo,
+          canRedo: history.canRedo
+        })
+      }),
+      [handleSave, history]
+    )
 
     useEffect(() => {
       const onKeyDown = (e: KeyboardEvent): void => {
+        const root = rootRef.current
+        if (!root) return
+        const active = document.activeElement
+        if (active && active !== root && !root.contains(active)) return
         if (e.key === 'Escape' && movingChordId) {
           setMovingChordId(null)
           return
@@ -319,7 +351,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       <>
         <SongEditorHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
-        <div className="flex flex-col h-full bg-background overflow-hidden">
+        <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
           <form
             onSubmit={(e) => {
               e.preventDefault()

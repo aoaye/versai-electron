@@ -53,6 +53,12 @@ export interface DocumentWorkspaceState {
   buildSessionSnapshot: () => DocumentSessionSnapshot
   hydrateSessionSnapshot: (input: unknown) => void
   createPlaceholderSession: (descriptor: RestorableDocumentDescriptor) => DocumentSessionId
+  adoptSessionResource: (
+    sessionId: DocumentSessionId,
+    resourceRef: DocumentResourceRef,
+    title?: string
+  ) => void
+  updateSessionTitle: (sessionId: DocumentSessionId, title: string) => void
   resetDocumentWorkspace: () => void
 }
 
@@ -395,6 +401,38 @@ export const useDocumentWorkspaceStore = create<DocumentWorkspaceState>((set, ge
       sessions: { ...state.sessions, [descriptor.sessionId]: record }
     }))
     return descriptor.sessionId
+  },
+
+  adoptSessionResource: (sessionId, resourceRef, title) => {
+    set((state) => {
+      const session = state.sessions[sessionId]
+      if (!session) return state
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: {
+            ...session,
+            resourceRef,
+            ...(title ? { title } : {})
+          }
+        },
+        sessionSnapshot: get().buildSessionSnapshot()
+      }
+    })
+  },
+
+  updateSessionTitle: (sessionId, title) => {
+    set((state) => {
+      const session = state.sessions[sessionId]
+      if (!session) return state
+      return {
+        sessions: {
+          ...state.sessions,
+          [sessionId]: { ...session, title }
+        },
+        sessionSnapshot: get().buildSessionSnapshot()
+      }
+    })
   },
 
   resetDocumentWorkspace: () => {

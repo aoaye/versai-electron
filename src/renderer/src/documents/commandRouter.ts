@@ -5,6 +5,7 @@
 import type { DocumentCommand } from '../../../shared/documentSession'
 import { getDocumentAdapter } from './registry'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
+import { finalizeDocumentSessionClose } from './documentSessionLifecycle'
 
 export async function routeDocumentCommand(command: DocumentCommand): Promise<boolean> {
   const store = useDocumentWorkspaceStore.getState()
@@ -23,14 +24,14 @@ export async function routeDocumentCommand(command: DocumentCommand): Promise<bo
     }
     case 'close': {
       const decision = await store.requestClose(active.id)
-      if (decision !== 'cancelled') store.finalizeClose(active.id, decision)
+      if (decision !== 'cancelled') finalizeDocumentSessionClose(active.id, decision)
       return decision !== 'cancelled'
     }
     case 'close-others': {
       const others = Object.keys(store.sessions).filter((id) => id !== active.id)
       for (const id of others) {
         const decision = await store.requestClose(id)
-        if (decision !== 'cancelled') store.finalizeClose(id, decision)
+        if (decision !== 'cancelled') finalizeDocumentSessionClose(id, decision)
       }
       return true
     }
@@ -38,7 +39,7 @@ export async function routeDocumentCommand(command: DocumentCommand): Promise<bo
       for (const id of Object.keys(store.sessions)) {
         const decision = await store.requestClose(id)
         if (decision === 'cancelled') return false
-        store.finalizeClose(id, decision)
+        finalizeDocumentSessionClose(id, decision)
       }
       return true
     }

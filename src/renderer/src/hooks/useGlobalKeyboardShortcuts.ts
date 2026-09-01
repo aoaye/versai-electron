@@ -17,6 +17,8 @@ import {
   type KeyboardScopeHandlers,
   type KeyboardScopeId
 } from '../keyboard/scope'
+import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
+import { routeDocumentCommand } from '../documents/commandRouter'
 
 export interface GlobalKeyboardShortcutDeps {
   undo: () => void
@@ -177,6 +179,12 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
         return
       }
       e.preventDefault()
+      return
+    }
+    const activeDocument = useDocumentWorkspaceStore.getState().getActiveSession()
+    if (activeDocument?.kind === 'song' && activeDocument.commands.canSave) {
+      e.preventDefault()
+      void routeDocumentCommand('save')
       return
     }
     e.preventDefault()

@@ -24,7 +24,7 @@ import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
-import { useToast, Tabs, PanelErrorBoundary, Button } from './components/ui'
+import { useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
@@ -76,6 +76,13 @@ import { TitleBar } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
+import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
+import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
+import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/songDocumentActions'
+import { registerSongClosePrompt } from './documents/songDocumentController'
+import { getDocumentAdapter } from './documents/registry'
+import type { DocumentCloseDecision } from '../../shared/documentSession'
+import { finalizeDocumentSessionClose } from './documents/documentSessionLifecycle'
 import { useWorkspacePopoutSync } from './workspace/useWorkspacePopoutSync'
 import type { WorkspacePopoutPersistedMeta } from '../../shared/workspacePopoutBounds'
 import type { WorkspacePanelId } from '../../shared/workspacePanels'
@@ -86,7 +93,6 @@ import {
   type BuiltinWorkflowPresetId
 } from '../../shared/workspaceLayoutPresets'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
-import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
 import {
   useServiceFlowStore,
@@ -191,8 +197,6 @@ function App(): React.JSX.Element {
   const [previewTitle, setPreviewTitle] = useState<string>('')
 
   // Song Editing States
-  const [editingSong, setEditingSong] = useState<SongWithTags | null>(null)
-  const [isNewSong, setIsNewSong] = useState<boolean>(false)
   const [isImportingSong, setIsImportingSong] = useState<boolean>(false)
   const [activeLibraryTab, setActiveLibraryTab] = useState<'songs' | 'scriptures'>('songs')
   const [centerPaneTab, setCenterPaneTab] = useState<
@@ -203,9 +207,10 @@ function App(): React.JSX.Element {
   const [editingSlideDeck, setEditingSlideDeck] = useState<SlideInfo | null>(null)
   const [isSlideEditorDirty, setIsSlideEditorDirty] = useState(false)
 
-  // Song ref and dirty/confirmation dialog states
-  const songEditorRef = useRef<SongEditorRef | null>(null)
-  const [isSongEditorDirty, setIsSongEditorDirty] = useState(false)
+  const hasDirtyDocumentSessions = useDocumentWorkspaceStore((s) =>
+    Object.values(s.sessions).some((sess) => sess.isDirty)
+  )
+  const songCloseResolverRef = useRef<((decision: DocumentCloseDecision) => void) | null>(null)
   const [unsavedChangesDialog, setUnsavedChangesDialog] = useState<{
     isOpen: boolean
     title?: string
@@ -235,27 +240,7 @@ function App(): React.JSX.Element {
 
   const checkUnsavedChanges = useCallback(
     (action: () => void | Promise<void>) => {
-      if (isSongEditorDirty) {
-        setUnsavedChangesDialog({
-          isOpen: true,
-          title: 'Unsaved Changes',
-          onConfirm: () => {
-            setUnsavedChangesDialog({ isOpen: false })
-            setIsSongEditorDirty(false)
-            action()
-          },
-          onSaveAndConfirm: async () => {
-            if (songEditorRef.current) {
-              const saved = await songEditorRef.current.save()
-              if (saved) {
-                setUnsavedChangesDialog({ isOpen: false })
-                setIsSongEditorDirty(false)
-                action()
-              }
-            }
-          }
-        })
-      } else if (isSlideEditorDirty) {
+      if (isSlideEditorDirty) {
         const confirm = window.confirm('You have unsaved slide changes. Discard them?')
         if (confirm) {
           setIsSlideEditorDirty(false)
@@ -265,10 +250,40 @@ function App(): React.JSX.Element {
         action()
       }
     },
-    [isSongEditorDirty, isSlideEditorDirty]
+    [isSlideEditorDirty]
   )
 
-  useUnsavedChangesGuard(isSongEditorDirty)
+  useUnsavedChangesGuard(hasDirtyDocumentSessions || isSlideEditorDirty)
+
+  useEffect(() => {
+    registerSongClosePrompt(async (sessionId, title, isDirty) => {
+      if (!isDirty) return 'discarded'
+      return new Promise((resolve) => {
+        songCloseResolverRef.current = resolve
+        setUnsavedChangesDialog({
+          isOpen: true,
+          title: `Unsaved changes in "${title}"`,
+          onConfirm: () => {
+            setUnsavedChangesDialog({ isOpen: false })
+            songCloseResolverRef.current?.('discarded')
+            songCloseResolverRef.current = null
+          },
+          onSaveAndConfirm: async () => {
+            const session = useDocumentWorkspaceStore.getState().sessions[sessionId]
+            if (!session || session.kind !== 'song') return
+            const ok = await getDocumentAdapter('song').save(sessionId)
+            if (ok) {
+              useDocumentWorkspaceStore.getState().setSessionDirty(sessionId, false)
+              setUnsavedChangesDialog({ isOpen: false })
+              songCloseResolverRef.current?.('saved')
+              songCloseResolverRef.current = null
+            }
+          }
+        })
+      })
+    })
+    return () => registerSongClosePrompt(null)
+  }, [])
 
   // Auto-switch center pane tab is handled directly in onTabChange
 
@@ -700,8 +715,6 @@ function App(): React.JSX.Element {
       }
       if (item && item.type === 'scripture') {
         checkUnsavedChanges(() => {
-          setEditingSong(null)
-          setIsNewSong(false)
           setActiveLibraryTab('scriptures')
           setCenterPaneTab('scriptures')
           clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
@@ -724,13 +737,7 @@ function App(): React.JSX.Element {
         })
       } else {
         setActiveLibraryTab('songs')
-        if (editingSong !== null || isNewSong) {
-          setCenterPaneTab('slides')
-        } else {
-          setEditingSong(null)
-          setIsNewSong(false)
-          setCenterPaneTab('slides')
-        }
+        setCenterPaneTab('slides')
 
         {
           clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
@@ -747,8 +754,6 @@ function App(): React.JSX.Element {
     },
     [
       items,
-      editingSong,
-      isNewSong,
       checkUnsavedChanges,
       setActiveLibraryTab,
       setCenterPaneTab,
@@ -799,8 +804,6 @@ function App(): React.JSX.Element {
       }
       if (item && item.type === 'scripture') {
         checkUnsavedChanges(() => {
-          setEditingSong(null)
-          setIsNewSong(false)
           setActiveLibraryTab('scriptures')
           setCenterPaneTab('scriptures')
 
@@ -834,13 +837,7 @@ function App(): React.JSX.Element {
         })
       } else {
         setActiveLibraryTab('songs')
-        if (editingSong !== null || isNewSong) {
-          setCenterPaneTab('slides')
-        } else {
-          setEditingSong(null)
-          setIsNewSong(false)
-          setCenterPaneTab('slides')
-        }
+        setCenterPaneTab('slides')
 
         setPreviewSong(null)
         setPreviewTitle('')
@@ -865,8 +862,6 @@ function App(): React.JSX.Element {
     },
     [
       items,
-      editingSong,
-      isNewSong,
       checkUnsavedChanges,
       setActiveLibraryTab,
       setCenterPaneTab,
@@ -898,13 +893,7 @@ function App(): React.JSX.Element {
       void (async () => {
         const full = await loadFullSong(song)
         setActiveLibraryTab('songs')
-        if (editingSong !== null || isNewSong) {
-          setCenterPaneTab('slides')
-        } else {
-          setEditingSong(null)
-          setIsNewSong(false)
-          setCenterPaneTab('slides')
-        }
+        setCenterPaneTab('slides')
 
         clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
         setPreviewSong(full)
@@ -928,8 +917,6 @@ function App(): React.JSX.Element {
     },
     [
       loadFullSong,
-      editingSong,
-      isNewSong,
       setTransientPreviewSlides,
       setActiveSlideId,
       setActiveServiceId,
@@ -1067,8 +1054,6 @@ function App(): React.JSX.Element {
   const handleEditSlideDeck = useCallback(
     (deck: SlideInfo): void => {
       checkUnsavedChanges(() => {
-        setEditingSong(null)
-        setIsNewSong(false)
         setEditingSlideDeck(deck)
       })
     },
@@ -1174,136 +1159,18 @@ function App(): React.JSX.Element {
     [previewSlideDeck, setTransientPreviewSlides, setLoop, setActiveSlideId, toast]
   )
 
-  const handleSaveSong = useCallback(
-    async (
-      songData: {
-        title: string
-        artist: string | null
-        composer: string | null
-        lyrics?: string | null
-        verseArrangement?: string | null
-        isFavorite: boolean
-      },
-      tags: string[],
-      options?: { songId: string; usedContentVersion: boolean }
-    ): Promise<void> => {
-      const { createSong, updateSong, fetchSongs } = useSongStore.getState()
-
-      // Structure-aware path: SongEditor already persisted via saveContentVersion.
-      if (options?.usedContentVersion) {
-        await fetchSongs()
-        toast(
-          isNewSong ? `Created song "${songData.title}"` : `Updated song "${songData.title}"`,
-          'success'
-        )
-        const tipSong: SongWithTags = {
-          id: options.songId,
-          title: songData.title,
-          artist: songData.artist,
-          composer: songData.composer,
-          lyrics: songData.lyrics ?? null,
-          verseArrangement: songData.verseArrangement ?? null,
-          isFavorite: songData.isFavorite,
-          createdAt: editingSong?.createdAt ?? new Date(),
-          updatedAt: new Date(),
-          tags: tags.map((t, idx) => ({
-            id: `tag-${idx}-${Date.now()}`,
-            name: t,
-            createdAt: new Date()
-          })),
-          latestVersionId: null
-        }
-        setEditingSong(null)
-        setIsNewSong(false)
-        handlePreviewLibrarySong(tipSong)
-        return
-      }
-
-      if (isNewSong) {
-        const newId = options?.songId ?? `song-${Date.now()}`
-        const newSongData = {
-          title: songData.title,
-          artist: songData.artist,
-          composer: songData.composer,
-          lyrics: songData.lyrics ?? null,
-          verseArrangement: songData.verseArrangement ?? null,
-          isFavorite: songData.isFavorite,
-          id: newId,
-          createdAt: new Date(),
-          updatedAt: new Date()
-        }
-        const success = await createSong(newSongData, tags)
-        if (success) {
-          toast(`Created song "${songData.title}"`, 'success')
-          setEditingSong(null)
-          setIsNewSong(false)
-          const createdSong: SongWithTags = {
-            ...newSongData,
-            tags: tags.map((t, idx) => ({
-              id: `tag-${idx}-${Date.now()}`,
-              name: t,
-              createdAt: new Date()
-            }))
-          }
-          handlePreviewLibrarySong(createdSong)
-        } else {
-          toast('Failed to create song', 'danger')
-        }
-      } else if (editingSong) {
-        const metadataOnly: Partial<{
-          title: string
-          artist: string | null
-          composer: string | null
-          lyrics: string | null
-          verseArrangement: string | null
-          isFavorite: boolean
-        }> = {
-          title: songData.title,
-          artist: songData.artist,
-          composer: songData.composer,
-          isFavorite: songData.isFavorite
-        }
-        // Only include lyrics/arrangement when explicitly provided (content path).
-        if (songData.lyrics !== undefined) metadataOnly.lyrics = songData.lyrics
-        if (songData.verseArrangement !== undefined) {
-          metadataOnly.verseArrangement = songData.verseArrangement
-        }
-        const success = await updateSong(editingSong.id, metadataOnly, tags)
-        if (success) {
-          toast(`Updated song "${songData.title}"`, 'success')
-          setEditingSong(null)
-          setIsNewSong(false)
-          const updatedSong: SongWithTags = {
-            ...editingSong,
-            ...songData,
-            lyrics: songData.lyrics !== undefined ? songData.lyrics : editingSong.lyrics,
-            verseArrangement:
-              songData.verseArrangement !== undefined
-                ? songData.verseArrangement
-                : editingSong.verseArrangement,
-            tags: tags.map((t, idx) => ({
-              id: `tag-${idx}-${Date.now()}`,
-              name: t,
-              createdAt: new Date()
-            }))
-          }
-          handlePreviewLibrarySong(updatedSong)
-        } else {
-          toast('Failed to update song', 'danger')
-        }
-      }
-    },
-    [isNewSong, editingSong, handlePreviewLibrarySong, toast]
-  )
-
   const handleDeleteSong = useCallback(
     async (id: string): Promise<void> => {
       const { deleteSong } = useSongStore.getState()
       const success = await deleteSong(id)
       if (success) {
         toast('Song deleted successfully', 'success')
-        setEditingSong(null)
-        setIsNewSong(false)
+        const store = useDocumentWorkspaceStore.getState()
+        for (const session of Object.values(store.sessions)) {
+          if (session.kind === 'song' && session.resourceRef.resourceId === id) {
+            finalizeDocumentSessionClose(session.id, 'discarded')
+          }
+        }
         if (previewSong?.id === id) {
           setPreviewSong(null)
           clearTransientPreviewSlides()
@@ -1317,13 +1184,9 @@ function App(): React.JSX.Element {
   )
 
   const handleNewSongAction = useCallback((): void => {
-    checkUnsavedChanges(() => {
-      setIsNewSong(true)
-      setEditingSong(null)
-      setIsImportingSong(false)
-      setCenterPaneTab('editor')
-    })
-  }, [checkUnsavedChanges])
+    setIsImportingSong(false)
+    void openNewSongDocument()
+  }, [])
 
   const persistImportedSong = useCallback(
     async (imported: ImportedSong): Promise<{ songId: string; success: boolean }> => {
@@ -2122,34 +1985,7 @@ function App(): React.JSX.Element {
             toast('Song not found in library', 'warning')
             return
           }
-          checkUnsavedChanges(() => {
-            void (async () => {
-              const full = await loadFullSong(song)
-              setEditingSong(full)
-              setIsNewSong(false)
-              setIsImportingSong(false)
-              setCenterPaneTab('editor')
-              clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
-              setPreviewSong(full)
-              setPreviewTitle('')
-              const settings = useSettingsStore.getState()
-              const parsedSlides = await lyricsToSlidesWithDisplayFit(
-                full.lyrics,
-                `${full.id}-preview`,
-                {
-                  templates: settings.displayTemplates,
-                  assignments: settings.displayTemplateAssignments,
-                  defaultPresentationFont: settings.defaultPresentationFont,
-                  roleContent: { title: full.title },
-                  songId: full.id,
-                  songUpdatedAt: full.updatedAt
-                }
-              )
-              setTransientPreviewSlides(parsedSlides)
-              setActiveSlideId(parsedSlides[0]?.id || '')
-              setActiveServiceId('')
-            })()
-          })
+          void openSongDocumentFromLibrary(song)
           return
         }
         if (result.type === 'agenda' || result.type === 'agendaSlide') {
@@ -2220,12 +2056,7 @@ function App(): React.JSX.Element {
       handleAddSongToFlow,
       handleAddMediaToFlow,
       handleAddSlideDeckToFlow,
-      loadFullSong,
       setActiveSlideId,
-      setTransientPreviewSlides,
-      setActiveServiceId,
-      setPreviewBackgroundMedia,
-      checkUnsavedChanges,
       toast,
       presentPreview
     ]
@@ -2364,7 +2195,7 @@ function App(): React.JSX.Element {
           onSelectResult={onSearchSelect}
           onResultAction={handleGlobalSearchAction}
           activeLibraryTab={activeLibraryTab}
-          isNewSong={isNewSong}
+          isNewSong={false}
           isImportingSong={isImportingSong}
           onNewSong={handleNewSongAction}
           onImportSong={handleImportSongAction}
@@ -2473,6 +2304,7 @@ function App(): React.JSX.Element {
               onControllerReady={handleDockviewControllerReady}
               onPresenceChange={handleWorkspacePresenceChange}
               onActivePanelChange={handleWorkspaceActivePanelChange}
+              onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
               panels={{
                 'service-flow': (
                   <PanelErrorBoundary
@@ -2532,39 +2364,8 @@ function App(): React.JSX.Element {
                       onAddSongToFlow={handleAddSongToFlow}
                       onDeleteSong={handleDeleteSong}
                       onEditSong={(song) => {
-                        if (editingSong?.id === song.id) {
-                          setCenterPaneTab('editor')
-                          return
-                        }
-                        checkUnsavedChanges(() => {
-                          void (async () => {
-                            const full = await loadFullSong(song)
-                            setEditingSong(full)
-                            setIsNewSong(false)
-                            setIsImportingSong(false)
-                            setCenterPaneTab('editor')
-                            clearForegroundPreviewBackgroundIfNeeded(setPreviewBackgroundMedia)
-
-                            setPreviewSong(full)
-                            setPreviewTitle('')
-                            const settings = useSettingsStore.getState()
-                            const parsedSlides = await lyricsToSlidesWithDisplayFit(
-                              full.lyrics,
-                              `${full.id}-preview`,
-                              {
-                                templates: settings.displayTemplates,
-                                assignments: settings.displayTemplateAssignments,
-                                defaultPresentationFont: settings.defaultPresentationFont,
-                                roleContent: { title: full.title },
-                                songId: full.id,
-                                songUpdatedAt: full.updatedAt
-                              }
-                            )
-                            setTransientPreviewSlides(parsedSlides)
-                            setActiveSlideId(parsedSlides[0]?.id || '')
-                            setActiveServiceId('')
-                          })()
-                        })
+                        setIsImportingSong(false)
+                        void openSongDocumentFromLibrary(song)
                       }}
                       onExportSong={handleExportSong}
                       activeTab={activeLibraryTab}
@@ -2573,8 +2374,6 @@ function App(): React.JSX.Element {
                           checkUnsavedChanges(() => {
                             setActiveLibraryTab(tab)
                             setCenterPaneTab('scriptures')
-                            setEditingSong(null)
-                            setIsNewSong(false)
                           })
                         } else {
                           setActiveLibraryTab(tab)
@@ -2605,14 +2404,11 @@ function App(): React.JSX.Element {
                     area="editors"
                     onError={logPanelError}
                     onRemoveItem={
-                      editingSlideDeck !== null || editingSong !== null || isNewSong
+                      editingSlideDeck !== null
                         ? () => {
                             checkUnsavedChanges(() => {
                               setEditingSlideDeck(null)
                               setIsSlideEditorDirty(false)
-                              setEditingSong(null)
-                              setIsNewSong(false)
-                              setIsSongEditorDirty(false)
                             })
                           }
                         : undefined
@@ -2629,84 +2425,6 @@ function App(): React.JSX.Element {
                         }}
                         onDirtyChange={setIsSlideEditorDirty}
                       />
-                    ) : editingSong !== null || isNewSong ? (
-                      <div className="flex flex-col h-full bg-background overflow-hidden">
-                        <div className="border-b border-border-subtle bg-background-secondary/30 flex justify-between items-center shrink-0">
-                          <div className="flex-1">
-                            <Tabs
-                              variant="underline"
-                              className="border-none w-auto"
-                              activeId={centerPaneTab}
-                              onChange={(id) =>
-                                setCenterPaneTab(
-                                  id as 'slides' | 'editor' | 'scriptures' | 'deck-editor'
-                                )
-                              }
-                              items={[
-                                {
-                                  id: 'editor',
-                                  label: (
-                                    <span className="uppercase tracking-wider text-xs font-bold">
-                                      Song Editor: {editingSong ? editingSong.title : 'New Song'}
-                                    </span>
-                                  )
-                                },
-                                {
-                                  id: 'slides',
-                                  label: (
-                                    <span className="uppercase tracking-wider text-xs font-bold">
-                                      Slide Viewer
-                                    </span>
-                                  )
-                                }
-                              ]}
-                            />
-                          </div>
-                        </div>
-                        <div className="flex-1 min-h-0 relative">
-                          {centerPaneTab === 'editor' ? (
-                            <SongEditor
-                              ref={songEditorRef}
-                              key={editingSong ? editingSong.id : 'new-song'}
-                              song={editingSong}
-                              onSave={handleSaveSong}
-                              onCancel={() => {
-                                checkUnsavedChanges(() => {
-                                  setEditingSong(null)
-                                  setIsNewSong(false)
-                                })
-                              }}
-                              onDelete={handleDeleteSong}
-                              onDirtyChange={setIsSongEditorDirty}
-                            />
-                          ) : (
-                            <SlideEditor
-                              slides={previewSlides}
-                              activeSlideId={activeSlideId}
-                              liveSlideId={liveSlideId}
-                              onSelectSlide={setActiveSlideId}
-                              onDoubleClickSlide={handleDoubleClickSlide}
-                              serviceTitle={
-                                previewTitle ||
-                                (previewSong
-                                  ? `Preview: ${previewSong.title}`
-                                  : activeServiceItem.title)
-                              }
-                              isImported={
-                                previewSlideDeck ? isImportedDeck(previewSlideDeck) : false
-                              }
-                              isPdf={previewSlideDeck ? isPdfDeck(previewSlideDeck) : false}
-                              onConvertToNative={
-                                previewSlideDeck &&
-                                isImportedDeck(previewSlideDeck) &&
-                                !isPdfDeck(previewSlideDeck)
-                                  ? () => handleConvertToNative(previewSlideDeck)
-                                  : undefined
-                              }
-                            />
-                          )}
-                        </div>
-                      </div>
                     ) : activeLibraryTab === 'scriptures' ? (
                       <ScriptureViewer
                         key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
@@ -2944,7 +2662,13 @@ function App(): React.JSX.Element {
       <UnsavedChangesDialog
         isOpen={unsavedChangesDialog.isOpen}
         title={unsavedChangesDialog.title}
-        onClose={() => setUnsavedChangesDialog({ isOpen: false })}
+        onClose={() => {
+          if (songCloseResolverRef.current) {
+            songCloseResolverRef.current('cancelled')
+            songCloseResolverRef.current = null
+          }
+          setUnsavedChangesDialog({ isOpen: false })
+        }}
         onDiscard={unsavedChangesDialog.onConfirm}
         onSave={unsavedChangesDialog.onSaveAndConfirm}
       />
