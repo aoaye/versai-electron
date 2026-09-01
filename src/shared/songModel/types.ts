@@ -107,6 +107,11 @@ export interface ChordEventRecord {
   chord: ParsedChordValue
 }
 
+/** Reviewed projection grouping from VRS-212 (source span IDs only). */
+export interface ProjectionSlideGroupRecord {
+  sourceSpanIds: string[]
+}
+
 export type SongVersionPolicy = 'pinned' | 'follow_latest'
 
 export interface PersistedSongStructure {
@@ -116,6 +121,8 @@ export interface PersistedSongStructure {
   arrangements: SongArrangementRecord[]
   occurrences: SongSectionOccurrenceRecord[]
   chords: ChordEventRecord[]
+  /** Optional operator-approved slide groups keyed by VRS-211 source spans. */
+  projectionSlideGroups?: ProjectionSlideGroupRecord[] | null
 }
 
 export const CONTENT_VERSION_FIELDS = [

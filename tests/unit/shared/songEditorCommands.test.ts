@@ -387,4 +387,23 @@ describe('VRS-173 structure-preserving save', () => {
     history = undoSongEditorHistory(history)
     expect(history.present.structure.occurrences).toHaveLength(1)
   })
+
+  it('applies projection slide groups as one undoable transaction (VRS-212)', () => {
+    let history = createSongEditorHistory(emptySongEditorDocument({ songId: 's1' }))
+    let doc = applySongEditorCommand(history.present, {
+      type: 'insert_section',
+      sectionType: 'verse',
+      content: 'Hello\nWorld'
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    const lineIds = doc.structure.lines.map((line) => `line:${line.id}`)
+    doc = applySongEditorCommand(history.present, {
+      type: 'apply_projection_slide_groups',
+      projectionSlideGroups: [{ sourceSpanIds: lineIds }]
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    expect(doc.structure.projectionSlideGroups).toEqual([{ sourceSpanIds: lineIds }])
+    history = undoSongEditorHistory(history)
+    expect(history.present.structure.projectionSlideGroups).toBeUndefined()
+  })
 })

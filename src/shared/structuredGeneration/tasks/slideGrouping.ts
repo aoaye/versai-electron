@@ -14,6 +14,28 @@ import type { StructuredTask, ValidationResult } from '../types'
 export const SLIDE_GROUPING_TASK_VERSION = '1.0.0'
 export const SLIDE_GROUPING_SCHEMA_VERSION = 1 as const
 
+export const SLIDE_GROUPING_REASON_CODES = [
+  'long_line',
+  'orphan_phrase',
+  'unbalanced_group',
+  'repeat_inconsistency',
+  'safe_area_pressure'
+] as const
+
+export type SlideGroupingReasonCode = (typeof SLIDE_GROUPING_REASON_CODES)[number]
+
+const FORBIDDEN_PROPOSAL_KEYS = new Set([
+  'resolvedFontScale',
+  'fontSize',
+  'fits',
+  'pageCount',
+  'fitOverflows',
+  'replacementText',
+  'lyrics',
+  'text',
+  'content'
+])
+
 export interface SlideGroupingProposal {
   schemaVersion: typeof SLIDE_GROUPING_SCHEMA_VERSION
   sourceHash: string
@@ -23,7 +45,7 @@ export interface SlideGroupingProposal {
     rationale?: string
   }>
   warnings: Array<{
-    code: string
+    code: SlideGroupingReasonCode | string
     sourceSpanIds: string[]
     explanation: string
   }>
@@ -31,6 +53,33 @@ export interface SlideGroupingProposal {
 
 export interface SlideGroupingInput {
   document: SourceDocument
+}
+
+function collectForbiddenFields(value: unknown, path = ''): string[] {
+  if (!value || typeof value !== 'object') return []
+  const errors: string[] = []
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    const nextPath = path ? `${path}.${key}` : key
+    if (FORBIDDEN_PROPOSAL_KEYS.has(key)) {
+      errors.push(`Forbidden projection field: ${nextPath}`)
+    }
+    if (nested && typeof nested === 'object') {
+      errors.push(...collectForbiddenFields(nested, nextPath))
+    }
+  }
+  return errors
+}
+
+export function buildSlideGroupingPrompt(input: SlideGroupingInput): {
+  system: string
+  user: string
+} {
+  const lines = input.document.atoms.map((atom) => `${atom.id}: ${atom.text}`).join('\n')
+  return {
+    system:
+      'Propose semantic slide groups using source span IDs only. Do not set font sizes or claim fit without measurement.',
+    user: `Source hash: ${input.document.hash}\nAtoms:\n${lines}`
+  }
 }
 
 export function validateSlideGroupingProposal(
@@ -44,15 +93,34 @@ export function validateSlideGroupingProposal(
   if (o.sourceHash !== input.document.hash) errors.push('sourceHash mismatch')
   if (o.taskVersion !== SLIDE_GROUPING_TASK_VERSION) errors.push('taskVersion mismatch')
   if (!Array.isArray(o.groups)) return { ok: false, errors: [...errors, 'groups required'] }
+  errors.push(...collectForbiddenFields(o))
 
-  const used: string[] = []
+  const assignedInOrder: string[] = []
   for (const group of o.groups) {
-    if (!group || typeof group !== 'object') continue
-    const ids = (group as Record<string, unknown>).sourceSpanIds
-    if (Array.isArray(ids)) used.push(...(ids as string[]))
+    if (!group || typeof group !== 'object') {
+      errors.push('Invalid group entry')
+      continue
+    }
+    const ids = Array.isArray((group as Record<string, unknown>).sourceSpanIds)
+      ? ((group as Record<string, unknown>).sourceSpanIds as string[])
+      : []
+    errors.push(
+      ...validateSpanCoverage(input.document.atoms, ids).filter(
+        (message) => message.startsWith('Duplicate') || message.startsWith('Unknown')
+      )
+    )
+    for (const id of ids) {
+      if (assignedInOrder.includes(id)) {
+        errors.push(`Duplicate source span: ${id}`)
+        continue
+      }
+      assignedInOrder.push(id)
+    }
   }
-  errors.push(...validateSpanCoverage(input.document.atoms, used))
-  errors.push(...validateMonotonicSpanOrder(input.document.atoms, used))
+
+  errors.push(...validateSpanCoverage(input.document.atoms, assignedInOrder))
+  errors.push(...validateMonotonicSpanOrder(input.document.atoms, assignedInOrder))
+
   if (errors.length) return { ok: false, errors }
   return { ok: true, value: raw as SlideGroupingProposal, errors: [] }
 }
@@ -61,10 +129,7 @@ export const slideGroupingTask: StructuredTask<SlideGroupingInput, SlideGrouping
   id: 'slide-grouping',
   version: SLIDE_GROUPING_TASK_VERSION,
   limits: { maxInputTokens: 2048, maxOutputTokens: 1024, timeoutMs: 15_000 },
-  buildPrompt: (input) => ({
-    system: 'Propose semantic slide groups using source span IDs only.',
-    user: `Source hash: ${input.document.hash}`
-  }),
+  buildPrompt: buildSlideGroupingPrompt,
   validate: validateSlideGroupingProposal
 }
 

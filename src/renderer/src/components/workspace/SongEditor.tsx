@@ -20,9 +20,11 @@ import {
 import { SECTION_TYPE_LABELS } from '../../utils/lyricsParser'
 import { SongEditorHelpModal } from './SongEditorHelpModal'
 import { LyricStructureReviewDialog } from './LyricStructureReviewDialog'
+import { SlideGroupingReviewDialog } from './SlideGroupingReviewDialog'
 import { SongMusicControls } from './SongMusicControls'
 import { useSongEditorHistory } from '../../hooks/useSongEditorHistory'
 import { useLyricStructureProposal } from '../../hooks/useLyricStructureProposal'
+import { useSlideGroupingProposal } from '../../hooks/useSlideGroupingProposal'
 import {
   documentFromStructure,
   emptySongEditorDocument,
@@ -112,6 +114,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
 
     const doc = history.document
     const structureProposal = useLyricStructureProposal(doc)
+    const slideGroupingProposal = useSlideGroupingProposal(doc)
 
     useEffect(() => {
       let cancelled = false
@@ -381,6 +384,34 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
             structureProposal.revert()
           }}
         />
+        <SlideGroupingReviewDialog
+          isOpen={
+            slideGroupingProposal.state.phase === 'review' ||
+            slideGroupingProposal.state.phase === 'error'
+          }
+          sourceDocument={slideGroupingProposal.state.sourceDocument}
+          proposal={slideGroupingProposal.state.proposal}
+          evaluation={slideGroupingProposal.state.evaluation}
+          validationErrors={
+            slideGroupingProposal.state.validationErrors.length > 0
+              ? slideGroupingProposal.state.validationErrors
+              : slideGroupingProposal.state.runErrors
+          }
+          isStale={slideGroupingProposal.state.isStale}
+          isRunning={slideGroupingProposal.state.phase === 'running'}
+          onClose={() => slideGroupingProposal.revert()}
+          onRevert={() => slideGroupingProposal.revert()}
+          onReformat={() => void slideGroupingProposal.reformat()}
+          onAccept={() => {
+            const applyResult = slideGroupingProposal.buildApplyResult()
+            if (!applyResult || !applyResult.ok) return
+            history.dispatch({
+              type: 'apply_projection_slide_groups',
+              projectionSlideGroups: applyResult.groups
+            })
+            slideGroupingProposal.revert()
+          }}
+        />
 
         <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
           <form
@@ -478,6 +509,20 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 onClick={() => void structureProposal.runStructure()}
               >
                 Structure lyrics
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-0 text-[10px]"
+                disabled={
+                  !slideGroupingProposal.canCoach || slideGroupingProposal.state.phase === 'running'
+                }
+                isLoading={slideGroupingProposal.state.phase === 'running'}
+                leftIcon={<Sparkle size={12} weight="bold" />}
+                onClick={() => void slideGroupingProposal.runCoach()}
+              >
+                Coach projection
               </Button>
               {SECTION_OPTIONS.map((opt) => (
                 <Button

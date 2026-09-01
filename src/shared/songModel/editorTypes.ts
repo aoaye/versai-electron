@@ -4,6 +4,7 @@ import type {
   NotationSystem,
   PersistedSongStructure,
   PitchClass,
+  ProjectionSlideGroupRecord,
   SongVersionMeta
 } from './types'
 import { newSongModelId } from './ids'
@@ -79,6 +80,10 @@ export type SongEditorCommand =
   | { type: 'set_tags'; tags: string[] }
   | { type: 'set_favorite'; isFavorite: boolean }
   | { type: 'apply_lyric_structure'; structure: PersistedSongStructure }
+  | {
+      type: 'apply_projection_slide_groups'
+      projectionSlideGroups: ProjectionSlideGroupRecord[] | null
+    }
 
 export interface ApplySongEditorCommandResult {
   doc: SongEditorDocument
