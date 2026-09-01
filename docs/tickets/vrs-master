@@ -1101,7 +1101,7 @@ the next run and preserve premium-created data for faithful opening, export, pla
 Show context, freshness, grace, role/device/quota reasons, and privacy-minimal remote-AI/storage usage without
 hard-coded packaging, in-app checkout, content telemetry, or disruptive live upsells.
 
-### VRS-190 — Verify Entitlement Safety, Privacy, Compatibility, and Recovery
+### VRS-190 — Verify Entitlement Safety, Privacy, Compatibility, and Recovery (Complete)
 
 Close the epic with signed-cache, virtual-clock, context-isolation, bypass, Core invariant, downgrade, live-run,
 privacy, old-client, and packaged Windows/macOS/Linux verification.
