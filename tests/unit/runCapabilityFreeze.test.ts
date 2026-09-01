@@ -182,6 +182,20 @@ describe('run capability freeze (VRS-188)', () => {
     expect(isCapabilityAllowedForLiveSession(NDI_INTEGRATION_CAPABILITY)).toBe(false)
   })
 
+  it('records acknowledged warning ids from explicit preflight', () => {
+    const snap = bindRunCapabilityFreeze(makeRun(), {
+      preflight: {
+        completed: true,
+        acknowledgedWarningIds: ['displays.audience.unassigned', 'ndi.capability']
+      }
+    })
+    expect(snap.preflight.completed).toBe(true)
+    expect(snap.preflight.acknowledgedWarningIds).toEqual([
+      'displays.audience.unassigned',
+      'ndi.capability'
+    ])
+  })
+
   it('isStickyAllowed is true when either side is ALLOWED', () => {
     expect(
       isStickyAllowed(

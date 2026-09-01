@@ -45,7 +45,13 @@ const startRunSchema = z.tuple([
     title: z.string().min(1),
     planId: z.string().nullable().optional(),
     startSource: startSourceSchema,
-    startedAt: z.union([z.date(), z.string(), z.number()]).optional()
+    startedAt: z.union([z.date(), z.string(), z.number()]).optional(),
+    preflight: z
+      .object({
+        completed: z.boolean(),
+        acknowledgedWarningIds: z.array(z.string()).optional()
+      })
+      .optional()
   })
 ])
 
@@ -119,10 +125,13 @@ export function registerServiceEventsHandlers(): void {
         title: input.title,
         planId: input.planId,
         startSource: input.startSource,
-        startedAt
+        startedAt,
+        preflight: input.preflight
       }
       const run = await serviceEventRepository.startRun(body)
-      const capabilitySnapshot = bindRunCapabilityFreeze(run)
+      const capabilitySnapshot = bindRunCapabilityFreeze(run, {
+        preflight: input.preflight
+      })
       return { ...run, capabilitySnapshot }
     }, startRunSchema)(event, ...raw)
   })

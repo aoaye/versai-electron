@@ -54,7 +54,10 @@ export function releaseRunCapabilityFreeze(): void {
  */
 export function bindRunCapabilityFreeze(
   run: ServiceRun,
-  options?: { capturedAtMs?: number }
+  options?: {
+    capturedAtMs?: number
+    preflight?: { completed: boolean; acknowledgedWarningIds?: string[] }
+  }
 ): ServiceRunCapabilitySnapshot {
   if (activeFreeze && activeFreeze.serviceRunId === run.id) {
     return activeFreeze
@@ -69,6 +72,7 @@ export function bindRunCapabilityFreeze(
 
   const publicSnap = getEntitlementSnapshot()
   const startSource = run.startSource as ServiceRunStartSource
+  const preflightCompleted = options?.preflight?.completed ?? !isFallbackStartSource(startSource)
   const snapshot: ServiceRunCapabilitySnapshot = {
     formatVersion: 1,
     serviceRunId: run.id,
@@ -85,8 +89,8 @@ export function bindRunCapabilityFreeze(
     },
     decisions: { ...publicSnap.decisions },
     preflight: {
-      completed: !isFallbackStartSource(startSource),
-      acknowledgedWarningIds: []
+      completed: preflightCompleted,
+      acknowledgedWarningIds: options?.preflight?.acknowledgedWarningIds ?? []
     }
   }
 
