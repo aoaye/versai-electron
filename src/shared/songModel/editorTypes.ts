@@ -78,6 +78,7 @@ export type SongEditorCommand =
   | { type: 'set_composer'; composer: string | null }
   | { type: 'set_tags'; tags: string[] }
   | { type: 'set_favorite'; isFavorite: boolean }
+  | { type: 'apply_lyric_structure'; structure: PersistedSongStructure }
 
 export interface ApplySongEditorCommandResult {
   doc: SongEditorDocument

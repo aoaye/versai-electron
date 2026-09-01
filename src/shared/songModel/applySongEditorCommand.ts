@@ -381,6 +381,11 @@ export function applySongEditorCommand(
       }
       break
     }
+    case 'apply_lyric_structure': {
+      next.structure = structuredClone(command.structure)
+      next.structure.version = { ...doc.structure.version, ...command.structure.version }
+      break
+    }
     default:
       break
   }

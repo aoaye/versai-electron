@@ -14,12 +14,15 @@ import {
   Trash,
   BookOpen,
   ArrowCounterClockwise,
-  ArrowClockwise
+  ArrowClockwise,
+  Sparkle
 } from '@phosphor-icons/react'
 import { SECTION_TYPE_LABELS } from '../../utils/lyricsParser'
 import { SongEditorHelpModal } from './SongEditorHelpModal'
+import { LyricStructureReviewDialog } from './LyricStructureReviewDialog'
 import { SongMusicControls } from './SongMusicControls'
 import { useSongEditorHistory } from '../../hooks/useSongEditorHistory'
+import { useLyricStructureProposal } from '../../hooks/useLyricStructureProposal'
 import {
   documentFromStructure,
   emptySongEditorDocument,
@@ -108,6 +111,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const [savedContentFp, setSavedContentFp] = useState('')
 
     const doc = history.document
+    const structureProposal = useLyricStructureProposal(doc)
 
     useEffect(() => {
       let cancelled = false
@@ -350,6 +354,33 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     return (
       <>
         <SongEditorHelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+        <LyricStructureReviewDialog
+          isOpen={
+            structureProposal.state.phase === 'review' || structureProposal.state.phase === 'error'
+          }
+          sourceDocument={structureProposal.state.sourceDocument}
+          proposal={structureProposal.state.proposal}
+          validationErrors={
+            structureProposal.state.validationErrors.length > 0
+              ? structureProposal.state.validationErrors
+              : structureProposal.state.runErrors
+          }
+          isStale={structureProposal.state.isStale}
+          isRunning={structureProposal.state.phase === 'running'}
+          onClose={() => structureProposal.revert()}
+          onRevert={() => structureProposal.revert()}
+          onReformat={() => void structureProposal.reformat()}
+          onProposalChange={structureProposal.updateProposal}
+          onAccept={() => {
+            const applyResult = structureProposal.buildApplyResult()
+            if (!applyResult || !applyResult.ok) return
+            history.dispatch({
+              type: 'apply_lyric_structure',
+              structure: applyResult.structure
+            })
+            structureProposal.revert()
+          }}
+        />
 
         <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
           <form
@@ -433,7 +464,21 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-xs">
+            <div className="flex flex-wrap gap-xs items-center">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-0 text-[10px]"
+                disabled={
+                  !structureProposal.canStructure || structureProposal.state.phase === 'running'
+                }
+                isLoading={structureProposal.state.phase === 'running'}
+                leftIcon={<Sparkle size={12} weight="bold" />}
+                onClick={() => void structureProposal.runStructure()}
+              >
+                Structure lyrics
+              </Button>
               {SECTION_OPTIONS.map((opt) => (
                 <Button
                   key={opt.type}
