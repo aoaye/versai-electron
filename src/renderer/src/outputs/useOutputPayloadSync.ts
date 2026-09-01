@@ -30,6 +30,7 @@ export function useOutputPayloadSync(): void {
         outputs,
         displayTemplates,
         displayTemplateAssignments,
+        stageProfiles,
         secondaryTranslationId
       } = useSettingsStore.getState()
       const { liveId, items } = useServiceFlowStore.getState()
@@ -55,12 +56,16 @@ export function useOutputPayloadSync(): void {
         outputs,
         displayTemplates,
         displayTemplateAssignments,
+        stageProfiles,
         secondaryTranslationId,
         currentTime: new Date(),
         liveContentType: resolveContentTypeForCue({
           itemType: liveItem?.type,
           slide: liveSlide
-        })
+        }),
+        itemNotes: liveItem?.notes ?? null,
+        slideNotes: liveSlide?.notes ?? null
+        // serviceElapsedMs: StageApp polls ServiceClock locally (avoids 1Hz all-output resync)
       }
 
       window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))

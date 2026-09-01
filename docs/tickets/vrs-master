@@ -1021,7 +1021,7 @@ service time.
 Decode LTC and MTC across standard frame/drop-frame modes, map them onto service time, and expose lock, offset,
 drift, freewheel, loss, and reconnect diagnostics. First release is observational: time code cannot drive playback.
 
-### VRS-176 — Define Multi-Role Stage Profiles and the Stage Widget Model
+### VRS-176 — Define Multi-Role Stage Profiles and the Stage Widget Model (In review)
 
 Add versioned profiles for current/next content, next section, notes, wall/service/countdown clocks, messages, and
 scripture, independent of Audience templates. Chords are explicitly deferred to VRS-183.

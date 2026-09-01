@@ -339,6 +339,11 @@ export interface AppSettings {
   /** Display formats for generated output content (VRS-118). */
   displayTemplates?: import('./displayTemplates/types').DisplayTemplate[]
   displayTemplateAssignments?: import('./displayTemplates/types').DisplayTemplateAssignments
+  /**
+   * Versioned Stage profile library (VRS-176). Independent of Audience display templates.
+   * One active profile is Core Free; multi-active → `outputs.stage.multiProfile` (VRS-187/177).
+   */
+  stageProfiles?: import('./stageProfiles/types').StageProfileLibrary
   /** Layout when two translations appear on one slide (VRS-115). Default stacked. */
   scriptureDualArrangement?: ScriptureArrangement
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
@@ -512,6 +517,10 @@ export interface StagePayload {
   /** Resolved display template for this output + live content (VRS-118). */
   template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
+  /** Active Stage profile document (VRS-176). */
+  stageProfile: import('./stageProfiles/types').StageProfile
+  /** Precomputed widget selector results keyed by widget id. */
+  widgetData: import('./stageProfiles/types').StageWidgetDataMap
   playback?: {
     isPlaying: boolean
     currentTime: number
@@ -588,6 +597,25 @@ export {
   resolveVariant,
   validateTemplateAgainstOutputs
 } from './displayTemplates/index'
+
+export type {
+  StageEdges,
+  StageProfile,
+  StageProfileLibrary,
+  StageWidget,
+  StageWidgetDataMap,
+  StageWidgetType,
+  WidgetDataResult
+} from './stageProfiles/types'
+export {
+  STAGE_MULTI_PROFILE_CAPABILITY,
+  STAGE_PROFILE_FORMAT_VERSION,
+  STAGE_WIDGET_TYPES,
+  defaultStageProfileLibrary,
+  getActiveStageProfile,
+  listBuiltinStageProfiles,
+  normaliseStageProfileLibrary
+} from './stageProfiles/index'
 
 export type {
   ApplySplitRulesOptions,

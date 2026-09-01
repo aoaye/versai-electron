@@ -33,6 +33,12 @@ import {
   normaliseDisplayTemplates
 } from '../../../shared/displayTemplates'
 import {
+  defaultStageProfileLibrary,
+  migrateStageProfiles,
+  normaliseStageProfileLibrary,
+  type StageProfileLibrary
+} from '../../../shared/stageProfiles'
+import {
   readTranslationLabelFormat,
   resolveTranslationSelection,
   type TranslationLabelFormat
@@ -74,6 +80,7 @@ export interface SettingsState {
   defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   displayTemplates: DisplayTemplate[]
   displayTemplateAssignments: DisplayTemplateAssignments
+  stageProfiles: StageProfileLibrary
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
@@ -200,6 +207,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   defaultPresentationFont: 'sans',
   displayTemplates: normaliseDisplayTemplates(undefined),
   displayTemplateAssignments: defaultDisplayTemplateAssignments(),
+  stageProfiles: defaultStageProfileLibrary(),
   outputs: { ...DEFAULT_OUTPUTS },
   timerPresets: [300, 600],
   leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
@@ -331,6 +339,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         }
       }
 
+      // VRS-176: ensure Stage profile library exists (default matches Stage Confidence chrome).
+      const stageMigrated = migrateStageProfiles(rawData.stageProfiles)
+      const stageProfiles = normaliseStageProfileLibrary(stageMigrated.library)
+      if (stageMigrated.didMigrate || !rawData.stageProfiles) {
+        legacyPatch.stageProfiles = stageProfiles
+      }
+
       if (Object.keys(legacyPatch).length > 0) {
         await window.api.settings.update(legacyPatch as Partial<AppSettings>)
       }
@@ -371,6 +386,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
         displayTemplates: migrated.displayTemplates,
         displayTemplateAssignments: migrated.displayTemplateAssignments,
+        stageProfiles,
         timerPresets: timerPresets?.length ? timerPresets : [300, 600],
         leftPanelOrder: normalizeLeftPanelOrder(leftPanelOrder),
         leftPanelCollapsed: normalizeLeftPanelCollapsed(res.data.leftPanelCollapsed),

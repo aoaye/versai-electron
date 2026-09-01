@@ -20,6 +20,14 @@ import {
   type DisplayTemplate,
   type OutputAspectDescriptor
 } from '../../../shared/displayTemplates'
+import {
+  buildStageWidgetDataMap,
+  defaultStageProfileLibrary,
+  getActiveStageProfile,
+  normaliseStageProfileLibrary,
+  type StageProfileLibrary,
+  type StageSelectorContext
+} from '../../../shared/stageProfiles'
 
 export interface OutputSnapshot {
   isBlackout: boolean
@@ -40,6 +48,7 @@ export interface OutputSnapshot {
   outputs?: AppSettings['outputs']
   displayTemplates?: AppSettings['displayTemplates']
   displayTemplateAssignments?: AppSettings['displayTemplateAssignments']
+  stageProfiles?: StageProfileLibrary
   secondaryTranslationId?: string | null
   currentTime: Date
   /**
@@ -52,6 +61,12 @@ export interface OutputSnapshot {
    * When omitted, defaults match audience 1920×1080 / stage 1280×720 / stream 1920×1080.
    */
   outputAspects?: OutputAspectDescriptor[]
+  /** Lyric tracking for next-section widget (VRS-176). */
+  lyricTracking?: StageSelectorContext['lyricTracking']
+  itemNotes?: string | null
+  slideNotes?: string | null
+  serviceElapsedMs?: number | null
+  operatorMessage?: string | null
 }
 
 function activeSlide(snapshot: OutputSnapshot): ProjectSlide | undefined {
@@ -177,6 +192,22 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
 
 export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
   const profile = withNormalizedProfile(snapshot.outputs?.stage || DEFAULT_STAGE_PROFILE)
+  const library = snapshot.stageProfiles
+    ? normaliseStageProfileLibrary(snapshot.stageProfiles)
+    : defaultStageProfileLibrary()
+  const stageProfile = getActiveStageProfile(library)
+  const selectorCtx: StageSelectorContext = {
+    liveSlideId: snapshot.liveSlideId,
+    liveSlides: snapshot.liveSlides,
+    lyricTracking: snapshot.lyricTracking,
+    itemNotes: snapshot.itemNotes,
+    slideNotes: snapshot.slideNotes ?? activeSlide(snapshot)?.notes,
+    currentTime: snapshot.currentTime,
+    serviceElapsedMs: snapshot.serviceElapsedMs,
+    isTimerActive: snapshot.isTimerActive,
+    countdownTimeLeft: snapshot.countdownTimeLeft,
+    operatorMessage: snapshot.operatorMessage
+  }
   return {
     isBlackout: snapshot.isBlackout,
     isLogoOnly: snapshot.isLogoOnly,
@@ -192,6 +223,8 @@ export function buildStagePayload(snapshot: OutputSnapshot): StagePayload {
     translationDisplay: resolvedDisplay(snapshot, profile),
     template: resolvedTemplate(snapshot, 'stage'),
     profile,
+    stageProfile,
+    widgetData: buildStageWidgetDataMap(stageProfile, selectorCtx),
     playback: snapshot.playback
   }
 }
