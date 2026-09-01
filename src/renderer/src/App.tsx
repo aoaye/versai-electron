@@ -91,6 +91,7 @@ import {
   useSlideStore,
   useServiceEventStore,
   useServiceRecordingStore,
+  useEntitlementStore,
   startEntitlementStoreSync
 } from './stores'
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
@@ -339,6 +340,7 @@ function App(): React.JSX.Element {
   const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)
   const serviceFallbackNotice = useServiceEventStore((s) => s.fallbackNotice)
   const serviceLastError = useServiceEventStore((s) => s.lastError)
+  const entitlementRunDeferred = useEntitlementStore((s) => s.runDeferred)
   const recordingActive = useServiceRecordingStore((s) => s.active)
   const recordingLastError = useServiceRecordingStore((s) => s.lastError)
 
@@ -2178,11 +2180,15 @@ function App(): React.JSX.Element {
           serviceRunStatus={serviceOpenRun?.status ?? null}
           serviceElapsedLabel={formatServiceElapsed(serviceElapsedMs)}
           serviceFallbackNotice={serviceFallbackNotice}
+          entitlementRunDeferredNotice={entitlementRunDeferred?.detail ?? null}
           onStartService={handleStartService}
           onEndService={handleEndService}
           onDiscardService={handleDiscardService}
           onDismissServiceFallbackNotice={() =>
             useServiceEventStore.getState().clearFallbackNotice()
+          }
+          onDismissEntitlementRunDeferredNotice={() =>
+            useEntitlementStore.getState().setRunDeferred(null)
           }
           recordingActive={recordingActive}
           onOpenRecordingPreflight={handleOpenRecordingPreflight}

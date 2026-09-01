@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import { registerServiceEventsHandlers } from '../../../src/main/ipc/handlers/serviceEvents'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
 import { clearServiceClock } from '../../../src/db/serviceClock'
+import { releaseRunCapabilityFreeze } from '../../../src/main/entitlements/runCapabilityFreeze'
 
 jest.mock('electron', () => ({
   ipcMain: {
@@ -18,6 +19,38 @@ jest.mock('../../../src/main/windowManager', () => ({
     isDestroyed: () => false,
     webContents: { id: 1 }
   })
+}))
+
+const setCapability = jest.fn()
+jest.mock('../../../src/main/ndi/ndiOutputService', () => ({
+  getNdiOutputService: () => ({ setCapability })
+}))
+
+jest.mock('../../../src/main/entitlements/entitlementService', () => ({
+  getEntitlementSnapshot: () => ({
+    resolveGeneration: 1,
+    providerKind: 'core',
+    context: {
+      accountId: null,
+      organizationId: null,
+      locationId: null,
+      deviceId: null
+    },
+    catalogueRevision: 'core@1',
+    product: { productId: 'product:core-free', displayName: 'Core', lifecycle: 'core' },
+    status: 'ready',
+    errorCode: null,
+    errorDetail: null,
+    issuedAtMs: null,
+    expiresAtMs: null,
+    offlineValidUntilMs: null,
+    decisions: {}
+  })
+}))
+
+jest.mock('../../../src/main/lyricTracking/lyricTrackingHost', () => ({
+  feedLyricTrackingFactual: jest.fn(),
+  stopLyricTracking: jest.fn()
 }))
 
 type HandleFn = (...args: unknown[]) => Promise<unknown>
@@ -37,6 +70,7 @@ describe('serviceEvents IPC handlers', () => {
   })
 
   afterEach(() => {
+    releaseRunCapabilityFreeze()
     closeActiveTestDatabase()
   })
 
@@ -62,8 +96,12 @@ describe('serviceEvents IPC handlers', () => {
     const started = (await start(operator, {
       title: 'IPC Service',
       startSource: 'EXPLICIT'
-    })) as { success: boolean; data: { id: string } }
+    })) as {
+      success: boolean
+      data: { id: string; capabilitySnapshot: { preflight: { completed: boolean } } }
+    }
     expect(started.success).toBe(true)
+    expect(started.data.capabilitySnapshot.preflight.completed).toBe(true)
 
     const open = (await getOpen(operator)) as { success: boolean; data: { id: string } }
     expect(open.data.id).toBe(started.data.id)
@@ -76,6 +114,27 @@ describe('serviceEvents IPC handlers', () => {
 
     const ended = (await end(operator, started.data.id)) as { success: boolean }
     expect(ended.success).toBe(true)
+    expect(setCapability).toHaveBeenCalled()
+  })
+
+  it('binds fallback preflight incomplete and re-syncs NDI on discard', async () => {
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const discard = registeredHandle('serviceEvents:discardRun')
+
+    const started = (await start(operator, {
+      title: 'Fallback',
+      startSource: 'FIRST_LIVE'
+    })) as {
+      success: boolean
+      data: { id: string; capabilitySnapshot: { preflight: { completed: boolean } } }
+    }
+    expect(started.success).toBe(true)
+    expect(started.data.capabilitySnapshot.preflight.completed).toBe(false)
+
+    const discarded = (await discard(operator, started.data.id)) as { success: boolean }
+    expect(discarded.success).toBe(true)
+    expect(setCapability).toHaveBeenCalled()
   })
 
   it('rejects invalid payload / type combinations', async () => {

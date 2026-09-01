@@ -64,6 +64,8 @@ export interface ServiceRun {
   startSource: ServiceRunStartSource
   status: ServiceRunStatus
   createdAt: Date
+  /** Immutable freeze captured at start (VRS-188). Null on legacy / pre-freeze rows. */
+  capabilitySnapshot: import('./capabilities/runSnapshot').ServiceRunCapabilitySnapshot | null
 }
 
 const payloadVersionSchema = z.literal(1)
