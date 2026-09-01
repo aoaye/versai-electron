@@ -7,12 +7,22 @@ import {
   isWorkspacePanelId
 } from '../../src/shared/workspacePanels'
 
-describe('workspace panel registry (VRS-191)', () => {
+describe('workspace panel registry (VRS-191 / VRS-192)', () => {
   it('registers all six singleton panels including live transcript', () => {
     expect(WORKSPACE_PANEL_IDS).toHaveLength(6)
     expect(WORKSPACE_PANEL_DEFINITIONS.map((d) => d.id)).toEqual([...WORKSPACE_PANEL_IDS])
     expect(getWorkspacePanelDefinition('live-transcript').defaultCollapsed).toBe(true)
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
+  })
+
+  it('defines docking policy for every panel (no pop-out until VRS-195)', () => {
+    for (const def of WORKSPACE_PANEL_DEFINITIONS) {
+      expect(def.floatable).toBe(true)
+      expect(def.maximizable).toBe(true)
+      expect(def.popOutEligible).toBe(false)
+      expect(def.singleton).toBe(true)
+    }
+    expect(getWorkspacePanelDefinition('output-preview').title).toBe('Output Preview')
   })
 
   it('default placement matches the current workspace regions', () => {

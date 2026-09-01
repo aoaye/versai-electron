@@ -74,7 +74,9 @@ import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search
 import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
-import { DockviewWorkspace } from './workspace/DockviewWorkspace'
+import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
+import type { WorkspacePanelId } from '../../shared/workspacePanels'
+import { WORKSPACE_PANEL_IDS } from '../../shared/workspacePanels'
 import { SongLibraryBrowser } from './components/workspace/SongLibraryBrowser'
 import { SongEditor, SongEditorRef } from './components/workspace/SongEditor'
 import { ScriptureViewer } from './components/workspace/ScriptureViewer'
@@ -273,6 +275,40 @@ function App(): React.JSX.Element {
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const dockviewControllerRef = useRef<DockviewWorkspaceController | null>(null)
+  const [workspacePresentPanelIds, setWorkspacePresentPanelIds] = useState<WorkspacePanelId[]>([
+    ...WORKSPACE_PANEL_IDS
+  ])
+  const [workspaceActivePanelId, setWorkspaceActivePanelId] = useState<WorkspacePanelId | null>(
+    'editor-viewer'
+  )
+  const handleDockviewControllerReady = useCallback(
+    (controller: DockviewWorkspaceController | null) => {
+      dockviewControllerRef.current = controller
+      setWorkspaceActivePanelId(controller?.getActivePanelId() ?? null)
+    },
+    []
+  )
+  const handleSelectWorkspacePanel = useCallback((id: WorkspacePanelId) => {
+    dockviewControllerRef.current?.focusOrReveal(id)
+    setWorkspaceActivePanelId(id)
+  }, [])
+  const handleMaximizeActiveWorkspacePanel = useCallback(() => {
+    dockviewControllerRef.current?.maximizeActive()
+  }, [])
+  const handleFloatActiveWorkspacePanel = useCallback(() => {
+    dockviewControllerRef.current?.floatActive()
+  }, [])
+  const handleHideActiveWorkspacePanel = useCallback(() => {
+    dockviewControllerRef.current?.hideActive()
+    setWorkspaceActivePanelId(dockviewControllerRef.current?.getActivePanelId() ?? null)
+  }, [])
+  const handleWorkspacePresenceChange = useCallback((ids: WorkspacePanelId[]) => {
+    setWorkspacePresentPanelIds(ids)
+  }, [])
+  const handleWorkspaceActivePanelChange = useCallback((id: WorkspacePanelId | null) => {
+    setWorkspaceActivePanelId(id)
+  }, [])
 
   // --- Global Zustand Stores ---
   const {
@@ -2165,6 +2201,12 @@ function App(): React.JSX.Element {
           isEditorFocused={isEditorFocused}
           onToggleEditorFocus={handleToggleEditorFocus}
           layoutViewControlsEnabled={false}
+          workspacePresentPanelIds={workspacePresentPanelIds}
+          workspaceActivePanelId={workspaceActivePanelId}
+          onSelectWorkspacePanel={handleSelectWorkspacePanel}
+          onMaximizeActiveWorkspacePanel={handleMaximizeActiveWorkspacePanel}
+          onFloatActiveWorkspacePanel={handleFloatActiveWorkspacePanel}
+          onHideActiveWorkspacePanel={handleHideActiveWorkspacePanel}
           isTimerActive={isTimerActive}
           countdownTimeLeft={countdownTimeLeft}
           timerPresets={timerPresets}
@@ -2238,8 +2280,10 @@ function App(): React.JSX.Element {
             </div>
           )}
           <DockviewWorkspace
-            key={`dockview-lt-${liveTranscriptVisible ? 'on' : 'off'}`}
             liveTranscriptVisible={liveTranscriptVisible}
+            onControllerReady={handleDockviewControllerReady}
+            onPresenceChange={handleWorkspacePresenceChange}
+            onActivePanelChange={handleWorkspaceActivePanelChange}
             panels={{
               'service-flow': (
                 <PanelErrorBoundary

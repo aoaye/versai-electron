@@ -1,6 +1,6 @@
 /**
- * Workspace panel registry (VRS-191).
- * Singleton tool panels only — freeform docking / persistence are later tickets.
+ * Workspace panel registry (VRS-191 / VRS-192).
+ * Singleton tool panels — docking / float / maximize are policy-gated.
  */
 
 export const WORKSPACE_PANEL_IDS = [
@@ -36,6 +36,12 @@ export interface WorkspacePanelDefinition {
   minHeightPx: number
   singleton: true
   closePolicy: WorkspacePanelClosePolicy
+  /** In-window float allowed (bounded to Dockview viewport). */
+  floatable: boolean
+  /** Group maximize / restore allowed. */
+  maximizable: boolean
+  /** OS pop-out window eligibility (VRS-195). Always false until then. */
+  popOutEligible: boolean
   defaultRegion: WorkspacePanelDefaultRegion
   /** Default collapsed on first run (Live transcript). */
   defaultCollapsed: boolean
@@ -51,6 +57,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 160,
     singleton: true,
     closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'left',
     defaultCollapsed: false,
     errorArea: 'service'
@@ -63,6 +72,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 160,
     singleton: true,
     closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'left',
     defaultCollapsed: false,
     errorArea: 'database'
@@ -75,6 +87,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 120,
     singleton: true,
     closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'left',
     defaultCollapsed: true,
     errorArea: 'transcription'
@@ -87,6 +102,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 200,
     singleton: true,
     closePolicy: 'required',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'center',
     defaultCollapsed: false,
     errorArea: 'editors'
@@ -99,6 +117,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 160,
     singleton: true,
     closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'right',
     defaultCollapsed: false,
     errorArea: 'displays'
@@ -111,6 +132,9 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     minHeightPx: 140,
     singleton: true,
     closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: false,
     defaultRegion: 'bottom',
     defaultCollapsed: false,
     errorArea: 'media'
