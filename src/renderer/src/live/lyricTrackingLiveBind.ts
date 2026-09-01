@@ -1,5 +1,6 @@
 import type { ProjectItem, ProjectSlide, SongWithTags } from '../../../shared/types'
 import type { LyricTrackingSessionSnapshot } from '../../../shared/lyricTracking/coordinator'
+import { setStageChordSongStructure } from '../outputs/stageChordContextCache'
 
 /**
  * Agenda song items use `song-${librarySongId}-${timestamp}` (see buildSongAgendaItem).
@@ -58,6 +59,7 @@ export async function syncLyricTrackingForLiveItem(args: {
   const next = args.nextItem
   if (!next || next.type !== 'song') {
     try {
+      setStageChordSongStructure(null, null)
       const res = await api.unbindLiveSong('not_live_song')
       return res.success ? (res.data ?? null) : null
     } catch {
@@ -68,6 +70,7 @@ export async function syncLyricTrackingForLiveItem(args: {
   const songId = resolveLibrarySongId(next)
   if (!songId) {
     try {
+      setStageChordSongStructure(null, null)
       const res = await api.unbindLiveSong('no_library_song')
       return res.success ? (res.data ?? null) : null
     } catch {
@@ -80,12 +83,14 @@ export async function syncLyricTrackingForLiveItem(args: {
       next.songVersionPolicy === 'follow_latest' ? undefined : (next.songVersionId ?? undefined)
     const res = await window.api.songs.getById(songId, versionId ? { versionId } : undefined)
     if (!res.success || !res.data?.lyrics) {
+      setStageChordSongStructure(null, null)
       const unbound = await api.unbindLiveSong('lyrics_unavailable')
       return unbound.success ? (unbound.data ?? null) : null
     }
 
     const resolved = resolveSongVersionForLiveBind(next, res.data)
     if (!resolved.lyrics) {
+      setStageChordSongStructure(null, null)
       const unbound = await api.unbindLiveSong('lyrics_unavailable')
       return unbound.success ? (unbound.data ?? null) : null
     }
@@ -98,15 +103,32 @@ export async function syncLyricTrackingForLiveItem(args: {
       pageCount: slide.pageCount
     }))
 
+    let structure: Awaited<ReturnType<typeof window.api.songs.getStructure>>['data'] = null
+    try {
+      const structureRes = await window.api.songs.getStructure(
+        resolved.songId,
+        resolved.songVersionId ? { versionId: resolved.songVersionId } : undefined
+      )
+      if (structureRes.success && structureRes.data) {
+        structure = structureRes.data
+      }
+    } catch {
+      structure = null
+    }
+
+    setStageChordSongStructure(structure ?? null, resolved.songId)
+
     const bound = await api.bindLiveSong({
       serviceRunId: args.runId,
       itemId: next.id,
       songId: resolved.songId,
       title: next.title,
       lyrics: resolved.lyrics,
+      sourceRevision: resolved.songVersionId ?? undefined,
       songUpdatedAt: res.data.updatedAt,
       initialSlideId: args.initialSlideId,
-      slides: slides.length > 0 ? slides : undefined
+      slides: slides.length > 0 ? slides : undefined,
+      structure: structure ?? undefined
     })
     return bound.success ? (bound.data ?? null) : null
   } catch {

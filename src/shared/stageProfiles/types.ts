@@ -19,8 +19,7 @@ export type StageEdges = {
 export const ZERO_STAGE_EDGES: StageEdges = { top: 0, right: 0, bottom: 0, left: 0 }
 
 /**
- * Initial Stage widget kinds. Chord widgets are intentionally absent — add in VRS-183
- * without a profile migration beyond registering a new type.
+ * Initial Stage widget kinds. Chord musician widget → VRS-183 (`chords`).
  */
 export const STAGE_WIDGET_TYPES = [
   'current_slide',
@@ -31,7 +30,8 @@ export const STAGE_WIDGET_TYPES = [
   'service_elapsed',
   'countdown',
   'operator_message',
-  'scripture_reference'
+  'scripture_reference',
+  'chords'
 ] as const
 
 export type StageWidgetType = (typeof STAGE_WIDGET_TYPES)[number]
@@ -39,6 +39,33 @@ export type StageWidgetType = (typeof STAGE_WIDGET_TYPES)[number]
 export type StageWidgetOverflow = 'clip' | 'ellipsis' | 'shrink'
 
 export type StageWidgetEmptyPolicy = 'hide' | 'placeholder'
+
+export type StageChordContentMode = 'lyrics' | 'chords' | 'both'
+
+/** Per-widget chord display options (session projection — never rewrites library). */
+export interface StageChordWidgetOptions {
+  displayKey: string | null
+  capo: number
+  notationSystem: import('../songModel').NotationSystem
+  enharmonicPrefer: '#' | 'b' | null
+  contentMode: StageChordContentMode
+  /** How many upcoming section occurrences to show after current (0 = current only). */
+  lookAheadOccurrences: number
+  showInstrumentalRows: boolean
+  /** When true, adaptive lyric suggestion may decorate upcoming rows (never Live anchor). */
+  showAdaptiveSuggestion: boolean
+}
+
+export const DEFAULT_STAGE_CHORD_WIDGET_OPTIONS: StageChordWidgetOptions = {
+  displayKey: null,
+  capo: 0,
+  notationSystem: 'letter',
+  enharmonicPrefer: null,
+  contentMode: 'both',
+  lookAheadOccurrences: 1,
+  showInstrumentalRows: true,
+  showAdaptiveSuggestion: true
+}
 
 export type StageProfileBackground =
   | { mode: 'black' }
@@ -70,6 +97,8 @@ export interface StageWidget {
    * degraded label / last value per renderer policy.
    */
   degradationPolicy: 'hide' | 'show_degraded'
+  /** Present when type === 'chords'. */
+  chordOptions?: StageChordWidgetOptions
 }
 
 export interface StageProfile {
@@ -103,4 +132,4 @@ export type WidgetDataResult<T = string> =
   | { status: 'degraded'; value?: T; reason: string }
 
 /** Control-side snapshot embedded in StagePayload for Stage window rendering. */
-export type StageWidgetDataMap = Partial<Record<string, WidgetDataResult>>
+export type StageWidgetDataMap = Partial<Record<string, WidgetDataResult<unknown>>>

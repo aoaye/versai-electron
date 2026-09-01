@@ -1,10 +1,13 @@
 export {
+  DEFAULT_STAGE_CHORD_WIDGET_OPTIONS,
   STAGE_MULTI_PROFILE_CAPABILITY,
   STAGE_PROFILE_FORMAT_VERSION,
   STAGE_WIDGET_TYPES,
   ZERO_STAGE_EDGES
 } from './types'
 export type {
+  StageChordContentMode,
+  StageChordWidgetOptions,
   StageEdges,
   StageProfile,
   StageProfileBackground,
@@ -24,6 +27,14 @@ export {
   isStageWidgetType,
   stageWidgetLabel
 } from './registry'
+
+export { buildMusicianChordViewModel, normalizeChordWidgetOptions } from './chordWidget'
+export type {
+  MusicianChordRow,
+  MusicianChordRowKind,
+  MusicianChordToken,
+  MusicianChordViewModel
+} from './chordWidget'
 
 export { isMultiProfileActivationAllowed } from './capability'
 

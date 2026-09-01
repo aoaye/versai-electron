@@ -34,8 +34,8 @@ describe('VRS-176 stage profiles', () => {
     expect(isMultiProfileActivationAllowed(true)).toBe(true)
   })
 
-  it('does not register chord widgets (deferred to VRS-183)', () => {
-    expect(STAGE_WIDGET_TYPES.includes('chords' as never)).toBe(false)
+  it('registers the musician chords widget (VRS-183)', () => {
+    expect(STAGE_WIDGET_TYPES.includes('chords')).toBe(true)
     expect(STAGE_CHORD_WIDGET_DEFERRED_TO).toBe('VRS-183')
   })
 
@@ -60,6 +60,9 @@ describe('VRS-176 stage profiles', () => {
         'builtin:production'
       ])
     )
+    for (const profile of listBuiltinStageProfiles()) {
+      expect(profile.widgets.some((w) => w.type === 'chords')).toBe(false)
+    }
   })
 
   it('duplicates and round-trips export/import without mutating Audience templates', () => {

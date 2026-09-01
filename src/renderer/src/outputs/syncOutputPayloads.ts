@@ -20,6 +20,7 @@ import {
   useSettingsStore
 } from '../stores'
 import { useStageRuntimeStore } from '../stores/stageRuntimeStore'
+import { getStageChordContextCache } from './stageChordContextCache'
 
 /** Push current committed Live payloads to all output windows (incl. Stage routes). */
 export function syncOutputPayloads(): void {
@@ -45,6 +46,7 @@ export function syncOutputPayloads(): void {
   const { liveId, items } = useServiceFlowStore.getState()
   const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
   const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
+  const chordCtx = getStageChordContextCache()
 
   const profileLibrary = normaliseStageProfileLibrary(stageProfiles)
   const routeLibrary = stageRoutes
@@ -81,7 +83,11 @@ export function syncOutputPayloads(): void {
     itemNotes: liveItem?.notes ?? null,
     slideNotes: liveSlide?.notes ?? null,
     serviceElapsedMs: runtime.serviceMs,
-    operatorMessage: null // per-route targeting applied in buildStagePayloadForRoute
+    operatorMessage: null, // per-route targeting applied in buildStagePayloadForRoute
+    lyricTracking: chordCtx.lyricTracking,
+    songStructure: chordCtx.songStructure,
+    suggestedSlideId: chordCtx.suggestedSlideId,
+    itemDisplayKey: chordCtx.itemDisplayKey
   }
 
   const runtimeSlice = {

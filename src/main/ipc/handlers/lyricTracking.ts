@@ -35,7 +35,9 @@ export function registerLyricTrackingHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (context) => {
-        return getLyricTrackingCoordinator().bindLiveSong(context)
+        return getLyricTrackingCoordinator().bindLiveSong(
+          context as import('../../../shared/lyricTracking/coordinator').LyricTrackingLiveSongContext
+        )
       }, bindSchema)(event, ...raw)
     }
   )

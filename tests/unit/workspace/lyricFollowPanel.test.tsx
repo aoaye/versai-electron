@@ -12,6 +12,7 @@ const snapshot: LyricTrackingSessionSnapshot = {
   itemId: 'song-a-1',
   songId: 'a',
   sourceRevision: 'rev',
+  document: null,
   lastError: null,
   policyVersion: LYRIC_TRACKER_POLICY_VERSION,
   updatedAtMs: 10,

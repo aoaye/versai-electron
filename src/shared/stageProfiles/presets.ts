@@ -1,5 +1,9 @@
 import type { StageProfile, StageWidget } from './types'
-import { STAGE_PROFILE_FORMAT_VERSION, ZERO_STAGE_EDGES } from './types'
+import {
+  DEFAULT_STAGE_CHORD_WIDGET_OPTIONS,
+  STAGE_PROFILE_FORMAT_VERSION,
+  ZERO_STAGE_EDGES
+} from './types'
 
 function widget(
   seed: string,
@@ -15,6 +19,7 @@ function widget(
       | 'emptyLabel'
       | 'degradationPolicy'
       | 'visible'
+      | 'chordOptions'
     >
   > = {}
 ): StageWidget {
@@ -29,7 +34,10 @@ function widget(
     overflow: extras.overflow ?? 'ellipsis',
     emptyPolicy: extras.emptyPolicy ?? 'hide',
     emptyLabel: extras.emptyLabel,
-    degradationPolicy: extras.degradationPolicy ?? 'hide'
+    degradationPolicy: extras.degradationPolicy ?? 'hide',
+    ...(type === 'chords'
+      ? { chordOptions: extras.chordOptions ?? { ...DEFAULT_STAGE_CHORD_WIDGET_OPTIONS } }
+      : {})
   }
 }
 

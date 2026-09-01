@@ -1,13 +1,21 @@
 import type { LyricTrackingDocument } from '../lyricTracking/types'
+import type { PersistedSongStructure } from '../songModel'
 import type { ProjectSlide } from '../types'
 import { isScriptureSlide } from '../scriptureSlide'
-import type { WidgetDataResult } from './types'
+import type { StageWidget, WidgetDataResult } from './types'
+import { buildMusicianChordViewModel } from './chordWidget'
 
 export type StageSelectorContext = {
   liveSlideId: string
   liveSlides: ProjectSlide[]
-  /** Optional lyric tracking for the live song; absent → next_section missing. */
+  /** Optional lyric tracking for the live song; absent → next_section / chords missing. */
   lyricTracking?: LyricTrackingDocument | null
+  /** Canonical song structure for chord anchors (VRS-183). */
+  songStructure?: PersistedSongStructure | null
+  /** Adaptive lyric suggestion slide id — decorate only. */
+  suggestedSlideId?: string | null
+  /** Optional agenda-item display key override for chords. */
+  itemDisplayKey?: string | null
   /** Agenda / slide notes for the live item. */
   itemNotes?: string | null
   slideNotes?: string | null
@@ -153,8 +161,9 @@ export function selectScriptureReference(ctx: StageSelectorContext): WidgetDataR
 
 export function selectWidgetData(
   type: import('./types').StageWidgetType,
-  ctx: StageSelectorContext
-): WidgetDataResult {
+  ctx: StageSelectorContext,
+  widget?: StageWidget
+): WidgetDataResult<unknown> {
   switch (type) {
     case 'current_slide':
       return selectCurrentSlide(ctx)
@@ -174,6 +183,15 @@ export function selectWidgetData(
       return selectOperatorMessage(ctx)
     case 'scripture_reference':
       return selectScriptureReference(ctx)
+    case 'chords':
+      return buildMusicianChordViewModel({
+        structure: ctx.songStructure,
+        lyricTracking: ctx.lyricTracking,
+        liveSlideId: ctx.liveSlideId,
+        suggestedSlideId: ctx.suggestedSlideId,
+        options: widget?.chordOptions,
+        itemDisplayKey: ctx.itemDisplayKey
+      })
     default: {
       const _exhaustive: never = type
       return { status: 'missing', reason: `Unhandled widget type: ${String(_exhaustive)}` }
@@ -188,7 +206,7 @@ export function buildStageWidgetDataMap(
   const map: import('./types').StageWidgetDataMap = {}
   for (const widget of profile.widgets) {
     if (!widget.visible) continue
-    map[widget.id] = selectWidgetData(widget.type, ctx)
+    map[widget.id] = selectWidgetData(widget.type, ctx, widget)
   }
   return map
 }

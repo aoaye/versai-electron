@@ -71,8 +71,12 @@ export interface OutputSnapshot {
    * When omitted, defaults match audience 1920×1080 / stage 1280×720 / stream 1920×1080.
    */
   outputAspects?: OutputAspectDescriptor[]
-  /** Lyric tracking for next-section widget (VRS-176). */
+  /** Lyric tracking for next-section / chords widgets (VRS-176 / VRS-183). */
   lyricTracking?: StageSelectorContext['lyricTracking']
+  /** Canonical song structure for chord anchors (VRS-183). */
+  songStructure?: StageSelectorContext['songStructure']
+  suggestedSlideId?: StageSelectorContext['suggestedSlideId']
+  itemDisplayKey?: StageSelectorContext['itemDisplayKey']
   itemNotes?: string | null
   slideNotes?: string | null
   serviceElapsedMs?: number | null
@@ -226,6 +230,9 @@ export function buildStagePayloadForRoute(
     liveSlideId: snapshot.liveSlideId,
     liveSlides: snapshot.liveSlides,
     lyricTracking: snapshot.lyricTracking,
+    songStructure: snapshot.songStructure,
+    suggestedSlideId: snapshot.suggestedSlideId,
+    itemDisplayKey: snapshot.itemDisplayKey,
     itemNotes: snapshot.itemNotes,
     slideNotes: snapshot.slideNotes ?? activeSlide(snapshot)?.notes,
     currentTime: snapshot.currentTime,

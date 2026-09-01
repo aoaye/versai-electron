@@ -7,6 +7,10 @@ import {
   useSettingsStore
 } from '../stores'
 import { useStageRuntimeStore } from '../stores/stageRuntimeStore'
+import {
+  applyLyricTrackingSnapshotToStageChordCache,
+  subscribeStageChordContextCache
+} from './stageChordContextCache'
 import { syncOutputPayloads } from './syncOutputPayloads'
 
 export function useOutputPayloadSync(): void {
@@ -17,9 +21,23 @@ export function useOutputPayloadSync(): void {
     const unsubSettings = useSettingsStore.subscribe(syncOutputPayloads)
     const unsubFlow = useServiceFlowStore.subscribe(syncOutputPayloads)
     const unsubRuntime = useStageRuntimeStore.subscribe(syncOutputPayloads)
+    const unsubChord = subscribeStageChordContextCache(syncOutputPayloads)
     const unsubNdiWindow = window.api.ndi?.onStreamWindowReady?.(() => {
       syncOutputPayloads()
     })
+
+    const lyricApi = window.api?.lyricTracking
+    let unsubLyric: (() => void) | undefined
+    if (lyricApi?.onSnapshot) {
+      unsubLyric = lyricApi.onSnapshot((snapshot) => {
+        applyLyricTrackingSnapshotToStageChordCache(snapshot)
+      })
+      void lyricApi.getSnapshot?.().then((result) => {
+        if (result.success && result.data) {
+          applyLyricTrackingSnapshotToStageChordCache(result.data)
+        }
+      })
+    }
 
     syncOutputPayloads()
 
@@ -30,6 +48,8 @@ export function useOutputPayloadSync(): void {
       unsubSettings()
       unsubFlow()
       unsubRuntime()
+      unsubChord()
+      unsubLyric?.()
       unsubNdiWindow?.()
     }
   }, [])

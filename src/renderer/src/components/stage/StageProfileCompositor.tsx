@@ -1,5 +1,6 @@
 import React from 'react'
 import type {
+  MusicianChordViewModel,
   StageProfile,
   StageWidget,
   StageWidgetDataMap,
@@ -9,6 +10,7 @@ import { SlideStageContent } from '../workspace/SlideStageContent'
 import type { ProjectSlide } from '../../../../shared/types'
 import type { DisplayTemplate } from '../../../../shared/displayTemplates'
 import { getSlideStageContentProps, shouldRenderSlideContent } from '../../utils/outputRenderGuards'
+import { MusicianChordWidget } from './MusicianChordWidget'
 
 function backgroundCss(profile: StageProfile): string {
   if (profile.background.mode === 'transparent') return 'transparent'
@@ -18,7 +20,7 @@ function backgroundCss(profile: StageProfile): string {
 
 function resolveDisplayText(
   widget: StageWidget,
-  data: WidgetDataResult | undefined
+  data: WidgetDataResult<unknown> | undefined
 ): { text: string; muted: boolean } | null {
   if (!data) {
     if (widget.emptyPolicy === 'placeholder') {
@@ -28,18 +30,22 @@ function resolveDisplayText(
   }
   switch (data.status) {
     case 'live':
-      return { text: data.value, muted: false }
+      return { text: typeof data.value === 'string' ? data.value : '—', muted: false }
     case 'empty':
       if (widget.emptyPolicy === 'placeholder') {
         return { text: widget.emptyLabel ?? '—', muted: true }
       }
       return null
     case 'missing':
+      if (widget.degradationPolicy === 'show_degraded' || widget.emptyPolicy === 'placeholder') {
+        return { text: widget.emptyLabel ?? '—', muted: true }
+      }
+      return null
     case 'degraded':
     case 'stale':
       if (widget.degradationPolicy === 'show_degraded') {
         return {
-          text: data.status === 'missing' ? (widget.emptyLabel ?? '—') : (data.value ?? '—'),
+          text: typeof data.value === 'string' ? data.value : '—',
           muted: true
         }
       }
@@ -195,6 +201,22 @@ export function StageProfileCompositor({
                   defaultPresentationFont,
                   playback
                 })}
+              />
+            </div>
+          )
+        }
+
+        if (widget.type === 'chords') {
+          return (
+            <div
+              key={widget.id}
+              style={boxStyle}
+              aria-label="Musician chords"
+              data-stage-widget={widget.type}
+            >
+              <MusicianChordWidget
+                widget={widget}
+                data={data as WidgetDataResult<MusicianChordViewModel> | undefined}
               />
             </div>
           )

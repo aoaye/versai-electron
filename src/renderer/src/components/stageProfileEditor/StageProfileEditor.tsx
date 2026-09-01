@@ -2,12 +2,15 @@ import React, { useMemo, useState } from 'react'
 import {
   applyStageProfileCommand,
   createStageProfileHistory,
+  DEFAULT_STAGE_CHORD_WIDGET_OPTIONS,
+  normalizeChordWidgetOptions,
   pushStageProfileCommand,
   redoStageProfileHistory,
   undoStageProfileHistory,
   STAGE_MULTI_PROFILE_CAPABILITY,
   STAGE_WIDGET_REGISTRY,
   stageWidgetLabel,
+  type StageChordWidgetOptions,
   type StageWidget,
   type StageWidgetType
 } from '../../../../shared/stageProfiles'
@@ -24,6 +27,7 @@ import {
   SelectValue
 } from '../ui'
 import { useStageProfiles } from '../../hooks/useStageProfiles'
+import { useCapabilityDecision } from '../../stores/entitlementStore'
 
 export interface StageProfileEditorProps {
   isOpen: boolean
@@ -34,7 +38,7 @@ export interface StageProfileEditorProps {
 /**
  * Stage profile library + visual editor (VRS-176).
  * Independent of Audience display templates / pagination.
- * Chord widgets deferred to VRS-183.
+ * Musician chords widget (VRS-183) requires multi-profile Stage entitlement to add.
  */
 export function StageProfileEditor({
   isOpen,
@@ -59,6 +63,7 @@ function StageProfileEditorSession({
   initialProfileId: string | null
 }): React.JSX.Element {
   const api = useStageProfiles()
+  const multiProfile = useCapabilityDecision(STAGE_MULTI_PROFILE_CAPABILITY)
   const [activeId, setActiveId] = useState<string | null>(
     () => initialProfileId ?? api.activeProfileId
   )
@@ -150,6 +155,10 @@ function StageProfileEditorSession({
   }
 
   const addWidget = (type: StageWidgetType): void => {
+    if (type === 'chords' && !multiProfile.allowed) {
+      setMessage(multiProfile.lockMessage || 'Musician chords require multi-profile Stage.')
+      return
+    }
     const widget: StageWidget = {
       id: stableUuid(`stage-widget:new:${type}`),
       type,
@@ -164,7 +173,8 @@ function StageProfileEditorSession({
       overflow: 'ellipsis',
       emptyPolicy: 'placeholder',
       emptyLabel: '—',
-      degradationPolicy: 'hide'
+      degradationPolicy: type === 'chords' ? 'show_degraded' : 'hide',
+      ...(type === 'chords' ? { chordOptions: { ...DEFAULT_STAGE_CHORD_WIDGET_OPTIONS } } : {})
     }
     apply({ type: 'upsertWidget', widget })
     setSelectedWidgetId(widget.id)
@@ -336,8 +346,8 @@ function StageProfileEditorSession({
               ))}
           </div>
           <p className="text-[10px] text-text-muted">
-            Stage layouts do not change Audience templates or pagination. Chord widgets → VRS-183.
-            Capability key for multi-active: <code>{STAGE_MULTI_PROFILE_CAPABILITY}</code>.
+            Stage layouts do not change Audience templates or pagination. Musician chords require{' '}
+            <code>{STAGE_MULTI_PROFILE_CAPABILITY}</code>.
           </p>
           {message && (
             <p className="text-xs text-text-secondary" role="status">
@@ -349,18 +359,25 @@ function StageProfileEditorSession({
         <aside className="space-y-3" aria-label="Widget inspector">
           <p className="text-[10px] text-text-muted uppercase tracking-wide">Add widget</p>
           <div className="flex flex-wrap gap-1">
-            {STAGE_WIDGET_REGISTRY.map((entry) => (
-              <Button
-                key={entry.type}
-                type="button"
-                variant="ghost"
-                className="text-[10px]"
-                disabled={readOnly}
-                onClick={() => addWidget(entry.type)}
-              >
-                {entry.label}
-              </Button>
-            ))}
+            {STAGE_WIDGET_REGISTRY.map((entry) => {
+              const chordsLocked = entry.type === 'chords' && !multiProfile.allowed
+              return (
+                <Button
+                  key={entry.type}
+                  type="button"
+                  variant="ghost"
+                  className="text-[10px]"
+                  disabled={readOnly || chordsLocked}
+                  title={chordsLocked ? multiProfile.lockMessage : entry.description}
+                  data-capability-gate={
+                    entry.type === 'chords' ? STAGE_MULTI_PROFILE_CAPABILITY : undefined
+                  }
+                  onClick={() => addWidget(entry.type)}
+                >
+                  {entry.label}
+                </Button>
+              )
+            })}
           </div>
           {selected ? (
             <WidgetInspector
@@ -439,9 +456,150 @@ function WidgetInspector({
           </SelectContent>
         </Select>
       </label>
+      {widget.type === 'chords' ? (
+        <ChordOptionsInspector
+          options={normalizeChordWidgetOptions(widget.chordOptions)}
+          readOnly={readOnly}
+          onChange={(chordOptions) => onChange({ chordOptions })}
+        />
+      ) : null}
       <Button type="button" variant="ghost" disabled={readOnly} onClick={onRemove}>
         Remove widget
       </Button>
+    </div>
+  )
+}
+
+function ChordOptionsInspector({
+  options,
+  readOnly,
+  onChange
+}: {
+  options: StageChordWidgetOptions
+  readOnly: boolean
+  onChange: (next: StageChordWidgetOptions) => void
+}): React.JSX.Element {
+  const patch = (partial: Partial<StageChordWidgetOptions>): void => {
+    onChange(normalizeChordWidgetOptions({ ...options, ...partial }))
+  }
+  return (
+    <div
+      className="space-y-2 border border-border rounded p-2"
+      data-testid="chord-options-inspector"
+    >
+      <p className="text-[10px] uppercase text-text-muted">Chord display</p>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Display key</span>
+        <Input
+          disabled={readOnly}
+          value={options.displayKey ?? ''}
+          placeholder="Song default"
+          onChange={(e) => patch({ displayKey: e.target.value.trim() || null })}
+          aria-label="Display key"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Capo</span>
+        <Input
+          type="number"
+          min={0}
+          disabled={readOnly}
+          value={options.capo}
+          onChange={(e) => patch({ capo: Number(e.target.value) || 0 })}
+          aria-label="Capo frets"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Notation</span>
+        <Select
+          value={options.notationSystem}
+          disabled={readOnly}
+          onValueChange={(value) =>
+            patch({ notationSystem: value as StageChordWidgetOptions['notationSystem'] })
+          }
+        >
+          <SelectTrigger className="h-8 text-xs" aria-label="Notation system">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="letter">Letter</SelectItem>
+            <SelectItem value="nashville">Nashville</SelectItem>
+            <SelectItem value="roman">Roman</SelectItem>
+          </SelectContent>
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Enharmonic</span>
+        <Select
+          value={options.enharmonicPrefer ?? 'auto'}
+          disabled={readOnly}
+          onValueChange={(value) =>
+            patch({
+              enharmonicPrefer: value === '#' || value === 'b' ? value : null
+            })
+          }
+        >
+          <SelectTrigger className="h-8 text-xs" aria-label="Enharmonic preference">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="auto">Auto</SelectItem>
+            <SelectItem value="#">Sharps (#)</SelectItem>
+            <SelectItem value="b">Flats (b)</SelectItem>
+          </SelectContent>
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Content</span>
+        <Select
+          value={options.contentMode}
+          disabled={readOnly}
+          onValueChange={(value) =>
+            patch({ contentMode: value as StageChordWidgetOptions['contentMode'] })
+          }
+        >
+          <SelectTrigger className="h-8 text-xs" aria-label="Chord content mode">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="both">Lyrics + chords</SelectItem>
+            <SelectItem value="chords">Chords only</SelectItem>
+            <SelectItem value="lyrics">Lyrics only</SelectItem>
+          </SelectContent>
+        </Select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs">
+        <span className="text-text-muted">Look-ahead occurrences</span>
+        <Input
+          type="number"
+          min={0}
+          max={8}
+          disabled={readOnly}
+          value={options.lookAheadOccurrences}
+          onChange={(e) => patch({ lookAheadOccurrences: Number(e.target.value) || 0 })}
+          aria-label="Look-ahead occurrences"
+        />
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: checkbox not covered by Input */}
+        <input
+          type="checkbox"
+          checked={options.showInstrumentalRows}
+          disabled={readOnly}
+          onChange={(e) => patch({ showInstrumentalRows: e.target.checked })}
+        />
+        Show instrumental rows
+      </label>
+      <label className="flex items-center gap-2 text-xs">
+        {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: checkbox not covered by Input */}
+        <input
+          type="checkbox"
+          checked={options.showAdaptiveSuggestion}
+          disabled={readOnly}
+          onChange={(e) => patch({ showAdaptiveSuggestion: e.target.checked })}
+        />
+        Show adaptive suggestion (decorate only)
+      </label>
     </div>
   )
 }
