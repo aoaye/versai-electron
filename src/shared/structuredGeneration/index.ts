@@ -1,4 +1,6 @@
 export * from './types'
+export * from './errors'
+export * from './ipcTypes'
 export * from './sourceSpans'
 export * from './tasks/lyricFormatting'
 export * from './tasks/slideGrouping'

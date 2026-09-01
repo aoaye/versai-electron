@@ -1,0 +1,108 @@
+import { ipcMain } from 'electron'
+import { z } from 'zod'
+import { STRUCTURED_TASK_IDS } from '../../../shared/structuredGeneration/taskRegistry'
+import type { InferencePriority } from '../../../shared/structuredGeneration/types'
+import { wrapHandler } from '../wrapHandler'
+import {
+  activateStructuredGenerationModel,
+  cancelStructuredGenerationRun,
+  getStructuredGenerationEngine,
+  installStructuredGenerationModel,
+  listStructuredGenerationModels,
+  preemptStructuredGenerationAuthoring,
+  runStructuredGenerationTask,
+  setStructuredGenerationServiceRunActive
+} from '../../structuredGeneration/driver'
+
+const taskIdSchema = z.enum(
+  STRUCTURED_TASK_IDS as unknown as [
+    (typeof STRUCTURED_TASK_IDS)[number],
+    ...(typeof STRUCTURED_TASK_IDS)[number][]
+  ]
+)
+
+const sourceAtomSchema = z.object({
+  id: z.string().min(1),
+  text: z.string()
+})
+
+const taskInputSchema = z.object({
+  document: z.object({
+    hash: z.string().optional(),
+    atoms: z.array(sourceAtomSchema).min(1)
+  }),
+  allowedTaxonomyIds: z.array(z.string().min(1)).optional()
+})
+
+const prioritySchema = z.enum(['background', 'interactive', 'live-advisory'])
+
+const runSchema = z.tuple([
+  z.object({
+    taskId: taskIdSchema,
+    input: taskInputSchema,
+    priority: prioritySchema.optional()
+  })
+])
+
+const cancelSchema = z.tuple([z.string().min(1)])
+const modelIdSchema = z.tuple([z.string().min(1)])
+
+export function registerStructuredGenerationHandlers(): void {
+  ipcMain.handle(
+    'structuredGeneration:run',
+    wrapHandler(
+      async (payload: {
+        taskId: z.infer<typeof taskIdSchema>
+        input: z.infer<typeof taskInputSchema>
+        priority?: InferencePriority
+      }) =>
+        runStructuredGenerationTask(
+          payload.taskId,
+          payload.input,
+          payload.priority ?? 'interactive'
+        ),
+      runSchema
+    )
+  )
+
+  ipcMain.handle(
+    'structuredGeneration:cancel',
+    wrapHandler(
+      async (runId: string) => ({ cancelled: cancelStructuredGenerationRun(runId) }),
+      cancelSchema
+    )
+  )
+
+  ipcMain.handle(
+    'structuredGeneration:getStatus',
+    wrapHandler(async () => (await getStructuredGenerationEngine()).getStatus())
+  )
+
+  ipcMain.handle(
+    'structuredGeneration:listModels',
+    wrapHandler(async () => listStructuredGenerationModels())
+  )
+
+  ipcMain.handle(
+    'structuredGeneration:installModel',
+    wrapHandler(async (modelId: string) => installStructuredGenerationModel(modelId), modelIdSchema)
+  )
+
+  ipcMain.handle(
+    'structuredGeneration:activateModel',
+    wrapHandler(
+      async (modelId: string) => activateStructuredGenerationModel(modelId),
+      modelIdSchema
+    )
+  )
+}
+
+/** Called from service event lifecycle to pause authoring inference. */
+export function onStructuredGenerationServiceRunStarted(): void {
+  setStructuredGenerationServiceRunActive(true)
+  preemptStructuredGenerationAuthoring('Service run started')
+}
+
+export function onStructuredGenerationServiceRunEnded(): void {
+  setStructuredGenerationServiceRunActive(false)
+}

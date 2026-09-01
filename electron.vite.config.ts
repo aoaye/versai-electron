@@ -27,7 +27,11 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
-          transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts')
+          transcriptionUtility: resolve(__dirname, 'src/main/transcription/utilityEntry.ts'),
+          structuredGenerationUtility: resolve(
+            __dirname,
+            'src/main/structuredGeneration/utilityEntry.ts'
+          )
         },
         // Keep WASM / CJS toolkit outside the main bundle.
         // Transformers + ONNX must stay external: bundling breaks

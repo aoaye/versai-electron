@@ -59,6 +59,22 @@ export interface StructuredGenerationResult<T> {
   errors: string[]
 }
 
+export interface StructuredGenerationRunOptions {
+  priority: InferencePriority
+  runId: string
+  signal?: AbortSignal
+}
+
+export interface LocalStructuredGenerationEngine {
+  run<T = unknown>(
+    taskId: StructuredTaskId,
+    input: unknown,
+    options: StructuredGenerationRunOptions
+  ): Promise<StructuredGenerationResult<T>>
+  cancel(runId: string): boolean
+  getStatus(): import('./ipcTypes').StructuredGenerationEngineStatus
+}
+
 export type ModelCapability =
   | 'json-schema-constrained'
   | 'short-classification'

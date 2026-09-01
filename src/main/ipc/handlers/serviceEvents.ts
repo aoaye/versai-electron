@@ -12,6 +12,10 @@ import {
 import * as serviceEventRepository from '../../../db/repositories/serviceEventRepository'
 import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking/lyricTrackingHost'
 import {
+  onStructuredGenerationServiceRunEnded,
+  onStructuredGenerationServiceRunStarted
+} from './structuredGeneration'
+import {
   bindRunCapabilityFreeze,
   releaseRunCapabilityFreeze
 } from '../../entitlements/runCapabilityFreeze'
@@ -132,6 +136,7 @@ export function registerServiceEventsHandlers(): void {
       const capabilitySnapshot = bindRunCapabilityFreeze(run, {
         preflight: input.preflight
       })
+      onStructuredGenerationServiceRunStarted()
       return { ...run, capabilitySnapshot }
     }, startRunSchema)(event, ...raw)
   })
@@ -141,6 +146,7 @@ export function registerServiceEventsHandlers(): void {
     return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
       const ended = await serviceEventRepository.endRun(runId, toDate(endedAt))
       releaseRunCapabilityFreeze()
+      onStructuredGenerationServiceRunEnded()
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
       return ended

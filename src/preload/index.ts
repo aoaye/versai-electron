@@ -381,6 +381,22 @@ const api: VersaiAPI = {
     },
     search: (query, options) => ipcRenderer.invoke('retrieval:search', query, options)
   },
+  structuredGeneration: {
+    run: (payload) => ipcRenderer.invoke('structuredGeneration:run', payload),
+    cancel: (runId) => ipcRenderer.invoke('structuredGeneration:cancel', runId),
+    getStatus: () => ipcRenderer.invoke('structuredGeneration:getStatus'),
+    listModels: () => ipcRenderer.invoke('structuredGeneration:listModels'),
+    installModel: (modelId) => ipcRenderer.invoke('structuredGeneration:installModel', modelId),
+    activateModel: (modelId) => ipcRenderer.invoke('structuredGeneration:activateModel', modelId),
+    onInstallProgress: (callback) => {
+      const handler = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
+        callback(payload)
+      ipcRenderer.on('structuredGeneration:install-progress', handler)
+      return () => {
+        ipcRenderer.removeListener('structuredGeneration:install-progress', handler)
+      }
+    }
+  },
   slides: {
     getAll: () => ipcRenderer.invoke('slides:getAll'),
     getById: (id) => ipcRenderer.invoke('slides:getById', id),

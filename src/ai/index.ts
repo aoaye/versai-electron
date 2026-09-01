@@ -7,6 +7,7 @@ export type {
   StructuredTask,
   StructuredTaskId,
   StructuredGenerationResult,
+  LocalStructuredGenerationEngine,
   InferencePriority
 } from '../shared/structuredGeneration/types'
 
