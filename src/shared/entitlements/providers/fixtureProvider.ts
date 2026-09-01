@@ -27,10 +27,15 @@ function withOrganizationCopies(grants: EntitlementGrant[]): EntitlementGrant[] 
   return grants.concat(extra)
 }
 
+const FIXTURE_MANAGE_URL = 'https://account.versai.app/manage'
+
 function scenarioProduct(scenario: FixtureEntitlementScenario): {
   productId: string
   displayName: string
   lifecycle: EntitlementLifecycleState
+  description: string
+  manageUrl: string | null
+  billingManagedBy: 'self' | 'organization' | null
   grants: EntitlementGrant[]
   expiresAtMs: number | null
 } {
@@ -40,6 +45,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:core-free',
         displayName: 'Core',
         lifecycle: 'core',
+        description: 'Local Core capabilities — fixture unsigned-in baseline.',
+        manageUrl: null,
+        billingManagedBy: null,
         grants: buildCoreFreeGrants(),
         expiresAtMs: null
       }
@@ -48,6 +56,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (fixture)',
         lifecycle: 'active',
+        description: 'Fixture Production Pro with professional outputs enabled.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: withOrganizationCopies(findFixtureGrants('product:production-pro-fixture')),
         expiresAtMs: null
       }
@@ -56,6 +67,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro trial (fixture)',
         lifecycle: 'trial',
+        description: 'Fixture trial — decisions match Production Pro until trial ends.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: withOrganizationCopies(findFixtureGrants('product:production-pro-fixture')),
         expiresAtMs: null
       }
@@ -64,6 +78,10 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (payment issue)',
         lifecycle: 'payment_issue',
+        description:
+          'Fixture payment issue — update billing via the manage link when self-managed.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: withOrganizationCopies(findFixtureGrants('product:production-pro-fixture')),
         expiresAtMs: null
       }
@@ -72,6 +90,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (grace)',
         lifecycle: 'grace',
+        description: 'Fixture offline/payment grace — capabilities still allowed until grace ends.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: withOrganizationCopies(findFixtureGrants('product:production-pro-fixture')),
         expiresAtMs: null
       }
@@ -80,6 +101,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (expired)',
         lifecycle: 'expired',
+        description: 'Fixture expired product — Core grants only.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: buildCoreFreeGrants(),
         expiresAtMs: 1
       }
@@ -88,6 +112,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (revoked device)',
         lifecycle: 'revoked_device',
+        description: 'Fixture revoked device — this workstation cannot use paid capabilities.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: buildCoreFreeGrants(),
         expiresAtMs: null
       }
@@ -96,6 +123,10 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (role restricted)',
         lifecycle: 'role_restricted',
+        description:
+          'Fixture organization role restriction — ask an administrator to change access.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'organization',
         grants: buildCoreFreeGrants().concat([
           {
             key: NDI_INTEGRATION_CAPABILITY,
@@ -112,6 +143,9 @@ function scenarioProduct(scenario: FixtureEntitlementScenario): {
         productId: 'product:production-pro-fixture',
         displayName: 'Production Pro (quota limited)',
         lifecycle: 'quota_limited',
+        description: 'Fixture quota exhausted for remote AI — local Core remains available.',
+        manageUrl: FIXTURE_MANAGE_URL,
+        billingManagedBy: 'self',
         grants: buildCoreFreeGrants().concat([
           {
             key: 'ai.remote.allowance',
@@ -194,7 +228,10 @@ export class FixtureEntitlementProvider implements EntitlementProvider {
       product: {
         productId: built.productId,
         displayName: built.displayName,
-        lifecycle: built.lifecycle
+        lifecycle: built.lifecycle,
+        description: built.description,
+        manageUrl: built.manageUrl,
+        billingManagedBy: built.billingManagedBy
       },
       signature: {
         algorithm: 'fixture',

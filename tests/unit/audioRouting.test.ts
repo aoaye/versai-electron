@@ -40,9 +40,11 @@ describe('AudioRoutingEngine.activate entitlement gate (VRS-187)', () => {
     errorCode: null,
     errorDetail: null,
     issuedAtMs: null,
+    refreshAtMs: null,
     expiresAtMs: null,
     offlineValidUntilMs: null,
-    decisions: {}
+    decisions: {},
+    usageObservations: []
   })
 
   afterEach(() => {

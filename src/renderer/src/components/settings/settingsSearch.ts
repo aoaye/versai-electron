@@ -1,5 +1,6 @@
 export type SettingsSectionId =
   | 'general'
+  | 'account'
   | 'appearance'
   | 'outputs'
   | 'media'
@@ -19,6 +20,7 @@ export interface SettingsSearchEntry {
 
 export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
   { id: 'general', label: 'General' },
+  { id: 'account', label: 'Account' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'outputs', label: 'Outputs & Displays' },
   { id: 'media', label: 'Media / Library / Import' },
@@ -72,6 +74,40 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'general',
     label: 'Custom Service Templates',
     keywords: ['templates', 'order of service']
+  },
+  {
+    id: 'account-plan',
+    section: 'account',
+    label: 'Plan & entitlement status',
+    keywords: [
+      'account',
+      'plan',
+      'entitlement',
+      'trial',
+      'billing',
+      'offline',
+      'grace',
+      'subscription',
+      'organization'
+    ]
+  },
+  {
+    id: 'account-capabilities',
+    section: 'account',
+    label: 'Unavailable capabilities',
+    keywords: ['capability', 'locked', 'denied', 'reason', 'not entitled']
+  },
+  {
+    id: 'account-allowance',
+    section: 'account',
+    label: 'Usage & allowance',
+    keywords: ['usage', 'quota', 'meter', 'allowance', 'ai', 'storage']
+  },
+  {
+    id: 'account-fixture',
+    section: 'account',
+    label: 'Entitlement fixture scenarios',
+    keywords: ['fixture', 'scenario', 'qa', 'dev']
   },
   {
     id: 'operator-theme',

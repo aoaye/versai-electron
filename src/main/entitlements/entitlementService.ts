@@ -70,6 +70,10 @@ export function selectEntitlementProvider(kind: EntitlementProviderKind): void {
   getEntitlementResolver().selectProvider(kind)
 }
 
+export function areEntitlementFixturesAllowed(): boolean {
+  return !app.isPackaged
+}
+
 export function setEntitlementFixtureScenario(scenario: FixtureEntitlementScenario): void {
   getEntitlementResolver().setFixtureScenario(scenario)
 }

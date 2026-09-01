@@ -9,6 +9,7 @@ import {
   resolveSettingsSearch
 } from './settingsSearch'
 import { GeneralSection } from './sections/GeneralSection'
+import { AccountSection } from './sections/AccountSection'
 import { AppearanceSection } from './sections/AppearanceSection'
 import { OutputsSection } from './sections/OutputsSection'
 import { MediaSection } from './sections/MediaSection'
@@ -142,6 +143,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                   onDismissLaunch={onDismissLaunch}
                 />
               )}
+              {activeSection === 'account' && <AccountSection matchingIds={matchingIds} />}
               {activeSection === 'appearance' && <AppearanceSection matchingIds={matchingIds} />}
               {activeSection === 'outputs' && (
                 <OutputsSection matchingIds={matchingIds} screens={screens} />

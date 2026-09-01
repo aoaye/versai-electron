@@ -146,7 +146,8 @@ const api: VersaiAPI = {
     downloadUpdate: () => ipcRenderer.invoke('app:downloadUpdate'),
     installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
     exportBackup: () => ipcRenderer.invoke('app:exportBackup'),
-    importBackup: () => ipcRenderer.invoke('app:importBackup')
+    importBackup: () => ipcRenderer.invoke('app:importBackup'),
+    openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url)
   },
   diagnostics: {
     log: (payload) => ipcRenderer.invoke('diagnostics:log', payload),
@@ -239,6 +240,7 @@ const api: VersaiAPI = {
     setFixtureScenario: (scenario) =>
       ipcRenderer.invoke('entitlements:setFixtureScenario', scenario),
     getProviderKind: () => ipcRenderer.invoke('entitlements:getProviderKind'),
+    fixturesAllowed: () => ipcRenderer.invoke('entitlements:fixturesAllowed'),
     getRunDeferredChange: () => ipcRenderer.invoke('entitlements:getRunDeferredChange'),
     onChanged: (callback) => {
       const handler = (_event: unknown, snapshot: unknown): void =>

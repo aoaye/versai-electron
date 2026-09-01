@@ -59,9 +59,11 @@ jest.mock('../../src/main/entitlements/entitlementService', () => {
       errorCode: null,
       errorDetail: null,
       issuedAtMs: null,
+      refreshAtMs: null,
       expiresAtMs: null,
       offlineValidUntilMs: null,
-      decisions: {}
+      decisions: {},
+      usageObservations: []
     }))
   }
 })
@@ -84,6 +86,7 @@ describe('IPC Handlers Registration', () => {
       'app:checkForUpdates',
       'app:downloadUpdate',
       'app:installUpdate',
+      'shell:openExternal',
       'project:open',
       'project:autosave',
       'project:autosave:probe',
@@ -126,7 +129,8 @@ describe('IPC Handlers Registration', () => {
       'entitlements:setContext',
       'entitlements:selectProvider',
       'entitlements:setFixtureScenario',
-      'entitlements:getProviderKind'
+      'entitlements:getProviderKind',
+      'entitlements:fixturesAllowed'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])

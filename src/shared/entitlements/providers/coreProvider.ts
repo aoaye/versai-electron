@@ -40,7 +40,10 @@ export class CoreEntitlementProvider implements EntitlementProvider {
       product: {
         productId: 'product:core-free',
         displayName: 'Core',
-        lifecycle: 'core'
+        lifecycle: 'core',
+        description: 'Local Core capabilities — no account required.',
+        manageUrl: null,
+        billingManagedBy: null
       },
       signature: {
         algorithm: null,

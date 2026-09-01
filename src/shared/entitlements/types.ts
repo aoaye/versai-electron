@@ -51,6 +51,12 @@ export interface EntitlementProductDisplay {
   productId: string
   displayName: string
   lifecycle: EntitlementLifecycleState
+  /** Optional provider description — never invent packaging in app logic. */
+  description?: string | null
+  /** Provider manage/upgrade HTTPS URL — validated before openExternal (VRS-189). */
+  manageUrl?: string | null
+  /** Who can change billing; organization → admin guidance, not checkout. */
+  billingManagedBy?: 'self' | 'organization' | null
 }
 
 /** Signature fields for VRS-186; never sent to the renderer. */
@@ -131,9 +137,16 @@ export interface PublicEntitlementSnapshot {
   errorCode: EntitlementProviderErrorCode | null
   errorDetail: string | null
   issuedAtMs: number | null
+  /** Last successful refresh / envelope refresh hint (VRS-189). */
+  refreshAtMs: number | null
   expiresAtMs: number | null
   offlineValidUntilMs: number | null
   decisions: Readonly<Record<string, EntitlementDecision>>
+  /**
+   * Privacy-minimal metered usage. Empty until hosted metering ships.
+   * Never grants allowance beyond decisions.
+   */
+  usageObservations: readonly import('./usageObservations').UsageObservation[]
 }
 
 export type FixtureEntitlementScenario =

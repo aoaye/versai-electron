@@ -1096,7 +1096,7 @@ ad-hoc gates, and prove native authoring plus emergency/manual presentation rema
 Snapshot local capabilities at service-run start so refresh/expiry/revocation cannot interrupt Live; apply changes to
 the next run and preserve premium-created data for faithful opening, export, playback, and later renewal.
 
-### VRS-189 — Add Plan, Allowance, and Entitlement-Status Experiences
+### VRS-189 — Add Plan, Allowance, and Entitlement-Status Experiences (Complete)
 
 Show context, freshness, grace, role/device/quota reasons, and privacy-minimal remote-AI/storage usage without
 hard-coded packaging, in-app checkout, content telemetry, or disruptive live upsells.

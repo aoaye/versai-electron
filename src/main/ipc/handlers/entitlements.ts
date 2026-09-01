@@ -6,6 +6,7 @@ import {
   selectEntitlementProvider,
   setEntitlementContext,
   setEntitlementFixtureScenario,
+  areEntitlementFixturesAllowed,
   subscribeEntitlementSnapshot
 } from '../../entitlements/entitlementService'
 import { isCapabilityAllowedForLiveSession } from '../../entitlements/capabilityGate'
@@ -126,6 +127,14 @@ export function registerEntitlementHandlers(): void {
         if (kind !== 'core' && kind !== 'fixture' && kind !== 'hosted') {
           return fail(new EntitlementProviderError('invalid_context', 'Unknown provider kind'))
         }
+        if (kind === 'fixture' && !areEntitlementFixturesAllowed()) {
+          return fail(
+            new EntitlementProviderError(
+              'fixture_forbidden',
+              'Fixture entitlement providers are disabled in packaged builds'
+            )
+          )
+        }
         selectEntitlementProvider(kind as EntitlementProviderKind)
         const data = await refreshEntitlements()
         return { success: true, data }
@@ -140,6 +149,14 @@ export function registerEntitlementHandlers(): void {
     async (event: IpcMainInvokeEvent, scenario: unknown) => {
       if (!isOperatorWebContents(event.sender)) return unauthorized()
       try {
+        if (!areEntitlementFixturesAllowed()) {
+          return fail(
+            new EntitlementProviderError(
+              'fixture_forbidden',
+              'Fixture entitlement providers are disabled in packaged builds'
+            )
+          )
+        }
         if (!isFixtureEntitlementScenario(scenario)) {
           return fail(
             new EntitlementProviderError('invalid_context', 'Unknown fixture entitlement scenario')
@@ -159,5 +176,10 @@ export function registerEntitlementHandlers(): void {
   ipcMain.handle('entitlements:getProviderKind', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorWebContents(event.sender)) return unauthorized()
     return { success: true, data: getEntitlementResolver().getProviderKind() }
+  })
+
+  ipcMain.handle('entitlements:fixturesAllowed', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorWebContents(event.sender)) return unauthorized()
+    return { success: true, data: areEntitlementFixturesAllowed() }
   })
 }

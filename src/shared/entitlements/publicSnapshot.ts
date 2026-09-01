@@ -83,9 +83,11 @@ export function toPublicEntitlementSnapshot(input: {
     errorCode: input.errorCode ?? null,
     errorDetail: input.errorDetail ?? null,
     issuedAtMs: input.envelope.issuedAtMs,
+    refreshAtMs: input.envelope.refreshAtMs,
     expiresAtMs: input.envelope.expiresAtMs,
     offlineValidUntilMs: input.envelope.offlineValidUntilMs,
-    decisions
+    decisions,
+    usageObservations: Object.freeze([])
   })
 }
 
@@ -117,6 +119,7 @@ export function buildResolvingCoreSnapshot(input: {
     errorCode: null,
     errorDetail: null,
     issuedAtMs: input.nowMs,
+    refreshAtMs: null,
     expiresAtMs: null,
     offlineValidUntilMs: null,
     decisions: buildDecisionsFromGrants({
@@ -125,7 +128,8 @@ export function buildResolvingCoreSnapshot(input: {
       context: input.context,
       clientVersion: input.clientVersion,
       nowMs: input.nowMs
-    })
+    }),
+    usageObservations: Object.freeze([])
   })
 }
 

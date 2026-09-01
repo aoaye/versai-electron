@@ -42,6 +42,7 @@ function basePublic(overrides?: Partial<PublicEntitlementSnapshot>): PublicEntit
     errorCode: null,
     errorDetail: null,
     issuedAtMs: 1_000,
+    refreshAtMs: null,
     expiresAtMs: 2_000,
     offlineValidUntilMs: null,
     decisions: {
@@ -62,6 +63,7 @@ function basePublic(overrides?: Partial<PublicEntitlementSnapshot>): PublicEntit
         detail: ''
       }
     },
+    usageObservations: [],
     ...overrides
   }
 }

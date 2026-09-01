@@ -1,4 +1,4 @@
-import { ipcMain, dialog, BrowserWindow, app } from 'electron'
+import { ipcMain, dialog, BrowserWindow, app, shell } from 'electron'
 import fs from 'fs/promises'
 import path from 'path'
 import type { UpdateStatus } from '../../../shared/types'
@@ -6,6 +6,8 @@ import { checkForUpdates, downloadUpdate, installUpdate } from '../../updateMana
 import { getAppSettings, restoreAppSettings } from '../../store'
 import { closeDatabase, initDatabase } from '../../../db'
 import { wrapHandler } from '../wrapHandler'
+import { validateSafeExternalUrl } from '../../../shared/entitlements'
+import { isOperatorWebContents } from '../../stageRuntime/stageRuntimeService'
 
 export function registerAppHandlers(): void {
   ipcMain.handle(
@@ -26,6 +28,31 @@ export function registerAppHandlers(): void {
       await installUpdate()
     })
   )
+
+  ipcMain.handle('shell:openExternal', async (event, raw: unknown) => {
+    if (!isOperatorWebContents(event.sender)) {
+      return { success: false, error: { message: 'Unauthorized', code: 'unauthorized' } }
+    }
+    const validated = validateSafeExternalUrl(raw)
+    if (!validated.ok) {
+      return {
+        success: false,
+        error: { message: `External link blocked (${validated.reason})`, code: validated.reason }
+      }
+    }
+    try {
+      await shell.openExternal(validated.href)
+      return { success: true, data: { href: validated.href } }
+    } catch (err) {
+      return {
+        success: false,
+        error: {
+          message: err instanceof Error ? err.message : 'Failed to open external URL',
+          code: 'open_failed'
+        }
+      }
+    }
+  })
 
   ipcMain.handle(
     'app:exportBackup',
