@@ -2,6 +2,7 @@ import { EntitlementProviderError } from './types'
 import type {
   EntitlementProvider,
   EntitlementProviderKind,
+  EntitlementSnapshotEnvelope,
   EntitlementSubjectContext,
   FixtureEntitlementScenario,
   PublicEntitlementSnapshot
@@ -19,27 +20,63 @@ import {
   buildResolvingCoreSnapshot,
   toPublicEntitlementSnapshot
 } from './publicSnapshot'
+import type { EntitlementCachePort } from './cacheTypes'
+import {
+  emptyEntitlementTrustStore,
+  stripEntitlementSecrets,
+  verifyEntitlementEnvelope,
+  type EntitlementTrustStore,
+  type EntitlementVerifyRejectReason
+} from './signing'
 
 export interface EntitlementResolverOptions {
   /** When false, fixture provider cannot be selected (production / packaged). */
   allowFixtureProviders: boolean
   clientVersion?: string
   now?: () => number
+  /** Optional session monotonic clock (e.g. performance.now). */
+  monotonic?: () => number
   hosted?: HostedEntitlementProviderAdapter
   /** Optional fixture instance (e.g. delayed fetches in tests). */
   fixture?: FixtureEntitlementProvider
+  trustStore?: EntitlementTrustStore
+  cache?: EntitlementCachePort
 }
 
 type Listener = (snapshot: PublicEntitlementSnapshot) => void
 
+const TRANSIENT_PROVIDER_ERRORS = new Set(['timeout', 'network', 'provider_unavailable'])
+
+function mapVerifyReasonToError(
+  reason: EntitlementVerifyRejectReason
+): EntitlementProviderError['code'] {
+  switch (reason) {
+    case 'clock_rollback':
+      return 'clock_rollback'
+    case 'offline_grace_exceeded':
+      return 'offline_grace_exceeded'
+    case 'revoked_device':
+      return 'revoked_device'
+    case 'context_mismatch':
+      return 'invalid_context'
+    case 'unsupported_version':
+      return 'unsupported_version'
+    case 'schema_mismatch':
+      return 'schema_mismatch'
+    default:
+      return 'cache_invalid'
+  }
+}
+
 /**
- * Pure entitlement resolver (VRS-185).
- * Owns provider switching, generation stamps, abort, and context isolation.
+ * Entitlement resolver (VRS-185/186).
+ * Owns provider switching, generation stamps, context isolation, and verified offline cache.
  */
 export class EntitlementResolver {
   private readonly allowFixtureProviders: boolean
   private clientVersion: string
   private readonly now: () => number
+  private readonly monotonic: () => number
   private readonly core = new CoreEntitlementProvider()
   private fixture: FixtureEntitlementProvider | null
   private hosted: HostedEntitlementProviderAdapter
@@ -50,16 +87,21 @@ export class EntitlementResolver {
   private inFlight: AbortController | null = null
   private readonly listeners = new Set<Listener>()
   private networkFetchCount = 0
+  private trustStore: EntitlementTrustStore
+  private readonly cache: EntitlementCachePort | null
 
   constructor(options: EntitlementResolverOptions) {
     this.allowFixtureProviders = options.allowFixtureProviders
     this.clientVersion = options.clientVersion ?? '0.0.0'
     this.now = options.now ?? (() => Date.now())
+    this.monotonic = options.monotonic ?? (() => 0)
     this.fixture = options.allowFixtureProviders
       ? (options.fixture ?? new FixtureEntitlementProvider())
       : null
     this.hosted = options.hosted ?? new HostedEntitlementProviderAdapter({ baseUrl: null })
     this.provider = this.core
+    this.trustStore = options.trustStore ?? emptyEntitlementTrustStore()
+    this.cache = options.cache ?? null
     this.snapshot = this.buildCoreReady(0, this.context)
   }
 
@@ -89,6 +131,10 @@ export class EntitlementResolver {
 
   setClientVersion(version: string): void {
     this.clientVersion = version
+  }
+
+  setTrustStore(store: EntitlementTrustStore): void {
+    this.trustStore = store
   }
 
   selectProvider(kind: EntitlementProviderKind): void {
@@ -131,7 +177,6 @@ export class EntitlementResolver {
     const nextKey = entitlementContextKey(next)
     this.context = { ...next }
     if (prevKey !== nextKey) {
-      // Synchronous premium clear for the new context.
       this.publish(this.buildResolving(this.bumpGeneration(), this.context))
     }
     return this.refresh()
@@ -143,7 +188,6 @@ export class EntitlementResolver {
     const controller = new AbortController()
     this.inFlight = controller
 
-    // Keep current product visible only when same context mid-refresh; otherwise resolving Core.
     if (this.snapshot.status !== 'resolving') {
       this.publish({
         ...this.snapshot,
@@ -174,16 +218,7 @@ export class EntitlementResolver {
         return this.snapshot
       }
 
-      const publicSnap = toPublicEntitlementSnapshot({
-        resolveGeneration: generation,
-        envelope,
-        clientVersion: this.clientVersion,
-        nowMs: this.now(),
-        status: 'ready'
-      })
-      assertPublicSnapshotSafe(publicSnap)
-      this.publish(publicSnap)
-      return this.snapshot
+      return await this.publishFromEnvelope(generation, envelope, { fromCache: false })
     } catch (err) {
       if (generation !== this.resolveGeneration) {
         return this.snapshot
@@ -192,33 +227,18 @@ export class EntitlementResolver {
         controller.signal.aborted ||
         (err instanceof EntitlementProviderError && err.code === 'cancelled')
       ) {
-        // Newer refresh owns the state.
         return this.snapshot
       }
       const code =
         err instanceof EntitlementProviderError ? err.code : ('provider_unavailable' as const)
       const detail = err instanceof Error ? err.message : 'Entitlement resolution failed'
-      // Fail closed on premium: publish Core grants for the current context.
-      const coreEnvelope = await this.core.fetch({
-        context: this.context,
-        clientVersion: this.clientVersion,
-        resolveGeneration: generation,
-        signal: new AbortController().signal,
-        nowMs: this.now()
-      })
-      if (generation !== this.resolveGeneration) return this.snapshot
-      const publicSnap = toPublicEntitlementSnapshot({
-        resolveGeneration: generation,
-        envelope: coreEnvelope,
-        clientVersion: this.clientVersion,
-        nowMs: this.now(),
-        status: 'error',
-        errorCode: code,
-        errorDetail: detail
-      })
-      assertPublicSnapshotSafe(publicSnap)
-      this.publish(publicSnap)
-      return this.snapshot
+
+      if (TRANSIENT_PROVIDER_ERRORS.has(code)) {
+        const cached = await this.tryPublishFromCache(generation)
+        if (cached) return cached
+      }
+
+      return this.publishCoreError(generation, code, detail)
     } finally {
       if (this.inFlight === controller) this.inFlight = null
     }
@@ -228,6 +248,195 @@ export class EntitlementResolver {
   invalidate(): void {
     this.cancelInFlight()
     this.publish(this.buildResolving(this.bumpGeneration(), this.context))
+  }
+
+  private async publishFromEnvelope(
+    generation: number,
+    envelope: EntitlementSnapshotEnvelope,
+    opts: { fromCache: boolean }
+  ): Promise<PublicEntitlementSnapshot> {
+    const nowMs = this.now()
+    const sessionMonotonicMs = this.monotonic()
+
+    if (envelope.providerKind === 'core') {
+      const publicSnap = toPublicEntitlementSnapshot({
+        resolveGeneration: generation,
+        envelope: stripEntitlementSecrets(envelope),
+        clientVersion: this.clientVersion,
+        nowMs,
+        status: 'ready'
+      })
+      assertPublicSnapshotSafe(publicSnap)
+      this.publish(publicSnap)
+      return this.snapshot
+    }
+
+    // Dev fixture live fetches may use placeholder signatures (not cached).
+    // Cached / hosted premium always requires cryptographic verification.
+    const requiresVerify = opts.fromCache || envelope.providerKind === 'hosted'
+
+    if (!requiresVerify && envelope.providerKind === 'fixture' && this.allowFixtureProviders) {
+      if (generation !== this.resolveGeneration) return this.snapshot
+      const publicSnap = toPublicEntitlementSnapshot({
+        resolveGeneration: generation,
+        envelope: stripEntitlementSecrets(envelope),
+        clientVersion: this.clientVersion,
+        nowMs,
+        status: 'ready'
+      })
+      assertPublicSnapshotSafe(publicSnap)
+      this.publish(publicSnap)
+      if (this.cache) {
+        const clock = await this.cache.getClockEvidence(this.context)
+        const verified = verifyEntitlementEnvelope({
+          envelope,
+          trustStore: this.trustStore,
+          expectedContext: this.context,
+          nowMs,
+          lastVerifiedWallMs: clock?.lastVerifiedWallMs ?? null,
+          sessionMonotonicMs,
+          lastSessionMonotonicMs: null
+        })
+        if (verified.ok && generation === this.resolveGeneration) {
+          await this.cache.save(this.context, envelope, { nowMs, sessionMonotonicMs })
+        }
+      }
+      return this.snapshot
+    }
+
+    // Offline cache path already verified in tryPublishFromCache.
+    if (opts.fromCache) {
+      if (generation !== this.resolveGeneration) return this.snapshot
+      if (this.cache) {
+        await this.cache.setClockEvidence(this.context, {
+          lastVerifiedWallMs: nowMs,
+          lastSessionMonotonicMs: null
+        })
+      }
+      if (generation !== this.resolveGeneration) return this.snapshot
+      const publicSnap = toPublicEntitlementSnapshot({
+        resolveGeneration: generation,
+        envelope: stripEntitlementSecrets(envelope),
+        clientVersion: this.clientVersion,
+        nowMs,
+        status: 'ready',
+        errorCode: 'needs_online',
+        errorDetail: 'Serving last verified entitlement snapshot while offline'
+      })
+      assertPublicSnapshotSafe(publicSnap)
+      this.publish(publicSnap)
+      return this.snapshot
+    }
+
+    const clock = this.cache ? await this.cache.getClockEvidence(this.context) : null
+    const existing = this.cache ? await this.cache.load(this.context) : null
+    if (generation !== this.resolveGeneration) return this.snapshot
+
+    const wallFloor = Math.max(clock?.lastVerifiedWallMs ?? 0, existing?.lastVerifiedWallMs ?? 0)
+    const verified = verifyEntitlementEnvelope({
+      envelope,
+      trustStore: this.trustStore,
+      expectedContext: this.context,
+      nowMs,
+      lastVerifiedWallMs: wallFloor > 0 ? wallFloor : null,
+      sessionMonotonicMs,
+      lastSessionMonotonicMs: null
+    })
+
+    if (!verified.ok) {
+      if (this.cache) await this.cache.clear(this.context)
+      if (generation !== this.resolveGeneration) return this.snapshot
+      return this.publishCoreError(
+        generation,
+        mapVerifyReasonToError(verified.reason),
+        verified.detail
+      )
+    }
+
+    if (this.cache) {
+      await this.cache.save(this.context, envelope, {
+        nowMs,
+        sessionMonotonicMs
+      })
+    }
+    if (generation !== this.resolveGeneration) return this.snapshot
+
+    const publicSnap = toPublicEntitlementSnapshot({
+      resolveGeneration: generation,
+      envelope: stripEntitlementSecrets(envelope),
+      clientVersion: this.clientVersion,
+      nowMs,
+      status: 'ready'
+    })
+    assertPublicSnapshotSafe(publicSnap)
+    this.publish(publicSnap)
+    return this.snapshot
+  }
+
+  private async tryPublishFromCache(generation: number): Promise<PublicEntitlementSnapshot | null> {
+    if (!this.cache) return null
+    const record = await this.cache.load(this.context)
+    if (!record) return null
+    if (record.contextKey !== entitlementContextKey(this.context)) {
+      await this.cache.clear(this.context)
+      return null
+    }
+
+    const nowMs = this.now()
+    const sessionMonotonicMs = this.monotonic()
+    const clock = await this.cache.getClockEvidence(this.context)
+    const wallFloor = Math.max(record.lastVerifiedWallMs, clock?.lastVerifiedWallMs ?? 0)
+    const verified = verifyEntitlementEnvelope({
+      envelope: record.envelope,
+      trustStore: this.trustStore,
+      expectedContext: this.context,
+      nowMs,
+      lastVerifiedWallMs: wallFloor,
+      sessionMonotonicMs,
+      lastSessionMonotonicMs: null
+    })
+
+    if (generation !== this.resolveGeneration) return this.snapshot
+
+    if (!verified.ok) {
+      await this.cache.clear(this.context)
+      await this.publishCoreError(
+        generation,
+        mapVerifyReasonToError(verified.reason),
+        verified.detail
+      )
+      return this.snapshot
+    }
+
+    await this.publishFromEnvelope(generation, record.envelope, { fromCache: true })
+    return this.snapshot
+  }
+
+  private async publishCoreError(
+    generation: number,
+    code: EntitlementProviderError['code'],
+    detail: string
+  ): Promise<PublicEntitlementSnapshot> {
+    const coreEnvelope = await this.core.fetch({
+      context: this.context,
+      clientVersion: this.clientVersion,
+      resolveGeneration: generation,
+      signal: new AbortController().signal,
+      nowMs: this.now()
+    })
+    if (generation !== this.resolveGeneration) return this.snapshot
+    const publicSnap = toPublicEntitlementSnapshot({
+      resolveGeneration: generation,
+      envelope: coreEnvelope,
+      clientVersion: this.clientVersion,
+      nowMs: this.now(),
+      status: 'error',
+      errorCode: code,
+      errorDetail: detail
+    })
+    assertPublicSnapshotSafe(publicSnap)
+    this.publish(publicSnap)
+    return this.snapshot
   }
 
   private bumpGeneration(): number {

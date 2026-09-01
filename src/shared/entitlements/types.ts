@@ -86,6 +86,11 @@ export type EntitlementProviderErrorCode =
   | 'fixture_forbidden'
   | 'provider_unavailable'
   | 'invalid_context'
+  | 'cache_invalid'
+  | 'clock_rollback'
+  | 'needs_online'
+  | 'offline_grace_exceeded'
+  | 'revoked_device'
 
 export class EntitlementProviderError extends Error {
   readonly code: EntitlementProviderErrorCode

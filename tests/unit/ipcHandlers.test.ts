@@ -18,7 +18,8 @@ jest.mock('electron', () => ({
     on: jest.fn()
   },
   app: {
-    getPath: jest.fn(),
+    getPath: jest.fn(() => '/tmp/versai-test-userData'),
+    getVersion: jest.fn(() => '0.0.0'),
     isPackaged: false
   }
 }))
@@ -37,6 +38,33 @@ jest.mock('../../src/main/windowManager', () => ({
     webContents: { id: 1 }
   })
 }))
+
+jest.mock('../../src/main/entitlements/entitlementService', () => {
+  const actual = jest.requireActual('../../src/main/entitlements/entitlementService')
+  return {
+    ...actual,
+    subscribeEntitlementSnapshot: jest.fn(() => () => undefined),
+    getEntitlementSnapshot: jest.fn(() => ({
+      resolveGeneration: 0,
+      providerKind: 'core',
+      context: {
+        accountId: null,
+        organizationId: null,
+        locationId: null,
+        deviceId: null
+      },
+      catalogueRevision: 'core@1',
+      product: { productId: 'product:core-free', displayName: 'Core', lifecycle: 'core' },
+      status: 'ready',
+      errorCode: null,
+      errorDetail: null,
+      issuedAtMs: null,
+      expiresAtMs: null,
+      offlineValidUntilMs: null,
+      decisions: {}
+    }))
+  }
+})
 
 describe('IPC Handlers Registration', () => {
   beforeEach(() => {
@@ -92,7 +120,13 @@ describe('IPC Handlers Registration', () => {
       'ndi:getStatus',
       'ndi:applySettings',
       'ndi:start',
-      'ndi:stop'
+      'ndi:stop',
+      'entitlements:getSnapshot',
+      'entitlements:refresh',
+      'entitlements:setContext',
+      'entitlements:selectProvider',
+      'entitlements:setFixtureScenario',
+      'entitlements:getProviderKind'
     ]
 
     const registered = (ipcMain.handle as jest.Mock).mock.calls.map((call) => call[0])
