@@ -15,7 +15,10 @@ import { Button, Switch, useToast } from '../ui'
 import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
 import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
 import type { NdiRuntimeStatus } from '../../../../shared/ndi'
-import { isNdiStartAllowed } from '../../../../shared/ndi'
+import { isNdiStartAllowed, NDI_INTEGRATION_CAPABILITY } from '../../../../shared/ndi'
+import { useCapabilityDecision } from '../../stores/entitlementStore'
+import { CapabilityLockHint } from '../capabilities/CapabilityLockHint'
+import { formatCapabilityLockMessage } from '../../../../shared/capabilities/enforce'
 
 const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
   audience: 'Audience display',
@@ -35,8 +38,8 @@ export const OutputManager: React.FC = () => {
     { id: number; label: string; bounds: { width: number; height: number }; isPrimary: boolean }[]
   >([])
   const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
-  // Soft-unblock until VRS-187
-  const hasNdiCapability = true
+  const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
+  const hasNdiCapability = ndiCapability.allowed
 
   React.useEffect(() => {
     window.api.display?.getScreens().then((res) => {
@@ -74,7 +77,10 @@ export const OutputManager: React.FC = () => {
 
   const setNdiEnabled = async (enabled: boolean): Promise<void> => {
     if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
-      toast('NDI requires integration.ndi', 'warning')
+      toast(
+        formatCapabilityLockMessage(ndiCapability.explanation) || 'NDI requires integration.ndi',
+        'warning'
+      )
       return
     }
     await updateSettings({ ndi: { ...ndi, enabled } })
@@ -112,7 +118,11 @@ export const OutputManager: React.FC = () => {
       }
 
       if (role === 'stage') {
-        await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, profile.displayId)
+        const opened = await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, profile.displayId)
+        if (!opened) {
+          toast('Stage window could not be opened — check entitlements or try again.', 'warning')
+          return
+        }
       } else {
         await window.api.stream?.openWindow(profile.displayId, {
           transparent: profile.backgroundMode === 'transparent'
@@ -227,14 +237,29 @@ export const OutputManager: React.FC = () => {
                   {ndi?.sourceName ?? 'VersAI Stream'} · {ndiStatus?.phase ?? '…'}
                   {ndiStatus?.phase === 'unavailable' ? ' · not on this platform' : ''}
                 </span>
+                <CapabilityLockHint
+                  explanation={ndiCapability.explanation}
+                  className="text-[8px] text-text-muted mt-[2px]"
+                  id="output-manager-ndi-lock"
+                />
               </div>
             </div>
             <div className="flex items-center gap-2xs shrink-0">
               <Switch
                 checked={!!ndi?.enabled}
+                disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
                 onCheckedChange={(checked) => void setNdiEnabled(checked)}
                 aria-label={ndi?.enabled ? 'Turn off NDI' : 'Turn on NDI'}
-                title={ndi?.enabled ? 'Turn off NDI' : 'Turn on NDI'}
+                aria-describedby={
+                  !ndiCapability.explanation.available ? 'output-manager-ndi-lock' : undefined
+                }
+                title={
+                  !ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)
+                    ? formatCapabilityLockMessage(ndiCapability.explanation) || 'NDI locked'
+                    : ndi?.enabled
+                      ? 'Turn off NDI'
+                      : 'Turn on NDI'
+                }
                 className="scale-75 origin-right"
               />
             </div>

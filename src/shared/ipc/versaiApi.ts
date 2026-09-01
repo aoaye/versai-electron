@@ -310,8 +310,11 @@ export interface VersaiStageApi {
   sendSyncPayload: (payload: StagePayload) => void
   sendRouteSyncPayload: (routeId: string, payload: StagePayload) => void
   onSyncPayload: (callback: (payload: StagePayload) => void) => () => void
-  openWindow: (displayId?: number) => Promise<void>
-  openRouteWindow: (routeId: string, displayId?: number) => Promise<void>
+  openWindow: (displayId?: number) => Promise<IpcResponse<{ routeId: string }>>
+  openRouteWindow: (
+    routeId: string,
+    displayId?: number
+  ) => Promise<IpcResponse<{ routeId: string }>>
   closeWindow: () => Promise<void>
   closeRouteWindow: (routeId: string) => Promise<void>
 }

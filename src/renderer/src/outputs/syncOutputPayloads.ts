@@ -112,14 +112,18 @@ export function syncOutputPayloads(): void {
 /**
  * Open a Stage route window then push the current Live snapshot (never Preview).
  * Call after operator enable or hotplug reconnect.
+ * Returns false when main denies the open (e.g. CAPABILITY_DENIED).
  */
-export async function openStageRouteAndSync(routeId: string, displayId: number): Promise<void> {
-  if (routeId === PRIMARY_STAGE_ROUTE_ID) {
-    await window.api.stage?.openWindow(displayId)
-  } else {
-    await window.api.stage?.openRouteWindow(routeId, displayId)
+export async function openStageRouteAndSync(routeId: string, displayId: number): Promise<boolean> {
+  const res =
+    routeId === PRIMARY_STAGE_ROUTE_ID
+      ? await window.api.stage?.openWindow(displayId)
+      : await window.api.stage?.openRouteWindow(routeId, displayId)
+  if (res && res.success === false) {
+    return false
   }
   // Defer one tick so the renderer can subscribe to sync before payload arrives.
   await Promise.resolve()
   syncOutputPayloads()
+  return true
 }

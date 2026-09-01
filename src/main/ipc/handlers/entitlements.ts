@@ -8,6 +8,8 @@ import {
   setEntitlementFixtureScenario,
   subscribeEntitlementSnapshot
 } from '../../entitlements/entitlementService'
+import { isCapabilityAllowedNow } from '../../entitlements/capabilityGate'
+import { getNdiOutputService } from '../../ndi/ndiOutputService'
 import { isOperatorWebContents } from '../../stageRuntime/stageRuntimeService'
 import {
   EntitlementProviderError,
@@ -17,6 +19,7 @@ import type {
   EntitlementProviderKind,
   EntitlementSubjectContext
 } from '../../../shared/entitlements'
+import { NDI_INTEGRATION_CAPABILITY } from '../../../shared/ndi'
 
 function unauthorized(): { success: false; error: { message: string; code?: string } } {
   return { success: false, error: { message: 'Unauthorized' } }
@@ -43,7 +46,16 @@ function normalizeContext(raw: unknown): EntitlementSubjectContext {
   }
 }
 
+function syncDomainCapabilities(): void {
+  try {
+    getNdiOutputService().setCapability(isCapabilityAllowedNow(NDI_INTEGRATION_CAPABILITY))
+  } catch {
+    // NDI service may not be ready in some test harnesses.
+  }
+}
+
 function broadcast(): void {
+  syncDomainCapabilities()
   const snapshot = getEntitlementSnapshot()
   for (const win of BrowserWindow.getAllWindows()) {
     if (!win.isDestroyed()) {
@@ -53,6 +65,7 @@ function broadcast(): void {
 }
 
 export function registerEntitlementHandlers(): void {
+  syncDomainCapabilities()
   subscribeEntitlementSnapshot(() => broadcast())
 
   ipcMain.handle('entitlements:getSnapshot', async (event: IpcMainInvokeEvent) => {

@@ -48,7 +48,11 @@ export async function openEnabledOutputWindows(
   if (stageRoutes.length > 0) {
     for (const route of stageRoutes) {
       if (route.displayId === undefined || route.bindingStatus === 'disconnected') continue
-      await openStageRouteAndSync(route.id, route.displayId)
+      const opened = await openStageRouteAndSync(route.id, route.displayId)
+      if (!opened) {
+        // Main denied (e.g. second route without multiProfile). Leave remaining routes unopened.
+        break
+      }
     }
   } else if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
     await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, outputs.stage.displayId)

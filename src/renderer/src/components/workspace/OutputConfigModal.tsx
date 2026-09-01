@@ -11,6 +11,8 @@ import {
   SelectValue,
   useToast
 } from '../ui'
+import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
+import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
 
 interface OutputConfigModalProps {
   profileId: 'audience' | 'stage' | 'stream'
@@ -94,7 +96,10 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
       if (profileId === 'audience') {
         await window.api.audience.openWindow(displayId)
       } else if (profileId === 'stage' && displayId !== undefined) {
-        await window.api.stage?.openWindow(displayId)
+        const opened = await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, displayId)
+        if (!opened) {
+          toast('Stage window could not be opened — check entitlements or try again.', 'warning')
+        }
       } else if (profileId === 'stream') {
         await window.api.stream?.openWindow(displayId, {
           transparent: backgroundMode === 'transparent'

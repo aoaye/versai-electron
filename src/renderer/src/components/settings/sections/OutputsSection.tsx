@@ -33,6 +33,9 @@ import { isSettingsRowVisible } from '../settingsSearch'
 import { Button } from '@/components/ui/Button'
 import { DisplayTemplateEditor } from '../../displayTemplateEditor'
 import { StageProfileEditor } from '../../stageProfileEditor'
+import { useCapabilityDecision } from '../../../stores/entitlementStore'
+import { CapabilityLockHint } from '../../capabilities/CapabilityLockHint'
+import { formatCapabilityLockMessage } from '../../../../../shared/capabilities/enforce'
 
 export interface OutputsSectionProps {
   matchingIds: Set<string> | null
@@ -93,10 +96,10 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const [messageTargets, setMessageTargets] = useState<Set<string> | 'all'>('all')
   const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
   const [ndiNameDraft, setNdiNameDraft] = useState<string | null>(null)
-  // Soft-unblock until VRS-187: multi-route enable is allowed; helper still gates when false.
-  const hasMultiRouteCapability = true
-  // Soft-unblock until VRS-187: NDI start allowed; helper still gates when false.
-  const hasNdiCapability = true
+  const multiRoute = useCapabilityDecision(STAGE_MULTI_PROFILE_CAPABILITY)
+  const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
+  const hasMultiRouteCapability = multiRoute.allowed
+  const hasNdiCapability = ndiCapability.allowed
   const ndiNameValue = ndiNameDraft ?? ndi?.sourceName ?? ''
 
   React.useEffect(() => {
@@ -118,15 +121,23 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   }
 
   const applyStageRouteUpdate = async (route: StageRoute, reopen?: boolean): Promise<void> => {
-    const nextRoutes = upsertStageRoute(stageRoutes, route)
-    const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
-    await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
     if (route.enabled && route.displayId !== undefined && reopen) {
-      await openStageRouteAndSync(route.id, route.displayId)
+      const opened = await openStageRouteAndSync(route.id, route.displayId)
+      if (!opened) {
+        toast(
+          formatCapabilityLockMessage(multiRoute.explanation) ||
+            'Stage route could not be opened — check entitlements.',
+          'warning'
+        )
+        return
+      }
     } else if (!route.enabled) {
       if (route.id === PRIMARY_STAGE_ROUTE_ID) void window.api.stage?.closeWindow()
       else void window.api.stage?.closeRouteWindow(route.id)
     }
+    const nextRoutes = upsertStageRoute(stageRoutes, route)
+    const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
+    await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
   }
 
   const applyRouteDisplay = (routeId: string, nextId: number | undefined): void => {
@@ -172,7 +183,11 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       return
     }
     if (enabled && !canEnableAnotherRoute(stageRoutes, hasMultiRouteCapability)) {
-      toast('Core Free allows one enabled Stage route. Upgrade for multi-route output.', 'warning')
+      toast(
+        formatCapabilityLockMessage(multiRoute.explanation) ||
+          'Core Free allows one enabled Stage route.',
+        'warning'
+      )
       return
     }
     void applyStageRouteUpdate({ ...route, enabled }, true)
@@ -180,7 +195,11 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
 
   const addStageRoute = (): void => {
     if (!hasMultiRouteCapability && stageRoutes.routes.length >= 1) {
-      toast('Additional Stage routes require outputs.stage.multiProfile entitlement.', 'warning')
+      toast(
+        formatCapabilityLockMessage(multiRoute.explanation) ||
+          'Additional Stage routes require outputs.stage.multiProfile entitlement.',
+        'warning'
+      )
       return
     }
     const suffix = stageRoutes.routes.length + 1
@@ -449,10 +468,23 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
             size="sm"
             className="h-8 text-xs self-start"
             data-capability-gate={STAGE_MULTI_PROFILE_CAPABILITY}
+            disabled={!hasMultiRouteCapability && stageRoutes.routes.length >= 1}
+            aria-describedby={
+              !hasMultiRouteCapability && stageRoutes.routes.length >= 1
+                ? 'outputs-stage-multi-lock'
+                : undefined
+            }
             onClick={addStageRoute}
           >
             Add Stage route
           </Button>
+          {!hasMultiRouteCapability && stageRoutes.routes.length >= 1 ? (
+            <CapabilityLockHint
+              id="outputs-stage-multi-lock"
+              explanation={multiRoute.explanation}
+              className="text-[10px] text-text-muted"
+            />
+          ) : null}
         </div>
       </SettingsRow>
 
@@ -576,10 +608,17 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
             <span className="text-[10px] text-text-secondary">Enable NDI send</span>
             <Switch
               checked={!!ndi?.enabled}
-              disabled={!isNdiStartAllowed(hasNdiCapability)}
+              disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
+              aria-describedby={
+                !ndiCapability.explanation.available ? 'outputs-ndi-lock' : undefined
+              }
               onCheckedChange={(enabled) => {
                 if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
-                  toast('NDI requires integration.ndi', 'warning')
+                  toast(
+                    formatCapabilityLockMessage(ndiCapability.explanation) ||
+                      'NDI requires integration.ndi',
+                    'warning'
+                  )
                   return
                 }
                 void updateSettings({ ndi: { ...ndi, enabled } })
@@ -587,6 +626,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
               aria-label="Enable NDI network output"
             />
           </div>
+          <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
           <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
             Source name
             <Input
