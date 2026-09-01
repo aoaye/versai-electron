@@ -18,6 +18,11 @@ scripts/transcribe-spike/fixtures/synthetic/*.wav
 scripts/transcribe-spike/.venv/
 scripts/transcribe-spike/python/.venv/
 
+# VRS-178 NDI benchmark artefacts
+scripts/ndi-benchmark/results/
+scripts/ndi-benchmark/vendor/
+scripts/ndi-benchmark/native/versai_ndi_harness
+
 # VRS-125 retrieval benchmark artefacts
 scripts/retrieval-benchmark/results/
 scripts/retrieval-benchmark/corpora/

@@ -1,0 +1,16 @@
+{
+  "name": "versai-ndi-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "VRS-178 throwaway NDI cross-platform benchmark harness",
+  "type": "module",
+  "scripts": {
+    "spike": "tsx src/cli.ts",
+    "setup-sdk": "bash setup-sdk.sh",
+    "build-native": "make -C native"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
