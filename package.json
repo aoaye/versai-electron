@@ -29,6 +29,7 @@
     "pretest:e2e": "node scripts/ensure-sqlite-native-bindings.mjs",
     "test:e2e": "playwright test",
     "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --",
+    "spike:ndi": "npm --prefix scripts/ndi-benchmark run spike --",
     "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --",
     "benchmark:lyric-following": "npm --prefix scripts/lyric-following-benchmark run benchmark --"
   },
