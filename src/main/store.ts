@@ -2,8 +2,47 @@ import Store from 'electron-store'
 import { AppSettings, WindowState } from '../shared/types'
 import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
+import {
+  createDefaultWorkspaceLayoutSnapshot,
+  migrateLegacyWorkspaceLayout,
+  normalizeWorkspaceLayoutSnapshot,
+  resolveWorkspaceLayoutInput,
+  type WorkspaceLayoutSnapshot
+} from '../shared/workspaceLayoutSnapshot'
 
 let _store: Store<{ windowState: WindowState; appSettings: AppSettings }> | null = null
+
+function resolveWorkspaceLayout(settings: AppSettings): {
+  layout: WorkspaceLayoutSnapshot | undefined
+  persist: boolean
+  invalidReason?: string
+} {
+  const resolved = resolveWorkspaceLayoutInput(settings.workspaceLayout)
+  if (resolved.kind === 'valid') {
+    return { layout: resolved.snapshot, persist: false }
+  }
+  if (resolved.kind === 'invalid') {
+    // Present but unusable — replace with default; never re-migrate over a future blob.
+    return {
+      layout: createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true }),
+      persist: true,
+      invalidReason: resolved.reason
+    }
+  }
+  // Absent: one-shot migrate from legacy panes when available.
+  if (settings.panelStates || settings.leftPanelOrder) {
+    return {
+      layout: migrateLegacyWorkspaceLayout({
+        panelStates: settings.panelStates,
+        leftPanelOrder: settings.leftPanelOrder,
+        leftPanelCollapsed: settings.leftPanelCollapsed,
+        liveTranscriptVisible: settings.liveTranscriptVisible
+      }),
+      persist: true
+    }
+  }
+  return { layout: undefined, persist: false }
+}
 
 function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings }> {
   if (!_store) {
@@ -76,10 +115,23 @@ export function setStoredWindowState(state: WindowState): void {
 
 export function getAppSettings(): AppSettings {
   const settings = getStore().get('appSettings')
-  return {
-    ...settings,
-    panelStates: normalizePanelStates(settings.panelStates)
+  const panelStates = normalizePanelStates(settings.panelStates)
+  const resolved = resolveWorkspaceLayout(settings)
+  if (resolved.invalidReason) {
+    console.warn('[settings] Workspace layout invalid; restoring default', {
+      reason: resolved.invalidReason
+    })
   }
+  const next: AppSettings = {
+    ...settings,
+    panelStates,
+    ...(resolved.layout ? { workspaceLayout: resolved.layout } : {})
+  }
+  // Persist one-shot migrate / corrupt repair so disk matches what callers receive.
+  if (resolved.persist && resolved.layout) {
+    getStore().set('appSettings', next)
+  }
+  return next
 }
 
 export type AppSettingsUpdate = Partial<AppSettings> &
@@ -94,34 +146,51 @@ export type AppSettingsUpdate = Partial<AppSettings> &
 export function updateAppSettings(settings: AppSettingsUpdate): void {
   const { clearKeys, ...patch } = settings
   const currentSettings = getAppSettings()
+  const nextWorkspace = ((): WorkspaceLayoutSnapshot | undefined => {
+    if (patch.workspaceLayout === undefined) {
+      return currentSettings.workspaceLayout
+    }
+    const incoming = normalizeWorkspaceLayoutSnapshot(patch.workspaceLayout)
+    if (!incoming) {
+      // Reject invalid writes — keep current valid snapshot rather than wiping.
+      return normalizeWorkspaceLayoutSnapshot(currentSettings.workspaceLayout) ?? undefined
+    }
+    const current = normalizeWorkspaceLayoutSnapshot(currentSettings.workspaceLayout)
+    // Stale IPC: ignore older snapshots so reset/restore wins over in-flight drag persists.
+    if (current && incoming.updatedAt < current.updatedAt) {
+      return current
+    }
+    return incoming
+  })()
+
   const next: Record<string, unknown> = {
     ...currentSettings,
     ...patch,
     panelStates: patch.panelStates
       ? mergePanelStates(normalizePanelStates(currentSettings.panelStates), patch.panelStates)
-      : normalizePanelStates(currentSettings.panelStates)
+      : normalizePanelStates(currentSettings.panelStates),
+    ...(nextWorkspace ? { workspaceLayout: nextWorkspace } : {})
   }
-  // Omit keys explicitly set to undefined (in-process callers).
   for (const key of Object.keys(patch)) {
     if (patch[key] === undefined) {
       delete next[key]
     }
   }
-  // IPC-safe clearance: clearKeys survives structured-clone (unlike undefined).
   if (clearKeys?.length) {
     for (const key of clearKeys) {
       delete next[key]
     }
   }
-  // Never persist the control field itself.
   delete next.clearKeys
   getStore().set('appSettings', next as unknown as AppSettings)
 }
 
 export function restoreAppSettings(settings: AppSettings): void {
+  const resolved = resolveWorkspaceLayout(settings)
   getStore().set('appSettings', {
     ...settings,
-    panelStates: normalizePanelStates(settings.panelStates)
+    panelStates: normalizePanelStates(settings.panelStates),
+    ...(resolved.layout ? { workspaceLayout: resolved.layout } : {})
   })
 }
 

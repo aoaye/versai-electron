@@ -69,6 +69,15 @@ import {
   clearTimerPresetsLegacy,
   type QuickAccessSection
 } from '../storage/localPreferences'
+import {
+  type WorkspaceLayoutSnapshot,
+  normalizeWorkspaceLayoutSnapshot,
+  migrateLegacyWorkspaceLayout,
+  createDefaultWorkspaceLayoutSnapshot,
+  workspaceLayoutSnapshotsEqual,
+  resolveWorkspaceLayoutInput
+} from '../../../shared/workspaceLayoutSnapshot'
+import { diagLog } from '../diagnostics/log'
 
 export interface SettingsState {
   theme: 'dark' | 'light' | 'system'
@@ -129,12 +138,17 @@ export interface SettingsState {
   timeCodeUserOffsetUs: number
   timeCodeFreewheelMs: number
   timeCodeDiagnosticsEnabled: boolean
+  workspaceLayout: WorkspaceLayoutSnapshot | null
+  /** True after the first successful `loadSettings` attempt finishes (VRS-193). */
+  settingsHydrated: boolean
 
   setTheme: (theme: 'dark' | 'light' | 'system') => void
   setLanguage: (language: string) => void
   setAutoUpdate: (autoUpdate: boolean) => void
   loadSettings: () => Promise<void>
   updateSettings: (settings: Partial<AppSettings>) => Promise<void>
+  updateWorkspaceLayout: (snapshot: WorkspaceLayoutSnapshot) => Promise<void>
+  resetWorkspaceLayout: () => Promise<void>
   updatePanelStates: (
     states: Partial<Record<keyof PanelStates, Partial<PanelStates[keyof PanelStates]>>>
   ) => Promise<void>
@@ -259,6 +273,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   timeCodeUserOffsetUs: 0,
   timeCodeFreewheelMs: 2000,
   timeCodeDiagnosticsEnabled: false,
+  workspaceLayout: null,
+  settingsHydrated: false,
   setTheme: (theme) => set({ theme }),
   setLanguage: (language) => set({ language }),
   setAutoUpdate: (autoUpdate) => set({ autoUpdate }),
@@ -392,6 +408,28 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.audioRouting = audioRouting
       }
 
+      // VRS-193: prefer persisted Dockview snapshot; migrate only when absent.
+      // Present-but-invalid (future/corrupt) → default + diagnostic, never legacy re-migrate.
+      const layoutResolved = resolveWorkspaceLayoutInput(res.data.workspaceLayout)
+      let workspaceLayout: WorkspaceLayoutSnapshot
+      if (layoutResolved.kind === 'valid') {
+        workspaceLayout = layoutResolved.snapshot
+      } else if (layoutResolved.kind === 'invalid') {
+        diagLog.warn('settings', 'Workspace layout invalid; restoring default', {
+          reason: layoutResolved.reason
+        })
+        workspaceLayout = createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true })
+        legacyPatch.workspaceLayout = workspaceLayout
+      } else {
+        workspaceLayout = migrateLegacyWorkspaceLayout({
+          panelStates: res.data.panelStates,
+          leftPanelOrder: leftPanelOrder,
+          leftPanelCollapsed: res.data.leftPanelCollapsed,
+          liveTranscriptVisible: res.data.liveTranscriptVisible !== false
+        })
+        legacyPatch.workspaceLayout = workspaceLayout
+      }
+
       const normalizedOutputs = normalizeOutputs(
         (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
         get().outputs || DEFAULT_OUTPUTS
@@ -499,9 +537,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         outputs: outputsWithStage,
         ndi,
         audioRouting,
-        shortcuts: mergeWithDefaults(res.data.shortcuts)
+        workspaceLayout,
+        shortcuts: mergeWithDefaults(res.data.shortcuts),
+        settingsHydrated: true
       })
       void window.api.ndi?.applySettings(ndi)
+    } else {
+      set({ settingsHydrated: true })
     }
   },
 
@@ -550,11 +592,48 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       next.audioRouting = normaliseAudioRoutingLibrary(settings.audioRouting)
       settings = { ...settings, audioRouting: next.audioRouting }
     }
+    if (settings.workspaceLayout !== undefined) {
+      const normalized = normalizeWorkspaceLayoutSnapshot(settings.workspaceLayout)
+      if (normalized) {
+        const current = get().workspaceLayout
+        if (current && normalized.updatedAt < current.updatedAt) {
+          delete next.workspaceLayout
+          const { workspaceLayout: _drop, ...rest } = settings
+          settings = rest
+          void _drop
+        } else {
+          next.workspaceLayout = normalized
+          settings = { ...settings, workspaceLayout: normalized }
+        }
+      } else {
+        delete next.workspaceLayout
+        const { workspaceLayout: _drop, ...rest } = settings
+        settings = rest
+        void _drop
+      }
+    }
     set(next)
     await window.api.settings.update(settings)
     if (next.ndi) {
       void window.api.ndi?.applySettings(next.ndi)
     }
+  },
+
+  updateWorkspaceLayout: async (snapshot) => {
+    const snap = normalizeWorkspaceLayoutSnapshot(snapshot)
+    if (!snap) return
+    const current = get().workspaceLayout
+    // Ignore stale in-flight persists so reset/restore wins.
+    if (current && snap.updatedAt < current.updatedAt) return
+    if (workspaceLayoutSnapshotsEqual(current, snap)) return
+    set({ workspaceLayout: snap })
+    await window.api.settings.update({ workspaceLayout: snap })
+  },
+
+  resetWorkspaceLayout: async () => {
+    const snap = createDefaultWorkspaceLayoutSnapshot({ __versaiPendingDefault: true })
+    set({ workspaceLayout: snap })
+    await window.api.settings.update({ workspaceLayout: snap })
   },
 
   updatePanelStates: async (states) => {

@@ -60,7 +60,39 @@ describe('buildSessionRestorePlan', () => {
       right: { collapsed: false, sizePct: 28 },
       bottom: { collapsed: true, sizePct: 34 }
     })
+    // Pre-VRS-193 autosaves omit workspaceLayout — do not synthesize one from panelStates.
+    expect(plan.workspaceLayout).toBeUndefined()
     expect(plan.hasUnsavedChanges).toBe(true)
+  })
+
+  it('prefers session workspaceLayout over legacy panelStates migration', () => {
+    const plan = buildSessionRestorePlan(
+      sampleSnapshot({
+        session: {
+          activeId: 'song1',
+          liveId: 'opening',
+          activeSlideId: 's2',
+          liveSlideId: 'o1',
+          selectedTab: 'library',
+          panelStates: {
+            left: { collapsed: true, sizePct: 22 },
+            right: { collapsed: false, sizePct: 28 },
+            bottom: { collapsed: true, sizePct: 34 }
+          },
+          workspaceLayout: {
+            schemaVersion: 1,
+            presetOrigin: 'custom',
+            updatedAt: 9,
+            dockview: {
+              panels: { 'editor-viewer': { id: 'editor-viewer' } },
+              grid: {}
+            }
+          }
+        }
+      })
+    )
+    expect(plan.workspaceLayout?.presetOrigin).toBe('custom')
+    expect(plan.workspaceLayout?.updatedAt).toBe(9)
   })
 
   it('migrates legacy boolean panelStates from crash snapshots', () => {

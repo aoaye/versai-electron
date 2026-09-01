@@ -34,6 +34,8 @@ interface TitleBarProps {
   isMonitorActive: boolean
   onToggleTextTool: () => void
   isTextToolActive: boolean
+  /** When false, Monitor / Focus Editor View items are disabled (Dockview remapping → VRS-194). */
+  layoutViewControlsEnabled?: boolean
   onOpenSettings: () => void
   onCheckUpdates?: () => void
 }
@@ -54,6 +56,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   isMonitorActive,
   onToggleTextTool,
   isTextToolActive,
+  layoutViewControlsEnabled = true,
   onOpenSettings,
   onCheckUpdates
 }) => {
@@ -159,12 +162,14 @@ export const TitleBar: React.FC<TitleBarProps> = ({
       id: 'toggle-monitor',
       label: isMonitorActive ? 'Toggle Monitor Display ●' : 'Toggle Monitor Display',
       icon: <Monitor size={12} />,
+      disabled: !layoutViewControlsEnabled,
       onClick: onToggleMonitor
     },
     {
       id: 'toggle-focus',
       label: isTextToolActive ? 'Toggle Focus Editor ●' : 'Toggle Focus Editor',
       icon: <TextT size={12} />,
+      disabled: !layoutViewControlsEnabled,
       onClick: onToggleTextTool
     }
   ]

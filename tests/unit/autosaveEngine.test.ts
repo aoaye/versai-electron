@@ -37,6 +37,32 @@ describe('buildAutosaveSnapshot', () => {
     expect(snap.session.activeSlideId).toBe('a-1')
     expect(snap.slidesByItemId.a[0].text).toBe('Hello')
   })
+
+  it('includes normalized workspaceLayout in the session slice (VRS-193)', () => {
+    const snap = buildAutosaveSnapshot({
+      project: null,
+      items: [],
+      slidesByItemId: {},
+      session: {
+        activeId: '',
+        liveId: '',
+        activeSlideId: '',
+        liveSlideId: '',
+        workspaceLayout: {
+          schemaVersion: 1,
+          presetOrigin: 'custom',
+          updatedAt: 7,
+          dockview: {
+            panels: { 'editor-viewer': { id: 'editor-viewer' } },
+            grid: {}
+          }
+        }
+      },
+      savedAt: 1
+    })
+    expect(snap.session.workspaceLayout?.presetOrigin).toBe('custom')
+    expect(snap.session.workspaceLayout?.updatedAt).toBe(7)
+  })
 })
 
 describe('classifyItemsChange', () => {

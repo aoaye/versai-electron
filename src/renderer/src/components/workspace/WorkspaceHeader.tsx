@@ -90,6 +90,7 @@ export interface WorkspaceHeaderProps {
   onMaximizeActiveWorkspacePanel?: () => void
   onFloatActiveWorkspacePanel?: () => void
   onHideActiveWorkspacePanel?: () => void
+  onResetWorkspaceLayout?: () => void
   isTimerActive: boolean
   countdownTimeLeft: number
   timerPresets: number[]
@@ -156,6 +157,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onMaximizeActiveWorkspacePanel,
   onFloatActiveWorkspacePanel,
   onHideActiveWorkspacePanel,
+  onResetWorkspaceLayout,
   isTimerActive,
   countdownTimeLeft,
   timerPresets,
@@ -425,6 +427,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           onMaximizeActive={onMaximizeActiveWorkspacePanel}
           onFloatActive={onFloatActiveWorkspacePanel}
           onHideActive={onHideActiveWorkspacePanel}
+          onResetLayout={onResetWorkspaceLayout}
           iconOnly={iconOnly}
         />
       ) : null}

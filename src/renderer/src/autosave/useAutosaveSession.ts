@@ -36,7 +36,8 @@ export function useAutosaveSession(opts: {
             activeSlideId: presentation.activeSlideId,
             liveSlideId: presentation.liveSlideId,
             selectedTab: settings.selectedTab,
-            panelStates: settings.panelStates
+            panelStates: settings.panelStates,
+            workspaceLayout: settings.workspaceLayout
           }
         })
       },
@@ -73,7 +74,8 @@ export function useAutosaveSession(opts: {
     const unsubSettings = useSettingsStore.subscribe((state) => {
       if (
         state.panelStates !== prevSettings.panelStates ||
-        state.selectedTab !== prevSettings.selectedTab
+        state.selectedTab !== prevSettings.selectedTab ||
+        state.workspaceLayout !== prevSettings.workspaceLayout
       ) {
         engine.schedule('debounced')
       }

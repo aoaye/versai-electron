@@ -7,6 +7,10 @@ import type {
 } from '../../../shared/types'
 import { migrateScriptureProjectItems } from '../../../shared/scriptureReference'
 import { normalizePanelStates } from '../../../shared/panelStates'
+import {
+  normalizeWorkspaceLayoutSnapshot,
+  type WorkspaceLayoutSnapshot
+} from '../../../shared/workspaceLayoutSnapshot'
 import { syncLiveOutputText } from '../live/liveOutputSync'
 
 /** Pure mapping from autosave snapshot → values applied during crash restore. */
@@ -23,6 +27,7 @@ export interface SessionRestorePlan {
   liveOutputText: string
   selectedTab?: string
   panelStates?: PanelStates
+  workspaceLayout?: WorkspaceLayoutSnapshot
   hasUnsavedChanges: true
 }
 
@@ -49,6 +54,15 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
   const liveSlideId = resolveSlideId(liveSlides, snapshot.session.liveSlideId)
   const liveOutputText = liveSlides.find((s) => s.id === liveSlideId)?.text || ''
 
+  const panelStates = snapshot.session.panelStates
+    ? normalizePanelStates(snapshot.session.panelStates)
+    : undefined
+  // Prefer an explicit session snapshot. Do not synthesize workspaceLayout from
+  // panelStates alone — that would clobber a good settings layout with default
+  // left-stack order during crash restore of pre-VRS-193 autosaves.
+  const workspaceLayout =
+    normalizeWorkspaceLayoutSnapshot(snapshot.session.workspaceLayout) ?? undefined
+
   return {
     project: snapshot.project,
     items,
@@ -61,9 +75,8 @@ export function buildSessionRestorePlan(snapshot: AutosaveSnapshot): SessionRest
     liveSlideId,
     liveOutputText,
     selectedTab: snapshot.session.selectedTab,
-    panelStates: snapshot.session.panelStates
-      ? normalizePanelStates(snapshot.session.panelStates)
-      : undefined,
+    panelStates,
+    workspaceLayout,
     hasUnsavedChanges: true
   }
 }
@@ -95,6 +108,7 @@ export interface ApplySessionRestoreDeps {
   updateSettings: (partial: {
     selectedTab?: string
     panelStates?: PanelStates
+    workspaceLayout?: WorkspaceLayoutSnapshot
   }) => void | Promise<void>
   setHasUnsavedChanges: (dirty: boolean) => void
 }
@@ -122,9 +136,14 @@ export async function applySessionRestore(
     await deps.addRecentProject(plan.project)
   }
 
-  const settingsPatch: { selectedTab?: string; panelStates?: PanelStates } = {}
+  const settingsPatch: {
+    selectedTab?: string
+    panelStates?: PanelStates
+    workspaceLayout?: WorkspaceLayoutSnapshot
+  } = {}
   if (plan.selectedTab) settingsPatch.selectedTab = plan.selectedTab
   if (plan.panelStates) settingsPatch.panelStates = plan.panelStates
+  if (plan.workspaceLayout) settingsPatch.workspaceLayout = plan.workspaceLayout
   if (Object.keys(settingsPatch).length > 0) {
     await deps.updateSettings(settingsPatch)
   }
