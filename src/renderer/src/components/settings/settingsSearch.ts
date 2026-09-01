@@ -234,6 +234,20 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['channels', 'topology', 'multichannel', 'click', 'stem', 'ltc', 'inspect']
   },
   {
+    id: 'audio-routing-matrix',
+    section: 'audio',
+    label: 'Multichannel output routing',
+    keywords: [
+      'routing',
+      'matrix',
+      'output',
+      'click',
+      'cue',
+      'multichannel',
+      'audio.routing.multichannel'
+    ]
+  },
+  {
     id: 'live-audio-processing',
     section: 'audio',
     label: 'Microphone processing',

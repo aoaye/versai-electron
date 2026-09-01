@@ -49,6 +49,11 @@ import {
   normalizeNdiOutputSettings,
   type NdiOutputSettings
 } from '../../../shared/ndi'
+import {
+  defaultAudioRoutingLibrary,
+  normaliseAudioRoutingLibrary,
+  type AudioRoutingLibrary
+} from '../../../shared/audioRouting'
 import { syncLegacyStageOutput, primaryRouteFromLegacyOutput } from '../outputs/stageRouteSync'
 import {
   readTranslationLabelFormat,
@@ -95,6 +100,7 @@ export interface SettingsState {
   stageProfiles: StageProfileLibrary
   stageRoutes: StageRouteLibrary
   ndi: NdiOutputSettings
+  audioRouting: AudioRoutingLibrary
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
@@ -224,6 +230,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   stageProfiles: defaultStageProfileLibrary(),
   stageRoutes: defaultStageRouteLibrary(defaultStageProfileLibrary().activeProfileId),
   ndi: defaultNdiOutputSettings(),
+  audioRouting: defaultAudioRoutingLibrary(),
   outputs: { ...DEFAULT_OUTPUTS },
   timerPresets: [300, 600],
   leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
@@ -380,6 +387,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.ndi = ndi
       }
 
+      const audioRouting = normaliseAudioRoutingLibrary(rawData.audioRouting)
+      if (!rawData.audioRouting) {
+        legacyPatch.audioRouting = audioRouting
+      }
+
       const normalizedOutputs = normalizeOutputs(
         (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
         get().outputs || DEFAULT_OUTPUTS
@@ -486,6 +498,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
         outputs: outputsWithStage,
         ndi,
+        audioRouting,
         shortcuts: mergeWithDefaults(res.data.shortcuts)
       })
       void window.api.ndi?.applySettings(ndi)
@@ -532,6 +545,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     if (settings.ndi) {
       next.ndi = normalizeNdiOutputSettings({ ...get().ndi, ...settings.ndi })
       settings = { ...settings, ndi: next.ndi }
+    }
+    if (settings.audioRouting) {
+      next.audioRouting = normaliseAudioRoutingLibrary(settings.audioRouting)
+      settings = { ...settings, audioRouting: next.audioRouting }
     }
     set(next)
     await window.api.settings.update(settings)

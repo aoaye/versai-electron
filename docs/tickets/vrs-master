@@ -1046,7 +1046,7 @@ output, PCM audio, diagnostics, capability gating, and capture-window fallback. 
 Retain media and selected-input channel count/order, metadata, names, sample clocks, and non-destructive audition;
 never silently downmix before recording or routing policy.
 
-### VRS-181 — Route Media Channels Through One Multichannel Output Interface
+### VRS-181 — Route Media Channels Through One Multichannel Output Interface (Complete)
 
 Map Main/Click/Cue/stems through one physical multichannel interface with saved matrices, latency/sample-rate
 diagnostics, guarded test tones, and fail-silent device-loss behaviour. Multiple physical devices are deferred.

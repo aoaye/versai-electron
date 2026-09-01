@@ -104,6 +104,7 @@ import {
 import { useAutosaveSession } from './autosave/useAutosaveSession'
 import type { AutosaveStatus, AutosaveProbeSummary } from '../../shared/types'
 import { useNdiStatus } from './hooks/useNdiStatus'
+import { useAudioRoutingHydrate } from './hooks/useAudioRoutingHydrate'
 
 /** Resolve library/service mediaType for a path (used when deciding BG persistence). */
 function resolveMediaTypeForBackgroundPath(filePath: string): string | null {
@@ -139,6 +140,7 @@ function App(): React.JSX.Element {
   useLiveTranscription()
   useTimeCodeIngest()
   const { phase: ndiPhase } = useNdiStatus()
+  useAudioRoutingHydrate()
   useLiveSuggestions()
   useTranscriptionContext()
 

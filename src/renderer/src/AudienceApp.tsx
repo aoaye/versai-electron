@@ -10,7 +10,6 @@ export default function AudienceApp(): React.JSX.Element {
   const liveAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
-    // Listen for payload updates from the main process
     const removeListener = window.api.audience?.onSyncPayload((newPayload) => {
       setPayload(newPayload)
     })
@@ -39,6 +38,7 @@ export default function AudienceApp(): React.JSX.Element {
           payload={payload}
           liveVideoRef={liveVideoRef}
           liveAudioRef={liveAudioRef}
+          muteProgramAudio
           className="w-full h-full"
         />
       </PanelErrorBoundary>
