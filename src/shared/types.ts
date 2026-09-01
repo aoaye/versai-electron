@@ -211,6 +211,8 @@ export interface AutosaveSession {
   liveSlideId: string
   selectedTab?: string
   panelStates?: PanelStates
+  /** Versioned Dockview layout for crash recovery (VRS-193). */
+  workspaceLayout?: import('./workspaceLayoutSnapshot').WorkspaceLayoutSnapshot
 }
 
 export interface AutosaveSnapshot {
@@ -316,6 +318,8 @@ export interface AppSettings {
   language: string
   autoUpdate: boolean
   panelStates?: PanelStates
+  /** Versioned Dockview layout (VRS-193). Sole live layout authority once set. */
+  workspaceLayout?: import('./workspaceLayoutSnapshot').WorkspaceLayoutSnapshot
   selectedTab?: string
   recentProjects?: ProjectMetadata[]
   startupBehavior?: 'dashboard' | 'last-project' | 'new-project'

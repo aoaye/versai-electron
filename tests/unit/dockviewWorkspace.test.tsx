@@ -150,6 +150,54 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(src).toMatch(/\bkeyboardNavigation\b/)
   })
 
+  it('persists layout via WorkspaceLayoutSnapshot with debounce and reset (VRS-193)', () => {
+    const src = fs.readFileSync(
+      path.join(__dirname, '../../src/renderer/src/workspace/DockviewWorkspace.tsx'),
+      'utf8'
+    )
+    expect(src).toMatch(/WORKSPACE_LAYOUT_PERSIST_DEBOUNCE_MS/)
+    expect(src).toMatch(/applyWorkspaceLayoutSnapshot/)
+    expect(src).toMatch(/resetLayout/)
+    expect(src).toMatch(/onLayoutSnapshotChange/)
+  })
+
+  it('restores from a provided layout snapshot on ready', async () => {
+    const onChange = jest.fn()
+    const snapshot = {
+      schemaVersion: 1 as const,
+      presetOrigin: 'default' as const,
+      updatedAt: 1,
+      dockview: { __versaiPendingDefault: true }
+    }
+    render(
+      <div style={{ width: 1200, height: 800 }}>
+        <DockviewWorkspace
+          layoutSnapshot={snapshot}
+          onLayoutSnapshotChange={onChange}
+          panels={{
+            'service-flow': <div>Agenda panel</div>,
+            'library-browser': <div>Library panel</div>,
+            'live-transcript': <div>Transcript panel</div>,
+            'editor-viewer': <div>Editor panel</div>,
+            'output-preview': <div>Preview panel</div>,
+            'media-browser': <div>Media panel</div>
+          }}
+        />
+      </div>
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('workspace-panel-editor-viewer')).toBeTruthy()
+    })
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalled()
+      const arg = onChange.mock.calls[0][0]
+      expect(arg.schemaVersion).toBe(1)
+      expect(arg.presetOrigin).toBe('default')
+      expect(arg.dockview).toBeTruthy()
+      expect(arg.dockview.__versaiPendingDefault).toBeUndefined()
+    })
+  })
+
   it('collapses live transcript height when defaultCollapsed and when hidden', () => {
     const sizes: Array<{ id: string; height?: number }> = []
     const panels = new Map<

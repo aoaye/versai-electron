@@ -99,7 +99,7 @@ describe('settingsStore display template migration', () => {
     const afterIpc = JSON.parse(JSON.stringify(patch)) as Record<string, unknown>
     expect(afterIpc.clearKeys).toEqual([...LEGACY_DISPLAY_SETTING_KEYS])
     updateAppSettings(afterIpc as never)
-    const written = mockStoreInstance.set.mock.calls[0][1] as Record<string, unknown>
+    const written = mockStoreInstance.set.mock.calls.at(-1)![1] as Record<string, unknown>
     for (const key of LEGACY_DISPLAY_SETTING_KEYS) {
       expect(key in written).toBe(false)
     }

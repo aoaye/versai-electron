@@ -1,0 +1,91 @@
+import type { DockviewApi } from 'dockview-react'
+import {
+  applyWorkspaceLayoutSnapshot,
+  captureWorkspaceLayoutDockview
+} from '../../src/renderer/src/workspace/applyWorkspaceLayout'
+import { migrateLegacyWorkspaceLayout } from '../../src/shared/workspaceLayoutSnapshot'
+
+function createMockApi(options?: { fromJSONThrows?: boolean }): {
+  api: DockviewApi
+  state: { cleared: number; fromJSONCalls: unknown[]; added: string[] }
+} {
+  const state = { cleared: 0, fromJSONCalls: [] as unknown[], added: [] as string[] }
+  const panels = new Map<string, { id: string }>()
+
+  const api = {
+    clear: () => {
+      state.cleared += 1
+      panels.clear()
+      state.added = []
+    },
+    fromJSON: (json: unknown) => {
+      if (options?.fromJSONThrows) throw new Error('fromJSON-failed')
+      state.fromJSONCalls.push(json)
+      panels.set('editor-viewer', { id: 'editor-viewer' })
+    },
+    toJSON: () => ({
+      panels: { 'editor-viewer': { id: 'editor-viewer' } },
+      popoutGroups: [{ id: 'pop' }]
+    }),
+    getPanel: (id: string) => panels.get(id),
+    addPanel: (opts: { id: string }) => {
+      const panel = {
+        id: opts.id,
+        api: {
+          setSize: (): void => undefined,
+          setConstraints: (): void => undefined
+        }
+      }
+      panels.set(opts.id, panel)
+      state.added.push(opts.id)
+      return panel
+    },
+    panels: []
+  } as unknown as DockviewApi
+
+  return { api, state }
+}
+
+describe('applyWorkspaceLayoutSnapshot (VRS-193)', () => {
+  it('falls back to default when snapshot is missing', () => {
+    const { api, state } = createMockApi()
+    const result = applyWorkspaceLayoutSnapshot(api, null)
+    expect(result.usedFallback).toBe(true)
+    expect(result.reason).toBe('missing-snapshot')
+    expect(state.cleared).toBeGreaterThan(0)
+    expect(state.added).toContain('editor-viewer')
+  })
+
+  it('applies legacy migration via buildDefaultDockviewLayout', () => {
+    const { api, state } = createMockApi()
+    const snap = migrateLegacyWorkspaceLayout({
+      leftPanelOrder: ['library-browser', 'service-flow', 'live-transcript'],
+      nowMs: 1
+    })
+    const result = applyWorkspaceLayoutSnapshot(api, snap)
+    expect(result.ok).toBe(true)
+    expect(result.usedFallback).toBe(false)
+    expect(state.added).toContain('library-browser')
+    expect(state.added.indexOf('library-browser')).toBeLessThan(state.added.indexOf('service-flow'))
+  })
+
+  it('falls back when fromJSON throws', () => {
+    const { api, state } = createMockApi({ fromJSONThrows: true })
+    const failed = applyWorkspaceLayoutSnapshot(api, {
+      schemaVersion: 1,
+      presetOrigin: 'custom',
+      updatedAt: 1,
+      dockview: { panels: { 'editor-viewer': {} } }
+    })
+    expect(failed.usedFallback).toBe(true)
+    expect(failed.reason).toMatch(/fromJSON-failed/)
+    expect(state.added).toContain('editor-viewer')
+  })
+
+  it('strips popoutGroups from captured Dockview JSON', () => {
+    const { api } = createMockApi()
+    const json = captureWorkspaceLayoutDockview(api)
+    expect(json.popoutGroups).toBeUndefined()
+    expect(json.panels).toBeTruthy()
+  })
+})

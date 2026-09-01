@@ -176,6 +176,176 @@ describe('Store Logic', () => {
     )
   })
 
+  it('migrates legacy panel layout into workspaceLayout on getAppSettings (VRS-193)', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      panelStates: {
+        left: { collapsed: true, sizePct: 20 },
+        right: { collapsed: false, sizePct: 30 },
+        bottom: { collapsed: false, sizePct: 25 }
+      },
+      leftPanelOrder: ['library-browser', 'service-flow', 'live-transcript']
+    })
+
+    const settings = getAppSettings()
+    expect(settings.workspaceLayout?.schemaVersion).toBe(1)
+    expect(settings.workspaceLayout?.presetOrigin).toBe('migrated-legacy')
+    expect(settings.workspaceLayout?.dockview).toEqual(
+      expect.objectContaining({
+        __versaiLegacyMigration: 1,
+        leftPanelOrder: ['library-browser', 'service-flow', 'live-transcript']
+      })
+    )
+  })
+
+  it('keeps a valid workspaceLayout and rejects corrupt writes (VRS-193)', () => {
+    const valid = {
+      schemaVersion: 1 as const,
+      presetOrigin: 'custom' as const,
+      updatedAt: 100,
+      dockview: {
+        panels: { 'editor-viewer': { id: 'editor-viewer' } },
+        grid: {}
+      }
+    }
+    mockStoreInstance.get.mockReturnValue({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      workspaceLayout: valid
+    })
+
+    expect(getAppSettings().workspaceLayout?.presetOrigin).toBe('custom')
+
+    updateAppSettings({
+      workspaceLayout: {
+        schemaVersion: 99,
+        presetOrigin: 'custom',
+        updatedAt: 1,
+        dockview: { panels: { 'editor-viewer': {} } }
+      } as never
+    })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        workspaceLayout: expect.objectContaining({
+          schemaVersion: 1,
+          presetOrigin: 'custom',
+          updatedAt: 100
+        })
+      })
+    )
+  })
+
+  it('rejects stale workspaceLayout writes with older updatedAt (VRS-193)', () => {
+    const current = {
+      schemaVersion: 1 as const,
+      presetOrigin: 'default' as const,
+      updatedAt: 200,
+      dockview: {
+        panels: { 'editor-viewer': { id: 'editor-viewer' } },
+        grid: {}
+      }
+    }
+    mockStoreInstance.get.mockReturnValue({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      workspaceLayout: current
+    })
+
+    updateAppSettings({
+      workspaceLayout: {
+        schemaVersion: 1,
+        presetOrigin: 'custom',
+        updatedAt: 50,
+        dockview: {
+          panels: { 'editor-viewer': { id: 'editor-viewer' } },
+          grid: {}
+        }
+      }
+    })
+
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        workspaceLayout: expect.objectContaining({
+          updatedAt: 200,
+          presetOrigin: 'default'
+        })
+      })
+    )
+  })
+
+  it('uses default layout when a present workspaceLayout is corrupt (VRS-193)', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'system',
+      language: 'en',
+      autoUpdate: false,
+      workspaceLayout: {
+        schemaVersion: 99,
+        presetOrigin: 'custom',
+        updatedAt: 1,
+        dockview: { panels: { 'editor-viewer': {} } }
+      },
+      panelStates: {
+        left: { collapsed: true, sizePct: 20 },
+        right: { collapsed: false, sizePct: 30 },
+        bottom: { collapsed: false, sizePct: 25 }
+      }
+    })
+
+    const settings = getAppSettings()
+    expect(settings.workspaceLayout?.presetOrigin).toBe('default')
+    expect(settings.workspaceLayout?.dockview).toEqual(
+      expect.objectContaining({ __versaiPendingDefault: true })
+    )
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        workspaceLayout: expect.objectContaining({
+          presetOrigin: 'default'
+        })
+      })
+    )
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('round-trips a custom workspaceLayout through restoreAppSettings (VRS-193)', () => {
+    const custom = {
+      schemaVersion: 1 as const,
+      presetOrigin: 'custom' as const,
+      updatedAt: 77,
+      dockview: {
+        panels: { 'editor-viewer': { id: 'editor-viewer' } },
+        grid: { width: 1200 }
+      }
+    }
+    restoreAppSettings({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false,
+      selectedTab: 'library',
+      recentProjects: [],
+      startupBehavior: 'dashboard',
+      workspaceLayout: custom
+    })
+    expect(mockStoreInstance.set).toHaveBeenCalledWith(
+      'appSettings',
+      expect.objectContaining({
+        workspaceLayout: expect.objectContaining({
+          presetOrigin: 'custom',
+          updatedAt: 77
+        })
+      })
+    )
+  })
+
   it('round-trips displayTemplates and displayTemplateAssignments through settings.get', () => {
     const { normaliseDisplayTemplates, defaultDisplayTemplateAssignments } =
       // eslint-disable-next-line @typescript-eslint/no-require-imports

@@ -7,6 +7,10 @@ import type {
   ProjectSlide
 } from '../../../shared/types'
 import { normalizePanelStates } from '../../../shared/panelStates'
+import {
+  normalizeWorkspaceLayoutSnapshot,
+  type WorkspaceLayoutSnapshot
+} from '../../../shared/workspaceLayoutSnapshot'
 
 export type AutosaveTier = 'immediate' | 'debounced'
 
@@ -19,6 +23,7 @@ export interface AutosaveSessionSlice {
   liveSlideId: string
   selectedTab?: string
   panelStates?: PanelStates
+  workspaceLayout?: WorkspaceLayoutSnapshot | null
 }
 
 export interface BuildAutosaveSnapshotInput {
@@ -30,6 +35,9 @@ export interface BuildAutosaveSnapshotInput {
 }
 
 export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): AutosaveSnapshot {
+  const workspaceLayout = input.session.workspaceLayout
+    ? (normalizeWorkspaceLayoutSnapshot(input.session.workspaceLayout) ?? undefined)
+    : undefined
   return {
     version: 1,
     savedAt: input.savedAt ?? Date.now(),
@@ -44,7 +52,8 @@ export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): Autosa
       selectedTab: input.session.selectedTab,
       panelStates: input.session.panelStates
         ? normalizePanelStates(input.session.panelStates)
-        : undefined
+        : undefined,
+      workspaceLayout
     }
   }
 }

@@ -13,16 +13,16 @@ export interface WorkspacePanelsMenuProps {
   onMaximizeActive?: () => void
   onFloatActive?: () => void
   onHideActive?: () => void
+  onResetLayout?: () => void
   activePanelId?: WorkspacePanelId | null
   /** Compact icon-only trigger for dense headers. */
   iconOnly?: boolean
 }
 
 /**
- * Thin Workspace / Panels menu (VRS-192).
+ * Thin Workspace / Panels menu (VRS-192 / VRS-193).
  * Lists registry titles; selecting focuses a visible panel or reveals a hidden one.
- * Active-panel actions provide keyboard-reachable maximize / float / Hide.
- * Does not touch Audience / Stage / Stream output windows.
+ * Active-panel actions + Reset Workspace Layout.
  */
 export function WorkspacePanelsMenu({
   presentIds,
@@ -30,6 +30,7 @@ export function WorkspacePanelsMenu({
   onMaximizeActive,
   onFloatActive,
   onHideActive,
+  onResetLayout,
   activePanelId = null,
   iconOnly = false
 }: WorkspacePanelsMenuProps): React.JSX.Element {
@@ -71,9 +72,25 @@ export function WorkspacePanelsMenu({
         disabled: !activeActions.canHide
       })
     }
+    if (onResetLayout) {
+      actions.push({
+        id: 'reset-layout',
+        label: 'Reset Workspace Layout…',
+        onClick: onResetLayout,
+        separatorBefore: true
+      })
+    }
 
     return [...panelItems, ...actions]
-  }, [present, onSelectPanel, onMaximizeActive, onFloatActive, onHideActive, activeActions])
+  }, [
+    present,
+    onSelectPanel,
+    onMaximizeActive,
+    onFloatActive,
+    onHideActive,
+    onResetLayout,
+    activeActions
+  ])
 
   return (
     <Dropdown
