@@ -12,6 +12,7 @@ import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './loc
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
 import { getRecordingStatus, stopRecording } from './recording/recordingService'
+import { getNdiOutputService } from './ndi/ndiOutputService'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -99,6 +100,11 @@ app.on('window-all-closed', () => {
 // from re-dirtying the crash-recovery index after beforeunload.
 app.on('before-quit', () => {
   setAppQuitting(true)
+  try {
+    getNdiOutputService().dispose()
+  } catch {
+    // Best-effort NDI teardown.
+  }
   try {
     if (getRecordingStatus().active) {
       stopRecording()

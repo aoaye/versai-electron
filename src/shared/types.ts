@@ -349,6 +349,11 @@ export interface AppSettings {
    * Core Free: one enabled route without `outputs.stage.multiProfile`.
    */
   stageRoutes?: import('./stageRoutes/types').StageRouteLibrary
+  /**
+   * NDI High Bandwidth SDR send profile (VRS-179). Independent of Stream
+   * capture-window enable; linux/x64 only until other platforms PASS VRS-178.
+   */
+  ndi?: import('./ndi').NdiOutputSettings
   /** Layout when two translations appear on one slide (VRS-115). Default stacked. */
   scriptureDualArrangement?: ScriptureArrangement
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
@@ -629,6 +634,25 @@ export {
 } from './stageProfiles/index'
 
 export type {
+  NdiAudioSource,
+  NdiColorRange,
+  NdiOutputSettings,
+  NdiRuntimeDiagnostics,
+  NdiRuntimeStatus,
+  NdiStatusPhase
+} from './ndi'
+export {
+  DEFAULT_NDI_SOURCE_NAME,
+  NDI_AUDIO_SAMPLE_RATE,
+  NDI_INTEGRATION_CAPABILITY,
+  defaultNdiOutputSettings,
+  isNdiPlatformSupported,
+  isNdiStartAllowed,
+  normalizeNdiOutputSettings,
+  resolveHonestNdiPhase
+} from './ndi'
+
+export type {
   ApplySplitRulesOptions,
   EffectiveSplitRules,
   FitOrDetectOverflowInput,
@@ -682,6 +706,7 @@ export type {
   VersaiSongsApi,
   VersaiStageApi,
   VersaiStageRuntimeApi,
+  VersaiNdiApi,
   VersaiStreamApi,
   VersaiTranscriptionApi,
   VersaiWindowApi

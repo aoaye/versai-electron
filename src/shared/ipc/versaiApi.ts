@@ -329,6 +329,17 @@ export interface VersaiStageRuntimeApi {
   ) => () => void
 }
 
+export interface VersaiNdiApi {
+  getStatus: () => Promise<IpcResponse<import('../ndi').NdiRuntimeStatus>>
+  applySettings: (
+    settings: import('../ndi').NdiOutputSettings | Partial<import('../ndi').NdiOutputSettings>
+  ) => Promise<IpcResponse<import('../ndi').NdiRuntimeStatus>>
+  start: () => Promise<IpcResponse<import('../ndi').NdiRuntimeStatus>>
+  stop: () => Promise<IpcResponse<import('../ndi').NdiRuntimeStatus>>
+  onChanged: (callback: (status: import('../ndi').NdiRuntimeStatus) => void) => () => void
+  onStreamWindowReady: (callback: () => void) => () => void
+}
+
 export interface VersaiBibleApi {
   install: (
     taskId: string
@@ -590,6 +601,7 @@ export interface VersaiAPI {
   audience: VersaiAudienceApi
   stage: VersaiStageApi
   stageRuntime: VersaiStageRuntimeApi
+  ndi: VersaiNdiApi
   bible: VersaiBibleApi
   retrieval: VersaiRetrievalApi
   slides: VersaiSlidesApi

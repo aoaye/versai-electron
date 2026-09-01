@@ -17,6 +17,9 @@ export function useOutputPayloadSync(): void {
     const unsubSettings = useSettingsStore.subscribe(syncOutputPayloads)
     const unsubFlow = useServiceFlowStore.subscribe(syncOutputPayloads)
     const unsubRuntime = useStageRuntimeStore.subscribe(syncOutputPayloads)
+    const unsubNdiWindow = window.api.ndi?.onStreamWindowReady?.(() => {
+      syncOutputPayloads()
+    })
 
     syncOutputPayloads()
 
@@ -27,6 +30,7 @@ export function useOutputPayloadSync(): void {
       unsubSettings()
       unsubFlow()
       unsubRuntime()
+      unsubNdiWindow?.()
     }
   }, [])
 }

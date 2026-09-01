@@ -19,6 +19,7 @@ import { registerServiceClockHandlers } from './handlers/serviceClock'
 import { registerRecordingHandlers } from './handlers/recording'
 import { registerLyricTrackingHandlers } from './handlers/lyricTracking'
 import { registerStageRuntimeHandlers } from './handlers/stageRuntime'
+import { registerNdiHandlers } from './handlers/ndi'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -42,4 +43,5 @@ export function registerIpcHandlers(): void {
   registerRecordingHandlers()
   registerLyricTrackingHandlers()
   registerStageRuntimeHandlers()
+  registerNdiHandlers()
 }

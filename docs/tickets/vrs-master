@@ -1036,10 +1036,10 @@ and recover disconnected displays without automatic reassignment or disruption t
 Measure SDK/licensing/packaging, discovery, alpha, colour, frame pacing, audio sync, reconnect, sustained load, and
 installer impact on all three target operating systems before selecting per-platform production support.
 
-### VRS-179 — Implement Native NDI Output Profiles on Passing Platforms
+### VRS-179 — Implement Native NDI Output Profiles on Passing Platforms (Complete)
 
 Add honest, bounded, recoverable NDI High Bandwidth SDR send profiles through the shared compositor, with transparent
-output, PCM audio, diagnostics, capability gating, and capture-window fallback.
+output, PCM audio, diagnostics, capability gating, and capture-window fallback. linux/x64 only until Win/mac PASS.
 
 ### VRS-180 — Preserve and Inspect Multichannel Audio Topology (Complete)
 

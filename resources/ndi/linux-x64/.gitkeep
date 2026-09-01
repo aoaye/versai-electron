@@ -1,0 +1,1 @@
+# Runtime binaries are produced by `make -C native/ndi-sender package-runtime`.

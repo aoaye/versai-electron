@@ -144,6 +144,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ]
   },
   {
+    id: 'ndi-output',
+    section: 'outputs',
+    label: 'NDI network output',
+    keywords: ['NDI', 'network', 'broadcast', 'stream', 'High Bandwidth', 'integration.ndi']
+  },
+  {
     id: 'song-library',
     section: 'media',
     label: 'Song Library Data',
