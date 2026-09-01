@@ -1,19 +1,36 @@
 import { app } from 'electron'
+import path from 'node:path'
 import {
   EntitlementResolver,
+  emptyEntitlementTrustStore,
   type EntitlementProviderKind,
   type EntitlementSubjectContext,
+  type EntitlementTrustStore,
   type FixtureEntitlementScenario,
   type PublicEntitlementSnapshot
 } from '../../shared/entitlements'
+import { FileEntitlementCacheStore } from './entitlementCacheStore'
 
 let resolver: EntitlementResolver | null = null
+let trustStore: EntitlementTrustStore = emptyEntitlementTrustStore()
+
+function entitlementsRootDir(): string {
+  const userData = typeof app.getPath === 'function' ? app.getPath('userData') : null
+  if (!userData) {
+    throw new Error('Entitlement cache requires app.getPath("userData")')
+  }
+  return path.join(userData, 'entitlements')
+}
 
 function createResolver(): EntitlementResolver {
   const allowFixtureProviders = !app.isPackaged
+  const cache = new FileEntitlementCacheStore(entitlementsRootDir())
   const instance = new EntitlementResolver({
     allowFixtureProviders,
-    clientVersion: app.getVersion?.() ?? '0.0.0'
+    clientVersion: app.getVersion?.() ?? '0.0.0',
+    trustStore,
+    cache,
+    monotonic: () => Number(process.hrtime.bigint() / 1_000_000n)
   })
   // Fresh install: resolve Core locally (no network).
   void instance.refresh()
@@ -27,6 +44,12 @@ export function getEntitlementResolver(): EntitlementResolver {
 
 export function resetEntitlementResolverForTests(): void {
   resolver = null
+}
+
+/** Inject public trust keys (no private material). Used by tests / future key distribution. */
+export function setEntitlementTrustStore(store: EntitlementTrustStore): void {
+  trustStore = store
+  if (resolver) resolver.setTrustStore(store)
 }
 
 export function getEntitlementSnapshot(): PublicEntitlementSnapshot {
