@@ -4,10 +4,10 @@
  */
 
 import {
-  MAX_OFFLINE_GRACE_MS,
   emptyEntitlementSubjectContext,
   type EntitlementSubjectContext
 } from '../../src/shared/entitlements'
+import { MAX_OFFLINE_GRACE_MS } from '../../src/shared/entitlements/signing'
 import { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../../src/shared/audioRouting/types'
 import { NDI_INTEGRATION_CAPABILITY } from '../../src/shared/ndi/types'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../../src/shared/stageProfiles/types'

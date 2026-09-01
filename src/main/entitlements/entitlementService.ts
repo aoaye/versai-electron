@@ -1,14 +1,16 @@
 import { app } from 'electron'
 import path from 'node:path'
-import {
-  EntitlementResolver,
-  emptyEntitlementTrustStore,
-  type EntitlementProviderKind,
-  type EntitlementSubjectContext,
-  type EntitlementTrustStore,
-  type FixtureEntitlementScenario,
-  type PublicEntitlementSnapshot
+import type {
+  EntitlementProviderKind,
+  EntitlementSubjectContext,
+  FixtureEntitlementScenario,
+  PublicEntitlementSnapshot
 } from '../../shared/entitlements'
+import { EntitlementResolver } from '../../shared/entitlements/resolver'
+import {
+  emptyEntitlementTrustStore,
+  type EntitlementTrustStore
+} from '../../shared/entitlements/signing'
 import { FileEntitlementCacheStore } from './entitlementCacheStore'
 
 let resolver: EntitlementResolver | null = null

@@ -5,21 +5,23 @@ import { NDI_INTEGRATION_CAPABILITY } from '../../src/shared/ndi/types'
 import { FileEntitlementCacheStore } from '../../src/main/entitlements/entitlementCacheStore'
 import {
   ENTITLEMENT_ENVELOPE_FORMAT_VERSION,
-  EntitlementResolver,
   HostedEntitlementProviderAdapter,
-  MAX_OFFLINE_GRACE_MS,
-  MemoryEntitlementCache,
-  computeOfflineDeadlineMs,
-  detectClockRollback,
   emptyEntitlementSubjectContext,
-  generateEntitlementSigningKeyPair,
-  signEntitlementEnvelope,
-  stripEntitlementSecrets,
-  verifyEntitlementEnvelope,
   type EntitlementSnapshotEnvelope,
   type EntitlementSubjectContext,
   type HostedEntitlementTransport
 } from '../../src/shared/entitlements'
+import { EntitlementResolver } from '../../src/shared/entitlements/resolver'
+import { MemoryEntitlementCache } from '../../src/shared/entitlements/memoryCache'
+import {
+  MAX_OFFLINE_GRACE_MS,
+  computeOfflineDeadlineMs,
+  detectClockRollback,
+  generateEntitlementSigningKeyPair,
+  signEntitlementEnvelope,
+  stripEntitlementSecrets,
+  verifyEntitlementEnvelope
+} from '../../src/shared/entitlements/signing'
 import { FIXTURE_PRODUCT_MAPPINGS } from '../../src/shared/capabilities'
 
 function baseEnvelope(

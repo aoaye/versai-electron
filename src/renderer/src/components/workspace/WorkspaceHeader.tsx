@@ -13,8 +13,10 @@ import {
 import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
+import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
 import { Button, Dropdown, Input, SegmentedControl } from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
+import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
 import { headerDensityFromWidth } from './headerDensity'
 import { useElementWidth } from '../../hooks/useElementWidth'
 
@@ -81,6 +83,13 @@ export interface WorkspaceHeaderProps {
   onToggleEditorFocus: () => void
   /** When false, Monitor / Editor Focus are disabled (Dockview remapping → VRS-194). */
   layoutViewControlsEnabled?: boolean
+  /** Present Dockview panel ids for the Workspace / Panels menu (VRS-192). */
+  workspacePresentPanelIds?: readonly WorkspacePanelId[]
+  workspaceActivePanelId?: WorkspacePanelId | null
+  onSelectWorkspacePanel?: (id: WorkspacePanelId) => void
+  onMaximizeActiveWorkspacePanel?: () => void
+  onFloatActiveWorkspacePanel?: () => void
+  onHideActiveWorkspacePanel?: () => void
   isTimerActive: boolean
   countdownTimeLeft: number
   timerPresets: number[]
@@ -141,6 +150,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   isEditorFocused,
   onToggleEditorFocus,
   layoutViewControlsEnabled = true,
+  workspacePresentPanelIds,
+  workspaceActivePanelId = null,
+  onSelectWorkspacePanel,
+  onMaximizeActiveWorkspacePanel,
+  onFloatActiveWorkspacePanel,
+  onHideActiveWorkspacePanel,
   isTimerActive,
   countdownTimeLeft,
   timerPresets,
@@ -402,6 +417,17 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
 
   const viewControls = (
     <div className="flex items-center gap-xs min-w-0" data-testid="toolbar-context-view">
+      {onSelectWorkspacePanel ? (
+        <WorkspacePanelsMenu
+          presentIds={workspacePresentPanelIds ?? []}
+          onSelectPanel={onSelectWorkspacePanel}
+          activePanelId={workspaceActivePanelId}
+          onMaximizeActive={onMaximizeActiveWorkspacePanel}
+          onFloatActive={onFloatActiveWorkspacePanel}
+          onHideActive={onHideActiveWorkspacePanel}
+          iconOnly={iconOnly}
+        />
+      ) : null}
       <Button
         variant="ghost"
         size="sm"

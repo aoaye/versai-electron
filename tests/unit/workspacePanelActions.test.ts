@@ -1,0 +1,137 @@
+/**
+ * @jest-environment jsdom
+ */
+import type { DockviewApi, IDockviewPanel } from 'dockview-react'
+import {
+  applyLiveTranscriptVisibility,
+  canHideWorkspacePanel,
+  describeWorkspaceTabContextMenu,
+  focusOrRevealWorkspacePanel,
+  focusWorkspacePanelContent,
+  listWorkspaceMenuEntries,
+  revealPositionForPanel,
+  workspaceActivePanelActions
+} from '../../src/renderer/src/workspace/workspacePanelActions'
+
+describe('workspace panel actions (VRS-192)', () => {
+  it('builds tab menus with maximize/float and Hide for hideable panels', () => {
+    const agenda = describeWorkspaceTabContextMenu('service-flow')
+    expect(agenda).toContain('maximize')
+    expect(agenda).toContain('float')
+    expect(agenda).toContainEqual({ label: 'Hide' })
+    expect(
+      agenda.some((i) => i === 'popout' || (typeof i === 'object' && i.label === 'Pop out'))
+    ).toBe(false)
+  })
+
+  it('omits Hide for the required editor panel', () => {
+    const editor = describeWorkspaceTabContextMenu('editor-viewer')
+    expect(editor).toContain('maximize')
+    expect(editor).toContain('float')
+    expect(editor).not.toContainEqual({ label: 'Hide' })
+    expect(canHideWorkspacePanel('editor-viewer')).toBe(false)
+    expect(canHideWorkspacePanel('output-preview')).toBe(true)
+  })
+
+  it('lists Workspace menu entries with registry titles and presence', () => {
+    const entries = listWorkspaceMenuEntries(new Set(['editor-viewer', 'output-preview']))
+    expect(entries.map((e) => e.title)).toEqual([
+      'Agenda',
+      'Library',
+      'Live transcript',
+      'Editor / Viewer',
+      'Output Preview',
+      'Media Browser'
+    ])
+    expect(entries.find((e) => e.id === 'output-preview')?.present).toBe(true)
+    expect(entries.find((e) => e.id === 'service-flow')?.present).toBe(false)
+    expect(entries.some((e) => e.title === 'Output')).toBe(false)
+  })
+
+  it('reveals a missing panel beside a stable neighbor without duplicating', () => {
+    const panels = new Map<string, IDockviewPanel>()
+    const api = {
+      getPanel: (id: string) => panels.get(id),
+      addPanel: (opts: { id: string }) => {
+        if (panels.has(opts.id)) throw new Error(`dup ${opts.id}`)
+        const panel = {
+          id: opts.id,
+          api: { setActive: (): void => undefined }
+        } as unknown as IDockviewPanel
+        panels.set(opts.id, panel)
+        return panel
+      }
+    } as unknown as DockviewApi
+
+    panels.set('editor-viewer', {
+      id: 'editor-viewer',
+      api: { setActive: (): void => undefined }
+    } as unknown as IDockviewPanel)
+
+    expect(revealPositionForPanel(api, 'output-preview')).toEqual({
+      referencePanel: 'editor-viewer',
+      direction: 'right'
+    })
+
+    const revealed = focusOrRevealWorkspacePanel(api, 'output-preview')
+    expect(revealed.id).toBe('output-preview')
+    expect(() => focusOrRevealWorkspacePanel(api, 'output-preview')).not.toThrow()
+    expect(panels.size).toBe(2)
+  })
+
+  it('does not steal focus from an already-focused descendant control', () => {
+    document.body.innerHTML = `
+      <div data-workspace-panel="editor-viewer" tabindex="-1">
+        <input id="inside" />
+      </div>
+    `
+    const input = document.getElementById('inside') as HTMLInputElement
+    input.focus()
+    expect(document.activeElement).toBe(input)
+    expect(focusWorkspacePanelContent('editor-viewer', document, input)).toBe(false)
+    expect(document.activeElement).toBe(input)
+  })
+
+  it('tracks active-panel action enablement when Dockview focus changes', () => {
+    expect(workspaceActivePanelActions('editor-viewer')).toEqual({
+      canMaximize: true,
+      canFloat: true,
+      canHide: false,
+      title: 'Editor / Viewer'
+    })
+    expect(workspaceActivePanelActions('service-flow')).toEqual({
+      canMaximize: true,
+      canFloat: true,
+      canHide: true,
+      title: 'Agenda'
+    })
+    expect(workspaceActivePanelActions(null).canHide).toBe(false)
+  })
+
+  it('applies live transcript visibility without requiring remount', () => {
+    const sizes: Array<{ height?: number }> = []
+    const constraints: Array<Record<string, number>> = []
+    const api = {
+      getPanel: (id: string) =>
+        id === 'live-transcript'
+          ? {
+              id,
+              api: {
+                setSize: (e: { height?: number }) => sizes.push(e),
+                setConstraints: (c: Record<string, number>) => constraints.push(c)
+              }
+            }
+          : undefined
+    } as unknown as DockviewApi
+
+    applyLiveTranscriptVisibility(api, false)
+    expect(sizes.some((s) => s.height === 0)).toBe(true)
+    expect(constraints.some((c) => c.maximumHeight === 0)).toBe(true)
+
+    sizes.length = 0
+    constraints.length = 0
+    applyLiveTranscriptVisibility(api, true)
+    expect(sizes.some((s) => s.height === 40)).toBe(true)
+    expect(constraints.some((c) => c.minimumHeight === 120)).toBe(true)
+  })
+})
