@@ -16,6 +16,8 @@ import type {
   SongBoundaryPayload
 } from '../../serviceEvents'
 import type { ProjectSlide } from '../../types'
+import { toLyricTrackingDocument } from '../../songModel/toLyricTrackingDocument'
+import type { PersistedSongStructure } from '../../songModel/types'
 import { BoundedQueue, CoalesceSlot } from './queues'
 import {
   buildLyricDiagnosticsExport,
@@ -81,6 +83,8 @@ export class LyricTrackingCoordinator {
   private traceSeq = 0
   /** Last evidence/suggestion trace id for correlating operator/display outcomes. */
   private lastEvidenceTraceId: string | null = null
+  /** Last document reference included in a published snapshot (ASR thrift). */
+  private lastEmittedDocument: LyricTrackingDocument | null | undefined = undefined
 
   constructor(options?: LyricTrackingCoordinatorOptions) {
     this.matcher = options?.matcher ?? createLexicalEvidenceMatcher()
@@ -93,7 +97,7 @@ export class LyricTrackingCoordinator {
   }
 
   getSnapshot(): LyricTrackingSessionSnapshot {
-    return this.buildSnapshot()
+    return this.buildSnapshot({ includeDocument: 'always' })
   }
 
   queueStats(): {
@@ -145,30 +149,63 @@ export class LyricTrackingCoordinator {
     // Keep logicalMs monotonic across rebinds so tracker reset is not ignored as OOO.
 
     try {
-      const built = buildLyricsSlidesAndTracking({
-        lyrics: context.lyrics,
-        idPrefix: context.itemId,
-        songId: context.songId,
-        songUpdatedAt: context.songUpdatedAt
-      })
-      if (context.slides && context.slides.length > 0) {
-        const finalSlides = context.slides.map(
-          (slide): ProjectSlide => ({
-            id: slide.id,
-            text: slide.text ?? '',
-            sourceSlideId: slide.sourceSlideId,
-            pageIndex: slide.pageIndex,
-            pageCount: slide.pageCount
-          })
-        )
-        this.document = attachTrackingToFinalSlides(
-          built.document,
-          built.logicalSlideMaps,
-          finalSlides,
-          built.document.linesById
-        )
+      const structure = isUsableSongStructure(context.structure) ? context.structure : null
+      if (structure) {
+        const provisional = toLyricTrackingDocument({
+          structure,
+          songId: context.songId,
+          idPrefix: context.itemId
+        })
+        if (context.slides && context.slides.length > 0) {
+          const finalSlides = context.slides.map(
+            (slide): ProjectSlide => ({
+              id: slide.id,
+              text: slide.text ?? '',
+              sourceSlideId: slide.sourceSlideId,
+              pageIndex: slide.pageIndex,
+              pageCount: slide.pageCount
+            })
+          )
+          const logicalSlideMaps = provisional.slides.map((s) => ({
+            slideId: s.slideId,
+            occurrenceId: s.occurrenceId,
+            lineIds: s.lineIds
+          }))
+          this.document = attachTrackingToFinalSlides(
+            provisional,
+            logicalSlideMaps,
+            finalSlides,
+            provisional.linesById
+          )
+        } else {
+          this.document = provisional
+        }
       } else {
-        this.document = built.document
+        const built = buildLyricsSlidesAndTracking({
+          lyrics: context.lyrics,
+          idPrefix: context.itemId,
+          songId: context.songId,
+          songUpdatedAt: context.songUpdatedAt
+        })
+        if (context.slides && context.slides.length > 0) {
+          const finalSlides = context.slides.map(
+            (slide): ProjectSlide => ({
+              id: slide.id,
+              text: slide.text ?? '',
+              sourceSlideId: slide.sourceSlideId,
+              pageIndex: slide.pageIndex,
+              pageCount: slide.pageCount
+            })
+          )
+          this.document = attachTrackingToFinalSlides(
+            built.document,
+            built.logicalSlideMaps,
+            finalSlides,
+            built.document.linesById
+          )
+        } else {
+          this.document = built.document
+        }
       }
       if (context.sourceRevision && context.sourceRevision !== this.document.sourceRevision) {
         this.health = 'DEGRADED'
@@ -215,6 +252,7 @@ export class LyricTrackingCoordinator {
     this.lastError = reason === 'unbind' ? null : reason
     this.logicalMs = 0
     this.lastPersistedKey = null
+    this.lastEmittedDocument = undefined
     return this.publish()
   }
 
@@ -667,13 +705,27 @@ export class LyricTrackingCoordinator {
     return out
   }
 
-  private buildSnapshot(): LyricTrackingSessionSnapshot {
+  private buildSnapshot(opts?: {
+    includeDocument?: 'always' | 'thrift'
+  }): LyricTrackingSessionSnapshot {
+    const mode = opts?.includeDocument ?? 'thrift'
+    let document: LyricTrackingDocument | null | undefined
+    if (this.health === 'OFF') {
+      document = null
+      this.lastEmittedDocument = null
+    } else if (mode === 'always' || this.document !== this.lastEmittedDocument) {
+      document = this.document
+      this.lastEmittedDocument = this.document
+    } else {
+      document = undefined
+    }
     return {
       health: this.health,
       serviceRunId: this.context?.serviceRunId ?? null,
       itemId: this.context?.itemId ?? null,
       songId: this.context?.songId ?? null,
       sourceRevision: this.document?.sourceRevision ?? null,
+      document,
       tracker: this.health === 'OFF' ? null : this.tracker.getSnapshot(),
       followSuggestions: this.buildFollowSuggestions(),
       lastError: this.lastError,
@@ -683,7 +735,7 @@ export class LyricTrackingCoordinator {
   }
 
   private publish(): LyricTrackingSessionSnapshot {
-    const snapshot = this.buildSnapshot()
+    const snapshot = this.buildSnapshot({ includeDocument: 'thrift' })
     this.onSnapshot?.(snapshot)
     return snapshot
   }
@@ -693,4 +745,16 @@ export function createLyricTrackingCoordinator(
   options?: LyricTrackingCoordinatorOptions
 ): LyricTrackingCoordinator {
   return new LyricTrackingCoordinator(options)
+}
+
+function isUsableSongStructure(value: unknown): value is PersistedSongStructure {
+  if (!value || typeof value !== 'object') return false
+  const o = value as PersistedSongStructure
+  return (
+    Boolean(o.version?.id) &&
+    Array.isArray(o.lines) &&
+    Array.isArray(o.definitions) &&
+    Array.isArray(o.occurrences) &&
+    Array.isArray(o.chords)
+  )
 }

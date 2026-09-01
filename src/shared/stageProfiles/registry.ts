@@ -8,8 +8,7 @@ export type StageWidgetRegistryEntry = {
 }
 
 /**
- * Registry of Stage widget types. Chord-aware musician widgets are deferred to
- * VRS-183 — do not register placeholders here.
+ * Registry of Stage widget types including the VRS-183 musician chords widget.
  */
 export const STAGE_WIDGET_REGISTRY: readonly StageWidgetRegistryEntry[] = [
   {
@@ -56,6 +55,12 @@ export const STAGE_WIDGET_REGISTRY: readonly StageWidgetRegistryEntry[] = [
     type: 'scripture_reference',
     label: 'Scripture reference',
     description: 'Reference line for the live scripture slide.'
+  },
+  {
+    type: 'chords',
+    label: 'Musician chords',
+    description:
+      'Current/look-ahead chords from canonical anchors with key/capo/notation (requires multi-profile Stage).'
   }
 ] as const
 
@@ -69,5 +74,5 @@ export function stageWidgetLabel(type: StageWidgetType): string {
   return STAGE_WIDGET_REGISTRY.find((entry) => entry.type === type)?.label ?? type
 }
 
-/** Documented deferral — chord widgets must not appear in registry until VRS-183. */
+/** @deprecated Chord widget shipped in VRS-183 — kept for log/docs references. */
 export const STAGE_CHORD_WIDGET_DEFERRED_TO = 'VRS-183' as const

@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import type { LyricTrackerMode, LyricTrackerSnapshot } from '../tracker/types'
 import { LYRIC_TRACKER_POLICY_VERSION } from '../tracker/types'
+import type { LyricTrackingDocument } from '../types'
+import type { PersistedSongStructure } from '../../songModel/types'
 
 export type LyricTrackingHealth = 'OFF' | 'STARTING' | 'ACTIVE' | 'DEGRADED' | 'ERROR'
 
@@ -25,6 +27,11 @@ export interface LyricTrackingLiveSongContext {
     pageIndex?: number
     pageCount?: number
   }>
+  /**
+   * When present, tracking is projected from VRS-172 structure (stable chord line
+   * ids / occurrence ids) instead of re-parsing flat lyrics (VRS-183).
+   */
+  structure?: PersistedSongStructure | null
 }
 
 /** Operator-facing suggestion row derived from the bound lyric document (VRS-168). */
@@ -44,6 +51,13 @@ export interface LyricTrackingSessionSnapshot {
   itemId: string | null
   songId: string | null
   sourceRevision: string | null
+  /**
+   * Bound tracking document for Stage / follow UI.
+   * - `null`: unbound / cleared
+   * - omitted/`undefined` on a live snapshot: unchanged since last emit (avoid ASR IPC bloat)
+   * - object: new or replaced document
+   */
+  document?: LyricTrackingDocument | null
   tracker: LyricTrackerSnapshot | null
   followSuggestions: LyricFollowSuggestion[]
   lastError: string | null
@@ -86,7 +100,8 @@ export const lyricTrackingLiveSongContextSchema = z.object({
         })
         .passthrough()
     )
-    .optional()
+    .optional(),
+  structure: z.unknown().nullable().optional()
 })
 
 export const lyricManualAnchorSchema = z.object({
@@ -103,6 +118,7 @@ export function emptyLyricTrackingSessionSnapshot(updatedAtMs = 0): LyricTrackin
     itemId: null,
     songId: null,
     sourceRevision: null,
+    document: null,
     tracker: null,
     followSuggestions: [],
     lastError: null,

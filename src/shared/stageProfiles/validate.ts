@@ -8,7 +8,12 @@ import type {
   StageWidgetEmptyPolicy,
   StageWidgetOverflow
 } from './types'
-import { STAGE_PROFILE_FORMAT_VERSION, ZERO_STAGE_EDGES } from './types'
+import {
+  DEFAULT_STAGE_CHORD_WIDGET_OPTIONS,
+  STAGE_PROFILE_FORMAT_VERSION,
+  ZERO_STAGE_EDGES
+} from './types'
+import { normalizeChordWidgetOptions } from './chordWidget'
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
@@ -102,6 +107,13 @@ export function validateStageWidget(
     emptyPolicy: readEmptyPolicy(o.emptyPolicy),
     emptyLabel: typeof o.emptyLabel === 'string' ? o.emptyLabel : undefined,
     degradationPolicy: readDegradationPolicy(o.degradationPolicy)
+  }
+  if (widget.type === 'chords') {
+    widget.chordOptions = normalizeChordWidgetOptions(
+      o.chordOptions && typeof o.chordOptions === 'object'
+        ? (o.chordOptions as Partial<typeof DEFAULT_STAGE_CHORD_WIDGET_OPTIONS>)
+        : DEFAULT_STAGE_CHORD_WIDGET_OPTIONS
+    )
   }
   return { ok: true, widget }
 }

@@ -88,4 +88,60 @@ describe('StageProfileCompositor', () => {
     )
     expect(screen.getByText('Stale msg')).toBeTruthy()
   })
+
+  it('renders musician chord rows with suggestion kind chrome', () => {
+    const profile = createLegacyStageConfidenceProfile()
+    const widget = {
+      ...profile.widgets[0]!,
+      type: 'chords' as const,
+      emptyPolicy: 'placeholder' as const,
+      degradationPolicy: 'show_degraded' as const,
+      emptyLabel: 'No chords'
+    }
+    render(
+      <StageProfileCompositor
+        profile={{ ...profile, widgets: [widget] }}
+        widgetData={{
+          [widget.id]: {
+            status: 'live',
+            value: {
+              contentMode: 'both',
+              banner: null,
+              rows: [
+                {
+                  lineId: 'l1',
+                  occurrenceId: 'o1',
+                  sectionLabel: 'Verse',
+                  lyricText: 'Amazing grace',
+                  chords: [
+                    {
+                      chordId: 'c1',
+                      rendered: 'G',
+                      startOffset: 0,
+                      endOffset: 7,
+                      unsupported: false
+                    }
+                  ],
+                  kind: 'current',
+                  instrumentalOnly: false
+                },
+                {
+                  lineId: 'l2',
+                  occurrenceId: 'o2',
+                  sectionLabel: 'Chorus',
+                  lyricText: 'Sing',
+                  chords: [],
+                  kind: 'suggestion',
+                  instrumentalOnly: false
+                }
+              ]
+            }
+          }
+        }}
+      />
+    )
+    expect(screen.getByTestId('musician-chord-widget')).toBeTruthy()
+    expect(screen.getByText(/Amazing grace/)).toBeTruthy()
+    expect(screen.getByText(/suggestion/i)).toBeTruthy()
+  })
 })
