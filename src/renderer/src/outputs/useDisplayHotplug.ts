@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react'
 import type { DisplayInfo } from '../../../shared/types'
 import type { ToastType } from '../components/ui/Toast'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  getStageRoute,
+  normaliseStageRouteLibrary,
+  upsertStageRoute,
+  type StageRouteLibrary
+} from '../../../shared/stageRoutes'
 import { useSettingsStore } from '../stores'
+import { openStageRouteAndSync } from './syncOutputPayloads'
+import { recordStageOperatorAction } from '../live/serviceEventInstrumentation'
 
 export function useDisplayHotplug(opts: {
   isSettingsOpen: boolean
@@ -46,30 +55,71 @@ export function useDisplayHotplug(opts: {
       const primary = displays.find((d) => d.isPrimary)
       const externals = displays.filter((d) => !d.isPrimary)
       const prev = knownDisplayIdsRef.current
-      const newlyAddedExternals = prev === null ? [] : externals.filter((d) => !prev.has(d.id))
+      const newlyAdded = prev === null ? [] : displays.filter((d) => !prev.has(d.id))
       knownDisplayIdsRef.current = ids
 
-      const current = useSettingsStore.getState().outputs
-      if (!current) return
+      const { outputs, stageRoutes, stageProfiles, updateSettings } = useSettingsStore.getState()
+      if (!outputs) return
 
-      let next = { ...current }
+      let nextOutputs = { ...outputs }
+      let nextRoutes: StageRouteLibrary = normaliseStageRouteLibrary(
+        stageRoutes,
+        stageProfiles.activeProfileId
+      )
       let changed = false
       let audienceReopen: number | undefined | 'primary-windowed' | null = null
+      const routesToReopen: Array<{ routeId: string; displayId: number }> = []
 
-      ;(['stage', 'stream'] as const).forEach((role) => {
-        const profile = next[role]
-        if (profile?.displayId !== undefined && !ids.has(profile.displayId)) {
-          next = {
-            ...next,
-            [role]: { ...profile, displayId: undefined, enabled: false }
+      for (const route of nextRoutes.routes) {
+        if (route.displayId === undefined) continue
+        if (ids.has(route.displayId)) {
+          if (route.bindingStatus === 'disconnected') {
+            nextRoutes = upsertStageRoute(nextRoutes, {
+              ...route,
+              bindingStatus: 'available'
+            })
+            changed = true
+            if (route.enabled) {
+              routesToReopen.push({ routeId: route.id, displayId: route.displayId })
+              toast(`${route.name} display reconnected`, 'success')
+              recordStageOperatorAction('stage-route', `reconnect:${route.id}:${route.displayId}`)
+            }
           }
-          changed = true
-          if (role === 'stage') void window.api.stage?.closeWindow()
-          if (role === 'stream') void window.api.stream?.closeWindow()
+          continue
         }
-      })
 
-      const audience = next.audience
+        if (route.bindingStatus !== 'disconnected') {
+          nextRoutes = upsertStageRoute(nextRoutes, {
+            ...route,
+            bindingStatus: 'disconnected'
+          })
+          changed = true
+          if (route.id === PRIMARY_STAGE_ROUTE_ID) {
+            void window.api.stage?.closeWindow()
+          } else {
+            void window.api.stage?.closeRouteWindow(route.id)
+          }
+          toast(
+            `${route.name} display disconnected — binding retained. Reassign in Settings when ready.`,
+            'warning'
+          )
+          recordStageOperatorAction(
+            'stage-route',
+            `disconnect:${route.id}:${route.displayId ?? 'none'}`
+          )
+        }
+      }
+
+      if (nextOutputs.stream?.displayId !== undefined && !ids.has(nextOutputs.stream.displayId)) {
+        nextOutputs = {
+          ...nextOutputs,
+          stream: { ...nextOutputs.stream, displayId: undefined, enabled: false }
+        }
+        changed = true
+        void window.api.stream?.closeWindow()
+      }
+
+      const audience = nextOutputs.audience
       if (audience) {
         const lostAssignment = audience.displayId !== undefined && !ids.has(audience.displayId)
         const onPrimaryOrUnset =
@@ -77,6 +127,7 @@ export function useDisplayHotplug(opts: {
         const alreadyOnExternal =
           audience.displayId !== undefined && externals.some((e) => e.id === audience.displayId)
 
+        const newlyAddedExternals = newlyAdded.filter((d) => !d.isPrimary)
         if (
           audience.enabled &&
           newlyAddedExternals.length > 0 &&
@@ -84,16 +135,16 @@ export function useDisplayHotplug(opts: {
           (onPrimaryOrUnset || lostAssignment)
         ) {
           const target = newlyAddedExternals[0]
-          next = {
-            ...next,
+          nextOutputs = {
+            ...nextOutputs,
             audience: { ...audience, displayId: target.id, enabled: true }
           }
           changed = true
           audienceReopen = target.id
           toast(`Audience moved to ${target.label}`, 'success')
         } else if (lostAssignment) {
-          next = {
-            ...next,
+          nextOutputs = {
+            ...nextOutputs,
             audience: { ...audience, displayId: undefined }
           }
           changed = true
@@ -108,16 +159,27 @@ export function useDisplayHotplug(opts: {
       }
 
       if (changed) {
-        void useSettingsStore
-          .getState()
-          .updateSettings({ outputs: next })
-          .then(() => {
-            if (audienceReopen === 'primary-windowed') {
-              void window.api.audience.openWindow(undefined)
-            } else if (typeof audienceReopen === 'number') {
-              void window.api.audience.openWindow(audienceReopen)
+        const primaryRoute = getStageRoute(nextRoutes, PRIMARY_STAGE_ROUTE_ID)
+        if (primaryRoute) {
+          nextOutputs = {
+            ...nextOutputs,
+            stage: {
+              ...nextOutputs.stage,
+              enabled: primaryRoute.enabled,
+              displayId: primaryRoute.displayId
             }
-          })
+          }
+        }
+        void updateSettings({ outputs: nextOutputs, stageRoutes: nextRoutes }).then(() => {
+          if (audienceReopen === 'primary-windowed') {
+            void window.api.audience.openWindow(undefined)
+          } else if (typeof audienceReopen === 'number') {
+            void window.api.audience.openWindow(audienceReopen)
+          }
+          for (const reopen of routesToReopen) {
+            void openStageRouteAndSync(reopen.routeId, reopen.displayId)
+          }
+        })
       }
     })
   }, [toast])

@@ -1,0 +1,125 @@
+import {
+  buildAudiencePayload,
+  buildStagePayloadForRoute,
+  buildStreamPayload,
+  type OutputSnapshot
+} from '../utils/outputPayloads'
+import { resolveContentTypeForCue } from '../../../shared/displayTemplates'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  defaultStageRouteLibrary,
+  getStageRoute,
+  normaliseStageRouteLibrary
+} from '../../../shared/stageRoutes'
+import { normaliseStageProfileLibrary } from '../../../shared/stageProfiles'
+import {
+  useMediaStore,
+  useOutputStore,
+  usePresentationStore,
+  useServiceFlowStore,
+  useSettingsStore
+} from '../stores'
+import { useStageRuntimeStore } from '../stores/stageRuntimeStore'
+
+/** Push current committed Live payloads to all output windows (incl. Stage routes). */
+export function syncOutputPayloads(): void {
+  const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
+  const { liveBackgroundMedia, playback } = useMediaStore.getState()
+  const { liveSlideId, liveSlides } = usePresentationStore.getState()
+  const runtime = useStageRuntimeStore.getState()
+  const isTimerActive = runtime.countdownDisplay.isActive
+  const countdownTimeLeft = runtime.countdownDisplay.secondsLeft
+  const {
+    defaultTransition,
+    defaultTransitionDuration,
+    scriptureVerseLayout,
+    churchLogoPath,
+    defaultPresentationFont,
+    outputs,
+    displayTemplates,
+    displayTemplateAssignments,
+    stageProfiles,
+    stageRoutes,
+    secondaryTranslationId
+  } = useSettingsStore.getState()
+  const { liveId, items } = useServiceFlowStore.getState()
+  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
+
+  const profileLibrary = normaliseStageProfileLibrary(stageProfiles)
+  const routeLibrary = stageRoutes
+    ? normaliseStageRouteLibrary(stageRoutes, profileLibrary.activeProfileId)
+    : defaultStageRouteLibrary(profileLibrary.activeProfileId)
+
+  const snapshot: OutputSnapshot = {
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    liveOutputText,
+    liveBackgroundMedia,
+    playback,
+    liveSlideId,
+    liveSlides,
+    isTimerActive,
+    countdownTimeLeft,
+    defaultTransition,
+    defaultTransitionDuration,
+    scriptureVerseLayout,
+    churchLogoPath,
+    defaultPresentationFont,
+    outputs,
+    displayTemplates,
+    displayTemplateAssignments,
+    stageProfiles: profileLibrary,
+    stageRoutes: routeLibrary,
+    secondaryTranslationId,
+    currentTime: new Date(),
+    liveContentType: resolveContentTypeForCue({
+      itemType: liveItem?.type,
+      slide: liveSlide
+    }),
+    itemNotes: liveItem?.notes ?? null,
+    slideNotes: liveSlide?.notes ?? null,
+    serviceElapsedMs: runtime.serviceMs,
+    operatorMessage: null // per-route targeting applied in buildStagePayloadForRoute
+  }
+
+  const runtimeSlice = {
+    countdownDisplay: runtime.countdownDisplay,
+    message: runtime.message,
+    serviceMs: runtime.serviceMs
+  }
+
+  window.api.audience.sendSyncPayload(buildAudiencePayload(snapshot))
+  window.api.stream?.sendSyncPayload(buildStreamPayload(snapshot))
+
+  const enabledRoutes = routeLibrary.routes.filter((route) => route.enabled)
+  const routesToSync =
+    enabledRoutes.length > 0
+      ? enabledRoutes
+      : [getStageRoute(routeLibrary, PRIMARY_STAGE_ROUTE_ID)!].filter(Boolean)
+
+  for (const route of routesToSync) {
+    const payload = buildStagePayloadForRoute(snapshot, route, runtimeSlice)
+    if (route.id === PRIMARY_STAGE_ROUTE_ID) {
+      window.api.stage?.sendSyncPayload(payload)
+    } else {
+      window.api.stage?.sendRouteSyncPayload(route.id, payload)
+    }
+  }
+}
+
+/**
+ * Open a Stage route window then push the current Live snapshot (never Preview).
+ * Call after operator enable or hotplug reconnect.
+ */
+export async function openStageRouteAndSync(routeId: string, displayId: number): Promise<void> {
+  if (routeId === PRIMARY_STAGE_ROUTE_ID) {
+    await window.api.stage?.openWindow(displayId)
+  } else {
+    await window.api.stage?.openRouteWindow(routeId, displayId)
+  }
+  // Defer one tick so the renderer can subscribe to sync before payload arrives.
+  await Promise.resolve()
+  syncOutputPayloads()
+}

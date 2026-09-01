@@ -20,41 +20,20 @@ function formatServiceElapsed(ms: number): string {
 export default function StageApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StagePayload | null>(null)
   const [time, setTime] = useState<Date>(new Date())
-  const [serviceElapsedMs, setServiceElapsedMs] = useState<number | null>(null)
+  const [routeId] = useState(
+    () => new URLSearchParams(window.location.search).get('routeId') ?? 'route:primary'
+  )
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
 
-  // Stage-local ServiceClock poll — does not rebuild Audience/Stream payloads.
-  useEffect(() => {
-    let cancelled = false
-    const tick = async (): Promise<void> => {
-      try {
-        const res = await window.api?.serviceClock?.getSnapshot?.()
-        if (cancelled) return
-        const ms =
-          res && typeof res === 'object' && 'success' in res && res.success && res.data
-            ? (res.data.serviceMs ?? null)
-            : null
-        setServiceElapsedMs(typeof ms === 'number' ? ms : null)
-      } catch {
-        if (!cancelled) setServiceElapsedMs(null)
-      }
-    }
-    void tick()
-    const id = setInterval(() => void tick(), 1000)
-    return () => {
-      cancelled = true
-      clearInterval(id)
-    }
-  }, [])
-
   useEffect(() => {
     if (!window.api?.stage) return
 
     const unsubscribe = window.api.stage.onSyncPayload((newPayload) => {
+      if (newPayload.routeId && newPayload.routeId !== routeId) return
       setPayload(newPayload)
       if (newPayload.currentTime) {
         setTime(new Date(newPayload.currentTime))
@@ -62,17 +41,19 @@ export default function StageApp(): React.JSX.Element {
     })
 
     return () => unsubscribe()
-  }, [])
+  }, [routeId])
 
   if (!payload) {
     return (
       <div className="w-screen h-screen bg-black flex items-center justify-center">
         <span className="text-white/20 font-sans tracking-widest uppercase text-2xl font-bold">
-          VersAI Stage
+          VersAI Stage{routeId !== 'route:primary' ? ` · ${routeId}` : ''}
         </span>
       </div>
     )
   }
+
+  const serviceElapsedMs = payload.serviceElapsedMs ?? null
 
   const {
     isBlackout,

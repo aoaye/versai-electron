@@ -4,6 +4,8 @@ import { OutputProfile } from '../../../../shared/types'
 import { Monitor, Gear, VideoCamera, Desktop, CaretDown, CaretRight } from '@phosphor-icons/react'
 import { OutputConfigModal } from './OutputConfigModal'
 import { Button, Switch, useToast } from '../ui'
+import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
+import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
 
 const ROLE_LABELS: Record<'audience' | 'stage' | 'stream', string> = {
   audience: 'Audience display',
@@ -82,7 +84,7 @@ export const OutputManager: React.FC = () => {
       }
 
       if (role === 'stage') {
-        await window.api.stage?.openWindow(profile.displayId)
+        await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, profile.displayId)
       } else {
         await window.api.stream?.openWindow(profile.displayId, {
           transparent: profile.backgroundMode === 'transparent'

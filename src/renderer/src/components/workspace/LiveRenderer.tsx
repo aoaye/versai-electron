@@ -34,9 +34,11 @@ function getIsForegroundMedia(mediaPath?: string): boolean {
 }
 
 function formatTime(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${m}:${s.toString().padStart(2, '0')}`
+  const isNegative = seconds < 0
+  const abs = Math.abs(seconds)
+  const m = Math.floor(abs / 60)
+  const s = Math.floor(abs % 60)
+  return `${isNegative ? '+' : ''}${m}:${s.toString().padStart(2, '0')}`
 }
 
 export function LiveRenderer({

@@ -1026,7 +1026,7 @@ drift, freewheel, loss, and reconnect diagnostics. First release is observationa
 Add versioned profiles for current/next content, next section, notes, wall/service/countdown clocks, messages, and
 scripture, independent of Audience templates. Chords are explicitly deferred to VRS-183. PR #121.
 
-### VRS-177 — Run Multiple Stage Outputs with Messages, Timers, and Safe Recovery (In progress)
+### VRS-177 — Run Multiple Stage Outputs with Messages, Timers, and Safe Recovery (Complete)
 
 Route different profiles to simultaneous isolated Stage/Aux windows, add targeted messages and service-clock timers,
 and recover disconnected displays without automatic reassignment or disruption to Audience output.

@@ -344,6 +344,11 @@ export interface AppSettings {
    * One active profile is Core Free; multi-active → `outputs.stage.multiProfile` (VRS-187/177).
    */
   stageProfiles?: import('./stageProfiles/types').StageProfileLibrary
+  /**
+   * Multi-route Stage outputs (VRS-177). Each route binds one profile to one display.
+   * Core Free: one enabled route without `outputs.stage.multiProfile`.
+   */
+  stageRoutes?: import('./stageRoutes/types').StageRouteLibrary
   /** Layout when two translations appear on one slide (VRS-115). Default stacked. */
   scriptureDualArrangement?: ScriptureArrangement
   /** Operator scripture viewer columns. Default 1. Two-column flow is opt-in. */
@@ -502,6 +507,10 @@ export interface SongWithTags {
 }
 
 export interface StagePayload {
+  /** Route instance this payload targets (VRS-177). */
+  routeId: string
+  routeName?: string
+  bindingStatus?: import('./stageRoutes/types').StageRouteBindingStatus
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
@@ -511,6 +520,8 @@ export interface StagePayload {
   isTimerActive: boolean
   countdownTimeLeft: number
   currentTime: Date
+  /** Monotonic service elapsed ms when ACTIVE run; null otherwise. */
+  serviceElapsedMs?: number | null
   churchLogoPath?: string
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   translationDisplay: TranslationDisplayMode
@@ -670,6 +681,7 @@ export type {
   VersaiSlidesApi,
   VersaiSongsApi,
   VersaiStageApi,
+  VersaiStageRuntimeApi,
   VersaiStreamApi,
   VersaiTranscriptionApi,
   VersaiWindowApi

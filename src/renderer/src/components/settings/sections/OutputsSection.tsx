@@ -1,7 +1,27 @@
 import React, { useState } from 'react'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useToast } from '../../ui'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  Textarea,
+  useToast
+} from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { DisplayInfo, OutputProfile } from '../../../../../shared/types'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  canEnableAnotherRoute,
+  getStageRoute,
+  upsertStageRoute,
+  type StageRoute
+} from '../../../../../shared/stageRoutes'
+import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
+import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
+import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
+import { STAGE_MULTI_PROFILE_CAPABILITY } from '../../../../../shared/stageProfiles'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { Button } from '@/components/ui/Button'
@@ -59,10 +79,102 @@ function unassignedLabel(roleId: 'audience' | 'stage' | 'stream'): string {
 
 export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, screens }) => {
   const { toast } = useToast()
-  const { outputs, updateSettings } = useSettingsStore()
+  const { outputs, stageRoutes, stageProfiles, updateSettings } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
   const [stageProfileEditorOpen, setStageProfileEditorOpen] = useState(false)
+  const [messageDraft, setMessageDraft] = useState('')
+  const [messageTargets, setMessageTargets] = useState<Set<string> | 'all'>('all')
+  // Soft-unblock until VRS-187: multi-route enable is allowed; helper still gates when false.
+  const hasMultiRouteCapability = true
+
+  const toggleMessageTarget = (profileId: string): void => {
+    if (messageTargets === 'all') {
+      setMessageTargets(new Set([profileId]))
+      return
+    }
+    const next = new Set(messageTargets)
+    if (next.has(profileId)) next.delete(profileId)
+    else next.add(profileId)
+    setMessageTargets(next)
+  }
+
+  const applyStageRouteUpdate = async (route: StageRoute, reopen?: boolean): Promise<void> => {
+    const nextRoutes = upsertStageRoute(stageRoutes, route)
+    const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
+    await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
+    if (route.enabled && route.displayId !== undefined && reopen) {
+      await openStageRouteAndSync(route.id, route.displayId)
+    } else if (!route.enabled) {
+      if (route.id === PRIMARY_STAGE_ROUTE_ID) void window.api.stage?.closeWindow()
+      else void window.api.stage?.closeRouteWindow(route.id)
+    }
+  }
+
+  const applyRouteDisplay = (routeId: string, nextId: number | undefined): void => {
+    const route = getStageRoute(stageRoutes, routeId)
+    if (!route) return
+    if (nextId !== undefined) {
+      const conflictRoute = stageRoutes.routes.find(
+        (r) => r.id !== routeId && r.displayId === nextId
+      )
+      if (conflictRoute) {
+        toast(`That display is already assigned to ${conflictRoute.name}`, 'warning')
+        return
+      }
+      const conflictOutput = (['audience', 'stream'] as const).find(
+        (role) => outputs?.[role]?.displayId === nextId
+      )
+      if (conflictOutput) {
+        toast(`That display is already assigned to ${conflictOutput}`, 'warning')
+        return
+      }
+    }
+    const updated: StageRoute = {
+      ...route,
+      displayId: nextId,
+      enabled: nextId === undefined ? false : route.enabled
+    }
+    if (nextId === undefined && route.enabled) {
+      if (route.id === PRIMARY_STAGE_ROUTE_ID) void window.api.stage?.closeWindow()
+      else void window.api.stage?.closeRouteWindow(route.id)
+    }
+    recordStageOperatorAction(
+      'stage-route',
+      `reassign:${route.id}:${route.displayId ?? 'none'}->${nextId ?? 'none'}`
+    )
+    void applyStageRouteUpdate(updated, true)
+  }
+
+  const toggleRouteEnabled = (routeId: string, enabled: boolean): void => {
+    const route = getStageRoute(stageRoutes, routeId)
+    if (!route) return
+    if (enabled && route.displayId === undefined) {
+      toast('Assign a display before enabling this Stage route', 'warning')
+      return
+    }
+    if (enabled && !canEnableAnotherRoute(stageRoutes, hasMultiRouteCapability)) {
+      toast('Core Free allows one enabled Stage route. Upgrade for multi-route output.', 'warning')
+      return
+    }
+    void applyStageRouteUpdate({ ...route, enabled }, true)
+  }
+
+  const addStageRoute = (): void => {
+    if (!hasMultiRouteCapability && stageRoutes.routes.length >= 1) {
+      toast('Additional Stage routes require outputs.stage.multiProfile entitlement.', 'warning')
+      return
+    }
+    const suffix = stageRoutes.routes.length + 1
+    const route: StageRoute = {
+      id: `route:aux-${suffix}`,
+      name: `Stage ${suffix}`,
+      profileId: stageProfiles.activeProfileId,
+      enabled: false,
+      bindingStatus: 'available'
+    }
+    void updateSettings({ stageRoutes: upsertStageRoute(stageRoutes, route) })
+  }
 
   const applyDisplayAssignment = (
     roleId: 'audience' | 'stage' | 'stream',
@@ -82,6 +194,23 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     const updated: OutputProfile = {
       ...current[roleId],
       displayId: nextId
+    }
+    if (roleId === 'stage') {
+      const primary = getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID)
+      if (primary) {
+        if (nextId === undefined && primary.enabled) {
+          void window.api.stage?.closeWindow()
+        }
+        void applyStageRouteUpdate(
+          {
+            ...primary,
+            displayId: nextId,
+            enabled: nextId === undefined ? false : primary.enabled
+          },
+          opts?.reopenAllOnEnable
+        )
+        return
+      }
     }
     if (roleId === 'stage' && nextId === undefined && updated.enabled) {
       updated.enabled = false
@@ -230,6 +359,169 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
           isOpen={templateEditorOpen}
           onClose={() => setTemplateEditorOpen(false)}
         />
+      </SettingsRow>
+
+      <SettingsRow id="stage-routes" visible={show('stage-routes')}>
+        <span className="text-xs font-semibold text-text-secondary">Stage routes</span>
+        <p className="text-[10px] text-text-muted">
+          Each route binds one Stage profile to one display. Disconnect retains the binding;
+          reconnect restores the last Live snapshot without Preview bleed.
+        </p>
+        <div className="flex flex-col gap-sm mt-2xs">
+          {stageRoutes.routes.map((route) => (
+            <div
+              key={route.id}
+              className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs"
+            >
+              <div className="flex items-center justify-between gap-sm">
+                <span className="text-xs font-medium text-text-primary">
+                  {route.name}
+                  {route.enabled ? ' · On' : ' · Off'}
+                  {route.bindingStatus === 'disconnected' ? ' · Display unavailable' : ''}
+                </span>
+                <label className="flex items-center gap-xs text-[10px] text-text-secondary">
+                  <Switch
+                    checked={route.enabled}
+                    onCheckedChange={(checked) => toggleRouteEnabled(route.id, checked)}
+                    aria-label={`Enable ${route.name}`}
+                  />
+                  Enabled
+                </label>
+              </div>
+              <Select
+                value={route.displayId !== undefined ? String(route.displayId) : 'unassigned'}
+                onValueChange={(value) => {
+                  const nextId = value === 'unassigned' ? undefined : Number(value)
+                  applyRouteDisplay(route.id, nextId)
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs" aria-label={`${route.name} display`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">Not assigned</SelectItem>
+                  {screens.map((screen) => (
+                    <SelectItem key={screen.id} value={String(screen.id)}>
+                      {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={route.profileId}
+                onValueChange={(profileId) => {
+                  void applyStageRouteUpdate({ ...route, profileId })
+                }}
+              >
+                <SelectTrigger className="h-8 text-xs" aria-label={`${route.name} profile`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {stageProfiles.profiles.map((profile) => (
+                    <SelectItem key={profile.id} value={profile.id}>
+                      {profile.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 text-xs self-start"
+            data-capability-gate={STAGE_MULTI_PROFILE_CAPABILITY}
+            onClick={addStageRoute}
+          >
+            Add Stage route
+          </Button>
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="stage-messages" visible={show('stage-messages')}>
+        <span className="text-xs font-semibold text-text-secondary">Stage operator messages</span>
+        <p className="text-[10px] text-text-muted">
+          Temporary messages target Stage profiles. They clear on expiry or when replaced.
+        </p>
+        <div className="flex flex-col gap-2xs mt-2xs">
+          <Textarea
+            className="min-h-[64px] text-xs"
+            value={messageDraft}
+            onChange={(e) => setMessageDraft(e.target.value)}
+            placeholder="Message for Stage displays…"
+          />
+          <div className="flex flex-col gap-2xs">
+            <label className="flex items-center gap-xs text-[10px] text-text-secondary">
+              <Switch
+                checked={messageTargets === 'all'}
+                onCheckedChange={(checked) => {
+                  setMessageTargets(checked ? 'all' : new Set())
+                }}
+                aria-label="Target all Stage profiles"
+              />
+              All Stage profiles
+            </label>
+            {messageTargets !== 'all' &&
+              stageProfiles.profiles.map((profile) => (
+                <label
+                  key={profile.id}
+                  className="flex items-center gap-xs text-[10px] text-text-secondary"
+                >
+                  <Switch
+                    checked={messageTargets.has(profile.id)}
+                    onCheckedChange={() => toggleMessageTarget(profile.id)}
+                    aria-label={`Target ${profile.name}`}
+                  />
+                  {profile.name}
+                </label>
+              ))}
+          </div>
+          <div className="flex gap-xs">
+            <Button
+              type="button"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => {
+                const text = messageDraft.trim()
+                if (!text) return
+                const targetProfileIds =
+                  messageTargets === 'all' ? ('all' as const) : Array.from(messageTargets)
+                if (targetProfileIds !== 'all' && targetProfileIds.length === 0) {
+                  toast('Select at least one Stage profile', 'warning')
+                  return
+                }
+                void window.api.stageRuntime?.applyMessage({
+                  type: 'post',
+                  text,
+                  targetProfileIds,
+                  expiresInSec: 120
+                })
+                const targetLabel = targetProfileIds === 'all' ? 'all' : targetProfileIds.join(',')
+                recordStageOperatorAction(
+                  'stage-message',
+                  `post:${targetLabel}:${text.slice(0, 80)}`
+                )
+                setMessageDraft('')
+                toast('Stage message posted', 'success')
+              }}
+            >
+              Post message
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 text-xs"
+              onClick={() => {
+                void window.api.stageRuntime?.applyMessage({ type: 'clear' })
+                recordStageOperatorAction('stage-message', 'clear')
+                toast('Stage messages cleared', 'success')
+              }}
+            >
+              Clear
+            </Button>
+          </div>
+        </div>
       </SettingsRow>
 
       <SettingsRow id="stage-profiles" visible={show('stage-profiles')}>

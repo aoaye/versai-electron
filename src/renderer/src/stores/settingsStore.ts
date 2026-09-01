@@ -39,6 +39,13 @@ import {
   type StageProfileLibrary
 } from '../../../shared/stageProfiles'
 import {
+  defaultStageRouteLibrary,
+  migrateStageRoutes,
+  normaliseStageRouteLibrary,
+  type StageRouteLibrary
+} from '../../../shared/stageRoutes'
+import { syncLegacyStageOutput, primaryRouteFromLegacyOutput } from '../outputs/stageRouteSync'
+import {
   readTranslationLabelFormat,
   resolveTranslationSelection,
   type TranslationLabelFormat
@@ -81,6 +88,7 @@ export interface SettingsState {
   displayTemplates: DisplayTemplate[]
   displayTemplateAssignments: DisplayTemplateAssignments
   stageProfiles: StageProfileLibrary
+  stageRoutes: StageRouteLibrary
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   timerPresets: number[]
   leftPanelOrder: string[]
@@ -208,6 +216,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   displayTemplates: normaliseDisplayTemplates(undefined),
   displayTemplateAssignments: defaultDisplayTemplateAssignments(),
   stageProfiles: defaultStageProfileLibrary(),
+  stageRoutes: defaultStageRouteLibrary(defaultStageProfileLibrary().activeProfileId),
   outputs: { ...DEFAULT_OUTPUTS },
   timerPresets: [300, 600],
   leftPanelOrder: [...DEFAULT_LEFT_PANEL_ORDER],
@@ -346,6 +355,31 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         legacyPatch.stageProfiles = stageProfiles
       }
 
+      const routesMigrated = migrateStageRoutes({
+        stageRoutes: rawData.stageRoutes,
+        outputsStage: rawData.outputs?.stage,
+        activeProfileId: stageProfiles.activeProfileId
+      })
+      const stageRoutes = normaliseStageRouteLibrary(
+        routesMigrated.library,
+        stageProfiles.activeProfileId
+      )
+      if (routesMigrated.didMigrate || !rawData.stageRoutes) {
+        legacyPatch.stageRoutes = stageRoutes
+      }
+
+      const normalizedOutputs = normalizeOutputs(
+        (legacyPatch.outputs as AppSettings['outputs']) ?? rawData.outputs,
+        get().outputs || DEFAULT_OUTPUTS
+      )
+      const outputsWithStage = syncLegacyStageOutput(stageRoutes, normalizedOutputs)
+      if (
+        JSON.stringify(outputsWithStage.stage) !== JSON.stringify(normalizedOutputs.stage) &&
+        !legacyPatch.outputs
+      ) {
+        legacyPatch.outputs = outputsWithStage
+      }
+
       if (Object.keys(legacyPatch).length > 0) {
         await window.api.settings.update(legacyPatch as Partial<AppSettings>)
       }
@@ -387,6 +421,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         displayTemplates: migrated.displayTemplates,
         displayTemplateAssignments: migrated.displayTemplateAssignments,
         stageProfiles,
+        stageRoutes,
         timerPresets: timerPresets?.length ? timerPresets : [300, 600],
         leftPanelOrder: normalizeLeftPanelOrder(leftPanelOrder),
         leftPanelCollapsed: normalizeLeftPanelCollapsed(res.data.leftPanelCollapsed),
@@ -437,10 +472,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? Math.max(0, Math.floor(res.data.timeCodeFreewheelMs))
             : 2000,
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
-        outputs: normalizeOutputs(
-          (legacyPatch.outputs as AppSettings['outputs']) ?? res.data.outputs,
-          get().outputs || DEFAULT_OUTPUTS
-        ),
+        outputs: outputsWithStage,
         shortcuts: mergeWithDefaults(res.data.shortcuts)
       })
     }
@@ -461,6 +493,27 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       next.displayTemplateAssignments = normaliseDisplayTemplateAssignments(
         settings.displayTemplateAssignments
       )
+    }
+    if (settings.stageRoutes) {
+      next.stageRoutes = normaliseStageRouteLibrary(
+        settings.stageRoutes,
+        (settings.stageProfiles ?? get().stageProfiles).activeProfileId
+      )
+      if (next.outputs || get().outputs) {
+        next.outputs = syncLegacyStageOutput(
+          next.stageRoutes,
+          (next.outputs as NonNullable<AppSettings['outputs']>) ?? get().outputs ?? DEFAULT_OUTPUTS
+        )
+        settings = { ...settings, outputs: next.outputs }
+      }
+    } else if (settings.outputs) {
+      const activeProfileId = (settings.stageProfiles ?? get().stageProfiles).activeProfileId
+      next.stageRoutes = primaryRouteFromLegacyOutput(get().stageRoutes, settings.outputs.stage)
+      next.stageRoutes = normaliseStageRouteLibrary(next.stageRoutes, activeProfileId)
+      settings = { ...settings, stageRoutes: next.stageRoutes }
+    }
+    if (settings.stageProfiles) {
+      next.stageProfiles = normaliseStageProfileLibrary(settings.stageProfiles)
     }
     set(next)
     await window.api.settings.update(settings)

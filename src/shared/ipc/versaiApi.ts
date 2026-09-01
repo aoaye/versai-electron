@@ -308,9 +308,25 @@ export interface VersaiAudienceApi {
 
 export interface VersaiStageApi {
   sendSyncPayload: (payload: StagePayload) => void
+  sendRouteSyncPayload: (routeId: string, payload: StagePayload) => void
   onSyncPayload: (callback: (payload: StagePayload) => void) => () => void
   openWindow: (displayId?: number) => Promise<void>
+  openRouteWindow: (routeId: string, displayId?: number) => Promise<void>
   closeWindow: () => Promise<void>
+  closeRouteWindow: (routeId: string) => Promise<void>
+}
+
+export interface VersaiStageRuntimeApi {
+  getSnapshot: () => Promise<IpcResponse<import('../stageRuntime').StageRuntimeSnapshot>>
+  applyCountdown: (
+    command: import('../stageTimers').StageCountdownCommand
+  ) => Promise<IpcResponse<import('../stageRuntime').StageRuntimeSnapshot>>
+  applyMessage: (
+    command: import('../stageMessages').StageMessageCommand
+  ) => Promise<IpcResponse<import('../stageRuntime').StageRuntimeSnapshot>>
+  onChanged: (
+    callback: (snapshot: import('../stageRuntime').StageRuntimeSnapshot) => void
+  ) => () => void
 }
 
 export interface VersaiBibleApi {
@@ -573,6 +589,7 @@ export interface VersaiAPI {
   window: VersaiWindowApi
   audience: VersaiAudienceApi
   stage: VersaiStageApi
+  stageRuntime: VersaiStageRuntimeApi
   bible: VersaiBibleApi
   retrieval: VersaiRetrievalApi
   slides: VersaiSlidesApi

@@ -182,6 +182,8 @@ const api: VersaiAPI = {
   },
   stage: {
     sendSyncPayload: (payload) => ipcRenderer.send('stage:sync-payload', payload),
+    sendRouteSyncPayload: (routeId, payload) =>
+      ipcRenderer.send('stage:sync-route-payload', routeId, payload),
     onSyncPayload: (callback): (() => void) => {
       const subscription = (_event: unknown, payload: StagePayload): void => callback(payload)
       ipcRenderer.on('stage:sync-payload', subscription)
@@ -190,7 +192,23 @@ const api: VersaiAPI = {
       }
     },
     openWindow: (displayId) => ipcRenderer.invoke('stage:open', displayId),
-    closeWindow: () => ipcRenderer.invoke('stage:close')
+    openRouteWindow: (routeId, displayId) =>
+      ipcRenderer.invoke('stage:openRoute', routeId, displayId),
+    closeWindow: () => ipcRenderer.invoke('stage:close'),
+    closeRouteWindow: (routeId) => ipcRenderer.invoke('stage:closeRoute', routeId)
+  },
+  stageRuntime: {
+    getSnapshot: () => ipcRenderer.invoke('stageRuntime:getSnapshot'),
+    applyCountdown: (command) => ipcRenderer.invoke('stageRuntime:applyCountdown', command),
+    applyMessage: (command) => ipcRenderer.invoke('stageRuntime:applyMessage', command),
+    onChanged: (callback) => {
+      const handler = (_event: unknown, snapshot: unknown): void =>
+        callback(snapshot as import('../shared/stageRuntime').StageRuntimeSnapshot)
+      ipcRenderer.on('stageRuntime:changed', handler)
+      return () => {
+        ipcRenderer.removeListener('stageRuntime:changed', handler)
+      }
+    }
   },
   stream: {
     sendSyncPayload: (payload) => ipcRenderer.send('stream:sync-payload', payload),

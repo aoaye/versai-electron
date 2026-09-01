@@ -38,6 +38,9 @@ export type OperatorActionKind =
   | 'output-mode'
   | 'start-service'
   | 'end-service'
+  | 'stage-message'
+  | 'stage-timer'
+  | 'stage-route'
 
 export type ServiceClockMs = number
 
@@ -115,7 +118,10 @@ export const operatorActionPayloadSchema = z.object({
     'logo',
     'output-mode',
     'start-service',
-    'end-service'
+    'end-service',
+    'stage-message',
+    'stage-timer',
+    'stage-route'
   ]),
   detail: z.string().optional()
 })

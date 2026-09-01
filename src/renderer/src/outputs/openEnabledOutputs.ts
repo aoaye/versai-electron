@@ -1,4 +1,11 @@
 import type { AppSettings, OutputProfile } from '../../../shared/types'
+import {
+  PRIMARY_STAGE_ROUTE_ID,
+  getStageRoute,
+  normaliseStageRouteLibrary
+} from '../../../shared/stageRoutes'
+import { normaliseStageProfileLibrary } from '../../../shared/stageProfiles'
+import { openStageRouteAndSync } from './syncOutputPayloads'
 
 type OutputsMap = NonNullable<AppSettings['outputs']>
 
@@ -12,6 +19,8 @@ export async function openEnabledOutputWindows(
   opts?: {
     /** Persist audience displayId when auto-assigning an external screen. */
     updateAudienceDisplayId?: (displayId: number) => Promise<void> | void
+    stageRoutes?: AppSettings['stageRoutes']
+    stageProfiles?: AppSettings['stageProfiles']
   }
 ): Promise<void> {
   if (!outputs) return
@@ -30,8 +39,19 @@ export async function openEnabledOutputWindows(
     await window.api.audience.openWindow(audienceDisplayId)
   }
 
-  if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
-    await window.api.stage?.openWindow(outputs.stage.displayId)
+  const profileLibrary = normaliseStageProfileLibrary(opts?.stageProfiles)
+  const routeLibrary = opts?.stageRoutes
+    ? normaliseStageRouteLibrary(opts.stageRoutes, profileLibrary.activeProfileId)
+    : null
+
+  const stageRoutes = routeLibrary?.routes.filter((route) => route.enabled) ?? []
+  if (stageRoutes.length > 0) {
+    for (const route of stageRoutes) {
+      if (route.displayId === undefined || route.bindingStatus === 'disconnected') continue
+      await openStageRouteAndSync(route.id, route.displayId)
+    }
+  } else if (outputs.stage?.enabled && outputs.stage.displayId !== undefined) {
+    await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, outputs.stage.displayId)
   }
 
   if (outputs.stream?.enabled) {
@@ -49,4 +69,25 @@ export function mergeAudienceDisplayId(
     ...outputs,
     audience: { ...outputs.audience, displayId }
   }
+}
+
+export function listEnabledStageRouteIds(
+  stageRoutes: AppSettings['stageRoutes'],
+  activeProfileId: string
+): string[] {
+  if (!stageRoutes) return []
+  const library = normaliseStageRouteLibrary(stageRoutes, activeProfileId)
+  return library.routes
+    .filter((route) => route.enabled && route.displayId !== undefined)
+    .map((route) => route.id)
+}
+
+export function getStageRouteDisplay(
+  stageRoutes: AppSettings['stageRoutes'],
+  routeId: string,
+  activeProfileId: string
+): number | undefined {
+  if (!stageRoutes) return undefined
+  const library = normaliseStageRouteLibrary(stageRoutes, activeProfileId)
+  return getStageRoute(library, routeId)?.displayId
 }

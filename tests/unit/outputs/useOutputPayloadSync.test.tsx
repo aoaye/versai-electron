@@ -7,11 +7,11 @@ import { BUILTIN_TEMPLATE_IDS } from '../../../src/shared/displayTemplates'
 
 function stubApi(): {
   audience: { sendSyncPayload: jest.Mock }
-  stage: { sendSyncPayload: jest.Mock }
+  stage: { sendSyncPayload: jest.Mock; sendRouteSyncPayload: jest.Mock }
   stream: { sendSyncPayload: jest.Mock }
 } {
   const audience = { sendSyncPayload: jest.fn() }
-  const stage = { sendSyncPayload: jest.fn() }
+  const stage = { sendSyncPayload: jest.fn(), sendRouteSyncPayload: jest.fn() }
   const stream = { sendSyncPayload: jest.fn() }
   window.api = {
     audience,

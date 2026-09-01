@@ -247,30 +247,44 @@ export function createAudienceWindow(
   return audienceWindow
 }
 
-let stageWindow: BrowserWindow | null = null
-let stageDisplayId: number | undefined
+const stageWindows = new Map<string, BrowserWindow>()
+const stageRouteDisplays = new Map<string, number | undefined>()
 
-export function getStageWindow(): BrowserWindow | null {
-  return stageWindow
+export function getStageRouteWindow(routeId: string): BrowserWindow | null {
+  const win = stageWindows.get(routeId)
+  if (win && !win.isDestroyed()) return win
+  return null
 }
 
-export function createStageWindow(displayId?: number): BrowserWindow {
-  if (stageWindow && !stageWindow.isDestroyed()) {
-    if (displayId !== stageDisplayId) {
-      relocateWindow(stageWindow, displayId, { fullscreenWhenAssigned: true })
-      stageDisplayId = displayId
+/** @deprecated Use getStageRouteWindow — primary route id `route:primary`. */
+export function getStageWindow(): BrowserWindow | null {
+  return getStageRouteWindow('route:primary')
+}
+
+function stageEntryUrl(routeId: string): string {
+  const query = `routeId=${encodeURIComponent(routeId)}`
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+    return `${process.env['ELECTRON_RENDERER_URL']}/stage.html?${query}`
+  }
+  return join(__dirname, '../renderer/stage.html')
+}
+
+export function createStageRouteWindow(routeId: string, displayId?: number): BrowserWindow {
+  const existing = getStageRouteWindow(routeId)
+  if (existing) {
+    if (displayId !== stageRouteDisplays.get(routeId)) {
+      relocateWindow(existing, displayId, { fullscreenWhenAssigned: true })
+      stageRouteDisplays.set(routeId, displayId)
     }
-    if (!stageWindow.isVisible()) {
-      stageWindow.show()
-    }
-    return stageWindow
+    if (!existing.isVisible()) existing.show()
+    return existing
   }
 
   const { bounds, isFullscreen } = resolveDisplayBounds(displayId, {
     fullscreenWhenAssigned: true
   })
 
-  stageWindow = new BrowserWindow({
+  const stageWindow = new BrowserWindow({
     x: bounds.x,
     y: bounds.y,
     width: bounds.width,
@@ -287,20 +301,47 @@ export function createStageWindow(displayId?: number): BrowserWindow {
     }
   })
 
-  stageDisplayId = displayId
+  stageRouteDisplays.set(routeId, displayId)
+  stageWindows.set(routeId, stageWindow)
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    stageWindow.loadURL(`${process.env['ELECTRON_RENDERER_URL']}/stage.html`)
+    stageWindow.loadURL(stageEntryUrl(routeId))
   } else {
-    stageWindow.loadFile(join(__dirname, '../renderer/stage.html'))
+    stageWindow.loadFile(join(__dirname, '../renderer/stage.html'), {
+      query: { routeId }
+    })
   }
 
   stageWindow.on('closed', () => {
-    stageWindow = null
-    stageDisplayId = undefined
+    stageWindows.delete(routeId)
+    stageRouteDisplays.delete(routeId)
   })
 
   return stageWindow
+}
+
+export function closeStageRouteWindow(routeId: string): void {
+  const win = getStageRouteWindow(routeId)
+  if (win) win.close()
+}
+
+/** @deprecated Use createStageRouteWindow('route:primary', displayId). */
+export function createStageWindow(displayId?: number): BrowserWindow {
+  return createStageRouteWindow('route:primary', displayId)
+}
+
+export function syncStageRoutePayload(routeId: string, payload: unknown): void {
+  const win = getStageRouteWindow(routeId)
+  if (win && !win.isDestroyed()) {
+    win.webContents.send('stage:sync-payload', payload)
+  }
+}
+
+export function listOpenStageRouteIds(): string[] {
+  return [...stageWindows.keys()].filter((id) => {
+    const win = stageWindows.get(id)
+    return win && !win.isDestroyed()
+  })
 }
 
 let streamWindow: BrowserWindow | null = null

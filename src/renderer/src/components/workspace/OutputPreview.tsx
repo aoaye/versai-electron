@@ -22,6 +22,7 @@ import {
 } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
+import { useStageRuntimeStore } from '../../stores/stageRuntimeStore'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -31,14 +32,10 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const {
-    transientPreviewSlides,
-    activeSlideId,
-    liveSlides,
-    liveSlideId,
-    countdownTimeLeft,
-    isTimerActive
-  } = usePresentationStore()
+  const { transientPreviewSlides, activeSlideId, liveSlides, liveSlideId } = usePresentationStore()
+  const countdownDisplay = useStageRuntimeStore((s) => s.countdownDisplay)
+  const isTimerActive = countdownDisplay.isActive
+  const countdownTimeLeft = countdownDisplay.secondsLeft
   const activeId = useServiceFlowStore((s) => s.activeId)
   const liveId = useServiceFlowStore((s) => s.liveId)
   const items = useServiceFlowStore((s) => s.items)

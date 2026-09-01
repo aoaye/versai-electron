@@ -19,9 +19,11 @@ import { headerDensityFromWidth } from './headerDensity'
 import { useElementWidth } from '../../hooks/useElementWidth'
 
 const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+  const isNegative = seconds < 0
+  const abs = Math.abs(seconds)
+  const mins = Math.floor(abs / 60)
+  const secs = abs % 60
+  return `${isNegative ? '+' : ''}${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
 const getPresetLabel = (seconds: number): string => {
@@ -82,7 +84,11 @@ export interface WorkspaceHeaderProps {
   timerPresets: number[]
   onStartTimer: (seconds: number) => void
   onStopTimer: () => void
+  onResumeTimer: () => void
+  onAddTimerSeconds: (seconds: number) => void
+  onSubtractTimerSeconds: (seconds: number) => void
   onResetTimer: () => void
+  onClearTimer: () => void
   onRemoveTimerPreset: (seconds: number) => void
   onAddTimerPreset: (seconds: number) => void
   onNotify: (message: string, type?: 'success' | 'warning' | 'info' | 'danger') => void
@@ -133,7 +139,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   timerPresets,
   onStartTimer,
   onStopTimer,
+  onResumeTimer,
+  onAddTimerSeconds,
+  onSubtractTimerSeconds,
   onResetTimer,
+  onClearTimer,
   onRemoveTimerPreset,
   onAddTimerPreset,
   onNotify,
@@ -540,7 +550,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             </div>
 
             <div className="h-[1px] bg-border-subtle my-[2px]" />
-            <div className="flex gap-2xs">
+            <div className="flex flex-wrap gap-2xs">
               <Button
                 variant="secondary"
                 size="sm"
@@ -548,9 +558,36 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   onStopTimer()
                   setIsTimerDropdownOpen(false)
                 }}
-                className="flex-1 text-[10px] h-6"
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
               >
-                Stop
+                Pause
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  onResumeTimer()
+                  setIsTimerDropdownOpen(false)
+                }}
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
+              >
+                Resume
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onAddTimerSeconds(30)}
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
+              >
+                +30s
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onSubtractTimerSeconds(30)}
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
+              >
+                −30s
               </Button>
               <Button
                 variant="secondary"
@@ -559,9 +596,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   onResetTimer()
                   setIsTimerDropdownOpen(false)
                 }}
-                className="flex-1 text-[10px] h-6"
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
               >
                 Reset
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  onClearTimer()
+                  setIsTimerDropdownOpen(false)
+                }}
+                className="flex-1 text-[10px] h-6 min-w-[40%]"
+              >
+                Clear
               </Button>
             </div>
           </div>

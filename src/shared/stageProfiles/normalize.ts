@@ -80,8 +80,12 @@ export function normaliseStageProfileLibrary(raw: unknown): StageProfileLibrary 
 }
 
 export function getActiveStageProfile(library: StageProfileLibrary): StageProfile {
+  return getStageProfileById(library, library.activeProfileId)
+}
+
+export function getStageProfileById(library: StageProfileLibrary, profileId: string): StageProfile {
   return (
-    library.profiles.find((p) => p.id === library.activeProfileId) ??
+    library.profiles.find((p) => p.id === profileId) ??
     library.profiles[0] ??
     listBuiltinStageProfiles()[0]
   )
