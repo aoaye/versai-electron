@@ -63,6 +63,39 @@ describe('buildAutosaveSnapshot', () => {
     expect(snap.session.workspaceLayout?.presetOrigin).toBe('custom')
     expect(snap.session.workspaceLayout?.updatedAt).toBe(7)
   })
+
+  it('includes previewSource and documentRecovery when provided (VRS-201)', () => {
+    const previewSource = {
+      kind: 'scripture' as const,
+      sourceId: 'john-3-16',
+      title: 'John 3:16',
+      sourceRevision: 'a:b',
+      capturedAt: 5
+    }
+    const documentRecovery = {
+      schemaVersion: 1 as const,
+      savedAt: 6,
+      sessions: []
+    }
+    const snap = buildAutosaveSnapshot({
+      project: null,
+      items: [],
+      slidesByItemId: {},
+      session: {
+        activeId: '',
+        liveId: '',
+        activeSlideId: '',
+        liveSlideId: '',
+        previewSource,
+        activeDocumentSessionId: 'sess-1'
+      },
+      documentRecovery,
+      savedAt: 1
+    })
+    expect(snap.session.previewSource?.kind).toBe('scripture')
+    expect(snap.session.activeDocumentSessionId).toBe('sess-1')
+    expect(snap.documentRecovery?.savedAt).toBe(6)
+  })
 })
 
 describe('classifyItemsChange', () => {

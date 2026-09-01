@@ -116,6 +116,34 @@ export async function reloadSlideDeckDocumentSession(
   }
 }
 
+export function hydrateSlideDeckRecoveryDraft(
+  sessionId: DocumentSessionId,
+  payload: string,
+  title: string,
+  resourceId?: string
+): boolean {
+  try {
+    const now = new Date()
+    const deck: SlideInfo = {
+      id: resourceId ?? `recovery-${sessionId}`,
+      title,
+      content: payload,
+      createdAt: now,
+      updatedAt: now
+    }
+    sessions.set(sessionId, {
+      deck,
+      mode: slideDeckSessionMode(deck),
+      activeSlideId: '',
+      baselineUpdatedAt: deckUpdatedAtMs(deck),
+      externalRevisionConflict: null
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function resetSlideDeckDocumentSessions(): void {
   sessions.clear()
 }

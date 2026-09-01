@@ -203,7 +203,7 @@ export type AutosaveSlotName = 'current' | 'previous' | 'backup1' | 'backup2'
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
-/** Minimal session state persisted with autosave for crash recovery (VRS-063). */
+/** Minimal session state persisted with autosave for crash recovery (VRS-063 / VRS-201). */
 export interface AutosaveSession {
   activeId: string
   liveId: string
@@ -213,6 +213,8 @@ export interface AutosaveSession {
   panelStates?: PanelStates
   /** Versioned Dockview layout for crash recovery (VRS-193). */
   workspaceLayout?: import('./workspaceLayoutSnapshot').WorkspaceLayoutSnapshot
+  previewSource?: import('./presentationSource').PresentationPreviewSource
+  activeDocumentSessionId?: string | null
 }
 
 export interface AutosaveSnapshot {
@@ -222,6 +224,7 @@ export interface AutosaveSnapshot {
   items: ProjectItem[]
   slidesByItemId: Record<string, ProjectSlide[]>
   session: AutosaveSession
+  documentRecovery?: import('./documentSessionRecovery').DocumentSessionRecoverySnapshot
 }
 
 export interface AutosaveWriteResult {

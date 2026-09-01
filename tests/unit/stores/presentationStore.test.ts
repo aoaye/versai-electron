@@ -31,6 +31,8 @@ beforeEach(() => {
       activeSlideId: 'slide-1',
       liveSlides: [],
       liveSlideId: '',
+      previewSource: null,
+      liveTakenFrom: null,
       autoAdvanceTimeoutId: null
     })
   })
@@ -47,12 +49,20 @@ afterEach(() => {
 describe('presentationStore — Slide Presentation & Auto-Advance', () => {
   it('sends slides live and correctly initializes auto-advance if slide has duration', () => {
     act(() => {
+      usePresentationStore.getState().setPreviewSource({
+        kind: 'transient',
+        sourceId: 'deck-1',
+        title: 'Deck',
+        sourceRevision: '1',
+        capturedAt: 1
+      })
       usePresentationStore.getState().goLive()
     })
 
     const state = usePresentationStore.getState()
     expect(state.liveSlides).toEqual(mockSlides)
     expect(state.liveSlideId).toBe('slide-1')
+    expect(state.liveTakenFrom?.takenFrom?.sourceId).toBe('deck-1')
     expect(useOutputStore.getState().liveOutputText).toBe('First Slide Text')
     expect(state.autoAdvanceTimeoutId).not.toBeNull()
   })

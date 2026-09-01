@@ -70,7 +70,7 @@ function SlideDeckReadOnlyViewer({
     <SlideEditor
       slides={parsed.slides}
       activeSlideId={activeSlideId}
-      liveSlideId={activeSlideId}
+      liveSlideId={''}
       onSelectSlide={handleSelectSlide}
       serviceTitle={deck.title}
       isImported={isImportedSlideDeck(deck)}

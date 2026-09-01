@@ -1,7 +1,18 @@
+/**
+ * Autosave session hook — includes document workspace + recovery (VRS-201).
+ */
+
 import { useEffect, useRef } from 'react'
 import type { AutosaveStatus, ProjectMetadata } from '../../../shared/types'
-import { usePresentationStore, useServiceFlowStore, useSettingsStore } from '../stores'
+import {
+  useDocumentWorkspaceStore,
+  usePresentationStore,
+  useServiceFlowStore,
+  useSettingsStore
+} from '../stores'
 import { AutosaveEngine, buildAutosaveSnapshot, classifyItemsChange } from './engine'
+import { buildDocumentRecoverySnapshot } from '../documents/documentRecoveryCapture'
+import { enrichWorkspaceLayoutSnapshot } from '../workspace/buildDocumentLayoutSnapshot'
 
 export function useAutosaveSession(opts: {
   activeProject: ProjectMetadata | null
@@ -26,6 +37,11 @@ export function useAutosaveSession(opts: {
         const flow = useServiceFlowStore.getState()
         const presentation = usePresentationStore.getState()
         const settings = useSettingsStore.getState()
+        const documentStore = useDocumentWorkspaceStore.getState()
+        const workspaceLayout = settings.workspaceLayout
+          ? enrichWorkspaceLayoutSnapshot(settings.workspaceLayout)
+          : null
+        const hasDirtyDocuments = Object.values(documentStore.sessions).some((s) => s.isDirty)
         return buildAutosaveSnapshot({
           project: activeProjectRef.current,
           items: flow.items,
@@ -37,8 +53,11 @@ export function useAutosaveSession(opts: {
             liveSlideId: presentation.liveSlideId,
             selectedTab: settings.selectedTab,
             panelStates: settings.panelStates,
-            workspaceLayout: settings.workspaceLayout
-          }
+            workspaceLayout,
+            previewSource: presentation.previewSource,
+            activeDocumentSessionId: documentStore.activeSessionId
+          },
+          documentRecovery: hasDirtyDocuments ? buildDocumentRecoverySnapshot() : null
         })
       },
       write: (snapshot) => window.api.project.autosave(snapshot),
@@ -63,7 +82,8 @@ export function useAutosaveSession(opts: {
     const unsubPresentation = usePresentationStore.subscribe((state) => {
       if (
         state.activeSlideId !== prevPresentation.activeSlideId ||
-        state.liveSlideId !== prevPresentation.liveSlideId
+        state.liveSlideId !== prevPresentation.liveSlideId ||
+        state.previewSource !== prevPresentation.previewSource
       ) {
         engine.schedule('immediate')
       }
@@ -82,6 +102,20 @@ export function useAutosaveSession(opts: {
       prevSettings = state
     })
 
+    let prevDocument = useDocumentWorkspaceStore.getState()
+    const unsubDocument = useDocumentWorkspaceStore.subscribe((state) => {
+      const prevDirty = Object.values(prevDocument.sessions).some((s) => s.isDirty)
+      const nextDirty = Object.values(state.sessions).some((s) => s.isDirty)
+      if (
+        prevDirty !== nextDirty ||
+        state.activeSessionId !== prevDocument.activeSessionId ||
+        state.sessionSnapshot !== prevDocument.sessionSnapshot
+      ) {
+        engine.schedule(nextDirty ? 'immediate' : 'debounced')
+      }
+      prevDocument = state
+    })
+
     const flushOnHide = (): void => {
       void autosaveEngineRef.current?.flush()
     }
@@ -92,6 +126,7 @@ export function useAutosaveSession(opts: {
       unsubFlow()
       unsubPresentation()
       unsubSettings()
+      unsubDocument()
       engine.dispose()
       autosaveEngineRef.current = null
     }

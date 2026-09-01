@@ -7,12 +7,24 @@ import {
   useServiceFlowStore
 } from '../../stores'
 import { selectPreviewSlides } from '../../stores/previewSlides'
-import { Play, Pause, Repeat, SpeakerSimpleHigh, SpeakerSimpleSlash } from '@phosphor-icons/react'
+import {
+  Play,
+  Pause,
+  Repeat,
+  SpeakerSimpleHigh,
+  SpeakerSimpleSlash,
+  ArrowClockwise
+} from '@phosphor-icons/react'
 import { Button } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
+import {
+  getCurrentPreviewRevision,
+  isPreviewSourceStale,
+  refreshPreviewFromSource
+} from '../../documents/documentPresentationBridge'
 import { resolveTranslationDisplay } from '../../../../shared/translationSelection'
 import { isScriptureSlide } from '../../../../shared/scriptureSlide'
 import { findDegradedSecondaryStatus } from '../../../../shared/scriptureAlignment'
@@ -32,7 +44,8 @@ const formatTime = (seconds: number): string => {
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
-  const { transientPreviewSlides, activeSlideId, liveSlides, liveSlideId } = usePresentationStore()
+  const { transientPreviewSlides, activeSlideId, liveSlides, liveSlideId, previewSource } =
+    usePresentationStore()
   const countdownDisplay = useStageRuntimeStore((s) => s.countdownDisplay)
   const isTimerActive = countdownDisplay.isActive
   const countdownTimeLeft = countdownDisplay.secondsLeft
@@ -60,6 +73,29 @@ export const OutputPreview: React.FC = () => {
   const liveAudioRef = React.useRef<HTMLAudioElement>(null)
   const previewVideoRef = React.useRef<HTMLVideoElement>(null)
   const previewAudioRef = React.useRef<HTMLAudioElement>(null)
+  const [previewSourceRevision, setPreviewSourceRevision] = React.useState<string | null>(null)
+  const [isRefreshingPreview, setIsRefreshingPreview] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!previewSource) return
+    let cancelled = false
+    void getCurrentPreviewRevision(previewSource).then((revision) => {
+      if (!cancelled) setPreviewSourceRevision(revision)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [previewSource])
+
+  const previewSourceIsStale = Boolean(
+    previewSource &&
+    isPreviewSourceStale(previewSource, previewSource ? previewSourceRevision : null)
+  )
+
+  const handleRefreshPreviewSource = (): void => {
+    setIsRefreshingPreview(true)
+    void refreshPreviewFromSource().finally(() => setIsRefreshingPreview(false))
+  }
 
   const getLiveActiveMediaElement = React.useCallback(():
     | HTMLVideoElement
@@ -327,6 +363,22 @@ export const OutputPreview: React.FC = () => {
             </span>
             {showPreviewAlignmentChip && previewAlignmentStatus ? (
               <AlignmentStatusChip status={previewAlignmentStatus} />
+            ) : null}
+            {previewSourceIsStale ? (
+              <div className="flex items-center gap-xs text-[10px] text-status-warning">
+                <span>Preview source changed</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto px-xs py-0 text-[10px] text-action-primary"
+                  disabled={isRefreshingPreview}
+                  onClick={handleRefreshPreviewSource}
+                >
+                  <ArrowClockwise size={10} className={isRefreshingPreview ? 'animate-spin' : ''} />
+                  Refresh
+                </Button>
+              </div>
             ) : null}
           </div>
           <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden">

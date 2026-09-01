@@ -6,6 +6,10 @@ import type {
   ProjectMetadata,
   ProjectSlide
 } from '../../../shared/types'
+import type { PresentationPreviewSource } from '../../../shared/presentationSource'
+import type { DocumentSessionRecoverySnapshot } from '../../../shared/documentSessionRecovery'
+import { normalizePresentationPreviewSource } from '../../../shared/presentationSource'
+import { normalizeDocumentRecoverySnapshot } from '../../../shared/documentSessionRecovery'
 import { normalizePanelStates } from '../../../shared/panelStates'
 import {
   normalizeWorkspaceLayoutSnapshot,
@@ -24,6 +28,8 @@ export interface AutosaveSessionSlice {
   selectedTab?: string
   panelStates?: PanelStates
   workspaceLayout?: WorkspaceLayoutSnapshot | null
+  previewSource?: PresentationPreviewSource | null
+  activeDocumentSessionId?: string | null
 }
 
 export interface BuildAutosaveSnapshotInput {
@@ -31,12 +37,19 @@ export interface BuildAutosaveSnapshotInput {
   items: ProjectItem[]
   slidesByItemId: Record<string, ProjectSlide[]>
   session: AutosaveSessionSlice
+  documentRecovery?: DocumentSessionRecoverySnapshot | null
   savedAt?: number
 }
 
 export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): AutosaveSnapshot {
   const workspaceLayout = input.session.workspaceLayout
     ? (normalizeWorkspaceLayoutSnapshot(input.session.workspaceLayout) ?? undefined)
+    : undefined
+  const previewSource = input.session.previewSource
+    ? normalizePresentationPreviewSource(input.session.previewSource)
+    : undefined
+  const documentRecovery = input.documentRecovery
+    ? (normalizeDocumentRecoverySnapshot(input.documentRecovery) ?? undefined)
     : undefined
   return {
     version: 1,
@@ -53,8 +66,11 @@ export function buildAutosaveSnapshot(input: BuildAutosaveSnapshotInput): Autosa
       panelStates: input.session.panelStates
         ? normalizePanelStates(input.session.panelStates)
         : undefined,
-      workspaceLayout
-    }
+      workspaceLayout,
+      previewSource: previewSource ?? undefined,
+      activeDocumentSessionId: input.session.activeDocumentSessionId ?? undefined
+    },
+    ...(documentRecovery ? { documentRecovery } : {})
   }
 }
 
