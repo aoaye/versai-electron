@@ -1,0 +1,26 @@
+{
+  "id": "grouping-two-slides",
+  "taskId": "slide-grouping",
+  "description": "Two-line slide grouping",
+  "input": {
+    "atoms": [
+      { "id": "l1", "text": "Welcome everyone\n" },
+      { "id": "l2", "text": "We are glad you are here\n" }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "groups": [{ "sourceSpanIds": ["l1", "l2"], "rationale": "Single welcome slide" }],
+    "warnings": []
+  },
+  "adversarialOutputs": {
+    "out_of_order": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "groups": [{ "sourceSpanIds": ["l2", "l1"] }],
+      "warnings": []
+    }
+  },
+  "qualityWeight": 1
+}

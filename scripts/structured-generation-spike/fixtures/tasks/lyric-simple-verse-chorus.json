@@ -1,0 +1,57 @@
+{
+  "id": "lyric-simple-verse-chorus",
+  "taskId": "lyric-formatting",
+  "description": "Synthetic two-section worship lyric",
+  "input": {
+    "atoms": [
+      { "id": "a1", "text": "Amazing grace how sweet the sound\n" },
+      { "id": "a2", "text": "That saved a wretch like me\n" },
+      { "id": "a3", "text": "I once was lost but now am found\n" },
+      { "id": "a4", "text": "Was blind but now I see\n" }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "sections": [
+      {
+        "proposedType": "verse",
+        "sourceSpanIds": ["a1", "a2"],
+        "slides": [{ "sourceSpanIds": ["a1", "a2"] }]
+      },
+      {
+        "proposedType": "chorus",
+        "sourceSpanIds": ["a3", "a4"],
+        "slides": [{ "sourceSpanIds": ["a3", "a4"] }]
+      }
+    ],
+    "warnings": []
+  },
+  "adversarialOutputs": {
+    "duplicate_span": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "sections": [
+        {
+          "proposedType": "verse",
+          "sourceSpanIds": ["a1", "a1"],
+          "slides": [{ "sourceSpanIds": ["a1"] }]
+        }
+      ],
+      "warnings": []
+    },
+    "missing_span": {
+      "schemaVersion": 1,
+      "taskVersion": "1.0.0",
+      "sections": [
+        {
+          "proposedType": "verse",
+          "sourceSpanIds": ["a1"],
+          "slides": [{ "sourceSpanIds": ["a1"] }]
+        }
+      ],
+      "warnings": []
+    }
+  },
+  "qualityWeight": 1
+}

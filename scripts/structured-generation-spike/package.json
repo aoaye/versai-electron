@@ -1,0 +1,13 @@
+{
+  "name": "versai-structured-generation-spike",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Throwaway VRS-209 structured-generation benchmark. Not imported by src/.",
+  "type": "module",
+  "scripts": {
+    "spike": "tsx src/cli.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

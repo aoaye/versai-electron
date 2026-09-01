@@ -1,0 +1,38 @@
+[
+  {
+    "id": "fake-qwen3-0.6b-q4",
+    "modelId": "qwen3-0.6b",
+    "runtime": "fake",
+    "quantization": "Q4_K_M",
+    "sourceRevision": "Qwen/Qwen3-0.6B",
+    "licence": "Apache-2.0",
+    "fixtureGlob": "fixtures/tasks/*.json"
+  },
+  {
+    "id": "fake-qwen3-1.7b-q4",
+    "modelId": "qwen3-1.7b",
+    "runtime": "fake",
+    "quantization": "Q4_K_M",
+    "sourceRevision": "Qwen/Qwen3-1.7B",
+    "licence": "Apache-2.0",
+    "fixtureGlob": "fixtures/tasks/*.json"
+  },
+  {
+    "id": "fake-llama-1b-q4",
+    "modelId": "llama-3.2-1b-instruct",
+    "runtime": "fake",
+    "quantization": "Q4_K_M",
+    "sourceRevision": "meta-llama/Llama-3.2-1B-Instruct",
+    "licence": "Llama-3.2-Community",
+    "fixtureGlob": "fixtures/tasks/*.json"
+  },
+  {
+    "id": "deterministic-baseline",
+    "modelId": "deterministic-parser",
+    "runtime": "deterministic",
+    "quantization": "none",
+    "sourceRevision": "builtin",
+    "licence": "VersAI",
+    "fixtureGlob": "fixtures/tasks/*.json"
+  }
+]

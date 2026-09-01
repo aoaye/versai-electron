@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "decidedAt": "2026-09-01T00:00:00.000Z",
+  "status": "provisional-pending-manual-measurement",
+  "minimumTier": {
+    "modelId": "qwen3-0.6b",
+    "runtime": "llama-cpp-gguf",
+    "quantization": "Q4_K_M",
+    "approvedTasks": ["anomaly-classification", "taxonomy-suggestion"],
+    "notes": "Efficiency floor; lyric-formatting may require deterministic fallback on weak hardware."
+  },
+  "balancedTier": {
+    "modelId": "qwen3-1.7b",
+    "runtime": "llama-cpp-gguf",
+    "quantization": "Q4_K_M",
+    "approvedTasks": [
+      "lyric-formatting",
+      "slide-grouping",
+      "anomaly-classification",
+      "taxonomy-suggestion"
+    ],
+    "notes": "Leading balanced hypothesis pending full manual spike on target hardware."
+  },
+  "rejected": [
+    {
+      "modelId": "llama-3.2-1b-instruct",
+      "reason": "Comparator only — gated licence and narrower language set vs Apache-2.0 Qwen3."
+    }
+  ],
+  "deterministicFallback": {
+    "enabled": true,
+    "tasks": ["lyric-formatting"],
+    "notes": "Ship deterministic structure parser if SLM fails task-valid or conservation gates."
+  },
+  "productionInterface": {
+    "taskModule": "src/shared/structuredGeneration",
+    "engineTicket": "VRS-210",
+    "benchmarkSpike": "scripts/structured-generation-spike"
+  }
+}
