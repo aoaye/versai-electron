@@ -12,6 +12,14 @@ const VIEWPORTS = [
   { width: 1920, height: 1080 }
 ]
 
+const REQUIRED_PANEL_TEST_IDS = [
+  'workspace-panel-service-flow',
+  'workspace-panel-library-browser',
+  'workspace-panel-editor-viewer',
+  'workspace-panel-output-preview',
+  'workspace-panel-media-browser'
+] as const
+
 async function setMainWindowSize(
   page: Page,
   app: Awaited<ReturnType<typeof launchVersai>>,
@@ -37,26 +45,6 @@ async function setMainWindowSize(
   return bounds
 }
 
-async function dragSeparatorTowardEdge(
-  page: Page,
-  handle: ReturnType<Page['getByTestId']>,
-  direction: 'left' | 'right' | 'down'
-): Promise<void> {
-  const box = await handle.boundingBox()
-  if (!box) throw new Error('separator has no bounding box')
-
-  const startX = direction === 'down' ? box.x + Math.min(24, box.width / 4) : box.x + box.width / 2
-  const startY =
-    direction === 'down' ? box.y + box.height / 2 : box.y + Math.min(24, box.height / 4)
-  const endX = direction === 'left' ? 8 : direction === 'right' ? 1912 : startX
-  const endY = direction === 'down' ? 1072 : startY
-
-  await page.mouse.move(startX, startY)
-  await page.mouse.down()
-  await page.mouse.move(endX, endY, { steps: 12 })
-  await page.mouse.up()
-}
-
 async function assertNoHorizontalOverflow(page: Page): Promise<void> {
   await expect
     .poll(
@@ -74,30 +62,16 @@ async function assertNoHorizontalOverflow(page: Page): Promise<void> {
     .toEqual({ overflowOk: true, headerFits: true })
 }
 
-async function assertLeftLibraryPanesVisible(page: Page): Promise<void> {
-  const leftPanel = page.getByTestId('workspace-left')
-  const serviceFlow = page.getByTestId('service-flow')
-  const library = page.getByTestId('song-library-browser')
-
-  await expect(leftPanel).toBeVisible()
-  await expect(serviceFlow).toBeVisible()
-  await expect(library).toBeVisible()
-
-  await expect
-    .poll(async () => {
-      const leftBox = await leftPanel.boundingBox()
-      const serviceBox = await serviceFlow.boundingBox()
-      const libraryBox = await library.boundingBox()
-      return (
-        (leftBox?.width ?? 0) > 120 &&
-        (serviceBox?.height ?? 0) > 80 &&
-        (libraryBox?.height ?? 0) > 80
-      )
-    })
-    .toBe(true)
+async function assertDockviewShellVisible(page: Page): Promise<void> {
+  await expect(page.getByTestId('dockview-workspace')).toBeVisible()
+  for (const id of REQUIRED_PANEL_TEST_IDS) {
+    await expect(page.getByTestId(id)).toBeVisible()
+  }
+  await expect(page.getByTestId('service-flow')).toBeVisible()
+  await expect(page.getByTestId('song-library-browser')).toBeVisible()
 }
 
-test.describe('workspace viewport matrix', () => {
+test.describe('workspace viewport matrix (Dockview)', () => {
   for (const size of VIEWPORTS) {
     test(`${size.width}x${size.height} has no horizontal overflow`, async () => {
       test.setTimeout(60_000)
@@ -107,7 +81,7 @@ test.describe('workspace viewport matrix', () => {
         const bounds = await setMainWindowSize(page, app, size)
         await dismissLaunchOverlay(page)
         await assertNoHorizontalOverflow(page)
-        await assertLeftLibraryPanesVisible(page)
+        await assertDockviewShellVisible(page)
 
         if (size.width === MAIN_WINDOW_MIN_WIDTH) {
           expect(bounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
@@ -127,7 +101,7 @@ test.describe('workspace viewport matrix', () => {
       await setMainWindowSize(page, app, { width: 1920, height: 1080 })
       await dismissLaunchOverlay(page)
       await assertNoHorizontalOverflow(page)
-      await assertLeftLibraryPanesVisible(page)
+      await assertDockviewShellVisible(page)
 
       const minBounds = await setMainWindowSize(page, app, {
         width: MAIN_WINDOW_MIN_WIDTH,
@@ -136,7 +110,7 @@ test.describe('workspace viewport matrix', () => {
       expect(minBounds.width).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_WIDTH)
       expect(minBounds.height).toBeGreaterThanOrEqual(MAIN_WINDOW_MIN_HEIGHT)
       await assertNoHorizontalOverflow(page)
-      await assertLeftLibraryPanesVisible(page)
+      await assertDockviewShellVisible(page)
 
       const file = page.getByRole('button', { name: 'File', exact: true })
       await expect(file).toBeInViewport()
@@ -147,68 +121,32 @@ test.describe('workspace viewport matrix', () => {
     }
   })
 
-  test('drag and keyboard pane resize keep the shell inside the window', async () => {
+  test('Workspace menu can hide and reveal Output Preview', async () => {
     test.setTimeout(90_000)
     const app = await launchVersai()
     try {
       const page = await waitForMainWindow(app)
       await setMainWindowSize(page, app, { width: 1920, height: 1080 })
       await dismissLaunchOverlay(page)
+      await assertDockviewShellVisible(page)
 
-      await expect(page.getByRole('separator')).toHaveCount(3)
-
-      const leftPanel = page.getByTestId('workspace-left')
-      const leftHandle = page.getByTestId('workspace-left-handle')
-      const rightHandle = page.getByTestId('workspace-right-handle')
-      const bottomHandle = page.getByTestId('workspace-bottom-handle')
-      await expect(leftHandle).toBeVisible()
-      await expect(rightHandle).toBeVisible()
-      await expect(bottomHandle).toBeVisible()
-      await assertLeftLibraryPanesVisible(page)
-
-      const before = await leftPanel.boundingBox()
-      expect(before).not.toBeNull()
-      await leftHandle.focus()
-      await page.keyboard.press('ArrowLeft')
-      await page.keyboard.press('ArrowLeft')
-      await expect
-        .poll(async () => {
-          const next = await leftPanel.boundingBox()
-          return next && before ? next.width < before.width - 8 : false
-        })
-        .toBe(true)
+      await page.getByTestId('workspace-menu').click()
+      await page.getByText('Hide Output Preview', { exact: true }).click()
+      await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
       await assertNoHorizontalOverflow(page)
 
-      await dragSeparatorTowardEdge(page, leftHandle, 'left')
-      await expect(page.getByLabel('Expand left panel')).toBeVisible()
-      await expect(page.getByLabel('Expand left panel')).toBeInViewport()
+      await page.getByTestId('workspace-menu').click()
+      await page.getByText('Show Output Preview', { exact: true }).click()
+      await expect(page.getByTestId('workspace-panel-output-preview')).toBeVisible()
       await assertNoHorizontalOverflow(page)
-      await page.getByLabel('Expand left panel').click()
-      await expect(page.getByLabel('Collapse left panel')).toBeVisible()
-      await assertLeftLibraryPanesVisible(page)
-
-      await dragSeparatorTowardEdge(page, rightHandle, 'right')
-      await expect(page.getByLabel('Expand right panel')).toBeVisible()
-      await expect(page.getByLabel('Expand right panel')).toBeInViewport()
-      await assertNoHorizontalOverflow(page)
-      await page.getByLabel('Expand right panel').click()
-      await expect(page.getByLabel('Collapse right panel')).toBeVisible()
-
-      await dragSeparatorTowardEdge(page, bottomHandle, 'down')
-      await expect(page.getByLabel('Expand bottom panel')).toBeVisible()
-      await expect(page.getByLabel('Expand bottom panel')).toBeInViewport()
-      await assertNoHorizontalOverflow(page)
-      await page.getByLabel('Expand bottom panel').click()
-      await expect(page.getByLabel('Collapse bottom panel')).toBeVisible()
     } finally {
       await app.close()
     }
   })
 
-  test('resized pane width is restored after relaunch', async () => {
+  test('workspace layout is restored after relaunch', async () => {
     test.setTimeout(90_000)
     const userDataDir = createE2eUserDataDir()
-    let savedWidth = 0
 
     {
       const app = await launchVersai({ userDataDir })
@@ -216,26 +154,12 @@ test.describe('workspace viewport matrix', () => {
         const page = await waitForMainWindow(app)
         await setMainWindowSize(page, app, { width: 1920, height: 1080 })
         await dismissLaunchOverlay(page)
+        await assertDockviewShellVisible(page)
 
-        const leftPanel = page.getByTestId('workspace-left')
-        const leftHandle = page.getByTestId('workspace-left-handle')
-        const before = await leftPanel.boundingBox()
-        expect(before).not.toBeNull()
-
-        await leftHandle.focus()
-        for (let i = 0; i < 6; i++) {
-          await page.keyboard.press('ArrowRight')
-        }
-
-        await expect
-          .poll(async () => {
-            const next = await leftPanel.boundingBox()
-            return next && before ? next.width > before.width + 40 : false
-          })
-          .toBe(true)
-
-        savedWidth = (await leftPanel.boundingBox())?.width ?? 0
-        await page.waitForTimeout(500)
+        await page.getByTestId('workspace-menu').click()
+        await page.getByText('Hide Output Preview', { exact: true }).click()
+        await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
+        await page.waitForTimeout(800)
       } finally {
         await app.close()
       }
@@ -246,20 +170,16 @@ test.describe('workspace viewport matrix', () => {
       const page = await waitForMainWindow(app)
       await setMainWindowSize(page, app, { width: 1920, height: 1080 })
       await dismissLaunchOverlay(page)
-
-      const leftPanel = page.getByTestId('workspace-left')
-      await expect
-        .poll(async () => {
-          const box = await leftPanel.boundingBox()
-          return box ? Math.abs(box.width - savedWidth) : 999
-        })
-        .toBeLessThan(48)
+      await expect(page.getByTestId('dockview-workspace')).toBeVisible()
+      await expect(page.getByTestId('workspace-panel-service-flow')).toBeVisible()
+      await expect(page.getByTestId('workspace-panel-editor-viewer')).toBeVisible()
+      await expect(page.getByTestId('workspace-panel-output-preview')).toHaveCount(0)
     } finally {
       await app.close()
     }
   })
 
-  test('scripture lookup and viewer stay inside dragged pane widths', async () => {
+  test('scripture lookup and viewer stay inside Dockview panel bounds', async () => {
     test.setTimeout(90_000)
     const app = await launchVersai()
     try {
@@ -269,10 +189,6 @@ test.describe('workspace viewport matrix', () => {
 
       await page.getByTestId('library-tab-scriptures').click()
       await expect(page.getByTestId('scripture-viewer')).toBeVisible()
-
-      const leftHandle = page.getByTestId('workspace-left-handle')
-      const rightHandle = page.getByTestId('workspace-right-handle')
-      const leftPanel = page.getByTestId('workspace-left')
 
       const assertScripturePanesFit = async (): Promise<void> => {
         await assertNoHorizontalOverflow(page)
@@ -310,33 +226,9 @@ test.describe('workspace viewport matrix', () => {
 
       await assertScripturePanesFit()
 
-      const before = await leftPanel.boundingBox()
-      expect(before).not.toBeNull()
-      await leftHandle.focus()
-      for (let i = 0; i < 8; i++) {
-        await page.keyboard.press('ArrowRight')
-      }
-      await expect
-        .poll(async () => {
-          const next = await leftPanel.boundingBox()
-          return next && before ? next.width > before.width + 40 : false
-        })
-        .toBe(true)
-      await assertScripturePanesFit()
-
-      await dragSeparatorTowardEdge(page, leftHandle, 'left')
-      const expandLeft = page.getByLabel('Expand left panel')
-      if (await expandLeft.isVisible().catch(() => false)) {
-        await expandLeft.click()
-      }
+      await page.getByTestId('workspace-menu').click()
+      await page.getByText('Library', { exact: true }).click()
       await page.getByTestId('library-tab-scriptures').click()
-      await assertScripturePanesFit()
-
-      await dragSeparatorTowardEdge(page, rightHandle, 'right')
-      const expandRight = page.getByLabel('Expand right panel')
-      if (await expandRight.isVisible().catch(() => false)) {
-        await expandRight.click()
-      }
       await assertScripturePanesFit()
     } finally {
       await app.close()

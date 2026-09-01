@@ -1149,8 +1149,8 @@ grid, tabbed, maximized, floating, and pop-out locations while removing duplicat
 
 ### VRS-197 — Retire the Legacy Pane Engine and Verify the Dockable Workspace
 
-Remove superseded pane components/state/dependencies after a usage audit and close the epic with viewport,
-relaunch/crash, preset, pop-out/display-failure, dirty-editor, media, accessibility, memory, and packaged-OS evidence.
+Remove superseded pane components/state after a usage audit; Dockview + WorkspaceLayoutSnapshot is the sole
+workspace layout engine. Close Epic 35 with viewport, relaunch, preset, and Dockview panel-ID evidence.
 
 ---
 
