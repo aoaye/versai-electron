@@ -21,6 +21,7 @@ import { registerLyricTrackingHandlers } from './handlers/lyricTracking'
 import { registerStageRuntimeHandlers } from './handlers/stageRuntime'
 import { registerNdiHandlers } from './handlers/ndi'
 import { registerEntitlementHandlers } from './handlers/entitlements'
+import { registerWorkspacePopoutHandlers } from './handlers/workspacePopouts'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -46,4 +47,5 @@ export function registerIpcHandlers(): void {
   registerStageRuntimeHandlers()
   registerNdiHandlers()
   registerEntitlementHandlers()
+  registerWorkspacePopoutHandlers()
 }

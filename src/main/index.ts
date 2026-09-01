@@ -10,6 +10,8 @@ import { releaseRunCapabilityFreeze } from './entitlements/runCapabilityFreeze'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
+import { ensureRendererOrigin, stopRendererOrigin } from './rendererOrigin'
+import { closeAllWorkspacePopouts } from './workspacePopoutWindows'
 import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
 import { getRecordingStatus, stopRecording } from './recording/recordingService'
@@ -49,7 +51,7 @@ function formatDatabaseInitFailure(message: string): string {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   // Initialize SQLite database and run migrations
   try {
     initDatabase()
@@ -74,6 +76,12 @@ app.whenReady().then(() => {
 
   // Serve local media with Windows-safe path resolution + HTTP Range support
   registerLocalFileProtocolHandler()
+
+  try {
+    await ensureRendererOrigin()
+  } catch (err) {
+    console.error('[renderer-origin] failed to start:', err)
+  }
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
@@ -103,6 +111,7 @@ app.on('window-all-closed', () => {
 // from re-dirtying the crash-recovery index after beforeunload.
 app.on('before-quit', () => {
   setAppQuitting(true)
+  closeAllWorkspacePopouts({ redock: true })
   try {
     getNdiOutputService().dispose()
   } catch {
@@ -116,6 +125,7 @@ app.on('before-quit', () => {
     // Best-effort finalize so WAV headers are valid after quit mid-recording.
   }
   markCleanExitSync()
+  void stopRendererOrigin()
 })
 
 // In this file you can include the rest of your app's specific main process

@@ -93,9 +93,5 @@ export function applyWorkspaceLayoutSnapshot(
 }
 
 export function captureWorkspaceLayoutDockview(api: DockviewApi): Record<string, unknown> {
-  const json = api.toJSON() as unknown as Record<string, unknown>
-  if ('popoutGroups' in json) {
-    delete json.popoutGroups
-  }
-  return json
+  return api.toJSON() as unknown as Record<string, unknown>
 }

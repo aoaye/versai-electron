@@ -403,6 +403,29 @@ const api: VersaiAPI = {
     materializePdfForAgenda: (title, pages, options) =>
       ipcRenderer.invoke('slides:materializePdfForAgenda', title, pages, options)
   },
+  workspacePopout: {
+    getPopoutUrl: () => ipcRenderer.invoke('workspacePopout:getPopoutUrl'),
+    setPendingBounds: (entries) => ipcRenderer.invoke('workspacePopout:setPendingBounds', entries),
+    list: () => ipcRenderer.invoke('workspacePopout:list'),
+    broadcastTheme: (theme) => ipcRenderer.invoke('workspacePopout:broadcastTheme', theme),
+    relocateAll: () => ipcRenderer.invoke('workspacePopout:relocateAll'),
+    closeAll: (options) => ipcRenderer.invoke('workspacePopout:closeAll', options),
+    onBoundsChanged: (callback) => {
+      const handler = (_event: unknown, payload: unknown): void => callback(payload as never)
+      ipcRenderer.on('workspacePopout:bounds-changed', handler)
+      return () => ipcRenderer.removeListener('workspacePopout:bounds-changed', handler)
+    },
+    onRedockAll: (callback) => {
+      const handler = (): void => callback()
+      ipcRenderer.on('workspacePopout:redock-all', handler)
+      return () => ipcRenderer.removeListener('workspacePopout:redock-all', handler)
+    },
+    onThemeSync: (callback) => {
+      const handler = (_event: unknown, theme: 'dark' | 'light' | 'system'): void => callback(theme)
+      ipcRenderer.on('workspacePopout:theme-sync', handler)
+      return () => ipcRenderer.removeListener('workspacePopout:theme-sync', handler)
+    }
+  },
   media: {
     getCategoryContents: (mediaType, folderId) =>
       ipcRenderer.invoke('media:getCategoryContents', mediaType, folderId),

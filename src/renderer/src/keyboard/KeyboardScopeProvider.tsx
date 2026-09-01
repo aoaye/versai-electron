@@ -42,10 +42,10 @@ export const KeyboardScopeProvider: React.FC<{ children: React.ReactNode }> = ({
     const onFocusIn = (event: FocusEvent): void => {
       sync(event.target)
     }
-    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusin', onFocusIn, true)
     sync(document.activeElement)
     return () => {
-      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusin', onFocusIn, true)
     }
   }, [])
 

@@ -19,9 +19,11 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(agenda).toContain('maximize')
     expect(agenda).toContain('float')
     expect(agenda).toContainEqual({ label: 'Hide' })
-    expect(
-      agenda.some((i) => i === 'popout' || (typeof i === 'object' && i.label === 'Pop out'))
-    ).toBe(false)
+    expect(agenda).toContain('popout')
+  })
+
+  it('includes popout for eligible panels but not live transcript', () => {
+    expect(describeWorkspaceTabContextMenu('live-transcript')).not.toContain('popout')
   })
 
   it('omits Hide for the required editor panel', () => {

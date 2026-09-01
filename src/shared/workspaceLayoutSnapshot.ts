@@ -11,6 +11,7 @@ import {
   normalizeLeftPanelOrder as normalizeLeftStackOrder
 } from './leftPanelStack'
 import { WORKSPACE_PANEL_IDS, isWorkspacePanelId } from './workspacePanels'
+import { normalizePopoutsMeta, type WorkspacePopoutPersistedMeta } from './workspacePopoutBounds'
 
 export type WorkspaceLayoutLeftPanelId = (typeof LEFT_PANEL_IDS)[number]
 
@@ -51,6 +52,8 @@ export interface WorkspaceLayoutSnapshot {
   updatedAt: number
   dockview: WorkspaceLayoutDockviewPayload
   floating?: WorkspaceLayoutFloatingMeta[]
+  /** Best-effort display-independent pop-out bounds (VRS-195). */
+  popouts?: WorkspacePopoutPersistedMeta[]
 }
 
 export function isLegacyMigrationDockview(
@@ -144,7 +147,8 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
         liveTranscriptVisible:
           typeof marker.liveTranscriptVisible === 'boolean' ? marker.liveTranscriptVisible : true
       },
-      floating: normalizeFloating(raw.floating)
+      floating: normalizeFloating(raw.floating),
+      popouts: normalizePopoutsMeta(raw.popouts)
     }
   }
 
@@ -155,7 +159,8 @@ export function normalizeWorkspaceLayoutSnapshot(input: unknown): WorkspaceLayou
     presetOrigin: raw.presetOrigin,
     updatedAt: raw.updatedAt,
     dockview: raw.dockview as Record<string, unknown>,
-    floating: normalizeFloating(raw.floating)
+    floating: normalizeFloating(raw.floating),
+    popouts: normalizePopoutsMeta(raw.popouts)
   }
 }
 

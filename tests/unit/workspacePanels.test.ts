@@ -15,12 +15,16 @@ describe('workspace panel registry (VRS-191 / VRS-192)', () => {
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
   })
 
-  it('defines docking policy for every panel (no pop-out until VRS-195)', () => {
+  it('defines docking policy and VRS-195 pop-out eligibility', () => {
     for (const def of WORKSPACE_PANEL_DEFINITIONS) {
       expect(def.floatable).toBe(true)
       expect(def.maximizable).toBe(true)
-      expect(def.popOutEligible).toBe(false)
       expect(def.singleton).toBe(true)
+      if (def.id === 'live-transcript') {
+        expect(def.popOutEligible).toBe(false)
+      } else {
+        expect(def.popOutEligible).toBe(true)
+      }
     }
     expect(getWorkspacePanelDefinition('output-preview').title).toBe('Output Preview')
   })

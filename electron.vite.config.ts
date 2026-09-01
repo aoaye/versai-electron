@@ -75,7 +75,8 @@ export default defineConfig({
           splash: resolve(__dirname, 'src/renderer/splash.html'),
           audience: resolve(__dirname, 'src/renderer/audience.html'),
           stage: resolve(__dirname, 'src/renderer/stage.html'),
-          stream: resolve(__dirname, 'src/renderer/stream.html')
+          stream: resolve(__dirname, 'src/renderer/stream.html'),
+          popout: resolve(__dirname, 'src/renderer/popout.html')
         }
       }
     },

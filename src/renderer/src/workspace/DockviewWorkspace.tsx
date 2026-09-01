@@ -44,6 +44,7 @@ import {
   resolveWorkspaceTabContextMenuItems
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
+import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
 
 export const WORKSPACE_LAYOUT_PERSIST_DEBOUNCE_MS = 400
 
@@ -113,6 +114,7 @@ export function DockviewWorkspace({
   const apiRef = useRef<DockviewApi | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [apiEpoch, setApiEpoch] = useState(0)
+  const [popoutUrl, setPopoutUrl] = useState<string | undefined>(undefined)
   const persistGenRef = useRef(0)
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const suppressPersistRef = useRef(false)
@@ -316,6 +318,20 @@ export function DockviewWorkspace({
   }, [layoutSnapshot, apiEpoch, applySnapshot])
 
   useEffect(() => {
+    let cancelled = false
+    resolveWorkspacePopoutUrl()
+      .then((url) => {
+        if (!cancelled) setPopoutUrl(url)
+      })
+      .catch(() => {
+        if (!cancelled) setPopoutUrl(`${window.location.origin}/popout.html`)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     return () => {
       clearPersistTimer()
       const api = apiRef.current
@@ -396,6 +412,7 @@ export function DockviewWorkspace({
         <DockviewReact
           className="h-full w-full"
           theme={theme}
+          popoutUrl={popoutUrl}
           components={components}
           defaultTabComponent={defaultTabComponent}
           onReady={onReady}

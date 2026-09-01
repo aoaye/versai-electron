@@ -8,6 +8,13 @@ import {
   clampWindowState
 } from '@shared/windowBounds'
 import icon from '../../resources/icon.png?asset'
+import { getRendererIndexUrl } from './rendererOrigin'
+import {
+  closeAllWorkspacePopouts,
+  installWorkspacePopoutWindowHandler,
+  isWorkspacePopoutWindow
+} from './workspacePopoutWindows'
+import { setMainWindowRef } from './mainWindowRef'
 
 let mainWindow: BrowserWindow | null = null
 let splashWindow: BrowserWindow | null = null
@@ -69,6 +76,8 @@ export function createMainWindow(): BrowserWindow {
     }
   })
 
+  setMainWindowRef(mainWindow)
+
   if (windowState.isMaximized) {
     mainWindow.maximize()
   }
@@ -97,15 +106,18 @@ export function createMainWindow(): BrowserWindow {
   // Use `closed` (not `close`) so a canceled beforeunload confirm leaves outputs open.
   mainWindow.on('closed', () => {
     mainWindow = null
+    setMainWindowRef(null)
     closeSecondaryWindows()
   })
 
+  installWorkspacePopoutWindowHandler(mainWindow)
+
   // HMR for renderer base on electron-vite cli.
-  // Load the remote URL for development or the local html file for production.
+  // Packaged builds use the loopback renderer origin (VRS-195 pop-out same-origin contract).
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
-    mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+    mainWindow.loadURL(getRendererIndexUrl())
   }
 
   return mainWindow
@@ -426,9 +438,12 @@ export function createStreamWindow(
   return streamWindow
 }
 
-/** Destroy every remaining window (stage / audience / stream / splash). Safe if already gone. */
+/** Destroy dedicated output windows; workspace pop-outs redock first (VRS-195). */
 export function closeSecondaryWindows(): void {
+  closeAllWorkspacePopouts({ redock: true })
   for (const win of BrowserWindow.getAllWindows()) {
+    if (win === mainWindow) continue
+    if (isWorkspacePopoutWindow(win)) continue
     if (!win.isDestroyed()) {
       win.destroy()
     }

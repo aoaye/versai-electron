@@ -22,7 +22,7 @@ export type WorkspaceTabContextMenuItem = BuiltInContextMenuItem | ReactContextM
 
 /**
  * Resolve context-menu items with a live hide callback bound to the panel.
- * Excludes popout / closeAll / closeOthers (destructive for live production).
+ * Excludes closeAll / closeOthers (destructive for live production).
  */
 export function resolveWorkspaceTabContextMenuItems(
   panel: IDockviewPanel,
@@ -33,6 +33,7 @@ export function resolveWorkspaceTabContextMenuItems(
   const items: WorkspaceTabContextMenuItem[] = []
   if (def.maximizable) items.push('maximize')
   if (def.floatable) items.push('float')
+  if (def.popOutEligible) items.push('popout')
   if (def.closePolicy === 'hide') {
     if (items.length > 0) items.push('separator')
     items.push({
@@ -52,6 +53,7 @@ export function describeWorkspaceTabContextMenu(
   const items: Array<string | { label: string }> = []
   if (def.maximizable) items.push('maximize')
   if (def.floatable) items.push('float')
+  if (def.popOutEligible) items.push('popout')
   if (def.closePolicy === 'hide') {
     if (items.length > 0) items.push('separator')
     items.push({ label: 'Hide' })
