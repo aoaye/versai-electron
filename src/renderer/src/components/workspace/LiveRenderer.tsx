@@ -12,6 +12,7 @@ import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
 import { OutputModeOverlays } from './OutputModeOverlays'
 import { useMediaPlaybackFollower } from '../../hooks/useMediaPlaybackFollower'
+import { useAudioRoutingMediaAttach } from '../../hooks/useAudioRoutingMediaAttach'
 import { getSlideStageContentProps, shouldRenderSlideContent } from '../../utils/outputRenderGuards'
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
@@ -47,6 +48,7 @@ export function LiveRenderer({
   liveVideoRef,
   liveAudioRef,
   compact = false,
+  muteProgramAudio = false,
   onMediaLoadedMetadata
 }: {
   payload: AudiencePayload
@@ -55,6 +57,8 @@ export function LiveRenderer({
   liveAudioRef?: React.RefObject<HTMLAudioElement | null>
   /** In-app miniature: size like Output Preview, not viewport-fullscreen vw units */
   compact?: boolean
+  /** Audience / secondary windows: silence HTML media; operator interface owns program audio. */
+  muteProgramAudio?: boolean
   onMediaLoadedMetadata?: (e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>) => void
 }): React.JSX.Element {
   const {
@@ -87,6 +91,8 @@ export function LiveRenderer({
 
   useMediaPlaybackFollower(liveVideoRef ?? { current: null }, playback)
   useMediaPlaybackFollower(liveAudioRef ?? { current: null }, playback)
+  useAudioRoutingMediaAttach(liveVideoRef, liveBackgroundMedia)
+  useAudioRoutingMediaAttach(liveAudioRef, liveBackgroundMedia)
 
   // Release live follower decoders on path clear/change / unmount (covers output windows) (VRS-068)
   useEffect(() => {
@@ -183,7 +189,7 @@ export function LiveRenderer({
             className="absolute inset-0 z-0 w-full h-full object-cover"
             src={toLocalFileUrl(normalizedPath)}
             loop={playback?.isLooping ?? true}
-            muted={playback?.isMuted ?? false}
+            muted={muteProgramAudio || (playback?.isMuted ?? false)}
             playsInline
             onLoadedMetadata={onMediaLoadedMetadata}
           />
@@ -197,7 +203,7 @@ export function LiveRenderer({
             ref={liveAudioRef}
             src={toLocalFileUrl(normalizedPath)}
             loop={playback?.isLooping ?? true}
-            muted={playback?.isMuted ?? false}
+            muted={muteProgramAudio || (playback?.isMuted ?? false)}
             onLoadedMetadata={onMediaLoadedMetadata}
           />
         )

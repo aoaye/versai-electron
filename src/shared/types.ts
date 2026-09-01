@@ -350,6 +350,11 @@ export interface AppSettings {
    */
   stageRoutes?: import('./stageRoutes/types').StageRouteLibrary
   /**
+   * One-device multichannel output routing library (VRS-181).
+   * Activation gated by `audio.routing.multichannel` (soft until VRS-187).
+   */
+  audioRouting?: import('./audioRouting').AudioRoutingLibrary
+  /**
    * NDI High Bandwidth SDR send profile (VRS-179). Independent of Stream
    * capture-window enable; linux/x64 only until other platforms PASS VRS-178.
    */
@@ -651,6 +656,24 @@ export {
   normalizeNdiOutputSettings,
   resolveHonestNdiPhase
 } from './ndi'
+
+export type {
+  AudioRouteMapping,
+  AudioRoutingDeviceIdentity,
+  AudioRoutingEnginePhase,
+  AudioRoutingEngineStatus,
+  AudioRoutingLibrary,
+  AudioRoutingProfile,
+  AudioSourceBusId
+} from './audioRouting'
+export {
+  AUDIO_ROUTING_FORMAT_VERSION,
+  AUDIO_ROUTING_MULTICHANNEL_CAPABILITY,
+  AUDIO_SOURCE_BUSES,
+  defaultAudioRoutingLibrary,
+  isAudioRoutingActivationAllowed,
+  normaliseAudioRoutingLibrary
+} from './audioRouting'
 
 export type {
   ApplySplitRulesOptions,

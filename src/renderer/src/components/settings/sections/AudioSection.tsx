@@ -25,6 +25,7 @@ import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { LevelMeter } from '../LevelMeter'
 import { ChannelTopologyInspector } from '../../audio/ChannelTopologyInspector'
+import { AudioRoutingMatrix } from '../../audio/AudioRoutingMatrix'
 import { audioCaptureService } from '../../../audio/audioCaptureService'
 
 export interface AudioSectionProps {
@@ -70,6 +71,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     timeCodeUserOffsetUs,
     timeCodeFreewheelMs,
     timeCodeDiagnosticsEnabled,
+    audioRouting,
     updateSettings
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
@@ -392,6 +394,20 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             }
           />
         ) : null}
+      </SettingsRow>
+
+      <SettingsRow id="audio-routing-matrix" visible={show('audio-routing-matrix')}>
+        <span className="text-xs font-semibold text-text-secondary">
+          Multichannel output routing
+        </span>
+        <p className="text-[10px] text-text-muted mb-2xs">
+          Map Main / Click / Cue / stems to one physical interface. Device loss silences routed
+          audio without falling back to the OS default.
+        </p>
+        <AudioRoutingMatrix
+          library={audioRouting}
+          onChange={(next) => void updateSettings({ audioRouting: next })}
+        />
       </SettingsRow>
 
       <SettingsRow id="live-audio-processing" visible={show('live-audio-processing')}>

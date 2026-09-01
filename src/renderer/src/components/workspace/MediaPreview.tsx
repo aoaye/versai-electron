@@ -19,6 +19,7 @@ import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
 import { getSlideStageContentProps } from '../../utils/outputRenderGuards'
 import { Button } from '../ui'
+import { useAudioRoutingMediaAttach } from '../../hooks/useAudioRoutingMediaAttach'
 
 export interface MediaPreviewProps {
   mediaPath: string
@@ -48,6 +49,8 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
+  useAudioRoutingMediaAttach(videoRef)
+  useAudioRoutingMediaAttach(audioRef)
 
   const playback = useMediaStore((s) => s.playback)
   const liveBackgroundMedia = useMediaStore((s) => s.liveBackgroundMedia)
