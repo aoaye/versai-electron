@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-195  
 **Epic:** 35 — Dockable Workspace & UI Refresh  
-**Status:** In progress  
+**Status:** Complete  
 **Updated:** 2026-09-01
 
 ---
@@ -61,3 +61,13 @@ Gates: `npm run typecheck`, `npm run lint`, `npm test` (1796 passed).
 | Architecture | PASS — Separate registry from outputs; shared types in `src/shared`            |
 | Consistency  | PASS — Reuses display IPC, preload bridge, Dockview `popoutGroups`             |
 | **Overall**  | **PASS**                                                                       |
+
+---
+
+## Completion Summary
+
+Merged via squash PR [#139](https://github.com/aoaye/versai-electron/pull/139) on 2026-09-01 (`3dff94feb3b5d11605ec0c6d3e9361bc871192d3`). CI `build-and-test` passed.
+
+**Shipped:** Managed Dockview workspace pop-outs across monitors (loopback renderer origin in prod, allowlisted `setWindowOpenHandler`, pop-out registry separate from Audience/Stage/Stream, bounds persist/clamp/recovery, shutdown redock).
+
+**Gates:** typecheck, lint, test, CI — pass.

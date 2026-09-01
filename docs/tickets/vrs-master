@@ -1137,7 +1137,7 @@ collapse flags, and left order once, recover corrupt/future state safely, and ad
 Add Default/Live Operation, Planning & Editing, Scripture, Media, and exact-restoring Editor Focus layouts plus
 named user preset CRUD. Applying a layout changes placement and visibility only, never working content.
 
-### VRS-195 — Pop Workspace Groups Out Across Monitors Safely
+### VRS-195 — Pop Workspace Groups Out Across Monitors Safely (Complete)
 
 Integrate Dockview pop-outs through managed allowlisted Electron child windows, owner-document-aware UI, persisted
 and clamped display bounds, hotplug/open-failure recovery, safe redocking, and strict separation from output windows.
