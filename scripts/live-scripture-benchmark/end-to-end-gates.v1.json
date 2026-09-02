@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "evidenceDesignation": "synthetic-regression",
+  "notes": "Frozen before held-out/packaged runs. Regression tripwires only. Automation thresholds remain VRS-216 exclusive.",
+  "automation": {
+    "allowAutoSelect": false,
+    "allowAutoDisplayScripture": false
+  },
+  "consumes": {
+    "promotionThresholds": "promotion-thresholds.v1.json",
+    "semanticReadiness": "semantic-readiness-gates.v1.json",
+    "asrProfiles": "../live-transcription-benchmark/profile-gates.v1.json",
+    "mlContention": "../live-ml-contention/thresholds.v1.json"
+  },
+  "minimums": {
+    "development": {
+      "minCaseCount": 8,
+      "minPerScenarioClass": 1,
+      "requiredScenarioClasses": [
+        "explicit_ref",
+        "paraphrase",
+        "noisy",
+        "revised",
+        "long_session",
+        "wrong_book",
+        "semantic_unavailable",
+        "semantic_late",
+        "manual_override"
+      ]
+    },
+    "heldOut": {
+      "minCaseCount": 0,
+      "uncertaintyNote": "Held-out corpus and packaged profiles are manual until consented fixtures land."
+    }
+  },
+  "stages": {
+    "commitDelayMs": { "maxP95": 2500 },
+    "retrieval": { "minRecallAt5": 0.5, "maxP95Ms": 400 },
+    "cards": { "minPrecision": 0.5, "minRecall": 0.4, "maxChurnPerMin": 12 },
+    "endToEnd": { "maxTimeToUsefulMs": 8000, "minAbstentionPrecision": 0.8 }
+  },
+  "packagedProfiles": [],
+  "vrs216Export": {
+    "traceSchema": "live-scripture-e2e-trace.v1",
+    "thresholdAuthority": "vrs-216"
+  }
+}

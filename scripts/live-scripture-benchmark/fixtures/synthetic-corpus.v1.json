@@ -1,0 +1,594 @@
+{
+  "version": 1,
+  "provenance": {
+    "source": "synthetic",
+    "description": "Synthetic hypothesis/snapshot fixtures for live scripture e2e regression. Not field calibration.",
+    "createdAt": "2026-09-02T00:00:00.000Z",
+    "licence": "internal-synthetic"
+  },
+  "cases": [
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_explicit_john_3_16",
+      "description": "Explicit spoken reference promotes John 3:16 without Live mutation",
+      "scenarioClass": "explicit_ref",
+      "events": [
+        {
+          "tMs": 0,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": ""
+            },
+            "revision": null,
+            "policyId": "local-agreement-2"
+          }
+        },
+        {
+          "tMs": 1200,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "john three sixteen",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "john three sixteen"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "john three sixteen"
+            },
+            "policyId": "local-agreement-2"
+          }
+        },
+        {
+          "tMs": 2000,
+          "kind": "operator",
+          "type": "accept",
+          "refId": "JHN.3.16"
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 1000,
+            "endMs": 5000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": "JHN.3.16",
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "john three sixteen": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_paraphrase_loved_world",
+      "description": "Paraphrase of John 3:16 promotes via semantic rank-1",
+      "scenarioClass": "paraphrase",
+      "events": [
+        {
+          "tMs": 800,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "god so loved the world",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "god so loved the world"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "god so loved the world"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 500,
+            "endMs": 4000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "god so loved the world": {
+          "semanticOutcome": "included",
+          "latencyMs": 18,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.02,
+              "sources": ["semantic"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "semantic": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_noisy_partial_ref",
+      "description": "Noisy partial reference still recovers John 3:16",
+      "scenarioClass": "noisy",
+      "events": [
+        {
+          "tMs": 900,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "uh john three uh sixteen",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "uh john three uh sixteen"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "uh john three uh sixteen"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 500,
+            "endMs": 4000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "uh john three uh sixteen": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_revised_correction",
+      "description": "Revision from wrong book to John 3:16",
+      "scenarioClass": "revised",
+      "events": [
+        {
+          "tMs": 400,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "genesis one one",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "genesis one one"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "genesis one one"
+            },
+            "policyId": "local-agreement-2"
+          }
+        },
+        {
+          "tMs": 1400,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "john three sixteen",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "john three sixteen"
+            },
+            "revision": {
+              "previousCommitted": "genesis one one",
+              "committedText": "john three sixteen"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 1200,
+            "endMs": 5000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "genesis one one": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "GEN.1.1",
+              "spanEndVerseId": "GEN.1.1",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        },
+        "john three sixteen": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_long_session_second_ref",
+      "description": "Long session later mention remains useful",
+      "scenarioClass": "long_session",
+      "events": [
+        {
+          "tMs": 1000,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "psalm twenty three one",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "psalm twenty three one"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "psalm twenty three one"
+            },
+            "policyId": "local-agreement-2"
+          }
+        },
+        {
+          "tMs": 45000,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "psalm twenty three one and later john three sixteen",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "psalm twenty three one and later john three sixteen"
+            },
+            "revision": {
+              "previousCommitted": "psalm twenty three one",
+              "committedText": "psalm twenty three one and later john three sixteen"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 40000,
+            "endMs": 50000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "psalm twenty three one": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "PSA.23.1",
+              "spanEndVerseId": "PSA.23.1",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        },
+        "psalm twenty three one and later john three sixteen": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_wrong_book_abstain",
+      "description": "Wrong-book language abstains without a useful card",
+      "scenarioClass": "wrong_book",
+      "events": [
+        {
+          "tMs": 700,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "the hobbit chapter one",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "the hobbit chapter one"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "the hobbit chapter one"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "the hobbit chapter one": {
+          "semanticOutcome": "included",
+          "latencyMs": 8,
+          "candidates": []
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_semantic_unavailable_abstain",
+      "description": "Semantic unavailable yields diagnosable abstention",
+      "scenarioClass": "semantic_unavailable",
+      "events": [
+        {
+          "tMs": 500,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "god so loved the world",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "god so loved the world"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "god so loved the world"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "god so loved the world": {
+          "semanticOutcome": "unavailable",
+          "latencyMs": 1,
+          "candidates": []
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_semantic_late_still_useful",
+      "description": "Late semantic response still lands inside the useful window",
+      "scenarioClass": "semantic_late",
+      "events": [
+        {
+          "tMs": 600,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "for god so loved",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "for god so loved"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "for god so loved"
+            },
+            "policyId": "local-agreement-2"
+          }
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 500,
+            "endMs": 5000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "for god so loved": {
+          "semanticOutcome": "included",
+          "latencyMs": 350,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.02,
+              "sources": ["semantic"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "semantic": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "entryMode": "snapshots",
+      "split": "development",
+      "id": "dev_manual_override_dismiss",
+      "description": "Operator dismisses without mutating Live",
+      "scenarioClass": "manual_override",
+      "events": [
+        {
+          "tMs": 500,
+          "kind": "snapshot",
+          "snapshot": {
+            "display": {
+              "committedText": "john three sixteen",
+              "provisionalTail": ""
+            },
+            "retrieval": {
+              "committedText": "john three sixteen"
+            },
+            "revision": {
+              "previousCommitted": "",
+              "committedText": "john three sixteen"
+            },
+            "policyId": "local-agreement-2"
+          }
+        },
+        {
+          "tMs": 1500,
+          "kind": "operator",
+          "type": "dismiss",
+          "refId": "JHN.3.16"
+        }
+      ],
+      "expected": {
+        "usefulWindows": [
+          {
+            "startMs": 400,
+            "endMs": 3000,
+            "acceptableCanonicalVerseIds": ["JHN.3.16"]
+          }
+        ],
+        "factualOutcome": {
+          "previewRefId": null,
+          "liveRefId": null
+        }
+      },
+      "retrievalByQuery": {
+        "john three sixteen": {
+          "semanticOutcome": "included",
+          "latencyMs": 10,
+          "candidates": [
+            {
+              "canonicalVerseId": "JHN.3.16",
+              "spanEndVerseId": "JHN.3.16",
+              "score": 0.05,
+              "sources": ["reference"],
+              "chunkIds": [],
+              "sourceRanks": {
+                "reference": 1
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
