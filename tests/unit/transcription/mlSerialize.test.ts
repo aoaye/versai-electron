@@ -249,9 +249,9 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     )
     await delay(5)
 
+    const embed = scheduleMl({ class: 'embedding' }, async () => 'embed')
     const asrStarted = Date.now()
     const asr = scheduleMl({ class: 'asr' }, async () => 'asr')
-    const embed = scheduleMl({ class: 'embedding' }, async () => 'embed')
 
     const cancelStarted = Date.now()
     await expect(embed).rejects.toBeInstanceOf(MlJobCancelledError)
