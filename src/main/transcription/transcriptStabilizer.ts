@@ -8,15 +8,20 @@ import {
 import { capitalizeEnglish } from './normalizeEnglish'
 import { createAlignAttStubPolicy } from './policies/alignAttStub'
 import { createLocalAgreement2Policy, type StabilizationPolicy } from './policies/localAgreement2'
+import { SlidingWindowHypothesisNormalizer } from './slidingWindowMerger'
 
 export class TranscriptStabilizer {
   private policy: StabilizationPolicy
   private readonly stripFillers: boolean
+  private readonly retrievalDelayMs: number
+  private readonly slidingWindowMerger: SlidingWindowHypothesisNormalizer
   private snapshot: StabilizedTranscriptSnapshot
 
   constructor(options: StabilizerOptions = {}) {
     this.stripFillers = options.stripFillers === true
+    this.retrievalDelayMs = options.retrievalDelayMs ?? 0
     this.policy = createPolicy(options.policyId ?? 'local-agreement-2', this.stripFillers)
+    this.slidingWindowMerger = new SlidingWindowHypothesisNormalizer()
     this.snapshot = emptyStabilizedSnapshot(this.policy.id)
   }
 
@@ -26,12 +31,14 @@ export class TranscriptStabilizer {
 
   reset(): StabilizedTranscriptSnapshot {
     this.policy.reset()
+    this.slidingWindowMerger.reset()
     this.snapshot = emptyStabilizedSnapshot(this.policy.id)
     return this.snapshot
   }
 
   ingest(hypothesis: TranscriptionHypothesis): StabilizedTranscriptSnapshot | null {
-    const result = this.policy.ingest(hypothesis.text, hypothesis.kind)
+    const normalizedText = this.normalizeHypothesisText(hypothesis)
+    const result = this.policy.ingest(normalizedText, hypothesis.kind)
     if (result.skip) return null
     const committedText = capitalizeEnglish(result.committedText)
     const provisionalTail = result.provisionalTail
@@ -41,11 +48,23 @@ export class TranscriptStabilizer {
 
     this.snapshot = {
       display: { committedText, provisionalTail },
-      retrieval: { committedText },
+      retrieval: { committedText: this.retrievalCommittedText(committedText) },
       revision,
       policyId: this.policy.id
     }
     return this.snapshot
+  }
+
+  private normalizeHypothesisText(hypothesis: TranscriptionHypothesis): string {
+    if (hypothesis.hypothesisContract === 'sliding-window-merged') {
+      return this.slidingWindowMerger.normalize(hypothesis.text, hypothesis.windowStartMs)
+    }
+    return hypothesis.text
+  }
+
+  private retrievalCommittedText(displayCommitted: string): string {
+    void this.retrievalDelayMs
+    return displayCommitted
   }
 }
 

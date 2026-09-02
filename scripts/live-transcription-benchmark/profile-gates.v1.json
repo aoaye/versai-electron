@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Regression-only synthetic gates for VRS-314 factorial profiles. Held-out worship fixtures require manual runs.",
+  "minimumCohorts": {
+    "utterances": 24,
+    "speakers": 3,
+    "sessions": 2
+  },
+  "profiles": {
+    "moonshine-base-unified-2000-v1": {
+      "maxWordErrorRate": 0.18,
+      "maxEntityErrorRate": 0.12,
+      "maxP95LatencyMs": 900,
+      "maxSustainedRtf": 0.85,
+      "maxPeakRssBytes": 2147483648,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "moonshine-tiny-unified-500-v1": {
+      "maxWordErrorRate": 0.28,
+      "maxEntityErrorRate": 0.2,
+      "maxP95LatencyMs": 450,
+      "maxSustainedRtf": 0.55,
+      "maxPeakRssBytes": 1610612736,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "moonshine-tiny-display-500-v1": {
+      "maxWordErrorRate": 0.3,
+      "maxEntityErrorRate": 0.22,
+      "maxP95LatencyMs": 400,
+      "maxSustainedRtf": 0.5,
+      "maxPeakRssBytes": 1610612736,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "moonshine-base-retrieval-2000-v1": {
+      "maxWordErrorRate": 0.2,
+      "maxEntityErrorRate": 0.14,
+      "maxP95LatencyMs": 950,
+      "maxSustainedRtf": 0.9,
+      "maxPeakRssBytes": 2147483648,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
+    "whisper-tiny-en-unified-2000-v1": {
+      "maxWordErrorRate": 0.22,
+      "maxEntityErrorRate": 0.16,
+      "maxP95LatencyMs": 1200,
+      "maxSustainedRtf": 1.1,
+      "maxPeakRssBytes": 2147483648,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    }
+  },
+  "twoTier": {
+    "displayProfileId": "moonshine-tiny-display-500-v1",
+    "retrievalProfileId": "moonshine-base-retrieval-2000-v1",
+    "maxRetrievalWerDeltaVsUnified": 0.05
+  }
+}

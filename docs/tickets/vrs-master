@@ -1852,7 +1852,7 @@ concurrent workload tests.
 Create a fresh tracker per case and replace invalid endpoint/default/macro metrics with versioned weighted coverage,
 recovery, abstention, latency, and actual-correctness calibration before any lyric field decision.
 
-### VRS-314 — Align English ASR Scheduling and Stabilization
+### VRS-314 — Align English ASR Scheduling and Stabilization (In progress)
 
 Make scheduler hypotheses compatible with stabilization, measure VRS-134's display/retrieval two-tier policy, and
 separate Moonshine model-size effects from context-window effects while retaining the current 2000 ms default until
