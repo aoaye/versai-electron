@@ -21,6 +21,7 @@ import {
 } from '../../shared/retrieval/retrievalProfile'
 import type { SemanticOutcome, SemanticReadiness } from '../../shared/retrieval/semanticReadiness'
 import { readinessToOutcome } from '../../shared/retrieval/semanticReadiness'
+import { isSemanticEnrichmentAllowedForMlContention } from '../../shared/transcription/mlContentionGates'
 
 export interface RetrievalSearchOptions {
   query: string
@@ -38,6 +39,9 @@ export interface RetrievalSearchOptions {
   limit?: number
   semanticK?: number
   includeFusionDebug?: boolean
+  /** Cancel older queued live embedding work with the same key (VRS-323). */
+  supersedeKey?: string
+  signal?: AbortSignal
 }
 
 export interface RetrievalEngineDeps {
@@ -50,7 +54,11 @@ export interface RetrievalEngineDeps {
    * - throws → failed
    * - `SourceHit[]` → included (may be empty)
    */
-  semanticSearch: (query: string, k: number) => Promise<SourceHit[] | null>
+  semanticSearch: (
+    query: string,
+    k: number,
+    options?: { supersedeKey?: string; signal?: AbortSignal }
+  ) => Promise<SourceHit[] | null>
   getOrdinal: (canonicalVerseId: string) => number | null
   /** Optional preflight — when not ready, skip the semantic wait (VRS-316). */
   getSemanticReadiness?: () => SemanticReadiness | Promise<SemanticReadiness>
@@ -158,13 +166,20 @@ export function mapSemanticHitsToVerses(
   return mapped
 }
 
-async function semanticToSourceHits(query: string, k: number): Promise<SourceHit[] | null> {
+async function semanticToSourceHits(
+  query: string,
+  k: number,
+  options?: { supersedeKey?: string; signal?: AbortSignal }
+): Promise<SourceHit[] | null> {
   const manager = await getModelManager()
   const service = await getIndexService()
   if (!service.getActive()) {
     return null
   }
-  const embedded = await manager.embedWithActive([query], 'query')
+  const embedded = await manager.embedWithActive([query], 'query', {
+    supersedeKey: options?.supersedeKey,
+    signal: options?.signal
+  })
   const vector = embedded.vectors[0]
   if (!vector) return []
   const record = service.getActiveRecord()
@@ -182,6 +197,9 @@ async function semanticToSourceHits(query: string, k: number): Promise<SourceHit
 }
 
 async function productionSemanticReadiness(): Promise<SemanticReadiness> {
+  if (!isSemanticEnrichmentAllowedForMlContention()) {
+    return 'unavailable'
+  }
   const service = await getIndexService()
   if (service.getActive()) return 'ready'
   return 'unavailable'
@@ -236,8 +254,13 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       if (readiness !== 'ready') {
         semanticOutcome = readinessToOutcome(readiness)
       } else {
+        const liveSupersedeKey =
+          options.supersedeKey ?? (surface === 'live' ? 'live-semantic' : undefined)
         const raced = await raceSemanticSearch(
-          deps.semanticSearch(query, semanticK),
+          deps.semanticSearch(query, semanticK, {
+            supersedeKey: liveSupersedeKey,
+            signal: options.signal
+          }),
           profile.semanticTimeoutMs
         )
         if (raced.kind === 'ok') {

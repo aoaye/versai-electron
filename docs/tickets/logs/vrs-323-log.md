@@ -25,7 +25,18 @@
 
 Priority ordering, stale cancel, overflow, failure release, gate schema, host still blocks embeds during ASR hold.
 
-## Implementation notes
+## Implementation Review — iteration 1
 
-- Packaged hardware concurrent evidence remains manual/opt-in; frozen gates record `onGateFail: disable_semantic_enrichment`.
-- CI covers synthetic scheduler behaviour + threshold schema only.
+**Date:** 2026-09-02  
+**Verdict:** CHANGES_REQUIRED
+
+Gaps: diagnostics lacked `profile`; live path omitted `supersedeKey`; packaged `onGateFail` was JSON-only;
+priorities duplicated vs thresholds; missing abort / synthetic budget / structured-gen priority tests.
+
+## Implementation Review — iteration 2 fixes
+
+- Diagnostics include `profile.policyVersion` + `hardwareClass`.
+- Shared runtime thresholds JSON + `mlContentionGates` (fail-closed enrichment until packaged pass).
+- Live retrieval passes `supersedeKey: 'live-semantic'` into `embedWithActive`.
+- Scripts freeze file kept in sync with shared copy via unit assertion.
+- Tests: abort, structured-gen vs embed priority, synthetic CI budgets, enrichment gate, live supersedeKey.

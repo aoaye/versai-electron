@@ -3,16 +3,16 @@
  * Preserves single-runner exclusion while giving ASR priority over queued embeddings.
  */
 
-export type MlJobClass = 'asr' | 'embedding' | 'model-lifecycle' | 'structured-gen'
+import {
+  DEFAULT_MAX_QUEUED_EMBEDDINGS,
+  getActiveMlHardwareClass,
+  ML_CONTENTION_POLICY_VERSION,
+  ML_JOB_PRIORITIES,
+  type MlJobClass
+} from '../../shared/transcription/mlContentionGates'
 
-export const ML_JOB_PRIORITIES: Record<MlJobClass, number> = {
-  asr: 100,
-  'model-lifecycle': 80,
-  'structured-gen': 50,
-  embedding: 10
-}
-
-export const DEFAULT_MAX_QUEUED_EMBEDDINGS = 8
+export type { MlJobClass }
+export { DEFAULT_MAX_QUEUED_EMBEDDINGS, ML_JOB_PRIORITIES }
 
 export interface ScheduleMlOptions {
   class: MlJobClass
@@ -22,6 +22,10 @@ export interface ScheduleMlOptions {
 }
 
 export interface MlSchedulerDiagnostics {
+  profile: {
+    policyVersion: string
+    hardwareClass: string | null
+  }
   queueDepth: number
   queueDepthByClass: Record<MlJobClass, number>
   activeJob: {
@@ -167,6 +171,10 @@ export function getMlSchedulerDiagnostics(): MlSchedulerDiagnostics {
     queueDepthByClass[job.class] += 1
   }
   return {
+    profile: {
+      policyVersion: ML_CONTENTION_POLICY_VERSION,
+      hardwareClass: getActiveMlHardwareClass()
+    },
     queueDepth: queue.length,
     queueDepthByClass,
     activeJob:

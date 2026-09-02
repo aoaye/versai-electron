@@ -9,8 +9,23 @@ import {
   setMaxQueuedEmbeddingsForTests,
   withMlLock
 } from '../../../src/main/transcription/mlSerialize'
+import {
+  DEFAULT_MAX_QUEUED_EMBEDDINGS,
+  getMlContentionThresholds,
+  isSemanticEnrichmentAllowedForMlContention,
+  ML_CONTENTION_CI,
+  ML_CONTENTION_POLICY_VERSION,
+  ML_JOB_PRIORITIES,
+  resetMlContentionPolicyForTests,
+  setActiveMlHardwareClass,
+  setPackagedMlContentionGatePassed
+} from '../../../src/shared/transcription/mlContentionGates'
 
 const gatesPath = join(__dirname, '../../../scripts/live-ml-contention/thresholds.v1.json')
+const sharedGatesPath = join(
+  __dirname,
+  '../../../src/shared/transcription/mlContentionThresholds.v1.json'
+)
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -19,6 +34,7 @@ function delay(ms: number): Promise<void> {
 describe('mlSerialize scheduler (VRS-323)', () => {
   beforeEach(() => {
     resetMlSchedulerForTests()
+    resetMlContentionPolicyForTests()
   })
 
   it('runs jobs mutually exclusively in FIFO order for the same class', async () => {
@@ -56,12 +72,36 @@ describe('mlSerialize scheduler (VRS-323)', () => {
       order.push('asr')
     })
 
-    // ASR cancels the queued embed before either runs after the hold.
     await expect(embed).rejects.toBeInstanceOf(MlJobCancelledError)
     releaseHold?.()
     await hold
     await asr
     expect(order).toEqual(['asr'])
+  })
+
+  it('runs structured-gen ahead of queued embeddings without cancelling them', async () => {
+    let releaseHold: (() => void) | undefined
+    const hold = scheduleMl(
+      { class: 'asr' },
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHold = resolve
+        })
+    )
+    await delay(5)
+
+    const order: string[] = []
+    const embed = scheduleMl({ class: 'embedding' }, async () => {
+      order.push('embed')
+    })
+    const structured = scheduleMl({ class: 'structured-gen' }, async () => {
+      order.push('structured')
+    })
+
+    releaseHold?.()
+    await hold
+    await Promise.all([embed, structured])
+    expect(order).toEqual(['structured', 'embed'])
   })
 
   it('cancels stale queued embeddings with the same supersedeKey', async () => {
@@ -109,6 +149,30 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     await expect(Promise.all([keepA, freshB, keepC])).resolves.toEqual(['a', 'fresh-b', 'c'])
   })
 
+  it('cancels queued work when AbortSignal fires before run', async () => {
+    let releaseHold: (() => void) | undefined
+    const hold = scheduleMl(
+      { class: 'asr' },
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHold = resolve
+        })
+    )
+    await delay(5)
+
+    const controller = new AbortController()
+    const embed = scheduleMl(
+      { class: 'embedding', signal: controller.signal },
+      async () => 'should-not-run'
+    )
+    controller.abort()
+    await expect(embed).rejects.toBeInstanceOf(MlJobCancelledError)
+
+    releaseHold?.()
+    await hold
+    await expect(scheduleMl({ class: 'embedding' }, async () => 'ok')).resolves.toBe('ok')
+  })
+
   it('rejects overflowed embedding enqueue without leaking the lock', async () => {
     setMaxQueuedEmbeddingsForTests(1)
     let releaseHold: (() => void) | undefined
@@ -143,7 +207,8 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     )
   })
 
-  it('exposes queue diagnostics for depth, wait, cancel, and active job', async () => {
+  it('exposes queue diagnostics including policy profile', async () => {
+    setActiveMlHardwareClass('mid')
     let releaseHold: (() => void) | undefined
     const hold = scheduleMl(
       { class: 'asr' },
@@ -154,6 +219,10 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     )
     await delay(5)
     expect(getMlSchedulerDiagnostics().activeJob?.class).toBe('asr')
+    expect(getMlSchedulerDiagnostics().profile).toEqual({
+      policyVersion: ML_CONTENTION_POLICY_VERSION,
+      hardwareClass: 'mid'
+    })
 
     const embed = scheduleMl({ class: 'embedding' }, async () => 'e')
     expect(getMlSchedulerDiagnostics().queueDepth).toBe(1)
@@ -169,18 +238,78 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     expect(diag.activeJob).toBeNull()
   })
 
+  it('keeps ASR wait and embed cancel within synthetic CI budgets', async () => {
+    let releaseHold: (() => void) | undefined
+    const hold = scheduleMl(
+      { class: 'embedding' },
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHold = resolve
+        })
+    )
+    await delay(5)
+
+    const asrStarted = Date.now()
+    const asr = scheduleMl({ class: 'asr' }, async () => 'asr')
+    const embed = scheduleMl({ class: 'embedding' }, async () => 'embed')
+
+    const cancelStarted = Date.now()
+    await expect(embed).rejects.toBeInstanceOf(MlJobCancelledError)
+    expect(Date.now() - cancelStarted).toBeLessThanOrEqual(
+      ML_CONTENTION_CI.maxEmbedCancelMsSynthetic
+    )
+
+    releaseHold?.()
+    await hold
+    await asr
+    expect(Date.now() - asrStarted).toBeLessThanOrEqual(ML_CONTENTION_CI.maxAsrWaitMsSynthetic + 30)
+    expect(getMlSchedulerDiagnostics().lastWaitMs ?? 0).toBeLessThanOrEqual(
+      ML_CONTENTION_CI.maxAsrWaitMsSynthetic
+    )
+  })
+
   it('withMlLock defaults to embedding class', async () => {
     await expect(withMlLock(async () => 7)).resolves.toBe(7)
   })
 })
 
+describe('mlContentionGates (VRS-323)', () => {
+  beforeEach(() => {
+    resetMlContentionPolicyForTests()
+  })
+
+  it('disables semantic enrichment until packaged contention gate passes', () => {
+    expect(isSemanticEnrichmentAllowedForMlContention()).toBe(false)
+    setPackagedMlContentionGatePassed(true)
+    expect(isSemanticEnrichmentAllowedForMlContention()).toBe(true)
+  })
+
+  it('loads scheduler bounds from the frozen thresholds JSON', () => {
+    const thresholds = getMlContentionThresholds()
+    expect(DEFAULT_MAX_QUEUED_EMBEDDINGS).toBe(thresholds.scheduler.maxQueuedEmbeddings)
+    expect(ML_JOB_PRIORITIES.asr).toBe(thresholds.scheduler.priorities.asr)
+    expect(ML_JOB_PRIORITIES.embedding).toBe(thresholds.scheduler.priorities.embedding)
+  })
+})
+
 describe('live-ml-contention thresholds.v1.json (VRS-323)', () => {
+  it('keeps scripts freeze file identical to the shared runtime copy', () => {
+    const scripts = readFileSync(gatesPath, 'utf8')
+    const shared = readFileSync(sharedGatesPath, 'utf8')
+    expect(JSON.parse(scripts)).toEqual(JSON.parse(shared))
+  })
+
   it('freezes hardware-class gates without enabling automation', () => {
     const gates = JSON.parse(readFileSync(gatesPath, 'utf8')) as {
       schemaVersion: number
       policyVersion: string
       automation: { allowAutoSelect: boolean; allowAutoDisplayScripture: boolean }
-      ci: { maxQueueDepth: number; requireStaleEmbedCancelBeforeRun: boolean }
+      ci: {
+        maxQueueDepth: number
+        maxAsrWaitMsSynthetic: number
+        maxEmbedCancelMsSynthetic: number
+        requireStaleEmbedCancelBeforeRun: boolean
+      }
       scheduler: { maxQueuedEmbeddings: number; priorities: Record<string, number> }
       hardwareClasses: Record<
         string,
@@ -199,6 +328,8 @@ describe('live-ml-contention thresholds.v1.json (VRS-323)', () => {
     expect(gates.automation.allowAutoSelect).toBe(false)
     expect(gates.automation.allowAutoDisplayScripture).toBe(false)
     expect(gates.ci.requireStaleEmbedCancelBeforeRun).toBe(true)
+    expect(gates.ci.maxAsrWaitMsSynthetic).toBeGreaterThan(0)
+    expect(gates.ci.maxEmbedCancelMsSynthetic).toBeGreaterThan(0)
     expect(gates.scheduler.maxQueuedEmbeddings).toBe(8)
     expect(gates.scheduler.priorities.asr).toBeGreaterThan(gates.scheduler.priorities.embedding)
     for (const cls of ['low', 'mid', 'high'] as const) {
