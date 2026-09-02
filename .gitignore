@@ -52,3 +52,4 @@ Thumbs.db
 # Dual-ABI better-sqlite3 addons (built by scripts/ensure-sqlite-native-bindings.mjs)
 native/better-sqlite3/*.node
 
+*.tsbuildinfo
