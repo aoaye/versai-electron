@@ -10,7 +10,7 @@ import {
   importHuggingfaceTransformers,
   wrapTransformersLoadError
 } from '../ml/huggingfaceTransformers'
-import { withMlLock } from './mlSerialize'
+import { scheduleMl } from './mlSerialize'
 
 export type AsrFn = (pcm: Float32Array, sampleRate: number) => Promise<string>
 
@@ -42,7 +42,9 @@ export const createTransformersAsr: CreateAsrFn = async (config) => {
 
   const asr = await pipeline('automatic-speech-recognition', config.modelId)
   return async (pcm, sampleRate) => {
-    const result = await withMlLock(async () => asr(pcm, { sampling_rate: sampleRate }))
+    const result = await scheduleMl({ class: 'asr' }, async () =>
+      asr(pcm, { sampling_rate: sampleRate })
+    )
     return textFromAsrResult(result)
   }
 }

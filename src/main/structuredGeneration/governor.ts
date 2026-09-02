@@ -132,7 +132,7 @@ export class StructuredGenerationGovernor {
         }
         this.activeRunId = job.runId
         try {
-          const result = await withMlLock(async () => job.run())
+          const result = await withMlLock(async () => job.run(), { class: 'structured-gen' })
           job.resolve(result)
         } catch (error) {
           job.reject(error)

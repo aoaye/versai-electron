@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Frozen before hardware runs. CI asserts schema + synthetic unit budgets only; packaged concurrent ASR+embed evidence is manual / opt-in.",
+  "automation": {
+    "allowAutoSelect": false,
+    "allowAutoDisplayScripture": false
+  },
+  "ci": {
+    "maxQueueDepth": 8,
+    "maxAsrWaitMsSynthetic": 50,
+    "maxEmbedCancelMsSynthetic": 20,
+    "requireStaleEmbedCancelBeforeRun": true
+  },
+  "scheduler": {
+    "maxQueuedEmbeddings": 8,
+    "priorities": {
+      "asr": 100,
+      "model-lifecycle": 80,
+      "structured-gen": 50,
+      "embedding": 10
+    }
+  },
+  "hardwareClasses": {
+    "low": {
+      "maxAsrP95RegressionMs": 50,
+      "maxAsrRtfRegression": 0.08,
+      "maxEmbedP95Ms": 400,
+      "maxQueueWaitMs": 150,
+      "maxRssDeltaBytes": 268435456
+    },
+    "mid": {
+      "maxAsrP95RegressionMs": 40,
+      "maxAsrRtfRegression": 0.05,
+      "maxEmbedP95Ms": 300,
+      "maxQueueWaitMs": 100,
+      "maxRssDeltaBytes": 402653184
+    },
+    "high": {
+      "maxAsrP95RegressionMs": 30,
+      "maxAsrRtfRegression": 0.03,
+      "maxEmbedP95Ms": 200,
+      "maxQueueWaitMs": 80,
+      "maxRssDeltaBytes": 536870912
+    }
+  },
+  "packaged": {
+    "onGateFail": "disable_semantic_enrichment",
+    "platforms": ["linux", "darwin", "win32"]
+  }
+}

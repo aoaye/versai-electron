@@ -12,6 +12,7 @@ import { findEmbeddingIndexByKey } from './indexStore'
 import type { ModelManager } from './modelManager'
 import { getModelManifest } from './modelManifest'
 import { InMemoryVectorIndex } from './vectorIndex'
+import { scheduleMl } from '../transcription/mlSerialize'
 
 /**
  * Stable v1 row order: FULL_VERSE WEB chunks ordered by min(canonical verse ordinal),
@@ -122,7 +123,7 @@ export async function ensureIndexForModel(options: {
   }
 
   const texts = loadCanonicalTexts(canonicalTextIds)
-  const vectors = await engine.embed(texts, 'passage')
+  const vectors = await scheduleMl({ class: 'embedding' }, () => engine.embed(texts, 'passage'))
   if (vectors.length !== canonicalTextIds.length) {
     throw new Error('EmbeddingEngine returned a different row count than canonical texts')
   }

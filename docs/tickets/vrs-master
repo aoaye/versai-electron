@@ -1872,7 +1872,7 @@ paraphrases can promote while weak/stale input abstains. Merged PR #158.
 Ship verifiable precomputed artifacts and readiness states, return lexical/reference results without semantic delay,
 and expose granular unavailable/building/timeout/failure outcomes. Merged PR #159.
 
-### VRS-323 — Schedule ASR and Embedding Work by Live Priority
+### VRS-323 — Schedule ASR and Embedding Work by Live Priority (In progress)
 
 Replace the unqualified global ML lock with bounded ASR-priority scheduling, stale embedding cancellation, queue
 diagnostics, and frozen packaged-hardware contention gates.
