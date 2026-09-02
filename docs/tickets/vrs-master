@@ -1858,10 +1858,10 @@ Make scheduler hypotheses compatible with stabilization, measure VRS-134's displ
 separate Moonshine model-size effects from context-window effects while retaining the current 2000 ms default until
 reproducible evidence supports a change.
 
-### VRS-315 — Bound Live Scripture Query Context (In progress)
+### VRS-315 — Bound Live Scripture Query Context (Complete)
 
 Bound revision-aware query context by utterance, words, characters, and age so stale early-service transcript does
-not dilute current scripture retrieval; preserve trigger reasons and privacy-safe span diagnostics.
+not dilute current scripture retrieval. Merged PR #156.
 
 ### VRS-322 — Normalize Live Scripture Promotion Scores
 
