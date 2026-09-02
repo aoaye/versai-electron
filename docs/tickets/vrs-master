@@ -1882,7 +1882,7 @@ diagnostics, and frozen packaged-hardware contention gates. Merged PR #160.
 Replay production audio/hypotheses through stabilization, retrieval, temporal cards, operator response, and factual
 outcome; provide per-stage and end-to-end held-out evidence to the existing VRS-216 calibration gate. Merged PR #161.
 
-### VRS-318 — Calibrate Lyric Following on Representative Worship Audio
+### VRS-318 — Calibrate Lyric Following on Representative Worship Audio (In review)
 
 Run the corrected packaged pipeline only on prerecorded live-worship audio with a separately documented lawful-
 acquisition basis plus separate audio, transcription/evaluation, lyric, annotation, performer/speaker-release, and

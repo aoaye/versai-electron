@@ -3,6 +3,7 @@ import {
   LYRIC_AUTOMATION_CALIBRATION,
   type LyricAutomationCapability,
   isLyricCapabilityCalibratedPass,
+  listApprovedLyricAutomationCapabilities,
   lyricCapabilityCalibration
 } from './capabilityRecord'
 
@@ -49,6 +50,14 @@ export function evaluateLyricAutomationDecision(
     capability,
     calibrationVersion: LYRIC_AUTOMATION_CALIBRATION.version,
     policyVersion: LYRIC_AUTOMATION_CALIBRATION.policyVersion
+  }
+
+  if (!listApprovedLyricAutomationCapabilities().includes(capability)) {
+    return {
+      ...base,
+      allow: false,
+      reason: 'calibration_not_approved'
+    }
   }
 
   if (!isLyricCapabilityCalibratedPass(capability)) {

@@ -35,7 +35,8 @@
     "spike:ndi": "npm --prefix scripts/ndi-benchmark run spike --",
     "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --",
     "benchmark:lyric-following": "npm --prefix scripts/lyric-following-benchmark run benchmark --",
-    "benchmark:live-scripture": "npm --prefix scripts/live-scripture-benchmark run benchmark --"
+    "benchmark:live-scripture": "npm --prefix scripts/live-scripture-benchmark run benchmark --",
+    "benchmark:lyric-field": "npm --prefix scripts/lyric-field-benchmark run benchmark --"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
