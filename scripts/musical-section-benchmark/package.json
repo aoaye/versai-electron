@@ -1,0 +1,14 @@
+{
+  "name": "versai-musical-section-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "VRS-319 musical-section provider gates. Not imported by the app; no MIR runtimes installed.",
+  "type": "module",
+  "scripts": {
+    "benchmark": "tsx src/cli.ts",
+    "benchmark:validate": "tsx src/cli.ts --validate-only"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

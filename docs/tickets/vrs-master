@@ -1888,10 +1888,10 @@ Run the corrected packaged pipeline only on prerecorded live-worship audio with 
 acquisition basis plus separate audio, transcription/evaluation, lyric, annotation, performer/speaker-release, and
 privacy rights; preserve private local handling, held-out services, uncertainty, and per-condition floors.
 
-### VRS-319 — Benchmark Musical-Section Evidence Providers
+### VRS-319 — Benchmark Musical-Section Evidence Providers (In review)
 
-Compare packageable onset/tempo, chroma/structure, and fingerprint/alignment candidates with VAD-only on VRS-318
-audio and target hardware; SELECT only a held-out, packaged, contention-safe improvement.
+Fail-closed musical-section gate freeze + measured REJECT while VRS-318 corpus/packaged profiles remain empty;
+full candidate SELECT deferred until rights-clean worship audio exists.
 
 ### VRS-320 — Graduate Lyric Auto-Select Through Shadow and Canary
 
