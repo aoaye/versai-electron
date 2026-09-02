@@ -21,10 +21,12 @@ import { SECTION_TYPE_LABELS } from '../../utils/lyricsParser'
 import { SongEditorHelpModal } from './SongEditorHelpModal'
 import { LyricStructureReviewDialog } from './LyricStructureReviewDialog'
 import { SlideGroupingReviewDialog } from './SlideGroupingReviewDialog'
+import { AnomalyReviewDialog } from './AnomalyReviewDialog'
 import { SongMusicControls } from './SongMusicControls'
 import { useSongEditorHistory } from '../../hooks/useSongEditorHistory'
 import { useLyricStructureProposal } from '../../hooks/useLyricStructureProposal'
 import { useSlideGroupingProposal } from '../../hooks/useSlideGroupingProposal'
+import { useAnomalyReview } from '../../hooks/useAnomalyReview'
 import {
   documentFromStructure,
   emptySongEditorDocument,
@@ -115,6 +117,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const doc = history.document
     const structureProposal = useLyricStructureProposal(doc)
     const slideGroupingProposal = useSlideGroupingProposal(doc)
+    const anomalyReview = useAnomalyReview(doc)
 
     useEffect(() => {
       let cancelled = false
@@ -412,6 +415,27 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
             slideGroupingProposal.revert()
           }}
         />
+        <AnomalyReviewDialog
+          isOpen={
+            anomalyReview.state.phase === 'review' ||
+            anomalyReview.state.phase === 'error' ||
+            anomalyReview.state.phase === 'clear'
+          }
+          sourceDocument={anomalyReview.state.sourceDocument}
+          structure={doc.structure}
+          anomalies={anomalyReview.state.anomalies}
+          versionSuggestions={anomalyReview.state.versionSuggestions}
+          runErrors={anomalyReview.state.runErrors}
+          isStale={anomalyReview.state.isStale}
+          isRunning={anomalyReview.state.phase === 'running'}
+          compareTarget={anomalyReview.state.compareTarget}
+          onClose={() => anomalyReview.revert()}
+          onRescan={() => void anomalyReview.runScan()}
+          onDismiss={(findingKey) => void anomalyReview.dismissFinding(findingKey)}
+          onMarkIntentional={(findingKey) => void anomalyReview.markIntentional(findingKey)}
+          onOpenComparison={anomalyReview.openComparison}
+          onCloseComparison={anomalyReview.closeComparison}
+        />
 
         <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
           <form
@@ -523,6 +547,18 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 onClick={() => void slideGroupingProposal.runCoach()}
               >
                 Coach projection
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-0 text-[10px]"
+                disabled={!anomalyReview.canScan || anomalyReview.state.phase === 'running'}
+                isLoading={anomalyReview.state.phase === 'running'}
+                leftIcon={<Sparkle size={12} weight="bold" />}
+                onClick={() => void anomalyReview.runScan()}
+              >
+                Check anomalies
               </Button>
               {SECTION_OPTIONS.map((opt) => (
                 <Button
