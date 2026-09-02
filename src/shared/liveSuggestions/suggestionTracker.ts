@@ -1,4 +1,10 @@
 import type { RetrievalCandidate } from '../retrieval/fusion'
+import {
+  computePromotionScore,
+  DEFAULT_PROMOTION_TRACKER_THRESHOLDS,
+  PROMOTION_SCORE_POLICY_VERSION,
+  type NormalizedPromotionScore
+} from './promotionScore'
 import type { SuggestionCardModel, SuggestionTrackerSnapshot } from './types'
 
 export interface SuggestionTrackerConfig {
@@ -10,19 +16,17 @@ export interface SuggestionTrackerConfig {
   maxVisible: number
 }
 
+/** Defaults use [0, 1] promotion space (VRS-322), not raw RRF. */
 export const DEFAULT_SUGGESTION_TRACKER_CONFIG: SuggestionTrackerConfig = {
-  promoteThreshold: 0.018,
-  removeThreshold: 0.01,
-  smoothingAlpha: 0.35,
-  minDwellMs: 2500,
-  incumbencyBand: 0.004,
-  maxVisible: 5
+  ...DEFAULT_PROMOTION_TRACKER_THRESHOLDS
 }
 
 interface RefState {
   canonicalVerseId: string
   spanEndVerseId: string
   smoothedScore: number
+  rawRrfScore: number
+  promotion: NormalizedPromotionScore | null
   visible: boolean
   promotedAtMs: number | null
   lastSeenMs: number
@@ -37,10 +41,14 @@ export interface SuggestionTrackerInput {
   candidates: readonly RetrievalCandidate[]
   referenceLabels?: Readonly<Record<string, string>>
   snippets?: Readonly<Record<string, string>>
+  /** When set, overrides computed promotion for tests. */
+  promotionByRef?: Readonly<Record<string, number>>
+  rrfK?: number
 }
 
 /**
  * Temporal ranking with hysteresis and dwell (VRS-144).
+ * Promotion thresholds apply to normalized promotion scores (VRS-322), not raw RRF.
  */
 export class SuggestionTracker {
   private readonly config: SuggestionTrackerConfig
@@ -75,11 +83,22 @@ export class SuggestionTracker {
     for (const candidate of input.candidates) {
       const key = candidate.canonicalVerseId
       seen.add(key)
+      const computed = computePromotionScore(candidate, { rrfK: input.rrfK })
+      const override = input.promotionByRef?.[key]
+      const promotion: NormalizedPromotionScore =
+        override == null
+          ? computed
+          : {
+              ...computed,
+              value: override,
+              reasons: [...computed.reasons, 'test_override']
+            }
+      const promotionValue = promotion.value
       const prev = this.byRef.get(key)
       const smoothed = prev
         ? prev.smoothedScore * (1 - this.config.smoothingAlpha) +
-          candidate.score * this.config.smoothingAlpha
-        : candidate.score
+          promotionValue * this.config.smoothingAlpha
+        : promotionValue
 
       let visible = prev?.visible ?? false
       let promotedAtMs = prev?.promotedAtMs ?? null
@@ -99,6 +118,8 @@ export class SuggestionTracker {
         canonicalVerseId: candidate.canonicalVerseId,
         spanEndVerseId: candidate.spanEndVerseId,
         smoothedScore: smoothed,
+        rawRrfScore: candidate.score,
+        promotion,
         visible,
         promotedAtMs,
         lastSeenMs: now,
@@ -149,6 +170,8 @@ export class SuggestionTracker {
         referenceLabel: input.referenceLabels?.[state.canonicalVerseId] ?? state.canonicalVerseId,
         snippet: input.snippets?.[state.canonicalVerseId] ?? '',
         score: state.smoothedScore,
+        promotionPolicyVersion: PROMOTION_SCORE_POLICY_VERSION,
+        rawRrfScore: state.rawRrfScore,
         visible: true,
         promotedAtMs: state.promotedAtMs,
         dwellRemainingMs
@@ -161,6 +184,10 @@ export class SuggestionTracker {
     for (const [key, state] of this.byRef.entries()) {
       trackerByRef[key] = {
         smoothedScore: state.smoothedScore,
+        rawRrfScore: state.rawRrfScore,
+        promotionValue: state.promotion?.value ?? state.smoothedScore,
+        policyVersion: state.promotion?.policyVersion ?? PROMOTION_SCORE_POLICY_VERSION,
+        reasons: state.promotion?.reasons ?? [],
         visible: state.visible,
         rank: state.rank,
         promotedAtMs: state.promotedAtMs,
@@ -185,6 +212,8 @@ export class SuggestionTracker {
         referenceLabel: state.canonicalVerseId,
         snippet: '',
         score: state.smoothedScore,
+        promotionPolicyVersion: PROMOTION_SCORE_POLICY_VERSION,
+        rawRrfScore: state.rawRrfScore,
         visible: true,
         promotedAtMs: state.promotedAtMs,
         dwellRemainingMs:

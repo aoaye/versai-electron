@@ -1,0 +1,141 @@
+import type { RetrievalCandidate, RetrievalSource } from '../retrieval/fusion'
+import { V1_LIVE_RETRIEVAL_PROFILE } from '../retrieval/retrievalProfile'
+
+/** Versioned promotion policy — synthetic regression only (VRS-322). */
+export const PROMOTION_SCORE_POLICY_VERSION = 'v1' as const
+
+export interface PromotionMappingWeights {
+  referenceWeight: number
+  lexicalWeight: number
+  semanticWeight: number
+  agreementWeight: number
+  rankDecaySlope: number
+}
+
+export const DEFAULT_PROMOTION_MAPPING: PromotionMappingWeights = {
+  referenceWeight: 0.7,
+  lexicalWeight: 0.4,
+  semanticWeight: 0.6,
+  agreementWeight: 0.15,
+  rankDecaySlope: 0.35
+}
+
+/** Tracker defaults in [0, 1] promotion space (matches promotion-thresholds.v1.json). */
+export const DEFAULT_PROMOTION_TRACKER_THRESHOLDS = {
+  promoteThreshold: 0.55,
+  removeThreshold: 0.35,
+  smoothingAlpha: 0.35,
+  minDwellMs: 2500,
+  incumbencyBand: 0.05,
+  maxVisible: 5
+} as const
+
+export interface RawFusionEvidence {
+  rrfScore: number
+  rrfK: number
+  sources: RetrievalSource[]
+  bestRankBySource: Partial<Record<RetrievalSource, number>>
+  agreementCount: number
+}
+
+export interface PromotionEvidenceComponents {
+  reference: number
+  lexical: number
+  semantic: number
+  agreement: number
+}
+
+export interface NormalizedPromotionScore {
+  policyVersion: typeof PROMOTION_SCORE_POLICY_VERSION
+  /** Bounded [0, 1] promotion input — not raw RRF. */
+  value: number
+  components: PromotionEvidenceComponents
+  raw: RawFusionEvidence
+  reasons: string[]
+}
+
+export function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
+/** Rank decay for evidence strength — not a probability. */
+export function rankEvidenceStrength(
+  rank: number,
+  slope = DEFAULT_PROMOTION_MAPPING.rankDecaySlope
+): number {
+  if (!Number.isFinite(rank) || rank < 1) return 0
+  return clamp01(1 / (1 + (rank - 1) * slope))
+}
+
+function bestRanks(candidate: RetrievalCandidate): Partial<Record<RetrievalSource, number>> {
+  if (candidate.sourceRanks && Object.keys(candidate.sourceRanks).length > 0) {
+    return { ...candidate.sourceRanks }
+  }
+  // Fallback for tests/legacy payloads without ranks: treat each listed source as rank 1.
+  const ranks: Partial<Record<RetrievalSource, number>> = {}
+  for (const source of candidate.sources) {
+    ranks[source] = 1
+  }
+  return ranks
+}
+
+export function computePromotionScore(
+  candidate: RetrievalCandidate,
+  options?: {
+    rrfK?: number
+    mapping?: Partial<PromotionMappingWeights>
+  }
+): NormalizedPromotionScore {
+  const mapping = { ...DEFAULT_PROMOTION_MAPPING, ...options?.mapping }
+  const rrfK = options?.rrfK ?? V1_LIVE_RETRIEVAL_PROFILE.rrfK
+  const ranks = bestRanks(candidate)
+  const agreementCount = candidate.agreementCount ?? 0
+  const reasons: string[] = []
+
+  const hasReference = ranks.reference != null || candidate.sources.includes('reference')
+  const reference = hasReference ? 1 : 0
+  if (hasReference) reasons.push('explicit_reference')
+
+  const lexicalRank = ranks.lexical
+  const lexical =
+    lexicalRank != null ? rankEvidenceStrength(lexicalRank, mapping.rankDecaySlope) : 0
+  if (lexicalRank === 1) reasons.push('lexical_rank1')
+  else if (lexicalRank != null && lexicalRank > 4) reasons.push('weak_lexical_rank')
+
+  const semanticRank = ranks.semantic
+  const semantic =
+    semanticRank != null ? rankEvidenceStrength(semanticRank, mapping.rankDecaySlope) : 0
+  if (semanticRank === 1) reasons.push('semantic_rank1')
+  else if (semanticRank != null && semanticRank > 4) reasons.push('weak_semantic_rank')
+
+  const agreement = agreementCount > 1 ? clamp01((agreementCount - 1) / 2) : 0
+  if (agreementCount > 1) reasons.push('multi_source_agreement')
+
+  const value = clamp01(
+    mapping.referenceWeight * reference +
+      mapping.lexicalWeight * lexical +
+      mapping.semanticWeight * semantic +
+      mapping.agreementWeight * agreement
+  )
+
+  if (value < DEFAULT_PROMOTION_TRACKER_THRESHOLDS.promoteThreshold) {
+    reasons.push('below_promote_threshold')
+  } else {
+    reasons.push('above_promote_threshold')
+  }
+
+  return {
+    policyVersion: PROMOTION_SCORE_POLICY_VERSION,
+    value,
+    components: { reference, lexical, semantic, agreement },
+    raw: {
+      rrfScore: candidate.score,
+      rrfK,
+      sources: [...candidate.sources],
+      bestRankBySource: ranks,
+      agreementCount
+    },
+    reasons
+  }
+}

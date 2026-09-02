@@ -1,4 +1,6 @@
 export * from './automation'
+export * from './boundedQueryWindow'
+export * from './promotionScore'
 export * from './suggestionTracker'
 export * from './types'
 export * from './utteranceAssembler'

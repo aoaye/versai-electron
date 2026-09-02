@@ -42,7 +42,11 @@ export interface SuggestionCardModel {
   spanEndVerseId: string
   referenceLabel: string
   snippet: string
+  /** Smoothed normalized promotion score in [0, 1] (VRS-322). */
   score: number
+  promotionPolicyVersion?: string
+  /** Raw RRF retained for diagnostics — not confidence. */
+  rawRrfScore?: number
   visible: boolean
   promotedAtMs: number | null
   dwellRemainingMs: number
@@ -58,6 +62,10 @@ export interface SuggestionTrackerSnapshot {
     string,
     {
       smoothedScore: number
+      rawRrfScore?: number
+      promotionValue?: number
+      policyVersion?: string
+      reasons?: string[]
       visible: boolean
       rank: number
       promotedAtMs: number | null

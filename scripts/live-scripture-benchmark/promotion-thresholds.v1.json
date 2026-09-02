@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Regression-only synthetic gates for VRS-322. Not field calibration. Must not enable Preview/Live automation.",
+  "automation": {
+    "allowAutoSelect": false,
+    "allowAutoDisplayScripture": false
+  },
+  "tracker": {
+    "promoteThreshold": 0.55,
+    "removeThreshold": 0.35,
+    "smoothingAlpha": 0.35,
+    "minDwellMs": 2500,
+    "incumbencyBand": 0.05,
+    "maxVisible": 5
+  },
+  "mapping": {
+    "referenceWeight": 0.7,
+    "lexicalWeight": 0.4,
+    "semanticWeight": 0.6,
+    "agreementWeight": 0.15,
+    "rankDecaySlope": 0.35
+  },
+  "cases": {
+    "semantic_only_rank1_paraphrase": { "expectPromote": true },
+    "weak_single_source_rank5": { "expectPromote": false },
+    "lexical_only_rank1": { "expectPromote": false },
+    "multi_source_agreement": { "expectPromote": true },
+    "explicit_reference": { "expectPromote": true },
+    "noisy_low_agreement_rank8": { "expectPromote": false }
+  }
+}

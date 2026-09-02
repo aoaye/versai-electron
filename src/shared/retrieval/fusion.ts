@@ -14,9 +14,12 @@ export interface SourceHit {
 export interface RetrievalCandidate {
   canonicalVerseId: string
   spanEndVerseId: string
+  /** Raw RRF fusion score for deterministic ordering/debug — not confidence. */
   score: number
   sources: RetrievalSource[]
   chunkIds: string[]
+  /** Best (lowest) list rank per contributing source for promotion mapping (VRS-322). */
+  sourceRanks?: Partial<Record<RetrievalSource, number>>
   /** Distinct lexical translation ids that contributed after the agreement cap. */
   agreementCount?: number
   agreementTranslationIds?: string[]
@@ -126,6 +129,7 @@ export function fuseSourceHits(
     {
       score: number
       sources: RetrievalSource[]
+      sourceRanks: Partial<Record<RetrievalSource, number>>
       agreementTranslationIds: string[]
     }
   >()
@@ -157,6 +161,7 @@ export function fuseSourceHits(
       byVerse.set(hit.canonicalVerseId, {
         score: add,
         sources: [hit.source],
+        sourceRanks: { [hit.source]: hit.rank },
         agreementTranslationIds:
           hit.source === 'lexical' && hit.translationId ? [hit.translationId] : []
       })
@@ -164,6 +169,10 @@ export function fuseSourceHits(
     }
     current.score += add
     current.sources.push(hit.source)
+    const previousRank = current.sourceRanks[hit.source]
+    if (previousRank == null || hit.rank < previousRank) {
+      current.sourceRanks[hit.source] = hit.rank
+    }
     if (hit.source === 'lexical' && hit.translationId) {
       if (!current.agreementTranslationIds.includes(hit.translationId)) {
         current.agreementTranslationIds.push(hit.translationId)
@@ -177,6 +186,7 @@ export function fuseSourceHits(
       spanEndVerseId: canonicalVerseId,
       score: value.score,
       sources: uniqueSources(value.sources),
+      sourceRanks: value.sourceRanks,
       chunkIds: uniqueChunkIds(chunkIdsByVerse.get(canonicalVerseId) ?? []),
       agreementCount: value.agreementTranslationIds.length,
       agreementTranslationIds: value.agreementTranslationIds
@@ -334,11 +344,23 @@ export function expandAdjacentCandidates(
     const agreementIds = [
       ...new Set(group.flatMap((row) => row.candidate.agreementTranslationIds ?? []))
     ]
+    const sourceRanks: Partial<Record<RetrievalSource, number>> = {}
+    for (const row of group) {
+      const ranks = row.candidate.sourceRanks
+      if (!ranks) continue
+      for (const source of Object.keys(ranks) as RetrievalSource[]) {
+        const rank = ranks[source]
+        if (rank == null) continue
+        const previous = sourceRanks[source]
+        if (previous == null || rank < previous) sourceRanks[source] = rank
+      }
+    }
     expanded.push({
       canonicalVerseId: first.canonicalVerseId,
       spanEndVerseId: last.canonicalVerseId,
       score: Math.max(...group.map((row) => row.candidate.score)),
       sources: uniqueSources(group.flatMap((row) => row.candidate.sources)),
+      sourceRanks: Object.keys(sourceRanks).length > 0 ? sourceRanks : undefined,
       chunkIds: uniqueChunkIds(group.flatMap((row) => row.candidate.chunkIds)),
       agreementCount: agreementIds.length,
       agreementTranslationIds: agreementIds
