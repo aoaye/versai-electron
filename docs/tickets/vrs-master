@@ -1893,10 +1893,10 @@ privacy rights; preserve private local handling, held-out services, uncertainty,
 Fail-closed musical-section gate freeze + measured REJECT while VRS-318 corpus/packaged profiles remain empty;
 full candidate SELECT deferred until rights-clean worship audio exists.
 
-### VRS-320 — Graduate Lyric Auto-Select Through Shadow and Canary
+### VRS-320 — Graduate Lyric Auto-Select Through Shadow and Canary (In review)
 
-Evaluate the exact fail-closed policy against operator outcomes in shadow mode, then permit only an opt-in
-rehearsal canary with manual suppression, rollback, and ordinary Preview commands if frozen gates pass.
+Fail-closed Auto-select gates freeze while VRS-318 corpus/shadow evidence remain empty; keep Auto-select
+BLOCKED (no canary). Full shadow runs and opt-in rehearsal canary deferred until rights-clean field evidence.
 
 ### VRS-321 — Gate Lyric Auto-Display on Audience-Safe Evidence
 

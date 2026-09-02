@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   evaluateLyricFieldCalibration,
+  evaluateLyricAutoSelectGates,
   isLyricCapabilityCalibratedPass,
   listApprovedLyricAutomationCapabilities,
   LYRIC_AUTOMATION_CALIBRATION,
@@ -16,6 +17,10 @@ const policyPath = join(
   '../../../scripts/lyric-field-benchmark/capability-policy.v1.json'
 )
 const gatesPath = join(__dirname, '../../../scripts/lyric-field-benchmark/field-gates.v1.json')
+const autoSelectGatesPath = join(
+  __dirname,
+  '../../../scripts/lyric-field-benchmark/auto-select-gates.v1.json'
+)
 
 describe('lyric field calibration (VRS-318)', () => {
   it('keeps Suggestions Only available without calibrated PASS', () => {
@@ -43,7 +48,12 @@ describe('lyric field calibration (VRS-318)', () => {
         includeRawAudio: boolean
         includeCopyrightedLyrics: boolean
       }
-      vrs320: { approvedCapabilities: string[] }
+      vrs320: {
+        approvedCapabilities: string[]
+        canaryAllowed?: boolean
+        shadowSubscriberAllowed?: boolean
+        status?: string
+      }
       vrs321: { approvedCapabilities: string[] }
     }
     expect(policy.evidenceDesignation).toBe('synthetic-regression-only')
@@ -53,7 +63,53 @@ describe('lyric field calibration (VRS-318)', () => {
     expect(policy.exportDefaults.includeRawAudio).toBe(false)
     expect(policy.exportDefaults.includeCopyrightedLyrics).toBe(false)
     expect(policy.vrs320.approvedCapabilities).toEqual([])
+    expect(policy.vrs320.canaryAllowed).toBe(false)
+    expect(policy.vrs320.shadowSubscriberAllowed).toBe(false)
+    expect(policy.vrs320.status).toBe('blocked')
     expect(policy.vrs321.approvedCapabilities).toEqual([])
+  })
+
+  it('freezes auto-select gates without canary or shadow mutation', () => {
+    const gates = JSON.parse(readFileSync(autoSelectGatesPath, 'utf8')) as {
+      sourceTicket: string
+      evidenceDesignation: string
+      canaryAllowed: boolean
+      shadowSubscriberAllowed: boolean
+      previewMutationAllowed: boolean
+      autoDisplayUnaffected: boolean
+      approvedCapabilities: string[]
+      minimums: { shadow: { minServices: number; minTransitions: number } }
+      packagedProfiles: unknown[]
+      rollback: { killSwitchRequired: boolean; sessionScopedRollbackRequired: boolean }
+    }
+    expect(gates.sourceTicket).toBe('VRS-320')
+    expect(gates.evidenceDesignation).toBe('shadow-corpus-unavailable')
+    expect(gates.canaryAllowed).toBe(false)
+    expect(gates.shadowSubscriberAllowed).toBe(false)
+    expect(gates.previewMutationAllowed).toBe(false)
+    expect(gates.autoDisplayUnaffected).toBe(true)
+    expect(gates.approvedCapabilities).toEqual([])
+    expect(gates.minimums.shadow.minServices).toBe(0)
+    expect(gates.minimums.shadow.minTransitions).toBe(0)
+    expect(gates.packagedProfiles).toEqual([])
+    expect(gates.rollback.killSwitchRequired).toBe(true)
+    expect(gates.rollback.sessionScopedRollbackRequired).toBe(true)
+    expect(LYRIC_AUTOMATION_CALIBRATION.consumes.autoSelectGates).toBe('auto-select-gates.v1.json')
+  })
+
+  it('evaluates empty shadow coverage without Auto-select PASS or canary', () => {
+    const evaluation = evaluateLyricAutoSelectGates({
+      shadowServiceCount: 0,
+      shadowTransitionCount: 0,
+      heldOutServiceCount: 0,
+      packagedProfileCount: 0,
+      canaryAllowedByGates: false
+    })
+    expect(evaluation.thresholdAuthority).toBe('vrs-320')
+    expect(evaluation.status).toBe('blocked')
+    expect(evaluation.canaryEnabled).toBe(false)
+    expect(evaluation.approvedCapabilities).toEqual([])
+    expect(evaluation.metrics.shadowMinimumsMet).toBe(false)
   })
 
   it('freezes field gates with empty held-out and packaged profiles', () => {
