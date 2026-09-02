@@ -843,7 +843,7 @@ Surface audio drops, VAD timeline, raw vs committed transcript, trigger history,
 Trace suggestion evidence through operator decisions and factual Preview/Live outcomes; calibrate Suggestions,
 Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capability policies. Merged PR #162.
 
-### VRS-217 — Enable Calibrated Scripture Automation
+### VRS-217 — Enable Calibrated Scripture Automation (In progress)
 
 Enable only VRS-216-approved Auto-select/Auto-display capabilities through existing Preview/Take commands with
 manual override, stale/degraded fail-closed guards, and separate interpreted versus factual events.
