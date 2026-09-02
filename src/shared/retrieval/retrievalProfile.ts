@@ -1,4 +1,6 @@
 import type { RetrievalCandidate, RetrievalFusionDebug } from './fusion'
+import type { SemanticPartialState } from './semanticReadiness'
+import { emptySemanticPartial } from './semanticReadiness'
 import { DEFAULT_CHUNK_PROFILE, DESIGNATED_PIVOT_ID, type ChunkType } from './types'
 
 export const V1_RETRIEVAL_PROFILE_VERSION = 'v1.0.0'
@@ -59,6 +61,9 @@ export interface RetrievalSearchResult {
   profileVersion: string
   surface: RetrievalSurface
   candidates: RetrievalCandidate[]
-  partial: { semantic: boolean }
+  partial: SemanticPartialState
   fusionDebug?: RetrievalFusionDebug
 }
+
+export { emptySemanticPartial }
+export type { SemanticPartialState, SemanticOutcome, SemanticReadiness } from './semanticReadiness'

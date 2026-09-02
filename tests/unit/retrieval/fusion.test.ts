@@ -162,6 +162,7 @@ describe('fusion', () => {
     })
     const result = await engine.search({ query: 'loved' })
     expect(result.partial.semantic).toBe(true)
+    expect(result.partial.semanticOutcome).toBe('timed_out')
     expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
   })
 
@@ -175,6 +176,7 @@ describe('fusion', () => {
     })
     const result = await engine.search({ query: 'loved' })
     expect(result.partial.semantic).toBe(true)
+    expect(result.partial.semanticOutcome).toBe('unavailable')
     expect(result.candidates[0]?.canonicalVerseId).toBe(JHN_16)
   })
 

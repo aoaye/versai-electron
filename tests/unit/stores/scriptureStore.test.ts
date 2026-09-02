@@ -1068,7 +1068,7 @@ describe('ScriptureStore', () => {
             chunkIds: []
           }
         ],
-        partial: { semantic: true }
+        partial: { semantic: true, semanticOutcome: 'unavailable' }
       }
     })
     mockHydrateCanonicalRefs.mockResolvedValueOnce({
@@ -1153,7 +1153,7 @@ describe('ScriptureStore', () => {
             agreementCount: 2
           }
         ],
-        partial: { semantic: false }
+        partial: { semantic: false, semanticOutcome: 'included' }
       }
     })
     mockHydrateCanonicalRefs.mockResolvedValueOnce({
@@ -1206,7 +1206,7 @@ describe('ScriptureStore', () => {
         profileVersion: 'v1.0.0',
         surface: 'manual',
         candidates: [],
-        partial: { semantic: false }
+        partial: { semantic: false, semanticOutcome: 'included' }
       }
     })
     mockHydrateCanonicalRefs.mockResolvedValue({ success: true, data: [] })
@@ -1232,7 +1232,7 @@ describe('ScriptureStore', () => {
             chunkIds: []
           }
         ],
-        partial: { semantic: false }
+        partial: { semantic: false, semanticOutcome: 'included' }
       }
     })
     await first
@@ -1285,7 +1285,7 @@ describe('ScriptureStore', () => {
             chunkIds: []
           }
         ],
-        partial: { semantic: true }
+        partial: { semantic: true, semanticOutcome: 'unavailable' }
       }
     })
     await retrieval
@@ -1312,7 +1312,7 @@ describe('ScriptureStore', () => {
             chunkIds: []
           }
         ],
-        partial: { semantic: false }
+        partial: { semantic: false, semanticOutcome: 'included' }
       }
     })
     mockHydrateCanonicalRefs.mockResolvedValueOnce({ success: true, data: [] })

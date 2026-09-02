@@ -148,6 +148,7 @@ async function runLiveSearch(
       lastSearchMs: Date.now(),
       lastCandidateCount: res.data.candidates.length,
       retrievalPartialSemantic: res.data.partial.semantic,
+      semanticOutcome: res.data.partial.semanticOutcome,
       lastFusion: res.data.fusionDebug ?? null,
       lastCandidates: res.data.candidates,
       tracker: tracker.snapshot()
@@ -177,6 +178,7 @@ const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
   lastCandidateCount: 0,
   tracker: { cards: [], trackerByRef: {} },
   retrievalPartialSemantic: false,
+  semanticOutcome: null,
   audio: null,
   vad: null,
   transcription: null,

@@ -200,6 +200,8 @@ export const LiveDiagnosticsPanel: React.FC<LiveDiagnosticsPanelProps> = ({ embe
           <dd>{diagnostics.lastCandidateCount}</dd>
           <dt>Partial semantic</dt>
           <dd>{diagnostics.retrievalPartialSemantic ? 'yes' : 'no'}</dd>
+          <dt>Semantic outcome</dt>
+          <dd>{diagnostics.semanticOutcome ?? 'n/a'}</dd>
         </dl>
       </Section>
 

@@ -54,6 +54,7 @@ describe('useLiveDiagnosticsFeed', () => {
         lastCandidateCount: 0,
         tracker: { cards: [], trackerByRef: {} },
         retrievalPartialSemantic: false,
+        semanticOutcome: null,
         audio: null,
         vad: null,
         transcription: null,

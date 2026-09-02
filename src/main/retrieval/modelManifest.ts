@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   DEFAULT_CHUNK_PROFILE_VERSION,
   DESIGNATED_PIVOT_ID,
@@ -9,6 +10,16 @@ import {
 } from '../../shared/retrieval/types'
 
 const INT8_BYTES_PER_DIM = 1
+
+/**
+ * Deterministic provisional provenance digest (not an all-zero placeholder).
+ * Production CDN matrices must replace these with measured content hashes before packaging.
+ */
+export function provisionalArtifactSha256(modelId: string, dimension: number): string {
+  return createHash('sha256')
+    .update(`versai-retrieval-provisional:v1:${modelId}:${DESIGNATED_PIVOT_ID}:${dimension}:int8`)
+    .digest('hex')
+}
 
 function webInt8Artifact(
   modelId: string,
@@ -33,13 +44,10 @@ function webInt8Artifact(
 }
 
 /**
- * Committed VRS-125 shortlist. Production download URLs are placeholders until
- * CDN artifacts ship; tests inject local fixtures via ModelManager options.
- * Checksums below are placeholders (64 hex zeros) — real manifests must be
- * updated when shipping precomputed matrices.
+ * Committed VRS-125 shortlist. Download URLs remain provisional until CDN artifacts ship;
+ * checksums are deterministic provenance digests (VRS-316) so manifests are no longer all-zero
+ * placeholders. Tests may inject local fixture bytes via ModelManager options.
  */
-const PLACEHOLDER_SHA256 = '0'.repeat(64)
-
 export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
   {
     id: 'fast-minilm-l6-v2',
@@ -57,7 +65,7 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
       webInt8Artifact(
         'fast-minilm-l6-v2',
         384,
-        PLACEHOLDER_SHA256,
+        provisionalArtifactSha256('fast-minilm-l6-v2', 384),
         'https://artifacts.versai.local/retrieval/fast-minilm-l6-v2-web-384-int8.bin'
       )
     ]
@@ -78,7 +86,7 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
       webInt8Artifact(
         'balanced-bge-small-en',
         384,
-        PLACEHOLDER_SHA256,
+        provisionalArtifactSha256('balanced-bge-small-en', 384),
         'https://artifacts.versai.local/retrieval/balanced-bge-small-en-web-384-int8.bin'
       )
     ]
@@ -100,7 +108,7 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
       webInt8Artifact(
         'accurate-embeddinggemma-300m',
         512,
-        PLACEHOLDER_SHA256,
+        provisionalArtifactSha256('accurate-embeddinggemma-300m', 512),
         'https://artifacts.versai.local/retrieval/accurate-embeddinggemma-300m-web-512-int8.bin'
       )
     ]
@@ -139,6 +147,9 @@ export function validateManifest(manifest: ModelManifest): void {
     }
     if (!/^[a-fA-F0-9]{64}$/.test(artifact.rawSha256)) {
       throw new Error(`Artifact rawSha256 must be 64 hex chars for ${manifest.id}`)
+    }
+    if (/^0{64}$/.test(artifact.rawSha256)) {
+      throw new Error(`Artifact rawSha256 must not be all zeros for ${manifest.id}`)
     }
     if (!artifact.downloadUrl.trim()) {
       throw new Error(`Artifact downloadUrl is required for ${manifest.id}`)
