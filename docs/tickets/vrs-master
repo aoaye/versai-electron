@@ -1867,10 +1867,10 @@ not dilute current scripture retrieval. Merged PR #156.
 Keep raw RRF for ordering but map source evidence into a bounded versioned promotion score so passing semantic-only
 paraphrases can promote while weak/stale input abstains. Merged PR #158.
 
-### VRS-316 — Make Live Semantic Retrieval Ready and Observable (In progress)
+### VRS-316 — Make Live Semantic Retrieval Ready and Observable (Complete)
 
 Ship verifiable precomputed artifacts and readiness states, return lexical/reference results without semantic delay,
-and discard stale enrichment while exposing granular unavailable/building/timeout/failure outcomes.
+and expose granular unavailable/building/timeout/failure outcomes. Merged PR #159.
 
 ### VRS-323 — Schedule ASR and Embedding Work by Live Priority
 
