@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "evidenceDesignation": "field-calibration-freeze",
+  "notes": "Frozen before held-out/packaged worship-audio runs. Synthetic transcript replay cannot meet these floors. Automation thresholds remain VRS-318 exclusive.",
+  "automation": {
+    "allowAutoSelect": false,
+    "allowAutoDisplayLyrics": false,
+    "capabilityPassAllowed": false
+  },
+  "thresholdAuthority": "vrs-318",
+  "capabilityPolicy": "capability-policy.v1.json",
+  "replayHarness": "lyric-following-benchmark",
+  "worshipConditions": [
+    "choir_vocals",
+    "room_reverberation",
+    "congregation_bleed",
+    "instrumental_passage",
+    "repeat",
+    "ad_lib",
+    "tempo_or_key_change",
+    "mid_song_start",
+    "full_service_resource"
+  ],
+  "minimums": {
+    "development": {
+      "minCaseCount": 9,
+      "minPerConditionCount": 1,
+      "minServices": 1,
+      "requiredWorshipConditions": [
+        "choir_vocals",
+        "room_reverberation",
+        "congregation_bleed",
+        "instrumental_passage",
+        "repeat",
+        "ad_lib",
+        "tempo_or_key_change",
+        "mid_song_start",
+        "full_service_resource"
+      ]
+    },
+    "heldOut": {
+      "minCaseCount": 0,
+      "minServices": 0,
+      "uncertaintyNote": "Held-out consented worship-audio fixtures are reserved until rights-clean local corpus lands."
+    }
+  },
+  "uncertainty": {
+    "method": "wilson_one_sided_95",
+    "notes": "Method freeze only; do not claim PASS intervals on empty/synthetic coverage."
+  },
+  "actionCost": {
+    "autoSelect": {
+      "maxWrongSongRate": 0.02,
+      "maxFalseMatchRate": 0.05,
+      "maxEarlyAdvanceRate": 0.08
+    },
+    "autoDisplay": {
+      "maxWrongSongRate": 0.005,
+      "maxFalseMatchRate": 0.02,
+      "maxEarlyAdvanceRate": 0.04
+    }
+  },
+  "packagedProfiles": [],
+  "corpus": {
+    "manifestSchema": "corpus-manifest.schema.json",
+    "localOnlyRoot": "local/",
+    "neverCommit": ["audio", "rawTranscripts", "copyrightedLyrics", "identifyingMetadata"]
+  }
+}

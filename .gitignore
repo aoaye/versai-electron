@@ -39,6 +39,9 @@ scripts/retrieval-benchmark/models/
 # VRS-164 lyric-following benchmark artefacts
 scripts/lyric-following-benchmark/results/
 
+# VRS-318 lyric field corpus (local-only; never commit audio/transcripts/lyrics)
+scripts/lyric-field-benchmark/local/
+
 # PPTX import test leftovers
 temp_pptx_imports
 

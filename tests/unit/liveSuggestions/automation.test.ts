@@ -60,10 +60,10 @@ describe('lyric automation policy (VRS-171)', () => {
 
   it('denies auto-select and auto-display while calibration is blocked', () => {
     expect(evaluateLyricAutomationDecision({ ...healthyTracking, action: 'auto_select' })).toEqual(
-      expect.objectContaining({ allow: false, reason: 'calibration_blocked' })
+      expect.objectContaining({ allow: false, reason: 'calibration_not_approved' })
     )
     expect(evaluateLyricAutomationDecision({ ...healthyTracking, action: 'auto_display' })).toEqual(
-      expect.objectContaining({ allow: false, reason: 'calibration_blocked' })
+      expect.objectContaining({ allow: false, reason: 'calibration_not_approved' })
     )
   })
 
@@ -100,6 +100,9 @@ describe('lyric automation policy fail-closed inputs (simulated PASS)', () => {
   }
 
   beforeEach(() => {
+    jest
+      .spyOn(capabilityRecord, 'listApprovedLyricAutomationCapabilities')
+      .mockImplementation(() => ['auto_select_slides'])
     jest
       .spyOn(capabilityRecord, 'isLyricCapabilityCalibratedPass')
       .mockImplementation((capability) => capability === 'auto_select_slides')

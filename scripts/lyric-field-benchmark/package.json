@@ -1,0 +1,14 @@
+{
+  "name": "versai-lyric-field-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "VRS-318 lyric field calibration gates and local corpus validation. Not imported by the app.",
+  "type": "module",
+  "scripts": {
+    "benchmark": "tsx src/cli.ts",
+    "benchmark:validate": "tsx src/cli.ts --validate-only"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

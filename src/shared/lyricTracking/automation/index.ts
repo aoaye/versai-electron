@@ -1,3 +1,5 @@
 export * from './capabilityRecord'
+export * from './evaluateFieldCalibration'
+export * from './validateCorpusManifest'
 export * from './lyricAutomationPolicy'
 export * from './lyricAutomationExecutor'

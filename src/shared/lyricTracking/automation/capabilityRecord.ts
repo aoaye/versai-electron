@@ -12,29 +12,41 @@ export interface LyricCapabilityCalibration {
   rationale: string
 }
 
+export const LYRIC_AUTOMATION_EVIDENCE_DESIGNATION = 'synthetic-regression-only' as const
+export const LYRIC_FIELD_CALIBRATION_POLICY_VERSION = 'v1' as const
+
 /**
- * Versioned VRS-169 calibration record. Higher automation is fail-closed until a
- * later calibration records PASS for the same trackerId + policyVersion.
+ * Versioned lyric automation calibration (VRS-169 invalidated; VRS-318 field authority).
+ * Higher automation is fail-closed until consented worship-audio calibration records PASS.
+ * Synthetic / field-evaluation harness scores never approve auto-select or auto-display.
  */
 export const LYRIC_AUTOMATION_CALIBRATION = {
   version: 1 as const,
   trackerId: 'adaptive-tracker-v1',
   policyVersion: LYRIC_TRACKER_POLICY_VERSION,
-  sourceTicket: 'VRS-169',
+  fieldPolicyVersion: LYRIC_FIELD_CALIBRATION_POLICY_VERSION,
+  sourceTicket: 'VRS-318',
+  evidenceDesignation: LYRIC_AUTOMATION_EVIDENCE_DESIGNATION,
+  consumes: {
+    fieldGates: 'field-gates.v1.json',
+    replayThresholds: '../lyric-following-benchmark/thresholds.v2.json',
+    semanticsId: 'lyric-following-duration-v2'
+  },
   capabilities: {
     suggestions_only: {
       status: 'available_unvalidated',
       rationale:
-        'Operator-gated Suggestions Only remains available; historical synthetic calibration is invalidated pending tracker-isolated replay.'
+        'Operator-gated Suggestions Only remains available; synthetic/field-evaluation replay is not release calibration (VRS-318).'
     },
     auto_select_slides: {
       status: 'blocked',
       rationale:
-        'No consented field calibration; false matches and weak reacquisition remain (VRS-169).'
+        'No consented worship-audio Preview calibration; auto-select stays blocked (VRS-318).'
     },
     auto_display_lyrics: {
       status: 'blocked',
-      rationale: 'Live mutation requires field-proven gates; blocked by VRS-169 calibration.'
+      rationale:
+        'Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318).'
     }
   } satisfies Record<LyricAutomationCapability, LyricCapabilityCalibration>
 } as const
@@ -49,4 +61,17 @@ export function lyricCapabilityCalibration(
 
 export function isLyricCapabilityCalibratedPass(capability: LyricAutomationCapability): boolean {
   return lyricCapabilityCalibration(capability).status === 'pass'
+}
+
+/**
+ * VRS-320/321 may only enable capabilities present as `pass` and listed as approved.
+ * Synthetic evidence designations can never approve automation passes.
+ */
+export function listApprovedLyricAutomationCapabilities(): LyricAutomationCapability[] {
+  if (LYRIC_AUTOMATION_CALIBRATION.evidenceDesignation === 'synthetic-regression-only') {
+    return []
+  }
+  return (
+    Object.keys(LYRIC_AUTOMATION_CALIBRATION.capabilities) as LyricAutomationCapability[]
+  ).filter((capability) => isLyricCapabilityCalibratedPass(capability))
 }

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "versai-lyric-field-corpus-manifest.v1",
+  "title": "Lyric field corpus manifest (VRS-318)",
+  "type": "object",
+  "required": ["schemaVersion", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/corpusItem" }
+    }
+  },
+  "$defs": {
+    "rightsGrant": {
+      "type": "object",
+      "required": ["granted", "basis", "sourceTerms"],
+      "additionalProperties": false,
+      "properties": {
+        "granted": { "type": "boolean" },
+        "basis": { "type": "string", "minLength": 1 },
+        "sourceTerms": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "privacyProcessing": {
+      "type": "object",
+      "required": ["basis", "permittedUses", "accessRestrictions", "withdrawalDeletion"],
+      "additionalProperties": false,
+      "properties": {
+        "basis": { "type": "string", "minLength": 1 },
+        "permittedUses": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "accessRestrictions": { "type": "string", "minLength": 1 },
+        "withdrawalDeletion": { "type": "string", "minLength": 1 },
+        "encryptionAtRest": { "type": "boolean" },
+        "retentionDays": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "corpusItem": {
+      "type": "object",
+      "required": [
+        "id",
+        "split",
+        "worshipConditions",
+        "contentHash",
+        "cohort",
+        "mediaPresent",
+        "acquisition",
+        "audioUse",
+        "evaluationTranscription",
+        "lyricUse",
+        "annotation",
+        "performerSpeakerRelease",
+        "privacyProcessing",
+        "capture",
+        "hardware",
+        "songVersion"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "split": { "enum": ["development", "held-out"] },
+        "worshipConditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "choir_vocals",
+              "room_reverberation",
+              "congregation_bleed",
+              "instrumental_passage",
+              "repeat",
+              "ad_lib",
+              "tempo_or_key_change",
+              "mid_song_start",
+              "full_service_resource"
+            ]
+          }
+        },
+        "contentHash": { "type": "string", "minLength": 8 },
+        "cohort": { "type": "string", "minLength": 1 },
+        "mediaPresent": { "const": false },
+        "localFixturePath": { "type": "string" },
+        "acquisition": { "$ref": "#/$defs/rightsGrant" },
+        "audioUse": { "$ref": "#/$defs/rightsGrant" },
+        "evaluationTranscription": { "$ref": "#/$defs/rightsGrant" },
+        "lyricUse": { "$ref": "#/$defs/rightsGrant" },
+        "annotation": { "$ref": "#/$defs/rightsGrant" },
+        "performerSpeakerRelease": { "$ref": "#/$defs/rightsGrant" },
+        "privacyProcessing": { "$ref": "#/$defs/privacyProcessing" },
+        "capture": { "type": "string", "minLength": 1 },
+        "hardware": { "type": "string", "minLength": 1 },
+        "songVersion": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

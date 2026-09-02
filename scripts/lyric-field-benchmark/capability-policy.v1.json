@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-318",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Approved lyric capability fixture for VRS-320/321. Synthetic regression cannot emit automation PASS. Suggestions Only remains available_unvalidated.",
+  "consumes": {
+    "fieldGates": "field-gates.v1.json",
+    "replayThresholds": "../lyric-following-benchmark/thresholds.v2.json",
+    "semanticsId": "lyric-following-duration-v2"
+  },
+  "capabilities": {
+    "suggestions_only": {
+      "status": "available_unvalidated",
+      "rationale": "Operator-gated Suggestions Only remains available; synthetic/field-evaluation replay is not release calibration (VRS-318)."
+    },
+    "auto_select_slides": {
+      "status": "blocked",
+      "rationale": "No consented worship-audio Preview calibration; auto-select stays blocked (VRS-318)."
+    },
+    "auto_display_lyrics": {
+      "status": "blocked",
+      "rationale": "Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318)."
+    }
+  },
+  "exportDefaults": {
+    "includeRawTranscript": false,
+    "includeRawAudio": false,
+    "includeCopyrightedLyrics": false,
+    "includeIdentifyingMetadata": false,
+    "includeHashes": true,
+    "includeCanonicalRefs": true,
+    "includeScores": true,
+    "includeTimings": true,
+    "includeEventIds": true
+  },
+  "vrs320": {
+    "approvedCapabilities": [],
+    "requireExactPolicyVersion": true
+  },
+  "vrs321": {
+    "approvedCapabilities": [],
+    "requireExactPolicyVersion": true
+  }
+}
