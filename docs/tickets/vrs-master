@@ -1877,10 +1877,10 @@ and expose granular unavailable/building/timeout/failure outcomes. Merged PR #15
 Replace the unqualified global ML lock with bounded ASR-priority scheduling, stale embedding cancellation, queue
 diagnostics, and frozen packaged-hardware contention gates. Merged PR #160.
 
-### VRS-317 — Benchmark Live Audio to Scripture Suggestions End to End (In progress)
+### VRS-317 — Benchmark Live Audio to Scripture Suggestions End to End (Complete)
 
 Replay production audio/hypotheses through stabilization, retrieval, temporal cards, operator response, and factual
-outcome; provide per-stage and end-to-end held-out evidence to the existing VRS-216 calibration gate.
+outcome; provide per-stage and end-to-end held-out evidence to the existing VRS-216 calibration gate. Merged PR #161.
 
 ### VRS-318 — Calibrate Lyric Following on Representative Worship Audio
 
