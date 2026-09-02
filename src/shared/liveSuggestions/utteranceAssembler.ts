@@ -1,5 +1,6 @@
 import type { StabilizedTranscriptSnapshot } from '../transcriptStabilization'
-import type { SearchTrigger, SearchTriggerReason } from './types'
+import { buildBoundedQueryWindow } from './boundedQueryWindow'
+import type { SearchTrigger, SearchTriggerReason, SearchTriggerTruncationReason } from './types'
 
 export interface UtteranceAssemblerConfig {
   /** Minimum ms between emitted triggers. */
@@ -14,6 +15,12 @@ export interface UtteranceAssemblerConfig {
   pauseThresholdMultiplier: number
   /** Floor pause estimate in ms. */
   minPauseEstimateMs: number
+  /** Maximum words included in a live retrieval query. */
+  maxQueryWords: number
+  /** Maximum characters included in a live retrieval query. */
+  maxQueryChars: number
+  /** Maximum age of utterance origin before the query window resets. */
+  maxQueryAgeMs: number
 }
 
 export const DEFAULT_UTTERANCE_ASSEMBLER_CONFIG: UtteranceAssemblerConfig = {
@@ -22,7 +29,10 @@ export const DEFAULT_UTTERANCE_ASSEMBLER_CONFIG: UtteranceAssemblerConfig = {
   minMeaningfulChars: 8,
   pauseEmaAlpha: 0.25,
   pauseThresholdMultiplier: 1.35,
-  minPauseEstimateMs: 280
+  minPauseEstimateMs: 280,
+  maxQueryWords: 48,
+  maxQueryChars: 400,
+  maxQueryAgeMs: 90_000
 }
 
 export interface UtteranceAssemblerClock {
@@ -61,6 +71,9 @@ export class UtteranceAssembler {
   private lastSpeechActivityMs = 0
   private estimatedPauseMs: number
   private triggerCounter = 0
+  private queryOriginCommittedLength = 0
+  private utteranceStartedMs = 0
+  private pendingTruncationReason: SearchTriggerTruncationReason | null = null
 
   constructor(deps: UtteranceAssemblerDeps = {}) {
     this.config = { ...DEFAULT_UTTERANCE_ASSEMBLER_CONFIG, ...deps.config }
@@ -71,27 +84,26 @@ export class UtteranceAssembler {
     this.lastIngestMs = now
     this.lastSpeechActivityMs = now
     this.lastTriggerMs = now - this.config.throttleMs
+    this.utteranceStartedMs = now
   }
 
   reset(): void {
     this.lastCommitted = ''
     this.lastProvisional = ''
+    this.queryOriginCommittedLength = 0
     const now = this.clock.nowMs()
     this.lastIngestMs = now
     this.lastSpeechActivityMs = now
     this.lastTriggerMs = now - this.config.throttleMs
     this.estimatedPauseMs = this.config.minPauseEstimateMs
+    this.utteranceStartedMs = now
+    this.pendingTruncationReason = null
   }
 
   ingest(snapshot: StabilizedTranscriptSnapshot): SearchTrigger | null {
     const now = this.clock.nowMs()
     const committed = snapshot.retrieval.committedText.trim()
     const provisional = snapshot.display.provisionalTail.trim()
-    const queryText = [committed, provisional].filter(Boolean).join(' ').trim()
-    if (!queryText) {
-      this.lastIngestMs = now
-      return null
-    }
 
     const gapMs = Math.max(0, now - this.lastIngestMs)
     this.lastIngestMs = now
@@ -99,6 +111,23 @@ export class UtteranceAssembler {
     const committedDelta = committed.length - this.lastCommitted.length
     const hadRevision = snapshot.revision != null
     const wordDelta = countWords(committed) - countWords(this.lastCommitted)
+
+    if (this.shouldResetQueryOrigin(snapshot, committed, hadRevision)) {
+      this.queryOriginCommittedLength = 0
+      this.utteranceStartedMs = now
+      this.pendingTruncationReason = 'revision_reset'
+    } else if (now - this.utteranceStartedMs > this.config.maxQueryAgeMs) {
+      this.queryOriginCommittedLength = Math.max(
+        this.queryOriginCommittedLength,
+        Math.max(0, committed.length - this.config.maxQueryChars)
+      )
+      this.utteranceStartedMs = now
+      this.pendingTruncationReason = 'max_age'
+    }
+
+    if (!committed && !provisional) {
+      return null
+    }
 
     if (wordDelta > 0 && gapMs > 0) {
       const perWordGap = gapMs / wordDelta
@@ -135,17 +164,69 @@ export class UtteranceAssembler {
       return null
     }
 
+    const bounded = buildBoundedQueryWindow({
+      committed,
+      provisional,
+      queryOriginCommittedLength: this.queryOriginCommittedLength,
+      maxQueryWords: this.config.maxQueryWords,
+      maxQueryChars: this.config.maxQueryChars
+    })
+    if (!bounded.queryText) {
+      return null
+    }
+
+    let truncationReason: SearchTriggerTruncationReason =
+      this.pendingTruncationReason ?? bounded.truncationReason
+    if (
+      this.pendingTruncationReason == null &&
+      bounded.truncationReason !== 'none' &&
+      truncationReason === 'none'
+    ) {
+      truncationReason = bounded.truncationReason
+    }
+    this.pendingTruncationReason = null
+
     this.lastTriggerMs = now
+    if (reason === 'pause') {
+      this.queryOriginCommittedLength = committed.length
+      this.utteranceStartedMs = now
+    }
+
     return {
       id: this.createId(),
-      queryText,
+      queryText: bounded.queryText,
       atMs: now,
       reason,
       window: {
         committedLength: committed.length,
         provisionalLength: provisional.length,
-        estimatedPauseMs: Math.round(this.estimatedPauseMs)
+        estimatedPauseMs: Math.round(this.estimatedPauseMs),
+        queryOriginCommittedLength: bounded.queryOriginCommittedLength,
+        committedQueryStartOffset: bounded.committedQueryStartOffset,
+        queryWordCount: bounded.queryWordCount,
+        queryCharCount: bounded.queryCharCount,
+        queryAgeMs: Math.max(0, now - this.utteranceStartedMs),
+        truncationReason
       }
     }
+  }
+
+  private shouldResetQueryOrigin(
+    snapshot: StabilizedTranscriptSnapshot,
+    committed: string,
+    hadRevision: boolean
+  ): boolean {
+    if (!this.lastCommitted) return false
+    if (committed.length < this.lastCommitted.length) return true
+    if (hadRevision && snapshot.revision) {
+      const previous = snapshot.revision.previousCommitted.trim()
+      if (previous && committed !== previous && !committed.startsWith(previous)) {
+        return true
+      }
+    }
+    if (this.lastCommitted && !committed.startsWith(this.lastCommitted)) {
+      return true
+    }
+    return false
   }
 }

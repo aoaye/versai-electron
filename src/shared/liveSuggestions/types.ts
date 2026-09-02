@@ -10,10 +10,23 @@ export type SearchTriggerReason =
   | 'segment_finality'
   | 'max_interval'
 
+export type SearchTriggerTruncationReason =
+  | 'none'
+  | 'max_words'
+  | 'max_chars'
+  | 'max_age'
+  | 'revision_reset'
+
 export interface SearchTriggerWindowMeta {
   committedLength: number
   provisionalLength: number
   estimatedPauseMs: number
+  queryOriginCommittedLength: number
+  committedQueryStartOffset: number
+  queryWordCount: number
+  queryCharCount: number
+  queryAgeMs: number
+  truncationReason: SearchTriggerTruncationReason
 }
 
 export interface SearchTrigger {
