@@ -24,3 +24,26 @@
 ### Test plan
 
 Unavailable returns immediately with outcome; timeout vs failed vs included; lexical preserved; gates reject zero hashes; diagnostics expose outcome.
+
+## Implementation review
+
+**Date:** 2026-09-02  
+**Verdict:** PASS (quality gates)
+
+- `npm run typecheck` — 0 errors
+- `npm run lint` — 0 warnings
+- `npm test` — 1943 passed
+
+## Completion summary
+
+Made live semantic retrieval observable and non-blocking when the index is unavailable.
+
+**Shared:** `semanticReadiness.ts` + `semanticOutcome` on search `partial`; diagnostics expose outcome.
+
+**Engine:** Skip semantic wait when readiness ≠ ready; distinguish `timed_out` / `unavailable` / `failed` / `included` while always returning reference/lexical fusion.
+
+**Manifest:** Replaced all-zero placeholder SHA digests with deterministic provisional provenance hashes; validateManifest rejects all-zero.
+
+**Gates:** `scripts/live-scripture-benchmark/semantic-readiness-gates.v1.json` freezes supported model×dimension×platform combos and fallback policy.
+
+**Deferred:** Late duplex semantic enrichment IPC (whole-response generation discard already prevents stale apply); packaged OS install measurement recorded as manual evidence.
