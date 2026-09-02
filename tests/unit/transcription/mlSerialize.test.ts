@@ -85,6 +85,30 @@ describe('mlSerialize scheduler (VRS-323)', () => {
     expect(getMlSchedulerDiagnostics().lastCancelReason).toBe('superseded')
   })
 
+  it('removes only cancelled jobs from the queue when superseding', async () => {
+    let releaseHold: (() => void) | undefined
+    const hold = scheduleMl(
+      { class: 'asr' },
+      () =>
+        new Promise<void>((resolve) => {
+          releaseHold = resolve
+        })
+    )
+    await delay(5)
+
+    const keepA = scheduleMl({ class: 'embedding', supersedeKey: 'a' }, async () => 'a')
+    const staleB = scheduleMl({ class: 'embedding', supersedeKey: 'b' }, async () => 'stale-b')
+    const keepC = scheduleMl({ class: 'embedding', supersedeKey: 'c' }, async () => 'c')
+    const freshB = scheduleMl({ class: 'embedding', supersedeKey: 'b' }, async () => 'fresh-b')
+
+    await expect(staleB).rejects.toBeInstanceOf(MlJobCancelledError)
+    expect(getMlSchedulerDiagnostics().queueDepth).toBe(3)
+
+    releaseHold?.()
+    await hold
+    await expect(Promise.all([keepA, freshB, keepC])).resolves.toEqual(['a', 'fresh-b', 'c'])
+  })
+
   it('rejects overflowed embedding enqueue without leaking the lock', async () => {
     setMaxQueuedEmbeddingsForTests(1)
     let releaseHold: (() => void) | undefined

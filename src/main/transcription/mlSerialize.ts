@@ -99,7 +99,7 @@ function cancelQueuedJob(job: QueuedJob, reason: string): void {
   cancelledCount += 1
   lastCancelReason = reason
   const index = queue.indexOf(job)
-  if (index >= 0) queue.splice(index)
+  if (index >= 0) queue.splice(index, 1)
   job.reject(new MlJobCancelledError(reason))
 }
 
