@@ -1,3 +1,4 @@
+import { buildBoundedQueryWindow } from '../../../src/shared/liveSuggestions/boundedQueryWindow'
 import {
   DEFAULT_UTTERANCE_ASSEMBLER_CONFIG,
   UtteranceAssembler
@@ -10,16 +11,34 @@ import {
 function snapshotWithCommitted(
   committed: string,
   provisional = '',
-  revision = false
+  revision: StabilizedTranscriptSnapshot['revision'] = null
 ): StabilizedTranscriptSnapshot {
   const base = emptyStabilizedSnapshot()
   return {
     ...base,
     display: { committedText: committed, provisionalTail: provisional },
     retrieval: { committedText: committed },
-    revision: revision ? { previousCommitted: '', committedText: committed } : null
+    revision
   }
 }
+
+describe('buildBoundedQueryWindow', () => {
+  it('caps query length by word count from the end of the span', () => {
+    const committed = Array.from({ length: 60 }, (_, index) => `word${index}`).join(' ')
+    const result = buildBoundedQueryWindow({
+      committed,
+      provisional: '',
+      queryOriginCommittedLength: 0,
+      maxQueryWords: 10,
+      maxQueryChars: 10_000
+    })
+    expect(result.queryWordCount).toBe(10)
+    expect(result.queryText).toBe(
+      Array.from({ length: 10 }, (_, index) => `word${50 + index}`).join(' ')
+    )
+    expect(result.truncationReason).toBe('max_words')
+  })
+})
 
 describe('UtteranceAssembler', () => {
   it('adapts pause estimate for fast vs slow speakers', () => {
@@ -35,18 +54,36 @@ describe('UtteranceAssembler', () => {
 
     for (let i = 0; i < 5; i++) {
       now += 120
-      fast.ingest(snapshotWithCommitted(`word${i} more text here`, '', true))
+      fast.ingest(
+        snapshotWithCommitted(`word${i} more text here`, '', {
+          previousCommitted: '',
+          committedText: `word${i} more text here`
+        })
+      )
     }
-    const fastPause = fast.ingest(snapshotWithCommitted('word5 more text here and again', '', true))
-      ?.window.estimatedPauseMs
+    const fastPause = fast.ingest(
+      snapshotWithCommitted('word5 more text here and again', '', {
+        previousCommitted: '',
+        committedText: 'word5 more text here and again'
+      })
+    )?.window.estimatedPauseMs
 
     now = 0
     for (let i = 0; i < 5; i++) {
       now += 900
-      slow.ingest(snapshotWithCommitted(`slow${i} more text here`, '', true))
+      slow.ingest(
+        snapshotWithCommitted(`slow${i} more text here`, '', {
+          previousCommitted: '',
+          committedText: `slow${i} more text here`
+        })
+      )
     }
-    const slowPause = slow.ingest(snapshotWithCommitted('slow5 more text here and again', '', true))
-      ?.window.estimatedPauseMs
+    const slowPause = slow.ingest(
+      snapshotWithCommitted('slow5 more text here and again', '', {
+        previousCommitted: '',
+        committedText: 'slow5 more text here and again'
+      })
+    )?.window.estimatedPauseMs
 
     expect(fastPause).toBeDefined()
     expect(slowPause).toBeDefined()
@@ -67,7 +104,12 @@ describe('UtteranceAssembler', () => {
     const triggers: string[] = []
     for (let i = 0; i < 8; i++) {
       now += 200
-      const trigger = assembler.ingest(snapshotWithCommitted(`chunk ${i} more words`, '', true))
+      const trigger = assembler.ingest(
+        snapshotWithCommitted(`chunk ${i} more words`, '', {
+          previousCommitted: '',
+          committedText: `chunk ${i} more words`
+        })
+      )
       if (trigger) triggers.push(trigger.id)
     }
     expect(triggers.length).toBeLessThanOrEqual(2)
@@ -95,5 +137,82 @@ describe('UtteranceAssembler', () => {
       )
     )
     expect(trigger?.reason).toBe('max_interval')
+  })
+
+  it('bounds query text during hour-long uninterrupted speech', () => {
+    let now = 0
+    const assembler = new UtteranceAssembler({
+      clock: { nowMs: () => now },
+      config: {
+        throttleMs: 0,
+        minMeaningfulChars: 4,
+        maxQueryWords: 12,
+        maxQueryChars: 120
+      }
+    })
+
+    let committed = ''
+    for (let i = 0; i < 500; i++) {
+      now += 100
+      committed = committed ? `${committed} token${i}` : `token${i}`
+      assembler.ingest(
+        snapshotWithCommitted(committed, '', {
+          previousCommitted: committed.slice(0, Math.max(0, committed.length - 8)),
+          committedText: committed
+        })
+      )
+    }
+
+    const trigger = assembler.ingest(
+      snapshotWithCommitted(`${committed} final words added`, 'live tail words', {
+        previousCommitted: committed,
+        committedText: `${committed} final words added`
+      })
+    )
+    expect(trigger).not.toBeNull()
+    expect(trigger!.window.queryWordCount).toBeLessThanOrEqual(12)
+    expect(trigger!.window.queryCharCount).toBeLessThanOrEqual(120)
+    expect(trigger!.queryText).not.toContain('token0')
+  })
+
+  it('does not leak stale committed text after reset', () => {
+    const assembler = new UtteranceAssembler({
+      clock: { nowMs: () => 0 },
+      config: { throttleMs: 0, minMeaningfulChars: 4, maxQueryWords: 20 }
+    })
+
+    assembler.ingest(
+      snapshotWithCommitted('old sermon opening about genesis one one', '', {
+        previousCommitted: '',
+        committedText: 'old sermon opening about genesis one one'
+      })
+    )
+    assembler.reset()
+    const trigger = assembler.ingest(
+      snapshotWithCommitted('turn in your bibles to john chapter three', '', {
+        previousCommitted: '',
+        committedText: 'turn in your bibles to john chapter three'
+      })
+    )
+    expect(trigger?.queryText).toBe('turn in your bibles to john chapter three')
+    expect(trigger?.queryText).not.toContain('genesis')
+  })
+
+  it('records revision reset metadata when committed text is rewritten', () => {
+    const assembler = new UtteranceAssembler({
+      clock: { nowMs: () => 0 },
+      config: { throttleMs: 0, minMeaningfulChars: 4 }
+    })
+
+    assembler.ingest(snapshotWithCommitted('first draft of the spoken phrase'))
+    const trigger = assembler.ingest(
+      snapshotWithCommitted('corrected phrase after stabilization', '', {
+        previousCommitted: 'first draft of the spoken phrase',
+        committedText: 'corrected phrase after stabilization'
+      })
+    )
+    expect(trigger?.window.truncationReason).toBe('revision_reset')
+    expect(trigger?.queryText).toBe('corrected phrase after stabilization')
+    expect(trigger?.queryText).not.toContain('first draft')
   })
 })
