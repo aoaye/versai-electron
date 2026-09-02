@@ -1862,7 +1862,7 @@ separate Moonshine model-size effects from context-window effects. Merged PR #15
 Bound revision-aware query context by utterance, words, characters, and age so stale early-service transcript does
 not dilute current scripture retrieval. Merged PR #156.
 
-### VRS-322 — Normalize Live Scripture Promotion Scores
+### VRS-322 — Normalize Live Scripture Promotion Scores (In progress)
 
 Keep raw RRF for ordering but map source evidence into a bounded versioned promotion score so passing semantic-only
 paraphrases can promote while weak/stale input abstains under regression-only synthetic gates.

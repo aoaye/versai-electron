@@ -72,6 +72,7 @@ describe('fusion', () => {
     expect(fused).toHaveLength(1)
     expect(fused[0]?.score).toBeCloseTo(reciprocalRankScore(1, 60) * 2)
     expect(fused[0]?.sources.sort()).toEqual(['lexical', 'semantic'])
+    expect(fused[0]?.sourceRanks).toEqual({ lexical: 1, semantic: 1 })
     expect(fused[0]?.chunkIds.sort()).toEqual(['c-lex', 'c-sem'])
   })
 

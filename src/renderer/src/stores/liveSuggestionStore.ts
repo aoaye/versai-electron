@@ -128,7 +128,8 @@ async function runLiveSearch(
   const ranked = tracker.ingest({
     candidates: res.data.candidates,
     referenceLabels: labels,
-    snippets
+    snippets,
+    rrfK: res.data.fusionDebug?.rrfK
   })
 
   const hydratedCards: HydratedSuggestion[] = ranked
