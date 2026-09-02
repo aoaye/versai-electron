@@ -110,6 +110,22 @@ describe('retrievalEngine semantic outcomes (VRS-316)', () => {
     expect(failedResult.partial.semanticOutcome).toBe('failed')
     expect(failedResult.candidates[0]?.canonicalVerseId).toBe('JHN.3.16')
   })
+
+  it('passes a live supersedeKey into semantic search (VRS-323)', async () => {
+    let seenKey: string | undefined
+    const engine = createRetrievalEngine({
+      profileFor: () => V1_LIVE_RETRIEVAL_PROFILE,
+      parse: () => ({ ok: false, error: { code: 'empty', message: '', start: 0, end: 0 } }),
+      lexicalSearch: () => [],
+      semanticSearch: async (_query, _k, options) => {
+        seenKey = options?.supersedeKey
+        return []
+      },
+      getOrdinal: () => null
+    })
+    await engine.search({ query: 'loved', surface: 'live' })
+    expect(seenKey).toBe('live-semantic')
+  })
 })
 
 describe('semantic-readiness-gates.v1.json (VRS-316)', () => {

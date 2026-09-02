@@ -276,13 +276,16 @@ export class StructuredGenerationHost {
     this.mlLockDepth += 1
     if (this.mlLockDepth !== 1) return
     await new Promise<void>((acquired) => {
-      void withMlLock(async () => {
-        acquired()
-        if (this.mlLockDepth === 0) return
-        await new Promise<void>((resolve) => {
-          this.mlLockRelease = resolve
-        })
-      })
+      void withMlLock(
+        async () => {
+          acquired()
+          if (this.mlLockDepth === 0) return
+          await new Promise<void>((resolve) => {
+            this.mlLockRelease = resolve
+          })
+        },
+        { class: 'structured-gen' }
+      )
     })
   }
 

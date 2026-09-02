@@ -16,7 +16,7 @@ import type { EmbeddingEngine } from './embeddingEngine'
 import { getManifestByTier, getModelManifest, RETRIEVAL_MODEL_MANIFESTS } from './modelManifest'
 import { createPrefixedEmbeddingEngine } from './prefixedEmbeddingEngine'
 import { createTransformersEmbeddingEngine } from './transformersEmbeddingEngine'
-import { withMlLock } from '../transcription/mlSerialize'
+import { scheduleMl } from '../transcription/mlSerialize'
 
 export interface ModelInstallProgressEvent {
   modelId: string
@@ -147,7 +147,8 @@ export class ModelManager {
    */
   async embedWithActive(
     texts: readonly string[],
-    role: 'query' | 'passage'
+    role: 'query' | 'passage',
+    options?: { supersedeKey?: string; signal?: AbortSignal }
   ): Promise<{ vectors: Float32Array[]; modelId: string; epoch: number }> {
     const epoch = this.engineEpoch
     const engine = this.engine
@@ -155,7 +156,10 @@ export class ModelManager {
     if (!engine || !modelId) {
       throw new Error('No active embedding engine')
     }
-    const vectors = await withMlLock(() => engine.embed(texts, role))
+    const vectors = await scheduleMl(
+      { class: 'embedding', supersedeKey: options?.supersedeKey, signal: options?.signal },
+      () => engine.embed(texts, role)
+    )
     return { vectors, modelId, epoch }
   }
 
