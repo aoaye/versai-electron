@@ -44,6 +44,7 @@
   "packagedProfiles": [],
   "vrs216Export": {
     "traceSchema": "live-scripture-e2e-trace.v1",
-    "thresholdAuthority": "vrs-216"
+    "thresholdAuthority": "vrs-216",
+    "capabilityPolicy": "capability-policy.v1.json"
   }
 }

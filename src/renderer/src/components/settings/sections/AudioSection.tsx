@@ -206,7 +206,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
         <p className="text-[10px] text-text-muted">
           Suggestions only is enabled. Auto-select and auto-display lyrics stay unavailable until
-          field calibration records PASS (VRS-169 / VRS-171). Scripture automation remains roadmap.
+          field calibration records PASS (VRS-169 / VRS-171). Scripture auto-display stays
+          unavailable until VRS-216 records PASS (currently blocked).
         </p>
         <Select
           value={selectedAutomationLevel}

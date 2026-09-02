@@ -12,3 +12,10 @@ export {
 export { replayLiveScriptureCase } from './pipeline'
 export { runLiveScriptureHarness, stableStringify } from './harness'
 export { buildSyntheticLiveScriptureCorpus } from './fixtures/syntheticCorpus'
+export { evaluateScriptureCalibration } from './evaluateCalibration'
+export type {
+  ScriptureCalibrationEvaluation,
+  ScriptureCalibrationMetrics,
+  ScriptureCapabilityDecision,
+  ScriptureCausalTrace
+} from './evaluateCalibration'
