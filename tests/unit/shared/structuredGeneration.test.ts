@@ -226,4 +226,26 @@ describe('structuredGeneration validators (VRS-209)', () => {
     )
     expect(result.ok).toBe(true)
   })
+
+  it('rejects anomaly proposals with forbidden mutation fields', () => {
+    const doc = buildSourceDocument(atoms)
+    const result = validateAnomalyClassificationProposal(
+      { document: doc },
+      {
+        schemaVersion: 1,
+        sourceHash: doc.hash,
+        taskVersion: '1.0.0',
+        mergedLyrics: 'rewritten',
+        anomalies: [
+          {
+            code: 'long_line',
+            severity: 'info',
+            sourceSpanIds: ['a1'],
+            explanation: 'Long'
+          }
+        ]
+      }
+    )
+    expect(result.ok).toBe(false)
+  })
 })

@@ -131,7 +131,9 @@ const api: VersaiAPI = {
     getSuggestedStarters: (limit) => ipcRenderer.invoke('songs:getSuggestedStarters', limit),
     create: (songData, tagNames) => ipcRenderer.invoke('songs:create', songData, tagNames),
     update: (id, songData, tagNames) => ipcRenderer.invoke('songs:update', id, songData, tagNames),
-    delete: (id) => ipcRenderer.invoke('songs:delete', id)
+    delete: (id) => ipcRenderer.invoke('songs:delete', id),
+    scanAnomalies: (input) => ipcRenderer.invoke('songs:scanAnomalies', input),
+    recordAnomalyReview: (input) => ipcRenderer.invoke('songs:recordAnomalyReview', input)
   },
   app: {
     signalReady: () => ipcRenderer.send('renderer-ready'),

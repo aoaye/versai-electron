@@ -34,6 +34,37 @@ export interface AnomalyClassificationProposal {
 
 export interface AnomalyClassificationInput {
   document: SourceDocument
+  ambiguousCandidates?: Array<{
+    code: AnomalyCode
+    sourceSpanIds: string[]
+    hint: string
+  }>
+}
+
+const FORBIDDEN_PROPOSAL_KEYS = new Set([
+  'replacementText',
+  'lyrics',
+  'text',
+  'content',
+  'mergedLyrics',
+  'deleteSection',
+  'resolvedFontScale',
+  'fits'
+])
+
+function collectForbiddenFields(value: unknown, path = ''): string[] {
+  if (!value || typeof value !== 'object') return []
+  const errors: string[] = []
+  for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+    const nextPath = path ? `${path}.${key}` : key
+    if (FORBIDDEN_PROPOSAL_KEYS.has(key)) {
+      errors.push(`Forbidden mutation field: ${nextPath}`)
+    }
+    if (nested && typeof nested === 'object') {
+      errors.push(...collectForbiddenFields(nested, nextPath))
+    }
+  }
+  return errors
 }
 
 export function validateAnomalyClassificationProposal(
@@ -48,6 +79,7 @@ export function validateAnomalyClassificationProposal(
   if (o.sourceHash !== input.document.hash) errors.push('sourceHash mismatch')
   if (o.taskVersion !== ANOMALY_CLASSIFICATION_TASK_VERSION) errors.push('taskVersion mismatch')
   if (!Array.isArray(o.anomalies)) return { ok: false, errors: [...errors, 'anomalies required'] }
+  errors.push(...collectForbiddenFields(o))
 
   const known = new Set(input.document.atoms.map((a) => a.id))
   for (const entry of o.anomalies) {
@@ -75,10 +107,20 @@ export const anomalyClassificationTask: StructuredTask<
   id: 'anomaly-classification',
   version: ANOMALY_CLASSIFICATION_TASK_VERSION,
   limits: { maxInputTokens: 2048, maxOutputTokens: 512, timeoutMs: 10_000 },
-  buildPrompt: (input) => ({
-    system: 'Classify lyric anomalies from a closed code set. Never suggest lyric repairs.',
-    user: `Source hash: ${input.document.hash}`
-  }),
+  buildPrompt: (input) => {
+    const candidateLines =
+      input.ambiguousCandidates
+        ?.map(
+          (candidate) =>
+            `${candidate.code}: ${candidate.sourceSpanIds.join(',')} — ${candidate.hint}`
+        )
+        .join('\n') ?? 'none'
+    return {
+      system:
+        'Classify lyric anomalies from a closed code set. Explain only; never suggest lyric repairs, merges, or deletions.',
+      user: `Source hash: ${input.document.hash}\nAmbiguous candidates:\n${candidateLines}`
+    }
+  },
   validate: validateAnomalyClassificationProposal
 }
 

@@ -155,4 +155,49 @@ export function registerSongHandlers(): void {
     'songs:delete',
     wrapHandler(async (id: string) => deleteSong(id), z.tuple([idSchema]))
   )
+
+  ipcMain.handle(
+    'songs:scanAnomalies',
+    wrapHandler(
+      async (input: { songId: string; structure: unknown }) => {
+        const { scanSongAnomalies } = await import('../../../db/repositories/songAnomalyScan')
+        return scanSongAnomalies(
+          input.songId,
+          input.structure as import('../../../shared/songModel/types').PersistedSongStructure
+        )
+      },
+      z.tuple([
+        z.object({
+          songId: idSchema,
+          structure: z.unknown()
+        })
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'songs:recordAnomalyReview',
+    wrapHandler(
+      async (input: {
+        songId: string
+        songVersionId: string
+        findingKey: string
+        sourceHash: string
+        decision: 'dismissed' | 'intentional'
+      }) => {
+        const { recordAnomalyReviewDecision } =
+          await import('../../../db/repositories/songAnomalyReviewRepository')
+        return recordAnomalyReviewDecision(input)
+      },
+      z.tuple([
+        z.object({
+          songId: idSchema,
+          songVersionId: idSchema,
+          findingKey: z.string().min(1),
+          sourceHash: z.string().min(1),
+          decision: z.enum(['dismissed', 'intentional'])
+        })
+      ])
+    )
+  )
 }

@@ -268,6 +268,17 @@ export interface VersaiSongsApi {
     tagNames?: string[]
   ) => Promise<IpcResponse<void>>
   delete: (id: string) => Promise<IpcResponse<void>>
+  scanAnomalies: (input: {
+    songId: string
+    structure: import('../songModel/types').PersistedSongStructure
+  }) => Promise<IpcResponse<import('../songModel/anomalyReviewTypes').AnomalyReviewScanResult>>
+  recordAnomalyReview: (input: {
+    songId: string
+    songVersionId: string
+    findingKey: string
+    sourceHash: string
+    decision: 'dismissed' | 'intentional'
+  }) => Promise<IpcResponse<import('../songModel/anomalyReviewTypes').AnomalyReviewDecisionRecord>>
 }
 
 export interface VersaiAppApi {
@@ -657,6 +668,11 @@ export interface VersaiStructuredGenerationApi {
         atoms: Array<{ id: string; text: string }>
       }
       allowedTaxonomyIds?: string[]
+      ambiguousCandidates?: Array<{
+        code: string
+        sourceSpanIds: string[]
+        hint: string
+      }>
     }
     priority?: 'background' | 'interactive' | 'live-advisory'
   }) => Promise<IpcResponse<StructuredGenerationRunResult>>

@@ -176,6 +176,13 @@
       "when": 1788400000000,
       "tag": "0024_run_capability_snapshot",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1788500000000,
+      "tag": "0025_song_anomaly_review",
+      "breakpoints": true
     }
   ]
 }
