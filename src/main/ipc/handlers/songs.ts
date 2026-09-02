@@ -200,4 +200,53 @@ export function registerSongHandlers(): void {
       ])
     )
   )
+
+  ipcMain.handle(
+    'songs:scanTaxonomySuggestions',
+    wrapHandler(
+      async (input: { songId: string; structure: unknown; existingTags: string[] }) => {
+        const { scanSongTaxonomySuggestions } =
+          await import('../../../db/repositories/songTaxonomyScan')
+        return scanSongTaxonomySuggestions({
+          songId: input.songId,
+          structure:
+            input.structure as import('../../../shared/songModel/types').PersistedSongStructure,
+          existingTags: input.existingTags
+        })
+      },
+      z.tuple([
+        z.object({
+          songId: idSchema,
+          structure: z.unknown(),
+          existingTags: z.array(z.string())
+        })
+      ])
+    )
+  )
+
+  ipcMain.handle(
+    'songs:recordTaxonomyReview',
+    wrapHandler(
+      async (input: {
+        songId: string
+        songVersionId: string
+        findingKey: string
+        sourceHash: string
+        decision: 'dismissed' | 'accepted'
+      }) => {
+        const { recordTaxonomyReviewDecision } =
+          await import('../../../db/repositories/songTaxonomyReviewRepository')
+        return recordTaxonomyReviewDecision(input)
+      },
+      z.tuple([
+        z.object({
+          songId: idSchema,
+          songVersionId: idSchema,
+          findingKey: z.string().min(1),
+          sourceHash: z.string().min(1),
+          decision: z.enum(['dismissed', 'accepted'])
+        })
+      ])
+    )
+  )
 }

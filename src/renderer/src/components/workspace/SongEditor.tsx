@@ -22,11 +22,13 @@ import { SongEditorHelpModal } from './SongEditorHelpModal'
 import { LyricStructureReviewDialog } from './LyricStructureReviewDialog'
 import { SlideGroupingReviewDialog } from './SlideGroupingReviewDialog'
 import { AnomalyReviewDialog } from './AnomalyReviewDialog'
+import { TaxonomySuggestionReviewDialog } from './TaxonomySuggestionReviewDialog'
 import { SongMusicControls } from './SongMusicControls'
 import { useSongEditorHistory } from '../../hooks/useSongEditorHistory'
 import { useLyricStructureProposal } from '../../hooks/useLyricStructureProposal'
 import { useSlideGroupingProposal } from '../../hooks/useSlideGroupingProposal'
 import { useAnomalyReview } from '../../hooks/useAnomalyReview'
+import { useTaxonomySuggestion } from '../../hooks/useTaxonomySuggestion'
 import {
   documentFromStructure,
   emptySongEditorDocument,
@@ -118,6 +120,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const structureProposal = useLyricStructureProposal(doc)
     const slideGroupingProposal = useSlideGroupingProposal(doc)
     const anomalyReview = useAnomalyReview(doc)
+    const taxonomySuggestion = useTaxonomySuggestion(doc)
 
     useEffect(() => {
       let cancelled = false
@@ -436,6 +439,30 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           onOpenComparison={anomalyReview.openComparison}
           onCloseComparison={anomalyReview.closeComparison}
         />
+        <TaxonomySuggestionReviewDialog
+          isOpen={
+            taxonomySuggestion.state.phase === 'review' ||
+            taxonomySuggestion.state.phase === 'error' ||
+            taxonomySuggestion.state.phase === 'clear'
+          }
+          sourceDocument={taxonomySuggestion.state.sourceDocument}
+          suggestions={taxonomySuggestion.state.suggestions}
+          selectedKeys={taxonomySuggestion.state.selectedKeys}
+          runErrors={taxonomySuggestion.state.runErrors}
+          isStale={taxonomySuggestion.state.isStale}
+          isRunning={taxonomySuggestion.state.phase === 'running'}
+          onClose={() => taxonomySuggestion.revert()}
+          onRescan={() => void taxonomySuggestion.runSuggest()}
+          onToggleSelected={taxonomySuggestion.toggleSelected}
+          onEditTaxonomy={taxonomySuggestion.editSuggestionTaxonomy}
+          onDismiss={(findingKey) => void taxonomySuggestion.dismissSuggestion(findingKey)}
+          onAccept={() => {
+            const result = taxonomySuggestion.buildAcceptTags()
+            if (!result || !result.ok) return
+            history.dispatch({ type: 'set_tags', tags: result.tags })
+            taxonomySuggestion.revert()
+          }}
+        />
 
         <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
           <form
@@ -559,6 +586,20 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 onClick={() => void anomalyReview.runScan()}
               >
                 Check anomalies
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-auto min-h-0 text-[10px]"
+                disabled={
+                  !taxonomySuggestion.canSuggest || taxonomySuggestion.state.phase === 'running'
+                }
+                isLoading={taxonomySuggestion.state.phase === 'running'}
+                leftIcon={<Sparkle size={12} weight="bold" />}
+                onClick={() => void taxonomySuggestion.runSuggest()}
+              >
+                Suggest themes
               </Button>
               {SECTION_OPTIONS.map((opt) => (
                 <Button

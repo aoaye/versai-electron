@@ -279,6 +279,20 @@ export interface VersaiSongsApi {
     sourceHash: string
     decision: 'dismissed' | 'intentional'
   }) => Promise<IpcResponse<import('../songModel/anomalyReviewTypes').AnomalyReviewDecisionRecord>>
+  scanTaxonomySuggestions: (input: {
+    songId: string
+    structure: import('../songModel/types').PersistedSongStructure
+    existingTags: string[]
+  }) => Promise<IpcResponse<import('../songModel/taxonomyReviewTypes').TaxonomyReviewScanResult>>
+  recordTaxonomyReview: (input: {
+    songId: string
+    songVersionId: string
+    findingKey: string
+    sourceHash: string
+    decision: 'dismissed' | 'accepted'
+  }) => Promise<
+    IpcResponse<import('../songModel/taxonomyReviewTypes').TaxonomyReviewDecisionRecord>
+  >
 }
 
 export interface VersaiAppApi {

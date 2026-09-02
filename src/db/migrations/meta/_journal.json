@@ -183,6 +183,13 @@
       "when": 1788500000000,
       "tag": "0025_song_anomaly_review",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1788600000000,
+      "tag": "0026_song_taxonomy_review",
+      "breakpoints": true
     }
   ]
 }

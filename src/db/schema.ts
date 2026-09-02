@@ -644,3 +644,26 @@ export const songAnomalyReviewDecisions = sqliteTable(
     )
   })
 )
+
+export const songTaxonomyReviewDecisions = sqliteTable(
+  'song_taxonomy_review_decisions',
+  {
+    id: text('id').primaryKey(),
+    songId: text('song_id')
+      .notNull()
+      .references(() => songs.id, { onDelete: 'cascade' }),
+    songVersionId: text('song_version_id')
+      .notNull()
+      .references(() => songVersions.id, { onDelete: 'cascade' }),
+    findingKey: text('finding_key').notNull(),
+    sourceHash: text('source_hash').notNull(),
+    decision: text('decision').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    uniqueDecision: uniqueIndex('song_taxonomy_review_decisions_unique_idx').on(
+      table.songVersionId,
+      table.findingKey
+    )
+  })
+)
