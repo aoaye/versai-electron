@@ -133,7 +133,9 @@ const api: VersaiAPI = {
     update: (id, songData, tagNames) => ipcRenderer.invoke('songs:update', id, songData, tagNames),
     delete: (id) => ipcRenderer.invoke('songs:delete', id),
     scanAnomalies: (input) => ipcRenderer.invoke('songs:scanAnomalies', input),
-    recordAnomalyReview: (input) => ipcRenderer.invoke('songs:recordAnomalyReview', input)
+    recordAnomalyReview: (input) => ipcRenderer.invoke('songs:recordAnomalyReview', input),
+    scanTaxonomySuggestions: (input) => ipcRenderer.invoke('songs:scanTaxonomySuggestions', input),
+    recordTaxonomyReview: (input) => ipcRenderer.invoke('songs:recordTaxonomyReview', input)
   },
   app: {
     signalReady: () => ipcRenderer.send('renderer-ready'),

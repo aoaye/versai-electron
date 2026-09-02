@@ -406,4 +406,18 @@ describe('VRS-173 structure-preserving save', () => {
     history = undoSongEditorHistory(history)
     expect(history.present.structure.projectionSlideGroups).toBeUndefined()
   })
+
+  it('applies taxonomy tag updates as one undoable set_tags command (VRS-214)', () => {
+    let history = createSongEditorHistory(emptySongEditorDocument({ songId: 's1' }))
+    let doc = applySongEditorCommand(history.present, { type: 'set_tags', tags: ['Existing'] }).doc
+    history = commitSongEditorDocument(history, doc)
+    doc = applySongEditorCommand(history.present, {
+      type: 'set_tags',
+      tags: ['Existing', 'Worship']
+    }).doc
+    history = commitSongEditorDocument(history, doc)
+    expect(doc.tags).toEqual(['Existing', 'Worship'])
+    history = undoSongEditorHistory(history)
+    expect(history.present.tags).toEqual(['Existing'])
+  })
 })

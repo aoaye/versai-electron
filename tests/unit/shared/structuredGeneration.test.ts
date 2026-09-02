@@ -150,6 +150,36 @@ describe('structuredGeneration validators (VRS-209)', () => {
     expect(result.ok).toBe(false)
   })
 
+  it('rejects taxonomy proposals with forbidden free-form labels', () => {
+    const input = taxonomySuggestionFixture(atoms, ['theme:worship'])
+    const result = validateTaxonomySuggestionProposal(input, {
+      schemaVersion: 1,
+      sourceHash: input.document.hash,
+      taskVersion: '1.0.0',
+      freeFormLabel: 'Custom Theme',
+      suggestions: [{ taxonomyId: 'theme:worship', confidence: 0.5, evidenceSpanIds: ['a1'] }]
+    })
+    expect(result.ok).toBe(false)
+  })
+
+  it('rejects taxonomy proposals with sensitive copyright inference', () => {
+    const input = taxonomySuggestionFixture(atoms, ['theme:worship'])
+    const result = validateTaxonomySuggestionProposal(input, {
+      schemaVersion: 1,
+      sourceHash: input.document.hash,
+      taskVersion: '1.0.0',
+      suggestions: [
+        {
+          taxonomyId: 'theme:worship',
+          confidence: 0.5,
+          evidenceSpanIds: ['a1'],
+          explanation: 'Copyright owner is Hillsong'
+        }
+      ]
+    })
+    expect(result.ok).toBe(false)
+  })
+
   it('registers all epic task ids', () => {
     expect(STRUCTURED_TASK_IDS).toEqual(
       expect.arrayContaining([
