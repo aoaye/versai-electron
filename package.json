@@ -31,6 +31,7 @@
     "test:e2e": "playwright test",
     "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --",
     "spike:structured-generation": "npm --prefix scripts/structured-generation-spike run spike --",
+    "verify:structured-generation": "npm run spike:structured-generation -- --runtime fake --gate",
     "spike:ndi": "npm --prefix scripts/ndi-benchmark run spike --",
     "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --",
     "benchmark:lyric-following": "npm --prefix scripts/lyric-following-benchmark run benchmark --"

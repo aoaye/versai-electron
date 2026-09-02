@@ -1225,10 +1225,11 @@ link exact evidence and never merge, delete, rewrite, or complete lyrics automat
 Return only registered taxonomy IDs with evidence for explicit Accept/Dismiss/Edit; prohibit sensitive, doctrinal,
 copyright, and licence inference and limit media use to searching existing local assets.
 
-### VRS-215 — Verify AI-Assisted Authoring Safety and Performance
+### VRS-215 — Verify AI-Assisted Authoring Safety and Performance (In progress)
 
 Close the epic with 100% conservation for applyable structure proposals, task/model/platform gates, operator review,
 fault/recovery/privacy, package/resource, and concurrent-ASR/embedding/output evidence with manual fallbacks intact.
+**Design review (2026-09-02):** CI-safe verification gate + conservation suite; full hardware matrix deferred.
 
 ---
 

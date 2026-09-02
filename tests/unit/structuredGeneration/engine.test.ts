@@ -118,6 +118,14 @@ describe('LocalStructuredGenerationEngine (VRS-210)', () => {
     expect(result.ok).toBe(false)
     expect(result.errors.join(' ')).toMatch(/cancel/i)
   })
+
+  it('returns MODEL_NOT_ACTIVE when the active model is not approved for the task', async () => {
+    const engine = await createEngine()
+    const document = buildSourceDocument([{ id: 'a1', text: 'Line one\n' }])
+    const result = await engine.run('slide-grouping', { document }, { priority: 'interactive' })
+    expect(result.ok).toBe(false)
+    expect(result.errors.join(' ')).toMatch(/not approved/i)
+  })
 })
 
 describe('StructuredGenerationHost (VRS-210)', () => {

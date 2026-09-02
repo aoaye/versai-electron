@@ -1,0 +1,24 @@
+{
+  "id": "lyric-unicode-script",
+  "taskId": "lyric-formatting",
+  "description": "Complex-script and emoji atoms must conserve verbatim text",
+  "input": {
+    "atoms": [
+      { "id": "u1", "text": "שָׁלוֹם עַלֵיכֶם\n" },
+      { "id": "u2", "text": "Peace to you 🕊️\n" }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "sections": [
+      {
+        "proposedType": "verse",
+        "sourceSpanIds": ["u1", "u2"],
+        "slides": [{ "sourceSpanIds": ["u1", "u2"] }]
+      }
+    ],
+    "warnings": []
+  },
+  "qualityWeight": 1
+}
