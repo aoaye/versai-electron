@@ -40,3 +40,23 @@ priorities duplicated vs thresholds; missing abort / synthetic budget / structur
 - Live retrieval passes `supersedeKey: 'live-semantic'` into `embedWithActive`.
 - Scripts freeze file kept in sync with shared copy via unit assertion.
 - Tests: abort, structured-gen vs embed priority, synthetic CI budgets, enrichment gate, live supersedeKey.
+
+## Implementation Review — final
+
+**Date:** 2026-09-02  
+**Verdict:** PASS (quality gates; splice + review-gap fixes landed)
+
+## Completion summary
+
+Replaced the FIFO ML lock with a priority scheduler (`scheduleMl`) that cancels stale queued embeddings,
+bounds the embed queue, and exposes wait/run/cancel diagnostics with a policy profile.
+
+**Scheduler:** ASR > model-lifecycle > structured-gen > embedding; running jobs are not preempted.
+
+**Callers:** Moonshine ASR, transcription host, structured-gen host/governor, `embedWithActive`, index build.
+
+**Fail-closed:** Packaged contention gate starts failed; semantic enrichment stays unavailable until evidence records a pass.
+
+**Gates:** `scripts/live-ml-contention/thresholds.v1.json` (+ shared runtime copy) freeze hardware-class budgets with `onGateFail: disable_semantic_enrichment`.
+
+**Tests:** Priority, supersede splice regression, overflow, abort, synthetic CI budgets, live supersedeKey wiring.
