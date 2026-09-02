@@ -146,3 +146,14 @@ Fail-closed musical-section gate freeze shipped without SELECT or MIR deps:
 - Extended unit tests; VAD-only / safe-wrapper behaviour retained.
 
 Quality gates: typecheck, lint, musicalSectionEvidence tests, and validate-only CLI green.
+
+## Completion summary
+
+**Date:** 2026-09-03  
+**PR:** https://github.com/aoaye/versai-electron/pull/165 (merged)
+
+Shipped a fail-closed musical-section gate freeze: `provider-gates.v1.json` with empty
+held-out/packaged SELECT prerequisites, VRS-319 measured REJECT strategy
+(`corpus-unavailable-reject`, empty `approvedProviders`), evaluate helper that never SELECT on
+empty coverage, and validate-only CLI. No MIR dependencies installed; VAD-only / no-op retained.
+CI `build-and-test` passed.
