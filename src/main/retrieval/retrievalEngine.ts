@@ -13,11 +13,14 @@ import {
 } from '../../shared/retrieval/fusion'
 import { getLexicalSearchEngine } from './lexicalSearchEngine'
 import {
+  emptySemanticPartial,
   profileForSurface,
   type RetrievalProfile,
   type RetrievalSearchResult,
   type RetrievalSurface
 } from '../../shared/retrieval/retrievalProfile'
+import type { SemanticOutcome, SemanticReadiness } from '../../shared/retrieval/semanticReadiness'
+import { readinessToOutcome } from '../../shared/retrieval/semanticReadiness'
 
 export interface RetrievalSearchOptions {
   query: string
@@ -41,9 +44,50 @@ export interface RetrievalEngineDeps {
   profileFor: (surface: RetrievalSurface) => RetrievalProfile
   parse: typeof parseScriptureReferenceQuery
   lexicalSearch: (query: string, translationIds: readonly string[], limit: number) => SourceHit[]
-  /** `null` means the vector index is unavailable. */
+  /**
+   * Semantic search attempt.
+   * - `null` → index unavailable
+   * - throws → failed
+   * - `SourceHit[]` → included (may be empty)
+   */
   semanticSearch: (query: string, k: number) => Promise<SourceHit[] | null>
   getOrdinal: (canonicalVerseId: string) => number | null
+  /** Optional preflight — when not ready, skip the semantic wait (VRS-316). */
+  getSemanticReadiness?: () => SemanticReadiness | Promise<SemanticReadiness>
+}
+
+type SemanticRaceResult =
+  | { kind: 'ok'; hits: SourceHit[] }
+  | { kind: 'unavailable' }
+  | { kind: 'timeout' }
+  | { kind: 'error' }
+
+async function raceSemanticSearch(
+  promise: Promise<SourceHit[] | null>,
+  ms: number
+): Promise<SemanticRaceResult> {
+  const guarded = promise.then(
+    (value) =>
+      value === null ? ({ kind: 'unavailable' } as const) : ({ kind: 'ok', hits: value } as const),
+    () => ({ kind: 'error' }) as const
+  )
+
+  if (ms <= 0) {
+    return guarded
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const raced = await Promise.race([
+      guarded,
+      new Promise<{ kind: 'timeout' }>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: 'timeout' }), ms)
+      })
+    ])
+    return raced
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }
 
 function lexicalToSourceHits(
@@ -137,30 +181,10 @@ async function semanticToSourceHits(query: string, k: number): Promise<SourceHit
   }))
 }
 
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
-  const guarded = promise.then(
-    (value) => ({ kind: 'ok' as const, value }),
-    () => ({ kind: 'err' as const, value: undefined as T | undefined })
-  )
-
-  if (ms <= 0) {
-    const result = await guarded
-    return result.kind === 'ok' ? result.value : undefined
-  }
-
-  let timer: ReturnType<typeof setTimeout> | undefined
-  try {
-    const raced = await Promise.race([
-      guarded,
-      new Promise<{ kind: 'timeout' }>((resolve) => {
-        timer = setTimeout(() => resolve({ kind: 'timeout' }), ms)
-      })
-    ])
-    if (raced.kind === 'timeout') return undefined
-    return raced.kind === 'ok' ? raced.value : undefined
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
+async function productionSemanticReadiness(): Promise<SemanticReadiness> {
+  const service = await getIndexService()
+  if (service.getActive()) return 'ready'
+  return 'unavailable'
 }
 
 export interface RetrievalEngine {
@@ -193,7 +217,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
           profileVersion: profile.version,
           surface,
           candidates: [],
-          partial: { semantic: false }
+          partial: emptySemanticPartial(true)
         }
       }
 
@@ -206,15 +230,26 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       const lexicalHits = deps.lexicalSearch(query, translationIds, profile.lexicalLimit)
 
       let semanticHits: SourceHit[] = []
-      let semanticPartial = false
-      const semanticResult = await withTimeout(
-        deps.semanticSearch(query, semanticK),
-        profile.semanticTimeoutMs
-      )
-      if (semanticResult === undefined || semanticResult === null) {
-        semanticPartial = true
+      let semanticOutcome: SemanticOutcome = 'included'
+
+      const readiness = deps.getSemanticReadiness ? await deps.getSemanticReadiness() : 'ready'
+      if (readiness !== 'ready') {
+        semanticOutcome = readinessToOutcome(readiness)
       } else {
-        semanticHits = semanticResult
+        const raced = await raceSemanticSearch(
+          deps.semanticSearch(query, semanticK),
+          profile.semanticTimeoutMs
+        )
+        if (raced.kind === 'ok') {
+          semanticHits = raced.hits
+          semanticOutcome = 'included'
+        } else if (raced.kind === 'unavailable') {
+          semanticOutcome = 'unavailable'
+        } else if (raced.kind === 'timeout') {
+          semanticOutcome = 'timed_out'
+        } else {
+          semanticOutcome = 'failed'
+        }
       }
 
       const fused = fuseSourceHits(
@@ -241,7 +276,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         profileVersion: profile.version,
         surface,
         candidates: expanded.slice(0, limit),
-        partial: { semantic: semanticPartial },
+        partial: {
+          semantic: semanticOutcome !== 'included',
+          semanticOutcome
+        },
         ...(fusionDebug ? { fusionDebug } : {})
       }
     }
@@ -254,7 +292,8 @@ function productionDeps(): RetrievalEngineDeps {
     parse: parseScriptureReferenceQuery,
     lexicalSearch: lexicalToSourceHits,
     semanticSearch: semanticToSourceHits,
-    getOrdinal: (id) => getCanonicalVerse(id)?.ordinal ?? null
+    getOrdinal: (id) => getCanonicalVerse(id)?.ordinal ?? null,
+    getSemanticReadiness: productionSemanticReadiness
   }
 }
 

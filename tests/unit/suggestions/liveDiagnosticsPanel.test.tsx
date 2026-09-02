@@ -48,6 +48,7 @@ describe('LiveDiagnosticsPanel', () => {
             }
           },
           retrievalPartialSemantic: false,
+          semanticOutcome: 'included',
           audio: {
             droppedFrames: 3,
             queueLength: 4,

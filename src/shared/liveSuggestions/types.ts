@@ -1,4 +1,5 @@
 import type { RetrievalCandidate, RetrievalFusionDebug } from '../retrieval/fusion'
+import type { SemanticOutcome } from '../retrieval/semanticReadiness'
 import type { VadEvent } from '../audioVad'
 import type { TranscriptionHypothesis } from '../transcription'
 import type { HydratedCanonicalRef } from '../types'
@@ -105,6 +106,7 @@ export interface LiveSuggestionDiagnosticsSnapshot {
   lastCandidateCount: number
   tracker: SuggestionTrackerSnapshot
   retrievalPartialSemantic: boolean
+  semanticOutcome: SemanticOutcome | null
   audio: LiveAudioDiagnostics | null
   vad: LiveVadDiagnostics | null
   transcription: LiveTranscriptionDiagnostics | null
@@ -117,5 +119,6 @@ export type LiveRetrievalResult = {
   query: string
   candidates: RetrievalCandidate[]
   partialSemantic: boolean
+  semanticOutcome?: SemanticOutcome
   searchedAtMs: number
 }

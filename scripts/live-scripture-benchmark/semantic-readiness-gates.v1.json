@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Regression-only semantic readiness gates for VRS-316. Packaged Win/macOS/Linux install evidence is recorded manually in the ticket log; CI asserts contract + preflight behavior.",
+  "automation": {
+    "allowAutoSelect": false,
+    "allowAutoDisplayScripture": false
+  },
+  "live": {
+    "semanticTimeoutMs": 250,
+    "skipWaitWhenNotReady": true,
+    "preserveLexicalOnSemanticFailure": true
+  },
+  "artifacts": {
+    "rejectAllZeroSha256": true,
+    "provisionalProvenanceAllowed": true,
+    "supported": [
+      {
+        "modelId": "fast-minilm-l6-v2",
+        "pivotId": "WEB",
+        "dimension": 384,
+        "quantization": "int8",
+        "platforms": ["linux", "darwin", "win32"]
+      },
+      {
+        "modelId": "balanced-bge-small-en",
+        "pivotId": "WEB",
+        "dimension": 384,
+        "quantization": "int8",
+        "platforms": ["linux", "darwin", "win32"]
+      },
+      {
+        "modelId": "accurate-embeddinggemma-300m",
+        "pivotId": "WEB",
+        "dimension": 512,
+        "quantization": "int8",
+        "platforms": ["linux", "darwin", "win32"]
+      }
+    ]
+  },
+  "outcomes": [
+    "included",
+    "unavailable",
+    "building",
+    "timed_out",
+    "failed",
+    "incompatible",
+    "corrupt",
+    "stale"
+  ],
+  "fallback": {
+    "onUnavailable": "reference_and_lexical",
+    "onTimeout": "reference_and_lexical",
+    "onFailed": "reference_and_lexical"
+  }
+}

@@ -31,7 +31,7 @@ function searchResult(
       sources: string[]
       chunkIds: string[]
     }>
-    partial: { semantic: false }
+    partial: { semantic: false; semanticOutcome: 'included' }
   }
 } {
   return {
@@ -46,7 +46,7 @@ function searchResult(
           chunkIds: []
         }
       ],
-      partial: { semantic: false }
+      partial: { semantic: false, semanticOutcome: 'included' }
     }
   }
 }
