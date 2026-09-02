@@ -1,10 +1,14 @@
 import { isLyricCapabilityCalibratedPass } from '../lyricTracking/automation/capabilityRecord'
-import { isScriptureCapabilityCalibratedPass } from './scriptureCapabilityRecord'
+import {
+  isScriptureCapabilityCalibratedPass,
+  listApprovedScriptureAutomationCapabilities
+} from './scriptureCapabilityRecord'
 
 export const AUTOMATION_LEVELS = [
   'suggestions_only',
   'auto_select_slides',
   'auto_display_lyrics',
+  'auto_select_scripture',
   'auto_display_scripture',
   'fully_automatic'
 ] as const
@@ -17,15 +21,23 @@ export type AutomationCapability =
   | 'suggestions'
   | 'auto_select_slides'
   | 'auto_display_lyrics'
+  | 'auto_select_scripture'
   | 'auto_display_scripture'
   | 'fully_automatic'
 
 const ENABLED_IN_V1: ReadonlySet<AutomationCapability> = new Set(['suggestions'])
 
+function scriptureCapabilityApproved(capability: 'auto_select' | 'auto_display'): boolean {
+  return (
+    listApprovedScriptureAutomationCapabilities().includes(capability) &&
+    isScriptureCapabilityCalibratedPass(capability)
+  )
+}
+
 /**
- * Central capability gate (VRS-147 + VRS-171 + VRS-216).
+ * Central capability gate (VRS-147 + VRS-171 + VRS-216 + VRS-217).
  * Lyric auto-select/display require VRS-169 PASS.
- * Scripture auto-display requires VRS-216 PASS (currently blocked).
+ * Scripture auto-select/display require VRS-216 approved PASS (currently empty/blocked).
  */
 export function isAutomationEnabled(
   level: AutomationLevel | undefined,
@@ -50,10 +62,14 @@ export function isAutomationEnabled(
     )
   }
 
+  if (capability === 'auto_select_scripture') {
+    return effective === 'auto_select_scripture' && scriptureCapabilityApproved('auto_select')
+  }
+
   if (capability === 'auto_display_scripture') {
     return (
       (effective === 'auto_display_scripture' || effective === 'fully_automatic') &&
-      isScriptureCapabilityCalibratedPass('auto_display')
+      scriptureCapabilityApproved('auto_display')
     )
   }
 
@@ -61,7 +77,7 @@ export function isAutomationEnabled(
     return (
       effective === 'fully_automatic' &&
       isLyricCapabilityCalibratedPass('auto_display_lyrics') &&
-      isScriptureCapabilityCalibratedPass('auto_display')
+      scriptureCapabilityApproved('auto_display')
     )
   }
 
@@ -78,12 +94,15 @@ export function automationLevelAvailability(level: AutomationLevel): AutomationL
   if (level === 'auto_display_lyrics') {
     return isLyricCapabilityCalibratedPass('auto_display_lyrics') ? 'available' : 'blocked'
   }
+  if (level === 'auto_select_scripture') {
+    return scriptureCapabilityApproved('auto_select') ? 'available' : 'blocked'
+  }
   if (level === 'auto_display_scripture') {
-    return isScriptureCapabilityCalibratedPass('auto_display') ? 'available' : 'blocked'
+    return scriptureCapabilityApproved('auto_display') ? 'available' : 'blocked'
   }
   if (level === 'fully_automatic') {
     return isLyricCapabilityCalibratedPass('auto_display_lyrics') &&
-      isScriptureCapabilityCalibratedPass('auto_display')
+      scriptureCapabilityApproved('auto_display')
       ? 'available'
       : 'blocked'
   }
@@ -111,6 +130,8 @@ export function automationLevelLabel(level: AutomationLevel): string {
       return 'Auto-select slides'
     case 'auto_display_lyrics':
       return 'Auto-display lyrics'
+    case 'auto_select_scripture':
+      return 'Auto-select scripture'
     case 'auto_display_scripture':
       return 'Auto-display scripture'
     case 'fully_automatic':
@@ -121,3 +142,5 @@ export function automationLevelLabel(level: AutomationLevel): string {
 }
 
 export * from './scriptureCapabilityRecord'
+export * from './scriptureAutomationPolicy'
+export * from './scriptureAutomationExecutor'
