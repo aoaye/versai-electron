@@ -31,3 +31,23 @@ Enabling Preview/Take automation, executor, suppression windows.
 - Settings treat scripture auto-display / fully automatic as calibration-blocked.
 - `evaluateScriptureCalibration` builds redacted causal traces and metrics from VRS-317 harness output.
 - Synthetic evidence can never approve automation PASS for VRS-217.
+
+## Implementation Review — final
+
+**Date:** 2026-09-02  
+**Verdict:** PASS (CI build-and-test green on PR #162)
+
+## Completion summary
+
+Shipped a fail-closed scripture automation capability policy for VRS-217 consumption.
+
+**Policy:** Suggestions Only `available_unvalidated`; Auto-select and Auto-display `blocked` under
+`synthetic-regression-only` evidence. `listApprovedScriptureAutomationCapabilities()` returns empty.
+
+**Runtime/settings:** Scripture auto-display and fully-automatic levels are calibration-blocked;
+Suggestions Only unchanged.
+
+**Evaluation:** `evaluateScriptureCalibration` turns VRS-317 harness traces into redacted causal
+reports (hashes/refs/IDs, no raw transcript/audio) plus independent capability decisions.
+
+**Deferred:** Consented field PASS for auto-select/auto-display (VRS-217 enablement).

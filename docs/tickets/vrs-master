@@ -838,10 +838,10 @@ Development-facing view of audio, VAD, hypotheses, query windows, matches, fusio
 
 Surface audio drops, VAD timeline, raw vs committed transcript, trigger history, and per-source fusion breakdown in the settings-gated diagnostics panel.
 
-### VRS-216 — Calibrate Live Scripture Suggestion and Automation Thresholds (In progress)
+### VRS-216 — Calibrate Live Scripture Suggestion and Automation Thresholds (Complete)
 
 Trace suggestion evidence through operator decisions and factual Preview/Live outcomes; calibrate Suggestions,
-Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capability policies.
+Auto-select, and Auto-display independently and publish exact PASS/BLOCKED capability policies. Merged PR #162.
 
 ### VRS-217 — Enable Calibrated Scripture Automation
 
