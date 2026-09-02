@@ -42,3 +42,15 @@ Fail-closed field freeze shipped without inventing PASS from synthetic evidence:
 
 Quality gates: typecheck, lint, and unit coverage for calibration + automation green.
 One unrelated `DisplayTemplateEditor` timeout on a full `npm test` run; isolated re-run passed.
+
+## Completion summary
+
+**Date:** 2026-09-03  
+**PR:** https://github.com/aoaye/versai-electron/pull/164 (merged)
+
+Shipped a fail-closed lyric field-calibration freeze: corpus rights/privacy schema,
+frozen field gates/capability policy, empty approved-capability list, and automation
+denial (`calibration_not_approved`) so Auto-select/display cannot enable on synthetic
+evidence. Packaged/held-out worship corpus measurement remains deferred
+(`heldOut.minCaseCount: 0`, empty `packagedProfiles`). Bugbot found no defects; CI
+`build-and-test` passed.
