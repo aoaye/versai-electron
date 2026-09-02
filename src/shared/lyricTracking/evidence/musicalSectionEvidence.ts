@@ -37,24 +37,30 @@ export interface MusicalSectionEvidenceProvider {
 }
 
 /**
- * Conservative VRS-170 ship decision: no provider had completed an audio/hardware benchmark.
- * This is not a finding that all external runtimes are unsuitable.
+ * Conservative measured REJECT (VRS-319): frozen provider gates unmet because VRS-318 left
+ * held-out/packaged worship audio empty. Not a finding that all external runtimes are unsuitable.
  */
 export type MusicalSectionStrategyDecision = 'reject' | 'select'
 
 export const MUSICAL_SECTION_STRATEGY: {
-  version: 1
+  version: 2
   decision: MusicalSectionStrategyDecision
   retainedPath: 'vad_only'
-  sourceTicket: 'VRS-170'
+  sourceTicket: 'VRS-319'
+  evidenceDesignation: 'corpus-unavailable-reject'
+  gatesRef: 'scripts/musical-section-benchmark/provider-gates.v1.json'
+  approvedProviders: readonly string[]
   rationale: string
 } = {
-  version: 1,
+  version: 2,
   decision: 'reject',
   retainedPath: 'vad_only',
-  sourceTicket: 'VRS-170',
+  sourceTicket: 'VRS-319',
+  evidenceDesignation: 'corpus-unavailable-reject',
+  gatesRef: 'scripts/musical-section-benchmark/provider-gates.v1.json',
+  approvedProviders: [],
   rationale:
-    'No onset/chroma/fingerprint candidate completed an audio, packaging, or contention benchmark. Retain VAD silence_start/silence_end INSTRUMENTAL path until a provider beats it on held-out field audio.'
+    'VRS-319 froze provider-gates.v1.json with heldOut.minCaseCount=0 and empty packagedProfiles (VRS-318 corpus unavailable). No MIR provider may SELECT; retain VAD silence_start/silence_end INSTRUMENTAL / no-op path until held-out packaged evidence exists.'
 }
 
 export function isMusicalSectionStrategySelected(): boolean {

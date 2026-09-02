@@ -3,11 +3,13 @@ import {
   MUSICAL_SECTION_MAX_EVIDENCE_PER_POLL,
   MUSICAL_SECTION_STRATEGY,
   createSafeMusicalSectionEvidenceProvider,
+  evaluateMusicalSectionProviderGates,
+  isMusicalSectionStrategySelected,
   noopMusicalSectionEvidenceProvider,
   sanitizeMusicalSectionEvidence,
   type MusicalSectionEvidence,
   type MusicalSectionEvidenceProvider
-} from '../../../src/shared/lyricTracking/evidence/musicalSectionEvidence'
+} from '../../../src/shared/lyricTracking/evidence'
 import { createLexicalEvidenceMatcher } from '../../../src/shared/lyricTracking/evidence'
 import { createAdaptiveLyricTracker } from '../../../src/shared/lyricTracking/tracker/adaptiveLyricTracker'
 import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking/buildLyricTrackingDocument'
@@ -28,10 +30,27 @@ function makeRow(overrides?: Partial<MusicalSectionEvidence>): MusicalSectionEvi
   }
 }
 
-describe('musical section evidence (VRS-170)', () => {
-  it('records REJECT and retains VAD-only path', () => {
+describe('musical section evidence (VRS-319)', () => {
+  it('records measured REJECT and retains VAD-only path', () => {
     expect(MUSICAL_SECTION_STRATEGY.decision).toBe('reject')
     expect(MUSICAL_SECTION_STRATEGY.retainedPath).toBe('vad_only')
+    expect(MUSICAL_SECTION_STRATEGY.sourceTicket).toBe('VRS-319')
+    expect(MUSICAL_SECTION_STRATEGY.evidenceDesignation).toBe('corpus-unavailable-reject')
+    expect(MUSICAL_SECTION_STRATEGY.approvedProviders).toEqual([])
+    expect(isMusicalSectionStrategySelected()).toBe(false)
+  })
+
+  it('fail-closed gate evaluation never SELECT on empty corpus', () => {
+    const evaluation = evaluateMusicalSectionProviderGates({
+      developmentCaseCount: 0,
+      heldOutCaseCount: 0,
+      packagedProfileCount: 0,
+      approvedProviders: ['essentia.js'],
+      selectAllowedByGates: false
+    })
+    expect(evaluation.decision).toBe('reject')
+    expect(evaluation.approvedProviders).toEqual([])
+    expect(evaluation.metrics.corpusMinimumsMet).toBe(false)
   })
 
   it('no-op provider is disabled and empty', () => {
@@ -65,7 +84,7 @@ describe('musical section evidence (VRS-170)', () => {
   })
 })
 
-describe('adaptive tracker musical provider safety (VRS-170)', () => {
+describe('adaptive tracker musical provider safety (VRS-319)', () => {
   it('VAD instrumental path is unchanged with default no-op provider', () => {
     const { document } = buildLyricsSlidesAndTracking({
       lyrics: LYRICS,

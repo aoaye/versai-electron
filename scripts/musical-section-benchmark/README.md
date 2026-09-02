@@ -1,17 +1,18 @@
 # Musical-section runtime evaluation plan
 
-Status: **research/methodology only; no benchmark runner exists yet**.
+Status: **VRS-319 fail-closed gate freeze** — `provider-gates.v1.json` records measured REJECT
+(`corpus-unavailable-reject`) while VRS-318 held-out/packaged worship audio remains empty. Validate
+with `npm run benchmark:musical-section -- --validate-only`. No MIR runtimes are installed in the
+app; SELECT remains forbidden.
 
-VRS-170 recorded a REJECT decision and retained the VAD-only instrumental path. The work completed
-for that ticket added a bounded `MusicalSectionEvidenceProvider` contract, a safe no-op provider, and
-tests proving that an absent/failing/overflowing provider does not break lyric tracking.
+Candidate adapters, identical-split audio/hardware runs, and SELECT stay deferred until rights-clean
+corpus and non-empty `packagedProfiles` exist. The survey below remains methodology for that
+follow-up.
 
-It did **not** perform a comprehensive external package survey, install candidate runtimes, process
-audio, benchmark target hardware, or compare musical-feature accuracy. The historical rejection was
-therefore an appropriate “do not ship an unmeasured provider” decision, but it is not evidence that
-no viable external runtime exists.
-
-This README records the missing research and the methodology required to revisit the decision.
+VRS-170 originally recorded an absence-based REJECT and shipped the bounded
+`MusicalSectionEvidenceProvider` contract, safe no-op provider, and tracker safety tests. VRS-319
+upgrades the strategy record to a **measured** REJECT against frozen gates (not “runtimes
+unsuitable”).
 
 ## Product question
 

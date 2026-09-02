@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "sourceTicket": "VRS-319",
+  "evidenceDesignation": "corpus-unavailable-reject",
+  "notes": "Frozen before any SELECT claim. VRS-318 left held-out/packaged worship audio empty; installing MIR candidates or claiming SELECT would invent PASS from absence. Retain VAD-only / no-op until rights-clean corpus and non-empty packaged profiles exist.",
+  "selectAllowed": false,
+  "approvedProviders": [],
+  "retainedPath": "vad_only",
+  "thresholdAuthority": "vrs-319",
+  "minimums": {
+    "development": {
+      "minCaseCount": 9,
+      "minServices": 1,
+      "minPerConditionCount": 1
+    },
+    "heldOut": {
+      "minCaseCount": 0,
+      "minServices": 0,
+      "uncertaintyNote": "Held-out consented worship-audio fixtures are reserved until VRS-318 packaged corpus lands."
+    }
+  },
+  "budgets": {
+    "maxLatencyMs": 50,
+    "maxRealtimeFactor": 0.25,
+    "maxMemoryMb": 128,
+    "maxPackageSizeMb": 40,
+    "maxAsrContentionDeltaMs": 20,
+    "maxFalseSectionTransitionRate": 0.05,
+    "minHeldOutUsefulnessDelta": 0.05
+  },
+  "packagedProfiles": [],
+  "candidates": {
+    "surveyOnly": ["essentia.js", "meyda", "aubiojs", "chroma.js", "essentia-native"],
+    "installedInApp": [],
+    "notes": "Survey lives in README; no production MIR dependencies under this freeze."
+  },
+  "localOnlyRoot": "local/",
+  "neverCommit": ["audio", "rawFeatures", "identifyingMetadata"]
+}
