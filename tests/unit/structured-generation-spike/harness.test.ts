@@ -1,9 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import {
+  defaultManifestPaths,
+  evaluateCapabilityGates,
+  loadDecisionManifest,
+  loadThresholdsManifest
+} from '../../../src/shared/structuredGeneration/verification/evaluateCapabilityGates'
 import { loadFixtures, runHarness } from '../../../scripts/structured-generation-spike/src/harness'
 import { parseMatrixEntry } from '../../../scripts/structured-generation-spike/src/schema'
 
 const spikeRoot = join(__dirname, '../../../scripts/structured-generation-spike')
+const repoRoot = join(__dirname, '../../..')
 
 describe('structured-generation-spike harness (VRS-209)', () => {
   it('runs fake matrix entries against task fixtures', async () => {
@@ -43,5 +50,44 @@ describe('structured-generation-spike harness (VRS-209)', () => {
     const fixtures = loadFixtures(join(spikeRoot, 'fixtures'))
     const metrics = await runHarness(entry, fixtures)
     expect(metrics.status).toBe('skipped-missing-model')
+  })
+})
+
+describe('structured-generation capability gates (VRS-215)', () => {
+  it('passes fake-runtime verification with DEFER for unmeasured tiers', async () => {
+    const matrix = JSON.parse(
+      readFileSync(join(spikeRoot, 'configs/covering-matrix.json'), 'utf8')
+    ) as unknown[]
+    const fixtures = loadFixtures(join(spikeRoot, 'fixtures'))
+    const fakeEntries = matrix
+      .map(parseMatrixEntry)
+      .filter((entry) => entry.runtime === 'fake' || entry.runtime === 'deterministic')
+    const metrics = []
+    for (const entry of fakeEntries) {
+      metrics.push(await runHarness(entry, fixtures))
+    }
+    const manifestPaths = defaultManifestPaths(repoRoot)
+    const report = evaluateCapabilityGates({
+      metrics,
+      fixtures,
+      thresholds: loadThresholdsManifest(manifestPaths.thresholds),
+      decision: loadDecisionManifest(manifestPaths.decision)
+    })
+    expect(report.conservationFailures).toEqual([])
+    expect(report.overallPass).toBe(true)
+    expect(report.rows.some((row) => row.verdict === 'DEFER')).toBe(true)
+    expect(report.rows.some((row) => row.verdict === 'PASS')).toBe(true)
+  })
+
+  it('fails when no metrics are provided', () => {
+    const manifestPaths = defaultManifestPaths(repoRoot)
+    const fixtures = loadFixtures(join(spikeRoot, 'fixtures'))
+    const report = evaluateCapabilityGates({
+      metrics: [],
+      fixtures,
+      thresholds: loadThresholdsManifest(manifestPaths.thresholds),
+      decision: loadDecisionManifest(manifestPaths.decision)
+    })
+    expect(report.overallPass).toBe(false)
   })
 })

@@ -1,0 +1,41 @@
+{
+  "id": "lyric-repeat-chorus",
+  "taskId": "lyric-formatting",
+  "description": "Repeated chorus spans must all be assigned without dropping duplicates",
+  "input": {
+    "atoms": [
+      { "id": "r1", "text": "Verse line one\n" },
+      { "id": "r2", "text": "Chorus hook\n" },
+      { "id": "r3", "text": "Verse line two\n" },
+      { "id": "r4", "text": "Chorus hook\n" }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "sections": [
+      {
+        "proposedType": "verse",
+        "sourceSpanIds": ["r1"],
+        "slides": [{ "sourceSpanIds": ["r1"] }]
+      },
+      {
+        "proposedType": "chorus",
+        "sourceSpanIds": ["r2"],
+        "slides": [{ "sourceSpanIds": ["r2"] }]
+      },
+      {
+        "proposedType": "verse",
+        "sourceSpanIds": ["r3"],
+        "slides": [{ "sourceSpanIds": ["r3"] }]
+      },
+      {
+        "proposedType": "chorus",
+        "sourceSpanIds": ["r4"],
+        "slides": [{ "sourceSpanIds": ["r4"] }]
+      }
+    ],
+    "warnings": []
+  },
+  "qualityWeight": 1
+}

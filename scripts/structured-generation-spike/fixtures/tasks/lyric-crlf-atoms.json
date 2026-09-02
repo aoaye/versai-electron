@@ -1,0 +1,24 @@
+{
+  "id": "lyric-crlf-atoms",
+  "taskId": "lyric-formatting",
+  "description": "CRLF line endings inside atoms are preserved byte-for-byte",
+  "input": {
+    "atoms": [
+      { "id": "c1", "text": "First line\r\n" },
+      { "id": "c2", "text": "Second line\r\n" }
+    ]
+  },
+  "expectedOutput": {
+    "schemaVersion": 1,
+    "taskVersion": "1.0.0",
+    "sections": [
+      {
+        "proposedType": "verse",
+        "sourceSpanIds": ["c1", "c2"],
+        "slides": [{ "sourceSpanIds": ["c1"] }, { "sourceSpanIds": ["c2"] }]
+      }
+    ],
+    "warnings": []
+  },
+  "qualityWeight": 1
+}
