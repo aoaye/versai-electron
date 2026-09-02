@@ -35,9 +35,10 @@ describe('automation level gate (VRS-147 / VRS-171)', () => {
     expect(automationLevelAvailability('suggestions_only')).toBe('available')
     expect(automationLevelAvailability('auto_select_slides')).toBe('blocked')
     expect(automationLevelAvailability('auto_display_lyrics')).toBe('blocked')
-    expect(automationLevelAvailability('auto_display_scripture')).toBe('roadmap')
+    expect(automationLevelAvailability('auto_display_scripture')).toBe('blocked')
+    expect(automationLevelAvailability('fully_automatic')).toBe('blocked')
     expect(automationLevelStatusSuffix('auto_select_slides')).toMatch(/calibration blocked/)
-    expect(automationLevelStatusSuffix('auto_display_scripture')).toMatch(/coming soon/)
+    expect(automationLevelStatusSuffix('auto_display_scripture')).toMatch(/calibration blocked/)
   })
 })
 

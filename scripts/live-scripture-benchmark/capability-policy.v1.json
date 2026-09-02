@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-216",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-02T00:00:00.000Z",
+  "notes": "Approved capability fixture for VRS-217. Synthetic regression cannot emit automation PASS. Suggestions Only remains available_unvalidated.",
+  "consumes": {
+    "endToEndGates": "end-to-end-gates.v1.json",
+    "promotionThresholds": "promotion-thresholds.v1.json",
+    "traceSchema": "live-scripture-e2e-trace.v1"
+  },
+  "capabilities": {
+    "suggestions_only": {
+      "status": "available_unvalidated",
+      "rationale": "Operator accept→Preview remains available; synthetic e2e exists but no consented field corpus."
+    },
+    "auto_select": {
+      "status": "blocked",
+      "rationale": "No consented Preview-outcome calibration; VRS-317 held-out minCaseCount=0 (VRS-216)."
+    },
+    "auto_display": {
+      "status": "blocked",
+      "rationale": "Live mutation requires field-proven gates; never synthetic PASS (VRS-216)."
+    }
+  },
+  "exportDefaults": {
+    "includeRawTranscript": false,
+    "includeRawAudio": false,
+    "includeHashes": true,
+    "includeCanonicalRefs": true,
+    "includeScores": true,
+    "includeTimings": true,
+    "includeEventIds": true
+  },
+  "vrs217": {
+    "approvedCapabilities": [],
+    "requireExactPolicyVersion": true
+  }
+}

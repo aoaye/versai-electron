@@ -1,4 +1,5 @@
 import { isLyricCapabilityCalibratedPass } from '../lyricTracking/automation/capabilityRecord'
+import { isScriptureCapabilityCalibratedPass } from './scriptureCapabilityRecord'
 
 export const AUTOMATION_LEVELS = [
   'suggestions_only',
@@ -22,8 +23,9 @@ export type AutomationCapability =
 const ENABLED_IN_V1: ReadonlySet<AutomationCapability> = new Set(['suggestions'])
 
 /**
- * Central capability gate (VRS-147 + VRS-171).
- * Lyric auto-select/display additionally require a VRS-169 PASS calibration record.
+ * Central capability gate (VRS-147 + VRS-171 + VRS-216).
+ * Lyric auto-select/display require VRS-169 PASS.
+ * Scripture auto-display requires VRS-216 PASS (currently blocked).
  */
 export function isAutomationEnabled(
   level: AutomationLevel | undefined,
@@ -48,7 +50,21 @@ export function isAutomationEnabled(
     )
   }
 
-  // Scripture / fully_automatic remain roadmap-gated.
+  if (capability === 'auto_display_scripture') {
+    return (
+      (effective === 'auto_display_scripture' || effective === 'fully_automatic') &&
+      isScriptureCapabilityCalibratedPass('auto_display')
+    )
+  }
+
+  if (capability === 'fully_automatic') {
+    return (
+      effective === 'fully_automatic' &&
+      isLyricCapabilityCalibratedPass('auto_display_lyrics') &&
+      isScriptureCapabilityCalibratedPass('auto_display')
+    )
+  }
+
   return false
 }
 
@@ -61,6 +77,15 @@ export function automationLevelAvailability(level: AutomationLevel): AutomationL
   }
   if (level === 'auto_display_lyrics') {
     return isLyricCapabilityCalibratedPass('auto_display_lyrics') ? 'available' : 'blocked'
+  }
+  if (level === 'auto_display_scripture') {
+    return isScriptureCapabilityCalibratedPass('auto_display') ? 'available' : 'blocked'
+  }
+  if (level === 'fully_automatic') {
+    return isLyricCapabilityCalibratedPass('auto_display_lyrics') &&
+      isScriptureCapabilityCalibratedPass('auto_display')
+      ? 'available'
+      : 'blocked'
   }
   return 'roadmap'
 }
@@ -94,3 +119,5 @@ export function automationLevelLabel(level: AutomationLevel): string {
       return level
   }
 }
+
+export * from './scriptureCapabilityRecord'
