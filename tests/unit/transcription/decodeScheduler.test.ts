@@ -197,4 +197,33 @@ describe('DecodeScheduler', () => {
     expect(onDecodeError).toHaveBeenCalled()
     await scheduler.stop()
   })
+
+  it('emits window timing provenance on each hypothesis', async () => {
+    let windowStartMs = -1
+    const decodeWindow = jest.fn(async () => 'hello world')
+    const scheduler = new DecodeScheduler({
+      id: 'prov',
+      decodeWindow,
+      stop: async () => undefined
+    })
+    scheduler.onHypothesis((h) => {
+      windowStartMs = h.windowStartMs
+      expect(h.profileId).toBeTruthy()
+      expect(h.hypothesisContract).toBeTruthy()
+      expect(h.windowEndMs).toBeGreaterThanOrEqual(h.windowStartMs)
+      expect(h.hopMs).toBeGreaterThan(0)
+    })
+    await scheduler.start(
+      defaultTranscriptionConfig({
+        policy: 'windowed',
+        windowMs: 200,
+        hopMs: 100,
+        minWindowMs: 100
+      })
+    )
+    scheduler.pushAudio(tone(300))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(windowStartMs).toBeGreaterThanOrEqual(0)
+    await scheduler.stop()
+  })
 })

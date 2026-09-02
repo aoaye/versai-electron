@@ -1,5 +1,25 @@
 import { AUDIO_SAMPLE_RATE } from './audioCapture'
 import type { TranscriptionContext } from './transcriptionContext'
+import type { StabilizationPolicyId } from './transcriptStabilization'
+import {
+  liveAsrProfileForBackend,
+  transcriptionConfigFromProfile,
+  type LiveAsrConsumerTier,
+  type LiveAsrHypothesisContract
+} from './transcription/liveAsrProfiles'
+
+export {
+  DEFAULT_LIVE_ASR_PROFILE_ID,
+  listLiveAsrProfiles,
+  getLiveAsrProfile,
+  resolveLiveAsrProfile,
+  liveAsrProfileForBackend,
+  transcriptionConfigFromProfile,
+  isTwoTierProfile,
+  type LiveAsrProfile,
+  type LiveAsrHypothesisContract,
+  type LiveAsrConsumerTier
+} from './transcription/liveAsrProfiles'
 
 /** Live transcription types (VRS-137). Timing evidence only — not verse search. */
 
@@ -33,6 +53,11 @@ export interface TranscriptionConfig {
   policy: TranscriptionPolicy
   modelId: string
   backendId: string
+  profileId: string
+  hypothesisContract: LiveAsrHypothesisContract
+  stabilizationPolicyId: StabilizationPolicyId
+  consumerTier: LiveAsrConsumerTier
+  retrievalDelayMs: number
 }
 
 export interface TranscriptionHypothesis {
@@ -41,6 +66,11 @@ export interface TranscriptionHypothesis {
   audioTimeMs: number
   wallTimeMs: number
   backendId: string
+  profileId: string
+  hypothesisContract: LiveAsrHypothesisContract
+  windowStartMs: number
+  windowEndMs: number
+  hopMs: number
 }
 
 export interface TranscriptionCapabilities {
@@ -54,6 +84,9 @@ export interface TranscriptionStatus {
   modelId: string
   policy: TranscriptionPolicy
   windowMs: number
+  profileId: string
+  hypothesisContract: LiveAsrHypothesisContract
+  consumerTier: LiveAsrConsumerTier
   error: string | null
 }
 
@@ -82,40 +115,57 @@ export function liveTranscriptionProfile(
   backend: LiveTranscriptionBackendId = 'moonshine-base'
 ): Pick<
   TranscriptionConfig,
-  'modelId' | 'backendId' | 'windowMs' | 'hopMs' | 'minWindowMs' | 'policy'
+  | 'modelId'
+  | 'backendId'
+  | 'windowMs'
+  | 'hopMs'
+  | 'minWindowMs'
+  | 'policy'
+  | 'profileId'
+  | 'hypothesisContract'
+  | 'stabilizationPolicyId'
+  | 'consumerTier'
+  | 'retrievalDelayMs'
 > {
-  if (backend === 'whisper-tiny-en') {
-    return {
-      policy: 'windowed',
-      windowMs: LIVE_TRANSCRIPTION_WINDOW_MS,
-      hopMs: LIVE_TRANSCRIPTION_HOP_MS,
-      minWindowMs: 400,
-      modelId: WHISPER_TINY_EN_MODEL_ID,
-      backendId: WHISPER_TINY_EN_BACKEND_ID
-    }
-  }
+  const profile = liveAsrProfileForBackend(backend)
+  const config = transcriptionConfigFromProfile(profile)
   return {
-    policy: 'windowed',
-    windowMs: LIVE_TRANSCRIPTION_WINDOW_MS,
-    hopMs: LIVE_TRANSCRIPTION_HOP_MS,
-    minWindowMs: 400,
-    modelId: MOONSHINE_BASE_MODEL_ID,
-    backendId: MOONSHINE_BASE_BACKEND_ID
+    modelId: config.modelId,
+    backendId: config.backendId,
+    windowMs: config.windowMs,
+    hopMs: config.hopMs,
+    minWindowMs: config.minWindowMs,
+    policy: config.policy,
+    profileId: config.profileId,
+    hypothesisContract: config.hypothesisContract,
+    stabilizationPolicyId: config.stabilizationPolicyId,
+    consumerTier: config.consumerTier,
+    retrievalDelayMs: config.retrievalDelayMs
   }
 }
 
 export function defaultTranscriptionConfig(
   partial?: Partial<TranscriptionConfig>
 ): TranscriptionConfig {
-  const defaults = liveTranscriptionProfile('moonshine-base')
-  const windowMs = partial?.windowMs ?? defaults.windowMs
+  const profile = liveAsrProfileForBackend(
+    partial?.backendId === WHISPER_TINY_EN_BACKEND_ID ? 'whisper-tiny-en' : 'moonshine-base'
+  )
+  const base = transcriptionConfigFromProfile(profile, partial)
+  const windowMs = partial?.windowMs ?? base.windowMs
   return {
+    ...base,
+    ...partial,
     sampleRate: partial?.sampleRate ?? AUDIO_SAMPLE_RATE,
     windowMs,
-    hopMs: partial?.hopMs ?? defaults.hopMs,
-    minWindowMs: partial?.minWindowMs ?? defaults.minWindowMs,
-    policy: partial?.policy ?? defaults.policy,
-    modelId: partial?.modelId ?? defaults.modelId,
-    backendId: partial?.backendId ?? defaults.backendId
+    hopMs: partial?.hopMs ?? base.hopMs,
+    minWindowMs: partial?.minWindowMs ?? base.minWindowMs,
+    policy: partial?.policy ?? base.policy,
+    modelId: partial?.modelId ?? base.modelId,
+    backendId: partial?.backendId ?? base.backendId,
+    profileId: partial?.profileId ?? base.profileId,
+    hypothesisContract: partial?.hypothesisContract ?? base.hypothesisContract,
+    stabilizationPolicyId: partial?.stabilizationPolicyId ?? base.stabilizationPolicyId,
+    consumerTier: partial?.consumerTier ?? base.consumerTier,
+    retrievalDelayMs: partial?.retrievalDelayMs ?? base.retrievalDelayMs
   }
 }

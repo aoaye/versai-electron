@@ -29,6 +29,7 @@ export class DecodeScheduler implements TranscriptionEngine {
   private decoding = false
   private running = false
   private pending: Promise<void> = Promise.resolve()
+  private lastPartialDecodeMs = 0
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
 
   constructor(
@@ -51,6 +52,7 @@ export class DecodeScheduler implements TranscriptionEngine {
     this.bufferStartMs = 0
     this.decoding = false
     this.running = true
+    this.lastPartialDecodeMs = 0
   }
 
   async updateContext(context: TranscriptionContext): Promise<void> {
@@ -80,8 +82,6 @@ export class DecodeScheduler implements TranscriptionEngine {
 
   notifySpeechEnd(): void {
     if (!this.running) return
-    // Windowed live decode still needs a final flush so LocalAgreement-2 can
-    // commit the provisional tail after the speaker pauses.
     this.queueFlush('final')
   }
 
@@ -114,6 +114,7 @@ export class DecodeScheduler implements TranscriptionEngine {
   resetBuffer(): void {
     this.buffer = new Float32Array(0)
     this.bufferStartMs = this.audioTimeMs
+    this.lastPartialDecodeMs = 0
   }
 
   private queueFlush(kind: TranscriptionHypothesis['kind']): void {
@@ -139,40 +140,78 @@ export class DecodeScheduler implements TranscriptionEngine {
       const cap = Math.round((2000 / 1000) * this.config.sampleRate)
       const slice =
         this.buffer.length > cap ? this.buffer.subarray(this.buffer.length - cap) : this.buffer
-      await this.emitDecoded(slice, kind)
+      const windowStartMs = this.bufferStartMs
+      await this.emitDecoded(slice, kind, windowStartMs)
       this.buffer = new Float32Array(0)
       return
     }
 
+    if (this.config.hypothesisContract === 'cumulative-utterance') {
+      await this.flushCumulative(kind, windowSamples, minSamples)
+      return
+    }
+
     while (this.buffer.length >= Math.max(windowSamples, minSamples)) {
+      const windowStartMs = this.bufferStartMs
       const window = this.buffer.slice(0, windowSamples)
       const hop = Math.min(hopSamples, this.buffer.length)
       this.buffer = this.buffer.subarray(hop)
       this.bufferStartMs += (hop / this.config.sampleRate) * 1000
-      await this.emitDecoded(window, kind)
+      await this.emitDecoded(window, kind, windowStartMs)
     }
     if (kind === 'final' && this.buffer.length >= minSamples) {
-      await this.emitDecoded(this.buffer, 'final')
+      await this.emitDecoded(this.buffer, 'final', this.bufferStartMs)
+      this.buffer = new Float32Array(0)
+    }
+  }
+
+  private async flushCumulative(
+    kind: TranscriptionHypothesis['kind'],
+    windowSamples: number,
+    minSamples: number
+  ): Promise<void> {
+    const hopMs = this.config.hopMs
+    const nowMs = this.audioTimeMs
+    const duePartial =
+      kind === 'partial' &&
+      this.buffer.length >= minSamples &&
+      nowMs - this.lastPartialDecodeMs >= hopMs
+    const dueFinal = kind === 'final' && this.buffer.length >= minSamples
+
+    if (!duePartial && !dueFinal) return
+
+    const decodeLength = Math.min(this.buffer.length, windowSamples)
+    const window = this.buffer.slice(0, decodeLength)
+    await this.emitDecoded(window, kind, this.bufferStartMs)
+    this.lastPartialDecodeMs = nowMs
+
+    if (kind === 'final') {
       this.buffer = new Float32Array(0)
     }
   }
 
   private async emitDecoded(
     pcm: Float32Array,
-    kind: TranscriptionHypothesis['kind']
+    kind: TranscriptionHypothesis['kind'],
+    windowStartMs: number
   ): Promise<void> {
     this.decoding = true
     try {
       const copy = pcm.slice()
       const text = await this.decoder.decodeWindow(copy)
       if (!text) return
-      const windowEndMs = this.bufferStartMs + (copy.length / this.config.sampleRate) * 1000
+      const windowEndMs = windowStartMs + (copy.length / this.config.sampleRate) * 1000
       const hypothesis: TranscriptionHypothesis = {
         text,
         kind,
         audioTimeMs: windowEndMs,
         wallTimeMs: Date.now(),
-        backendId: this.decoder.id
+        backendId: this.decoder.id,
+        profileId: this.config.profileId,
+        hypothesisContract: this.config.hypothesisContract,
+        windowStartMs,
+        windowEndMs,
+        hopMs: this.config.hopMs
       }
       for (const listener of this.listeners) {
         listener(hypothesis)

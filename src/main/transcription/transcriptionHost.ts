@@ -111,6 +111,9 @@ export class TranscriptionHost {
       modelId: this.config.modelId,
       policy: this.config.policy,
       windowMs: this.config.windowMs,
+      profileId: this.config.profileId,
+      hypothesisContract: this.config.hypothesisContract,
+      consumerTier: this.config.consumerTier,
       error: this.error
     }
   }

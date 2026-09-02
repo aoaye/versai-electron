@@ -6,14 +6,21 @@ import { normalizeEnglish } from '../../../src/main/transcription/normalizeEngli
 
 function hypothesis(
   text: string,
-  kind: TranscriptionHypothesis['kind'] = 'partial'
+  kind: TranscriptionHypothesis['kind'] = 'partial',
+  overrides: Partial<TranscriptionHypothesis> = {}
 ): TranscriptionHypothesis {
   return {
     text,
     kind,
     audioTimeMs: 0,
     wallTimeMs: 0,
-    backendId: 'test'
+    backendId: 'test',
+    profileId: 'moonshine-base-unified-2000-v1',
+    hypothesisContract: 'sliding-window-merged',
+    windowStartMs: 0,
+    windowEndMs: 1000,
+    hopMs: 1000,
+    ...overrides
   }
 }
 
@@ -70,6 +77,22 @@ describe('LocalAgreement-2', () => {
     const next = stabilizer.ingest(hypothesis('my friends'))
     expect(next!.display.committedText.toLowerCase()).toBe('hello there')
     expect(next!.display.provisionalTail.toLowerCase()).toBe('my friends')
+  })
+
+  it('stabilizes shifted overlapping windows without dropping stable text', () => {
+    const stabilizer = new TranscriptStabilizer({ policyId: 'local-agreement-2' })
+    stabilizer.ingest(hypothesis('in the beginning god', 'partial', { windowStartMs: 0 }))
+    const second = stabilizer.ingest(
+      hypothesis('beginning god created', 'partial', { windowStartMs: 500 })
+    )
+    expect(second!.display.committedText.toLowerCase()).toBe('in the beginning god')
+    expect(second!.display.provisionalTail.toLowerCase()).toBe('created')
+
+    const third = stabilizer.ingest(
+      hypothesis('god created the heavens', 'partial', { windowStartMs: 1000 })
+    )
+    expect(third!.display.committedText.toLowerCase()).toBe('in the beginning god created')
+    expect(third!.display.provisionalTail.toLowerCase()).toBe('the heavens')
   })
 
   it('starts a new provisional tail after final without rewriting the last commit', () => {
