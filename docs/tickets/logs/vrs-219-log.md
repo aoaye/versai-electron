@@ -246,3 +246,18 @@ topic labelAccuracy = 0 (baseline emits null topicId), resources null.
 **Date:** 2026-09-03
 
 Topic boundary F1: when ground-truth boundaries exist but the recognizer emits none, score **0** (complete miss) instead of null/N/A.
+
+## Completion Summary
+
+**Date:** 2026-09-03  
+**PRs:** [#170](https://github.com/aoaye/versai-electron/pull/170) (Slice A), [#171](https://github.com/aoaye/versai-electron/pull/171) (Slice B)
+
+Shipped the Epic 38 evaluation harness:
+
+- Virtual µs clock replay over VRS-161 events + VRS-218 transcripts; `ServiceUnderstandingRecognizer` plug-in surface + heuristic baseline stub
+- Phase metrics (F1, boundary, churn, dwell, abstention); topic/extraction/note/resource reporters; synthetic 8-class CI corpus
+- Local consented corpus tooling + default transcript redaction; `benchmark:service-understanding`
+
+**Review fixes:** abstention FP/FN, VRS-218 adapter, null-prediction misses, correction supersede validation, fixture byte parity / prettierignore, topic boundary miss → 0 F1.
+
+Unblocks VRS-220 phase recognizer calibration via the harness.
