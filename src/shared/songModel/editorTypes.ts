@@ -81,6 +81,12 @@ export type SongEditorCommand =
   | { type: 'set_favorite'; isFavorite: boolean }
   | { type: 'apply_lyric_structure'; structure: PersistedSongStructure }
   | {
+      type: 'apply_bulk_lyrics'
+      lyrics: string
+      /** When bulk rewrite would orphan chords — force remove or block commit. */
+      resolveConflicts?: 'remove' | 'block'
+    }
+  | {
       type: 'apply_projection_slide_groups'
       projectionSlideGroups: ProjectionSlideGroupRecord[] | null
     }

@@ -420,4 +420,73 @@ describe('VRS-173 structure-preserving save', () => {
     history = undoSongEditorHistory(history)
     expect(history.present.tags).toEqual(['Existing'])
   })
+
+  it('applies bulk lyrics on empty song into multi-section structure (VRS-325)', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'set_original_key',
+      originalKey: 'G'
+    }).doc
+    const applied = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: `[verse]
+Amazing grace how sweet the sound
+
+[chorus]
+My chains are gone`,
+      resolveConflicts: 'block'
+    })
+    expect(applied.conflicts).toHaveLength(0)
+    expect(applied.doc.structure.definitions.length).toBeGreaterThanOrEqual(2)
+    expect(applied.doc.structure.lines.some((l) => l.displayText.includes('Amazing grace'))).toBe(
+      true
+    )
+    expect(applied.doc.structure.version.meta.originalKey).toBe('G')
+    expect(applied.doc.projectedLyrics).toContain('[verse]')
+    expect(applied.doc.projectedLyrics).toContain('[chorus]')
+  })
+
+  it('remounts chords on matching bulk lyrics and conflicts when lines disappear (VRS-325)', () => {
+    let doc = emptySongEditorDocument({ songId: 's1' })
+    doc = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: '[verse]\nHello world',
+      resolveConflicts: 'remove'
+    }).doc
+    const lineId = doc.structure.lines[0]!.id
+    doc = applySongEditorCommand(doc, {
+      type: 'insert_chord',
+      lineId,
+      sourceToken: 'C',
+      anchor: { kind: 'lyric_range', startOffset: 0, endOffset: 0 },
+      chordId: 'c-bulk'
+    }).doc
+    expect(doc.structure.chords).toHaveLength(1)
+
+    const remounted = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: '[verse]\nHello world\nSecond line',
+      resolveConflicts: 'block'
+    })
+    expect(remounted.conflicts).toHaveLength(0)
+    expect(remounted.doc.structure.chords).toHaveLength(1)
+    expect(remounted.doc.structure.chords[0]!.lineId).not.toBe(lineId)
+
+    const blocked = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: '[verse]\nCompletely different',
+      resolveConflicts: 'block'
+    })
+    expect(blocked.conflicts.length).toBeGreaterThan(0)
+    expect(blocked.doc.structure.chords).toHaveLength(1)
+    expect(blocked.doc.structure.chords[0]!.lineId).toBe(lineId)
+
+    const removed = applySongEditorCommand(doc, {
+      type: 'apply_bulk_lyrics',
+      lyrics: '[verse]\nCompletely different',
+      resolveConflicts: 'remove'
+    })
+    expect(removed.doc.structure.chords).toHaveLength(0)
+    expect(removed.doc.structure.lines[0]!.displayText).toBe('Completely different')
+  })
 })

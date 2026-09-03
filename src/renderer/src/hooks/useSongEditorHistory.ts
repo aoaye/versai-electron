@@ -38,7 +38,7 @@ export function useSongEditorHistory(initial: SongEditorDocument): SongEditorHis
       result = applySongEditorCommand(current.present, command)
       if (
         result.conflicts.length > 0 &&
-        command.type === 'replace_line_text' &&
+        (command.type === 'replace_line_text' || command.type === 'apply_bulk_lyrics') &&
         command.resolveConflicts === 'block'
       ) {
         return current

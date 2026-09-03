@@ -8,7 +8,7 @@ import React, {
   useRef
 } from 'react'
 import { SongWithTags, SongSectionType } from '../../../../shared/types'
-import { Button, Input } from '../ui'
+import { Button, Input, Textarea } from '../ui'
 import {
   FloppyDisk,
   Trash,
@@ -115,6 +115,9 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     } | null>(null)
     const [movingChordId, setMovingChordId] = useState<string | null>(null)
     const [savedContentFp, setSavedContentFp] = useState('')
+    const [bulkLyricsDraft, setBulkLyricsDraft] = useState('')
+    const [bulkDraftSyncEpoch, setBulkDraftSyncEpoch] = useState(0)
+    const bulkTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
     const doc = history.document
     const structureProposal = useLyricStructureProposal(doc)
@@ -129,6 +132,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           const empty = emptySongEditorDocument({ title: 'Untitled Song' })
           history.replaceDocument(empty)
           setSavedContentFp(contentFingerprint(empty))
+          setBulkLyricsDraft(empty.projectedLyrics ?? '')
           setProjection(defaultProjectionState())
           setIsLoading(false)
           return
@@ -157,6 +161,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           })
           history.replaceDocument(next)
           setSavedContentFp(contentFingerprint(next))
+          setBulkLyricsDraft(next.projectedLyrics ?? '')
           setProjection({
             ...defaultProjectionState(),
             displayKey: structure.version.meta.defaultKey ?? structure.version.meta.originalKey
@@ -179,6 +184,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     useEffect(() => {
       onDirtyChange?.(history.isDirty)
     }, [history.isDirty, onDirtyChange])
+
+    useEffect(() => {
+      setBulkLyricsDraft(doc.projectedLyrics ?? '')
+      // Sync only after load (song id) or explicit undo/redo epoch bumps — not on every structure edit.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bulkDraftSyncEpoch, song?.id])
 
     const projectedChords = useMemo(
       () => projectChordsForDisplay(doc, projection),
@@ -308,12 +319,15 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
           e.preventDefault()
           history.undo()
+          setBulkDraftSyncEpoch((n) => n + 1)
         } else if (e.key.toLowerCase() === 'z' && e.shiftKey) {
           e.preventDefault()
           history.redo()
+          setBulkDraftSyncEpoch((n) => n + 1)
         } else if (e.key.toLowerCase() === 'y') {
           e.preventDefault()
           history.redo()
+          setBulkDraftSyncEpoch((n) => n + 1)
         }
       }
       window.addEventListener('keydown', onKeyDown)
@@ -351,6 +365,51 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       })
       setChordDraft(null)
     }
+
+    const applyBulkLyrics = useCallback(() => {
+      const result = history.dispatch({
+        type: 'apply_bulk_lyrics',
+        lyrics: bulkLyricsDraft,
+        resolveConflicts: 'block'
+      })
+      if (result.conflicts.length > 0) {
+        const remove = window.confirm(
+          'Applying these lyrics conflicts with existing chord anchors. Remove conflicting chords and continue?'
+        )
+        if (!remove) return
+        const forced = history.dispatch({
+          type: 'apply_bulk_lyrics',
+          lyrics: bulkLyricsDraft,
+          resolveConflicts: 'remove'
+        })
+        setBulkLyricsDraft(forced.doc.projectedLyrics ?? bulkLyricsDraft)
+        return
+      }
+      setBulkLyricsDraft(result.doc.projectedLyrics ?? bulkLyricsDraft)
+    }, [bulkLyricsDraft, history])
+
+    const insertSectionMarker = useCallback(
+      (sectionType: SongSectionType) => {
+        const marker = `[${sectionType}]\n`
+        const el = bulkTextareaRef.current
+        if (!el) {
+          setBulkLyricsDraft(
+            (current) => `${current}${current.endsWith('\n') || !current ? '' : '\n'}${marker}`
+          )
+          return
+        }
+        const start = el.selectionStart ?? bulkLyricsDraft.length
+        const end = el.selectionEnd ?? start
+        const next = `${bulkLyricsDraft.slice(0, start)}${marker}${bulkLyricsDraft.slice(end)}`
+        setBulkLyricsDraft(next)
+        requestAnimationFrame(() => {
+          const caret = start + marker.length
+          el.focus()
+          el.setSelectionRange(caret, caret)
+        })
+      },
+      [bulkLyricsDraft]
+    )
 
     if (isLoading) {
       return (
@@ -529,7 +588,10 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   size="sm"
                   aria-label="Undo"
                   disabled={!history.canUndo}
-                  onClick={() => history.undo()}
+                  onClick={() => {
+                    history.undo()
+                    setBulkDraftSyncEpoch((n) => n + 1)
+                  }}
                 >
                   <ArrowCounterClockwise size={14} />
                 </Button>
@@ -539,11 +601,64 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   size="sm"
                   aria-label="Redo"
                   disabled={!history.canRedo}
-                  onClick={() => history.redo()}
+                  onClick={() => {
+                    history.redo()
+                    setBulkDraftSyncEpoch((n) => n + 1)
+                  }}
                 >
                   <ArrowClockwise size={14} />
                 </Button>
               </div>
+            </div>
+
+            <div className="flex flex-col gap-sm rounded-md border border-border-subtle p-sm">
+              <div className="flex items-center justify-between gap-sm flex-wrap">
+                <span className="text-xs font-semibold text-text-secondary">Bulk lyrics</span>
+                <div className="flex flex-wrap gap-2xs items-center">
+                  {SECTION_OPTIONS.map((opt) => (
+                    <Button
+                      key={`bulk-${opt.type}`}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className={`h-auto min-h-0 text-[10px] ${opt.color}`}
+                      onClick={() => insertSectionMarker(opt.type)}
+                    >
+                      [{opt.type}]
+                    </Button>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-auto min-h-0 text-[10px]"
+                    onClick={applyBulkLyrics}
+                    title="Apply bulk lyrics into sections (Ctrl/Cmd+Enter)"
+                  >
+                    Apply lyrics
+                  </Button>
+                </div>
+              </div>
+              <Textarea
+                ref={bulkTextareaRef}
+                aria-label="Bulk lyrics paste field"
+                className="min-h-[140px] font-mono text-xs"
+                placeholder={
+                  'Paste a full lyric sheet here, optionally with [verse] / [chorus] markers.\nThen click Apply lyrics (or Ctrl/Cmd+Enter).'
+                }
+                value={bulkLyricsDraft}
+                onChange={(e) => setBulkLyricsDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault()
+                    applyBulkLyrics()
+                  }
+                }}
+              />
+              <p className="text-[10px] text-text-muted">
+                Markers and blank lines shape sections. Chord authoring below stays available after
+                Apply; rewriting a chorded song may ask before removing conflicting chords.
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-xs items-center">
@@ -624,7 +739,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
             <div className="flex flex-col gap-md min-h-[240px]">
               {orderedOccurrences.length === 0 && (
                 <p className="text-xs text-text-muted italic">
-                  No sections yet. Add a verse or chorus to begin authoring lyrics and chords.
+                  No sections yet. Paste into Bulk lyrics and Apply, or add a verse/chorus below to
+                  author line-by-line with chords.
                 </p>
               )}
 
