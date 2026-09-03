@@ -142,6 +142,49 @@ export interface ServiceTimeline {
   createdAt: Date
 }
 
+/** Version envelope without segment payload (paged reads). */
+export type ServiceTimelineVersion = Omit<ServiceTimeline, 'segments'>
+
+export interface ListTimelineSegmentsOptions {
+  afterSequence?: number
+  limit?: number
+}
+
+/** Compact summary for review / notes consumers (Slice C). */
+export interface ServiceTimelineSummary {
+  timelineVersionId: string
+  serviceRunId: string
+  version: number
+  segmentCount: number
+  phaseSegmentCount: number
+  gapCount: number
+  clockDiscontinuityCount: number
+  linkedResourceCount: number
+  overrideCount: number
+  conflictCount: number
+  /** Span from first segment start to last segment end in service µs; null when empty. */
+  durationServiceUs: number | null
+}
+
+export const appendTimelineOverrideInputSchema = z
+  .object({
+    serviceRunId: z.string().min(1),
+    kind: z.enum(TIMELINE_OVERRIDE_KINDS),
+    targetSegmentIds: z.array(z.string().min(1)).min(1),
+    startServiceUs: z.number().int().nonnegative().nullable().optional(),
+    endServiceUs: z.number().int().nonnegative().nullable().optional(),
+    phase: z.enum(SERVICE_PHASES).nullable().optional(),
+    note: z.string().nullable().optional()
+  })
+  .strict()
+
+export type AppendTimelineOverrideInput = z.infer<typeof appendTimelineOverrideInputSchema>
+
+export interface BuildTimelineResult {
+  timeline: ServiceTimeline
+  conflicts: TimelineConflict[]
+}
+
 export const timelineLinkedResourceSchema = z
   .object({
     kind: z.enum(TIMELINE_LINKED_RESOURCE_KINDS),

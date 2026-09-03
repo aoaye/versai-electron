@@ -42,6 +42,15 @@ import type {
   TranscriptSession,
   TranscriptSessionExport
 } from '../serviceTranscript'
+import type {
+  AppendTimelineOverrideInput,
+  BuildTimelineResult,
+  ServiceTimelineSegment,
+  ServiceTimelineSummary,
+  ServiceTimelineVersion,
+  TimelineConflict,
+  TimelineOverride
+} from '../serviceUnderstanding/timeline'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -179,6 +188,19 @@ export interface VersaiServiceTranscriptApi {
     retentionDays?: number
     maxBytes?: number
   }) => Promise<IpcResponse<TranscriptPruneResult>>
+}
+
+export interface VersaiServiceTimelineApi {
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<ServiceTimelineVersion | null>>
+  listSegments: (
+    timelineVersionId: string,
+    options?: { afterSequence?: number; limit?: number }
+  ) => Promise<IpcResponse<ServiceTimelineSegment[]>>
+  getSummary: (serviceRunId: string) => Promise<IpcResponse<ServiceTimelineSummary | null>>
+  listOverrides: (serviceRunId: string) => Promise<IpcResponse<TimelineOverride[]>>
+  listConflicts: (timelineVersionId: string) => Promise<IpcResponse<TimelineConflict[]>>
+  appendOverride: (input: AppendTimelineOverrideInput) => Promise<IpcResponse<TimelineOverride>>
+  regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildTimelineResult>>
 }
 
 export interface VersaiLyricTrackingApi {
@@ -748,6 +770,7 @@ export interface VersaiAPI {
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi
   serviceTranscript: VersaiServiceTranscriptApi
+  serviceTimeline: VersaiServiceTimelineApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

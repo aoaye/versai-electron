@@ -89,6 +89,18 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('serviceTranscript:deleteForRun', serviceRunId),
     pruneSaveLocal: (options) => ipcRenderer.invoke('serviceTranscript:pruneSaveLocal', options)
   },
+  serviceTimeline: {
+    getCurrent: (serviceRunId) => ipcRenderer.invoke('serviceTimeline:getCurrent', serviceRunId),
+    listSegments: (timelineVersionId, options) =>
+      ipcRenderer.invoke('serviceTimeline:listSegments', timelineVersionId, options),
+    getSummary: (serviceRunId) => ipcRenderer.invoke('serviceTimeline:getSummary', serviceRunId),
+    listOverrides: (serviceRunId) =>
+      ipcRenderer.invoke('serviceTimeline:listOverrides', serviceRunId),
+    listConflicts: (timelineVersionId) =>
+      ipcRenderer.invoke('serviceTimeline:listConflicts', timelineVersionId),
+    appendOverride: (input) => ipcRenderer.invoke('serviceTimeline:appendOverride', input),
+    regenerate: (serviceRunId) => ipcRenderer.invoke('serviceTimeline:regenerate', serviceRunId)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),
