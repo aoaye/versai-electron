@@ -146,6 +146,20 @@ const api: VersaiAPI = {
     regenerate: (serviceRunId) => ipcRenderer.invoke('serviceFacts:regenerate', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceFacts:cancel', serviceRunId)
   },
+  serviceNotes: {
+    getCurrent: (serviceRunId) => ipcRenderer.invoke('serviceNotes:getCurrent', serviceRunId),
+    getAccepted: (serviceRunId) => ipcRenderer.invoke('serviceNotes:getAccepted', serviceRunId),
+    accept: (serviceRunId) => ipcRenderer.invoke('serviceNotes:accept', serviceRunId),
+    appendOverride: (input) => ipcRenderer.invoke('serviceNotes:appendOverride', input),
+    regenerateSection: (serviceRunId, sectionIds) =>
+      ipcRenderer.invoke('serviceNotes:regenerateSection', serviceRunId, sectionIds),
+    revert: (serviceRunId, version) =>
+      ipcRenderer.invoke('serviceNotes:revert', serviceRunId, version),
+    exportMarkdown: (serviceRunId) =>
+      ipcRenderer.invoke('serviceNotes:exportMarkdown', serviceRunId),
+    exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
+    cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

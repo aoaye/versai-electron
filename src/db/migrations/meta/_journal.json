@@ -225,6 +225,13 @@
       "when": 1789100000000,
       "tag": "0031_service_facts",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1789200000000,
+      "tag": "0032_service_notes",
+      "breakpoints": true
     }
   ]
 }

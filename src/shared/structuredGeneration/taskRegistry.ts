@@ -9,6 +9,9 @@ import { anomalyClassificationTask } from './tasks/anomalyClassification'
 import { taxonomySuggestionTask } from './tasks/taxonomySuggestion'
 import { topicConsolidationTask } from './tasks/topicConsolidation'
 import { factExtractionTask } from './tasks/factExtraction'
+import { noteChunkDraftTask } from './tasks/noteChunkDraft'
+import { noteSermonConsolidateTask } from './tasks/noteSermonConsolidate'
+import { noteServiceOrganizeTask } from './tasks/noteServiceOrganize'
 
 export const STRUCTURED_TASK_REGISTRY = {
   'lyric-formatting': lyricFormattingTask,
@@ -16,7 +19,10 @@ export const STRUCTURED_TASK_REGISTRY = {
   'anomaly-classification': anomalyClassificationTask,
   'taxonomy-suggestion': taxonomySuggestionTask,
   'topic-consolidation': topicConsolidationTask,
-  'fact-extraction': factExtractionTask
+  'fact-extraction': factExtractionTask,
+  'note-chunk-draft': noteChunkDraftTask,
+  'note-sermon-consolidate': noteSermonConsolidateTask,
+  'note-service-organize': noteServiceOrganizeTask
 } as const
 
 export function getStructuredTask(

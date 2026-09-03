@@ -5,6 +5,9 @@ import type { StructuredTaskId } from '../../shared/structuredGeneration/types'
 import type { TaxonomySuggestionInput } from '../../shared/structuredGeneration/tasks/taxonomySuggestion'
 import type { TopicConsolidationInput } from '../../shared/structuredGeneration/tasks/topicConsolidation'
 import type { FactExtractionInput } from '../../shared/structuredGeneration/tasks/factExtraction'
+import type { NoteChunkDraftInput } from '../../shared/structuredGeneration/tasks/noteChunkDraft'
+import type { NoteSermonConsolidateInput } from '../../shared/structuredGeneration/tasks/noteSermonConsolidate'
+import type { NoteServiceOrganizeInput } from '../../shared/structuredGeneration/tasks/noteServiceOrganize'
 import type { LyricFormattingInput } from '../../shared/structuredGeneration/tasks/lyricFormatting'
 import {
   SERMON_TOPIC_TAXONOMY_IDS,
@@ -38,11 +41,80 @@ export function parseStructuredTaskInput(
   | TaxonomySuggestionInput
   | TopicConsolidationInput
   | FactExtractionInput
+  | NoteChunkDraftInput
+  | NoteSermonConsolidateInput
+  | NoteServiceOrganizeInput
   | { document: ReturnType<typeof buildSourceDocument> } {
   if (!raw || typeof raw !== 'object') {
     throw new StructuredGenerationError('INVALID_INPUT', 'Task input must be an object')
   }
   const input = raw as Record<string, unknown>
+
+  if (taskId === 'note-chunk-draft') {
+    const packs = input.packs
+    if (!Array.isArray(packs)) {
+      throw new StructuredGenerationError('INVALID_INPUT', 'note-chunk-draft requires packs: array')
+    }
+    const sourceHash = input.sourceHash
+    if (typeof sourceHash !== 'string' || !sourceHash) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'note-chunk-draft requires sourceHash: string'
+      )
+    }
+    return {
+      packs: packs as NoteChunkDraftInput['packs'],
+      sourceHash
+    }
+  }
+
+  if (taskId === 'note-sermon-consolidate') {
+    const sourceHash = input.sourceHash
+    if (typeof sourceHash !== 'string' || !sourceHash) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'note-sermon-consolidate requires sourceHash: string'
+      )
+    }
+    return {
+      chunkSectionIds: Array.isArray(input.chunkSectionIds)
+        ? (input.chunkSectionIds as string[])
+        : [],
+      allowlistedEvidenceIds: Array.isArray(input.allowlistedEvidenceIds)
+        ? (input.allowlistedEvidenceIds as string[])
+        : [],
+      knownFactOccurrenceIds: Array.isArray(input.knownFactOccurrenceIds)
+        ? (input.knownFactOccurrenceIds as string[])
+        : [],
+      sourceHash
+    }
+  }
+
+  if (taskId === 'note-service-organize') {
+    const sourceHash = input.sourceHash
+    if (typeof sourceHash !== 'string' || !sourceHash) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'note-service-organize requires sourceHash: string'
+      )
+    }
+    return {
+      sermonSectionId:
+        typeof input.sermonSectionId === 'string' || input.sermonSectionId === null
+          ? (input.sermonSectionId as string | null)
+          : null,
+      chunkSectionIds: Array.isArray(input.chunkSectionIds)
+        ? (input.chunkSectionIds as string[])
+        : [],
+      allowlistedEvidenceIds: Array.isArray(input.allowlistedEvidenceIds)
+        ? (input.allowlistedEvidenceIds as string[])
+        : [],
+      knownFactOccurrenceIds: Array.isArray(input.knownFactOccurrenceIds)
+        ? (input.knownFactOccurrenceIds as string[])
+        : [],
+      sourceHash
+    }
+  }
 
   if (taskId === 'fact-extraction') {
     const windows = input.windows

@@ -22,6 +22,18 @@ import {
   FACT_EXTRACTION_SCHEMA_VERSION,
   FACT_EXTRACTION_TASK_VERSION
 } from '../../../shared/structuredGeneration/tasks/factExtraction'
+import {
+  NOTE_CHUNK_DRAFT_SCHEMA_VERSION,
+  NOTE_CHUNK_DRAFT_TASK_VERSION
+} from '../../../shared/structuredGeneration/tasks/noteChunkDraft'
+import {
+  NOTE_SERMON_CONSOLIDATE_SCHEMA_VERSION,
+  NOTE_SERMON_CONSOLIDATE_TASK_VERSION
+} from '../../../shared/structuredGeneration/tasks/noteSermonConsolidate'
+import {
+  NOTE_SERVICE_ORGANIZE_SCHEMA_VERSION,
+  NOTE_SERVICE_ORGANIZE_TASK_VERSION
+} from '../../../shared/structuredGeneration/tasks/noteServiceOrganize'
 import type { SourceDocument } from '../../../shared/structuredGeneration/sourceSpans'
 import type { StructuredTaskId } from '../../../shared/structuredGeneration/types'
 import type {
@@ -52,6 +64,44 @@ function buildDeterministicOutput(
       sourceHash,
       taskVersion: FACT_EXTRACTION_TASK_VERSION,
       candidates: []
+    }
+  }
+
+  if (taskId === 'note-chunk-draft') {
+    const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''
+    return {
+      schemaVersion: NOTE_CHUNK_DRAFT_SCHEMA_VERSION,
+      sourceHash,
+      taskVersion: NOTE_CHUNK_DRAFT_TASK_VERSION,
+      claims: []
+    }
+  }
+
+  if (taskId === 'note-sermon-consolidate') {
+    const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''
+    return {
+      schemaVersion: NOTE_SERMON_CONSOLIDATE_SCHEMA_VERSION,
+      sourceHash,
+      taskVersion: NOTE_SERMON_CONSOLIDATE_TASK_VERSION,
+      claims: [],
+      scriptureFactIds: [],
+      songFactIds: []
+    }
+  }
+
+  if (taskId === 'note-service-organize') {
+    const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''
+    return {
+      schemaVersion: NOTE_SERVICE_ORGANIZE_SCHEMA_VERSION,
+      sourceHash,
+      taskVersion: NOTE_SERVICE_ORGANIZE_TASK_VERSION,
+      claims: [],
+      orderedChildSectionIds: [],
+      scriptureFactIds: [],
+      songFactIds: []
     }
   }
 

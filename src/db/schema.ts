@@ -1154,3 +1154,72 @@ export const serviceFactConflicts = sqliteTable(
     versionIdx: index('service_fact_conflicts_version_idx').on(table.factVersionId)
   })
 )
+
+/** Versioned hierarchical service notes (VRS-225). */
+export const serviceNoteVersions = sqliteTable(
+  'service_note_versions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    status: text('status').notNull(),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    documentJson: text('document_json').notNull(),
+    sourceHashesJson: text('source_hashes_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('service_note_versions_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('service_note_versions_run_status_idx').on(table.serviceRunId, table.status)
+  })
+)
+
+export const serviceNoteOverrides = sqliteTable(
+  'service_note_overrides',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    noteVersionId: text('note_version_id')
+      .notNull()
+      .references(() => serviceNoteVersions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    targetSectionId: text('target_section_id'),
+    targetClaimId: text('target_claim_id'),
+    payloadJson: text('payload_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('service_note_overrides_run_idx').on(table.serviceRunId, table.createdAt)
+  })
+)
+
+export const serviceNoteConflicts = sqliteTable(
+  'service_note_conflicts',
+  {
+    id: text('id').primaryKey(),
+    noteVersionId: text('note_version_id')
+      .notNull()
+      .references(() => serviceNoteVersions.id, { onDelete: 'cascade' }),
+    overrideId: text('override_id')
+      .notNull()
+      .references(() => serviceNoteOverrides.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    versionIdx: index('service_note_conflicts_version_idx').on(table.noteVersionId)
+  })
+)

@@ -1285,17 +1285,18 @@ Shipped one-pass PR #179 (detector, persistence, host, IPC, harness adapter). Li
 Shipped one-pass on `vrs-223`: `topic-detector-v1` shared detector, versioned occurrences/overrides/conflicts,
 post-alignment host with cancel, operator IPC; live provisional hard-disabled.
 
-### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments (In review)
+### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments (Complete)
 
 Separate factual displayed songs/scriptures from evidence-linked mentions, exact quotes, decisions, and proposed
 actions; require resolvable spans and review, and never create external tasks or model-generated facts.
-Shipped one-pass on `vrs-224`: `fact-extractor-v1` shared module, versioned occurrences/overrides/conflicts,
-post-topic host with cancel, operator IPC; structured `fact-extraction` default OFF; live provisional hard-disabled.
+Shipped one-pass PR #180: `fact-extractor-v1`, versioned occurrences/overrides/conflicts, post-topic host + IPC.
+Bugbot: ASR case-insensitive mention scan + display/mention dedupe.
 
-### VRS-225 — Draft Reviewed Hierarchical Service Notes
+### VRS-225 — Draft Reviewed Hierarchical Service Notes (In review)
 
 Generate bounded chunk/topic/sermon/service note drafts with complete evidence citations, factual lists from VRS-224,
 manual block preservation, immutable versions, review/regeneration/revert, and local Markdown/JSON export.
+One-pass implementation on `vrs-225`: deterministic `service-notes-v1`, optional SG tasks default OFF, post-facts host + IPC.
 
 ### VRS-226 — Ship the Service Review Workspace
 
