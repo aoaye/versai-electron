@@ -223,23 +223,26 @@ export function preparePhaseRecognitionServiceEnding(runId: string, evidenceId?:
   handleApplyResult(runId, result)
 }
 
-export function stopPhaseRecognition(reason = 'stopped'): void {
+export function stopPhaseRecognition(reason = 'stopped', runId?: string): void {
   const current = state
+  const serviceRunId = current?.serviceRunId ?? runId ?? null
+  const analysisRunId = current?.analysisRunId ?? null
   state = null
 
   const status = /discard|cancel/i.test(reason) ? ('CANCELLED' as const) : ('COMPLETE' as const)
   enqueuePersist(async () => {
     try {
-      if (current?.analysisRunId) {
-        await transcriptRepository.completeAnalysisRun(current.analysisRunId, status, reason)
+      if (analysisRunId) {
+        await transcriptRepository.completeAnalysisRun(analysisRunId, status, reason)
       }
       // SESSION_ONLY may create analysis_runs with no transcript session; endRun only
       // purges when a session exists — clear orphan private analysis rows here.
+      // Prefer explicit runId so purge still works after process restart (state null).
       if (
-        current?.serviceRunId &&
+        serviceRunId &&
         parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode) === 'SESSION_ONLY'
       ) {
-        await transcriptRepository.purgeTranscriptPrivateContent(current.serviceRunId)
+        await transcriptRepository.purgeTranscriptPrivateContent(serviceRunId)
       }
     } catch {
       // Fail-closed for callers: never throw from stop.

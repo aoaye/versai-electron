@@ -167,19 +167,40 @@ describe('phaseRecognitionHost (VRS-220 Slice B)', () => {
     expect(getPhaseRecognitionSnapshot()).toBeNull()
   })
 
-  it('preparePhaseRecognitionServiceEnding transitions to OTHER before endRun', async () => {
+  it('preparePhaseRecognitionServiceEnding transitions to OTHER with resolvable evidence id', async () => {
     retentionMode = 'SESSION_ONLY'
     setPhaseRecognitionHostForTests({ policy: { minDwellUs: 0 } })
     const run = await startRun({ title: 'Ending', startSource: 'EXPLICIT' })
     feedPhaseRecognitionFactual([(await list(run.id))[0]!])
     await flushPhaseRecognitionPersists()
 
-    preparePhaseRecognitionServiceEnding(run.id)
+    const ended = await serviceEventRepository.endRun(run.id, undefined, {
+      afterServiceEndedWhileActive: async (endedEvent) => {
+        preparePhaseRecognitionServiceEnding(run.id, endedEvent.id)
+        await flushPhaseRecognitionPersists()
+      }
+    })
+    expect(ended.status).toBe('ENDED')
+
+    const phaseEvents = (await list(run.id)).filter((e) => e.eventType === 'SERVICE_PHASE_CHANGED')
+    const other = phaseEvents.find((e) => (e.payload as { phase: string }).phase === 'OTHER')
+    expect(other).toBeDefined()
+    const endedFact = (await list(run.id)).find((e) => e.eventType === 'SERVICE_ENDED')
+    expect((other?.payload as { evidenceIds: string[] }).evidenceIds).toContain(endedFact!.id)
+  })
+
+  it('SESSION_ONLY stop purges analysis_runs using explicit runId when host state is cleared', async () => {
+    retentionMode = 'SESSION_ONLY'
+    const run = await startRun({ title: 'Restart purge', startSource: 'EXPLICIT' })
+    feedPhaseRecognitionFactual([(await list(run.id))[0]!])
+    await flushPhaseRecognitionPersists()
+    expect(await listAnalysisRuns(run.id)).toHaveLength(1)
+
+    setPhaseRecognitionHostForTests(null) // simulate process restart / empty host
+    stopPhaseRecognition('service_ended', run.id)
     await flushPhaseRecognitionPersists()
 
-    expect(getPhaseRecognitionSnapshot()?.phase.phase).toBe('OTHER')
-    const phaseEvents = (await list(run.id)).filter((e) => e.eventType === 'SERVICE_PHASE_CHANGED')
-    expect(phaseEvents.some((e) => (e.payload as { phase: string }).phase === 'OTHER')).toBe(true)
+    expect(await listAnalysisRuns(run.id)).toHaveLength(0)
   })
 
   it('transcript revision with null revision is a no-op; revision scores without throwing', async () => {

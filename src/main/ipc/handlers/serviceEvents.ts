@@ -14,7 +14,6 @@ import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking
 import {
   feedPhaseRecognitionFactual,
   flushPhaseRecognitionPersists,
-  preparePhaseRecognitionServiceEnding,
   stopPhaseRecognition
 } from '../../serviceUnderstanding/phaseRecognitionHost'
 import {
@@ -157,15 +156,17 @@ export function registerServiceEventsHandlers(): void {
   ipcMain.handle('serviceEvents:endRun', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
-      // Persist OTHER while run is still ACTIVE; endRun then stamps factual SERVICE_ENDED.
-      preparePhaseRecognitionServiceEnding(runId)
-      await flushPhaseRecognitionPersists()
-      const ended = await serviceEventRepository.endRun(runId, toDate(endedAt))
+      const ended = await serviceEventRepository.endRun(runId, toDate(endedAt), {
+        afterServiceEndedWhileActive: async (endedEvent) => {
+          feedPhaseRecognitionFactual([endedEvent])
+          await flushPhaseRecognitionPersists()
+        }
+      })
       releaseRunCapabilityFreeze()
       onStructuredGenerationServiceRunEnded()
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
-      stopPhaseRecognition('service_ended')
+      stopPhaseRecognition('service_ended', runId)
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
@@ -186,7 +187,7 @@ export function registerServiceEventsHandlers(): void {
         releaseRunCapabilityFreeze()
         syncNdiAfterFreezeRelease()
         stopLyricTracking('run_discarded')
-        stopPhaseRecognition('run_discarded')
+        stopPhaseRecognition('run_discarded', runId)
       }, discardRunSchema)(event, ...raw)
     }
   )

@@ -243,12 +243,9 @@ describe('serviceEvents IPC handlers', () => {
     expect(fed.some((e) => e.eventType === 'SERVICE_STARTED')).toBe(true)
   })
 
-  it('endRun prepares phase ending before stop', async () => {
-    const {
-      preparePhaseRecognitionServiceEnding,
-      flushPhaseRecognitionPersists,
-      stopPhaseRecognition
-    } = await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
+  it('endRun feeds SERVICE_ENDED into phase recognition then stops', async () => {
+    const { feedPhaseRecognitionFactual, flushPhaseRecognitionPersists, stopPhaseRecognition } =
+      await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
     const operator = { sender: { id: 1 } }
     const start = registeredHandle('serviceEvents:startRun')
     const end = registeredHandle('serviceEvents:endRun')
@@ -258,8 +255,12 @@ describe('serviceEvents IPC handlers', () => {
     })) as { success: boolean; data: { id: string } }
 
     await end(operator, started.data.id)
-    expect(preparePhaseRecognitionServiceEnding).toHaveBeenCalledWith(started.data.id)
+    const fedCalls = (feedPhaseRecognitionFactual as jest.Mock).mock.calls
+    const endedFeed = fedCalls.find((call) =>
+      (call[0] as Array<{ eventType: string }>).some((e) => e.eventType === 'SERVICE_ENDED')
+    )
+    expect(endedFeed).toBeDefined()
     expect(flushPhaseRecognitionPersists).toHaveBeenCalled()
-    expect(stopPhaseRecognition).toHaveBeenCalledWith('service_ended')
+    expect(stopPhaseRecognition).toHaveBeenCalledWith('service_ended', started.data.id)
   })
 })

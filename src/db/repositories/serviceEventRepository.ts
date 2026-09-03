@@ -173,7 +173,14 @@ export async function startRun(input: StartServiceRunInput): Promise<ServiceRun>
   return mapRun(row)
 }
 
-export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun> {
+export async function endRun(
+  runId: string,
+  endedAt?: Date,
+  options?: {
+    /** Invoked after SERVICE_ENDED is inserted while the run is still ACTIVE. */
+    afterServiceEndedWhileActive?: (event: ServiceEvent) => void | Promise<void>
+  }
+): Promise<ServiceRun> {
   const db = getDb()
   const run = db.select().from(serviceRuns).where(eq(serviceRuns.id, runId)).get()
   if (!run) throw new Error('Service run not found')
@@ -191,6 +198,7 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
           .get()?.maxStart ?? 0)
       : resolveStartMs(run.startedAt)
 
+  const endedEventId = randomUUID()
   db.transaction((tx) => {
     const seqRow = tx
       .select({ maxSeq: max(serviceEvents.sequence) })
@@ -201,7 +209,7 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
 
     tx.insert(serviceEvents)
       .values({
-        id: randomUUID(),
+        id: endedEventId,
         serviceRunId: runId,
         sequence: nextSeq,
         eventType: 'SERVICE_ENDED',
@@ -217,12 +225,20 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
         createdAt: when
       })
       .run()
-
-    tx.update(serviceRuns)
-      .set({ status: 'ENDED', endedAt: when })
-      .where(eq(serviceRuns.id, runId))
-      .run()
   })
+
+  const endedRow = db.select().from(serviceEvents).where(eq(serviceEvents.id, endedEventId)).get()
+  if (!endedRow) throw new Error('Failed to insert SERVICE_ENDED')
+  const endedEvent = mapEvent(endedRow)
+
+  if (options?.afterServiceEndedWhileActive) {
+    await options.afterServiceEndedWhileActive(endedEvent)
+  }
+
+  db.update(serviceRuns)
+    .set({ status: 'ENDED', endedAt: when })
+    .where(eq(serviceRuns.id, runId))
+    .run()
 
   clearServiceClock()
 
