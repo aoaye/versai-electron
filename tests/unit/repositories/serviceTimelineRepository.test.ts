@@ -122,6 +122,10 @@ describe('serviceTimelineRepository', () => {
     const stored = await listTimelineConflicts(next.id)
     expect(stored.some((c) => c.kind === 'missing_segment')).toBe(true)
 
+    const third = await regenerateTimeline(run.id)
+    expect(third.timeline.segments.find((s) => s.phase === 'PRAYER')).toBeDefined()
+    expect(third.conflicts.some((c) => c.kind === 'missing_segment')).toBe(true)
+
     const db = getDb()
     const versions = db
       .select()
@@ -129,6 +133,6 @@ describe('serviceTimelineRepository', () => {
       .where(eq(serviceTimelineVersions.serviceRunId, run.id))
       .all()
     expect(versions.filter((v) => v.status === 'CURRENT')).toHaveLength(1)
-    expect(versions.filter((v) => v.status === 'SUPERSEDED')).toHaveLength(1)
+    expect(versions.filter((v) => v.status === 'SUPERSEDED')).toHaveLength(2)
   })
 })

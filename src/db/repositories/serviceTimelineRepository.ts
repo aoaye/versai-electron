@@ -169,28 +169,47 @@ function nextVersionNumber(serviceRunId: string): number {
   return (row?.maxVersion ?? 0) + 1
 }
 
-function segmentsMatch(a: ServiceTimelineSegment, b: ServiceTimelineSegment): boolean {
+function segmentsStructuralMatch(a: ServiceTimelineSegment, b: ServiceTimelineSegment): boolean {
   return (
-    a.kind === b.kind &&
-    a.phase === b.phase &&
-    a.startServiceUs === b.startServiceUs &&
-    a.endServiceUs === b.endServiceUs
+    a.kind === b.kind && a.startServiceUs === b.startServiceUs && a.endServiceUs === b.endServiceUs
   )
 }
 
-/** Map override anchors from a prior persisted version onto freshly built segment ids. */
+function loadPersistedSegmentsById(serviceRunId: string): Map<string, ServiceTimelineSegment> {
+  const db = getDb()
+  const versions = db
+    .select({ id: serviceTimelineVersions.id })
+    .from(serviceTimelineVersions)
+    .where(eq(serviceTimelineVersions.serviceRunId, serviceRunId))
+    .all()
+
+  const byId = new Map<string, ServiceTimelineSegment>()
+  for (const version of versions) {
+    const segments = db
+      .select()
+      .from(serviceTimelineSegments)
+      .where(eq(serviceTimelineSegments.timelineVersionId, version.id))
+      .all()
+      .map(mapSegment)
+    for (const segment of segments) {
+      byId.set(segment.id, segment)
+    }
+  }
+  return byId
+}
+
+/** Map override anchors from any persisted version onto freshly built segment ids. */
 function remapOverrideTargets(
   overrides: readonly TimelineOverride[],
-  previousSegments: readonly ServiceTimelineSegment[],
+  persistedById: ReadonlyMap<string, ServiceTimelineSegment>,
   rebuiltSegments: readonly ServiceTimelineSegment[]
 ): TimelineOverride[] {
-  const prevById = new Map(previousSegments.map((s) => [s.id, s]))
   return overrides.map((override) => ({
     ...override,
     targetSegmentIds: override.targetSegmentIds.map((targetId) => {
-      const prev = prevById.get(targetId)
-      if (!prev) return targetId
-      const match = rebuiltSegments.find((s) => segmentsMatch(prev, s))
+      const anchor = persistedById.get(targetId)
+      if (!anchor) return targetId
+      const match = rebuiltSegments.find((s) => segmentsStructuralMatch(anchor, s))
       return match?.id ?? targetId
     })
   }))
@@ -432,12 +451,10 @@ export async function regenerateTimeline(
   }
 
   try {
-    const previous = await getCurrentTimeline(serviceRunId)
     const baseSegments = buildSegmentsFromRun(mapRun(run), events, analysisRunId)
     const overrides = listOverridesForRun(serviceRunId)
-    const remapped = previous
-      ? remapOverrideTargets(overrides, previous.segments, baseSegments)
-      : overrides
+    const persistedById = loadPersistedSegmentsById(serviceRunId)
+    const remapped = remapOverrideTargets(overrides, persistedById, baseSegments)
     const { segments, conflicts } = reapplyOverrides(baseSegments, remapped)
     const version = nextVersionNumber(serviceRunId)
     const timeline = persistTimelineVersion({
