@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "benchmark": "tsx src/cli.ts",
-    "benchmark:validate": "tsx src/cli.ts --validate-only"
+    "benchmark:validate": "tsx src/cli.ts --validate-only",
+    "benchmark:gates": "tsx src/cli.ts --evaluate-gates --measurement disabled"
   },
   "devDependencies": {
     "tsx": "^4.20.5"

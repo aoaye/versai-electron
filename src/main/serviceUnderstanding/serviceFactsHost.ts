@@ -8,7 +8,7 @@ import type { BuildFactsResult, FactParseReference } from '../../shared/serviceU
 import { getAppSettings } from '../store'
 import { parseScriptureReferenceQuery } from '../referenceParserService'
 
-/** Hard-disabled until VRS-227 live resource gate passes. */
+/** Hard-disabled: VRS-227 liveProvisional gate is BLOCKED; never enable from synthetic evidence. */
 export const liveProvisionalEnabled = false as const
 
 let buildChain: Promise<void> = Promise.resolve()
@@ -61,7 +61,7 @@ function clearRunController(serviceRunId: string, controller: AbortController): 
  */
 export function scheduleFactExtractionForRun(serviceRunId: string): void {
   if (liveProvisionalEnabled) {
-    // Intentionally unreachable until VRS-227 — keeps the invariant explicit.
+    // Intentionally unreachable while VRS-227 forces liveProvisional BLOCKED.
     return
   }
 

@@ -1306,11 +1306,12 @@ corrections, selective rerun/staleness, retention/delete/export, accessibility, 
 Shipped one-pass PR #182: Dockview `service-review` panel, Review UI + store, stale-aware reruns, derived purge.
 Bugbot: cancel busy lifecycle + discard clear; security: understanding purge with transcript delete.
 
-### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery (In progress)
+### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery (In review)
 
 Close the epic with per-capability PASS/BLOCKED gates for quality/evidence, corrections/regeneration, privacy/deletion,
 fault recovery, long sessions, packaged platforms, and concurrent live workloads with factual fallback intact.
-One-pass implementation on `vrs-227`.
+One-pass gate machinery on `vrs-227`: synthetic regression PASS/BLOCKED table + forced liveProvisional BLOCKED;
+procedural packaged/soak/corpus gates remain DEFER (honest).
 
 ## EPIC 39: LOCAL CONTROL & PRODUCTION AUTOMATION
 

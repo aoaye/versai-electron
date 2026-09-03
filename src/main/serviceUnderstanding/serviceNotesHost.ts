@@ -7,7 +7,7 @@ import {
 import type { BuildNotesResult } from '../../shared/serviceUnderstanding/notes'
 import { getAppSettings } from '../store'
 
-/** Hard-disabled until VRS-227 live resource gate passes. */
+/** Hard-disabled: VRS-227 liveProvisional gate is BLOCKED; never enable from synthetic evidence. */
 export const liveProvisionalEnabled = false as const
 
 let buildChain: Promise<void> = Promise.resolve()

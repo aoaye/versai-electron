@@ -13,10 +13,18 @@ import {
   FixtureValidationError,
   parseFixtureBundle
 } from '../../../src/shared/serviceUnderstanding/replay/validateFixture.ts'
+import { evaluateServiceUnderstandingGates } from '../../../src/shared/serviceUnderstanding/gates/evaluateGates.ts'
+import type {
+  ServiceUnderstandingCapabilityPolicy,
+  ServiceUnderstandingGateReportLike,
+  ServiceUnderstandingThresholds
+} from '../../../src/shared/serviceUnderstanding/gates/types.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultFixturePath = join(here, '../fixtures/synthetic-corpus.v1.json')
 const defaultOutDir = join(here, '../reports')
+const defaultPolicyPath = join(here, '../capability-policy.v1.json')
+const defaultThresholdsPath = join(here, '../thresholds.v1.json')
 
 function usage(): never {
   console.error(
@@ -31,6 +39,10 @@ function usage(): never {
       '  --include-private-text        Append transcript text to markdown appendix',
       '  --allow-local-consented       Permit local_consented provenance (required for private corpora)',
       '  --validate-only               Schema + byte-parity check only',
+      '  --evaluate-gates              Evaluate capability gates against a harness report',
+      '  --report <path>               Harness report JSON for --evaluate-gates (default: run harness first)',
+      '  --policy <path>               capability-policy.v1.json (default: checked-in)',
+      '  --thresholds <path>           thresholds.v1.json (default: checked-in)',
       '  --help'
     ].join('\n')
   )
@@ -41,6 +53,10 @@ function parseArgs(argv: string[]): {
   fixturePath: string
   outDir: string
   validateOnly: boolean
+  evaluateGates: boolean
+  reportPath: string | null
+  policyPath: string
+  thresholdsPath: string
   recognizerId: ServiceUnderstandingRecognizerId
   measurementMode: 'disabled' | 'runtime'
   includePrivateText: boolean
@@ -49,6 +65,10 @@ function parseArgs(argv: string[]): {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
+  let evaluateGates = false
+  let reportPath: string | null = null
+  let policyPath = defaultPolicyPath
+  let thresholdsPath = defaultThresholdsPath
   let recognizerId: ServiceUnderstandingRecognizerId = 'heuristic-baseline-v1'
   let measurementMode: 'disabled' | 'runtime' = 'disabled'
   let includePrivateText = false
@@ -74,6 +94,14 @@ function parseArgs(argv: string[]): {
       allowLocalConsented = true
     } else if (arg === '--validate-only') {
       validateOnly = true
+    } else if (arg === '--evaluate-gates') {
+      evaluateGates = true
+    } else if (arg === '--report') {
+      reportPath = argv[++i] ?? usage()
+    } else if (arg === '--policy') {
+      policyPath = argv[++i] ?? usage()
+    } else if (arg === '--thresholds') {
+      thresholdsPath = argv[++i] ?? usage()
     } else if (arg === '--help' || arg === '-h') {
       usage()
     } else {
@@ -86,10 +114,69 @@ function parseArgs(argv: string[]): {
     fixturePath,
     outDir,
     validateOnly,
+    evaluateGates,
+    reportPath,
+    policyPath,
+    thresholdsPath,
     recognizerId,
     measurementMode,
     includePrivateText,
     allowLocalConsented
+  }
+}
+
+function loadJson<T>(path: string, label: string): T {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T
+  } catch (error) {
+    console.error(`Failed to read ${label} ${path}:`, error)
+    process.exit(1)
+  }
+}
+
+function runGateEvaluation(options: {
+  report: ServiceUnderstandingGateReportLike
+  policyPath: string
+  thresholdsPath: string
+  outDir: string
+}): void {
+  const policy = loadJson<ServiceUnderstandingCapabilityPolicy>(options.policyPath, 'policy')
+  const thresholds = loadJson<ServiceUnderstandingThresholds>(options.thresholdsPath, 'thresholds')
+  const evaluation = evaluateServiceUnderstandingGates({
+    report: options.report,
+    policy,
+    thresholds,
+    liveProvisionalEnabled: false
+  })
+
+  mkdirSync(options.outDir, { recursive: true })
+  const jsonPath = join(options.outDir, 'capability-gates.v1.json')
+  writeFileSync(jsonPath, `${stableStringify(evaluation)}\n`, 'utf8')
+
+  console.log(`Wrote ${jsonPath}`)
+  console.log(
+    stableStringify({
+      exitNonZero: evaluation.exitNonZero,
+      exitReasons: evaluation.exitReasons,
+      failClosed: evaluation.failClosed,
+      capabilities: evaluation.capabilities.map((row) => ({
+        capability: row.capability,
+        decision: row.decision,
+        policyDecision: row.policyDecision
+      })),
+      proceduralGates: evaluation.proceduralGates.map((row) => ({
+        id: row.id,
+        decision: row.decision
+      }))
+    })
+  )
+
+  if (evaluation.exitNonZero) {
+    console.error('Gate evaluation FAILED:')
+    for (const reason of evaluation.exitReasons) {
+      console.error(`  - ${reason}`)
+    }
+    process.exit(1)
   }
 }
 
@@ -98,11 +185,21 @@ async function main(): Promise<void> {
     fixturePath,
     outDir,
     validateOnly,
+    evaluateGates,
+    reportPath,
+    policyPath,
+    thresholdsPath,
     recognizerId,
     measurementMode,
     includePrivateText,
     allowLocalConsented
   } = parseArgs(process.argv.slice(2))
+
+  if (evaluateGates && reportPath) {
+    const report = loadJson<ServiceUnderstandingGateReportLike>(reportPath, 'report')
+    runGateEvaluation({ report, policyPath, thresholdsPath, outDir })
+    return
+  }
 
   const usingDefaultFixture = fixturePath === defaultFixturePath
 
@@ -192,6 +289,15 @@ async function main(): Promise<void> {
       }
     })
   )
+
+  if (evaluateGates) {
+    runGateEvaluation({
+      report: result.report as ServiceUnderstandingGateReportLike,
+      policyPath,
+      thresholdsPath,
+      outDir
+    })
+  }
 }
 
 main().catch((error) => {
