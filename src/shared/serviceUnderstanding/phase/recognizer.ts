@@ -172,7 +172,10 @@ export class ServicePhaseRecognizer {
     const anchorActive =
       this.state.manualAnchorUntilUs !== null && serviceUs <= this.state.manualAnchorUntilUs
 
-    if (anchorActive && this.state.manualAnchorPhase !== null) {
+    // Factual SERVICE_ENDED outranks an active manual anchor (lifecycle closes the service).
+    const lifecycleEnded = hasServiceEnded(signals)
+
+    if (anchorActive && this.state.manualAnchorPhase !== null && !lifecycleEnded) {
       // Keep the anchor's evidence; do not swap in model challenger citations.
       return this.emitHold(
         serviceUs,
@@ -205,7 +208,7 @@ export class ServicePhaseRecognizer {
       this.state.phaseSinceUs !== null
         ? serviceUs - this.state.phaseSinceUs
         : this.policy.minDwellUs
-    const serviceEnded = hasServiceEnded(signals) && target === 'OTHER'
+    const serviceEnded = lifecycleEnded && target === 'OTHER'
 
     // Same phase — refresh confidence / evidence only when the top candidate matches.
     if (target === this.state.phase) {

@@ -422,6 +422,30 @@ describe('service phase temporal FSM', () => {
     expect(ended.snapshot.phase).toBe('OTHER')
     expect(ended.transition?.reason).toBe('service_ended')
   })
+
+  it('ends service to OTHER even while a manual anchor is active', () => {
+    const recognizer = createServicePhaseRecognizer({
+      minDwellUs: 0,
+      manualAnchorExpiryUs: 120_000_000
+    })
+    recognizer.reset('end-anchor')
+    recognizer.ingestSignals(
+      0,
+      scoreManualAnchor({ id: 'op-anchor', serviceUs: 0, phase: 'SERMON' }),
+      { forceManual: true, manualPhase: 'SERMON' }
+    )
+    const ended = recognizer.ingestSignals(
+      1_000_000,
+      scoreFactualEvent(
+        lifecycleEvent(1_000_000, 'end', 'SERVICE_ENDED', {
+          payloadVersion: 1,
+          reason: 'EXPLICIT'
+        })
+      )
+    )
+    expect(ended.snapshot.phase).toBe('OTHER')
+    expect(ended.transition?.reason).toBe('service_ended')
+  })
 })
 
 describe('phase-recognizer-v1 harness adapter', () => {
