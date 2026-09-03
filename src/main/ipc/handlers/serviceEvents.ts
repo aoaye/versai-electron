@@ -149,6 +149,13 @@ export function registerServiceEventsHandlers(): void {
       onStructuredGenerationServiceRunEnded()
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
+      try {
+        const { runTranscriptRetentionFromSettings } =
+          await import('../../transcription/transcriptRetention')
+        await runTranscriptRetentionFromSettings()
+      } catch (err) {
+        console.warn('[transcript-persist] SAVE_LOCAL prune after endRun failed', err)
+      }
       return ended
     }, endRunSchema)(event, ...raw)
   })

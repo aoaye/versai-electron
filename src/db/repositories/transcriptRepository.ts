@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, max } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { getDb } from '../db'
-import { analysisRuns, transcriptSegments, transcriptSessions } from '../schema'
+import { analysisRuns, serviceRuns, transcriptSegments, transcriptSessions } from '../schema'
 import { hashStringFnv1a } from '../../shared/textMeasurement/generatedPageHash'
 import type {
   AnalysisRun,
@@ -351,6 +351,34 @@ export async function getLatestSegment(sessionId: string): Promise<TranscriptSeg
     .orderBy(desc(transcriptSegments.sequence))
     .get()
   return row ? mapSegment(row) : null
+}
+
+/**
+ * After service runs are marked INTERRUPTED, close any OPEN transcript sessions
+ * for those runs so SAVE_LOCAL age prune can apply. Does not purge SESSION_ONLY
+ * private text (that still requires end/discard/delete).
+ */
+export async function closeOpenSessionsForInterruptedRuns(): Promise<number> {
+  const db = getDb()
+  const interrupted = db
+    .select({ id: serviceRuns.id })
+    .from(serviceRuns)
+    .where(eq(serviceRuns.status, 'INTERRUPTED'))
+    .all()
+  if (interrupted.length === 0) return 0
+  const now = new Date()
+  let closed = 0
+  for (const run of interrupted) {
+    const result = db
+      .update(transcriptSessions)
+      .set({ status: 'CLOSED', endedAt: now })
+      .where(
+        and(eq(transcriptSessions.serviceRunId, run.id), eq(transcriptSessions.status, 'OPEN'))
+      )
+      .run()
+    closed += result.changes
+  }
+  return closed
 }
 
 /** Local JSON export of session + segments (no upload). */

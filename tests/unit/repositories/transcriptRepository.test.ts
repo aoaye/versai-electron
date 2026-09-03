@@ -10,11 +10,13 @@ import {
   discardRun,
   endRun,
   list as listServiceEvents,
+  markInterruptedOnStartup,
   startRun
 } from '../../../src/db/repositories/serviceEventRepository'
 import {
   appendCommittedSegment,
   appendCorrection,
+  closeOpenSessionsForInterruptedRuns,
   closeTranscriptSession,
   completeAnalysisRun,
   deleteTranscriptForRun,
@@ -257,6 +259,63 @@ describe('transcriptRepository (VRS-218)', () => {
     expect(prune.sessionsPurged).toBeGreaterThanOrEqual(1)
     expect(await listSegments(sessionA!.id)).toHaveLength(0)
     expect(await listSegments(sessionB!.id)).toHaveLength(1)
+  })
+
+  it('interrupt closes OPEN sessions without partial rows; SESSION_ONLY text remains until end', async () => {
+    const run = await startRun({ title: 'Interrupt', startSource: 'EXPLICIT' })
+    const session = await openOrGetTranscriptSession({
+      serviceRunId: run.id,
+      providerId: 'p',
+      modelId: 'm',
+      backendId: 'b',
+      policyId: 'local-agreement-2',
+      retentionMode: 'SESSION_ONLY'
+    })
+    await appendCommittedSegment({
+      sessionId: session!.id,
+      serviceRunId: run.id,
+      text: 'still here',
+      startServiceUs: 1,
+      endServiceUs: 2,
+      hypothesisWindowStartMs: null,
+      hypothesisWindowEndMs: null
+    })
+
+    markInterruptedOnStartup()
+    const closed = await closeOpenSessionsForInterruptedRuns()
+    expect(closed).toBe(1)
+    expect((await getSessionForRun(run.id))?.status).toBe('CLOSED')
+    expect(await listSegments(session!.id)).toHaveLength(1)
+
+    await endRun(run.id)
+    expect(await listSegments(session!.id)).toHaveLength(0)
+    expect((await getSessionForRun(run.id))?.status).toBe('PURGED')
+  })
+
+  it('interrupt + SAVE_LOCAL retains segments after close; age prune can remove later', async () => {
+    const run = await startRun({ title: 'SaveInterrupt', startSource: 'EXPLICIT' })
+    const session = await openOrGetTranscriptSession({
+      serviceRunId: run.id,
+      providerId: 'p',
+      modelId: 'm',
+      backendId: 'b',
+      policyId: 'local-agreement-2',
+      retentionMode: 'SAVE_LOCAL'
+    })
+    await appendCommittedSegment({
+      sessionId: session!.id,
+      serviceRunId: run.id,
+      text: 'kept',
+      startServiceUs: 1,
+      endServiceUs: 2,
+      hypothesisWindowStartMs: null,
+      hypothesisWindowEndMs: null
+    })
+
+    markInterruptedOnStartup()
+    await closeOpenSessionsForInterruptedRuns()
+    expect(await listSegments(session!.id)).toHaveLength(1)
+    expect((await getSessionForRun(run.id))?.status).toBe('CLOSED')
   })
 
   it('discardRun cascades transcript and analysis rows', async () => {
