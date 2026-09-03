@@ -1563,11 +1563,11 @@ expose no presentation commands.
 > archive workspace, saved queries/exports, recover/reindex/delete, and verification. Core path:
 > VRS-267 → VRS-268 → VRS-269 → VRS-270 → VRS-271 → VRS-272/273 → VRS-274.
 
-### VRS-267 — Define the local service archive, evidence, and retention contracts (In progress)
+### VRS-267 — Define the local service archive, evidence, and retention contracts (In review)
 
 Define versioned `ArchivedService`, `ArchiveEvidenceRef`, `ArchiveRetentionPolicy`, and
 `ArchiveVisibility` contracts over Epic 38 records.
-One-pass implementation on `vrs-267`.
+Shipped one-pass on `vrs-267` (`src/shared/serviceArchive/`, contract version 1).
 
 ### VRS-268 — Select the cross-service indexing and retrieval profile
 

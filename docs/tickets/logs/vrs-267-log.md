@@ -57,3 +57,11 @@
 ## Progress
 
 - Design review recorded; ticket → In progress; implementation in one pass.
+- 2026-09-03 — Implemented `src/shared/serviceArchive/` (types, Zod schemas, policy transitions, index) and
+  `tests/unit/serviceArchive/contracts.test.ts`.
+  - SoT identity = `serviceRunId`; `ARCHIVE_CONTRACT_VERSION = 1`.
+  - Retention maps from `TranscriptRetentionMode` (no fork); evidence refs are Epic 38 ids only (no prose).
+  - Cascade enum seeds VRS-226 purge roots + stubs for indexes/graphs/caches/media/answers.
+  - Encryption honesty: `reportsAppLevelEncryption: false` always.
+  - Gates: typecheck, lint (0 warnings), npm test (2247 passed).
+  - Ticket → In review; ACs checked. Remaining work owned by VRS-268+ (index/repo/UI/search).
