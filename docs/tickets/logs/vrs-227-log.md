@@ -104,3 +104,9 @@
 npm run benchmark:service-understanding -- --validate-only
 npm run benchmark:service-understanding:gates
 ```
+
+## Implementation review (iteration 1)
+
+**Bugbot** — PASS (no findings).
+
+**Security review** — PASS (no medium+ findings). `liveProvisionalEnabled` remains `false as const` with IPC startup guards; offline evaluator force-blocks live provisional; evaluation reports redact transcript text by default; no Live/Preview mutation path.
