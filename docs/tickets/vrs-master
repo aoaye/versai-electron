@@ -1244,11 +1244,11 @@ Merged PR #155 — shared verification gate, conservation suite, `verify:structu
 > remain later work. Core path: VRS-218 → VRS-219 → VRS-220 → VRS-221, then VRS-222/VRS-223 → VRS-224 →
 > VRS-225 → VRS-226 → VRS-227.
 
-### VRS-218 — Persist Service Transcripts and Analysis Provenance (In review)
+### VRS-218 — Persist Service Transcripts and Analysis Provenance (Complete)
 
 Store immutable committed transcript segments and versioned analysis runs against the factual service event/clock
 foundation, with explicit Off/Session-only/Save-local retention, corrections, cleanup, and no upload.
-Default retention fail-closed (`OFF`). Slice A+B implemented 2026-09-03.
+Merged PR #169 (2026-09-03). Implementation review PASS.
 
 ### VRS-219 — Build the Service Understanding Replay and Evaluation Harness
 

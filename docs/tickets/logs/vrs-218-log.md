@@ -166,3 +166,19 @@ If Slice A + B threaten reviewability in one PR, open the PR after Slice A with 
 **Overall:** **PASS**
 
 All seven dimensions PASS. Iteration-1 blockers (SAVE_LOCAL prune lifecycle + interrupt session close/tests) verified. Non-blocking notes unchanged (segment µs polish; max-MB UI optional).
+
+## Completion Summary
+
+**Date:** 2026-09-03  
+**PR:** https://github.com/aoaye/versai-electron/pull/169 (merged)
+
+Shipped durable transcript evidence and analysis-run provenance for Epic 38:
+
+- Tables `transcript_sessions`, `transcript_segments`, `analysis_runs` (FK cascade on `service_runs`) with migration `0027`.
+- Fail-closed retention default `OFF`; `SESSION_ONLY` purge on end keeps factual `service_events`; `SAVE_LOCAL` age/size prune on startup and after `endRun`.
+- Persist path writes committed deltas only from VRS-138 revisions (never provisional tails); corrections supersede; operator IPC for read/correct/export/delete/analysis.
+- Settings + preflight disclosure; quality gates and implementation review PASS.
+
+**Issues resolved during review:** dead SAVE_LOCAL prune path wired into lifecycle; interrupt closes OPEN sessions with tests.
+
+**Known follow-ups (non-blocking):** richer `TRANSCRIPT_MS` segment timing; optional max-MB settings UI.
