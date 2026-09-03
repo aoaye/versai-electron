@@ -105,6 +105,10 @@ npm run benchmark:service-understanding -- --validate-only
 npm run benchmark:service-understanding:gates
 ```
 
+## Completion summary
+
+Merged via [PR #183](https://github.com/aoaye/versai-electron/pull/183) (`16ec187`). Shipped versioned capability policy/thresholds, `evaluateServiceUnderstandingGates`, CLI gate runner, liveProvisional hard-BLOCKED with host/`false as const` locks, fail-closed factual Review policy, and honest DEFER for packaged/soak/consented-corpus procedures. Bugbot and security review PASS. Epic 38 critical path closed.
+
 ## Implementation review (iteration 1)
 
 **Bugbot** — PASS (no findings).
