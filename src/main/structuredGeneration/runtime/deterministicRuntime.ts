@@ -14,6 +14,10 @@ import {
   TAXONOMY_SUGGESTION_SCHEMA_VERSION,
   TAXONOMY_SUGGESTION_TASK_VERSION
 } from '../../../shared/structuredGeneration/tasks/taxonomySuggestion'
+import {
+  TOPIC_CONSOLIDATION_SCHEMA_VERSION,
+  TOPIC_CONSOLIDATION_TASK_VERSION
+} from '../../../shared/structuredGeneration/tasks/topicConsolidation'
 import type { SourceDocument } from '../../../shared/structuredGeneration/sourceSpans'
 import type { StructuredTaskId } from '../../../shared/structuredGeneration/types'
 import type {
@@ -36,6 +40,29 @@ function buildDeterministicOutput(
   taskId: StructuredTaskId,
   input: unknown
 ): Record<string, unknown> {
+  if (taskId === 'topic-consolidation') {
+    const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''
+    const candidates = Array.isArray(record.candidates) ? record.candidates : []
+    return {
+      schemaVersion: TOPIC_CONSOLIDATION_SCHEMA_VERSION,
+      sourceHash,
+      taskVersion: TOPIC_CONSOLIDATION_TASK_VERSION,
+      decisions: candidates
+        .filter(
+          (entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object'
+        )
+        .map((entry) => ({
+          candidateId: String(entry.candidateId ?? ''),
+          taxonomyId: 'abstain',
+          confidence: 0,
+          evidenceSegmentIds: Array.isArray(entry.evidenceSegmentIds)
+            ? (entry.evidenceSegmentIds as string[])
+            : []
+        }))
+    }
+  }
+
   const document = asDocument(input)
   if (!document) {
     throw new Error('Deterministic runtime requires input.document')

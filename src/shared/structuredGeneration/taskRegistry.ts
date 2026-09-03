@@ -7,12 +7,14 @@ import { lyricFormattingTask } from './tasks/lyricFormatting'
 import { slideGroupingTask } from './tasks/slideGrouping'
 import { anomalyClassificationTask } from './tasks/anomalyClassification'
 import { taxonomySuggestionTask } from './tasks/taxonomySuggestion'
+import { topicConsolidationTask } from './tasks/topicConsolidation'
 
 export const STRUCTURED_TASK_REGISTRY = {
   'lyric-formatting': lyricFormattingTask,
   'slide-grouping': slideGroupingTask,
   'anomaly-classification': anomalyClassificationTask,
-  'taxonomy-suggestion': taxonomySuggestionTask
+  'taxonomy-suggestion': taxonomySuggestionTask,
+  'topic-consolidation': topicConsolidationTask
 } as const
 
 export function getStructuredTask(

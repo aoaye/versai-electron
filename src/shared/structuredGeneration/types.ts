@@ -10,6 +10,7 @@ export type StructuredTaskId =
   | 'slide-grouping'
   | 'anomaly-classification'
   | 'taxonomy-suggestion'
+  | 'topic-consolidation'
 
 export interface TaskLimits {
   maxInputTokens: number

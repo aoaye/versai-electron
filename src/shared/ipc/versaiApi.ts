@@ -61,6 +61,15 @@ import type {
   PlanActualAlignmentVersion,
   PlanSnapshot
 } from '../serviceUnderstanding/planActual'
+import type {
+  AppendTopicOverrideInput,
+  BuildTopicsResult,
+  TopicConflict,
+  TopicDetectionSummary,
+  TopicDetectionVersion,
+  TopicOccurrence,
+  TopicOverride
+} from '../serviceUnderstanding/topic'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -225,6 +234,20 @@ export interface VersaiServicePlanAlignmentApi {
   listConflicts: (alignmentVersionId: string) => Promise<IpcResponse<AlignmentConflict[]>>
   appendOverride: (input: AppendAlignmentOverrideInput) => Promise<IpcResponse<AlignmentOverride>>
   regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildAlignmentResult>>
+}
+
+export interface VersaiServiceTopicDetectionApi {
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<TopicDetectionVersion | null>>
+  listOccurrences: (
+    topicVersionId: string,
+    options?: { afterSequence?: number; limit?: number }
+  ) => Promise<IpcResponse<TopicOccurrence[]>>
+  getSummary: (serviceRunId: string) => Promise<IpcResponse<TopicDetectionSummary | null>>
+  listOverrides: (serviceRunId: string) => Promise<IpcResponse<TopicOverride[]>>
+  listConflicts: (topicVersionId: string) => Promise<IpcResponse<TopicConflict[]>>
+  appendOverride: (input: AppendTopicOverrideInput) => Promise<IpcResponse<TopicOverride>>
+  regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildTopicsResult>>
+  cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
 }
 
 export interface VersaiLyricTrackingApi {
@@ -796,6 +819,7 @@ export interface VersaiAPI {
   serviceTranscript: VersaiServiceTranscriptApi
   serviceTimeline: VersaiServiceTimelineApi
   servicePlanAlignment: VersaiServicePlanAlignmentApi
+  serviceTopicDetection: VersaiServiceTopicDetectionApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

@@ -966,3 +966,98 @@ export const planActualAlignmentConflicts = sqliteTable(
     versionIdx: index('plan_actual_alignment_conflicts_version_idx').on(table.alignmentVersionId)
   })
 )
+
+/** Versioned evidence-linked sermon topic detections (VRS-223). */
+export const topicDetectionVersions = sqliteTable(
+  'topic_detection_versions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    status: text('status').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('topic_detection_versions_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('topic_detection_versions_run_status_idx').on(
+      table.serviceRunId,
+      table.status
+    )
+  })
+)
+
+export const topicOccurrences = sqliteTable(
+  'topic_occurrences',
+  {
+    id: text('id').primaryKey(),
+    versionId: text('version_id')
+      .notNull()
+      .references(() => topicDetectionVersions.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    taxonomyId: text('taxonomy_id').notNull(),
+    startServiceUs: integer('start_service_us').notNull(),
+    endServiceUs: integer('end_service_us').notNull(),
+    confidence: real('confidence').notNull(),
+    evidenceJson: text('evidence_json').notNull(),
+    relatedIdsJson: text('related_ids_json').notNull(),
+    configVersion: text('config_version').notNull()
+  },
+  (table) => ({
+    versionSequenceUnique: uniqueIndex('topic_occurrences_version_sequence_unique').on(
+      table.versionId,
+      table.sequence
+    )
+  })
+)
+
+export const topicOverrides = sqliteTable(
+  'topic_overrides',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    topicVersionId: text('topic_version_id')
+      .notNull()
+      .references(() => topicDetectionVersions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    targetOccurrenceIdsJson: text('target_occurrence_ids_json').notNull(),
+    relabelTaxonomyId: text('relabel_taxonomy_id'),
+    splitAtServiceUs: integer('split_at_service_us'),
+    note: text('note'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('topic_overrides_run_idx').on(table.serviceRunId, table.createdAt)
+  })
+)
+
+export const topicConflicts = sqliteTable(
+  'topic_conflicts',
+  {
+    id: text('id').primaryKey(),
+    topicVersionId: text('topic_version_id')
+      .notNull()
+      .references(() => topicDetectionVersions.id, { onDelete: 'cascade' }),
+    overrideId: text('override_id')
+      .notNull()
+      .references(() => topicOverrides.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    versionIdx: index('topic_conflicts_version_idx').on(table.topicVersionId)
+  })
+)

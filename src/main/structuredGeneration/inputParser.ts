@@ -3,7 +3,12 @@ import type { SourceAtom } from '../../shared/structuredGeneration/sourceSpans'
 import { StructuredGenerationError } from '../../shared/structuredGeneration/errors'
 import type { StructuredTaskId } from '../../shared/structuredGeneration/types'
 import type { TaxonomySuggestionInput } from '../../shared/structuredGeneration/tasks/taxonomySuggestion'
+import type { TopicConsolidationInput } from '../../shared/structuredGeneration/tasks/topicConsolidation'
 import type { LyricFormattingInput } from '../../shared/structuredGeneration/tasks/lyricFormatting'
+import {
+  SERMON_TOPIC_TAXONOMY_IDS,
+  TOPIC_UNCLASSIFIED
+} from '../../shared/serviceUnderstanding/topic/types'
 
 function parseAtoms(raw: unknown): SourceAtom[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -30,11 +35,38 @@ export function parseStructuredTaskInput(
 ):
   | LyricFormattingInput
   | TaxonomySuggestionInput
+  | TopicConsolidationInput
   | { document: ReturnType<typeof buildSourceDocument> } {
   if (!raw || typeof raw !== 'object') {
     throw new StructuredGenerationError('INVALID_INPUT', 'Task input must be an object')
   }
   const input = raw as Record<string, unknown>
+
+  if (taskId === 'topic-consolidation') {
+    const candidates = input.candidates
+    if (!Array.isArray(candidates)) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'topic-consolidation requires candidates: array'
+      )
+    }
+    const sourceHash = input.sourceHash
+    if (typeof sourceHash !== 'string' || !sourceHash) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'topic-consolidation requires sourceHash: string'
+      )
+    }
+    const allowed = Array.isArray(input.allowedTaxonomyIds)
+      ? (input.allowedTaxonomyIds as string[])
+      : [...SERMON_TOPIC_TAXONOMY_IDS, TOPIC_UNCLASSIFIED]
+    return {
+      candidates: candidates as TopicConsolidationInput['candidates'],
+      allowedTaxonomyIds: allowed as TopicConsolidationInput['allowedTaxonomyIds'],
+      sourceHash
+    }
+  }
+
   const documentRaw = input.document
   if (!documentRaw || typeof documentRaw !== 'object') {
     throw new StructuredGenerationError('INVALID_INPUT', 'input.document is required')

@@ -1277,10 +1277,12 @@ repeated, added, reordered, duration, unresolved, and manually corrected outcome
 Shipped one-pass on `vrs-222`: `plan-actual-alignment-v1` aligner, immutable plan snapshot, versioned pairs/overrides/conflicts,
 post-timeline host build, operator IPC.
 
-### VRS-223 — Detect Evidence-Linked Sermon Topics
+### VRS-223 — Detect Evidence-Linked Sermon Topics (Complete)
 
 Combine bounded transcript embeddings, change/repetition, scriptures, and taxonomy evidence into temporal topic
 occurrences; use constrained SLM consolidation only for ambiguity and prohibit identity/doctrinal inference.
+Shipped one-pass on `vrs-223`: `topic-detector-v1` shared detector, versioned occurrences/overrides/conflicts,
+post-alignment host with cancel, operator IPC; live provisional hard-disabled.
 
 ### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments
 

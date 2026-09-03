@@ -29,6 +29,13 @@
       "minQualityScore": 0.6,
       "maxP95LatencyMs": 3000,
       "maxPeakRssBytes": 1610612736
+    },
+    "topic-consolidation": {
+      "minSchemaValidRate": 0.9,
+      "minTaskValidRate": 1.0,
+      "minQualityScore": 0.5,
+      "maxP95LatencyMs": 8000,
+      "maxPeakRssBytes": 1610612736
     }
   },
   "contention": {

@@ -211,6 +211,13 @@
       "when": 1788900000000,
       "tag": "0029_plan_actual_alignment",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1789000000000,
+      "tag": "0030_topic_detection",
+      "breakpoints": true
     }
   ]
 }

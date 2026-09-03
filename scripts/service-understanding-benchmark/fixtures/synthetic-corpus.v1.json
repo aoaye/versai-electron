@@ -134,9 +134,9 @@
       "groundTruthFacts": [
         {
           "claimText": "sermon is about grace",
-          "endServiceUs": 800000000,
+          "endServiceUs": 760000000,
           "evidenceSegmentIds": [
-            "seg-sermon"
+            "seg-sermon-grace-1"
           ],
           "id": "fact-grace",
           "startServiceUs": 700000000
@@ -154,7 +154,7 @@
       "groundTruthNotes": [
         {
           "citedEvidenceIds": [
-            "seg-sermon"
+            "seg-sermon-grace-1"
           ],
           "claimText": "sermon is about grace",
           "noteId": "note-grace",
@@ -213,16 +213,22 @@
       ],
       "groundTruthTopics": [
         {
-          "endServiceUs": 300000000,
-          "label": "Opening worship",
-          "startServiceUs": 60000000,
-          "topicId": "topic-opening-worship"
+          "endServiceUs": 840000000,
+          "label": "Grace",
+          "startServiceUs": 700000000,
+          "topicId": "sermon:grace"
         },
         {
-          "endServiceUs": 1200000000,
-          "label": "Grace sermon",
-          "startServiceUs": 660000000,
-          "topicId": "topic-grace-sermon"
+          "endServiceUs": 980000000,
+          "label": "Faith",
+          "startServiceUs": 900000000,
+          "topicId": "sermon:faith"
+        },
+        {
+          "endServiceUs": 1120000000,
+          "label": "Grace revisited",
+          "startServiceUs": 1050000000,
+          "topicId": "sermon:grace"
         }
       ],
       "id": "phase-coverage-sunday",
@@ -283,11 +289,43 @@
         },
         {
           "confidence": 0.85,
-          "endServiceUs": 800000000,
-          "id": "seg-sermon",
+          "endServiceUs": 760000000,
+          "id": "seg-sermon-grace-1",
           "language": "en",
           "startServiceUs": 700000000,
-          "text": "today the sermon message is about grace"
+          "text": "today the sermon message is about grace grace and the gracious gift of mercy"
+        },
+        {
+          "confidence": 0.88,
+          "endServiceUs": 840000000,
+          "id": "seg-sermon-grace-2",
+          "language": "en",
+          "startServiceUs": 780000000,
+          "text": "grace transforms us because grace is sufficient and grace abounds"
+        },
+        {
+          "confidence": 0.86,
+          "endServiceUs": 980000000,
+          "id": "seg-sermon-faith",
+          "language": "en",
+          "startServiceUs": 900000000,
+          "text": "later we turn to faith faith and believe with faithful trust"
+        },
+        {
+          "confidence": 0.84,
+          "endServiceUs": 1120000000,
+          "id": "seg-sermon-grace-revisit",
+          "language": "en",
+          "startServiceUs": 1050000000,
+          "text": "returning again to grace we remember grace and mercy once more"
+        },
+        {
+          "confidence": 0.7,
+          "endServiceUs": 1160000000,
+          "id": "seg-incidental",
+          "language": "en",
+          "startServiceUs": 1150000000,
+          "text": "amen"
         }
       ]
     },
