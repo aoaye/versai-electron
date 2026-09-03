@@ -73,6 +73,22 @@ const api: VersaiAPI = {
     getOpenRun: () => ipcRenderer.invoke('serviceEvents:getOpenRun'),
     list: (runId, options) => ipcRenderer.invoke('serviceEvents:list', runId, options)
   },
+  serviceTranscript: {
+    getSessionForRun: (serviceRunId) =>
+      ipcRenderer.invoke('serviceTranscript:getSessionForRun', serviceRunId),
+    listSegments: (sessionId, options) =>
+      ipcRenderer.invoke('serviceTranscript:listSegments', sessionId, options),
+    appendCorrection: (input) => ipcRenderer.invoke('serviceTranscript:appendCorrection', input),
+    startAnalysisRun: (input) => ipcRenderer.invoke('serviceTranscript:startAnalysisRun', input),
+    completeAnalysisRun: (id, status, failureReason) =>
+      ipcRenderer.invoke('serviceTranscript:completeAnalysisRun', id, status, failureReason),
+    listAnalysisRuns: (serviceRunId) =>
+      ipcRenderer.invoke('serviceTranscript:listAnalysisRuns', serviceRunId),
+    exportSession: (sessionId) => ipcRenderer.invoke('serviceTranscript:exportSession', sessionId),
+    deleteForRun: (serviceRunId) =>
+      ipcRenderer.invoke('serviceTranscript:deleteForRun', serviceRunId),
+    pruneSaveLocal: (options) => ipcRenderer.invoke('serviceTranscript:pruneSaveLocal', options)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

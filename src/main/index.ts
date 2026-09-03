@@ -58,6 +58,15 @@ app.whenReady().then(async () => {
     markInterruptedOnStartup()
     // INTERRUPTED runs must not keep a fabricated ACTIVE freeze across restart (VRS-188).
     releaseRunCapabilityFreeze()
+    // VRS-218: close OPEN transcript sessions for interrupted runs, then SAVE_LOCAL prune.
+    try {
+      const { reconcileTranscriptSessionsAfterInterrupt, runTranscriptRetentionFromSettings } =
+        await import('./transcription/transcriptRetention')
+      await reconcileTranscriptSessionsAfterInterrupt()
+      await runTranscriptRetentionFromSettings()
+    } catch (err) {
+      console.warn('[transcript-persist] startup retention reconcile failed', err)
+    }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)

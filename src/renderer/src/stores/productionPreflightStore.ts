@@ -63,6 +63,12 @@ async function collectReport(): Promise<ProductionPreflightReport> {
     recordingMaxGb: settings.recordingMaxGb ?? 20,
     recordingUsedBytes: null,
     recordingStorageWritable: null,
+    transcriptRetentionMode:
+      settings.transcriptRetentionMode === 'SESSION_ONLY' ||
+      settings.transcriptRetentionMode === 'SAVE_LOCAL'
+        ? settings.transcriptRetentionMode
+        : 'OFF',
+    transcriptRetentionDays: settings.transcriptRetentionDays ?? 30,
     timecodeConfigured: false,
     timecodeLocked: null,
     decisions,

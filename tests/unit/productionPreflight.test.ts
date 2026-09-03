@@ -36,6 +36,8 @@ function baseCtx(overrides?: Partial<ProductionPreflightContext>): ProductionPre
     recordingMaxGb: 20,
     recordingUsedBytes: null,
     recordingStorageWritable: true,
+    transcriptRetentionMode: 'OFF',
+    transcriptRetentionDays: 30,
     timecodeConfigured: false,
     timecodeLocked: null,
     decisions: {},
@@ -114,5 +116,15 @@ describe('production preflight catalogue (VRS-182)', () => {
       expect.arrayContaining(['displays.audience.unassigned', 'recording.storage'])
     )
     expect(ids.every((id) => !id.endsWith('.ok'))).toBe(true)
+  })
+
+  it('includes transcript retention in the catalogue', () => {
+    const report = buildProductionPreflightReport(
+      baseCtx({ transcriptRetentionMode: 'SESSION_ONLY', transcriptRetentionDays: 7 })
+    )
+    const row = report.results.find((r) => r.id === 'transcript.retention')
+    expect(row).toBeDefined()
+    expect(row!.subsystem).toBe('transcript')
+    expect(row!.detail).toMatch(/session only/i)
   })
 })

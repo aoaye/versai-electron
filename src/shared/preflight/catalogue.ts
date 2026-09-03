@@ -24,6 +24,7 @@ export type PreflightSubsystem =
   | 'ndi'
   | 'audio_routing'
   | 'recording'
+  | 'transcript'
   | 'timecode'
   | 'output_load'
   | 'entitlements'
@@ -71,6 +72,9 @@ export interface ProductionPreflightContext {
   recordingMaxGb: number
   recordingUsedBytes: number | null
   recordingStorageWritable: boolean | null
+  /** VRS-218 transcript retention (distinct from recording). */
+  transcriptRetentionMode: import('../serviceTranscript').TranscriptRetentionMode
+  transcriptRetentionDays: number
   timecodeConfigured: boolean
   timecodeLocked: boolean | null
   decisions: Readonly<Record<string, EntitlementDecision>>
@@ -283,6 +287,24 @@ export function buildProductionPreflightReport(
       blockingCore: false
     })
   }
+
+  // Transcript retention (VRS-218) — distinct from audio recording
+  const transcriptMode = ctx.transcriptRetentionMode
+  const transcriptLabel =
+    transcriptMode === 'OFF'
+      ? 'off (no local transcript storage)'
+      : transcriptMode === 'SESSION_ONLY'
+        ? 'session only (deleted at service end)'
+        : `save locally (${ctx.transcriptRetentionDays}d age prune)`
+  results.push({
+    id: 'transcript.retention',
+    subsystem: 'transcript',
+    severity: 'ready',
+    title: 'Transcript retention',
+    detail: `Mode: ${transcriptLabel}. Committed ASR text only; never uploaded by this path.`,
+    configured: transcriptMode !== 'OFF',
+    blockingCore: false
+  })
 
   // Timecode
   if (ctx.timecodeConfigured) {
