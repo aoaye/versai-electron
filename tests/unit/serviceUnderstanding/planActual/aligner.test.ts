@@ -2,6 +2,7 @@ import {
   alignPlanToActual,
   deriveDurationObservation,
   flattenOccurrencesFromLinkedResources,
+  flattenOccurrencesFromTimelineSegments,
   type ActualOccurrence,
   type PlanSnapshotItem
 } from '../../../../src/shared/serviceUnderstanding/planActual'
@@ -302,5 +303,36 @@ describe('alignPlanToActual (VRS-222)', () => {
     ])
     expect(flattened.map((o) => o.resourceId)).toEqual(['a', 'b'])
     expect(flattened[0]!.id).toBe('occ-0-song-a-1000')
+  })
+
+  it('dedupes the same linked resource attached to multiple timeline segments', () => {
+    const flattened = flattenOccurrencesFromTimelineSegments([
+      {
+        linkedResources: [
+          {
+            kind: 'song',
+            resourceId: 's1',
+            title: 'One',
+            startServiceUs: 0,
+            endServiceUs: 10_000_000,
+            evidenceEventIds: ['e1']
+          }
+        ]
+      },
+      {
+        linkedResources: [
+          {
+            kind: 'song',
+            resourceId: 's1',
+            title: 'One',
+            startServiceUs: 0,
+            endServiceUs: 10_000_000,
+            evidenceEventIds: ['e1', 'e2']
+          }
+        ]
+      }
+    ])
+    expect(flattened).toHaveLength(1)
+    expect(flattened[0]!.evidenceEventIds.sort()).toEqual(['e1', 'e2'])
   })
 })

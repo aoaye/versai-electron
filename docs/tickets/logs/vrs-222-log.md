@@ -18,7 +18,7 @@ Shipped versioned plan↔actual alignment in one pass (no slices):
 - Post-timeline build on `endRun` via `planActualAlignmentHost`; event fallback when timeline has no linked resources.
 - Operator IPC `servicePlanAlignment:*` + preload API; Live-mutation invariant covered.
 
-**Issues resolved:** (1) Timeline empty of linked resources under short GAP coverage → fall back to FACTUAL events. (2) Timeline song `resourceId` is agenda `itemId` while plan may store `librarySongId` → stable-ID match also accepts plan item id.
+**Issues resolved:** (1) Timeline empty of linked resources under short GAP coverage → fall back to FACTUAL events. (2) Timeline song `resourceId` is agenda `itemId` while plan may store `librarySongId` → stable-ID match also accepts plan item id. (3) Multi-segment linkedResource duplicates → dedupe on flatten. (4) Undefined project `items` on Live start → treat as empty snapshot (recordingFallback).
 
 **Unblocks:** VRS-225 / VRS-226 / VRS-227 / VRS-287.
 
@@ -80,4 +80,17 @@ Shipped versioned plan↔actual alignment in one pass (no slices):
 
 **Date:** 2026-09-03
 
-Implemented shared aligner, persistence, host, IPC, renderer snapshot wiring, and tests in one pass. Quality gates: typecheck, lint (0 warnings), 19 new unit tests passing.
+Implemented shared aligner, persistence, host, IPC, renderer snapshot wiring, and tests in one pass. Quality gates: typecheck, lint (0 warnings), unit tests passing.
+
+## Implementation Review — iteration 1
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/178
+**Reviewers:** Bugbot, dimensions (independent)
+**Overall:** **CHANGES_REQUIRED** → fixed
+
+### Findings fixed
+
+1. Timeline flatten duplicated the same linked resource across overlapping phase segments → dedupe by `(kind, resourceId, startServiceUs)` in `flattenOccurrencesFromTimelineSegments`.
+2. `projectItemsToPlanSnapshot` crashed when `items` was undefined (recording Live start / `recordingFallback.test.ts`) → coerce to `[]`.
+3. Missing remap/confirm/unlink unit coverage → `regenerator.test.ts` added.

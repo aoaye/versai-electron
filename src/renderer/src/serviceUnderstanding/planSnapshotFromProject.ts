@@ -6,15 +6,16 @@ import type { StartServiceRunPlanSnapshotItem } from '../../../shared/serviceEve
  * Songs prefer librarySongId as the stable linked resource id when present.
  */
 export function projectItemsToPlanSnapshot(
-  items: readonly ProjectItem[],
+  items: readonly ProjectItem[] | null | undefined,
   planId?: string | null
 ): {
   planId: string | null
   items: StartServiceRunPlanSnapshotItem[]
 } {
+  const list = items ?? []
   return {
     planId: planId ?? null,
-    items: items.map((item, index) => {
+    items: list.map((item, index) => {
       const linkedResourceId = item.type === 'song' ? (item.librarySongId ?? item.id) : item.id
       return {
         id: item.id,

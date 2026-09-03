@@ -82,12 +82,36 @@ export function flattenOccurrencesFromLinkedResources(
   })
 }
 
-/** Flatten linkedResources from timeline segments. */
+/** Flatten linkedResources from timeline segments, deduping cross-segment attachments. */
 export function flattenOccurrencesFromTimelineSegments(
   segments: readonly { linkedResources: TimelineLinkedResource[] }[]
 ): ActualOccurrence[] {
-  const linked = segments.flatMap((s) => s.linkedResources)
-  return flattenOccurrencesFromLinkedResources(linked)
+  const byKey = new Map<string, TimelineLinkedResource>()
+  for (const segment of segments) {
+    for (const resource of segment.linkedResources) {
+      const key = `${resource.kind}:${resource.resourceId}:${resource.startServiceUs}`
+      const existing = byKey.get(key)
+      if (!existing) {
+        byKey.set(key, {
+          ...resource,
+          evidenceEventIds: [...resource.evidenceEventIds]
+        })
+        continue
+      }
+      const endCandidates = [existing.endServiceUs, resource.endServiceUs].filter(
+        (v): v is number => v != null
+      )
+      const endServiceUs =
+        endCandidates.length > 0 ? Math.max(...endCandidates) : existing.endServiceUs
+      byKey.set(key, {
+        ...existing,
+        title: existing.title ?? resource.title,
+        endServiceUs,
+        evidenceEventIds: [...new Set([...existing.evidenceEventIds, ...resource.evidenceEventIds])]
+      })
+    }
+  }
+  return flattenOccurrencesFromLinkedResources([...byKey.values()])
 }
 
 function defaultPairId(sequence: number): string {
