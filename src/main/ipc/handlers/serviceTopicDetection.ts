@@ -2,7 +2,6 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { wrapHandler } from '../wrapHandler'
 import { getMainWindow } from '../../windowManager'
-import { parseTranscriptRetentionMode } from '../../../shared/serviceTranscript'
 import {
   appendTopicOverrideInputSchema,
   TOPIC_OVERRIDE_KINDS,
@@ -11,9 +10,9 @@ import {
 import * as topicDetectionRepository from '../../../db/repositories/topicDetectionRepository'
 import {
   cancelTopicDetectionForRun,
-  liveProvisionalEnabled
+  liveProvisionalEnabled,
+  regenerateTopicsForRun
 } from '../../serviceUnderstanding/topicDetectionHost'
-import { getAppSettings } from '../../store'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -22,11 +21,6 @@ function isOperatorSender(event: { sender: { id: number } }): boolean {
 
 function unauthorized(): { success: false; error: { message: string } } {
   return { success: false, error: { message: 'Unauthorized' } }
-}
-
-function retentionAllowsAnalysisRun(): boolean {
-  const mode = parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
-  return mode === 'SESSION_ONLY' || mode === 'SAVE_LOCAL'
 }
 
 const runIdSchema = z.tuple([z.string().min(1)])
@@ -123,9 +117,7 @@ export function registerServiceTopicDetectionHandlers(): void {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(
         async (serviceRunId: string): Promise<BuildTopicsResult> =>
-          topicDetectionRepository.regenerateTopics(serviceRunId, {
-            recordAnalysisRun: retentionAllowsAnalysisRun()
-          }),
+          regenerateTopicsForRun(serviceRunId),
         runIdSchema
       )(event, ...raw)
     }

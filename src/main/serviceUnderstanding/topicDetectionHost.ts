@@ -1,7 +1,9 @@
 import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
 import {
   buildAndPersistTopics,
-  type BuildTopicsOptions
+  regenerateTopics,
+  type BuildTopicsOptions,
+  type BuildTopicsResult
 } from '../../db/repositories/topicDetectionRepository'
 import { getAppSettings } from '../store'
 
@@ -38,6 +40,20 @@ function buildOptions(signal?: AbortSignal): BuildTopicsOptions {
   }
 }
 
+function beginRunController(serviceRunId: string): AbortController {
+  const previous = controllersByRun.get(serviceRunId)
+  previous?.abort()
+  const controller = new AbortController()
+  controllersByRun.set(serviceRunId, controller)
+  return controller
+}
+
+function clearRunController(serviceRunId: string, controller: AbortController): void {
+  if (controllersByRun.get(serviceRunId) === controller) {
+    controllersByRun.delete(serviceRunId)
+  }
+}
+
 /**
  * Post-service advisory topic detection. Schedule after plan-actual alignment
  * (or after timeline when alignment fails — still run topics).
@@ -49,10 +65,7 @@ export function scheduleTopicDetectionForRun(serviceRunId: string): void {
     return
   }
 
-  const previous = controllersByRun.get(serviceRunId)
-  previous?.abort()
-  const controller = new AbortController()
-  controllersByRun.set(serviceRunId, controller)
+  const controller = beginRunController(serviceRunId)
 
   buildChain = buildChain
     .then(async () => {
@@ -61,15 +74,26 @@ export function scheduleTopicDetectionForRun(serviceRunId: string): void {
       } catch {
         // Topic detection must never block endRun or Live.
       } finally {
-        if (controllersByRun.get(serviceRunId) === controller) {
-          controllersByRun.delete(serviceRunId)
-        }
+        clearRunController(serviceRunId, controller)
       }
     })
     .catch(() => undefined)
 }
 
-/** Cancel in-flight topic build for a run (operator IPC). */
+/**
+ * Operator regenerate — same embedding resolver + AbortController as post-service build
+ * so cancel works and results stay consistent with the endRun path.
+ */
+export async function regenerateTopicsForRun(serviceRunId: string): Promise<BuildTopicsResult> {
+  const controller = beginRunController(serviceRunId)
+  try {
+    return await regenerateTopics(serviceRunId, buildOptions(controller.signal))
+  } finally {
+    clearRunController(serviceRunId, controller)
+  }
+}
+
+/** Cancel in-flight topic build/regenerate for a run (operator IPC). */
 export function cancelTopicDetectionForRun(serviceRunId: string): boolean {
   const controller = controllersByRun.get(serviceRunId)
   if (!controller) return false
