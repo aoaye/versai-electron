@@ -79,6 +79,12 @@ import type {
   FactOverride,
   FactVersion
 } from '../serviceUnderstanding/facts'
+import type {
+  AppendNoteOverrideInput,
+  BuildNotesResult,
+  NoteOverride,
+  NoteVersion
+} from '../serviceUnderstanding/notes'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -270,6 +276,21 @@ export interface VersaiServiceFactsApi {
   listConflicts: (factVersionId: string) => Promise<IpcResponse<FactConflict[]>>
   appendOverride: (input: AppendFactOverrideInput) => Promise<IpcResponse<FactOverride>>
   regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildFactsResult>>
+  cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+}
+
+export interface VersaiServiceNotesApi {
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<NoteVersion | null>>
+  getAccepted: (serviceRunId: string) => Promise<IpcResponse<NoteVersion | null>>
+  accept: (serviceRunId: string) => Promise<IpcResponse<NoteVersion>>
+  appendOverride: (input: AppendNoteOverrideInput) => Promise<IpcResponse<NoteOverride>>
+  regenerateSection: (
+    serviceRunId: string,
+    sectionIds: string[]
+  ) => Promise<IpcResponse<BuildNotesResult>>
+  revert: (serviceRunId: string, version: number) => Promise<IpcResponse<NoteVersion>>
+  exportMarkdown: (serviceRunId: string) => Promise<IpcResponse<string>>
+  exportJson: (serviceRunId: string) => Promise<IpcResponse<string>>
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
 }
 
@@ -844,6 +865,7 @@ export interface VersaiAPI {
   servicePlanAlignment: VersaiServicePlanAlignmentApi
   serviceTopicDetection: VersaiServiceTopicDetectionApi
   serviceFacts: VersaiServiceFactsApi
+  serviceNotes: VersaiServiceNotesApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

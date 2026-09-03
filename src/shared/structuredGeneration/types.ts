@@ -12,6 +12,9 @@ export type StructuredTaskId =
   | 'taxonomy-suggestion'
   | 'topic-consolidation'
   | 'fact-extraction'
+  | 'note-chunk-draft'
+  | 'note-sermon-consolidate'
+  | 'note-service-organize'
 
 export interface TaskLimits {
   maxInputTokens: number

@@ -1292,10 +1292,11 @@ actions; require resolvable spans and review, and never create external tasks or
 Shipped one-pass PR #180: `fact-extractor-v1`, versioned occurrences/overrides/conflicts, post-topic host + IPC.
 Bugbot: ASR case-insensitive mention scan + display/mention dedupe.
 
-### VRS-225 — Draft Reviewed Hierarchical Service Notes
+### VRS-225 — Draft Reviewed Hierarchical Service Notes (In review)
 
 Generate bounded chunk/topic/sermon/service note drafts with complete evidence citations, factual lists from VRS-224,
 manual block preservation, immutable versions, review/regeneration/revert, and local Markdown/JSON export.
+One-pass implementation on `vrs-225`: deterministic `service-notes-v1`, optional SG tasks default OFF, post-facts host + IPC.
 
 ### VRS-226 — Ship the Service Review Workspace
 
