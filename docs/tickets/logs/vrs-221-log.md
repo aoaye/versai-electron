@@ -99,6 +99,29 @@ Contracts Zod; segmenter (tips, UNCERTAIN, gaps, interrupted, clock); factual at
 
 **Overall verdict:** Proceed — keep one ticket; start with Slice A.
 
+## Slice B progress
+
+**Date:** 2026-09-03
+**Status:** Complete (persistence + overrides + regenerate + analysis_run envelope; no IPC)
+
+### Shipped
+
+- Migration `0028_service_timeline.sql` + Drizzle schema for versions, segments, overrides, conflicts
+- `src/shared/serviceUnderstanding/timeline/regenerator.ts` — `reapplyOverrides` (relabel, split, merge, adjust_boundary, mark_unknown; stale anchors → conflicts)
+- `src/db/repositories/serviceTimelineRepository.ts` — `buildAndPersistTimeline`, `getCurrentTimeline`, `appendOverride`, `regenerateTimeline`, `listTimelineConflicts`; fresh UUIDs per persisted version; override anchor remap on regenerate
+- `src/main/serviceUnderstanding/timelineHost.ts` — post-service async build gated on retention (`recordAnalysisRun` when SESSION_ONLY / SAVE_LOCAL)
+- `serviceEvents:endRun` — schedules timeline build after phase flush
+- Tests: `regenerator.test.ts` (4), `serviceTimelineRepository.test.ts` (3)
+
+### Quality gates (Slice B)
+
+- `npx jest tests/unit/serviceUnderstanding/timeline/regenerator.test.ts tests/unit/repositories/serviceTimelineRepository.test.ts` — 7 passed
+- `npm run typecheck` — 0 errors
+
+### Next
+
+- **Slice C:** paged reads + summaries + IPC + Live-mutation invariant; full AC + implementation review
+
 ## Slice A progress
 
 **Date:** 2026-09-03

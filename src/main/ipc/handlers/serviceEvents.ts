@@ -17,6 +17,10 @@ import {
   stopPhaseRecognition
 } from '../../serviceUnderstanding/phaseRecognitionHost'
 import {
+  flushTimelineBuilds,
+  scheduleTimelineBuildForRun
+} from '../../serviceUnderstanding/timelineHost'
+import {
   onStructuredGenerationServiceRunEnded,
   onStructuredGenerationServiceRunStarted
 } from './structuredGeneration'
@@ -167,6 +171,8 @@ export function registerServiceEventsHandlers(): void {
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
       stopPhaseRecognition('service_ended', runId)
+      scheduleTimelineBuildForRun(runId)
+      await flushTimelineBuilds()
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
