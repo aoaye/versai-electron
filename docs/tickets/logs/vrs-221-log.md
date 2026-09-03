@@ -122,6 +122,14 @@ Contracts Zod; segmenter (tips, UNCERTAIN, gaps, interrupted, clock); factual at
 
 - **Slice C:** paged reads + summaries + IPC + Live-mutation invariant; full AC + implementation review
 
+## Implementation Review — Slice B (iteration 1)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/176
+**Reviewer:** Bugbot
+**Finding:** Override anchors lost after second regenerate — `remapOverrideTargets` only looked at prior CURRENT version IDs and matched including `phase`, so relabel overrides became stale.
+**Fix:** Resolve anchors from any persisted segment id; structural match on `(kind, startServiceUs, endServiceUs)` only; regression test for third regenerate retaining PRAYER relabel.
+
 ## Slice A progress
 
 **Date:** 2026-09-03
