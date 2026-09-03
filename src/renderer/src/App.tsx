@@ -650,7 +650,18 @@ function App(): React.JSX.Element {
       'Discard this interrupted service run and permanently delete its events? This cannot be undone.'
     )
     if (!ok) return
-    void useServiceEventStore.getState().discardRun()
+    const openId = useServiceEventStore.getState().openRun?.id
+    void useServiceEventStore
+      .getState()
+      .discardRun()
+      .then((discarded) => {
+        if (!discarded) return
+        useServiceReviewStore.getState().clearReviewableRun(openId)
+        const endedId = useServiceEventStore.getState().lastEndedRunId
+        if (openId && endedId === openId) {
+          useServiceEventStore.setState({ lastEndedRunId: null })
+        }
+      })
   }, [])
 
   const handleOpenRecordingPreflight = useCallback(() => {

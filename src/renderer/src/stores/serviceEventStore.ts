@@ -179,7 +179,13 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
       set({ lastError: res.error?.message ?? 'Failed to discard service run' })
       return false
     }
-    set({ openRun: null, elapsedMs: 0, fallbackNotice: null, lastError: null })
+    set({
+      openRun: null,
+      elapsedMs: 0,
+      fallbackNotice: null,
+      lastError: null,
+      ...(get().lastEndedRunId === id ? { lastEndedRunId: null } : {})
+    })
     return true
   },
 

@@ -68,6 +68,7 @@ export interface ServiceReviewState {
   pendingRerunScope: AnalysisDomain | null
 
   rememberReviewableRun: (run: ServiceRun | null) => void
+  clearReviewableRun: (runId?: string | null) => void
   setSelectedRunId: (runId: string | null) => void
   setRetentionMode: (mode: TranscriptRetentionMode) => void
   selectClaim: (selection: ReviewSelection | null) => void
@@ -149,6 +150,30 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
     if (!run) return
     if (run.status !== 'ENDED' && run.status !== 'INTERRUPTED') return
     set({ lastReviewableRun: reviveRunMeta(run), selectedRunId: run.id })
+  },
+
+  clearReviewableRun: (runId) => {
+    const state = get()
+    const matches =
+      runId == null || state.lastReviewableRun?.id === runId || state.selectedRunId === runId
+    if (!matches) return
+    set({
+      lastReviewableRun:
+        runId == null || state.lastReviewableRun?.id === runId ? null : state.lastReviewableRun,
+      selectedRunId: runId == null || state.selectedRunId === runId ? null : state.selectedRunId,
+      timelineSegments: [],
+      alignmentPairs: [],
+      topicOccurrences: [],
+      factOccurrences: [],
+      noteCurrent: null,
+      noteAccepted: null,
+      transcriptSession: null,
+      transcriptSegments: [],
+      selection: null,
+      stalePreview: null,
+      pendingRerunScope: null,
+      lastError: null
+    })
   },
 
   setSelectedRunId: (selectedRunId) => set({ selectedRunId }),
@@ -277,6 +302,7 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   executeRerun: async (scope, options = {}) => {
     const runId = get().selectedRunId
     if (!runId) return false
+    if (get().busy) return false
     const preview =
       get().stalePreview?.scope === scope ? get().stalePreview! : get().previewRerun(scope)
 
@@ -287,7 +313,7 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       // Still allow explicit notes regen when caller passes the flag.
     }
 
-    set({ busy: true, cancelling: false, lastError: null })
+    set({ busy: true, cancelling: false, lastError: null, pendingRerunScope: scope })
     try {
       let ok = false
       if (scope === 'timeline') {
@@ -309,7 +335,6 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       } else if (scope === 'notes') {
         if (preview.requireExplicitNoteRegen && !options.explicitNoteRegen) {
           set({
-            busy: false,
             lastError:
               'Accepted or manual note content is preserved. Confirm explicit note regeneration to continue.'
           })
@@ -321,21 +346,23 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         if (!ok) set({ lastError: res.error?.message ?? 'Notes regenerate failed' })
       }
 
-      set({ busy: false, stalePreview: null, pendingRerunScope: null })
+      set({ stalePreview: null, pendingRerunScope: null })
       if (ok) await get().loadRun(runId)
       return ok
     } catch (err) {
       set({
-        busy: false,
         lastError: err instanceof Error ? err.message : 'Regenerate failed'
       })
       return false
+    } finally {
+      // busy lifecycle owned here — cancelBusy must not clear busy early
+      set({ busy: false, cancelling: false })
     }
   },
 
   cancelBusy: async () => {
     const runId = get().selectedRunId
-    if (!runId) return
+    if (!runId || !get().busy) return
     set({ cancelling: true })
     try {
       await Promise.allSettled([
@@ -343,9 +370,10 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         window.api.serviceFacts.cancel(runId),
         window.api.serviceNotes.cancel(runId)
       ])
-    } finally {
-      set({ cancelling: false, busy: false })
+    } catch {
+      // best-effort cancel
     }
+    // Do not set busy:false — executeRerun's finally clears busy when in-flight work settles.
   },
 
   confirmFact: async (occurrenceId) => {
@@ -395,6 +423,10 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   exportNotesMarkdown: async () => {
     const runId = get().selectedRunId
     if (!runId) return null
+    if (!get().noteCurrent && !get().noteAccepted) {
+      set({ lastError: 'No notes to export (transcript/derived data may have been deleted).' })
+      return null
+    }
     const res = await window.api.serviceNotes.exportMarkdown(runId)
     if (!res.success || typeof res.data !== 'string') {
       set({ lastError: res.error?.message ?? 'Export failed' })
@@ -406,6 +438,10 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   exportNotesJson: async () => {
     const runId = get().selectedRunId
     if (!runId) return null
+    if (!get().noteCurrent && !get().noteAccepted) {
+      set({ lastError: 'No notes to export (transcript/derived data may have been deleted).' })
+      return null
+    }
     const res = await window.api.serviceNotes.exportJson(runId)
     if (!res.success || typeof res.data !== 'string') {
       set({ lastError: res.error?.message ?? 'Export failed' })

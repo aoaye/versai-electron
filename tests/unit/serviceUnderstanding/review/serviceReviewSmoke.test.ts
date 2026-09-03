@@ -70,4 +70,37 @@ describe('Service Review panel registration smoke (VRS-226)', () => {
     expect(useServiceReviewStore.getState().lastReviewableRun?.id).toBe('run-1')
     expect(useServiceReviewStore.getState().selectedRunId).toBe('run-1')
   })
+
+  it('clearReviewableRun drops stale Review entry after discard', () => {
+    useServiceReviewStore.getState().rememberReviewableRun({
+      id: 'run-discard',
+      planId: null,
+      title: 'Interrupted',
+      startedAt: new Date(),
+      endedAt: null,
+      startSource: 'EXPLICIT',
+      status: 'INTERRUPTED',
+      capabilitySnapshot: null,
+      createdAt: new Date()
+    })
+    useServiceReviewStore.getState().clearReviewableRun('run-discard')
+    expect(useServiceReviewStore.getState().lastReviewableRun).toBeNull()
+    expect(useServiceReviewStore.getState().selectedRunId).toBeNull()
+  })
+
+  it('cancelBusy does not clear busy while rerun is still marked busy', async () => {
+    useServiceReviewStore.setState({ selectedRunId: 'run-1', busy: true, cancelling: false })
+    const api = {
+      cancel: jest.fn(async () => ({ success: true, data: { cancelled: true } }))
+    }
+    ;(window as unknown as { api: Record<string, unknown> }).api = {
+      serviceTopicDetection: api,
+      serviceFacts: api,
+      serviceNotes: api
+    }
+    await useServiceReviewStore.getState().cancelBusy()
+    expect(useServiceReviewStore.getState().busy).toBe(true)
+    expect(useServiceReviewStore.getState().cancelling).toBe(true)
+    expect(api.cancel).toHaveBeenCalledTimes(3)
+  })
 })

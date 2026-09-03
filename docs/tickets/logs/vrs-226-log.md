@@ -69,3 +69,14 @@
   domain IPC corrections/reruns/export/delete, post-`endRun` Review affordance + header Review button.
 - Tests: stale preview, badges/evidence, liveMutationInvariant, panel/store smoke; existing Dockview/registry suites updated.
 - Quality gates: typecheck / lint / test pass. Ticket → In review.
+
+## Implementation review (iteration 1)
+
+**Bugbot** — CHANGES_REQUIRED → fixed:
+
+1. `cancelBusy` no longer clears `busy` while regenerate awaits — `executeRerun` finally owns busy; overlapping reruns rejected.
+2. Discard clears `lastReviewableRun` / `selectedRunId` / matching `lastEndedRunId`.
+
+**Security review** — medium privacy gap → fixed:
+
+- `serviceTranscript:deleteForRun` now purges timeline/plan/topics/facts/notes version roots (FK cascade) before transcript purge; export blocked when notes absent after delete.
