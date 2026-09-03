@@ -4,3 +4,6 @@ pnpm-lock.yaml
 LICENSE.md
 tsconfig.json
 tsconfig.*.json
+# Byte-stable harness fixtures (must match stableStringify builders)
+scripts/service-understanding-benchmark/fixtures/synthetic-corpus.v1.json
+scripts/lyric-following-benchmark/fixtures/synthetic-corpus.v2.json

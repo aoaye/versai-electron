@@ -1,3 +1,7 @@
+import { aggregateExtractionMetrics } from './extractionMetrics'
+import { aggregateNoteEvidenceMetrics } from './noteEvidenceMetrics'
+import { aggregateResourceMetrics, stubResourceMetrics } from './resourceMetrics'
+import { aggregateTopicMetrics } from './topicMetrics'
 import {
   NAMED_SERVICE_PHASES,
   SERVICE_UNDERSTANDING_METRICS_VERSION,
@@ -66,9 +70,7 @@ export function stubNoteEvidenceMetrics(): ServiceUnderstandingCaseMetrics['note
   return { citationCoverage: null, unsupportedClaimRate: null }
 }
 
-export function stubResourceMetrics(): ServiceUnderstandingCaseMetrics['resources'] {
-  return { peakRssMb: null, cpuTimeMs: null }
-}
+export { stubResourceMetrics }
 
 export function processingLatencyObservation(
   samplesMs: number[],
@@ -375,8 +377,9 @@ export function aggregatePhaseMetrics(
   const weights = emptyWeights()
   const processingLatencies: number[] = []
   let processingLatencyMode: ProcessingLatencyObservation['mode'] = 'disabled'
+  const ordered = [...metrics].sort((a, b) => a.caseId.localeCompare(b.caseId))
 
-  for (const metric of [...metrics].sort((a, b) => a.caseId.localeCompare(b.caseId))) {
+  for (const metric of ordered) {
     weights.labelledDurationUs += metric.weights.labelledDurationUs
     weights.uncoveredDurationUs += metric.weights.uncoveredDurationUs
     weights.classifiedDurationUs += metric.weights.classifiedDurationUs
@@ -406,18 +409,13 @@ export function aggregatePhaseMetrics(
     semanticsId: SERVICE_UNDERSTANDING_SEMANTICS_ID,
     caseCount: metrics.length,
     weights,
-    topic: stubTopicMetrics(),
-    extraction: stubExtractionMetrics(),
-    noteEvidence: stubNoteEvidenceMetrics(),
-    resources: stubResourceMetrics(),
+    topic: aggregateTopicMetrics(ordered.map((metric) => metric.topic)),
+    extraction: aggregateExtractionMetrics(ordered.map((metric) => metric.extraction)),
+    noteEvidence: aggregateNoteEvidenceMetrics(ordered.map((metric) => metric.noteEvidence)),
+    resources: aggregateResourceMetrics(ordered.map((metric) => metric.resources)),
     observations: {
       processingLatency: processingLatencyObservation(processingLatencies, processingLatencyMode)
     },
     ...derivePhaseMetricValues(weights)
   }
-}
-
-/** Slice A stub — topic metrics always null. */
-export function scoreTopicCase(): TopicMetricValues {
-  return stubTopicMetrics()
 }

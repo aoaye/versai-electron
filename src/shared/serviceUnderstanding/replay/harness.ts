@@ -1,7 +1,11 @@
+import { scoreExtractionCase } from './extractionMetrics'
 import { buildSyntheticCorpus } from './fixtures/syntheticCorpus'
 import { createHeuristicBaselineRecognizer } from './heuristicBaselineRecognizer'
+import { scoreNoteEvidenceCase } from './noteEvidenceMetrics'
 import { aggregatePhaseMetrics, scorePhaseCase } from './phaseMetrics'
 import { buildReportPayload, formatMarkdownReport, stableStringify } from './report'
+import { sampleResourceMetrics } from './resourceMetrics'
+import { scoreTopicCase } from './topicMetrics'
 import {
   SERVICE_UNDERSTANDING_SEMANTICS_ID,
   type ServiceUnderstandingCaseMetrics,
@@ -25,9 +29,11 @@ export interface RunServiceUnderstandingHarnessOptions {
   recognizerId?: ServiceUnderstandingRecognizerId
   recognizerDescriptor?: ServiceUnderstandingRecognizerDescriptor
   processingLatencyMode?: 'runtime' | 'disabled'
+  /** Resource sampling mode. Deterministic CI uses `disabled` (null metrics). */
+  resourceMeasurementMode?: 'runtime' | 'disabled'
   /** When true, allow local_consented provenance (never for default CI path). */
   allowLocalConsented?: boolean
-  /** When true, include raw transcript text in markdown (Slice B polish). Default false. */
+  /** When true, include raw transcript text in markdown appendix. Default false. */
   includePrivateText?: boolean
 }
 
@@ -85,6 +91,7 @@ export function runServiceUnderstandingHarness(
   const identities = new Set<object>()
   const metrics: ServiceUnderstandingCaseMetrics[] = []
   const processingLatencyMode = options.processingLatencyMode ?? 'disabled'
+  const resourceMeasurementMode = options.resourceMeasurementMode ?? processingLatencyMode
 
   for (const fixtureCase of bundle.cases) {
     const recognizer = descriptor.create()
@@ -93,15 +100,30 @@ export function runServiceUnderstandingHarness(
     }
     identities.add(recognizer)
     const replay = replayFixtureCase(fixtureCase, recognizer, processingLatencyMode)
-    metrics.push(
-      scorePhaseCase(
-        fixtureCase.id,
-        fixtureCase.scenarioClass,
-        replay.predictions,
-        fixtureCase.groundTruthPhases,
-        { processingLatencyMode }
-      )
+    const phaseMetrics = scorePhaseCase(
+      fixtureCase.id,
+      fixtureCase.scenarioClass,
+      replay.predictions,
+      fixtureCase.groundTruthPhases,
+      { processingLatencyMode }
     )
+    metrics.push({
+      ...phaseMetrics,
+      topic: scoreTopicCase(fixtureCase.groundTruthTopics, replay.predictions),
+      extraction: scoreExtractionCase(
+        fixtureCase.groundTruthFacts,
+        fixtureCase.transcriptSegments,
+        fixtureCase.corrections,
+        replay.predictions
+      ),
+      noteEvidence: scoreNoteEvidenceCase(
+        fixtureCase.groundTruthNotes,
+        fixtureCase.transcriptSegments,
+        fixtureCase.corrections,
+        replay.predictions
+      ),
+      resources: sampleResourceMetrics(resourceMeasurementMode)
+    })
   }
 
   const orderedMetrics = [...metrics].sort((a, b) => a.caseId.localeCompare(b.caseId))
@@ -127,14 +149,22 @@ export function runServiceUnderstandingHarness(
     perScenarioClass
   })
 
-  void options.includePrivateText
+  const includePrivateText = options.includePrivateText === true
 
   return {
     report,
-    markdown: formatMarkdownReport(report),
+    markdown: formatMarkdownReport(report, {
+      includePrivateText,
+      fixture: includePrivateText ? bundle : undefined
+    }),
     json: stableStringify(report)
   }
 }
 
 export { parseFixtureBundle, FixtureValidationError } from './validateFixture'
 export { stableStringify, formatMarkdownReport, buildReportPayload } from './report'
+export {
+  loadLocalConsentedFixture,
+  validateLocalConsentedFixture,
+  isCiFixturePath
+} from './localCorpus'

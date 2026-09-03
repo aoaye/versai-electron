@@ -145,6 +145,16 @@ export function parseFixtureBundle(
         }
       }
     }
+    if (fixtureCase.groundTruthFacts) {
+      for (let i = 0; i < fixtureCase.groundTruthFacts.length; i += 1) {
+        const fact = fixtureCase.groundTruthFacts[i]!
+        if (fact.endServiceUs != null && fact.endServiceUs < fact.startServiceUs) {
+          throw new FixtureValidationError(
+            `${fixtureCase.id}: groundTruthFacts[${i}] endServiceUs must be >= startServiceUs`
+          )
+        }
+      }
+    }
   }
 
   return parsed.data as ServiceUnderstandingFixtureBundle
