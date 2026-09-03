@@ -1,0 +1,450 @@
+import { and, asc, desc, eq, max } from 'drizzle-orm'
+import { randomUUID } from 'crypto'
+import { getDb } from '../db'
+import { analysisRuns, transcriptSegments, transcriptSessions } from '../schema'
+import { hashStringFnv1a } from '../../shared/textMeasurement/generatedPageHash'
+import type {
+  AnalysisRun,
+  AnalysisRunStatus,
+  AppendTranscriptCorrectionInput,
+  StartAnalysisRunInput,
+  TranscriptRetentionMode,
+  TranscriptSegment,
+  TranscriptSession,
+  TranscriptSessionStatus
+} from '../../shared/serviceTranscript'
+
+function mapSession(row: typeof transcriptSessions.$inferSelect): TranscriptSession {
+  return {
+    id: row.id,
+    serviceRunId: row.serviceRunId,
+    providerId: row.providerId,
+    modelId: row.modelId,
+    backendId: row.backendId,
+    language: row.language ?? null,
+    policyId: row.policyId,
+    retentionMode: row.retentionMode as TranscriptRetentionMode,
+    status: row.status as TranscriptSessionStatus,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt ?? null,
+    createdAt: row.createdAt
+  }
+}
+
+function mapSegment(row: typeof transcriptSegments.$inferSelect): TranscriptSegment {
+  return {
+    id: row.id,
+    sessionId: row.sessionId,
+    serviceRunId: row.serviceRunId,
+    sequence: row.sequence,
+    text: row.text,
+    contentHash: row.contentHash,
+    startServiceUs: row.startServiceUs ?? null,
+    endServiceUs: row.endServiceUs ?? null,
+    hypothesisWindowStartMs: row.hypothesisWindowStartMs ?? null,
+    hypothesisWindowEndMs: row.hypothesisWindowEndMs ?? null,
+    language: row.language ?? null,
+    confidence: row.confidence ?? null,
+    supersedesSegmentId: row.supersedesSegmentId ?? null,
+    createdAt: row.createdAt
+  }
+}
+
+function mapAnalysis(row: typeof analysisRuns.$inferSelect): AnalysisRun {
+  return {
+    id: row.id,
+    serviceRunId: row.serviceRunId,
+    sessionId: row.sessionId ?? null,
+    featureId: row.featureId,
+    taskId: row.taskId,
+    modelVersion: row.modelVersion ?? null,
+    runtimeVersion: row.runtimeVersion ?? null,
+    promptVersion: row.promptVersion ?? null,
+    schemaVersion: row.schemaVersion ?? null,
+    configVersion: row.configVersion ?? null,
+    inputSegmentSequenceStart: row.inputSegmentSequenceStart ?? null,
+    inputSegmentSequenceEnd: row.inputSegmentSequenceEnd ?? null,
+    sourceHashesJson: row.sourceHashesJson,
+    status: row.status as AnalysisRunStatus,
+    failureReason: row.failureReason ?? null,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt ?? null,
+    createdAt: row.createdAt
+  }
+}
+
+export async function openOrGetTranscriptSession(input: {
+  serviceRunId: string
+  providerId: string
+  modelId: string
+  backendId: string
+  language?: string | null
+  policyId: string
+  retentionMode: TranscriptRetentionMode
+}): Promise<TranscriptSession | null> {
+  if (input.retentionMode === 'OFF') return null
+  const db = getDb()
+  const existing = db
+    .select()
+    .from(transcriptSessions)
+    .where(
+      and(
+        eq(transcriptSessions.serviceRunId, input.serviceRunId),
+        eq(transcriptSessions.status, 'OPEN')
+      )
+    )
+    .orderBy(desc(transcriptSessions.startedAt))
+    .get()
+  if (existing) return mapSession(existing)
+
+  const now = new Date()
+  const id = randomUUID()
+  db.insert(transcriptSessions)
+    .values({
+      id,
+      serviceRunId: input.serviceRunId,
+      providerId: input.providerId,
+      modelId: input.modelId,
+      backendId: input.backendId,
+      language: input.language ?? null,
+      policyId: input.policyId,
+      retentionMode: input.retentionMode,
+      status: 'OPEN',
+      startedAt: now,
+      endedAt: null,
+      createdAt: now
+    })
+    .run()
+  const row = db.select().from(transcriptSessions).where(eq(transcriptSessions.id, id)).get()
+  if (!row) throw new Error('Failed to open transcript session')
+  return mapSession(row)
+}
+
+export async function appendCommittedSegment(input: {
+  sessionId: string
+  serviceRunId: string
+  text: string
+  startServiceUs: number | null
+  endServiceUs: number | null
+  hypothesisWindowStartMs: number | null
+  hypothesisWindowEndMs: number | null
+  language?: string | null
+  confidence?: number | null
+  supersedesSegmentId?: string | null
+}): Promise<TranscriptSegment> {
+  if (!input.text) {
+    throw new Error('Committed segment text must be non-empty')
+  }
+  const db = getDb()
+  const session = db
+    .select()
+    .from(transcriptSessions)
+    .where(eq(transcriptSessions.id, input.sessionId))
+    .get()
+  if (!session || session.status !== 'OPEN') {
+    throw new Error('Transcript session is not open')
+  }
+
+  const now = new Date()
+  return db.transaction((tx) => {
+    const seqRow = tx
+      .select({ maxSeq: max(transcriptSegments.sequence) })
+      .from(transcriptSegments)
+      .where(eq(transcriptSegments.sessionId, input.sessionId))
+      .get()
+    const sequence = (seqRow?.maxSeq ?? 0) + 1
+    const id = randomUUID()
+    const contentHash = hashStringFnv1a(input.text)
+    tx.insert(transcriptSegments)
+      .values({
+        id,
+        sessionId: input.sessionId,
+        serviceRunId: input.serviceRunId,
+        sequence,
+        text: input.text,
+        contentHash,
+        startServiceUs: input.startServiceUs,
+        endServiceUs: input.endServiceUs,
+        hypothesisWindowStartMs: input.hypothesisWindowStartMs,
+        hypothesisWindowEndMs: input.hypothesisWindowEndMs,
+        language: input.language ?? null,
+        confidence: input.confidence ?? null,
+        supersedesSegmentId: input.supersedesSegmentId ?? null,
+        createdAt: now
+      })
+      .run()
+    const row = tx.select().from(transcriptSegments).where(eq(transcriptSegments.id, id)).get()
+    if (!row) throw new Error('Failed to append transcript segment')
+    return mapSegment(row)
+  })
+}
+
+export async function appendCorrection(
+  input: AppendTranscriptCorrectionInput
+): Promise<TranscriptSegment> {
+  const db = getDb()
+  const prior = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.id, input.supersedesSegmentId))
+    .get()
+  if (!prior) throw new Error('Superseded segment not found')
+  if (prior.sessionId !== input.sessionId) {
+    throw new Error('Correction must target a segment in the same session')
+  }
+  return appendCommittedSegment({
+    sessionId: input.sessionId,
+    serviceRunId: prior.serviceRunId,
+    text: input.text,
+    startServiceUs: prior.startServiceUs,
+    endServiceUs: prior.endServiceUs,
+    hypothesisWindowStartMs: prior.hypothesisWindowStartMs,
+    hypothesisWindowEndMs: prior.hypothesisWindowEndMs,
+    language: input.language ?? prior.language,
+    confidence: input.confidence ?? null,
+    supersedesSegmentId: input.supersedesSegmentId
+  })
+}
+
+export async function listSegments(
+  sessionId: string,
+  options?: { afterSequence?: number; limit?: number }
+): Promise<TranscriptSegment[]> {
+  const db = getDb()
+  const rows = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.sessionId, sessionId))
+    .orderBy(asc(transcriptSegments.sequence))
+    .all()
+  let filtered = rows
+  if (options?.afterSequence !== undefined) {
+    filtered = filtered.filter((r) => r.sequence > options.afterSequence!)
+  }
+  if (options?.limit !== undefined) {
+    filtered = filtered.slice(0, options.limit)
+  }
+  return filtered.map(mapSegment)
+}
+
+export async function getSessionForRun(serviceRunId: string): Promise<TranscriptSession | null> {
+  const db = getDb()
+  const row = db
+    .select()
+    .from(transcriptSessions)
+    .where(eq(transcriptSessions.serviceRunId, serviceRunId))
+    .orderBy(desc(transcriptSessions.startedAt))
+    .get()
+  return row ? mapSession(row) : null
+}
+
+export async function closeTranscriptSession(sessionId: string): Promise<TranscriptSession> {
+  const db = getDb()
+  const now = new Date()
+  db.update(transcriptSessions)
+    .set({ status: 'CLOSED', endedAt: now })
+    .where(eq(transcriptSessions.id, sessionId))
+    .run()
+  const row = db.select().from(transcriptSessions).where(eq(transcriptSessions.id, sessionId)).get()
+  if (!row) throw new Error('Transcript session not found')
+  return mapSession(row)
+}
+
+/**
+ * SESSION_ONLY cleanup: delete transcript segments + analysis runs for the run,
+ * mark sessions PURGED. Does not touch service_events / service_runs.
+ */
+export async function purgeTranscriptPrivateContent(serviceRunId: string): Promise<{
+  segmentsDeleted: number
+  analysisDeleted: number
+}> {
+  const db = getDb()
+  return db.transaction((tx) => {
+    const seg = tx
+      .delete(transcriptSegments)
+      .where(eq(transcriptSegments.serviceRunId, serviceRunId))
+      .run()
+    const analysis = tx
+      .delete(analysisRuns)
+      .where(eq(analysisRuns.serviceRunId, serviceRunId))
+      .run()
+    tx.update(transcriptSessions)
+      .set({ status: 'PURGED', endedAt: new Date() })
+      .where(eq(transcriptSessions.serviceRunId, serviceRunId))
+      .run()
+    // Clear private text columns are already gone with segment delete; sessions remain as audit shell.
+    return {
+      segmentsDeleted: seg.changes,
+      analysisDeleted: analysis.changes
+    }
+  })
+}
+
+export async function startAnalysisRun(input: StartAnalysisRunInput): Promise<AnalysisRun> {
+  const db = getDb()
+  const now = new Date()
+  const id = randomUUID()
+  db.insert(analysisRuns)
+    .values({
+      id,
+      serviceRunId: input.serviceRunId,
+      sessionId: input.sessionId ?? null,
+      featureId: input.featureId,
+      taskId: input.taskId,
+      modelVersion: input.modelVersion ?? null,
+      runtimeVersion: input.runtimeVersion ?? null,
+      promptVersion: input.promptVersion ?? null,
+      schemaVersion: input.schemaVersion ?? null,
+      configVersion: input.configVersion ?? null,
+      inputSegmentSequenceStart: input.inputSegmentSequenceStart ?? null,
+      inputSegmentSequenceEnd: input.inputSegmentSequenceEnd ?? null,
+      sourceHashesJson: JSON.stringify(input.sourceHashes ?? {}),
+      status: 'RUNNING',
+      failureReason: null,
+      startedAt: now,
+      endedAt: null,
+      createdAt: now
+    })
+    .run()
+  const row = db.select().from(analysisRuns).where(eq(analysisRuns.id, id)).get()
+  if (!row) throw new Error('Failed to start analysis run')
+  return mapAnalysis(row)
+}
+
+export async function completeAnalysisRun(
+  id: string,
+  status: Exclude<AnalysisRunStatus, 'RUNNING'>,
+  failureReason?: string | null
+): Promise<AnalysisRun> {
+  const db = getDb()
+  const now = new Date()
+  db.update(analysisRuns)
+    .set({
+      status,
+      failureReason: failureReason ?? null,
+      endedAt: now
+    })
+    .where(eq(analysisRuns.id, id))
+    .run()
+  const row = db.select().from(analysisRuns).where(eq(analysisRuns.id, id)).get()
+  if (!row) throw new Error('Analysis run not found')
+  return mapAnalysis(row)
+}
+
+export async function listAnalysisRuns(serviceRunId: string): Promise<AnalysisRun[]> {
+  const db = getDb()
+  return db
+    .select()
+    .from(analysisRuns)
+    .where(eq(analysisRuns.serviceRunId, serviceRunId))
+    .orderBy(asc(analysisRuns.startedAt))
+    .all()
+    .map(mapAnalysis)
+}
+
+export async function getLatestSegment(sessionId: string): Promise<TranscriptSegment | null> {
+  const db = getDb()
+  const row = db
+    .select()
+    .from(transcriptSegments)
+    .where(eq(transcriptSegments.sessionId, sessionId))
+    .orderBy(desc(transcriptSegments.sequence))
+    .get()
+  return row ? mapSegment(row) : null
+}
+
+/** Local JSON export of session + segments (no upload). */
+export async function exportSession(sessionId: string): Promise<{
+  session: TranscriptSession
+  segments: TranscriptSegment[]
+  analysisRuns: AnalysisRun[]
+}> {
+  const db = getDb()
+  const sessionRow = db
+    .select()
+    .from(transcriptSessions)
+    .where(eq(transcriptSessions.id, sessionId))
+    .get()
+  if (!sessionRow) throw new Error('Transcript session not found')
+  const session = mapSession(sessionRow)
+  const segments = await listSegments(sessionId)
+  const analysis = await listAnalysisRuns(session.serviceRunId)
+  return { session, segments, analysisRuns: analysis }
+}
+
+/** Explicit operator delete of private transcript/analysis for a run. */
+export async function deleteTranscriptForRun(serviceRunId: string): Promise<{
+  segmentsDeleted: number
+  analysisDeleted: number
+}> {
+  return purgeTranscriptPrivateContent(serviceRunId)
+}
+
+/**
+ * SAVE_LOCAL age/size prune: purge private content for closed SAVE_LOCAL sessions
+ * older than retentionDays and/or until total retained text bytes are under maxBytes.
+ * Does not touch service_events. 0 days / 0 bytes disables that prune axis.
+ */
+export async function pruneSaveLocalTranscripts(options: {
+  retentionDays: number
+  maxBytes?: number
+  nowMs?: number
+}): Promise<{ sessionsPurged: number; segmentsDeleted: number; analysisDeleted: number }> {
+  const nowMs = options.nowMs ?? Date.now()
+  const db = getDb()
+  const closedSaveLocal = db
+    .select()
+    .from(transcriptSessions)
+    .where(eq(transcriptSessions.retentionMode, 'SAVE_LOCAL'))
+    .all()
+    .filter((row) => row.status !== 'PURGED' && row.status !== 'OPEN')
+    .sort((a, b) => {
+      const aEnd = (a.endedAt ?? a.startedAt).getTime()
+      const bEnd = (b.endedAt ?? b.startedAt).getTime()
+      return aEnd - bEnd
+    })
+
+  const toPurge = new Set<string>()
+
+  if (options.retentionDays > 0) {
+    const cutoff = nowMs - options.retentionDays * 24 * 60 * 60 * 1000
+    for (const row of closedSaveLocal) {
+      const end = row.endedAt ?? row.startedAt
+      if (end.getTime() < cutoff) toPurge.add(row.serviceRunId)
+    }
+  }
+
+  const maxBytes = options.maxBytes ?? 0
+  if (maxBytes > 0) {
+    let totalBytes = 0
+    const byteByRun = new Map<string, number>()
+    for (const row of closedSaveLocal) {
+      if (toPurge.has(row.serviceRunId)) continue
+      const segs = db
+        .select()
+        .from(transcriptSegments)
+        .where(eq(transcriptSegments.serviceRunId, row.serviceRunId))
+        .all()
+      const bytes = segs.reduce((sum, s) => sum + Buffer.byteLength(s.text, 'utf8'), 0)
+      byteByRun.set(row.serviceRunId, bytes)
+      totalBytes += bytes
+    }
+    for (const row of closedSaveLocal) {
+      if (totalBytes <= maxBytes) break
+      if (toPurge.has(row.serviceRunId)) continue
+      toPurge.add(row.serviceRunId)
+      totalBytes -= byteByRun.get(row.serviceRunId) ?? 0
+    }
+  }
+
+  let sessionsPurged = 0
+  let segmentsDeleted = 0
+  let analysisDeleted = 0
+  for (const serviceRunId of toPurge) {
+    const result = await purgeTranscriptPrivateContent(serviceRunId)
+    sessionsPurged += 1
+    segmentsDeleted += result.segmentsDeleted
+    analysisDeleted += result.analysisDeleted
+  }
+  return { sessionsPurged, segmentsDeleted, analysisDeleted }
+}

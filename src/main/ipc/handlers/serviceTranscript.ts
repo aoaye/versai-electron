@@ -1,0 +1,171 @@
+import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { z } from 'zod'
+import { wrapHandler } from '../wrapHandler'
+import { getMainWindow } from '../../windowManager'
+import {
+  appendTranscriptCorrectionInputSchema,
+  parseTranscriptRetentionMode,
+  startAnalysisRunInputSchema,
+  type AnalysisRunStatus
+} from '../../../shared/serviceTranscript'
+import * as transcriptRepository from '../../../db/repositories/transcriptRepository'
+import { getAppSettings } from '../../store'
+
+function isOperatorSender(event: { sender: { id: number } }): boolean {
+  const main = getMainWindow()
+  return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
+}
+
+function unauthorized(): { success: false; error: { message: string } } {
+  return { success: false, error: { message: 'Unauthorized' } }
+}
+
+function assertRetentionAllowsPrivateWrites(): void {
+  const mode = parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
+  if (mode === 'OFF') {
+    throw new Error('Transcript retention is OFF; private transcript/analysis writes are disabled')
+  }
+}
+
+const sessionIdSchema = z.tuple([z.string().min(1)])
+const runIdSchema = z.tuple([z.string().min(1)])
+const listSegmentsSchema = z.tuple([
+  z.string().min(1),
+  z
+    .object({
+      afterSequence: z.number().int().nonnegative().optional(),
+      limit: z.number().int().positive().optional()
+    })
+    .optional()
+])
+const correctionSchema = z.tuple([appendTranscriptCorrectionInputSchema])
+const startAnalysisSchema = z.tuple([startAnalysisRunInputSchema])
+const completeAnalysisSchema = z.tuple([
+  z.string().min(1),
+  z.enum(['COMPLETE', 'SUPERSEDED', 'FAILED', 'CANCELLED']),
+  z.string().nullable().optional()
+])
+const pruneSchema = z.tuple([
+  z
+    .object({
+      retentionDays: z.number().int().nonnegative().optional(),
+      maxBytes: z.number().int().nonnegative().optional()
+    })
+    .optional()
+])
+
+export function registerServiceTranscriptHandlers(): void {
+  ipcMain.handle(
+    'serviceTranscript:getSessionForRun',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string) => transcriptRepository.getSessionForRun(serviceRunId),
+        runIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:listSegments',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (sessionId: string, options?: { afterSequence?: number; limit?: number }) =>
+          transcriptRepository.listSegments(sessionId, options),
+        listSegmentsSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:appendCorrection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => {
+        assertRetentionAllowsPrivateWrites()
+        return transcriptRepository.appendCorrection(input)
+      }, correctionSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:startAnalysisRun',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => {
+        assertRetentionAllowsPrivateWrites()
+        return transcriptRepository.startAnalysisRun(input)
+      }, startAnalysisSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:completeAnalysisRun',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (
+          id: string,
+          status: Exclude<AnalysisRunStatus, 'RUNNING'>,
+          failureReason?: string | null
+        ) => transcriptRepository.completeAnalysisRun(id, status, failureReason),
+        completeAnalysisSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:listAnalysisRuns',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string) => transcriptRepository.listAnalysisRuns(serviceRunId),
+        runIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:exportSession',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (sessionId: string) => transcriptRepository.exportSession(sessionId),
+        sessionIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:deleteForRun',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string) => transcriptRepository.deleteTranscriptForRun(serviceRunId),
+        runIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceTranscript:pruneSaveLocal',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (options?: { retentionDays?: number; maxBytes?: number }) => {
+        const settings = getAppSettings()
+        const retentionDays =
+          options?.retentionDays ??
+          (typeof settings.transcriptRetentionDays === 'number'
+            ? Math.max(0, settings.transcriptRetentionDays)
+            : 30)
+        const maxBytes =
+          options?.maxBytes ??
+          (typeof settings.transcriptRetentionMaxMb === 'number'
+            ? Math.max(0, settings.transcriptRetentionMaxMb) * 1024 * 1024
+            : 100 * 1024 * 1024)
+        return transcriptRepository.pruneSaveLocalTranscripts({ retentionDays, maxBytes })
+      }, pruneSchema)(event, ...raw)
+    }
+  )
+}

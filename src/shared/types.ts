@@ -433,6 +433,15 @@ export interface AppSettings {
   recordingRetentionDays?: number
   /** Soft cap on total recordings size in GB. 0 = size prune off. Default 10. */
   recordingMaxGb?: number
+  /**
+   * Local transcript retention for service runs (VRS-218). Default OFF (fail-closed).
+   * Distinct from audio recording retention (VRS-141).
+   */
+  transcriptRetentionMode?: import('./serviceTranscript').TranscriptRetentionMode
+  /** SAVE_LOCAL age prune in days. 0 = age prune off. Default 30. */
+  transcriptRetentionDays?: number
+  /** SAVE_LOCAL soft size cap in MB of retained transcript text. 0 = size prune off. Default 100. */
+  transcriptRetentionMaxMb?: number
   /** Desired embedding model tier (VRS-127). Default fast. */
   desiredEmbeddingTier?: 'fast' | 'balanced' | 'accurate'
   /** Live suggestion automation ladder (VRS-147 / VRS-217). Only suggestions_only is enabled until calibration PASS. */
@@ -812,6 +821,7 @@ export type {
   VersaiMediaApi,
   VersaiProjectApi,
   VersaiServiceEventsApi,
+  VersaiServiceTranscriptApi,
   VersaiLyricTrackingApi,
   VersaiSettingsApi,
   VersaiSlidesApi,

@@ -32,6 +32,16 @@ import type {
   ServiceRecordingStatus,
   StartServiceRecordingInput
 } from '../serviceRecording'
+import type {
+  AnalysisRun,
+  AppendTranscriptCorrectionInput,
+  StartAnalysisRunInput,
+  TranscriptDeleteResult,
+  TranscriptPruneResult,
+  TranscriptSegment,
+  TranscriptSession,
+  TranscriptSessionExport
+} from '../serviceTranscript'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -145,6 +155,30 @@ export interface VersaiServiceEventsApi {
   appendBatch: (runId: string, events: ServiceEventInput[]) => Promise<IpcResponse<ServiceEvent[]>>
   getOpenRun: () => Promise<IpcResponse<ServiceRun | null>>
   list: (runId: string, options?: ListServiceEventsOptions) => Promise<IpcResponse<ServiceEvent[]>>
+}
+
+export interface VersaiServiceTranscriptApi {
+  getSessionForRun: (serviceRunId: string) => Promise<IpcResponse<TranscriptSession | null>>
+  listSegments: (
+    sessionId: string,
+    options?: { afterSequence?: number; limit?: number }
+  ) => Promise<IpcResponse<TranscriptSegment[]>>
+  appendCorrection: (
+    input: AppendTranscriptCorrectionInput
+  ) => Promise<IpcResponse<TranscriptSegment>>
+  startAnalysisRun: (input: StartAnalysisRunInput) => Promise<IpcResponse<AnalysisRun>>
+  completeAnalysisRun: (
+    id: string,
+    status: 'COMPLETE' | 'SUPERSEDED' | 'FAILED' | 'CANCELLED',
+    failureReason?: string | null
+  ) => Promise<IpcResponse<AnalysisRun>>
+  listAnalysisRuns: (serviceRunId: string) => Promise<IpcResponse<AnalysisRun[]>>
+  exportSession: (sessionId: string) => Promise<IpcResponse<TranscriptSessionExport>>
+  deleteForRun: (serviceRunId: string) => Promise<IpcResponse<TranscriptDeleteResult>>
+  pruneSaveLocal: (options?: {
+    retentionDays?: number
+    maxBytes?: number
+  }) => Promise<IpcResponse<TranscriptPruneResult>>
 }
 
 export interface VersaiLyricTrackingApi {
@@ -713,6 +747,7 @@ export interface VersaiAPI {
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi
+  serviceTranscript: VersaiServiceTranscriptApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

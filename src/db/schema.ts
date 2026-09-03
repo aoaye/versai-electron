@@ -667,3 +667,89 @@ export const songTaxonomyReviewDecisions = sqliteTable(
     )
   })
 )
+
+// 17. Transcript sessions / segments / analysis provenance (VRS-218 / Epic 38)
+export const transcriptSessions = sqliteTable(
+  'transcript_sessions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    providerId: text('provider_id').notNull(),
+    modelId: text('model_id').notNull(),
+    backendId: text('backend_id').notNull(),
+    language: text('language'),
+    policyId: text('policy_id').notNull(),
+    retentionMode: text('retention_mode').notNull(),
+    status: text('status').notNull(),
+    startedAt: integer('started_at', { mode: 'timestamp' }).notNull(),
+    endedAt: integer('ended_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('transcript_sessions_run_idx').on(table.serviceRunId)
+  })
+)
+
+export const transcriptSegments = sqliteTable(
+  'transcript_segments',
+  {
+    id: text('id').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => transcriptSessions.id, { onDelete: 'cascade' }),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    text: text('text').notNull(),
+    contentHash: text('content_hash').notNull(),
+    startServiceUs: integer('start_service_us'),
+    endServiceUs: integer('end_service_us'),
+    hypothesisWindowStartMs: integer('hypothesis_window_start_ms'),
+    hypothesisWindowEndMs: integer('hypothesis_window_end_ms'),
+    language: text('language'),
+    confidence: real('confidence'),
+    supersedesSegmentId: text('supersedes_segment_id'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    sessionSequenceUnique: uniqueIndex('transcript_segments_session_sequence_unique').on(
+      table.sessionId,
+      table.sequence
+    ),
+    runSeqIdx: index('transcript_segments_run_seq_idx').on(table.serviceRunId, table.sequence)
+  })
+)
+
+export const analysisRuns = sqliteTable(
+  'analysis_runs',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => transcriptSessions.id, {
+      onDelete: 'set null'
+    }),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    modelVersion: text('model_version'),
+    runtimeVersion: text('runtime_version'),
+    promptVersion: text('prompt_version'),
+    schemaVersion: text('schema_version'),
+    configVersion: text('config_version'),
+    inputSegmentSequenceStart: integer('input_segment_sequence_start'),
+    inputSegmentSequenceEnd: integer('input_segment_sequence_end'),
+    sourceHashesJson: text('source_hashes_json').notNull(),
+    status: text('status').notNull(),
+    failureReason: text('failure_reason'),
+    startedAt: integer('started_at', { mode: 'timestamp' }).notNull(),
+    endedAt: integer('ended_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('analysis_runs_run_idx').on(table.serviceRunId, table.startedAt)
+  })
+)

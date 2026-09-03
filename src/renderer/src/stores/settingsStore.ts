@@ -129,6 +129,9 @@ export interface SettingsState {
   recordingEnabledDefault: boolean
   recordingRetentionDays: number
   recordingMaxGb: number
+  transcriptRetentionMode: import('../../../shared/serviceTranscript').TranscriptRetentionMode
+  transcriptRetentionDays: number
+  transcriptRetentionMaxMb: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
   lyricTrackingDiagnosticsEnabled: boolean
@@ -272,6 +275,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   recordingEnabledDefault: false,
   recordingRetentionDays: 30,
   recordingMaxGb: 10,
+  transcriptRetentionMode: 'OFF',
+  transcriptRetentionDays: 30,
+  transcriptRetentionMaxMb: 100,
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
   lyricTrackingDiagnosticsEnabled: false,
@@ -526,6 +532,19 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 30,
         recordingMaxGb:
           typeof res.data.recordingMaxGb === 'number' ? Math.max(0, res.data.recordingMaxGb) : 10,
+        transcriptRetentionMode:
+          res.data.transcriptRetentionMode === 'SESSION_ONLY' ||
+          res.data.transcriptRetentionMode === 'SAVE_LOCAL'
+            ? res.data.transcriptRetentionMode
+            : 'OFF',
+        transcriptRetentionDays:
+          typeof res.data.transcriptRetentionDays === 'number'
+            ? Math.max(0, res.data.transcriptRetentionDays)
+            : 30,
+        transcriptRetentionMaxMb:
+          typeof res.data.transcriptRetentionMaxMb === 'number'
+            ? Math.max(0, res.data.transcriptRetentionMaxMb)
+            : 100,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,

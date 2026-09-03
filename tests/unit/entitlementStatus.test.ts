@@ -178,6 +178,8 @@ describe('preflight entitlement enrichment (VRS-189)', () => {
       recordingMaxGb: 20,
       recordingUsedBytes: null,
       recordingStorageWritable: true,
+      transcriptRetentionMode: 'OFF',
+      transcriptRetentionDays: 30,
       timecodeConfigured: false,
       timecodeLocked: null,
       decisions: {},

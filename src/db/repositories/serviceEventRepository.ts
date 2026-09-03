@@ -226,6 +226,20 @@ export async function endRun(runId: string, endedAt?: Date): Promise<ServiceRun>
 
   clearServiceClock()
 
+  // VRS-218: SESSION_ONLY deletes private transcript/analysis rows; factual events remain.
+  try {
+    const { getSessionForRun, purgeTranscriptPrivateContent, closeTranscriptSession } =
+      await import('./transcriptRepository')
+    const session = await getSessionForRun(runId)
+    if (session?.retentionMode === 'SESSION_ONLY') {
+      await purgeTranscriptPrivateContent(runId)
+    } else if (session && session.status === 'OPEN') {
+      await closeTranscriptSession(session.id)
+    }
+  } catch (err) {
+    console.warn('[transcript-persist] session-end cleanup failed', err)
+  }
+
   const updated = db.select().from(serviceRuns).where(eq(serviceRuns.id, runId)).get()
   if (!updated) throw new Error('Service run not found after end')
   return mapRun(updated)

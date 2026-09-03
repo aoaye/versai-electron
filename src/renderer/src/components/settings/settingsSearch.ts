@@ -320,6 +320,26 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['recording', 'storage', 'gb', 'disk', 'quota', 'cap']
   },
   {
+    id: 'transcript-retention-mode',
+    section: 'audio',
+    label: 'Transcript retention',
+    keywords: [
+      'transcript',
+      'retention',
+      'privacy',
+      'session',
+      'save local',
+      'asr',
+      'service intelligence'
+    ]
+  },
+  {
+    id: 'transcript-retention-days',
+    section: 'audio',
+    label: 'Saved transcript retention days',
+    keywords: ['transcript', 'retention', 'days', 'delete', 'expire', 'save local']
+  },
+  {
     id: 'service-recording-wipe',
     section: 'audio',
     label: 'Delete all recordings',

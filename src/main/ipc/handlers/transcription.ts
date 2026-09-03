@@ -11,6 +11,7 @@ import {
   feedLyricTrackingTranscript,
   getLyricTrackingCoordinator
 } from '../../lyricTracking/lyricTrackingHost'
+import { persistStabilizedRevision } from '../../transcription/transcriptPersistService'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -81,7 +82,12 @@ export function registerTranscriptionHandlers(): void {
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
     const snap = stabilizer.ingest(hypothesis)
-    if (snap) broadcastStabilized(snap)
+    if (snap) {
+      broadcastStabilized(snap)
+      void persistStabilizedRevision({ hypothesis, snapshot: snap }).catch((err) => {
+        console.warn('[transcript-persist] failed to persist revision', err)
+      })
+    }
   })
 
   ipcMain.handle('transcription:start', async (event: IpcMainInvokeEvent, raw?: unknown) => {

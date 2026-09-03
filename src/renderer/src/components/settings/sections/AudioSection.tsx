@@ -58,6 +58,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     recordingEnabledDefault,
     recordingRetentionDays,
     recordingMaxGb,
+    transcriptRetentionMode,
+    transcriptRetentionDays,
     automationLevel,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
@@ -576,6 +578,69 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
           aria-label="Recording storage cap in gigabytes"
           data-testid="service-recording-max-gb"
+          className="mt-2xs max-w-[8rem] h-8 text-xs"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="transcript-retention-mode" visible={show('transcript-retention-mode')}>
+        <Label
+          htmlFor="transcript-retention-mode"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Transcript retention
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Controls whether committed live transcript text is stored locally for a service run. Off
+          by default. Separate from audio recording. Nothing is uploaded.
+        </p>
+        <Select
+          value={transcriptRetentionMode}
+          onValueChange={(value) => {
+            if (value !== 'OFF' && value !== 'SESSION_ONLY' && value !== 'SAVE_LOCAL') return
+            void updateSettings({ transcriptRetentionMode: value })
+          }}
+        >
+          <SelectTrigger
+            id="transcript-retention-mode"
+            className="mt-2xs max-w-sm h-8 text-xs"
+            data-testid="transcript-retention-mode"
+            aria-label="Transcript retention mode"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="OFF">Off (no local transcript storage)</SelectItem>
+            <SelectItem value="SESSION_ONLY">Session only (delete at service end)</SelectItem>
+            <SelectItem value="SAVE_LOCAL">Save locally (age prune)</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="transcript-retention-days" visible={show('transcript-retention-days')}>
+        <Label
+          htmlFor="transcript-retention-days"
+          className="text-xs font-semibold text-text-secondary"
+        >
+          Saved transcript retention (days)
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          When Save locally is selected, delete closed transcript sessions older than this many
+          days. Set 0 to disable age-based deletion.
+        </p>
+        <Input
+          id="transcript-retention-days"
+          type="number"
+          min={0}
+          max={3650}
+          value={transcriptRetentionDays}
+          disabled={transcriptRetentionMode !== 'SAVE_LOCAL'}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ transcriptRetentionDays: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="Saved transcript retention days"
+          data-testid="transcript-retention-days"
           className="mt-2xs max-w-[8rem] h-8 text-xs"
         />
       </SettingsRow>
