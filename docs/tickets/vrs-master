@@ -993,7 +993,7 @@ structure-preserving save so chords and keys survive open/edit without wiping on
 ChordPro/OpenSong/OpenLyrics import/export adapters with retained/unsupported reports, export
 degradation warnings, and golden round-trips. Split from VRS-173 on 2026-08-31 after design review.
 
-### VRS-325 — Restore Bulk Lyrics Paste Alongside Chord Authoring (In review)
+### VRS-325 — Restore Bulk Lyrics Paste Alongside Chord Authoring (Complete)
 
 Restore a primary bulk lyrics textarea (+ section markers) for paste-from-web authoring while keeping
 VRS-173 structure, chord lane, and structure-preserving save. Bulk rewrite of chorded songs must remap
