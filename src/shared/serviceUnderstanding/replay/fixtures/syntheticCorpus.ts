@@ -116,11 +116,43 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
           language: 'en'
         },
         {
-          id: 'seg-sermon',
+          id: 'seg-sermon-grace-1',
           startServiceUs: 700_000_000,
-          endServiceUs: 800_000_000,
-          text: 'today the sermon message is about grace',
+          endServiceUs: 760_000_000,
+          text: 'today the sermon message is about grace grace and the gracious gift of mercy',
           confidence: 0.85,
+          language: 'en'
+        },
+        {
+          id: 'seg-sermon-grace-2',
+          startServiceUs: 780_000_000,
+          endServiceUs: 840_000_000,
+          text: 'grace transforms us because grace is sufficient and grace abounds',
+          confidence: 0.88,
+          language: 'en'
+        },
+        {
+          id: 'seg-sermon-faith',
+          startServiceUs: 900_000_000,
+          endServiceUs: 980_000_000,
+          text: 'later we turn to faith faith and believe with faithful trust',
+          confidence: 0.86,
+          language: 'en'
+        },
+        {
+          id: 'seg-sermon-grace-revisit',
+          startServiceUs: 1_050_000_000,
+          endServiceUs: 1_120_000_000,
+          text: 'returning again to grace we remember grace and mercy once more',
+          confidence: 0.84,
+          language: 'en'
+        },
+        {
+          id: 'seg-incidental',
+          startServiceUs: 1_150_000_000,
+          endServiceUs: 1_160_000_000,
+          text: 'amen',
+          confidence: 0.7,
           language: 'en'
         }
       ],
@@ -136,25 +168,31 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       ],
       groundTruthTopics: [
         {
-          startServiceUs: 60_000_000,
-          endServiceUs: 300_000_000,
-          topicId: 'topic-opening-worship',
-          label: 'Opening worship'
+          startServiceUs: 700_000_000,
+          endServiceUs: 840_000_000,
+          topicId: 'sermon:grace',
+          label: 'Grace'
         },
         {
-          startServiceUs: 660_000_000,
-          endServiceUs: 1_200_000_000,
-          topicId: 'topic-grace-sermon',
-          label: 'Grace sermon'
+          startServiceUs: 900_000_000,
+          endServiceUs: 980_000_000,
+          topicId: 'sermon:faith',
+          label: 'Faith'
+        },
+        {
+          startServiceUs: 1_050_000_000,
+          endServiceUs: 1_120_000_000,
+          topicId: 'sermon:grace',
+          label: 'Grace revisited'
         }
       ],
       groundTruthFacts: [
         {
           id: 'fact-grace',
           startServiceUs: 700_000_000,
-          endServiceUs: 800_000_000,
+          endServiceUs: 760_000_000,
           claimText: 'sermon is about grace',
-          evidenceSegmentIds: ['seg-sermon']
+          evidenceSegmentIds: ['seg-sermon-grace-1']
         },
         {
           id: 'fact-worship-praise',
@@ -168,7 +206,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
         {
           noteId: 'note-grace',
           claimText: 'sermon is about grace',
-          citedEvidenceIds: ['seg-sermon'],
+          citedEvidenceIds: ['seg-sermon-grace-1'],
           unsupported: false
         },
         {

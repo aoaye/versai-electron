@@ -1,4 +1,5 @@
 import { createPhaseRecognizerV1 } from '../phase/adapter'
+import { createTopicDetectorV1 } from '../topic/adapter'
 import { scoreExtractionCase } from './extractionMetrics'
 import { buildSyntheticCorpus } from './fixtures/syntheticCorpus'
 import { createHeuristicBaselineRecognizer } from './heuristicBaselineRecognizer'
@@ -17,7 +18,10 @@ import {
 import { parseFixtureBundle } from './validateFixture'
 import { replayFixtureCase } from './virtualClockRunner'
 
-export type ServiceUnderstandingRecognizerId = 'heuristic-baseline-v1' | 'phase-recognizer-v1'
+export type ServiceUnderstandingRecognizerId =
+  | 'heuristic-baseline-v1'
+  | 'phase-recognizer-v1'
+  | 'topic-detector-v1'
 
 export interface ServiceUnderstandingRecognizerDescriptor {
   id: ServiceUnderstandingRecognizerId | `custom:${string}`
@@ -49,6 +53,7 @@ export function resolveRecognizerFactory(
 ): ServiceUnderstandingRecognizerFactory {
   if (recognizerId === 'heuristic-baseline-v1') return createHeuristicBaselineRecognizer
   if (recognizerId === 'phase-recognizer-v1') return createPhaseRecognizerV1
+  if (recognizerId === 'topic-detector-v1') return createTopicDetectorV1
   const _exhaustive: never = recognizerId
   return _exhaustive
 }

@@ -186,7 +186,8 @@ describe('structuredGeneration validators (VRS-209)', () => {
         'lyric-formatting',
         'slide-grouping',
         'anomaly-classification',
-        'taxonomy-suggestion'
+        'taxonomy-suggestion',
+        'topic-consolidation'
       ])
     )
     for (const id of STRUCTURED_TASK_IDS) {

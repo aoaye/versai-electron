@@ -30,7 +30,7 @@
   "deterministicFallback": {
     "enabled": true,
     "tasks": ["lyric-formatting"],
-    "notes": "Ship deterministic structure parser if SLM fails task-valid or conservation gates."
+    "notes": "Ship deterministic structure parser if SLM fails task-valid or conservation gates. Topic consolidation (VRS-223) is registered but policy-default OFF and not decision-gated yet."
   },
   "productionInterface": {
     "taskModule": "src/shared/structuredGeneration",
