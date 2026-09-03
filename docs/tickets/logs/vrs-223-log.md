@@ -92,8 +92,14 @@ Implemented shared detector, persistence, host, IPC, harness adapter, and tests 
 ## Implementation Review — iteration 1
 
 **Date:** 2026-09-03
-**Note:** Parent will open PR; self-checks via typecheck/lint/jest completed before mark Complete.
-**Overall:** **PASS** (local quality gates)
+**PR:** https://github.com/aoaye/versai-electron/pull/179
+**Reviewer:** Bugbot
+**Overall:** **CHANGES_REQUIRED** → fixed → ready for CI
+
+### Findings fixed
+
+1. IPC regenerate omitted embedding resolver → `regenerateTopicsForRun` uses same `resolveVectors` as endRun.
+2. Cancel did not cover IPC regenerate → regenerate registers on the host AbortController map.
 
 ### Evidence
 
