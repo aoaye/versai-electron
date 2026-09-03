@@ -171,3 +171,14 @@ Fail-closed Auto-display graduation freeze shipped without Live canary or Take m
   remains independently BLOCKED.
 
 Quality gates: typecheck, lint, lyricFieldCalibration + automation tests, validate-only CLI green.
+
+## Completion summary
+
+**Date:** 2026-09-03  
+**PR:** https://github.com/aoaye/versai-electron/pull/167 (merged)
+
+Shipped a fail-closed Auto-display graduation freeze: `auto-display-gates.v1.json` with empty
+Live-shadow floors, `canaryAllowed: false`, future ≥300 eligible opportunities,
+`requiresAutoSelectPass: true`, and evaluate helper that never PASS/canary-enable without
+audience-safe evidence. Auto-display remains BLOCKED; Suggestions stay available_unvalidated;
+Auto-select remains independently BLOCKED. CI `build-and-test` passed.
