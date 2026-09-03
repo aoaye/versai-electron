@@ -5,6 +5,10 @@ import type {
   ReplayTranscriptSegment,
   ServicePhaseLabel
 } from '../replay/types'
+import { NAMED_SERVICE_PHASES } from '../replay/types'
+import type { PhaseEmbeddingScorer } from './embeddingScorer'
+import { disabledPhaseEmbeddingScorer } from './embeddingScorer'
+import type { ServicePhasePolicy } from './policy'
 import type { PhaseCandidate, PhaseEvidenceSignal, PhaseScoreComponent } from './types'
 
 type NamedPhase = Exclude<ServicePhaseLabel, 'UNCERTAIN'>
@@ -259,6 +263,46 @@ export function scoreTranscriptSegment(segment: ReplayTranscriptSegment): PhaseE
       detail: segment.text.slice(0, 80)
     }
   ]
+}
+
+/**
+ * Keyword transcriptWindow signals plus optional closed-set embeddingTerm signals.
+ * When `embeddingEnabled` is false, behaviour is identical to `scoreTranscriptSegment`
+ * regardless of the injected scorer (Slice A parity).
+ */
+export function scoreTranscriptWithEmbedding(
+  segment: ReplayTranscriptSegment,
+  scorer: PhaseEmbeddingScorer = disabledPhaseEmbeddingScorer,
+  policy: Pick<ServicePhasePolicy, 'embeddingEnabled' | 'embeddingWeight'> = {
+    embeddingEnabled: false,
+    embeddingWeight: 0.12
+  }
+): PhaseEvidenceSignal[] {
+  const keywordSignals = scoreTranscriptSegment(segment)
+  if (!policy.embeddingEnabled) {
+    return keywordSignals
+  }
+
+  const weight = Math.max(0, policy.embeddingWeight)
+  if (weight <= 0) {
+    return keywordSignals
+  }
+
+  const embeddingSignals: PhaseEvidenceSignal[] = []
+  for (const phase of NAMED_SERVICE_PHASES) {
+    const raw = scorer.score(segment.text, phase)
+    if (raw == null || raw <= 0) continue
+    embeddingSignals.push({
+      kind: 'embeddingTerm',
+      serviceUs: segment.startServiceUs,
+      evidenceId: segment.id,
+      phase,
+      score: Math.min(1, raw * weight),
+      detail: `embedding:${phase}`
+    })
+  }
+
+  return [...keywordSignals, ...embeddingSignals]
 }
 
 export function scoreManualAnchor(params: {

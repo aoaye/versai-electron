@@ -12,24 +12,31 @@ import {
   scoreFactualEvent,
   scoreManualAnchor,
   scorePlanCue,
-  scoreTranscriptSegment
+  scoreTranscriptWithEmbedding
 } from './evidenceScorer'
+import { disabledPhaseEmbeddingScorer, type PhaseEmbeddingScorer } from './embeddingScorer'
 import { mergeServicePhasePolicy, type ServicePhasePolicy } from './policy'
 import { createServicePhaseRecognizer, type ServicePhaseRecognizer } from './recognizer'
 import type { ServicePhaseSnapshot } from './types'
 
 /**
  * Bridge ServicePhaseRecognizer → ServiceUnderstandingRecognizer for VRS-219 harness.
+ * Optional embedding scorer is injected at the edge; Transformers.js stays out of shared.
  */
 export class ServicePhaseRecognizerAdapter implements ServiceUnderstandingRecognizer {
   private readonly recognizer: ServicePhaseRecognizer
+  private readonly policy: ServicePhasePolicy
+  private readonly embeddingScorer: PhaseEmbeddingScorer
   private tipBySuperseded = new Map<string, string>()
 
   constructor(options?: {
     policy?: Partial<ServicePhasePolicy>
     recognizer?: ServicePhaseRecognizer
+    embeddingScorer?: PhaseEmbeddingScorer
   }) {
-    this.recognizer = options?.recognizer ?? createServicePhaseRecognizer(options?.policy)
+    this.policy = mergeServicePhasePolicy(options?.policy)
+    this.embeddingScorer = options?.embeddingScorer ?? disabledPhaseEmbeddingScorer
+    this.recognizer = options?.recognizer ?? createServicePhaseRecognizer(this.policy)
   }
 
   getRecognizer(): ServicePhaseRecognizer {
@@ -68,7 +75,7 @@ export class ServicePhaseRecognizerAdapter implements ServiceUnderstandingRecogn
   }
 
   ingestTranscriptSegment(segment: ReplayTranscriptSegment): ServiceUnderstandingPrediction[] {
-    const signals = scoreTranscriptSegment(segment)
+    const signals = scoreTranscriptWithEmbedding(segment, this.embeddingScorer, this.policy)
     const result = this.recognizer.ingestSignals(segment.startServiceUs, signals)
     return [this.toPrediction(result.snapshot)]
   }

@@ -277,3 +277,78 @@ Slice B persistence, then Slice C calibration + implementation review before tic
 - `SERVICE_PHASES` duplicated as payload enum strings in `serviceEvents.ts` (circular import with `replay/types`).
 - Optional `serviceUnderstanding:phaseSnapshot` broadcast kept (simple, advisory).
 - Host test seam exports `flushPhaseRecognitionPersists` / `setPhaseRecognitionHostForTests` (policy override for dwell in tests).
+
+## Slice C progress
+
+**Date:** 2026-09-03
+**Scope:** Optional embedding-assisted profile (disabled by default), injected shared scorer interface, harness calibration, unit coverage. No Preview/Live mutation. No Transformers.js / ModelManager wiring in main.
+
+### Shipped
+
+- `src/shared/serviceUnderstanding/phase/embeddingScorer.ts` — `PhaseEmbeddingScorer`, `disabledPhaseEmbeddingScorer`, `createFixedVectorPhaseEmbeddingScorer`, cosine helper (no Transformers.js in shared).
+- `PhaseEvidenceSignalKind` + Zod enums gain `'embeddingTerm'`.
+- `ServicePhasePolicy`: `embeddingEnabled: false` (default), `embeddingWeight: 0.12`; `configVersion` remains `phase-recognizer-v1-default`.
+- Docs constant `PHASE_RECOGNIZER_EMBEDDING_CONFIG_VERSION = 'phase-recognizer-v1-embedding-unsupported'`.
+- `scoreTranscriptWithEmbedding` merges keyword `transcriptWindow` with optional `embeddingTerm` signals when enabled.
+- `ServicePhaseRecognizerAdapter` accepts optional `embeddingScorer`; disabled/null path identical to Slice A.
+- Unit tests: fixed-vector cosine/null, disabled fallback, enabled evidence citation, determinism with injected scorer + embeddings off.
+
+### Harness metrics (synthetic corpus, `--measurement disabled`)
+
+| Metric              |   phase-recognizer-v1 | heuristic-baseline-v1 |
+| ------------------- | --------------------: | --------------------: |
+| microF1             |    0.9555160142348754 |    0.9981412639405205 |
+| macroF1             |     0.965629430076692 |    0.9967982612455232 |
+| churnPerUs          | 5.2447552447552445e-9 | 5.9440559440559444e-9 |
+| meanDwellUs         |    128695652.17391305 |             118400000 |
+| abstentionPrecision |                  null |   0.29411764705882354 |
+| abstentionRecall    |                     0 |                     1 |
+
+Reports: `scripts/service-understanding-benchmark/reports/phase-recognizer-v1.report.v1.{json,md}` and `heuristic-baseline-v1.report.v1.{json,md}`.
+
+Embedding ablation was not runnable as a distinct harness win: corpus is keyword-heavy, default profile keeps embeddings off, and no live embedding bridge exists. Deterministic `phase-recognizer-v1` report above is the calibration baseline.
+
+### Approved default
+
+**`phase-recognizer-v1-default`** — Slice A threshold pins retained (no retune; phase-recognizer already lower churn than baseline; F1 gap is expected vs keyword-oracle baseline on this fixture).
+
+| Field                  | Value                         |
+| ---------------------- | ----------------------------- |
+| `configVersion`        | `phase-recognizer-v1-default` |
+| `enterThreshold`       | 0.42                          |
+| `leaveThreshold`       | 0.28                          |
+| `minDwellUs`           | 2_000_000 (2s)                |
+| `abstentionMargin`     | 0.08                          |
+| `incumbencyBoost`      | 0.1                           |
+| `manualAnchorExpiryUs` | 120_000_000                   |
+| `embeddingEnabled`     | **false**                     |
+| `embeddingWeight`      | 0.12                          |
+| `maxHistoryEvents`     | 256                           |
+| `maxCandidateBuffer`   | 16                            |
+
+### Unsupported
+
+**Embedding-assisted profile** (`phase-recognizer-v1-embedding-unsupported`):
+
+- No unique harness win on the keyword-heavy synthetic corpus without a live embedding engine.
+- Default remains embeddings off (VRS-165 lyric semantic precedent).
+- **Explicit:** no live Transformers.js / ModelManager bridge in Slice C — future main-process injection only after a calibrated win.
+
+### Gates (Slice C)
+
+- `npm run typecheck` — pass
+- `npm run lint` — pass
+- `npx jest tests/unit/serviceUnderstanding --no-coverage` — 58 passed
+- Benchmarks above — recorded
+
+### Status
+
+Ticket remains **In review** until full-ticket implementation review / Complete.
+
+## Implementation Review — Slice C
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/174
+**Reviewers:** [Bugbot](e4e64392-5783-446c-895d-13f2599030b3), [dimensions](7ca75bef-87c1-4971-8712-d7fda78aebbd)
+**Overall:** **PASS** (all dimensions; embeddings OFF by default; Slice A parity on disabled path)
+**Bugbot:** no bugs
