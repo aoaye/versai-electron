@@ -130,7 +130,12 @@ export class HeuristicBaselineRecognizer implements ServiceUnderstandingRecogniz
     const phase = phaseFromText(segment.text) ?? this.phaseFromCurrentPlanItem() ?? 'UNCERTAIN'
     this.currentPhase = phase
     return [
-      this.prediction(segment.serviceUs, phase, [segment.id], phase === 'UNCERTAIN' ? 0.15 : 0.45)
+      this.prediction(
+        segment.startServiceUs,
+        phase,
+        [segment.id],
+        phase === 'UNCERTAIN' ? 0.15 : 0.45
+      )
     ]
   }
 

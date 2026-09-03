@@ -8,6 +8,7 @@ import {
   scorePhaseCase,
   SERVICE_UNDERSTANDING_SCENARIO_CLASSES,
   stableStringify,
+  toReplayTranscriptSegment,
   type ServiceUnderstandingFixtureBundle,
   type ServiceUnderstandingPrediction
 } from '../../../src/shared/serviceUnderstanding/replay'
@@ -173,17 +174,51 @@ describe('service-understanding replay Slice A', () => {
     expect(metrics.extraction.precision).toBeNull()
   })
 
-  it('treats UNCERTAIN predictions as abstention separate from classification error', () => {
-    const metrics = scorePhaseCase(
-      'abstain',
+  it('treats false abstention as FP and failed abstention as FN (lyric semantics)', () => {
+    const falseAbstention = scorePhaseCase(
+      'false-abstain',
       'uncertain',
       [prediction(0, 'UNCERTAIN')],
       [{ startServiceUs: 0, endServiceUs: 100, phase: 'SERMON' }]
     )
-    expect(metrics.microF1).toBeNull()
-    expect(metrics.abstentionPrecision).toBeNull()
-    expect(metrics.abstentionRecall).toBe(0)
-    expect(metrics.weights.abstentionFnUs).toBe(100)
+    expect(falseAbstention.microF1).toBeNull()
+    expect(falseAbstention.abstentionPrecision).toBe(0)
+    expect(falseAbstention.abstentionRecall).toBeNull()
+    expect(falseAbstention.weights.abstentionFpUs).toBe(100)
+    expect(falseAbstention.weights.abstentionFnUs).toBe(0)
+
+    const failedAbstention = scorePhaseCase(
+      'failed-abstain',
+      'uncertain',
+      [prediction(0, 'WORSHIP')],
+      [{ startServiceUs: 0, endServiceUs: 100, phase: 'UNCERTAIN' }]
+    )
+    expect(failedAbstention.abstentionPrecision).toBeNull()
+    expect(failedAbstention.abstentionRecall).toBe(0)
+    expect(failedAbstention.weights.abstentionFnUs).toBe(100)
+    expect(failedAbstention.weights.abstentionFpUs).toBe(0)
+  })
+
+  it('adapts VRS-218 TranscriptSegment fields onto the replay timeline', () => {
+    const replay = toReplayTranscriptSegment({
+      id: 'seg-1',
+      text: 'hello',
+      startServiceUs: 42,
+      endServiceUs: 99,
+      confidence: 0.8,
+      language: 'en',
+      supersedesSegmentId: null
+    })
+    expect(replay).toEqual({
+      id: 'seg-1',
+      startServiceUs: 42,
+      text: 'hello',
+      endServiceUs: 99,
+      confidence: 0.8,
+      language: 'en',
+      supersedesSegmentId: null
+    })
+    expect(toReplayTranscriptSegment({ ...replay, startServiceUs: null }).startServiceUs).toBe(0)
   })
 
   it('matches checked-in synthetic fixture bytes', () => {

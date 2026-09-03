@@ -30,6 +30,20 @@ function assertMonotonicServiceUs(
   }
 }
 
+function assertMonotonicStartServiceUs(
+  caseId: string,
+  events: { startServiceUs: number }[],
+  label: string
+): void {
+  for (let i = 1; i < events.length; i += 1) {
+    if (events[i]!.startServiceUs < events[i - 1]!.startServiceUs) {
+      throw new FixtureValidationError(
+        `${caseId}: ${label} startServiceUs must be non-decreasing (${events[i - 1]!.startServiceUs} → ${events[i]!.startServiceUs})`
+      )
+    }
+  }
+}
+
 export function assertValidPhaseGroundTruth(
   caseId: string,
   intervals: ServiceUnderstandingFixtureCase['groundTruthPhases']
@@ -81,9 +95,13 @@ export function parseFixtureBundle(
     }
     ids.add(fixtureCase.id)
     assertMonotonicServiceUs(fixtureCase.id, fixtureCase.factualEvents, 'factualEvents')
-    assertMonotonicServiceUs(fixtureCase.id, fixtureCase.transcriptSegments, 'transcriptSegments')
+    assertMonotonicStartServiceUs(
+      fixtureCase.id,
+      fixtureCase.transcriptSegments,
+      'transcriptSegments'
+    )
     if (fixtureCase.corrections) {
-      assertMonotonicServiceUs(fixtureCase.id, fixtureCase.corrections, 'corrections')
+      assertMonotonicStartServiceUs(fixtureCase.id, fixtureCase.corrections, 'corrections')
       for (const correction of fixtureCase.corrections) {
         if (!correction.supersedesSegmentId?.trim()) {
           throw new FixtureValidationError(

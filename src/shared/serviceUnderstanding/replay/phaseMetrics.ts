@@ -199,8 +199,10 @@ function scoreSegment(
   const predAbstain = prediction === 'UNCERTAIN'
 
   if (truthAbstain && predAbstain) weights.abstentionTpUs += durationUs
-  if (truthAbstain && !predAbstain) weights.abstentionFpUs += durationUs
-  if (!truthAbstain && predAbstain) weights.abstentionFnUs += durationUs
+  // Failed to abstain when truth is UNCERTAIN → FN (lyric / standard P/R).
+  if (truthAbstain && !predAbstain) weights.abstentionFnUs += durationUs
+  // Named truth but predicted UNCERTAIN → FP (false abstention).
+  if (!truthAbstain && predAbstain) weights.abstentionFpUs += durationUs
 
   if (!truthAbstain && !predAbstain) {
     weights.classifiedDurationUs += durationUs

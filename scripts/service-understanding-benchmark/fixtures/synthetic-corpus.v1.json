@@ -226,7 +226,7 @@
           "endServiceUs": 120000000,
           "id": "seg-worship",
           "language": "en",
-          "serviceUs": 90000000,
+          "startServiceUs": 90000000,
           "text": "we praise your name in worship"
         },
         {
@@ -234,7 +234,7 @@
           "endServiceUs": 800000000,
           "id": "seg-sermon",
           "language": "en",
-          "serviceUs": 700000000,
+          "startServiceUs": 700000000,
           "text": "today the sermon message is about grace"
         }
       ]
@@ -337,7 +337,7 @@
           "confidence": 0.4,
           "id": "seg-ambig",
           "language": "en",
-          "serviceUs": 10000000,
+          "startServiceUs": 10000000,
           "text": "and then we continue with the next thing"
         }
       ]
@@ -348,7 +348,7 @@
           "confidence": 0.9,
           "id": "seg-fixed",
           "language": "en",
-          "serviceUs": 25000000,
+          "startServiceUs": 25000000,
           "supersedesSegmentId": "seg-wrong",
           "text": "today the sermon message continues"
         }
@@ -393,7 +393,7 @@
           "confidence": 0.5,
           "id": "seg-wrong",
           "language": "en",
-          "serviceUs": 20000000,
+          "startServiceUs": 20000000,
           "text": "please stand for the offering now"
         }
       ]
@@ -462,7 +462,7 @@
           "endServiceUs": null,
           "id": "seg-open-end",
           "language": "en",
-          "serviceUs": 10000000,
+          "startServiceUs": 10000000,
           "text": "singing in worship together"
         }
       ]
@@ -524,7 +524,7 @@
           "confidence": 0.7,
           "id": "seg-adhoc-pray",
           "language": "en",
-          "serviceUs": 120000000,
+          "startServiceUs": 120000000,
           "text": "let us pray together now"
         }
       ]
@@ -682,14 +682,14 @@
           "confidence": 0.8,
           "id": "seg-inter-w",
           "language": "en",
-          "serviceUs": 10000000,
+          "startServiceUs": 10000000,
           "text": "lifting praise in worship"
         },
         {
           "confidence": 0.75,
           "id": "seg-inter-s",
           "language": "en",
-          "serviceUs": 35000000,
+          "startServiceUs": 35000000,
           "text": "the sermon teaching continues"
         }
       ]

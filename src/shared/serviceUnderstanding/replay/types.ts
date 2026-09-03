@@ -93,7 +93,8 @@ export interface ReplayServiceEvent {
 
 export interface ReplayTranscriptSegment {
   id: string
-  serviceUs: number
+  /** Aligns with VRS-218 `TranscriptSegment.startServiceUs`. */
+  startServiceUs: number
   text: string
   endServiceUs?: number | null
   confidence?: number | null
@@ -333,7 +334,7 @@ export const replayServiceEventSchema = z
 export const replayTranscriptSegmentSchema = z
   .object({
     id: z.string().min(1),
-    serviceUs: z.number().int().nonnegative(),
+    startServiceUs: z.number().int().nonnegative(),
     text: z.string(),
     endServiceUs: z.number().int().nonnegative().nullable().optional(),
     confidence: z.number().min(0).max(1).nullable().optional(),
@@ -342,11 +343,11 @@ export const replayTranscriptSegmentSchema = z
   })
   .strict()
   .superRefine((segment, context) => {
-    if (segment.endServiceUs != null && segment.endServiceUs < segment.serviceUs) {
+    if (segment.endServiceUs != null && segment.endServiceUs < segment.startServiceUs) {
       context.addIssue({
         code: 'custom',
         path: ['endServiceUs'],
-        message: 'endServiceUs must be >= serviceUs'
+        message: 'endServiceUs must be >= startServiceUs'
       })
     }
   })

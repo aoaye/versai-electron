@@ -108,7 +108,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-worship',
-          serviceUs: 90_000_000,
+          startServiceUs: 90_000_000,
           endServiceUs: 120_000_000,
           text: 'we praise your name in worship',
           confidence: 0.9,
@@ -116,7 +116,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
         },
         {
           id: 'seg-sermon',
-          serviceUs: 700_000_000,
+          startServiceUs: 700_000_000,
           endServiceUs: 800_000_000,
           text: 'today the sermon message is about grace',
           confidence: 0.85,
@@ -181,7 +181,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-ambig',
-          serviceUs: 10_000_000,
+          startServiceUs: 10_000_000,
           text: 'and then we continue with the next thing',
           confidence: 0.4,
           language: 'en'
@@ -211,7 +211,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-wrong',
-          serviceUs: 20_000_000,
+          startServiceUs: 20_000_000,
           text: 'please stand for the offering now',
           confidence: 0.5,
           language: 'en'
@@ -220,7 +220,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       corrections: [
         {
           id: 'seg-fixed',
-          serviceUs: 25_000_000,
+          startServiceUs: 25_000_000,
           text: 'today the sermon message continues',
           confidence: 0.9,
           language: 'en',
@@ -256,7 +256,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-open-end',
-          serviceUs: 10_000_000,
+          startServiceUs: 10_000_000,
           endServiceUs: null,
           text: 'singing in worship together',
           confidence: 0.8,
@@ -290,7 +290,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-adhoc-pray',
-          serviceUs: 120_000_000,
+          startServiceUs: 120_000_000,
           text: 'let us pray together now',
           confidence: 0.7,
           language: 'en'
@@ -373,14 +373,14 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
       transcriptSegments: [
         {
           id: 'seg-inter-w',
-          serviceUs: 10_000_000,
+          startServiceUs: 10_000_000,
           text: 'lifting praise in worship',
           confidence: 0.8,
           language: 'en'
         },
         {
           id: 'seg-inter-s',
-          serviceUs: 35_000_000,
+          startServiceUs: 35_000_000,
           text: 'the sermon teaching continues',
           confidence: 0.75,
           language: 'en'

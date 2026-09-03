@@ -67,13 +67,13 @@ export function buildTimeline(fixtureCase: ServiceUnderstandingFixtureCase): Rep
       factual
     })),
     ...fixtureCase.transcriptSegments.map((transcript, order) => ({
-      serviceUs: transcript.serviceUs,
+      serviceUs: transcript.startServiceUs,
       kind: 'transcript' as const,
       order,
       transcript
     })),
     ...(fixtureCase.corrections ?? []).map((correction, order) => ({
-      serviceUs: correction.serviceUs,
+      serviceUs: correction.startServiceUs,
       kind: 'correction' as const,
       order,
       correction

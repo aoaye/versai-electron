@@ -1,4 +1,5 @@
 export * from './types'
+export * from './adapters'
 export * from './validateFixture'
 export * from './virtualClockRunner'
 export * from './heuristicBaselineRecognizer'
