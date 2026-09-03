@@ -15,6 +15,7 @@ export {
 export {
   regenerateNoteSections,
   reapplyNoteOverrides,
+  matchPriorSection,
   type RegenerateNoteSectionsInput,
   type RegenerateNoteSectionsResult
 } from './regenerator'

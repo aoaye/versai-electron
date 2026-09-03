@@ -236,4 +236,48 @@ describe('serviceNotesRepository (VRS-225)', () => {
     expect(reverted.version).toBe(3)
     expect(reverted.status).toBe('DRAFT')
   })
+
+  it('revert_section override restores a section from a prior version', async () => {
+    const run = await seedRun()
+    await buildAndPersistNotes(run.id)
+    const v1 = await getCurrentNotes(run.id)
+    expect(v1).not.toBeNull()
+    const chunkV1 = v1!.document.sections.find((s) => s.level === 'CHUNK')!
+    const originalClaim = chunkV1.blocks.find((b) => b.kind === 'claim')
+    expect(originalClaim?.kind).toBe('claim')
+    if (originalClaim?.kind !== 'claim') throw new Error('expected claim')
+
+    // Create an immutable prior (v1 SUPERSEDED) and a new current DRAFT (v2).
+    await regenerateSection(run.id, [chunkV1.id])
+    const v2 = await getCurrentNotes(run.id)
+    expect(v2?.version).toBe(2)
+    const chunkV2 = v2!.document.sections.find((s) => s.level === 'CHUNK')!
+
+    await appendNoteOverride(run.id, {
+      kind: 'edit_claim',
+      targetClaimId: originalClaim.claim.id,
+      payload: { text: 'Mutated claim text' }
+    })
+    const edited = await getCurrentNotes(run.id)
+    const editedClaim = edited!.document.sections
+      .flatMap((s) => s.blocks)
+      .find((b) => b.kind === 'claim' && b.claim.id === originalClaim.claim.id)
+    expect(editedClaim?.kind).toBe('claim')
+    if (editedClaim?.kind !== 'claim') throw new Error('expected claim')
+    expect(editedClaim.claim.text).toBe('Mutated claim text')
+
+    await appendNoteOverride(run.id, {
+      kind: 'revert_section',
+      targetSectionId: chunkV2.id,
+      payload: { fromVersion: 1 }
+    })
+
+    const after = await getCurrentNotes(run.id)
+    expect(after?.version).toBe(2)
+    const restored = after!.document.sections.find((s) => s.id === chunkV2.id)!
+    const restoredClaim = restored.blocks.find((b) => b.kind === 'claim')
+    expect(restoredClaim?.kind).toBe('claim')
+    if (restoredClaim?.kind !== 'claim') throw new Error('expected claim')
+    expect(restoredClaim.claim.text).toBe(originalClaim.claim.text)
+  })
 })

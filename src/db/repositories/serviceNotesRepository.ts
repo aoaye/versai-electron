@@ -13,6 +13,7 @@ import {
   exportNotesJson,
   exportNotesMarkdown,
   mergeNotesPolicy,
+  matchPriorSection,
   regenerateNoteSections,
   reapplyNoteOverrides,
   validateNoteDocument,
@@ -450,6 +451,50 @@ export async function getNoteSummary(serviceRunId: string): Promise<NoteVersionS
   }
 }
 
+function loadVersionByNumber(serviceRunId: string, versionNumber: number): NoteVersion | null {
+  const db = getDb()
+  const row = db
+    .select()
+    .from(serviceNoteVersions)
+    .where(
+      and(
+        eq(serviceNoteVersions.serviceRunId, serviceRunId),
+        eq(serviceNoteVersions.version, versionNumber)
+      )
+    )
+    .get()
+  return row ? mapVersion(row) : null
+}
+
+/**
+ * Restore one section from a prior immutable version onto the current DRAFT document.
+ * Matches by section id / packId / overlapping window / level (same as regenerator).
+ */
+function applyRevertSection(
+  current: NoteVersion,
+  targetSectionId: string,
+  fromVersionNumber: number
+): ServiceNoteDocument {
+  const source = loadVersionByNumber(current.serviceRunId, fromVersionNumber)
+  if (!source) throw new Error(`Note version ${fromVersionNumber} not found`)
+
+  const currentSection = current.document.sections.find((s) => s.id === targetSectionId)
+  if (!currentSection) throw new Error('Target section not found in current notes')
+
+  const sourceSection =
+    source.document.sections.find((s) => s.id === targetSectionId) ??
+    matchPriorSection(source.document.sections, currentSection, new Set())
+  if (!sourceSection) throw new Error('Target section not found in source version')
+
+  return {
+    ...current.document,
+    status: 'DRAFT',
+    sections: current.document.sections.map((section) =>
+      section.id === targetSectionId ? structuredClone(sourceSection) : section
+    )
+  }
+}
+
 export async function appendNoteOverride(
   serviceRunId: string,
   input: AppendNoteOverrideRepoInput
@@ -460,6 +505,7 @@ export async function appendNoteOverride(
   const db = getDb()
   const id = randomUUID()
   const now = new Date()
+  const payload = input.payload ?? {}
   db.insert(serviceNoteOverrides)
     .values({
       id,
@@ -468,23 +514,38 @@ export async function appendNoteOverride(
       kind: input.kind,
       targetSectionId: input.targetSectionId ?? null,
       targetClaimId: input.targetClaimId ?? null,
-      payloadJson: JSON.stringify(input.payload ?? {}),
+      payloadJson: JSON.stringify(payload),
       createdAt: now
     })
     .run()
 
   // Apply mutable review ops onto the current DRAFT document in-place when still DRAFT.
-  if (current.status === 'DRAFT' && input.kind !== 'accept' && input.kind !== 'revert_section') {
-    const override: NoteOverride = {
-      id,
-      noteVersionId: current.id,
-      kind: input.kind,
-      targetSectionId: input.targetSectionId ?? null,
-      targetClaimId: input.targetClaimId ?? null,
-      payload: input.payload ?? {},
-      createdAt: now
+  if (current.status === 'DRAFT' && input.kind !== 'accept') {
+    let nextDoc: ServiceNoteDocument
+    if (input.kind === 'revert_section') {
+      if (!input.targetSectionId) {
+        throw new Error('revert_section requires targetSectionId')
+      }
+      const fromVersion =
+        typeof payload.fromVersion === 'number' && Number.isInteger(payload.fromVersion)
+          ? payload.fromVersion
+          : current.version - 1
+      if (fromVersion < 1) {
+        throw new Error('No prior version to revert section from')
+      }
+      nextDoc = applyRevertSection(current, input.targetSectionId, fromVersion)
+    } else {
+      const override: NoteOverride = {
+        id,
+        noteVersionId: current.id,
+        kind: input.kind,
+        targetSectionId: input.targetSectionId ?? null,
+        targetClaimId: input.targetClaimId ?? null,
+        payload,
+        createdAt: now
+      }
+      nextDoc = reapplyNoteOverrides(current.document, [override])
     }
-    const nextDoc = reapplyNoteOverrides(current.document, [override])
     db.update(serviceNoteVersions)
       .set({ documentJson: JSON.stringify(nextDoc) })
       .where(eq(serviceNoteVersions.id, current.id))

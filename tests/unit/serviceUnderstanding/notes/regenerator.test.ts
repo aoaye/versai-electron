@@ -123,4 +123,82 @@ describe('note regenerator (VRS-225)', () => {
       manuals.some((b) => b.kind === 'manual_locked' && b.manual.text === 'Operator locked prose')
     ).toBe(true)
   })
+
+  it('preserves manuals when pack ids reindex and does not duplicate sections', () => {
+    const policy = mergeNotesPolicy()
+    const prior = draftServiceNotes({
+      serviceRunId: 'run-1',
+      packs: [
+        {
+          id: 'pack-chunk-0-0-10000000',
+          level: 'CHUNK',
+          startServiceUs: 0,
+          endServiceUs: 10_000_000,
+          phase: 'SERMON',
+          allowlistedEvidenceIds: ['seg-1'],
+          tipSnippets: [
+            {
+              segmentId: 'seg-1',
+              text: 'Original claim source.',
+              startServiceUs: 1_000_000,
+              endServiceUs: 2_000_000
+            }
+          ],
+          topicOccurrenceIds: [],
+          factOccurrenceIds: []
+        }
+      ],
+      facts: [],
+      policy
+    })
+    const chunk = prior.sections.find((s) => s.level === 'CHUNK')!
+    const locked = reapplyNoteOverrides(prior, [
+      {
+        id: 'ov-lock',
+        noteVersionId: 'v1',
+        kind: 'lock_manual',
+        targetSectionId: chunk.id,
+        payload: { text: 'Survives reindex' },
+        createdAt: new Date()
+      }
+    ])
+
+    // Pack id index shifts (0 → 1) while the time window stays the same.
+    const { document, preservedManualBlockIds } = regenerateNoteSections({
+      priorDocument: locked,
+      sectionIds: [chunk.id],
+      packs: [
+        {
+          id: 'pack-chunk-1-0-10000000',
+          level: 'CHUNK',
+          startServiceUs: 0,
+          endServiceUs: 10_000_000,
+          phase: 'SERMON',
+          allowlistedEvidenceIds: ['seg-1'],
+          tipSnippets: [
+            {
+              segmentId: 'seg-1',
+              text: 'New tip after reindex.',
+              startServiceUs: 1_000_000,
+              endServiceUs: 2_000_000
+            }
+          ],
+          topicOccurrenceIds: [],
+          factOccurrenceIds: []
+        }
+      ],
+      facts: [],
+      policy
+    })
+
+    expect(preservedManualBlockIds.length).toBeGreaterThan(0)
+    expect(document.sections.filter((s) => s.level === 'CHUNK')).toHaveLength(1)
+    expect(document.sections.filter((s) => s.level === 'SERMON')).toHaveLength(1)
+    expect(document.sections.filter((s) => s.level === 'SERVICE')).toHaveLength(1)
+    expect(
+      document.sections
+        .flatMap((s) => s.blocks)
+        .some((b) => b.kind === 'manual_locked' && b.manual.text === 'Survives reindex')
+    ).toBe(true)
+  })
 })

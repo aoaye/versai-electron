@@ -69,6 +69,16 @@
 - Quality gates: typecheck clean; lint clean; VRS-225 suites green. Full `npm test` green aside from one unrelated DisplayTemplateEditor timeout flake (re-run passed).
 - Ticket status → In review; AC checked.
 
+## Implementation review (iteration 1)
+
+**Bugbot** — CHANGES_REQUIRED → fixed:
+
+1. Regenerator early-returned when section ids changed after pack reindex, dropping `manual_locked` blocks — match by id/packId/overlapping window/level before merging manuals.
+2. Prior-only section append after reindex duplicated CHUNK/SERMON/SERVICE — rebuilt draft is now the authoritative hierarchy; unmatched priors are dropped.
+3. `revert_section` override was accepted but not applied — repository now restores the target section from `payload.fromVersion` (default: previous version).
+
+**Security review** — PASS (no medium+ findings). IPC operator-gated; exports in-memory only; no Live/publish/email.
+
 ## Implementation notes
 
 - Deterministic path is production (`structuredNotesEnabled: false`).

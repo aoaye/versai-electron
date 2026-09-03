@@ -24,8 +24,101 @@ export interface RegenerateNoteSectionsResult {
   preservedManualBlockIds: string[]
 }
 
+function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd
+}
+
 function collectManualLocked(section: NoteSection): NoteBlock[] {
   return section.blocks.filter((b) => b.kind === 'manual_locked')
+}
+
+/**
+ * Resolve a rebuilt section to a prior section even when pack indices / section ids shift.
+ * Marks the matched prior id in `usedPriorIds` so each prior is consumed at most once.
+ */
+export function matchPriorSection(
+  priorSections: readonly NoteSection[],
+  section: NoteSection,
+  usedPriorIds: ReadonlySet<string>
+): NoteSection | undefined {
+  const available = priorSections.filter((s) => !usedPriorIds.has(s.id))
+
+  const byId = available.find((s) => s.id === section.id)
+  if (byId) return byId
+
+  if (section.packId != null) {
+    const byPack = available.find((s) => s.packId === section.packId)
+    if (byPack) return byPack
+  }
+
+  if (section.level === 'CHUNK') {
+    const byWindow = available.find(
+      (s) =>
+        s.level === 'CHUNK' &&
+        overlaps(s.startServiceUs, s.endServiceUs, section.startServiceUs, section.endServiceUs)
+    )
+    if (byWindow) return byWindow
+  }
+
+  if (section.level === 'SERMON' || section.level === 'SERVICE') {
+    return available.find((s) => s.level === section.level)
+  }
+
+  return undefined
+}
+
+function expandTargets(
+  sectionIds: ReadonlySet<string>,
+  priorDocument: ServiceNoteDocument,
+  rebuilt: ServiceNoteDocument
+): Set<string> {
+  if (sectionIds.size === 0) return new Set()
+  const expanded = new Set(sectionIds)
+
+  for (const prior of priorDocument.sections) {
+    if (!sectionIds.has(prior.id) && !(prior.packId != null && sectionIds.has(prior.packId))) {
+      continue
+    }
+    expanded.add(prior.id)
+    if (prior.packId) expanded.add(prior.packId)
+
+    for (const rebuiltSection of rebuilt.sections) {
+      if (rebuiltSection.id === prior.id) {
+        expanded.add(rebuiltSection.id)
+        continue
+      }
+      if (
+        prior.packId != null &&
+        rebuiltSection.packId != null &&
+        prior.packId === rebuiltSection.packId
+      ) {
+        expanded.add(rebuiltSection.id)
+        expanded.add(rebuiltSection.packId)
+        continue
+      }
+      if (
+        prior.level === 'CHUNK' &&
+        rebuiltSection.level === 'CHUNK' &&
+        overlaps(
+          prior.startServiceUs,
+          prior.endServiceUs,
+          rebuiltSection.startServiceUs,
+          rebuiltSection.endServiceUs
+        )
+      ) {
+        expanded.add(rebuiltSection.id)
+        if (rebuiltSection.packId) expanded.add(rebuiltSection.packId)
+      }
+      if (
+        (prior.level === 'SERMON' || prior.level === 'SERVICE') &&
+        rebuiltSection.level === prior.level
+      ) {
+        expanded.add(rebuiltSection.id)
+      }
+    }
+  }
+
+  return expanded
 }
 
 function applyOverrides(
@@ -100,6 +193,9 @@ function applyOverrides(
         }
       })
     }
+
+    // revert_section is applied once in the repository (restores from a prior version).
+    // Replaying it during regenerate would be ambiguous after pack reindex.
   }
 
   return { ...document, sections }
@@ -108,6 +204,10 @@ function applyOverrides(
 /**
  * Regenerate selected sections from packs while preserving manual_locked blocks.
  * Creates a new document version content (caller persists as a new DB version).
+ *
+ * The rebuilt draft is the authoritative hierarchy — prior sections are matched by
+ * id / packId / overlapping window / level so manuals survive pack reindex, and
+ * unmatched prior sections are dropped (no duplicate CHUNK/SERMON/SERVICE rows).
  */
 export function regenerateNoteSections(
   input: RegenerateNoteSectionsInput
@@ -124,33 +224,28 @@ export function regenerateNoteSections(
     documentId: priorDocument.id
   })
 
-  const priorById = new Map(priorDocument.sections.map((s) => [s.id, s]))
-  const rebuiltById = new Map(rebuilt.sections.map((s) => [s.id, s]))
+  const expandedTargets = expandTargets(target, priorDocument, rebuilt)
+  const usedPriorIds = new Set<string>()
 
   const mergedSections: NoteSection[] = rebuilt.sections.map((section) => {
-    const prior = priorById.get(section.id)
-    if (!prior) return section
+    const prior = matchPriorSection(priorDocument.sections, section, usedPriorIds)
+    if (prior) usedPriorIds.add(prior.id)
 
     const shouldRegen =
-      target.size === 0 ||
-      target.has(section.id) ||
-      (section.level === 'CHUNK' && section.packId != null && target.has(section.packId))
+      expandedTargets.size === 0 ||
+      expandedTargets.has(section.id) ||
+      (prior != null && expandedTargets.has(prior.id)) ||
+      (section.packId != null && expandedTargets.has(section.packId)) ||
+      (prior?.packId != null && expandedTargets.has(prior.packId))
 
-    if (!shouldRegen) {
+    if (prior && !shouldRegen) {
       return structuredClone(prior)
     }
 
-    const locked = collectManualLocked(prior)
-    for (const block of locked) {
+    const lockedFromPrior = prior ? collectManualLocked(prior) : []
+    for (const block of lockedFromPrior) {
       if (block.kind === 'manual_locked') preservedManualBlockIds.push(block.manual.id)
     }
-
-    // Prefer matching by packId / level when ids change across regenerations.
-    const byPack =
-      section.packId != null
-        ? [...priorById.values()].find((s) => s.packId === section.packId)
-        : undefined
-    const lockedFromPrior = collectManualLocked(byPack ?? prior)
 
     const withoutDupManual = section.blocks.filter((b) => b.kind !== 'manual_locked')
     return {
@@ -158,13 +253,6 @@ export function regenerateNoteSections(
       blocks: [...withoutDupManual, ...lockedFromPrior.map((b) => structuredClone(b))]
     }
   })
-
-  // Keep prior-only sections that were not regenerated (e.g. operator-added).
-  for (const prior of priorDocument.sections) {
-    if (rebuiltById.has(prior.id)) continue
-    if (target.has(prior.id)) continue
-    mergedSections.push(structuredClone(prior))
-  }
 
   let document: ServiceNoteDocument = {
     ...rebuilt,
