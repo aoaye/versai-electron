@@ -16,9 +16,10 @@ npm run benchmark:service-understanding -- --measurement disabled
 # Custom fixture / output
 npm run benchmark:service-understanding -- --fixture /path/to/corpus.json --out /tmp/su-reports
 
-# Local consented corpus (never the checked-in fixtures path)
+# Local consented corpus (never the checked-in fixtures path).
+# Prefer scripts/service-understanding-benchmark/local/ (gitignored) for private datasets.
 npm run benchmark:service-understanding -- \
-  --fixture /path/to/local-consented.json \
+  --fixture scripts/service-understanding-benchmark/local/example.json \
   --allow-local-consented \
   --out /tmp/su-local
 

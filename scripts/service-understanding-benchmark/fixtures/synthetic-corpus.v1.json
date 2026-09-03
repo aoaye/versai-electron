@@ -135,27 +135,35 @@
         {
           "claimText": "sermon is about grace",
           "endServiceUs": 800000000,
-          "evidenceSegmentIds": ["seg-sermon"],
+          "evidenceSegmentIds": [
+            "seg-sermon"
+          ],
           "id": "fact-grace",
           "startServiceUs": 700000000
         },
         {
           "claimText": "congregation praised during worship",
           "endServiceUs": 120000000,
-          "evidenceSegmentIds": ["seg-worship"],
+          "evidenceSegmentIds": [
+            "seg-worship"
+          ],
           "id": "fact-worship-praise",
           "startServiceUs": 90000000
         }
       ],
       "groundTruthNotes": [
         {
-          "citedEvidenceIds": ["seg-sermon"],
+          "citedEvidenceIds": [
+            "seg-sermon"
+          ],
           "claimText": "sermon is about grace",
           "noteId": "note-grace",
           "unsupported": false
         },
         {
-          "citedEvidenceIds": ["seg-missing"],
+          "citedEvidenceIds": [
+            "seg-missing"
+          ],
           "claimText": "unrelated claim without service evidence",
           "noteId": "note-unsupported",
           "unsupported": true

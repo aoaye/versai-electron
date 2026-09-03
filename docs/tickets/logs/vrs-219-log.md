@@ -231,3 +231,12 @@ passed on re-run); `benchmark:validate` pass; full-corpus `--measurement disable
 **Baseline (disabled measurement, heuristic-baseline-v1):** microF1 ≈ 0.998, macroF1 ≈ 0.997,
 extraction P/R = 1/1 on labelled case, note citationCoverage/unsupportedClaimRate = 0.5/0.5,
 topic labelAccuracy = 0 (baseline emits null topicId), resources null.
+
+## Implementation Review — Iteration 3 (Slice B)
+
+**Date:** 2026-09-03  
+**Overall:** CHANGES_REQUIRED → fixed
+
+1. Regenerated `synthetic-corpus.v1.json` via `stableStringify`; prettierignore that fixture so lint-staged cannot rewrite byte parity.
+2. Added `scripts/service-understanding-benchmark/local/` to `.gitignore`; README points private corpora there.
+3. Re-verified: serviceUnderstanding 22/22, `benchmark --validate-only`, typecheck, lint.
