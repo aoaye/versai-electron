@@ -1,0 +1,707 @@
+{
+  "cases": [
+    {
+      "description": "Synthetic Sunday flow covering major named phases",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SERVICE_STARTED",
+          "id": "ev-start",
+          "payload": {
+            "payloadVersion": 1,
+            "planId": "plan-sunday",
+            "startSource": "EXPLICIT",
+            "title": "Sunday service"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-worship",
+          "payload": {
+            "itemId": "item-worship",
+            "itemType": "song",
+            "payloadVersion": 1,
+            "title": "Opening worship song"
+          },
+          "serviceUs": 60000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SONG_STARTED",
+          "id": "ev-song-start",
+          "payload": {
+            "itemId": "item-worship",
+            "payloadVersion": 1,
+            "title": "Opening worship song"
+          },
+          "serviceUs": 60000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-prayer",
+          "payload": {
+            "itemId": "item-prayer",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Opening prayer"
+          },
+          "serviceUs": 300000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-announce",
+          "payload": {
+            "itemId": "item-announce",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Announcements"
+          },
+          "serviceUs": 420000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-offering",
+          "payload": {
+            "itemId": "item-offering",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Offering"
+          },
+          "serviceUs": 540000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-sermon",
+          "payload": {
+            "itemId": "item-sermon",
+            "itemType": "scripture",
+            "payloadVersion": 1,
+            "title": "Sermon message"
+          },
+          "serviceUs": 660000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-communion",
+          "payload": {
+            "itemId": "item-communion",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Communion"
+          },
+          "serviceUs": 1200000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "ev-ministry",
+          "payload": {
+            "itemId": "item-ministry",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Ministry response"
+          },
+          "serviceUs": 1400000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SERVICE_ENDED",
+          "id": "ev-end",
+          "payload": {
+            "payloadVersion": 1,
+            "reason": "EXPLICIT"
+          },
+          "serviceUs": 1600000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 60000000,
+          "phase": "PRE_SERVICE",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 300000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 60000000
+        },
+        {
+          "endServiceUs": 420000000,
+          "phase": "PRAYER",
+          "startServiceUs": 300000000
+        },
+        {
+          "endServiceUs": 540000000,
+          "phase": "ANNOUNCEMENTS",
+          "startServiceUs": 420000000
+        },
+        {
+          "endServiceUs": 660000000,
+          "phase": "OFFERING",
+          "startServiceUs": 540000000
+        },
+        {
+          "endServiceUs": 1200000000,
+          "phase": "SERMON",
+          "startServiceUs": 660000000
+        },
+        {
+          "endServiceUs": 1400000000,
+          "phase": "COMMUNION",
+          "startServiceUs": 1200000000
+        },
+        {
+          "endServiceUs": 1600000000,
+          "phase": "MINISTRY",
+          "startServiceUs": 1400000000
+        }
+      ],
+      "id": "phase-coverage-sunday",
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-pre",
+            "title": "Pre-service countdown",
+            "type": "other"
+          },
+          {
+            "id": "item-worship",
+            "title": "Opening worship song",
+            "type": "song"
+          },
+          {
+            "id": "item-prayer",
+            "title": "Opening prayer",
+            "type": "other"
+          },
+          {
+            "id": "item-announce",
+            "title": "Announcements",
+            "type": "other"
+          },
+          {
+            "id": "item-offering",
+            "title": "Offering",
+            "type": "other"
+          },
+          {
+            "id": "item-sermon",
+            "title": "Sermon message",
+            "type": "scripture"
+          },
+          {
+            "id": "item-communion",
+            "title": "Communion",
+            "type": "other"
+          },
+          {
+            "id": "item-ministry",
+            "title": "Ministry response",
+            "type": "other"
+          }
+        ],
+        "planId": "plan-sunday"
+      },
+      "scenarioClass": "phase_coverage",
+      "transcriptSegments": [
+        {
+          "confidence": 0.9,
+          "endServiceUs": 120000000,
+          "id": "seg-worship",
+          "language": "en",
+          "serviceUs": 90000000,
+          "text": "we praise your name in worship"
+        },
+        {
+          "confidence": 0.85,
+          "endServiceUs": 800000000,
+          "id": "seg-sermon",
+          "language": "en",
+          "serviceUs": 700000000,
+          "text": "today the sermon message is about grace"
+        }
+      ]
+    },
+    {
+      "description": "Very short dwell between worship and prayer",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "st-w",
+          "payload": {
+            "itemId": "item-w",
+            "itemType": "song",
+            "payloadVersion": 1,
+            "title": "Worship song"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "st-p",
+          "payload": {
+            "itemId": "item-p",
+            "itemType": "other",
+            "payloadVersion": 1,
+            "title": "Prayer"
+          },
+          "serviceUs": 5000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 5000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 20000000,
+          "phase": "PRAYER",
+          "startServiceUs": 5000000
+        }
+      ],
+      "id": "short-transition-worship-prayer",
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-w",
+            "title": "Worship song",
+            "type": "song"
+          },
+          {
+            "id": "item-p",
+            "title": "Prayer",
+            "type": "other"
+          }
+        ],
+        "planId": "plan-short"
+      },
+      "scenarioClass": "short_transition",
+      "transcriptSegments": []
+    },
+    {
+      "description": "Ambiguous transcript with no clear phase cue",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SERVICE_STARTED",
+          "id": "unc-start",
+          "payload": {
+            "payloadVersion": 1,
+            "planId": null,
+            "startSource": "FIRST_LIVE",
+            "title": "Ad-hoc"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 10000000,
+          "phase": "PRE_SERVICE",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 60000000,
+          "phase": "UNCERTAIN",
+          "startServiceUs": 10000000
+        }
+      ],
+      "id": "uncertain-weak-evidence",
+      "planSnapshot": null,
+      "scenarioClass": "uncertain",
+      "transcriptSegments": [
+        {
+          "confidence": 0.4,
+          "id": "seg-ambig",
+          "language": "en",
+          "serviceUs": 10000000,
+          "text": "and then we continue with the next thing"
+        }
+      ]
+    },
+    {
+      "corrections": [
+        {
+          "confidence": 0.9,
+          "id": "seg-fixed",
+          "language": "en",
+          "serviceUs": 25000000,
+          "supersedesSegmentId": "seg-wrong",
+          "text": "today the sermon message continues"
+        }
+      ],
+      "description": "Transcript correction supersedes a wrong initial segment",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "corr-agenda",
+          "payload": {
+            "itemId": "item-sermon",
+            "itemType": "scripture",
+            "payloadVersion": 1,
+            "title": "Sermon"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 100000000,
+          "phase": "SERMON",
+          "startServiceUs": 0
+        }
+      ],
+      "id": "corrections-supersession",
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-sermon",
+            "title": "Sermon",
+            "type": "scripture"
+          }
+        ],
+        "planId": "plan-corr"
+      },
+      "scenarioClass": "corrections",
+      "transcriptSegments": [
+        {
+          "confidence": 0.5,
+          "id": "seg-wrong",
+          "language": "en",
+          "serviceUs": 20000000,
+          "text": "please stand for the offering now"
+        }
+      ]
+    },
+    {
+      "description": "Transcript gap with null endServiceUs — no fabricated continuity",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SONG_STARTED",
+          "id": "gap-w",
+          "payload": {
+            "itemId": "item-w",
+            "payloadVersion": 1,
+            "title": "Worship"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "gap-s",
+          "payload": {
+            "itemId": "item-s",
+            "itemType": "scripture",
+            "payloadVersion": 1,
+            "title": "Sermon message"
+          },
+          "serviceUs": 200000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 100000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 400000000,
+          "phase": "SERMON",
+          "startServiceUs": 200000000
+        }
+      ],
+      "id": "gaps-null-end",
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-w",
+            "title": "Worship",
+            "type": "song"
+          },
+          {
+            "id": "item-s",
+            "title": "Sermon message",
+            "type": "scripture"
+          }
+        ],
+        "planId": "plan-gaps"
+      },
+      "scenarioClass": "gaps",
+      "transcriptSegments": [
+        {
+          "confidence": 0.8,
+          "endServiceUs": null,
+          "id": "seg-open-end",
+          "language": "en",
+          "serviceUs": 10000000,
+          "text": "singing in worship together"
+        }
+      ]
+    },
+    {
+      "description": "Ad-hoc service with null planId and empty plan cues",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SERVICE_STARTED",
+          "id": "adhoc-start",
+          "payload": {
+            "payloadVersion": 1,
+            "planId": null,
+            "startSource": "RECORDING",
+            "title": "Spontaneous gathering"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SONG_STARTED",
+          "id": "adhoc-song",
+          "payload": {
+            "itemId": "improvised-song",
+            "payloadVersion": 1,
+            "title": "Spontaneous worship song"
+          },
+          "serviceUs": 50000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 50000000,
+          "phase": "PRE_SERVICE",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 120000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 50000000
+        },
+        {
+          "endServiceUs": 200000000,
+          "phase": "PRAYER",
+          "startServiceUs": 120000000
+        }
+      ],
+      "id": "ad-hoc-no-plan",
+      "planSnapshot": {
+        "items": [],
+        "planId": null
+      },
+      "scenarioClass": "ad_hoc",
+      "transcriptSegments": [
+        {
+          "confidence": 0.7,
+          "id": "seg-adhoc-pray",
+          "language": "en",
+          "serviceUs": 120000000,
+          "text": "let us pray together now"
+        }
+      ]
+    },
+    {
+      "description": "Operator skips planned prayer and jumps to sermon",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "dev-w",
+          "payload": {
+            "itemId": "item-w",
+            "itemType": "song",
+            "payloadVersion": 1,
+            "title": "Worship song"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "AGENDA_ITEM_DISPLAYED",
+          "id": "dev-s",
+          "payload": {
+            "itemId": "item-s",
+            "itemType": "scripture",
+            "payloadVersion": 1,
+            "title": "Sermon message"
+          },
+          "serviceUs": 100000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 100000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 500000000,
+          "phase": "SERMON",
+          "startServiceUs": 100000000
+        }
+      ],
+      "id": "plan-deviation-skip-reorder",
+      "operatorPhaseAnchors": [
+        {
+          "id": "anchor-sermon",
+          "phase": "SERMON",
+          "serviceUs": 100000000
+        }
+      ],
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-w",
+            "title": "Worship song",
+            "type": "song"
+          },
+          {
+            "id": "item-p",
+            "title": "Prayer",
+            "type": "other"
+          },
+          {
+            "id": "item-s",
+            "title": "Sermon message",
+            "type": "scripture"
+          }
+        ],
+        "planId": "plan-dev"
+      },
+      "scenarioClass": "plan_deviation",
+      "transcriptSegments": []
+    },
+    {
+      "description": "Interleaved song and scripture cues during a mixed segment",
+      "factualEvents": [
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SONG_STARTED",
+          "id": "int-song",
+          "payload": {
+            "itemId": "item-w",
+            "payloadVersion": 1,
+            "title": "Worship song"
+          },
+          "serviceUs": 0,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SLIDE_DISPLAYED",
+          "id": "int-slide",
+          "payload": {
+            "itemId": "item-s",
+            "payloadVersion": 1,
+            "slideId": "slide-scripture",
+            "textPreview": "sermon scripture reading"
+          },
+          "serviceUs": 30000000,
+          "source": "OPERATOR"
+        },
+        {
+          "dataLevel": "FACTUAL",
+          "eventType": "SONG_STARTED",
+          "id": "int-song2",
+          "payload": {
+            "itemId": "item-w",
+            "payloadVersion": 1,
+            "title": "Worship song"
+          },
+          "serviceUs": 40000000,
+          "source": "OPERATOR"
+        }
+      ],
+      "groundTruthPhases": [
+        {
+          "endServiceUs": 30000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 0
+        },
+        {
+          "endServiceUs": 40000000,
+          "phase": "SERMON",
+          "startServiceUs": 30000000
+        },
+        {
+          "endServiceUs": 80000000,
+          "phase": "WORSHIP",
+          "startServiceUs": 40000000
+        }
+      ],
+      "id": "interleave-worship-sermon-cues",
+      "planSnapshot": {
+        "items": [
+          {
+            "id": "item-w",
+            "title": "Worship song",
+            "type": "song"
+          },
+          {
+            "id": "item-s",
+            "title": "Sermon scripture",
+            "type": "scripture"
+          }
+        ],
+        "planId": "plan-inter"
+      },
+      "scenarioClass": "interleave",
+      "transcriptSegments": [
+        {
+          "confidence": 0.8,
+          "id": "seg-inter-w",
+          "language": "en",
+          "serviceUs": 10000000,
+          "text": "lifting praise in worship"
+        },
+        {
+          "confidence": 0.75,
+          "id": "seg-inter-s",
+          "language": "en",
+          "serviceUs": 35000000,
+          "text": "the sermon teaching continues"
+        }
+      ]
+    }
+  ],
+  "provenance": {
+    "createdAt": "2026-09-03T00:00:00.000Z",
+    "description": "Licence-safe synthetic service-understanding corpus for CI regression (VRS-219 Slice A)",
+    "language": "en",
+    "licence": "CC0-1.0",
+    "retentionExportPolicy": "ci-synthetic-no-export-restriction",
+    "source": "synthetic"
+  },
+  "version": 1
+}
