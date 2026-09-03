@@ -1,5 +1,6 @@
 export * from './types'
 export * from './policy'
+export * from './embeddingScorer'
 export * from './evidenceScorer'
 export * from './recognizer'
 export * from './adapter'

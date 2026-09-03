@@ -1,7 +1,14 @@
 import { PHASE_RECOGNIZER_VERSION } from './types'
 
-/** Pinned default profile string for Slice A (calibration in Slice C). */
+/** Pinned default profile (deterministic evidence; embeddings off). */
 export const PHASE_RECOGNIZER_CONFIG_VERSION = 'phase-recognizer-v1-default' as const
+
+/**
+ * Docs / future profile id for an embedding-assisted recognizer.
+ * Not wired in Slice C — synthetic corpus is keyword-heavy and showed no unique harness win.
+ */
+export const PHASE_RECOGNIZER_EMBEDDING_CONFIG_VERSION =
+  'phase-recognizer-v1-embedding-unsupported' as const
 
 export interface ServicePhasePolicy {
   recognizerVersion: typeof PHASE_RECOGNIZER_VERSION
@@ -18,6 +25,16 @@ export interface ServicePhasePolicy {
   incumbencyBoost: number
   /** How long a manual operator anchor forces the phase (µs). */
   manualAnchorExpiryUs: number
+  /**
+   * When false (default), transcript embedding signals are never emitted even if a
+   * scorer is injected — VRS-165 lyric semanticEnabled precedent.
+   */
+  embeddingEnabled: boolean
+  /**
+   * Scales cosine-like scorer output into an embeddingTerm signal weight.
+   * Ignored when embeddingEnabled is false.
+   */
+  embeddingWeight: number
   maxHistoryEvents: number
   maxCandidateBuffer: number
 }
@@ -32,6 +49,8 @@ export const DEFAULT_SERVICE_PHASE_POLICY: ServicePhasePolicy = {
   abstentionMargin: 0.08,
   incumbencyBoost: 0.1,
   manualAnchorExpiryUs: 120_000_000,
+  embeddingEnabled: false,
+  embeddingWeight: 0.12,
   maxHistoryEvents: 256,
   maxCandidateBuffer: 16
 }

@@ -14,6 +14,7 @@ export type PhaseEvidenceSignalKind =
   | 'songBoundary'
   | 'slideText'
   | 'transcriptWindow'
+  | 'embeddingTerm'
   | 'serviceLifecycle'
   | 'manualAnchor'
 
@@ -92,6 +93,7 @@ export const phaseScoreComponentSchema = z
       'songBoundary',
       'slideText',
       'transcriptWindow',
+      'embeddingTerm',
       'serviceLifecycle',
       'manualAnchor'
     ]),
