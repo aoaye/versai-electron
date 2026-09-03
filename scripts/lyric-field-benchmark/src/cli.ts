@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { evaluateLyricFieldCalibration } from '../../../src/shared/lyricTracking/automation/evaluateFieldCalibration.ts'
 import { evaluateLyricAutoSelectGates } from '../../../src/shared/lyricTracking/automation/evaluateLyricAutoSelectGates.ts'
+import { evaluateLyricAutoDisplayGates } from '../../../src/shared/lyricTracking/automation/evaluateLyricAutoDisplayGates.ts'
 import { LYRIC_WORSHIP_CONDITIONS } from '../../../src/shared/lyricTracking/replay/worshipConditions.ts'
 import {
   LyricFieldManifestValidationError,
@@ -13,6 +14,7 @@ import {
 const here = dirname(fileURLToPath(import.meta.url))
 const gatesPath = join(here, '../field-gates.v1.json')
 const autoSelectGatesPath = join(here, '../auto-select-gates.v1.json')
+const autoDisplayGatesPath = join(here, '../auto-display-gates.v1.json')
 const policyPath = join(here, '../capability-policy.v1.json')
 
 function usage(): never {
@@ -55,7 +57,13 @@ function main(): void {
       shadowSubscriberAllowed?: boolean
       status?: string
     }
-    vrs321: { approvedCapabilities: string[] }
+    vrs321: {
+      approvedCapabilities: string[]
+      canaryAllowed?: boolean
+      liveShadowSubscriberAllowed?: boolean
+      takeMutationAllowed?: boolean
+      status?: string
+    }
   }
   const autoSelectGates = JSON.parse(readFileSync(autoSelectGatesPath, 'utf8')) as {
     sourceTicket: string
@@ -65,6 +73,23 @@ function main(): void {
     previewMutationAllowed: boolean
     approvedCapabilities: unknown[]
     minimums: { shadow: { minServices: number; minTransitions: number } }
+    packagedProfiles: unknown[]
+  }
+  const autoDisplayGates = JSON.parse(readFileSync(autoDisplayGatesPath, 'utf8')) as {
+    sourceTicket: string
+    evidenceDesignation: string
+    canaryAllowed: boolean
+    liveShadowSubscriberAllowed: boolean
+    takeMutationAllowed: boolean
+    requiresAutoSelectPass: boolean
+    approvedCapabilities: unknown[]
+    minimums: {
+      liveShadow: {
+        minServices: number
+        minEligibleActionOpportunities: number
+        futureMinEligibleActionOpportunities: number
+      }
+    }
     packagedProfiles: unknown[]
   }
 
@@ -151,6 +176,66 @@ function main(): void {
     console.error('capability-policy vrs320 block must remain fail-closed')
     process.exit(1)
   }
+  if (autoDisplayGates.sourceTicket !== 'VRS-321') {
+    console.error('auto-display-gates sourceTicket must remain VRS-321')
+    process.exit(1)
+  }
+  if (autoDisplayGates.evidenceDesignation !== 'live-shadow-corpus-unavailable') {
+    console.error(
+      'auto-display-gates evidenceDesignation must remain live-shadow-corpus-unavailable'
+    )
+    process.exit(1)
+  }
+  if (
+    autoDisplayGates.canaryAllowed ||
+    autoDisplayGates.liveShadowSubscriberAllowed ||
+    autoDisplayGates.takeMutationAllowed
+  ) {
+    console.error('auto-display-gates must keep canary/Live-shadow/Take mutation disabled')
+    process.exit(1)
+  }
+  if (autoDisplayGates.requiresAutoSelectPass !== true) {
+    console.error('auto-display-gates must require Auto-select PASS predecessor')
+    process.exit(1)
+  }
+  if (
+    !Array.isArray(autoDisplayGates.approvedCapabilities) ||
+    autoDisplayGates.approvedCapabilities.length !== 0
+  ) {
+    console.error('auto-display-gates approvedCapabilities must remain empty')
+    process.exit(1)
+  }
+  if (autoDisplayGates.minimums.liveShadow.minServices !== 0) {
+    console.error('auto-display Live-shadow minServices must stay 0 until corpus lands')
+    process.exit(1)
+  }
+  if (autoDisplayGates.minimums.liveShadow.minEligibleActionOpportunities !== 0) {
+    console.error(
+      'auto-display Live-shadow minEligibleActionOpportunities must stay 0 until corpus lands'
+    )
+    process.exit(1)
+  }
+  if (autoDisplayGates.minimums.liveShadow.futureMinEligibleActionOpportunities < 300) {
+    console.error('auto-display futureMinEligibleActionOpportunities must be at least 300')
+    process.exit(1)
+  }
+  if (
+    !Array.isArray(autoDisplayGates.packagedProfiles) ||
+    autoDisplayGates.packagedProfiles.length !== 0
+  ) {
+    console.error('auto-display packagedProfiles must remain empty')
+    process.exit(1)
+  }
+  if (
+    policy.vrs321.canaryAllowed === true ||
+    policy.vrs321.liveShadowSubscriberAllowed === true ||
+    policy.vrs321.takeMutationAllowed === true ||
+    policy.vrs321.status === 'pass' ||
+    policy.vrs321.approvedCapabilities.length > 0
+  ) {
+    console.error('capability-policy vrs321 block must remain fail-closed')
+    process.exit(1)
+  }
 
   let worshipCovered: string[] = []
   let heldOutCount = 0
@@ -189,9 +274,22 @@ function main(): void {
     process.exit(1)
   }
 
+  const autoDisplayEvaluation = evaluateLyricAutoDisplayGates({
+    liveShadowServiceCount: 0,
+    eligibleActionOpportunityCount: 0,
+    heldOutServiceCount: 0,
+    packagedProfileCount: 0,
+    canaryAllowedByGates: autoDisplayGates.canaryAllowed,
+    autoSelectPassed: autoSelectEvaluation.status === 'pass'
+  })
+  if (autoDisplayEvaluation.status === 'pass' || autoDisplayEvaluation.canaryEnabled) {
+    console.error('auto-display evaluation must remain blocked without canary')
+    process.exit(1)
+  }
+
   if (args.validateOnly || !args.manifestPath) {
     console.log(
-      `Validated lyric-field gates/policy. fieldMinimumsMet=${evaluation.metrics.fieldMinimumsMet} autoSelect=${autoSelectEvaluation.status}`
+      `Validated lyric-field gates/policy. fieldMinimumsMet=${evaluation.metrics.fieldMinimumsMet} autoSelect=${autoSelectEvaluation.status} autoDisplay=${autoDisplayEvaluation.status}`
     )
     return
   }

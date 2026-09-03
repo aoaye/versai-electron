@@ -1898,10 +1898,10 @@ full candidate SELECT deferred until rights-clean worship audio exists.
 Fail-closed Auto-select gates freeze while VRS-318 corpus/shadow evidence remain empty; keep Auto-select
 BLOCKED (no canary). Full shadow runs and opt-in rehearsal canary deferred until rights-clean field evidence.
 
-### VRS-321 — Gate Lyric Auto-Display on Audience-Safe Evidence
+### VRS-321 — Gate Lyric Auto-Display on Audience-Safe Evidence (In review)
 
-Require a separate stricter Live-shadow and controlled-rehearsal gate with zero wrong-song/uncertain/instrumental
-takes, bounded timing errors, ordinary Take outcomes, manual override, and kill-switch evidence.
+Fail-closed Auto-display gates freeze while VRS-318 corpus / VRS-320 Auto-select PASS / Live-shadow evidence
+remain empty; keep Auto-display BLOCKED (no Live canary). Full Live-shadow and rehearsal canary deferred.
 
 ---
 
