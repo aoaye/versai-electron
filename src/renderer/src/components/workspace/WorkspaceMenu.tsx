@@ -234,6 +234,8 @@ function focusShortcutForPanel(id: WorkspacePanelId): FocusShortcutKey | undefin
       return 'focusOutputPreview'
     case 'media-browser':
       return 'focusMediaBrowser'
+    case 'service-review':
+      return undefined
     default:
       return undefined
   }

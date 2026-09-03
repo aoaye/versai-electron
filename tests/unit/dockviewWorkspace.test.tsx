@@ -21,7 +21,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
           id: opts.id,
           api: {
             setSize: (): void => undefined,
-            setConstraints: (): void => undefined
+            setConstraints: (): void => undefined,
+            setActive: (): void => undefined
           }
         }
         panels.set(opts.id, panel)
@@ -43,7 +44,7 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(() => buildDefaultDockviewLayout(api)).toThrow(/Duplicate/)
   })
 
-  it('renders Dockview shell with all six panel hosts and enables docking chrome', async () => {
+  it('renders Dockview shell with all six layout-required panel hosts and enables docking chrome', async () => {
     render(
       <div style={{ width: 1200, height: 800 }}>
         <DockviewWorkspace
@@ -53,7 +54,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'live-transcript': <div>Transcript panel</div>,
             'editor-viewer': <div>Editor panel</div>,
             'output-preview': <div>Preview panel</div>,
-            'media-browser': <div>Media panel</div>
+            'media-browser': <div>Media panel</div>,
+            'service-review': <div>Review panel</div>
           }}
         />
       </div>
@@ -94,7 +96,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'live-transcript': <div>Transcript panel</div>,
             'editor-viewer': <div>Editor panel</div>,
             'output-preview': <div>Preview panel</div>,
-            'media-browser': <div>Media panel</div>
+            'media-browser': <div>Media panel</div>,
+            'service-review': <div>Review panel</div>
           }}
         />
       </div>
@@ -190,7 +193,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'live-transcript': <div>Transcript panel</div>,
             'editor-viewer': <div>Editor panel</div>,
             'output-preview': <div>Preview panel</div>,
-            'media-browser': <div>Media panel</div>
+            'media-browser': <div>Media panel</div>,
+            'service-review': <div>Review panel</div>
           }}
         />
       </div>
@@ -221,7 +225,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
           id: opts.id,
           api: {
             setSize: (e: { height?: number }) => sizes.push({ id: opts.id, height: e.height }),
-            setConstraints: (): void => undefined
+            setConstraints: (): void => undefined,
+            setActive: (): void => undefined
           }
         }
         panels.set(opts.id, panel)
