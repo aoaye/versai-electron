@@ -21,6 +21,11 @@ import {
   scheduleTimelineBuildForRun
 } from '../../serviceUnderstanding/timelineHost'
 import {
+  flushPlanActualAlignments,
+  schedulePlanActualAlignmentForRun
+} from '../../serviceUnderstanding/planActualAlignmentHost'
+import { planSnapshotItemInputSchema } from '../../../shared/serviceUnderstanding/planActual'
+import {
   onStructuredGenerationServiceRunEnded,
   onStructuredGenerationServiceRunStarted
 } from './structuredGeneration'
@@ -63,6 +68,12 @@ const startRunSchema = z.tuple([
       .object({
         completed: z.boolean(),
         acknowledgedWarningIds: z.array(z.string()).optional()
+      })
+      .optional(),
+    planSnapshot: z
+      .object({
+        planId: z.string().min(1).nullable().optional(),
+        items: z.array(planSnapshotItemInputSchema)
       })
       .optional()
   })
@@ -143,7 +154,8 @@ export function registerServiceEventsHandlers(): void {
         planId: input.planId,
         startSource: input.startSource,
         startedAt,
-        preflight: input.preflight
+        preflight: input.preflight,
+        planSnapshot: input.planSnapshot
       }
       const run = await serviceEventRepository.startRun(body)
       const capabilitySnapshot = bindRunCapabilityFreeze(run, {
@@ -173,6 +185,8 @@ export function registerServiceEventsHandlers(): void {
       stopPhaseRecognition('service_ended', runId)
       scheduleTimelineBuildForRun(runId)
       await flushTimelineBuilds()
+      schedulePlanActualAlignmentForRun(runId)
+      await flushPlanActualAlignments()
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')

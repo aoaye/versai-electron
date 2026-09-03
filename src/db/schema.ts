@@ -849,3 +849,120 @@ export const timelineConflicts = sqliteTable(
     versionIdx: index('timeline_conflicts_version_idx').on(table.timelineVersionId)
   })
 )
+
+/** Immutable plan identity/order captured at service start (VRS-222). */
+export const servicePlanSnapshots = sqliteTable(
+  'service_plan_snapshots',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    planId: text('plan_id'),
+    itemsJson: text('items_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runUnique: uniqueIndex('service_plan_snapshots_run_unique').on(table.serviceRunId)
+  })
+)
+
+export const planActualAlignmentVersions = sqliteTable(
+  'plan_actual_alignment_versions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    planSnapshotId: text('plan_snapshot_id')
+      .notNull()
+      .references(() => servicePlanSnapshots.id, { onDelete: 'cascade' }),
+    timelineVersionId: text('timeline_version_id').references(() => serviceTimelineVersions.id, {
+      onDelete: 'set null'
+    }),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    status: text('status').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('plan_actual_alignment_versions_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('plan_actual_alignment_versions_run_status_idx').on(
+      table.serviceRunId,
+      table.status
+    )
+  })
+)
+
+export const planActualAlignmentPairs = sqliteTable(
+  'plan_actual_alignment_pairs',
+  {
+    id: text('id').primaryKey(),
+    alignmentVersionId: text('alignment_version_id')
+      .notNull()
+      .references(() => planActualAlignmentVersions.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    plannedItemId: text('planned_item_id'),
+    actualOccurrenceId: text('actual_occurrence_id'),
+    observation: text('observation').notNull(),
+    confidence: real('confidence').notNull(),
+    evidenceJson: text('evidence_json').notNull(),
+    plannedDurationUs: integer('planned_duration_us'),
+    actualDurationUs: integer('actual_duration_us')
+  },
+  (table) => ({
+    versionSequenceUnique: uniqueIndex('plan_actual_alignment_pairs_version_sequence_unique').on(
+      table.alignmentVersionId,
+      table.sequence
+    )
+  })
+)
+
+export const planActualAlignmentOverrides = sqliteTable(
+  'plan_actual_alignment_overrides',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    alignmentVersionId: text('alignment_version_id')
+      .notNull()
+      .references(() => planActualAlignmentVersions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    targetPairIdsJson: text('target_pair_ids_json').notNull(),
+    remappedPlannedItemId: text('remapped_planned_item_id'),
+    remappedActualOccurrenceId: text('remapped_actual_occurrence_id'),
+    note: text('note'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('plan_actual_alignment_overrides_run_idx').on(table.serviceRunId, table.createdAt)
+  })
+)
+
+export const planActualAlignmentConflicts = sqliteTable(
+  'plan_actual_alignment_conflicts',
+  {
+    id: text('id').primaryKey(),
+    alignmentVersionId: text('alignment_version_id')
+      .notNull()
+      .references(() => planActualAlignmentVersions.id, { onDelete: 'cascade' }),
+    overrideId: text('override_id')
+      .notNull()
+      .references(() => planActualAlignmentOverrides.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    versionIdx: index('plan_actual_alignment_conflicts_version_idx').on(table.alignmentVersionId)
+  })
+)

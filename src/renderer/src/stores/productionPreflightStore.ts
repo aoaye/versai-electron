@@ -11,6 +11,8 @@ import { normaliseStageRouteLibrary } from '../../../shared/stageRoutes'
 import { normaliseStageProfileLibrary } from '../../../shared/stageProfiles'
 import type { StartServiceRunInput } from '../../../shared/serviceEvents'
 import { useServiceEventStore } from './serviceEventStore'
+import { useServiceFlowStore } from './serviceFlowStore'
+import { projectItemsToPlanSnapshot } from '../serviceUnderstanding/planSnapshotFromProject'
 
 interface ProductionPreflightState {
   open: boolean
@@ -118,6 +120,8 @@ export const useProductionPreflightStore = create<ProductionPreflightState>((set
     set({ busy: true })
     try {
       const warningIds = listAcknowledgeableWarningIds(report)
+      const items = useServiceFlowStore.getState().items
+      const planSnapshot = projectItemsToPlanSnapshot(items, pendingPlanId)
       const input: StartServiceRunInput = {
         title: pendingTitle,
         planId: pendingPlanId,
@@ -125,7 +129,8 @@ export const useProductionPreflightStore = create<ProductionPreflightState>((set
         preflight: {
           completed: true,
           acknowledgedWarningIds: warningIds
-        }
+        },
+        planSnapshot
       }
       const run = await useServiceEventStore.getState().startRun(input)
       if (!run) return false

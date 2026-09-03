@@ -258,6 +258,17 @@ export interface ServiceEventInput {
   supersedesEventId?: string | null
 }
 
+/** Immutable plan items captured at service start (VRS-222). */
+export interface StartServiceRunPlanSnapshotItem {
+  id?: string
+  position: number
+  type: 'song' | 'scripture' | 'presentation' | 'media' | 'other' | 'slide'
+  title: string
+  linkedResourceId?: string | null
+  linkedResourceKind?: 'song' | 'scripture' | 'presentation' | 'media' | 'other' | 'slide' | null
+  plannedDurationServiceUs?: number | null
+}
+
 export interface StartServiceRunInput {
   title: string
   planId?: string | null
@@ -267,6 +278,14 @@ export interface StartServiceRunInput {
   preflight?: {
     completed: boolean
     acknowledgedWarningIds?: string[]
+  }
+  /**
+   * Optional plan snapshot at run start. Immutable for the life of the run;
+   * later plan edits must not rewrite this (VRS-222).
+   */
+  planSnapshot?: {
+    planId?: string | null
+    items: StartServiceRunPlanSnapshotItem[]
   }
 }
 
