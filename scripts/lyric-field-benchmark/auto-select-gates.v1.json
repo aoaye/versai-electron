@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "sourceTicket": "VRS-320",
+  "evidenceDesignation": "shadow-corpus-unavailable",
+  "notes": "Frozen before held-out shadow evaluation. VRS-318 left worship-audio held-out/packaged empty; enabling canary Auto-select would invent graduation from absence. Auto-select remains BLOCKED; Auto-display is out of scope (VRS-321).",
+  "canaryAllowed": false,
+  "shadowSubscriberAllowed": false,
+  "previewMutationAllowed": false,
+  "autoDisplayUnaffected": true,
+  "thresholdAuthority": "vrs-320",
+  "consumes": {
+    "fieldGates": "field-gates.v1.json",
+    "capabilityPolicy": "capability-policy.v1.json",
+    "productionPolicy": "lyricAutomationPolicy.ts"
+  },
+  "minimums": {
+    "shadow": {
+      "minServices": 0,
+      "minTransitions": 0,
+      "minOperatorActions": 0,
+      "uncertaintyNote": "Shadow floors stay 0 until consented operator/service corpora land."
+    },
+    "heldOut": {
+      "minServices": 0,
+      "minTransitions": 0
+    }
+  },
+  "confidence": {
+    "minAllowConfidence": 0.75,
+    "notes": "Matches LYRIC_AUTOMATION_MIN_CONFIDENCE; freeze only — not a PASS claim."
+  },
+  "actionCost": {
+    "maxWrongSongRate": 0.02,
+    "maxFalseMatchRate": 0.05,
+    "maxEarlyAdvanceRate": 0.08,
+    "maxLateAdvanceRate": 0.1,
+    "maxStaleSuggestionRate": 0.08,
+    "maxChurnPerMinute": 4,
+    "minAbstentionWhenUncertain": 0.9
+  },
+  "rollback": {
+    "manualCorrectionSuppressesMs": 30000,
+    "killSwitchRequired": true,
+    "sessionScopedRollbackRequired": true,
+    "idempotentCueRequired": true,
+    "rateLimitPerMinute": 6
+  },
+  "cohorts": {
+    "development": [],
+    "heldOut": [],
+    "rehearsalCanary": []
+  },
+  "packagedProfiles": [],
+  "approvedCapabilities": [],
+  "approvedTrackerId": "adaptive-tracker-v1",
+  "approvedPolicyVersion": null
+}

@@ -3,10 +3,11 @@
   "policyVersion": "v1",
   "sourceTicket": "VRS-318",
   "evidenceDesignation": "synthetic-regression-only",
-  "updatedAt": "2026-09-02T00:00:00.000Z",
-  "notes": "Approved lyric capability fixture for VRS-320/321. Synthetic regression cannot emit automation PASS. Suggestions Only remains available_unvalidated.",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "notes": "Approved lyric capability fixture for VRS-320/321. Synthetic regression cannot emit automation PASS. Suggestions Only remains available_unvalidated. VRS-320 Auto-select gates freeze keeps canary disabled.",
   "consumes": {
     "fieldGates": "field-gates.v1.json",
+    "autoSelectGates": "auto-select-gates.v1.json",
     "replayThresholds": "../lyric-following-benchmark/thresholds.v2.json",
     "semanticsId": "lyric-following-duration-v2"
   },
@@ -17,11 +18,11 @@
     },
     "auto_select_slides": {
       "status": "blocked",
-      "rationale": "No consented worship-audio Preview calibration; auto-select stays blocked (VRS-318)."
+      "rationale": "VRS-320 froze auto-select-gates.v1.json with empty shadow floors and canaryAllowed=false; Auto-select stays blocked."
     },
     "auto_display_lyrics": {
       "status": "blocked",
-      "rationale": "Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318)."
+      "rationale": "Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318/VRS-321)."
     }
   },
   "exportDefaults": {
@@ -37,7 +38,12 @@
   },
   "vrs320": {
     "approvedCapabilities": [],
-    "requireExactPolicyVersion": true
+    "requireExactPolicyVersion": true,
+    "canaryAllowed": false,
+    "shadowSubscriberAllowed": false,
+    "autoSelectGates": "auto-select-gates.v1.json",
+    "status": "blocked",
+    "evidenceDesignation": "shadow-corpus-unavailable"
   },
   "vrs321": {
     "approvedCapabilities": [],

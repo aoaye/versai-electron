@@ -29,6 +29,7 @@ export const LYRIC_AUTOMATION_CALIBRATION = {
   evidenceDesignation: LYRIC_AUTOMATION_EVIDENCE_DESIGNATION,
   consumes: {
     fieldGates: 'field-gates.v1.json',
+    autoSelectGates: 'auto-select-gates.v1.json',
     replayThresholds: '../lyric-following-benchmark/thresholds.v2.json',
     semanticsId: 'lyric-following-duration-v2'
   },
@@ -41,12 +42,12 @@ export const LYRIC_AUTOMATION_CALIBRATION = {
     auto_select_slides: {
       status: 'blocked',
       rationale:
-        'No consented worship-audio Preview calibration; auto-select stays blocked (VRS-318).'
+        'VRS-320 froze auto-select-gates.v1.json with empty shadow floors, canaryAllowed=false, and no packaged profiles; Auto-select stays BLOCKED until consented shadow evidence exists.'
     },
     auto_display_lyrics: {
       status: 'blocked',
       rationale:
-        'Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318).'
+        'Live mutation requires field-proven gates on representative worship audio; blocked (VRS-318/VRS-321).'
     }
   } satisfies Record<LyricAutomationCapability, LyricCapabilityCalibration>
 } as const
