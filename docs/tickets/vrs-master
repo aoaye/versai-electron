@@ -1299,16 +1299,18 @@ manual block preservation, immutable versions, review/regeneration/revert, and l
 Shipped one-pass PR #181: deterministic `service-notes-v1`, optional SG tasks default OFF, post-facts host + IPC.
 Bugbot: pack-reindex manual preservation, no duplicate hierarchy, `revert_section` restore.
 
-### VRS-226 — Ship the Service Review Workspace (In review)
+### VRS-226 — Ship the Service Review Workspace (Complete)
 
 Present synchronized timeline, plan comparison, topics, facts, transcript evidence, provenance, and note versions with
 corrections, selective rerun/staleness, retention/delete/export, accessibility, and no Preview/Live mutation.
-One-pass implementation on `vrs-226`: Dockview `service-review` panel, Review UI + store, `previewDownstreamStale`.
+Shipped one-pass PR #182: Dockview `service-review` panel, Review UI + store, stale-aware reruns, derived purge.
+Bugbot: cancel busy lifecycle + discard clear; security: understanding purge with transcript delete.
 
-### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery
+### VRS-227 — Verify Service Understanding Accuracy, Privacy, and Recovery (In progress)
 
 Close the epic with per-capability PASS/BLOCKED gates for quality/evidence, corrections/regeneration, privacy/deletion,
 fault recovery, long sessions, packaged platforms, and concurrent live workloads with factual fallback intact.
+One-pass implementation on `vrs-227`.
 
 ## EPIC 39: LOCAL CONTROL & PRODUCTION AUTOMATION
 
