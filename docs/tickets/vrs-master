@@ -1264,16 +1264,18 @@ Recognize a closed service-phase set through deterministic/embedding evidence pl
 machine with confidence, hysteresis, abstention, manual anchors, and no authority over live subsystems.
 Shipped Slice A (PR #172) + B (#173) + C (#174). Approved `phase-recognizer-v1-default`; embedding profile unsupported.
 
-### VRS-221 — Build a Correctable Actual-Service Timeline (In review — Slice C done)
+### VRS-221 — Build a Correctable Actual-Service Timeline (Complete)
 
 Project factual events and phase interpretations into versioned time segments with explicit gaps/uncertainty,
 attached resource occurrences, append-only corrections, regeneration, and conflict reporting.
-Design review 2026-09-03: Proceed (sliced). Slice A (contracts + deterministic segmenter) complete 2026-09-03.
+Shipped A (PR #175) + B (#176) + C (#177). Post-service advisory only; Live-mutation invariant covered.
 
-### VRS-222 — Align Planned and Actual Service Structure
+### VRS-222 — Align Planned and Actual Service Structure (Complete)
 
 Map the run-start plan snapshot to actual occurrences with stable IDs and bounded sequence evidence; expose skipped,
 repeated, added, reordered, duration, unresolved, and manually corrected outcomes without mutating either source.
+Shipped one-pass on `vrs-222`: `plan-actual-alignment-v1` aligner, immutable plan snapshot, versioned pairs/overrides/conflicts,
+post-timeline host build, operator IPC.
 
 ### VRS-223 — Detect Evidence-Linked Sermon Topics
 

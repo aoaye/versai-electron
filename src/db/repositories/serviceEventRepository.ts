@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, inArray, max } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { getDb } from '../db'
-import { serviceEvents, serviceRuns } from '../schema'
+import { serviceEvents, servicePlanSnapshots, serviceRuns } from '../schema'
 import {
   assertServiceClockMs,
   isInterpretedServiceEventType,
@@ -164,6 +164,27 @@ export async function startRun(input: StartServiceRunInput): Promise<ServiceRun>
         createdAt: now
       })
       .run()
+
+    if (input.planSnapshot) {
+      const items = input.planSnapshot.items.map((item, index) => ({
+        id: item.id ?? randomUUID(),
+        position: item.position ?? index,
+        type: item.type,
+        title: item.title,
+        linkedResourceId: item.linkedResourceId ?? null,
+        linkedResourceKind: item.linkedResourceKind ?? item.type,
+        plannedDurationServiceUs: item.plannedDurationServiceUs ?? null
+      }))
+      tx.insert(servicePlanSnapshots)
+        .values({
+          id: randomUUID(),
+          serviceRunId: id,
+          planId: input.planSnapshot.planId ?? input.planId ?? null,
+          itemsJson: JSON.stringify(items),
+          createdAt: now
+        })
+        .run()
+    }
   })
 
   startServiceClock(id, now.getTime())

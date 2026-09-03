@@ -101,6 +101,23 @@ const api: VersaiAPI = {
     appendOverride: (input) => ipcRenderer.invoke('serviceTimeline:appendOverride', input),
     regenerate: (serviceRunId) => ipcRenderer.invoke('serviceTimeline:regenerate', serviceRunId)
   },
+  servicePlanAlignment: {
+    getPlanSnapshot: (serviceRunId) =>
+      ipcRenderer.invoke('servicePlanAlignment:getPlanSnapshot', serviceRunId),
+    getCurrent: (serviceRunId) =>
+      ipcRenderer.invoke('servicePlanAlignment:getCurrent', serviceRunId),
+    listPairs: (alignmentVersionId, options) =>
+      ipcRenderer.invoke('servicePlanAlignment:listPairs', alignmentVersionId, options),
+    getSummary: (serviceRunId) =>
+      ipcRenderer.invoke('servicePlanAlignment:getSummary', serviceRunId),
+    listOverrides: (serviceRunId) =>
+      ipcRenderer.invoke('servicePlanAlignment:listOverrides', serviceRunId),
+    listConflicts: (alignmentVersionId) =>
+      ipcRenderer.invoke('servicePlanAlignment:listConflicts', alignmentVersionId),
+    appendOverride: (input) => ipcRenderer.invoke('servicePlanAlignment:appendOverride', input),
+    regenerate: (serviceRunId) =>
+      ipcRenderer.invoke('servicePlanAlignment:regenerate', serviceRunId)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

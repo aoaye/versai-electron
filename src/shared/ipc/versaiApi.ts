@@ -51,6 +51,16 @@ import type {
   TimelineConflict,
   TimelineOverride
 } from '../serviceUnderstanding/timeline'
+import type {
+  AlignmentConflict,
+  AlignmentOverride,
+  AlignmentPair,
+  AppendAlignmentOverrideInput,
+  BuildAlignmentResult,
+  PlanActualAlignmentSummary,
+  PlanActualAlignmentVersion,
+  PlanSnapshot
+} from '../serviceUnderstanding/planActual'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -201,6 +211,20 @@ export interface VersaiServiceTimelineApi {
   listConflicts: (timelineVersionId: string) => Promise<IpcResponse<TimelineConflict[]>>
   appendOverride: (input: AppendTimelineOverrideInput) => Promise<IpcResponse<TimelineOverride>>
   regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildTimelineResult>>
+}
+
+export interface VersaiServicePlanAlignmentApi {
+  getPlanSnapshot: (serviceRunId: string) => Promise<IpcResponse<PlanSnapshot | null>>
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<PlanActualAlignmentVersion | null>>
+  listPairs: (
+    alignmentVersionId: string,
+    options?: { afterSequence?: number; limit?: number }
+  ) => Promise<IpcResponse<AlignmentPair[]>>
+  getSummary: (serviceRunId: string) => Promise<IpcResponse<PlanActualAlignmentSummary | null>>
+  listOverrides: (serviceRunId: string) => Promise<IpcResponse<AlignmentOverride[]>>
+  listConflicts: (alignmentVersionId: string) => Promise<IpcResponse<AlignmentConflict[]>>
+  appendOverride: (input: AppendAlignmentOverrideInput) => Promise<IpcResponse<AlignmentOverride>>
+  regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildAlignmentResult>>
 }
 
 export interface VersaiLyricTrackingApi {
@@ -771,6 +795,7 @@ export interface VersaiAPI {
   serviceEvents: VersaiServiceEventsApi
   serviceTranscript: VersaiServiceTranscriptApi
   serviceTimeline: VersaiServiceTimelineApi
+  servicePlanAlignment: VersaiServicePlanAlignmentApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

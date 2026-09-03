@@ -7,6 +7,7 @@ import type {
 import { useServiceEventStore } from '../stores/serviceEventStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { syncLyricTrackingForLiveItem } from './lyricTrackingLiveBind'
+import { projectItemsToPlanSnapshot } from '../serviceUnderstanding/planSnapshotFromProject'
 
 /**
  * Ensure an ACTIVE run exists before recording Live facts.
@@ -36,10 +37,15 @@ export async function ensureServiceRunForLive(options?: {
     (startSource === 'EXPLICIT' ? '' : 'Untitled service')
   if (!title) return null
 
+  const planId = options?.planId ?? store.planIdHint ?? null
+  const items = useServiceFlowStore.getState().items
+  const planSnapshot = projectItemsToPlanSnapshot(items, planId)
+
   const run = await store.startRun({
     title,
-    planId: options?.planId ?? store.planIdHint ?? null,
-    startSource
+    planId,
+    startSource,
+    planSnapshot
   })
   if (run) {
     if (startSource !== 'EXPLICIT') {
