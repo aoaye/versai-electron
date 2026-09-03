@@ -158,3 +158,11 @@ If Slice A + B threaten reviewability in one PR, open the PR after Slice A with 
 
 - Segment service µs still uses `nowServiceUs()` at both ends (window ms retained for later TRANSCRIPT_MS polish).
 - `transcriptRetentionMaxMb` is settings-backed; Audio UI exposes mode + days (max MB via IPC prune defaults).
+
+## Implementation Review — Iteration 2
+
+**Date:** 2026-09-03  
+**Reviewer:** independent re-review after iteration-1 fixes  
+**Overall:** **PASS**
+
+All seven dimensions PASS. Iteration-1 blockers (SAVE_LOCAL prune lifecycle + interrupt session close/tests) verified. Non-blocking notes unchanged (segment µs polish; max-MB UI optional).
