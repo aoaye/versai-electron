@@ -73,12 +73,25 @@ export function scoreTopicCase(
     }
   }
 
-  const precision = ratio(matched, predictedBoundaries.length)
-  const recall = ratio(matched, truthBoundaries.length)
+  const precision =
+    predictedBoundaries.length === 0
+      ? truthBoundaries.length === 0
+        ? null
+        : 0
+      : matched / predictedBoundaries.length
+  const recall =
+    truthBoundaries.length === 0
+      ? predictedBoundaries.length === 0
+        ? null
+        : 0
+      : matched / truthBoundaries.length
+  // Complete miss (truth boundaries, no predictions) → 0, not N/A.
   const boundaryF1 =
-    precision === null || recall === null || precision + recall === 0
+    precision === null || recall === null
       ? null
-      : (2 * precision * recall) / (precision + recall)
+      : precision + recall === 0
+        ? 0
+        : (2 * precision * recall) / (precision + recall)
 
   let correctUs = 0
   let labelledUs = 0
@@ -106,8 +119,7 @@ export function scoreTopicCase(
   }
 
   return {
-    boundaryF1:
-      truthBoundaries.length === 0 && predictedBoundaries.length === 0 ? null : boundaryF1,
+    boundaryF1,
     labelAccuracy: ratio(correctUs, labelledUs)
   }
 }

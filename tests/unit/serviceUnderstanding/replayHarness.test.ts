@@ -334,6 +334,17 @@ describe('service-understanding replay harness', () => {
     )
     expect(scored.boundaryF1).toBe(1)
     expect(scored.labelAccuracy).toBe(1)
+
+    // No topicId changes (baseline-style null topics) → complete boundary miss scores 0, not N/A.
+    const missed = scoreTopicCase(
+      [
+        { startServiceUs: 0, endServiceUs: 50, topicId: 't1', label: 'One' },
+        { startServiceUs: 50, endServiceUs: 100, topicId: 't2', label: 'Two' }
+      ],
+      [prediction(0, 'WORSHIP', 0.8, null), prediction(50, 'SERMON', 0.8, null)]
+    )
+    expect(missed.boundaryF1).toBe(0)
+    expect(missed.labelAccuracy).toBe(0)
   })
 
   it('scores extraction precision/recall with stream-overlap heuristic', () => {

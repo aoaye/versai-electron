@@ -240,3 +240,9 @@ topic labelAccuracy = 0 (baseline emits null topicId), resources null.
 1. Regenerated `synthetic-corpus.v1.json` via `stableStringify`; prettierignore that fixture so lint-staged cannot rewrite byte parity.
 2. Added `scripts/service-understanding-benchmark/local/` to `.gitignore`; README points private corpora there.
 3. Re-verified: serviceUnderstanding 22/22, `benchmark --validate-only`, typecheck, lint.
+
+## Implementation Review — Iteration 4 (Bugbot)
+
+**Date:** 2026-09-03
+
+Topic boundary F1: when ground-truth boundaries exist but the recognizer emits none, score **0** (complete miss) instead of null/N/A.
