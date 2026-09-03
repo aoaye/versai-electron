@@ -80,3 +80,7 @@
 **Security review** — medium privacy gap → fixed:
 
 - `serviceTranscript:deleteForRun` now purges timeline/plan/topics/facts/notes version roots (FK cascade) before transcript purge; export blocked when notes absent after delete.
+
+## Completion summary
+
+Merged via [PR #182](https://github.com/aoaye/versai-electron/pull/182) (`d9e4ad4`). Shipped Service Review Dockview panel with accessible record-kind badges, evidence/provenance sync, stale-aware domain reruns, retention/export/delete (including derived purge), and no Preview/Live mutation. Bugbot cancel/discard and security derived-purge fixes included before merge.

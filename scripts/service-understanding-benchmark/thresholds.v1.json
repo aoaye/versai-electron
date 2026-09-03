@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-227",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "notes": "Synthetic regression floors for the VRS-219 corpus + heuristic-baseline-v1. Field promotion requires consented corpus procedure and separate thresholds — never promote on these alone.",
+  "recognizerId": "heuristic-baseline-v1",
+  "fixture": "fixtures/synthetic-corpus.v1.json",
+  "capabilities": {
+    "phase": {
+      "minMicroF1": 0.9,
+      "minMacroF1": 0.9,
+      "minAbstentionRecall": 0.5,
+      "maxBoundaryErrorMeanUs": 60000000
+    },
+    "topics": {
+      "minBoundaryF1": 0.5,
+      "minLabelAccuracy": 0.5
+    },
+    "facts": {
+      "minPrecision": 0.95,
+      "minRecall": 0.95
+    },
+    "notes": {
+      "minCitationCoverage": 0.4,
+      "maxUnsupportedClaimRate": 0.6
+    }
+  },
+  "liveProvisional": {
+    "allowPass": false,
+    "requireIndependentLiveGate": true
+  },
+  "review": {
+    "requireFactualReviewUsableWhenInterpretedBlocked": true
+  }
+}

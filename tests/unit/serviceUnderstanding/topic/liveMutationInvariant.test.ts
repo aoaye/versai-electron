@@ -4,7 +4,7 @@ import { liveProvisionalEnabled } from '../../../../src/main/serviceUnderstandin
 
 /**
  * Guard: topic detection modules must not import Live / Preview / presentation control
- * surfaces. Live provisional processing stays disabled until VRS-227.
+ * surfaces. Live provisional processing stays disabled (VRS-227 gate BLOCKED).
  */
 
 const FORBIDDEN = [

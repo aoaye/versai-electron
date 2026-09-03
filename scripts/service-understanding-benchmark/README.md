@@ -1,8 +1,11 @@
-# Service-understanding replay benchmark (VRS-219)
+# Service-understanding replay benchmark (VRS-219 / VRS-227)
 
 Deterministic offline harness for service phase, topic, extraction, and note-evidence
 evaluation. It does not run live IPC, ASR, Preview/Live mutation, or production recognizer
 algorithms (VRS-220+). Synthetic results are regression evidence only.
+
+VRS-227 adds versioned capability gates (`capability-policy.v1.json`, `thresholds.v1.json`).
+See [EVALUATION.md](./EVALUATION.md) for consented corpus, packaged OS, fault, and soak procedures.
 
 ## Commands
 
@@ -12,6 +15,9 @@ npm --prefix scripts/service-understanding-benchmark run benchmark:validate
 
 # Full synthetic corpus (default) — deterministic latency/resources
 npm run benchmark:service-understanding -- --measurement disabled
+
+# Synthetic harness + capability gate evaluation (VRS-227)
+npm run benchmark:service-understanding:gates
 
 # Custom fixture / output
 npm run benchmark:service-understanding -- --fixture /path/to/corpus.json --out /tmp/su-reports
@@ -56,6 +62,17 @@ Scenario classes: `phase_coverage`, `short_transition`, `uncertain`, `correction
 | Extraction          | Evidence-ID precision/recall vs fact windows (stream-overlap heuristic baseline)                                                           |
 | Note evidence       | Citation coverage + unsupported claim rate                                                                                                 |
 | Latency / resources | `--measurement disabled` → nulls (byte-stable). `runtime` samples wall/CPU/RSS and is **nondeterministic** (same caveats as lyric latency) |
+
+## Capability gates (VRS-227)
+
+| Artifact                               | Role                                                                                         |
+| -------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `capability-policy.v1.json`            | Per-capability PASS/BLOCKED/DEFER + procedural DEFER gates + pins                            |
+| `thresholds.v1.json`                   | Synthetic regression floors                                                                  |
+| `evaluateServiceUnderstandingGates`    | Shared evaluator under `src/shared/serviceUnderstanding/gates/`                              |
+| `--evaluate-gates` / `benchmark:gates` | CLI; non-zero when required synthetic regression fails or liveProvisional incorrectly PASSes |
+
+`liveProvisional` is forced **BLOCKED**. Failed interpreted/synthesized gates leave factual Review usable.
 
 ## Privacy / consent
 

@@ -30,7 +30,9 @@ const appendOverrideSchema = z.tuple([appendNoteOverrideInputSchema])
 
 export function registerServiceNotesHandlers(): void {
   if (liveProvisionalEnabled) {
-    throw new Error('liveProvisionalEnabled must remain false until VRS-227')
+    throw new Error(
+      'liveProvisionalEnabled must remain false while VRS-227 liveProvisional gate is BLOCKED'
+    )
   }
 
   ipcMain.handle(

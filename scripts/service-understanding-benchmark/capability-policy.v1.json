@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-227",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "notes": "VRS-227 capability freeze. Synthetic regression cannot emit field or packaged PASS. liveProvisional stays BLOCKED. Procedural gates remain DEFER until consented corpus / packaged / soak evidence is recorded.",
+  "consumes": {
+    "thresholds": "thresholds.v1.json",
+    "fixture": "fixtures/synthetic-corpus.v1.json",
+    "harness": "src/shared/serviceUnderstanding/replay/harness.ts"
+  },
+  "pins": {
+    "corpusPath": "fixtures/synthetic-corpus.v1.json",
+    "corpusVersion": 1,
+    "semanticsId": "service-understanding-phase-v1",
+    "defaultRecognizerId": "heuristic-baseline-v1",
+    "runtime": "nodejs-tsx-offline",
+    "reportVersion": 1,
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1"
+  },
+  "failClosed": {
+    "whenInterpretedOrSynthesizedBlocked": "factual_transcript_event_review_remains_usable",
+    "factualReviewGatedOffByCapabilityFailure": false
+  },
+  "capabilities": {
+    "phase": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "advisory_enabled",
+      "rationale": "Heuristic and phase-recognizer-v1 meet synthetic phase F1 floors on VRS-219 corpus. Field calibration still DEFER (procedural)."
+    },
+    "timeline": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "advisory_enabled",
+      "rationale": "No harness aggregate for timeline accuracy yet; advisory path unit-tested (VRS-221). Field boundary/quality gate DEFER."
+    },
+    "planAlignment": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "advisory_enabled",
+      "rationale": "No harness aggregate for plan-alignment correction rates yet; advisory path unit-tested (VRS-222). Field gate DEFER."
+    },
+    "topics": {
+      "decision": "BLOCKED",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "advisory_enabled_unvalidated",
+      "rationale": "Synthetic topic boundary F1 / label accuracy on heuristic-baseline-v1 are below thresholds.v1 floors. Detector remains advisory; do not claim quality-gated topic ship."
+    },
+    "facts": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "advisory_enabled",
+      "rationale": "Extraction precision/recall meet synthetic floors on VRS-219 corpus. Field calibration DEFER."
+    },
+    "notes": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "advisory_enabled",
+      "rationale": "Citation coverage / unsupported-claim regression floors met on synthetic heuristic. Production notes still reject missing evidence via validateNoteDocument. Field operator metrics DEFER."
+    },
+    "liveProvisional": {
+      "decision": "BLOCKED",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "disabled",
+      "rationale": "Independent live resource gate has not PASSed. Hosts keep liveProvisionalEnabled=false as const. Never enable from synthetic evidence."
+    },
+    "review": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "Service Review factual transcript/event path remains usable under fail-closed policy when interpreted/synthesized capabilities are BLOCKED (VRS-226 + VRS-227 invariant)."
+    }
+  },
+  "proceduralGates": {
+    "consentedLocalCorpus": {
+      "decision": "DEFER",
+      "rationale": "Requires consented local corpus under scripts/service-understanding-benchmark/local/ (gitignored). See EVALUATION.md."
+    },
+    "hardwareMatrix": {
+      "decision": "DEFER",
+      "rationale": "Low/mid/high resource matrix not run in this pass. See EVALUATION.md."
+    },
+    "packagedWindows": {
+      "decision": "DEFER",
+      "rationale": "Packaged Windows checklist not executed. Safe default: do not advertise platform PASS."
+    },
+    "packagedMacOS": {
+      "decision": "DEFER",
+      "rationale": "Packaged macOS checklist not executed. Safe default: do not advertise platform PASS."
+    },
+    "packagedLinux": {
+      "decision": "DEFER",
+      "rationale": "Packaged Linux checklist not executed. Safe default: do not advertise platform PASS."
+    },
+    "cancelCrashLowDiskInterrupt": {
+      "decision": "DEFER",
+      "rationale": "Packaged cancel/crash/low-disk/interrupt matrix is procedural; unit coverage exists for cancel/purge but not packaged soak."
+    },
+    "twoHourConcurrentLive": {
+      "decision": "DEFER",
+      "rationale": "Two-hour concurrent ASR/embedding/output soak is not runnable in CI. Do not invent numbers."
+    }
+  },
+  "vrs227": {
+    "approvedLiveProvisional": false,
+    "requireExactPolicyVersion": true,
+    "forceLiveProvisionalBlocked": true
+  }
+}

@@ -36,6 +36,7 @@
     "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --",
     "benchmark:lyric-following": "npm --prefix scripts/lyric-following-benchmark run benchmark --",
     "benchmark:service-understanding": "npm --prefix scripts/service-understanding-benchmark run benchmark --",
+    "benchmark:service-understanding:gates": "npm --prefix scripts/service-understanding-benchmark run benchmark:gates --",
     "benchmark:live-scripture": "npm --prefix scripts/live-scripture-benchmark run benchmark --",
     "benchmark:lyric-field": "npm --prefix scripts/lyric-field-benchmark run benchmark --",
     "benchmark:musical-section": "npm --prefix scripts/musical-section-benchmark run benchmark --"
