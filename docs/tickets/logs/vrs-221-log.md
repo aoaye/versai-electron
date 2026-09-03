@@ -2,8 +2,26 @@
 
 **Ticket:** VRS-221
 **Epic:** 38 — Service Understanding & Reviewed Notes
-**Status:** In review (Slice A complete; B/C remaining)
+**Status:** Complete
 **Opened:** 2026-09-03
+**Completed:** 2026-09-03
+
+## Completion Summary
+
+**Date:** 2026-09-03
+**PRs:** #175 (contracts + segmenter), #176 (persistence + overrides + regenerate), #177 (IPC + summaries + Live invariant)
+
+Shipped a versioned, correctable actual-service timeline as an advisory post-service projection:
+
+- Pure `timeline-projection-v1` segmenter over tip-resolved `SERVICE_PHASE_CHANGED` and FACTUAL resource events (µs service time; gaps/UNCERTAIN explicit; no fill-forward).
+- Persistence: timeline versions/segments, append-only overrides, conflict records; override remapping by structural interval across regenerations.
+- Post-service build on `endRun` via `timelineHost` with retention-gated `analysis_runs`.
+- Operator IPC: paged segment reads, compact summary, overrides, regenerate; preload `serviceTimeline` API.
+- Live-mutation invariant: static import guard — timeline modules cannot reach Preview/Live control paths.
+
+**Issues resolved:** (1) Instant AGENDA/SLIDE displays nested under later phases → point intervals. (2) Agenda `song` duplicated SONG\_\* → skip. (3) Override anchors lost after second regenerate → cross-version structural remap.
+
+**Unblocks:** VRS-222 and downstream notes/review tickets.
 
 ## Design Review
 
