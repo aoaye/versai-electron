@@ -26,6 +26,7 @@ function usage(): never {
       'Options:',
       '  --fixture <path>              Fixture JSON (default: checked-in synthetic corpus)',
       '  --out <dir>                   Report output directory',
+      '  --recognizer <id>             heuristic-baseline-v1 | phase-recognizer-v1 (default: heuristic-baseline-v1)',
       '  --measurement disabled|runtime  Latency + resource sampling (default: disabled)',
       '  --include-private-text        Append transcript text to markdown appendix',
       '  --allow-local-consented       Permit local_consented provenance (required for private corpora)',
@@ -48,7 +49,7 @@ function parseArgs(argv: string[]): {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
-  const recognizerId: ServiceUnderstandingRecognizerId = 'heuristic-baseline-v1'
+  let recognizerId: ServiceUnderstandingRecognizerId = 'heuristic-baseline-v1'
   let measurementMode: 'disabled' | 'runtime' = 'disabled'
   let includePrivateText = false
   let allowLocalConsented = false
@@ -59,6 +60,10 @@ function parseArgs(argv: string[]): {
       fixturePath = argv[++i] ?? usage()
     } else if (arg === '--out') {
       outDir = argv[++i] ?? usage()
+    } else if (arg === '--recognizer') {
+      const value = argv[++i] ?? usage()
+      if (value !== 'heuristic-baseline-v1' && value !== 'phase-recognizer-v1') usage()
+      recognizerId = value
     } else if (arg === '--measurement') {
       const value = argv[++i] ?? usage()
       if (value !== 'disabled' && value !== 'runtime') usage()
