@@ -94,3 +94,4 @@ Implemented shared aligner, persistence, host, IPC, renderer snapshot wiring, an
 1. Timeline flatten duplicated the same linked resource across overlapping phase segments → dedupe by `(kind, resourceId, startServiceUs)` in `flattenOccurrencesFromTimelineSegments`.
 2. `projectItemsToPlanSnapshot` crashed when `items` was undefined (recording Live start / `recordingFallback.test.ts`) → coerce to `[]`.
 3. Missing remap/confirm/unlink unit coverage → `regenerator.test.ts` added.
+4. Timeline-only occurrence load skipped media/other agenda actuals → merge FACTUAL event occurrences that timeline did not attach.

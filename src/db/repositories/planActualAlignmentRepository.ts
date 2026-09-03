@@ -497,19 +497,28 @@ async function loadOccurrences(serviceRunId: string): Promise<{
   timelineVersionId: string | null
 }> {
   const timeline = await serviceTimelineRepository.getCurrentTimeline(serviceRunId)
-  if (timeline) {
-    const fromTimeline = flattenOccurrencesFromTimelineSegments(timeline.segments)
-    if (fromTimeline.length > 0) {
-      return {
-        occurrences: fromTimeline,
-        timelineVersionId: timeline.id
-      }
-    }
-  }
-  // Timeline absent or empty of linked resources — derive from FACTUAL events.
   const events = await loadEventsForRun(serviceRunId)
+  const fromEvents = occurrencesFromEvents(events)
+  const fromTimeline = timeline ? flattenOccurrencesFromTimelineSegments(timeline.segments) : []
+
+  // Prefer timeline attachments when present, but keep FACTUAL event occurrences
+  // (e.g. media/other) that the timeline segmenter does not attach.
+  const byKey = new Map<string, ActualOccurrence>()
+  for (const occ of [...fromTimeline, ...fromEvents]) {
+    const key = `${occ.kind}:${occ.resourceId}:${occ.startServiceUs}`
+    if (!byKey.has(key)) byKey.set(key, occ)
+  }
+  const merged = [...byKey.values()].sort((a, b) => {
+    if (a.startServiceUs !== b.startServiceUs) return a.startServiceUs - b.startServiceUs
+    return a.resourceId.localeCompare(b.resourceId)
+  })
+  const occurrences = merged.map((occ, index) => ({
+    ...occ,
+    id: occurrenceIdFor(index, occ.kind, occ.resourceId, occ.startServiceUs)
+  }))
+
   return {
-    occurrences: occurrencesFromEvents(events),
+    occurrences,
     timelineVersionId: timeline?.id ?? null
   }
 }

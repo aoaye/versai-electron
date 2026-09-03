@@ -54,6 +54,14 @@ describe('planActualAlignmentRepository (VRS-222)', () => {
             title: 'John 3:16',
             linkedResourceId: 'scripture-1',
             linkedResourceKind: 'scripture'
+          },
+          {
+            id: 'item-media',
+            position: 2,
+            type: 'media',
+            title: 'Bumper',
+            linkedResourceId: 'media-1',
+            linkedResourceKind: 'media'
           }
         ]
       }
@@ -97,6 +105,17 @@ describe('planActualAlignmentRepository (VRS-222)', () => {
         itemId: 'adhoc-1',
         itemType: 'presentation',
         title: 'Spontaneous'
+      }
+    })
+    await append(run.id, {
+      eventType: 'AGENDA_ITEM_DISPLAYED',
+      source: 'OPERATOR',
+      startMs: 7500,
+      payload: {
+        payloadVersion: 1,
+        itemId: 'media-1',
+        itemType: 'media',
+        title: 'Bumper'
       }
     })
     await endRun(run.id, new Date('2026-01-01T12:00:10Z'))
@@ -167,6 +186,10 @@ describe('planActualAlignmentRepository (VRS-222)', () => {
 
     const scripture = alignment.pairs.find((p) => p.plannedItemId === 'item-scripture')
     expect(scripture?.observation).toBe('MATCHED')
+
+    // media/other are not attached by the timeline segmenter; event merge must still surface them
+    const media = alignment.pairs.find((p) => p.plannedItemId === 'item-media')
+    expect(media?.observation).toBe('MATCHED')
 
     const added = alignment.pairs.find((p) => p.observation === 'ADDED')
     expect(added).toBeDefined()
