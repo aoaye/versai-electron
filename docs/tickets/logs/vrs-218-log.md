@@ -142,3 +142,19 @@ If Slice A + B threaten reviewability in one PR, open the PR after Slice A with 
 - Segment service µs uses `nowServiceUs()` at commit time; hypothesis window ms stored for later mapping polish (TRANSCRIPT_MS adapter available).
 - Interrupt marks run INTERRUPTED without inventing transcript continuity; SESSION_ONLY purge still happens on explicit `endRun` / discard / delete.
 - No upload path exists for transcript export (local JSON only).
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-09-03  
+**Reviewers:** bugbot + independent generalPurpose  
+**Overall:** CHANGES_REQUIRED
+
+### Findings addressed
+
+1. **SAVE_LOCAL prune was dead** — wired `runTranscriptRetentionFromSettings` on app startup (after interrupt reconcile) and after `serviceEvents:endRun` (mirrors recording prune-on-start/stop).
+2. **Interrupt/restart unverified** — `closeOpenSessionsForInterruptedRuns` + tests: SESSION_ONLY retains until explicit end; SAVE_LOCAL closes OPEN sessions without deleting segments.
+
+### Remaining notes (non-blocking)
+
+- Segment service µs still uses `nowServiceUs()` at both ends (window ms retained for later TRANSCRIPT_MS polish).
+- `transcriptRetentionMaxMb` is settings-backed; Audio UI exposes mode + days (max MB via IPC prune defaults).
