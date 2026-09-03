@@ -4,6 +4,7 @@ import { StructuredGenerationError } from '../../shared/structuredGeneration/err
 import type { StructuredTaskId } from '../../shared/structuredGeneration/types'
 import type { TaxonomySuggestionInput } from '../../shared/structuredGeneration/tasks/taxonomySuggestion'
 import type { TopicConsolidationInput } from '../../shared/structuredGeneration/tasks/topicConsolidation'
+import type { FactExtractionInput } from '../../shared/structuredGeneration/tasks/factExtraction'
 import type { LyricFormattingInput } from '../../shared/structuredGeneration/tasks/lyricFormatting'
 import {
   SERMON_TOPIC_TAXONOMY_IDS,
@@ -36,11 +37,33 @@ export function parseStructuredTaskInput(
   | LyricFormattingInput
   | TaxonomySuggestionInput
   | TopicConsolidationInput
+  | FactExtractionInput
   | { document: ReturnType<typeof buildSourceDocument> } {
   if (!raw || typeof raw !== 'object') {
     throw new StructuredGenerationError('INVALID_INPUT', 'Task input must be an object')
   }
   const input = raw as Record<string, unknown>
+
+  if (taskId === 'fact-extraction') {
+    const windows = input.windows
+    if (!Array.isArray(windows)) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'fact-extraction requires windows: array'
+      )
+    }
+    const sourceHash = input.sourceHash
+    if (typeof sourceHash !== 'string' || !sourceHash) {
+      throw new StructuredGenerationError(
+        'INVALID_INPUT',
+        'fact-extraction requires sourceHash: string'
+      )
+    }
+    return {
+      windows: windows as FactExtractionInput['windows'],
+      sourceHash
+    }
+  }
 
   if (taskId === 'topic-consolidation') {
     const candidates = input.candidates

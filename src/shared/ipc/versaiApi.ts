@@ -70,6 +70,15 @@ import type {
   TopicOccurrence,
   TopicOverride
 } from '../serviceUnderstanding/topic'
+import type {
+  AppendFactOverrideInput,
+  BuildFactsResult,
+  FactConflict,
+  FactExtractionSummary,
+  FactOccurrence,
+  FactOverride,
+  FactVersion
+} from '../serviceUnderstanding/facts'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -247,6 +256,20 @@ export interface VersaiServiceTopicDetectionApi {
   listConflicts: (topicVersionId: string) => Promise<IpcResponse<TopicConflict[]>>
   appendOverride: (input: AppendTopicOverrideInput) => Promise<IpcResponse<TopicOverride>>
   regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildTopicsResult>>
+  cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+}
+
+export interface VersaiServiceFactsApi {
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<FactVersion | null>>
+  listOccurrences: (
+    factVersionId: string,
+    options?: { afterSequence?: number; limit?: number }
+  ) => Promise<IpcResponse<FactOccurrence[]>>
+  getSummary: (serviceRunId: string) => Promise<IpcResponse<FactExtractionSummary | null>>
+  listOverrides: (serviceRunId: string) => Promise<IpcResponse<FactOverride[]>>
+  listConflicts: (factVersionId: string) => Promise<IpcResponse<FactConflict[]>>
+  appendOverride: (input: AppendFactOverrideInput) => Promise<IpcResponse<FactOverride>>
+  regenerate: (serviceRunId: string) => Promise<IpcResponse<BuildFactsResult>>
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
 }
 
@@ -820,6 +843,7 @@ export interface VersaiAPI {
   serviceTimeline: VersaiServiceTimelineApi
   servicePlanAlignment: VersaiServicePlanAlignmentApi
   serviceTopicDetection: VersaiServiceTopicDetectionApi
+  serviceFacts: VersaiServiceFactsApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

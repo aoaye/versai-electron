@@ -11,6 +11,7 @@ export type StructuredTaskId =
   | 'anomaly-classification'
   | 'taxonomy-suggestion'
   | 'topic-consolidation'
+  | 'fact-extraction'
 
 export interface TaskLimits {
   maxInputTokens: number

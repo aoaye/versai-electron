@@ -1061,3 +1061,96 @@ export const topicConflicts = sqliteTable(
     versionIdx: index('topic_conflicts_version_idx').on(table.topicVersionId)
   })
 )
+
+/** Versioned evidence-linked service facts (VRS-224). */
+export const serviceFactVersions = sqliteTable(
+  'service_fact_versions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    status: text('status').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('service_fact_versions_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('service_fact_versions_run_status_idx').on(table.serviceRunId, table.status)
+  })
+)
+
+export const serviceFactOccurrences = sqliteTable(
+  'service_fact_occurrences',
+  {
+    id: text('id').primaryKey(),
+    versionId: text('version_id')
+      .notNull()
+      .references(() => serviceFactVersions.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    source: text('source').notNull(),
+    startServiceUs: integer('start_service_us').notNull(),
+    endServiceUs: integer('end_service_us').notNull(),
+    confidence: real('confidence').notNull(),
+    payloadJson: text('payload_json').notNull(),
+    evidenceJson: text('evidence_json').notNull(),
+    configVersion: text('config_version').notNull()
+  },
+  (table) => ({
+    versionSequenceUnique: uniqueIndex('service_fact_occurrences_version_sequence_unique').on(
+      table.versionId,
+      table.sequence
+    )
+  })
+)
+
+export const serviceFactOverrides = sqliteTable(
+  'service_fact_overrides',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    factVersionId: text('fact_version_id')
+      .notNull()
+      .references(() => serviceFactVersions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    targetOccurrenceIdsJson: text('target_occurrence_ids_json').notNull(),
+    editLabel: text('edit_label'),
+    note: text('note'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('service_fact_overrides_run_idx').on(table.serviceRunId, table.createdAt)
+  })
+)
+
+export const serviceFactConflicts = sqliteTable(
+  'service_fact_conflicts',
+  {
+    id: text('id').primaryKey(),
+    factVersionId: text('fact_version_id')
+      .notNull()
+      .references(() => serviceFactVersions.id, { onDelete: 'cascade' }),
+    overrideId: text('override_id')
+      .notNull()
+      .references(() => serviceFactOverrides.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    versionIdx: index('service_fact_conflicts_version_idx').on(table.factVersionId)
+  })
+)
