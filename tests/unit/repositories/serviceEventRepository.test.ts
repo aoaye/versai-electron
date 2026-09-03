@@ -216,7 +216,7 @@ describe('serviceEventRepository', () => {
     expect(verseAfter).toEqual(verseBefore)
   })
 
-  it('accepts INTERPRETED lyric tracker events and rejects other INTERPRETED types', async () => {
+  it('accepts INTERPRETED lyric and phase events and rejects other INTERPRETED types', async () => {
     const run = await startRun({ title: 'Lyric follow', startSource: 'EXPLICIT' })
     const stored = await append(run.id, {
       eventType: 'SONG_POSITION_INFERRED',
@@ -236,6 +236,26 @@ describe('serviceEventRepository', () => {
     })
     expect(stored.dataLevel).toBe('INTERPRETED')
     expect(stored.eventType).toBe('SONG_POSITION_INFERRED')
+
+    const phase = await append(run.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      confidence: 0.7,
+      payload: {
+        payloadVersion: 1,
+        phase: 'WORSHIP',
+        previousPhase: 'PRE_SERVICE',
+        confidence: 0.7,
+        evidenceIds: ['ev-1'],
+        analysisRunId: 'analysis-1',
+        recognizerVersion: 'phase-recognizer-v1',
+        configVersion: 'phase-recognizer-v1-default',
+        transitionReason: 'promote'
+      }
+    })
+    expect(phase.eventType).toBe('SERVICE_PHASE_CHANGED')
+    expect(phase.dataLevel).toBe('INTERPRETED')
 
     await expect(
       append(run.id, {

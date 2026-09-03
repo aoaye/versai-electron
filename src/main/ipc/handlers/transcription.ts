@@ -11,6 +11,7 @@ import {
   feedLyricTrackingTranscript,
   getLyricTrackingCoordinator
 } from '../../lyricTracking/lyricTrackingHost'
+import { feedPhaseRecognitionTranscript } from '../../serviceUnderstanding/phaseRecognitionHost'
 import { persistStabilizedRevision } from '../../transcription/transcriptPersistService'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
@@ -74,6 +75,7 @@ function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
     main.webContents.send('transcription:stabilized', snapshot)
   }
   feedLyricTrackingTranscript(snapshot)
+  feedPhaseRecognitionTranscript(snapshot)
 }
 
 export function registerTranscriptionHandlers(): void {

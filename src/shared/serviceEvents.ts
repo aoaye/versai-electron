@@ -8,7 +8,8 @@ export type ServiceRunStartSource = 'EXPLICIT' | 'FIRST_LIVE' | 'RECORDING' | 'T
 
 /**
  * Architecture data levels. FACTUAL is operator/system observation.
- * INTERPRETED lyric-tracker events are emitted by VRS-167; SYNTHESIZED remains reserved.
+ * INTERPRETED covers lyric-tracker (VRS-167) and phase-recognition (VRS-220) events;
+ * SYNTHESIZED remains reserved.
  */
 export type ServiceEventDataLevel = 'FACTUAL' | 'INTERPRETED' | 'SYNTHESIZED'
 
@@ -23,6 +24,7 @@ export type ServiceEventType =
   | 'OPERATOR_ACTION'
   | 'LYRIC_TRACKER_STATE_CHANGED'
   | 'SONG_POSITION_INFERRED'
+  | 'SERVICE_PHASE_CHANGED'
 
 /** Who produced the observation. */
 export type ServiceEventSource = 'OPERATOR' | 'SYSTEM' | 'FALLBACK'
@@ -140,6 +142,38 @@ export const lyricTrackerInterpretedPayloadSchema = z.object({
   songId: z.string().nullable().optional()
 })
 
+/**
+ * Closed phase labels — duplicated from `serviceUnderstanding/replay/types` SERVICE_PHASES
+ * to avoid a circular import (replay/types imports this module).
+ */
+const SERVICE_PHASE_PAYLOAD_ENUM = [
+  'PRE_SERVICE',
+  'WORSHIP',
+  'PRAYER',
+  'ANNOUNCEMENTS',
+  'OFFERING',
+  'SERMON',
+  'COMMUNION',
+  'MINISTRY',
+  'OTHER',
+  'UNCERTAIN'
+] as const
+
+export const servicePhaseChangedPayloadSchema = z
+  .object({
+    payloadVersion: payloadVersionSchema,
+    phase: z.enum(SERVICE_PHASE_PAYLOAD_ENUM),
+    previousPhase: z.enum(SERVICE_PHASE_PAYLOAD_ENUM).nullable().optional(),
+    confidence: z.number().min(0).max(1),
+    evidenceIds: z.array(z.string()),
+    analysisRunId: z.string().nullable(),
+    recognizerVersion: z.string().min(1),
+    configVersion: z.string().min(1),
+    transitionReason: z.string().nullable().optional(),
+    supersedesEventId: z.string().nullable().optional()
+  })
+  .strict()
+
 export type ServiceStartedPayload = z.infer<typeof serviceStartedPayloadSchema>
 export type ServiceEndedPayload = z.infer<typeof serviceEndedPayloadSchema>
 export type AgendaItemDisplayedPayload = z.infer<typeof agendaItemDisplayedPayloadSchema>
@@ -148,6 +182,7 @@ export type SongBoundaryPayload = z.infer<typeof songBoundaryPayloadSchema>
 export type OutputModeChangedPayload = z.infer<typeof outputModeChangedPayloadSchema>
 export type OperatorActionPayload = z.infer<typeof operatorActionPayloadSchema>
 export type LyricTrackerInterpretedPayload = z.infer<typeof lyricTrackerInterpretedPayloadSchema>
+export type ServicePhaseChangedPayload = z.infer<typeof servicePhaseChangedPayloadSchema>
 
 export type ServiceEventPayload =
   | ServiceStartedPayload
@@ -158,6 +193,7 @@ export type ServiceEventPayload =
   | OutputModeChangedPayload
   | OperatorActionPayload
   | LyricTrackerInterpretedPayload
+  | ServicePhaseChangedPayload
 
 const payloadSchemaByType: Record<ServiceEventType, z.ZodType<ServiceEventPayload>> = {
   SERVICE_STARTED: serviceStartedPayloadSchema,
@@ -169,7 +205,8 @@ const payloadSchemaByType: Record<ServiceEventType, z.ZodType<ServiceEventPayloa
   OUTPUT_MODE_CHANGED: outputModeChangedPayloadSchema,
   OPERATOR_ACTION: operatorActionPayloadSchema,
   LYRIC_TRACKER_STATE_CHANGED: lyricTrackerInterpretedPayloadSchema,
-  SONG_POSITION_INFERRED: lyricTrackerInterpretedPayloadSchema
+  SONG_POSITION_INFERRED: lyricTrackerInterpretedPayloadSchema,
+  SERVICE_PHASE_CHANGED: servicePhaseChangedPayloadSchema
 }
 
 export function parseServiceEventPayload(
@@ -248,13 +285,15 @@ export const SERVICE_EVENT_TYPES = [
   'OUTPUT_MODE_CHANGED',
   'OPERATOR_ACTION',
   'LYRIC_TRACKER_STATE_CHANGED',
-  'SONG_POSITION_INFERRED'
+  'SONG_POSITION_INFERRED',
+  'SERVICE_PHASE_CHANGED'
 ] as const satisfies readonly ServiceEventType[]
 
-/** Event types that may be persisted as INTERPRETED (VRS-167). */
+/** Event types that may be persisted as INTERPRETED (lyric VRS-167 + phase VRS-220). */
 export const INTERPRETED_SERVICE_EVENT_TYPES = [
   'LYRIC_TRACKER_STATE_CHANGED',
-  'SONG_POSITION_INFERRED'
+  'SONG_POSITION_INFERRED',
+  'SERVICE_PHASE_CHANGED'
 ] as const satisfies readonly ServiceEventType[]
 
 export function isInterpretedServiceEventType(eventType: ServiceEventType): boolean {

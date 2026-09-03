@@ -197,6 +197,30 @@ Calibration / approved vs unsupported profiles deferred to Slice C harness repor
 
 Slice B persistence, then Slice C calibration + implementation review before ticket Complete.
 
+## Implementation Review — Slice B (iteration 1)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/173
+**Reviewers:** [Bugbot](8e8d0d16-37ef-46f2-b745-138153a1fed1), [Security](0b1b8264-6671-4624-bc41-7496dfd6d5c2), [dimensions](462d336d-0c94-437f-ba0c-43512b03e6a8)
+**Overall:** **CHANGES_REQUIRED** (security PASS)
+
+### Must-fix (addressed)
+
+1. Feed `SERVICE_STARTED` after `startRun` into phase host.
+2. `preparePhaseRecognitionServiceEnding` before `endRun` (persist OTHER while ACTIVE) then stop.
+3. SESSION_ONLY stop purges orphan `analysis_runs` when no transcript session exists.
+4. IPC + host regression tests for lifecycle wiring.
+
+## Implementation Review — Slice B (iteration 2–3)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/173
+**Dimensions:** **PASS** ([review](e9626de5-40ef-4298-a349-993fd402168c))
+**Bugbot residuals addressed:**
+
+- `stopPhaseRecognition(reason, runId)` purges SESSION_ONLY orphans even when host state is null (restart).
+- `endRun(..., { afterServiceEndedWhileActive })` inserts factual `SERVICE_ENDED` while ACTIVE, feeds host with real event id, then marks ENDED — OTHER cites resolvable evidence.
+
 ## Implementation Review — Slice A (iteration 1)
 
 **Date:** 2026-09-03
@@ -234,3 +258,22 @@ Slice B persistence, then Slice C calibration + implementation review before tic
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npx jest tests/unit/serviceUnderstanding --no-coverage` — 42 passed (after SERVICE_ENDED×anchor fix)
+
+## Slice B progress
+
+**Date:** 2026-09-03
+**Scope:** Wire advisory phase recognition persistence — `SERVICE_PHASE_CHANGED` INTERPRETED events, VRS-218 `analysis_runs`, thin main host with retention fail-closed. No Preview/Live/ASR/lyric/scripture mutation. Embeddings/calibration remain Slice C.
+
+### Shipped
+
+- Extended `src/shared/serviceEvents.ts` with `SERVICE_PHASE_CHANGED`, strict Zod payload, INTERPRETED allowlist (lyric + phase). Phase enum inlined to avoid circular import with `replay/types`.
+- `phaseRecognitionHost`: in-memory FSM always; persist + `startAnalysisRun` only when retention is `SESSION_ONLY` | `SAVE_LOCAL`; OFF skips DB writes. Supersession via `lastPersistedEventId`. Stop completes/cancels analysis run.
+- IPC: reject phase type forges (same as lyric); feed/stop hooks beside lyric on serviceEvents + transcription `broadcastStabilized`.
+- Repository comment/error: lyric **or** phase INTERPRETED.
+- Tests: repository accept phase INTERPRETED; IPC reject forges; host retention OFF / SESSION_ONLY / persist fail-closed / stop complete.
+
+### Intentional deviations
+
+- `SERVICE_PHASES` duplicated as payload enum strings in `serviceEvents.ts` (circular import with `replay/types`).
+- Optional `serviceUnderstanding:phaseSnapshot` broadcast kept (simple, advisory).
+- Host test seam exports `flushPhaseRecognitionPersists` / `setPhaseRecognitionHostForTests` (policy override for dwell in tests).

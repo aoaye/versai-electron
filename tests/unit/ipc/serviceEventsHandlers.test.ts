@@ -55,6 +55,13 @@ jest.mock('../../../src/main/lyricTracking/lyricTrackingHost', () => ({
   stopLyricTracking: jest.fn()
 }))
 
+jest.mock('../../../src/main/serviceUnderstanding/phaseRecognitionHost', () => ({
+  feedPhaseRecognitionFactual: jest.fn(),
+  flushPhaseRecognitionPersists: jest.fn(async () => undefined),
+  preparePhaseRecognitionServiceEnding: jest.fn(),
+  stopPhaseRecognition: jest.fn()
+}))
+
 type HandleFn = (...args: unknown[]) => Promise<unknown>
 
 function registeredHandle(channel: string): HandleFn {
@@ -178,5 +185,82 @@ describe('serviceEvents IPC handlers', () => {
       }
     })
     expect(result).toMatchObject({ success: false })
+  })
+
+  it('rejects SERVICE_PHASE_CHANGED via IPC for INTERPRETED and FACTUAL forges', async () => {
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const append = registeredHandle('serviceEvents:append')
+    const started = (await start(operator, {
+      title: 'No phase forge',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    const phasePayload = {
+      payloadVersion: 1 as const,
+      phase: 'WORSHIP' as const,
+      confidence: 0.8,
+      evidenceIds: ['e1'],
+      analysisRunId: null,
+      recognizerVersion: 'phase-recognizer-v1',
+      configVersion: 'phase-recognizer-v1-default'
+    }
+
+    const asInterpreted = await append(operator, started.data.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      confidence: 0.8,
+      payload: phasePayload
+    })
+    expect(asInterpreted).toMatchObject({ success: false })
+
+    const asFactual = await append(operator, started.data.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'FACTUAL',
+      source: 'SYSTEM',
+      confidence: 0.8,
+      payload: phasePayload
+    })
+    expect(asFactual).toMatchObject({ success: false })
+  })
+
+  it('startRun feeds SERVICE_STARTED into phase recognition', async () => {
+    const { feedPhaseRecognitionFactual } =
+      await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const started = (await start(operator, {
+      title: 'Bootstrap phase',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    expect(started.success).toBe(true)
+    expect(feedPhaseRecognitionFactual).toHaveBeenCalled()
+    const fed = (feedPhaseRecognitionFactual as jest.Mock).mock.calls.at(-1)?.[0] as Array<{
+      eventType: string
+    }>
+    expect(fed.some((e) => e.eventType === 'SERVICE_STARTED')).toBe(true)
+  })
+
+  it('endRun feeds SERVICE_ENDED into phase recognition then stops', async () => {
+    const { feedPhaseRecognitionFactual, flushPhaseRecognitionPersists, stopPhaseRecognition } =
+      await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const end = registeredHandle('serviceEvents:endRun')
+    const started = (await start(operator, {
+      title: 'End phase',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    await end(operator, started.data.id)
+    const fedCalls = (feedPhaseRecognitionFactual as jest.Mock).mock.calls
+    const endedFeed = fedCalls.find((call) =>
+      (call[0] as Array<{ eventType: string }>).some((e) => e.eventType === 'SERVICE_ENDED')
+    )
+    expect(endedFeed).toBeDefined()
+    expect(flushPhaseRecognitionPersists).toHaveBeenCalled()
+    expect(stopPhaseRecognition).toHaveBeenCalledWith('service_ended', started.data.id)
   })
 })
