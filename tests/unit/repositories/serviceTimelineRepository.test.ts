@@ -1,0 +1,138 @@
+import { eq } from 'drizzle-orm'
+import { analysisRuns, serviceTimelineVersions } from '../../../src/db/schema'
+import { append, endRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
+import {
+  appendOverride,
+  buildAndPersistTimeline,
+  getCurrentTimeline,
+  listTimelineConflicts,
+  regenerateTimeline
+} from '../../../src/db/repositories/serviceTimelineRepository'
+import { clearServiceClock } from '../../../src/db/serviceClock'
+import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
+import { getDb } from '../../../src/db/db'
+
+describe('serviceTimelineRepository', () => {
+  beforeEach(() => {
+    createTestDatabase({ seedCanonical: false })
+    clearServiceClock()
+  })
+
+  afterEach(() => {
+    closeActiveTestDatabase()
+  })
+
+  async function seedEndedRunWithPhases(): Promise<Awaited<ReturnType<typeof startRun>>> {
+    const run = await startRun({ title: 'Timeline test', startSource: 'EXPLICIT' })
+    const worship = await append(run.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      startMs: 1000,
+      payload: {
+        payloadVersion: 1,
+        phase: 'WORSHIP',
+        previousPhase: null,
+        confidence: 0.9,
+        evidenceIds: ['ev-w'],
+        analysisRunId: 'ar-1',
+        recognizerVersion: 'phase-recognizer-v1',
+        configVersion: 'phase-recognizer-v1-default',
+        transitionReason: 'promote'
+      }
+    })
+    await append(run.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      startMs: 5000,
+      supersedesEventId: worship.id,
+      payload: {
+        payloadVersion: 1,
+        phase: 'SERMON',
+        previousPhase: 'WORSHIP',
+        confidence: 0.85,
+        evidenceIds: ['ev-s'],
+        analysisRunId: 'ar-1',
+        recognizerVersion: 'phase-recognizer-v1',
+        configVersion: 'phase-recognizer-v1-default',
+        transitionReason: 'promote'
+      }
+    })
+    await append(run.id, {
+      eventType: 'OPERATOR_ACTION',
+      source: 'OPERATOR',
+      startMs: 10_000,
+      payload: { payloadVersion: 1, action: 'take' }
+    })
+    await endRun(run.id, new Date('2026-01-01T12:00:10Z'))
+    return run
+  }
+
+  it('builds and persists a current timeline version from service events', async () => {
+    const run = await seedEndedRunWithPhases()
+    const { timeline, conflicts } = await buildAndPersistTimeline(run.id)
+    expect(conflicts).toHaveLength(0)
+    expect(timeline.version).toBe(1)
+    expect(timeline.segments.length).toBeGreaterThan(0)
+    expect(timeline.segments.some((s) => s.kind === 'PHASE' && s.phase === 'WORSHIP')).toBe(true)
+
+    const current = await getCurrentTimeline(run.id)
+    expect(current?.id).toBe(timeline.id)
+    expect(current?.segments).toHaveLength(timeline.segments.length)
+  })
+
+  it('records analysis_runs when recordAnalysisRun is enabled', async () => {
+    const run = await seedEndedRunWithPhases()
+    const { timeline } = await buildAndPersistTimeline(run.id, { recordAnalysisRun: true })
+    expect(timeline.analysisRunId).not.toBeNull()
+
+    const db = getDb()
+    const row = db
+      .select()
+      .from(analysisRuns)
+      .where(eq(analysisRuns.id, timeline.analysisRunId!))
+      .get()
+    expect(row?.status).toBe('COMPLETE')
+    expect(row?.featureId).toBe('service-understanding')
+    expect(row?.taskId).toBe('timeline-projection')
+  })
+
+  it('regenerates with overrides and reports stale anchor conflicts', async () => {
+    const run = await seedEndedRunWithPhases()
+    const { timeline } = await buildAndPersistTimeline(run.id)
+    const worship = timeline.segments.find((s) => s.phase === 'WORSHIP')!
+
+    await appendOverride(run.id, {
+      kind: 'relabel',
+      targetSegmentIds: [worship.id],
+      phase: 'PRAYER'
+    })
+    await appendOverride(run.id, {
+      kind: 'relabel',
+      targetSegmentIds: ['stale-segment-id'],
+      phase: 'OFFERING'
+    })
+
+    const { timeline: next, conflicts } = await regenerateTimeline(run.id)
+    expect(next.version).toBe(2)
+    expect(next.segments.find((s) => s.phase === 'PRAYER')).toBeDefined()
+
+    expect(conflicts.length).toBeGreaterThanOrEqual(1)
+    const stored = await listTimelineConflicts(next.id)
+    expect(stored.some((c) => c.kind === 'missing_segment')).toBe(true)
+
+    const third = await regenerateTimeline(run.id)
+    expect(third.timeline.segments.find((s) => s.phase === 'PRAYER')).toBeDefined()
+    expect(third.conflicts.some((c) => c.kind === 'missing_segment')).toBe(true)
+
+    const db = getDb()
+    const versions = db
+      .select()
+      .from(serviceTimelineVersions)
+      .where(eq(serviceTimelineVersions.serviceRunId, run.id))
+      .all()
+    expect(versions.filter((v) => v.status === 'CURRENT')).toHaveLength(1)
+    expect(versions.filter((v) => v.status === 'SUPERSEDED')).toHaveLength(2)
+  })
+})

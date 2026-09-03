@@ -753,3 +753,99 @@ export const analysisRuns = sqliteTable(
     runIdx: index('analysis_runs_run_idx').on(table.serviceRunId, table.startedAt)
   })
 )
+
+export const serviceTimelineVersions = sqliteTable(
+  'service_timeline_versions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    status: text('status').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('service_timeline_versions_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('service_timeline_versions_run_status_idx').on(
+      table.serviceRunId,
+      table.status
+    )
+  })
+)
+
+export const serviceTimelineSegments = sqliteTable(
+  'service_timeline_segments',
+  {
+    id: text('id').primaryKey(),
+    timelineVersionId: text('timeline_version_id')
+      .notNull()
+      .references(() => serviceTimelineVersions.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    kind: text('kind').notNull(),
+    phase: text('phase'),
+    startServiceUs: integer('start_service_us').notNull(),
+    endServiceUs: integer('end_service_us'),
+    confidence: real('confidence'),
+    evidenceEventIdsJson: text('evidence_event_ids_json').notNull(),
+    linkedResourcesJson: text('linked_resources_json').notNull(),
+    configVersion: text('config_version').notNull()
+  },
+  (table) => ({
+    versionSequenceUnique: uniqueIndex('service_timeline_segments_version_sequence_unique').on(
+      table.timelineVersionId,
+      table.sequence
+    )
+  })
+)
+
+export const timelineOverrides = sqliteTable(
+  'timeline_overrides',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    timelineVersionId: text('timeline_version_id')
+      .notNull()
+      .references(() => serviceTimelineVersions.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    targetSegmentIdsJson: text('target_segment_ids_json').notNull(),
+    startServiceUs: integer('start_service_us'),
+    endServiceUs: integer('end_service_us'),
+    phase: text('phase'),
+    note: text('note'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('timeline_overrides_run_idx').on(table.serviceRunId, table.createdAt)
+  })
+)
+
+export const timelineConflicts = sqliteTable(
+  'timeline_conflicts',
+  {
+    id: text('id').primaryKey(),
+    timelineVersionId: text('timeline_version_id')
+      .notNull()
+      .references(() => serviceTimelineVersions.id, { onDelete: 'cascade' }),
+    overrideId: text('override_id')
+      .notNull()
+      .references(() => timelineOverrides.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    detail: text('detail').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    versionIdx: index('timeline_conflicts_version_idx').on(table.timelineVersionId)
+  })
+)
