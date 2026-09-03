@@ -2,7 +2,7 @@
 
 **Ticket:** VRS-220
 **Epic:** 38 — Service Understanding & Reviewed Notes
-**Status:** In review
+**Status:** Complete
 **Opened:** 2026-09-03
 
 ## Design Review
@@ -341,10 +341,6 @@ Embedding ablation was not runnable as a distinct harness win: corpus is keyword
 - `npx jest tests/unit/serviceUnderstanding --no-coverage` — 58 passed
 - Benchmarks above — recorded
 
-### Status
-
-Ticket remains **In review** until full-ticket implementation review / Complete.
-
 ## Implementation Review — Slice C
 
 **Date:** 2026-09-03
@@ -352,3 +348,32 @@ Ticket remains **In review** until full-ticket implementation review / Complete.
 **Reviewers:** [Bugbot](e4e64392-5783-446c-895d-13f2599030b3), [dimensions](7ca75bef-87c1-4971-8712-d7fda78aebbd)
 **Overall:** **PASS** (all dimensions; embeddings OFF by default; Slice A parity on disabled path)
 **Bugbot:** no bugs
+
+## Completion Summary
+
+**Date:** 2026-09-03
+**PRs:** [#172](https://github.com/aoaye/versai-electron/pull/172) (Slice A), [#173](https://github.com/aoaye/versai-electron/pull/173) (Slice B), [#174](https://github.com/aoaye/versai-electron/pull/174) (Slice C)
+**Status:** Complete
+
+### What shipped
+
+1. **Slice A — Pure recognizer:** `src/shared/serviceUnderstanding/phase/` contracts, deterministic evidence scorers, temporal FSM (hysteresis/dwell/abstention/manual anchors), `phase-recognizer-v1` harness adapter. Review fixes: empty-evidence hold, strong within-margin abstention, evidence attribution on holds, `SERVICE_ENDED` outranks dwell and manual anchors.
+
+2. **Slice B — Advisory persistence:** `SERVICE_PHASE_CHANGED` INTERPRETED events, retention fail-closed `analysis_runs`, `phaseRecognitionHost` wired beside lyric feeds. Lifecycle: `SERVICE_STARTED` on startRun; real `SERVICE_ENDED` fed while ACTIVE then mark ended; SESSION_ONLY purge by `runId` (restart-safe). IPC rejects renderer forges.
+
+3. **Slice C — Calibration:** Optional `PhaseEmbeddingScorer` / `embeddingTerm` (disabled by default). Harness metrics recorded; **approved** `phase-recognizer-v1-default`; **unsupported** embedding profile (no unique win / no live Transformers.js bridge). Thresholds unchanged from Slice A pins.
+
+### Issues resolved
+
+- Empty/no-match ticks demoting named phases during dwell → retain incumbent.
+- Manual-anchor / hysteresis holds citing challenger evidence → keep incumbent citations.
+- `SERVICE_ENDED` blocked by dwell or active manual anchor → lifecycle outranks.
+- Live `startRun`/`endRun` never feeding phase host → bootstrap + `afterServiceEndedWhileActive` hook.
+- SESSION_ONLY analysis_runs leaking without transcript session → purge on stop with explicit `runId`.
+- Synthetic OTHER citing fake evidence ids → cite factual `SERVICE_ENDED` event id.
+
+### Explicitly not shipped
+
+- Live Transformers.js / ModelManager phase embedding bridge (unsupported until harness win).
+- Preview/Live/ASR/lyric/scripture mutation (forbidden for whole ticket).
+- Timeline UI / planned-vs-actual → VRS-221 / VRS-222.

@@ -1258,11 +1258,11 @@ resource metrics, and heuristic baseline. Merged #170 (Slice A) + #171 (Slice B)
 Replay production events, transcripts, corrections, and plans under a virtual clock; report phase/topic/extraction/
 note evidence, boundary, calibration, latency, and resource metrics over licence-safe or consented fixtures.
 
-### VRS-220 — Infer Evidence-Linked Service Phases (In review)
+### VRS-220 — Infer Evidence-Linked Service Phases (Complete)
 
 Recognize a closed service-phase set through deterministic/embedding evidence plus a replayable temporal state
 machine with confidence, hysteresis, abstention, manual anchors, and no authority over live subsystems.
-Design review 2026-09-03: Proceed (sliced). Slice A (pure recognizer + harness) ready for PR; Slice B/C remain.
+Shipped Slice A (PR #172) + B (#173) + C (#174). Approved `phase-recognizer-v1-default`; embedding profile unsupported.
 
 ### VRS-221 — Build a Correctable Actual-Service Timeline
 
