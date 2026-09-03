@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "updatedAt": "2026-09-03T00:00:00.000Z",
+  "sourceTicket": "VRS-321",
+  "evidenceDesignation": "live-shadow-corpus-unavailable",
+  "notes": "Frozen before Live-shadow / rehearsal evaluation. Stricter than Auto-select: audience-visible Take has higher error cost. VRS-320 left Auto-select BLOCKED with empty shadow floors; enabling Auto-display canary would invent audience-visible graduation from absence. Auto-display remains BLOCKED; Suggestions and Auto-select stay independently gated.",
+  "canaryAllowed": false,
+  "liveShadowSubscriberAllowed": false,
+  "takeMutationAllowed": false,
+  "requiresAutoSelectPass": true,
+  "suggestionsUnaffected": true,
+  "autoSelectIndependentlyGated": true,
+  "thresholdAuthority": "vrs-321",
+  "consumes": {
+    "fieldGates": "field-gates.v1.json",
+    "autoSelectGates": "auto-select-gates.v1.json",
+    "capabilityPolicy": "capability-policy.v1.json",
+    "productionPolicy": "lyricAutomationPolicy.ts"
+  },
+  "minimums": {
+    "liveShadow": {
+      "minServices": 0,
+      "minEligibleActionOpportunities": 0,
+      "futureMinEligibleActionOpportunities": 300,
+      "minOperatorTakes": 0,
+      "uncertaintyNote": "Live-shadow floors stay 0 until consented Take-outcome corpora land; future PASS requires >=300 eligible opportunities."
+    },
+    "heldOut": {
+      "minServices": 0,
+      "minEligibleActionOpportunities": 0
+    }
+  },
+  "audienceError": {
+    "method": "wilson_one_sided_95",
+    "maxWrongSongCount": 0,
+    "maxUncertainTakeCount": 0,
+    "maxInstrumentalTakeCount": 0,
+    "maxStaleTakeCount": 0,
+    "maxUnauthorizedTakeCount": 0,
+    "maxEarlyAdvanceRate": 0.02,
+    "maxLateAdvanceRate": 0.04,
+    "maxAudienceErrorUpperBound": 0.01
+  },
+  "rollback": {
+    "manualOverrideSuppressesMs": 60000,
+    "killSwitchRequired": true,
+    "sessionScopedRollbackRequired": true,
+    "idempotentTakeRequired": true,
+    "rateLimitPerMinute": 3,
+    "neverEnableByDefault": true
+  },
+  "incident": {
+    "wrongSongIsIncident": true,
+    "unauthorizedTakeIsIncident": true,
+    "requireImmediateManualTakeover": true
+  },
+  "cohorts": {
+    "development": [],
+    "heldOut": [],
+    "controlledRehearsal": []
+  },
+  "packagedProfiles": [],
+  "approvedCapabilities": [],
+  "approvedTrackerId": "adaptive-tracker-v1",
+  "approvedPolicyVersion": null
+}

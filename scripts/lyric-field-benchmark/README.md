@@ -1,4 +1,4 @@
-# Lyric field benchmark (VRS-318 / VRS-320)
+# Lyric field benchmark (VRS-318 / VRS-320 / VRS-321)
 
 Fail-closed calibration authority for lyric Auto-select / Auto-display after representative
 worship-audio evidence. **Synthetic transcript replay is not release calibration.**
@@ -9,6 +9,9 @@ worship-audio evidence. **Synthetic transcript replay is not release calibration
   thresholds (`heldOut.minCaseCount = 0`, `packagedProfiles = []` until evidence exists)
 - `auto-select-gates.v1.json` — VRS-320 Auto-select shadow/canary floors (`canaryAllowed = false`,
   shadow mins = 0, `packagedProfiles = []`); no Preview mutation while unmet
+- `auto-display-gates.v1.json` — VRS-321 Auto-display Live-shadow/canary floors (`canaryAllowed =
+false`, Live-shadow mins = 0, future ≥300 eligible opportunities, `packagedProfiles = []`); no
+  Take mutation while unmet; requires Auto-select PASS predecessor
 - `capability-policy.v1.json` — Suggestions `available_unvalidated`; Auto-select/Auto-display `blocked`
 - `corpus-manifest.schema.json` — separate acquisition / audio / eval / lyric / annotation /
   performer-release **and** independent privacy-processing fields

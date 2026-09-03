@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import {
   evaluateLyricFieldCalibration,
   evaluateLyricAutoSelectGates,
+  evaluateLyricAutoDisplayGates,
   isLyricCapabilityCalibratedPass,
   listApprovedLyricAutomationCapabilities,
   LYRIC_AUTOMATION_CALIBRATION,
@@ -20,6 +21,10 @@ const gatesPath = join(__dirname, '../../../scripts/lyric-field-benchmark/field-
 const autoSelectGatesPath = join(
   __dirname,
   '../../../scripts/lyric-field-benchmark/auto-select-gates.v1.json'
+)
+const autoDisplayGatesPath = join(
+  __dirname,
+  '../../../scripts/lyric-field-benchmark/auto-display-gates.v1.json'
 )
 
 describe('lyric field calibration (VRS-318)', () => {
@@ -54,7 +59,13 @@ describe('lyric field calibration (VRS-318)', () => {
         shadowSubscriberAllowed?: boolean
         status?: string
       }
-      vrs321: { approvedCapabilities: string[] }
+      vrs321: {
+        approvedCapabilities: string[]
+        canaryAllowed?: boolean
+        liveShadowSubscriberAllowed?: boolean
+        takeMutationAllowed?: boolean
+        status?: string
+      }
     }
     expect(policy.evidenceDesignation).toBe('synthetic-regression-only')
     expect(policy.capabilities.auto_select_slides.status).toBe('blocked')
@@ -67,6 +78,10 @@ describe('lyric field calibration (VRS-318)', () => {
     expect(policy.vrs320.shadowSubscriberAllowed).toBe(false)
     expect(policy.vrs320.status).toBe('blocked')
     expect(policy.vrs321.approvedCapabilities).toEqual([])
+    expect(policy.vrs321.canaryAllowed).toBe(false)
+    expect(policy.vrs321.liveShadowSubscriberAllowed).toBe(false)
+    expect(policy.vrs321.takeMutationAllowed).toBe(false)
+    expect(policy.vrs321.status).toBe('blocked')
   })
 
   it('freezes auto-select gates without canary or shadow mutation', () => {
@@ -110,6 +125,67 @@ describe('lyric field calibration (VRS-318)', () => {
     expect(evaluation.canaryEnabled).toBe(false)
     expect(evaluation.approvedCapabilities).toEqual([])
     expect(evaluation.metrics.shadowMinimumsMet).toBe(false)
+  })
+
+  it('freezes auto-display gates without Live canary or Take mutation', () => {
+    const gates = JSON.parse(readFileSync(autoDisplayGatesPath, 'utf8')) as {
+      sourceTicket: string
+      evidenceDesignation: string
+      canaryAllowed: boolean
+      liveShadowSubscriberAllowed: boolean
+      takeMutationAllowed: boolean
+      requiresAutoSelectPass: boolean
+      suggestionsUnaffected: boolean
+      autoSelectIndependentlyGated: boolean
+      approvedCapabilities: string[]
+      minimums: {
+        liveShadow: {
+          minServices: number
+          minEligibleActionOpportunities: number
+          futureMinEligibleActionOpportunities: number
+        }
+      }
+      packagedProfiles: unknown[]
+      audienceError: { maxWrongSongCount: number; method: string }
+      rollback: { killSwitchRequired: boolean; neverEnableByDefault: boolean }
+    }
+    expect(gates.sourceTicket).toBe('VRS-321')
+    expect(gates.evidenceDesignation).toBe('live-shadow-corpus-unavailable')
+    expect(gates.canaryAllowed).toBe(false)
+    expect(gates.liveShadowSubscriberAllowed).toBe(false)
+    expect(gates.takeMutationAllowed).toBe(false)
+    expect(gates.requiresAutoSelectPass).toBe(true)
+    expect(gates.suggestionsUnaffected).toBe(true)
+    expect(gates.autoSelectIndependentlyGated).toBe(true)
+    expect(gates.approvedCapabilities).toEqual([])
+    expect(gates.minimums.liveShadow.minServices).toBe(0)
+    expect(gates.minimums.liveShadow.minEligibleActionOpportunities).toBe(0)
+    expect(gates.minimums.liveShadow.futureMinEligibleActionOpportunities).toBe(300)
+    expect(gates.packagedProfiles).toEqual([])
+    expect(gates.audienceError.maxWrongSongCount).toBe(0)
+    expect(gates.audienceError.method).toBe('wilson_one_sided_95')
+    expect(gates.rollback.killSwitchRequired).toBe(true)
+    expect(gates.rollback.neverEnableByDefault).toBe(true)
+    expect(LYRIC_AUTOMATION_CALIBRATION.consumes.autoDisplayGates).toBe(
+      'auto-display-gates.v1.json'
+    )
+  })
+
+  it('evaluates empty Live-shadow coverage without Auto-display PASS or canary', () => {
+    const evaluation = evaluateLyricAutoDisplayGates({
+      liveShadowServiceCount: 0,
+      eligibleActionOpportunityCount: 0,
+      heldOutServiceCount: 0,
+      packagedProfileCount: 0,
+      canaryAllowedByGates: false,
+      autoSelectPassed: false
+    })
+    expect(evaluation.thresholdAuthority).toBe('vrs-321')
+    expect(evaluation.status).toBe('blocked')
+    expect(evaluation.canaryEnabled).toBe(false)
+    expect(evaluation.approvedCapabilities).toEqual([])
+    expect(evaluation.metrics.liveShadowMinimumsMet).toBe(false)
+    expect(evaluation.metrics.autoSelectPassed).toBe(false)
   })
 
   it('freezes field gates with empty held-out and packaged profiles', () => {
