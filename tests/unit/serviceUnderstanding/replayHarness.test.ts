@@ -199,6 +199,71 @@ describe('service-understanding replay Slice A', () => {
     expect(failedAbstention.weights.abstentionFpUs).toBe(0)
   })
 
+  it('counts null/sparse predictions as misses for named phases and abstention recall', () => {
+    const sparseNamed = scorePhaseCase(
+      'sparse-named',
+      'phase_coverage',
+      [prediction(50, 'SERMON')],
+      [{ startServiceUs: 0, endServiceUs: 100, phase: 'SERMON' }]
+    )
+    expect(sparseNamed.weights.uncoveredDurationUs).toBe(50)
+    expect(sparseNamed.weights.perPhaseFnUs.SERMON).toBe(50)
+    expect(sparseNamed.weights.perPhaseTpUs.SERMON).toBe(50)
+
+    const sparseUncertain = scorePhaseCase(
+      'sparse-uncertain',
+      'uncertain',
+      [prediction(50, 'UNCERTAIN')],
+      [{ startServiceUs: 0, endServiceUs: 100, phase: 'UNCERTAIN' }]
+    )
+    expect(sparseUncertain.weights.uncoveredDurationUs).toBe(50)
+    expect(sparseUncertain.weights.abstentionFnUs).toBe(50)
+    expect(sparseUncertain.weights.abstentionTpUs).toBe(50)
+    expect(sparseUncertain.abstentionRecall).toBe(0.5)
+  })
+
+  it('rejects corrections that supersede unknown or later segments', () => {
+    const corpus = buildSyntheticCorpus()
+    const base = corpus.cases.find((c) => c.id === 'corrections-supersession')!
+    expect(() =>
+      parseFixtureBundle({
+        ...corpus,
+        cases: [
+          {
+            ...base,
+            corrections: [
+              {
+                id: 'bad',
+                startServiceUs: 30_000_000,
+                text: 'x',
+                supersedesSegmentId: 'missing-seg'
+              }
+            ]
+          }
+        ]
+      })
+    ).toThrow(/unknown segment/i)
+
+    expect(() =>
+      parseFixtureBundle({
+        ...corpus,
+        cases: [
+          {
+            ...base,
+            corrections: [
+              {
+                id: 'early',
+                startServiceUs: 1_000_000,
+                text: 'too early',
+                supersedesSegmentId: base.transcriptSegments[0]!.id
+              }
+            ]
+          }
+        ]
+      })
+    ).toThrow(/must be >= superseded/i)
+  })
+
   it('adapts VRS-218 TranscriptSegment fields onto the replay timeline', () => {
     const replay = toReplayTranscriptSegment({
       id: 'seg-1',

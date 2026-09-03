@@ -190,12 +190,20 @@ function scoreSegment(
   durationUs: number
 ): void {
   if (durationUs <= 0) return
+
+  const truthAbstain = truth === 'UNCERTAIN'
+
+  // No active prediction: still a miss for named phases / abstention recall.
   if (prediction === null) {
     weights.uncoveredDurationUs += durationUs
+    if (truthAbstain) {
+      weights.abstentionFnUs += durationUs
+    } else {
+      weights.perPhaseFnUs[truth] = (weights.perPhaseFnUs[truth] ?? 0) + durationUs
+    }
     return
   }
 
-  const truthAbstain = truth === 'UNCERTAIN'
   const predAbstain = prediction === 'UNCERTAIN'
 
   if (truthAbstain && predAbstain) weights.abstentionTpUs += durationUs

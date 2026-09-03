@@ -187,3 +187,11 @@ Ticket remains **In progress** until Slice B lands — PR opens after Slice A fo
 
 1. Swapped abstention FP/FN in `phaseMetrics.scoreSegment` to match VRS-164 lyric semantics; unit tests cover false abstention (FP) and failed abstention (FN).
 2. Renamed replay transcript cue to `startServiceUs` and added `toReplayTranscriptSegment` adapter from VRS-218 `TranscriptSegment`.
+
+## Implementation Review — Iteration 2 (Bugbot)
+
+**Date:** 2026-09-03  
+**Findings addressed:**
+
+1. Null/sparse predictions now count as phase FN (named truth) or abstention FN (`UNCERTAIN` truth), not uncovered-only.
+2. Correction validation requires `supersedesSegmentId` to resolve to a known segment and `startServiceUs >=` superseded start.

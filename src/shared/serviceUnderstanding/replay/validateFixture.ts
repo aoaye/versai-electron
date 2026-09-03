@@ -102,12 +102,29 @@ export function parseFixtureBundle(
     )
     if (fixtureCase.corrections) {
       assertMonotonicStartServiceUs(fixtureCase.id, fixtureCase.corrections, 'corrections')
+      const knownSegments = new Map(
+        fixtureCase.transcriptSegments.map((segment) => [segment.id, segment.startServiceUs])
+      )
       for (const correction of fixtureCase.corrections) {
-        if (!correction.supersedesSegmentId?.trim()) {
+        const supersededId = correction.supersedesSegmentId?.trim()
+        if (!supersededId) {
           throw new FixtureValidationError(
             `${fixtureCase.id}: corrections require supersedesSegmentId`
           )
         }
+        const priorStart = knownSegments.get(supersededId)
+        if (priorStart === undefined) {
+          throw new FixtureValidationError(
+            `${fixtureCase.id}: correction ${correction.id} supersedes unknown segment ${supersededId}`
+          )
+        }
+        if (correction.startServiceUs < priorStart) {
+          throw new FixtureValidationError(
+            `${fixtureCase.id}: correction ${correction.id} startServiceUs (${correction.startServiceUs}) must be >= superseded segment start (${priorStart})`
+          )
+        }
+        // Later corrections may supersede earlier correction tips in the same case.
+        knownSegments.set(correction.id, correction.startServiceUs)
       }
     }
     if (fixtureCase.operatorPhaseAnchors) {
