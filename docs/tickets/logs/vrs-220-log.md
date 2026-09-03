@@ -211,6 +211,16 @@ Slice B persistence, then Slice C calibration + implementation review before tic
 3. SESSION_ONLY stop purges orphan `analysis_runs` when no transcript session exists.
 4. IPC + host regression tests for lifecycle wiring.
 
+## Implementation Review — Slice B (iteration 2–3)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/173
+**Dimensions:** **PASS** ([review](e9626de5-40ef-4298-a349-993fd402168c))
+**Bugbot residuals addressed:**
+
+- `stopPhaseRecognition(reason, runId)` purges SESSION_ONLY orphans even when host state is null (restart).
+- `endRun(..., { afterServiceEndedWhileActive })` inserts factual `SERVICE_ENDED` while ACTIVE, feeds host with real event id, then marks ENDED — OTHER cites resolvable evidence.
+
 ## Implementation Review — Slice A (iteration 1)
 
 **Date:** 2026-09-03
