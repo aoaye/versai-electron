@@ -159,6 +159,122 @@ describe('service phase temporal FSM', () => {
     expect(result.snapshot.transitionReason).toBe('abstain')
   })
 
+  it('abstains on strong within-margin conflicts (not argmax)', () => {
+    const recognizer = createServicePhaseRecognizer({
+      enterThreshold: 0.4,
+      abstentionMargin: 0.08,
+      minDwellUs: 0
+    })
+    recognizer.reset('strong-conflict')
+    const result = recognizer.ingestSignals(1_000_000, [
+      {
+        kind: 'transcriptWindow',
+        serviceUs: 1_000_000,
+        evidenceId: 'w',
+        phase: 'WORSHIP',
+        score: 0.9
+      },
+      {
+        kind: 'transcriptWindow',
+        serviceUs: 1_000_000,
+        evidenceId: 'p',
+        phase: 'PRAYER',
+        score: 0.85
+      }
+    ])
+    expect(result.snapshot.phase).toBe('UNCERTAIN')
+    expect(result.snapshot.transitionReason).toBe('abstain')
+  })
+
+  it('retains named phase through empty / no-match evidence during dwell', () => {
+    const recognizer = createServicePhaseRecognizer()
+    recognizer.reset('empty-hold')
+    recognizer.ingestSignals(0, [
+      {
+        kind: 'agendaDisplayed',
+        serviceUs: 0,
+        evidenceId: 'worship',
+        phase: 'WORSHIP',
+        score: 0.8
+      }
+    ])
+    expect(recognizer.getSnapshot().phase).toBe('WORSHIP')
+    expect(recognizer.getSnapshot().evidenceIds).toContain('worship')
+
+    const empty = recognizer.ingestSignals(500_000, [])
+    expect(empty.snapshot.phase).toBe('WORSHIP')
+    expect(['dwell_hold', 'hysteresis_hold']).toContain(empty.snapshot.transitionReason)
+    expect(empty.snapshot.evidenceIds).toContain('worship')
+
+    const unmatched = recognizer.ingestSignals(
+      1_000_000,
+      scoreTranscriptSegment({
+        id: 'seg-ambig',
+        startServiceUs: 1_000_000,
+        text: 'and then we continue with the next thing',
+        confidence: 0.4
+      })
+    )
+    expect(unmatched.snapshot.phase).toBe('WORSHIP')
+    expect(unmatched.snapshot.evidenceIds).toContain('worship')
+  })
+
+  it('keeps manual-anchor evidence while the anchor is active', () => {
+    const recognizer = createServicePhaseRecognizer({
+      minDwellUs: 0,
+      manualAnchorExpiryUs: 60_000_000
+    })
+    recognizer.reset('anchor-evidence')
+    recognizer.ingestSignals(
+      0,
+      scoreManualAnchor({ id: 'op-anchor', serviceUs: 0, phase: 'SERMON' }),
+      { forceManual: true, manualPhase: 'SERMON' }
+    )
+    const held = recognizer.ingestSignals(1_000_000, [
+      {
+        kind: 'agendaDisplayed',
+        serviceUs: 1_000_000,
+        evidenceId: 'challenger-worship',
+        phase: 'WORSHIP',
+        score: 0.95
+      }
+    ])
+    expect(held.snapshot.phase).toBe('SERMON')
+    expect(held.snapshot.evidenceIds).toEqual(['op-anchor'])
+    expect(held.snapshot.evidenceIds).not.toContain('challenger-worship')
+  })
+
+  it('does not cite challenger evidence while hysteresis holds the incumbent', () => {
+    const recognizer = createServicePhaseRecognizer({
+      enterThreshold: 0.4,
+      leaveThreshold: 0.25,
+      minDwellUs: 10_000_000,
+      incumbencyBoost: 0.1
+    })
+    recognizer.reset('evidence-hold')
+    recognizer.ingestSignals(0, [
+      {
+        kind: 'agendaDisplayed',
+        serviceUs: 0,
+        evidenceId: 'worship',
+        phase: 'WORSHIP',
+        score: 0.8
+      }
+    ])
+    const spike = recognizer.ingestSignals(2_000_000, [
+      {
+        kind: 'transcriptWindow',
+        serviceUs: 2_000_000,
+        evidenceId: 'spike',
+        phase: 'SERMON',
+        score: 0.75
+      }
+    ])
+    expect(spike.snapshot.phase).toBe('WORSHIP')
+    expect(spike.snapshot.evidenceIds).toContain('worship')
+    expect(spike.snapshot.evidenceIds).not.toContain('spike')
+  })
+
   it('holds through dwell and hysteresis against a one-window spike', () => {
     const recognizer = createServicePhaseRecognizer({
       enterThreshold: 0.4,
@@ -280,6 +396,31 @@ describe('service phase temporal FSM', () => {
       )
     )
     expect(ended.snapshot.phase).toBe('OTHER')
+  })
+
+  it('ends service to OTHER even inside the min-dwell window', () => {
+    const recognizer = createServicePhaseRecognizer({ minDwellUs: 60_000_000 })
+    recognizer.reset('end-dwell')
+    recognizer.ingestSignals(0, [
+      {
+        kind: 'agendaDisplayed',
+        serviceUs: 0,
+        evidenceId: 'worship',
+        phase: 'WORSHIP',
+        score: 0.8
+      }
+    ])
+    const ended = recognizer.ingestSignals(
+      500_000,
+      scoreFactualEvent(
+        lifecycleEvent(500_000, 'end', 'SERVICE_ENDED', {
+          payloadVersion: 1,
+          reason: 'EXPLICIT'
+        })
+      )
+    )
+    expect(ended.snapshot.phase).toBe('OTHER')
+    expect(ended.transition?.reason).toBe('service_ended')
   })
 })
 

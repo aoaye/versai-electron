@@ -196,3 +196,27 @@ Calibration / approved vs unsupported profiles deferred to Slice C harness repor
 ### Next
 
 Slice B persistence, then Slice C calibration + implementation review before ticket Complete.
+
+## Implementation Review — Slice A (iteration 1)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/172
+**Reviewers:** [Bugbot](ea6b53bc-d8a0-4dc0-af16-4145b7bc4c5d), [dimensions](00206d37-bf75-447e-a00c-855174d13236)
+**Overall:** **CHANGES_REQUIRED**
+
+| Dimension    | Verdict          |
+| ------------ | ---------------- |
+| UX           | PASS             |
+| Correctness  | CHANGES_REQUIRED |
+| Edge cases   | CHANGES_REQUIRED |
+| Performance  | PASS             |
+| Testing      | CHANGES_REQUIRED |
+| Architecture | PASS             |
+| Consistency  | PASS             |
+
+### Must-fix (addressed in follow-up commit)
+
+1. Empty / no-match evidence demoted named phases during dwell — retain incumbent; silence is not leave evidence.
+2. Regression tests for empty hold, strong within-margin abstention, manual-anchor evidence retention, hysteresis evidence citation, SERVICE_ENDED bypassing dwell.
+3. Conflict abstention aligned with design decision 3 (within margin → UNCERTAIN even when both strong).
+4. Bugbot: manual-anchor hold no longer swaps challenger evidence; incumbent hold keeps incumbent citations; SERVICE_ENDED bypasses min dwell.

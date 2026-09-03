@@ -173,15 +173,30 @@ export class ServicePhaseRecognizer {
       this.state.manualAnchorUntilUs !== null && serviceUs <= this.state.manualAnchorUntilUs
 
     if (anchorActive && this.state.manualAnchorPhase !== null) {
+      // Keep the anchor's evidence; do not swap in model challenger citations.
       return this.emitHold(
         serviceUs,
         ranked,
         signals,
         this.state.manualAnchorPhase,
-        Math.max(this.state.confidence, top?.score ?? 0),
+        this.state.confidence,
         'dwell_hold',
-        top?.evidenceIds ?? this.state.evidenceIds,
-        top?.scoreComponents ?? this.state.scoreComponents
+        this.state.evidenceIds,
+        this.state.scoreComponents
+      )
+    }
+
+    // No-evidence ticks must not demote a named phase — silence is not leave evidence.
+    if ((!top || top.score <= 0) && this.state.phase !== 'UNCERTAIN') {
+      return this.emitHold(
+        serviceUs,
+        ranked,
+        signals,
+        this.state.phase,
+        this.state.confidence,
+        'dwell_hold',
+        this.state.evidenceIds,
+        this.state.scoreComponents
       )
     }
 
@@ -190,10 +205,12 @@ export class ServicePhaseRecognizer {
       this.state.phaseSinceUs !== null
         ? serviceUs - this.state.phaseSinceUs
         : this.policy.minDwellUs
+    const serviceEnded = hasServiceEnded(signals) && target === 'OTHER'
 
-    // Same phase — refresh confidence / evidence.
+    // Same phase — refresh confidence / evidence only when the top candidate matches.
     if (target === this.state.phase) {
-      const confidence = top && top.phase === target ? top.score : this.state.confidence
+      const topMatches = top !== null && top.phase === target
+      const confidence = topMatches ? top.score : this.state.confidence
       return this.emitHold(
         serviceUs,
         ranked,
@@ -201,13 +218,14 @@ export class ServicePhaseRecognizer {
         target,
         confidence,
         target === 'UNCERTAIN' ? 'abstain' : 'dwell_hold',
-        top?.evidenceIds ?? collectEvidenceIds(signals),
-        top?.scoreComponents ?? []
+        topMatches ? top.evidenceIds : this.state.evidenceIds,
+        topMatches ? top.scoreComponents : this.state.scoreComponents
       )
     }
 
     // Leaving a named phase: hysteresis — incumbent must fall below leave, challenger enter.
-    if (this.state.phase !== 'UNCERTAIN' && target !== 'UNCERTAIN') {
+    // SERVICE_ENDED → OTHER bypasses hysteresis/dwell so lifecycle can close the service.
+    if (this.state.phase !== 'UNCERTAIN' && target !== 'UNCERTAIN' && !serviceEnded) {
       const incumbentScore = scoreForPhase(ranked, this.state.phase)
       const challengerScore = top?.score ?? 0
       if (
@@ -256,21 +274,22 @@ export class ServicePhaseRecognizer {
     }
 
     // Leaving named → UNCERTAIN (remove): require incumbent below leave threshold.
+    // Empty candidate windows are handled above; here challengers exist but target abstained.
     if (this.state.phase !== 'UNCERTAIN' && target === 'UNCERTAIN') {
       const incumbentScore = scoreForPhase(ranked, this.state.phase)
-      if (incumbentScore >= this.policy.leaveThreshold && ranked.length > 0) {
+      if (incumbentScore >= this.policy.leaveThreshold) {
         return this.emitHold(
           serviceUs,
           ranked,
           signals,
           this.state.phase,
-          incumbentScore,
+          Math.max(this.state.confidence, incumbentScore),
           'hysteresis_hold',
           this.state.evidenceIds,
           this.state.scoreComponents
         )
       }
-      if (dwellUs < this.policy.minDwellUs && ranked.length > 0) {
+      if (dwellUs < this.policy.minDwellUs) {
         return this.emitHold(
           serviceUs,
           ranked,
@@ -288,6 +307,7 @@ export class ServicePhaseRecognizer {
     if (
       this.state.phase !== 'UNCERTAIN' &&
       target !== 'UNCERTAIN' &&
+      !serviceEnded &&
       dwellUs < this.policy.minDwellUs
     ) {
       return this.emitHold(
@@ -305,7 +325,7 @@ export class ServicePhaseRecognizer {
     const reason: ServicePhaseTransitionReason =
       target === 'UNCERTAIN'
         ? 'abstain'
-        : this.state.phase !== 'UNCERTAIN' && target === 'OTHER' && hasServiceEnded(signals)
+        : serviceEnded
           ? 'service_ended'
           : this.state.phase !== 'UNCERTAIN' && target !== this.state.phase
             ? 'promote'
@@ -321,7 +341,10 @@ export class ServicePhaseRecognizer {
       evidenceIds: top?.evidenceIds ?? collectEvidenceIds(signals),
       scoreComponents: top?.scoreComponents ?? [],
       transitionReason: reason,
-      lastCandidates: ranked
+      lastCandidates: ranked,
+      // Clear expired manual anchors once evidence drives a new phase.
+      manualAnchorUntilUs: null,
+      manualAnchorPhase: null
     }
     return this.commit(next, from, reason, serviceUs)
   }
@@ -340,13 +363,12 @@ export class ServicePhaseRecognizer {
       return 'UNCERTAIN'
     }
 
-    // Weak / conflicting: abstain rather than argmax.
+    // Within abstention margin → UNCERTAIN (abstain > argmax), even when both are strong.
     if (
       second &&
       second.phase !== 'UNCERTAIN' &&
       second.phase !== namedTop.phase &&
-      namedTop.score - second.score < this.policy.abstentionMargin &&
-      namedTop.score < this.policy.enterThreshold + this.policy.abstentionMargin
+      namedTop.score - second.score < this.policy.abstentionMargin
     ) {
       return 'UNCERTAIN'
     }
