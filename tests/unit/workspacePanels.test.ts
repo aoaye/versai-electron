@@ -8,11 +8,12 @@ import {
 } from '../../src/shared/workspacePanels'
 
 describe('workspace panel registry (VRS-191 / VRS-192)', () => {
-  it('registers all six singleton panels including live transcript', () => {
-    expect(WORKSPACE_PANEL_IDS).toHaveLength(6)
+  it('registers all seven singleton panels including live transcript and service review', () => {
+    expect(WORKSPACE_PANEL_IDS).toHaveLength(7)
     expect(WORKSPACE_PANEL_DEFINITIONS.map((d) => d.id)).toEqual([...WORKSPACE_PANEL_IDS])
     expect(getWorkspacePanelDefinition('live-transcript').defaultCollapsed).toBe(true)
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
+    expect(getWorkspacePanelDefinition('service-review').title).toBe('Service Review')
   })
 
   it('defines docking policy and VRS-195 pop-out eligibility', () => {
@@ -57,5 +58,6 @@ describe('workspace panel registry (VRS-191 / VRS-192)', () => {
       ])
     ).toThrow(/Missing/)
     expect(isWorkspacePanelId('not-a-panel')).toBe(false)
+    expect(isWorkspacePanelId('service-review')).toBe(true)
   })
 })

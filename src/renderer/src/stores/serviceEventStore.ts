@@ -17,6 +17,8 @@ export interface ServiceEventState {
   /** Current plan hints for explicit/fallback start titles (set by App). */
   planTitleHint: string | null
   planIdHint: string | null
+  /** Last ENDED/INTERRUPTED run id retained for Service Review entry (VRS-226). */
+  lastEndedRunId: string | null
   hydrateOpenRun: () => Promise<ServiceRun | null>
   startRun: (input: StartServiceRunInput) => Promise<ServiceRun | null>
   endRun: (runId?: string) => Promise<ServiceRun | null>
@@ -75,6 +77,7 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
   lastError: null,
   planTitleHint: null,
   planIdHint: null,
+  lastEndedRunId: null,
 
   setLastError: (lastError) => set({ lastError }),
 
@@ -152,13 +155,15 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
       set({ lastError: res.error?.message ?? 'Failed to end service' })
       return null
     }
+    const ended = reviveRun(res.data)!
     set({
       openRun: null,
       elapsedMs: 0,
       fallbackNotice: null,
-      lastError: null
+      lastError: null,
+      lastEndedRunId: ended.id
     })
-    return reviveRun(res.data)
+    return ended
   },
 
   discardRun: async (runId) => {
@@ -174,7 +179,13 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
       set({ lastError: res.error?.message ?? 'Failed to discard service run' })
       return false
     }
-    set({ openRun: null, elapsedMs: 0, fallbackNotice: null, lastError: null })
+    set({
+      openRun: null,
+      elapsedMs: 0,
+      fallbackNotice: null,
+      lastError: null,
+      ...(get().lastEndedRunId === id ? { lastEndedRunId: null } : {})
+    })
     return true
   },
 

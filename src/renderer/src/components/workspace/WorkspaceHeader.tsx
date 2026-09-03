@@ -132,6 +132,10 @@ export interface WorkspaceHeaderProps {
   onDiscardService?: () => void
   onDismissServiceFallbackNotice?: () => void
   onDismissEntitlementRunDeferredNotice?: () => void
+  /** Open Service Review for last ended/interrupted run (VRS-226). */
+  onOpenServiceReview?: () => void
+  /** True when a reviewable run id is available. */
+  serviceReviewAvailable?: boolean
   /** VRS-141 optional local service recording */
   recordingActive?: boolean
   onOpenRecordingPreflight?: () => void
@@ -205,6 +209,8 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onDiscardService,
   onDismissServiceFallbackNotice,
   onDismissEntitlementRunDeferredNotice,
+  onOpenServiceReview,
+  serviceReviewAvailable = false,
   recordingActive = false,
   onOpenRecordingPreflight,
   onStopRecording
@@ -287,6 +293,15 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick: () => onOpenRecordingPreflight?.()
           }
         ]),
+    ...(serviceReviewAvailable
+      ? [
+          {
+            id: 'open-service-review',
+            label: 'Open Service Review',
+            onClick: () => onOpenServiceReview?.()
+          }
+        ]
+      : []),
     { id: 'theme-dark', label: 'Theme: Dark', onClick: () => onThemeChange('dark') },
     { id: 'theme-light', label: 'Theme: Light', onClick: () => onThemeChange('light') },
     { id: 'theme-system', label: 'Theme: System', onClick: () => onThemeChange('system') },
@@ -944,6 +959,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   Start Service
                 </Button>
               )}
+              {serviceReviewAvailable ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onOpenServiceReview?.()}
+                  aria-label="Open Service Review"
+                  title="Open Service Review"
+                  data-testid="open-service-review"
+                  className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+                >
+                  Review
+                </Button>
+              ) : null}
               {recordingActive ? (
                 <span
                   className="inline-flex items-center gap-2xs text-[10px] font-bold text-status-recording"

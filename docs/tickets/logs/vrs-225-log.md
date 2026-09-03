@@ -79,6 +79,10 @@
 
 **Security review** — PASS (no medium+ findings). IPC operator-gated; exports in-memory only; no Live/publish/email.
 
+## Completion summary
+
+Merged via [PR #181](https://github.com/aoaye/versai-electron/pull/181) (`a4d396e`). Shipped hierarchical DRAFT notes from bounded packs, citation/quote validation, locked-manual regeneration, local Markdown/JSON export, post-facts host + `serviceNotes:*` IPC, and optional SG tasks default OFF. Bugbot regenerator/`revert_section` fixes included before merge. No publish/email/Live control.
+
 ## Implementation notes
 
 - Deterministic path is production (`structuredNotesEnabled: false`).

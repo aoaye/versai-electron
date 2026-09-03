@@ -9,10 +9,21 @@ export const WORKSPACE_PANEL_IDS = [
   'live-transcript',
   'editor-viewer',
   'output-preview',
-  'media-browser'
+  'media-browser',
+  'service-review'
 ] as const
 
 export type WorkspacePanelId = (typeof WORKSPACE_PANEL_IDS)[number]
+
+/** Panels that must appear in a complete default Dockview layout. */
+export const LAYOUT_REQUIRED_PANEL_IDS = [
+  'service-flow',
+  'library-browser',
+  'live-transcript',
+  'editor-viewer',
+  'output-preview',
+  'media-browser'
+] as const satisfies readonly WorkspacePanelId[]
 
 export type WorkspacePanelDefaultRegion = 'left' | 'center' | 'right' | 'bottom'
 
@@ -138,6 +149,21 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     defaultRegion: 'bottom',
     defaultCollapsed: false,
     errorArea: 'media'
+  },
+  {
+    id: 'service-review',
+    title: 'Service Review',
+    componentKey: 'workspace.service-review',
+    minWidthPx: 360,
+    minHeightPx: 220,
+    singleton: true,
+    closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: true,
+    defaultRegion: 'center',
+    defaultCollapsed: false,
+    errorArea: 'service'
   }
 ] as const
 
@@ -153,7 +179,7 @@ export function getWorkspacePanelDefinition(id: WorkspacePanelId): WorkspacePane
   return def
 }
 
-/** Ensure each required singleton id appears exactly once in a placement list. */
+/** Ensure each layout-required singleton id appears exactly once in a placement list. */
 export function ensureSingletonPanelIds(ids: readonly string[]): WorkspacePanelId[] {
   const seen = new Set<string>()
   const out: WorkspacePanelId[] = []
@@ -167,7 +193,7 @@ export function ensureSingletonPanelIds(ids: readonly string[]): WorkspacePanelI
     seen.add(raw)
     out.push(raw)
   }
-  for (const required of WORKSPACE_PANEL_IDS) {
+  for (const required of LAYOUT_REQUIRED_PANEL_IDS) {
     if (!seen.has(required)) {
       throw new Error(`Missing required workspace panel: ${required}`)
     }

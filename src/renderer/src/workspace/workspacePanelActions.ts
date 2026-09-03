@@ -69,7 +69,9 @@ export function canHideWorkspacePanel(panelId: string): boolean {
 export function revealPositionForPanel(
   api: Pick<DockviewApi, 'getPanel'>,
   id: WorkspacePanelId
-): { referencePanel: string; direction: 'left' | 'right' | 'above' | 'below' } | undefined {
+):
+  | { referencePanel: string; direction: 'left' | 'right' | 'above' | 'below' | 'within' }
+  | undefined {
   const def = getWorkspacePanelDefinition(id)
   switch (def.defaultRegion) {
     case 'left':
@@ -88,6 +90,9 @@ export function revealPositionForPanel(
       }
       break
     case 'center':
+      if (api.getPanel('editor-viewer') && id === 'service-review') {
+        return { referencePanel: 'editor-viewer', direction: 'within' }
+      }
       break
   }
   const anyPresent =

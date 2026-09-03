@@ -70,6 +70,7 @@ import { SearchResultAction } from './search/insertServiceItem'
 import { TitleBar } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
+import { ServiceReviewWorkspace } from './components/serviceReview'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
@@ -117,6 +118,7 @@ import {
   startEntitlementStoreSync
 } from './stores'
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
+import { useServiceReviewStore } from './stores/serviceReviewStore'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
 import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
 import { ProductionPreflightDialog } from './components/preflight/ProductionPreflightDialog'
@@ -562,6 +564,8 @@ function App(): React.JSX.Element {
   const serviceElapsedMs = useServiceEventStore((s) => s.elapsedMs)
   const serviceFallbackNotice = useServiceEventStore((s) => s.fallbackNotice)
   const serviceLastError = useServiceEventStore((s) => s.lastError)
+  const lastEndedRunId = useServiceEventStore((s) => s.lastEndedRunId)
+  const lastReviewableRun = useServiceReviewStore((s) => s.lastReviewableRun)
   const entitlementRunDeferred = useEntitlementStore((s) => s.runDeferred)
   const recordingActive = useServiceRecordingStore((s) => s.active)
   const recordingLastError = useServiceRecordingStore((s) => s.lastError)
@@ -613,7 +617,32 @@ function App(): React.JSX.Element {
   }, [])
 
   const handleEndService = useCallback(() => {
-    void useServiceEventStore.getState().endRun()
+    void (async () => {
+      const ended = await useServiceEventStore.getState().endRun()
+      if (!ended) return
+      useServiceReviewStore.getState().rememberReviewableRun(ended)
+      // Non-blocking affordance — do not auto-start heavy analysis.
+      const openReview = window.confirm(
+        'Service ended. Open Service Review for this run? (Analysis already scheduled post-end; Review loads existing results only.)'
+      )
+      if (openReview) {
+        dockviewControllerRef.current?.focusOrReveal('service-review')
+      }
+    })()
+  }, [])
+
+  const handleOpenServiceReview = useCallback(() => {
+    const reviewStore = useServiceReviewStore.getState()
+    const eventStore = useServiceEventStore.getState()
+    const open = eventStore.openRun
+    if (open && (open.status === 'ENDED' || open.status === 'INTERRUPTED')) {
+      reviewStore.rememberReviewableRun(open)
+    } else if (eventStore.lastEndedRunId) {
+      reviewStore.setSelectedRunId(eventStore.lastEndedRunId)
+    } else if (reviewStore.lastReviewableRun) {
+      reviewStore.setSelectedRunId(reviewStore.lastReviewableRun.id)
+    }
+    dockviewControllerRef.current?.focusOrReveal('service-review')
   }, [])
 
   const handleDiscardService = useCallback(() => {
@@ -621,7 +650,18 @@ function App(): React.JSX.Element {
       'Discard this interrupted service run and permanently delete its events? This cannot be undone.'
     )
     if (!ok) return
-    void useServiceEventStore.getState().discardRun()
+    const openId = useServiceEventStore.getState().openRun?.id
+    void useServiceEventStore
+      .getState()
+      .discardRun()
+      .then((discarded) => {
+        if (!discarded) return
+        useServiceReviewStore.getState().clearReviewableRun(openId)
+        const endedId = useServiceEventStore.getState().lastEndedRunId
+        if (openId && endedId === openId) {
+          useServiceEventStore.setState({ lastEndedRunId: null })
+        }
+      })
   }, [])
 
   const handleOpenRecordingPreflight = useCallback(() => {
@@ -2095,6 +2135,10 @@ function App(): React.JSX.Element {
           onStartService={handleStartService}
           onOpenProductionPreflight={handleOpenProductionPreflight}
           onEndService={handleEndService}
+          onOpenServiceReview={handleOpenServiceReview}
+          serviceReviewAvailable={Boolean(
+            lastEndedRunId || lastReviewableRun || serviceOpenRun?.status === 'INTERRUPTED'
+          )}
           onDiscardService={handleDiscardService}
           onDismissServiceFallbackNotice={() =>
             useServiceEventStore.getState().clearFallbackNotice()
@@ -2238,6 +2282,13 @@ function App(): React.JSX.Element {
                 'live-transcript': (
                   <PanelErrorBoundary area="transcription" onError={logPanelError}>
                     <LiveTranscriptPanel />
+                  </PanelErrorBoundary>
+                ),
+                'service-review': (
+                  <PanelErrorBoundary area="service" onError={logPanelError}>
+                    <ServiceReviewWorkspace
+                      onClose={() => dockviewControllerRef.current?.hideActive()}
+                    />
                   </PanelErrorBoundary>
                 ),
                 'output-preview': (

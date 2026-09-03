@@ -25,7 +25,10 @@ export type BuildDefaultDockviewLayoutOptions = {
 function addOnce(
   api: DockviewApi,
   id: WorkspacePanelId,
-  position?: { referencePanel: string; direction: 'left' | 'right' | 'above' | 'below' }
+  position?: {
+    referencePanel: string
+    direction: 'left' | 'right' | 'above' | 'below' | 'within'
+  }
 ): ReturnType<DockviewApi['addPanel']> {
   if (api.getPanel(id)) {
     throw new Error(`Duplicate workspace panel id: ${id}`)

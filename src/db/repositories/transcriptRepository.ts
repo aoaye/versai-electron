@@ -13,6 +13,7 @@ import type {
   TranscriptSession,
   TranscriptSessionStatus
 } from '../../shared/serviceTranscript'
+import { purgeServiceUnderstandingForRun } from './serviceUnderstandingPurge'
 
 function mapSession(row: typeof transcriptSessions.$inferSelect): TranscriptSession {
   return {
@@ -400,12 +401,18 @@ export async function exportSession(sessionId: string): Promise<{
   return { session, segments, analysisRuns: analysis }
 }
 
-/** Explicit operator delete of private transcript/analysis for a run. */
+/** Explicit operator delete of private transcript/analysis and derived understanding for a run. */
 export async function deleteTranscriptForRun(serviceRunId: string): Promise<{
   segmentsDeleted: number
   analysisDeleted: number
+  derivedVersionsDeleted: number
 }> {
-  return purgeTranscriptPrivateContent(serviceRunId)
+  const derived = await purgeServiceUnderstandingForRun(serviceRunId)
+  const transcript = await purgeTranscriptPrivateContent(serviceRunId)
+  return {
+    ...transcript,
+    derivedVersionsDeleted: derived.derivedVersionsDeleted
+  }
 }
 
 /**

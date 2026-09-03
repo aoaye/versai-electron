@@ -112,6 +112,8 @@ export interface TranscriptPruneResult {
 export interface TranscriptDeleteResult {
   segmentsDeleted: number
   analysisDeleted: number
+  /** Service-understanding rows removed for the same run (timeline/plan/topics/facts/notes). */
+  derivedVersionsDeleted: number
 }
 
 /** Default SAVE_LOCAL age prune (days). 0 disables. */
