@@ -125,12 +125,40 @@ export interface GroundTruthPhaseInterval {
   phase: ServicePhaseLabel
 }
 
-/** Slice B stub — topic intervals may be empty in Slice A. */
 export interface GroundTruthTopicInterval {
   startServiceUs: number
   endServiceUs: number
   topicId: string
   label: string
+}
+
+/** Expected extractable fact with labelled evidence segment IDs (VRS-224 scorers). */
+export interface GroundTruthFactEvidence {
+  id: string
+  startServiceUs: number
+  endServiceUs?: number | null
+  claimText: string
+  evidenceSegmentIds: string[]
+}
+
+/** Expected note citation spans for note-evidence scoring (VRS-225). */
+export interface GroundTruthNoteCitation {
+  noteId: string
+  claimText: string
+  citedEvidenceIds: string[]
+  unsupported?: boolean
+}
+
+/** Optional future predicted facts emitted by a recognizer (Slice B scores stream heuristic). */
+export interface PredictedFactEvidence {
+  id: string
+  evidenceSegmentIds: string[]
+}
+
+export interface PredictedNoteCitation {
+  noteId: string
+  citedEvidenceIds: string[]
+  unsupported?: boolean
 }
 
 export interface ServiceUnderstandingFixtureCase {
@@ -144,6 +172,8 @@ export interface ServiceUnderstandingFixtureCase {
   operatorPhaseAnchors?: OperatorPhaseAnchor[]
   groundTruthPhases: GroundTruthPhaseInterval[]
   groundTruthTopics?: GroundTruthTopicInterval[]
+  groundTruthFacts?: GroundTruthFactEvidence[]
+  groundTruthNotes?: GroundTruthNoteCitation[]
 }
 
 export interface ServiceUnderstandingFixtureBundle {
@@ -172,6 +202,9 @@ export interface ServiceUnderstandingPrediction {
   evidenceIds: string[]
   topicId: string | null
   processingLatencyMs: number | null
+  /** Optional — VRS-224 predictors may emit these; Slice B baseline scores via stream heuristic. */
+  predictedFacts?: PredictedFactEvidence[]
+  predictedNotes?: PredictedNoteCitation[]
 }
 
 export interface ServiceUnderstandingRecognizer {
@@ -227,7 +260,6 @@ export interface PhaseMetricWeights {
   perPhaseFnUs: Record<string, number>
 }
 
-/** Slice B stubs — always null in Slice A. */
 export interface TopicMetricValues {
   boundaryF1: number | null
   labelAccuracy: number | null
@@ -243,9 +275,15 @@ export interface NoteEvidenceMetricValues {
   unsupportedClaimRate: number | null
 }
 
+/**
+ * Resource observations. Deterministic (`disabled`) mode always returns nulls.
+ * Runtime sampling is nondeterministic (like lyric processing latency).
+ */
 export interface ResourceMetricValues {
   peakRssMb: number | null
   cpuTimeMs: number | null
+  mode: 'runtime' | 'disabled'
+  nondeterministic: boolean
 }
 
 export interface ServiceUnderstandingCaseMetrics extends PhaseMetricValues {
@@ -392,6 +430,34 @@ export const groundTruthTopicIntervalSchema = z
   })
   .strict()
 
+export const groundTruthFactEvidenceSchema = z
+  .object({
+    id: z.string().min(1),
+    startServiceUs: z.number().int().nonnegative(),
+    endServiceUs: z.number().int().nonnegative().nullable().optional(),
+    claimText: z.string().min(1),
+    evidenceSegmentIds: z.array(z.string().min(1))
+  })
+  .strict()
+  .superRefine((fact, context) => {
+    if (fact.endServiceUs != null && fact.endServiceUs < fact.startServiceUs) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endServiceUs'],
+        message: 'endServiceUs must be >= startServiceUs'
+      })
+    }
+  })
+
+export const groundTruthNoteCitationSchema = z
+  .object({
+    noteId: z.string().min(1),
+    claimText: z.string().min(1),
+    citedEvidenceIds: z.array(z.string().min(1)),
+    unsupported: z.boolean().optional()
+  })
+  .strict()
+
 export const serviceUnderstandingFixtureCaseSchema = z
   .object({
     id: z.string().min(1),
@@ -403,7 +469,9 @@ export const serviceUnderstandingFixtureCaseSchema = z
     planSnapshot: replayPlanSnapshotSchema.nullable().optional(),
     operatorPhaseAnchors: z.array(operatorPhaseAnchorSchema).optional(),
     groundTruthPhases: z.array(groundTruthPhaseIntervalSchema).min(1),
-    groundTruthTopics: z.array(groundTruthTopicIntervalSchema).optional()
+    groundTruthTopics: z.array(groundTruthTopicIntervalSchema).optional(),
+    groundTruthFacts: z.array(groundTruthFactEvidenceSchema).optional(),
+    groundTruthNotes: z.array(groundTruthNoteCitationSchema).optional()
   })
   .strict()
 

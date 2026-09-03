@@ -131,6 +131,36 @@
           "source": "OPERATOR"
         }
       ],
+      "groundTruthFacts": [
+        {
+          "claimText": "sermon is about grace",
+          "endServiceUs": 800000000,
+          "evidenceSegmentIds": ["seg-sermon"],
+          "id": "fact-grace",
+          "startServiceUs": 700000000
+        },
+        {
+          "claimText": "congregation praised during worship",
+          "endServiceUs": 120000000,
+          "evidenceSegmentIds": ["seg-worship"],
+          "id": "fact-worship-praise",
+          "startServiceUs": 90000000
+        }
+      ],
+      "groundTruthNotes": [
+        {
+          "citedEvidenceIds": ["seg-sermon"],
+          "claimText": "sermon is about grace",
+          "noteId": "note-grace",
+          "unsupported": false
+        },
+        {
+          "citedEvidenceIds": ["seg-missing"],
+          "claimText": "unrelated claim without service evidence",
+          "noteId": "note-unsupported",
+          "unsupported": true
+        }
+      ],
       "groundTruthPhases": [
         {
           "endServiceUs": 60000000,
@@ -171,6 +201,20 @@
           "endServiceUs": 1600000000,
           "phase": "MINISTRY",
           "startServiceUs": 1400000000
+        }
+      ],
+      "groundTruthTopics": [
+        {
+          "endServiceUs": 300000000,
+          "label": "Opening worship",
+          "startServiceUs": 60000000,
+          "topicId": "topic-opening-worship"
+        },
+        {
+          "endServiceUs": 1200000000,
+          "label": "Grace sermon",
+          "startServiceUs": 660000000,
+          "topicId": "topic-grace-sermon"
         }
       ],
       "id": "phase-coverage-sunday",
@@ -697,7 +741,7 @@
   ],
   "provenance": {
     "createdAt": "2026-09-03T00:00:00.000Z",
-    "description": "Licence-safe synthetic service-understanding corpus for CI regression (VRS-219 Slice A)",
+    "description": "Licence-safe synthetic service-understanding corpus for CI regression (VRS-219)",
     "language": "en",
     "licence": "CC0-1.0",
     "retentionExportPolicy": "ci-synthetic-no-export-restriction",

@@ -195,3 +195,39 @@ Ticket remains **In progress** until Slice B lands — PR opens after Slice A fo
 
 1. Null/sparse predictions now count as phase FN (named truth) or abstention FN (`UNCERTAIN` truth), not uncovered-only.
 2. Correction validation requires `supersedesSegmentId` to resolve to a known segment and `startServiceUs >=` superseded start.
+
+## Slice A merged
+
+**Date:** 2026-09-03  
+**PR:** https://github.com/aoaye/versai-electron/pull/170
+
+Slice A on `main`. Continuing Slice B on ticket branch `vrs-219`.
+
+## Slice B progress
+
+**Date:** 2026-09-03  
+**Status:** In review (Slice B)
+
+Implemented Slice B on branch `vrs-219`:
+
+- `GroundTruthFactEvidence` / `GroundTruthNoteCitation` (+ Zod) on fixture cases; optional
+  `predictedFacts` / `predictedNotes` on predictions for future recognizers
+- Topic reporters: boundary F1 + label accuracy when `groundTruthTopics` present (else null)
+- Extraction reporters: evidence-ID precision/recall via stream-overlap heuristic (or predictedFacts)
+- Note-evidence reporters: citation coverage + unsupported claim rate
+- Resource metrics: `disabled` → nulls (byte-stable); `runtime` samples RSS/CPU (nondeterministic)
+- Consent tooling: `loadLocalConsentedFixture` / `validateLocalConsentedFixture`; refuses CI fixture path;
+  `local_consented` still requires consent; CLI `--allow-local-consented`
+- Redaction: markdown omits transcript text by default; `--include-private-text` / `includePrivateText`
+  appends a private-text appendix
+- Synthetic corpus: `phase-coverage-sunday` carries topics + facts + notes
+- CLI/README: full-corpus default, new flags documented
+- Unit tests for topic/extraction/note/resource/redaction/local consent
+
+**Gates:** `npm run typecheck` pass; `npm run lint` pass (0 warnings); serviceUnderstanding unit
+tests 22/22; full `npm test` 2033+ passed (one unrelated lyric p95 latency flake on first full run,
+passed on re-run); `benchmark:validate` pass; full-corpus `--measurement disabled` pass.
+
+**Baseline (disabled measurement, heuristic-baseline-v1):** microF1 ≈ 0.998, macroF1 ≈ 0.997,
+extraction P/R = 1/1 on labelled case, note citationCoverage/unsupportedClaimRate = 0.5/0.5,
+topic labelAccuracy = 0 (baseline emits null topicId), resources null.

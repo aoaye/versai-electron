@@ -8,6 +8,7 @@ import {
   type ServiceUnderstandingRecognizerId
 } from '../../../src/shared/serviceUnderstanding/replay/harness.ts'
 import { buildSyntheticCorpus } from '../../../src/shared/serviceUnderstanding/replay/fixtures/syntheticCorpus.ts'
+import { isCiFixturePath } from '../../../src/shared/serviceUnderstanding/replay/localCorpus.ts'
 import {
   FixtureValidationError,
   parseFixtureBundle
@@ -19,7 +20,18 @@ const defaultOutDir = join(here, '../reports')
 
 function usage(): never {
   console.error(
-    `Usage: benchmark:service-understanding [--fixture <path>] [--out <dir>] [--measurement disabled|runtime] [--validate-only]`
+    [
+      'Usage: benchmark:service-understanding [options]',
+      '',
+      'Options:',
+      '  --fixture <path>              Fixture JSON (default: checked-in synthetic corpus)',
+      '  --out <dir>                   Report output directory',
+      '  --measurement disabled|runtime  Latency + resource sampling (default: disabled)',
+      '  --include-private-text        Append transcript text to markdown appendix',
+      '  --allow-local-consented       Permit local_consented provenance (required for private corpora)',
+      '  --validate-only               Schema + byte-parity check only',
+      '  --help'
+    ].join('\n')
   )
   process.exit(1)
 }
@@ -30,12 +42,16 @@ function parseArgs(argv: string[]): {
   validateOnly: boolean
   recognizerId: ServiceUnderstandingRecognizerId
   measurementMode: 'disabled' | 'runtime'
+  includePrivateText: boolean
+  allowLocalConsented: boolean
 } {
   let fixturePath = defaultFixturePath
   let outDir = defaultOutDir
   let validateOnly = false
   const recognizerId: ServiceUnderstandingRecognizerId = 'heuristic-baseline-v1'
   let measurementMode: 'disabled' | 'runtime' = 'disabled'
+  let includePrivateText = false
+  let allowLocalConsented = false
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
@@ -47,6 +63,10 @@ function parseArgs(argv: string[]): {
       const value = argv[++i] ?? usage()
       if (value !== 'disabled' && value !== 'runtime') usage()
       measurementMode = value
+    } else if (arg === '--include-private-text') {
+      includePrivateText = true
+    } else if (arg === '--allow-local-consented') {
+      allowLocalConsented = true
     } else if (arg === '--validate-only') {
       validateOnly = true
     } else if (arg === '--help' || arg === '-h') {
@@ -57,13 +77,41 @@ function parseArgs(argv: string[]): {
     }
   }
 
-  return { fixturePath, outDir, validateOnly, recognizerId, measurementMode }
+  return {
+    fixturePath,
+    outDir,
+    validateOnly,
+    recognizerId,
+    measurementMode,
+    includePrivateText,
+    allowLocalConsented
+  }
 }
 
 async function main(): Promise<void> {
-  const { fixturePath, outDir, validateOnly, recognizerId, measurementMode } = parseArgs(
-    process.argv.slice(2)
-  )
+  const {
+    fixturePath,
+    outDir,
+    validateOnly,
+    recognizerId,
+    measurementMode,
+    includePrivateText,
+    allowLocalConsented
+  } = parseArgs(process.argv.slice(2))
+
+  const usingDefaultFixture = fixturePath === defaultFixturePath
+
+  if (allowLocalConsented && usingDefaultFixture) {
+    console.error(
+      '--allow-local-consented is for private local corpora; do not combine with the default CI fixture path'
+    )
+    process.exit(1)
+  }
+
+  if (allowLocalConsented && isCiFixturePath(fixturePath)) {
+    console.error(`Refusing --allow-local-consented against CI fixture path: ${fixturePath}`)
+    process.exit(1)
+  }
 
   let raw: unknown
   try {
@@ -75,7 +123,7 @@ async function main(): Promise<void> {
 
   let bundle
   try {
-    bundle = parseFixtureBundle(raw)
+    bundle = parseFixtureBundle(raw, { allowLocalConsented })
   } catch (error) {
     if (error instanceof FixtureValidationError) {
       console.error(error.message)
@@ -84,7 +132,7 @@ async function main(): Promise<void> {
     throw error
   }
 
-  if (fixturePath === defaultFixturePath) {
+  if (usingDefaultFixture) {
     const expectedBytes = `${stableStringify(buildSyntheticCorpus())}\n`
     const actualBytes = readFileSync(fixturePath, 'utf8')
     if (actualBytes !== expectedBytes) {
@@ -105,13 +153,15 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  const reportFixturePath =
-    fixturePath === defaultFixturePath ? 'fixtures/synthetic-corpus.v1.json' : fixturePath
+  const reportFixturePath = usingDefaultFixture ? 'fixtures/synthetic-corpus.v1.json' : fixturePath
   const result = runServiceUnderstandingHarness({
     fixture: bundle,
     fixturePath: reportFixturePath,
     recognizerId,
-    processingLatencyMode: measurementMode
+    processingLatencyMode: measurementMode,
+    resourceMeasurementMode: measurementMode,
+    allowLocalConsented,
+    includePrivateText
   })
   mkdirSync(outDir, { recursive: true })
   const reportStem =
@@ -124,7 +174,19 @@ async function main(): Promise<void> {
   writeFileSync(mdPath, result.markdown, 'utf8')
   console.log(`Wrote ${jsonPath}`)
   console.log(`Wrote ${mdPath}`)
-  console.log(stableStringify({ aggregate: result.report.aggregate }))
+  console.log(
+    stableStringify({
+      aggregate: {
+        caseCount: result.report.aggregate.caseCount,
+        microF1: result.report.aggregate.microF1,
+        macroF1: result.report.aggregate.macroF1,
+        topic: result.report.aggregate.topic,
+        extraction: result.report.aggregate.extraction,
+        noteEvidence: result.report.aggregate.noteEvidence,
+        resources: result.report.aggregate.resources
+      }
+    })
+  )
 }
 
 main().catch((error) => {

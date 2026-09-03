@@ -24,7 +24,8 @@ function factualEvent(
 }
 
 /**
- * Licence-safe synthetic corpus covering every Slice A scenario class.
+ * Licence-safe synthetic corpus covering every scenario class.
+ * Slice B adds topic/fact/note labels on phase-coverage-sunday.
  * No real private transcript text.
  */
 export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
@@ -132,6 +133,50 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
         { startServiceUs: 660_000_000, endServiceUs: 1_200_000_000, phase: 'SERMON' },
         { startServiceUs: 1_200_000_000, endServiceUs: 1_400_000_000, phase: 'COMMUNION' },
         { startServiceUs: 1_400_000_000, endServiceUs: 1_600_000_000, phase: 'MINISTRY' }
+      ],
+      groundTruthTopics: [
+        {
+          startServiceUs: 60_000_000,
+          endServiceUs: 300_000_000,
+          topicId: 'topic-opening-worship',
+          label: 'Opening worship'
+        },
+        {
+          startServiceUs: 660_000_000,
+          endServiceUs: 1_200_000_000,
+          topicId: 'topic-grace-sermon',
+          label: 'Grace sermon'
+        }
+      ],
+      groundTruthFacts: [
+        {
+          id: 'fact-grace',
+          startServiceUs: 700_000_000,
+          endServiceUs: 800_000_000,
+          claimText: 'sermon is about grace',
+          evidenceSegmentIds: ['seg-sermon']
+        },
+        {
+          id: 'fact-worship-praise',
+          startServiceUs: 90_000_000,
+          endServiceUs: 120_000_000,
+          claimText: 'congregation praised during worship',
+          evidenceSegmentIds: ['seg-worship']
+        }
+      ],
+      groundTruthNotes: [
+        {
+          noteId: 'note-grace',
+          claimText: 'sermon is about grace',
+          citedEvidenceIds: ['seg-sermon'],
+          unsupported: false
+        },
+        {
+          noteId: 'note-unsupported',
+          claimText: 'unrelated claim without service evidence',
+          citedEvidenceIds: ['seg-missing'],
+          unsupported: true
+        }
       ]
     },
     {
@@ -399,7 +444,7 @@ export function buildSyntheticCorpus(): ServiceUnderstandingFixtureBundle {
     provenance: {
       source: 'synthetic',
       description:
-        'Licence-safe synthetic service-understanding corpus for CI regression (VRS-219 Slice A)',
+        'Licence-safe synthetic service-understanding corpus for CI regression (VRS-219)',
       createdAt: CREATED_AT,
       language: 'en',
       retentionExportPolicy: 'ci-synthetic-no-export-restriction',

@@ -1,4 +1,4 @@
-import type { ServiceUnderstandingReport } from './types'
+import type { ServiceUnderstandingFixtureBundle, ServiceUnderstandingReport } from './types'
 import { SERVICE_UNDERSTANDING_REPORT_VERSION } from './types'
 
 function sortKeys(value: unknown): unknown {
@@ -26,7 +26,51 @@ function formatUs(value: number | null): string {
   return value === null ? 'N/A' : `${value.toFixed(0)} µs`
 }
 
-export function formatMarkdownReport(report: ServiceUnderstandingReport): string {
+function formatMb(value: number | null): string {
+  return value === null ? 'N/A' : `${value.toFixed(2)} MB`
+}
+
+function formatMs(value: number | null): string {
+  return value === null ? 'N/A' : `${value.toFixed(2)} ms`
+}
+
+export interface FormatMarkdownReportOptions {
+  /** When true, append transcript text from the fixture (default: omit / redact). */
+  includePrivateText?: boolean
+  fixture?: ServiceUnderstandingFixtureBundle
+}
+
+function formatPrivateTextAppendix(fixture: ServiceUnderstandingFixtureBundle): string[] {
+  const lines = [
+    '## Private text appendix',
+    '',
+    '_Included because `--include-private-text` / `includePrivateText` was set. Do not commit._',
+    ''
+  ]
+  for (const fixtureCase of [...fixture.cases].sort((a, b) => a.id.localeCompare(b.id))) {
+    lines.push(`### ${fixtureCase.id}`, '')
+    const segments = [
+      ...fixtureCase.transcriptSegments.map((segment) => ({ ...segment, kind: 'transcript' })),
+      ...(fixtureCase.corrections ?? []).map((segment) => ({ ...segment, kind: 'correction' }))
+    ].sort((a, b) => a.startServiceUs - b.startServiceUs || a.id.localeCompare(b.id))
+    if (segments.length === 0) {
+      lines.push('_No transcript segments._', '')
+      continue
+    }
+    for (const segment of segments) {
+      lines.push(
+        `- [${segment.kind}] \`${segment.id}\` @ ${segment.startServiceUs}µs: ${JSON.stringify(segment.text)}`
+      )
+    }
+    lines.push('')
+  }
+  return lines
+}
+
+export function formatMarkdownReport(
+  report: ServiceUnderstandingReport,
+  options: FormatMarkdownReportOptions = {}
+): string {
   const aggregate = report.aggregate
   const lines = [
     '# Service-understanding benchmark report',
@@ -47,6 +91,11 @@ export function formatMarkdownReport(report: ServiceUnderstandingReport): string
     `- Churn per µs: ${aggregate.churnPerUs?.toExponential(3) ?? 'N/A'}`,
     `- Mean dwell: ${formatUs(aggregate.meanDwellUs)}`,
     `- Abstention precision/recall: ${formatRatio(aggregate.abstentionPrecision)} / ${formatRatio(aggregate.abstentionRecall)}`,
+    `- Topic boundary F1 / label accuracy: ${formatRatio(aggregate.topic.boundaryF1)} / ${formatRatio(aggregate.topic.labelAccuracy)}`,
+    `- Extraction precision/recall: ${formatRatio(aggregate.extraction.precision)} / ${formatRatio(aggregate.extraction.recall)}`,
+    `- Note citation coverage / unsupported claim rate: ${formatRatio(aggregate.noteEvidence.citationCoverage)} / ${formatRatio(aggregate.noteEvidence.unsupportedClaimRate)}`,
+    `- Resources (mode=${aggregate.resources.mode}${aggregate.resources.nondeterministic ? ', nondeterministic' : ''}): peak RSS ${formatMb(aggregate.resources.peakRssMb)}, CPU ${formatMs(aggregate.resources.cpuTimeMs)}`,
+    `- Processing latency mean (mode=${aggregate.observations.processingLatency.mode}${aggregate.observations.processingLatency.nondeterministic ? ', nondeterministic' : ''}): ${formatMs(aggregate.observations.processingLatency.meanMs)}`,
     '',
     '## Per-case',
     ''
@@ -59,6 +108,15 @@ export function formatMarkdownReport(report: ServiceUnderstandingReport): string
     lines.push(
       `- Abstention precision/recall: ${formatRatio(metric.abstentionPrecision)} / ${formatRatio(metric.abstentionRecall)}`
     )
+    lines.push(
+      `- Topic boundary F1 / label accuracy: ${formatRatio(metric.topic.boundaryF1)} / ${formatRatio(metric.topic.labelAccuracy)}`
+    )
+    lines.push(
+      `- Extraction precision/recall: ${formatRatio(metric.extraction.precision)} / ${formatRatio(metric.extraction.recall)}`
+    )
+    lines.push(
+      `- Note citation coverage / unsupported claim rate: ${formatRatio(metric.noteEvidence.citationCoverage)} / ${formatRatio(metric.noteEvidence.unsupportedClaimRate)}`
+    )
     lines.push('')
   }
   lines.push(
@@ -70,6 +128,20 @@ export function formatMarkdownReport(report: ServiceUnderstandingReport): string
     `- ${report.provenance.description}`,
     ''
   )
+
+  if (options.includePrivateText) {
+    if (!options.fixture) {
+      lines.push(
+        '## Private text appendix',
+        '',
+        '_Requested but fixture cases were not provided to the reporter._',
+        ''
+      )
+    } else {
+      lines.push(...formatPrivateTextAppendix(options.fixture))
+    }
+  }
+
   return lines.join('\n')
 }
 

@@ -2,17 +2,26 @@ import {
   buildSyntheticCorpus,
   createHeuristicBaselineRecognizer,
   FixtureValidationError,
+  heuristicPredictedEvidenceIds,
+  isCiFixturePath,
+  loadLocalConsentedFixture,
   parseFixtureBundle,
   replayFixtureCase,
   runServiceUnderstandingHarness,
+  sampleResourceMetrics,
+  scoreExtractionCase,
+  scoreNoteEvidenceCase,
   scorePhaseCase,
+  scoreTopicCase,
   SERVICE_UNDERSTANDING_SCENARIO_CLASSES,
   stableStringify,
   toReplayTranscriptSegment,
+  validateLocalConsentedFixture,
   type ServiceUnderstandingFixtureBundle,
   type ServiceUnderstandingPrediction
 } from '../../../src/shared/serviceUnderstanding/replay'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const root = join(__dirname, '../../..')
@@ -20,19 +29,20 @@ const root = join(__dirname, '../../..')
 function prediction(
   serviceUs: number,
   phase: ServiceUnderstandingPrediction['phase'],
-  confidence = 0.8
+  confidence = 0.8,
+  topicId: string | null = null
 ): ServiceUnderstandingPrediction {
   return {
     serviceUs,
     phase,
     confidence,
     evidenceIds: [],
-    topicId: null,
+    topicId,
     processingLatencyMs: null
   }
 }
 
-describe('service-understanding replay Slice A', () => {
+describe('service-understanding replay harness', () => {
   it('parses the synthetic corpus and rejects unknown keys', () => {
     const corpus = buildSyntheticCorpus()
     expect(parseFixtureBundle(corpus).cases.length).toBeGreaterThan(0)
@@ -301,5 +311,179 @@ describe('service-understanding replay Slice A', () => {
     expect(markdown).not.toMatch(/we praise your name in worship/)
     expect(markdown).not.toMatch(/today the sermon message is about grace/)
     expect(markdown).toMatch(/Source: synthetic/)
+  })
+
+  it('includes transcript text in markdown when includePrivateText is true', () => {
+    const { markdown } = runServiceUnderstandingHarness({ includePrivateText: true })
+    expect(markdown).toMatch(/Private text appendix/)
+    expect(markdown).toMatch(/we praise your name in worship/)
+    expect(markdown).toMatch(/today the sermon message is about grace/)
+  })
+
+  it('scores topic metrics when ground truth topics are present', () => {
+    const empty = scoreTopicCase([], [prediction(0, 'WORSHIP', 0.8, 't1')])
+    expect(empty.boundaryF1).toBeNull()
+    expect(empty.labelAccuracy).toBeNull()
+
+    const scored = scoreTopicCase(
+      [
+        { startServiceUs: 0, endServiceUs: 50, topicId: 't1', label: 'One' },
+        { startServiceUs: 50, endServiceUs: 100, topicId: 't2', label: 'Two' }
+      ],
+      [prediction(0, 'WORSHIP', 0.8, 't1'), prediction(50, 'SERMON', 0.8, 't2')]
+    )
+    expect(scored.boundaryF1).toBe(1)
+    expect(scored.labelAccuracy).toBe(1)
+  })
+
+  it('scores extraction precision/recall with stream-overlap heuristic', () => {
+    const segments = [
+      {
+        id: 'seg-a',
+        startServiceUs: 10,
+        endServiceUs: 20,
+        text: 'a'
+      },
+      {
+        id: 'seg-b',
+        startServiceUs: 30,
+        endServiceUs: 40,
+        text: 'b'
+      }
+    ]
+    const facts = [
+      {
+        id: 'fact-1',
+        startServiceUs: 10,
+        endServiceUs: 20,
+        claimText: 'claim a',
+        evidenceSegmentIds: ['seg-a']
+      },
+      {
+        id: 'fact-2',
+        startServiceUs: 30,
+        endServiceUs: 40,
+        claimText: 'claim b',
+        evidenceSegmentIds: ['seg-b', 'seg-missing']
+      }
+    ]
+    expect(heuristicPredictedEvidenceIds(facts[0]!, segments)).toEqual(['seg-a'])
+    const metrics = scoreExtractionCase(facts, segments, undefined, [])
+    expect(metrics.precision).toBe(1)
+    expect(metrics.recall).toBe(2 / 3)
+    expect(scoreExtractionCase([], segments).precision).toBeNull()
+  })
+
+  it('scores note citation coverage and unsupported claim rate', () => {
+    const notes = [
+      {
+        noteId: 'n1',
+        claimText: 'supported',
+        citedEvidenceIds: ['seg-a'],
+        unsupported: false
+      },
+      {
+        noteId: 'n2',
+        claimText: 'bad',
+        citedEvidenceIds: ['missing'],
+        unsupported: true
+      }
+    ]
+    const metrics = scoreNoteEvidenceCase(
+      notes,
+      [{ id: 'seg-a', startServiceUs: 0, text: 'x' }],
+      undefined,
+      []
+    )
+    expect(metrics.citationCoverage).toBe(0.5)
+    expect(metrics.unsupportedClaimRate).toBe(0.5)
+    expect(scoreNoteEvidenceCase([], []).citationCoverage).toBeNull()
+  })
+
+  it('returns null resource metrics in disabled mode and samples in runtime', () => {
+    const disabled = sampleResourceMetrics('disabled')
+    expect(disabled.peakRssMb).toBeNull()
+    expect(disabled.cpuTimeMs).toBeNull()
+    expect(disabled.mode).toBe('disabled')
+    expect(disabled.nondeterministic).toBe(false)
+
+    const runtime = sampleResourceMetrics('runtime')
+    expect(runtime.peakRssMb).toBeGreaterThan(0)
+    expect(runtime.cpuTimeMs).not.toBeNull()
+    expect(runtime.mode).toBe('runtime')
+    expect(runtime.nondeterministic).toBe(true)
+  })
+
+  it('requires consent fields for local_consented and refuses CI fixture path loads', () => {
+    const corpus = buildSyntheticCorpus()
+    expect(() =>
+      validateLocalConsentedFixture(
+        {
+          ...corpus,
+          provenance: {
+            ...corpus.provenance,
+            source: 'local_consented',
+            licence: undefined,
+            consent: ''
+          }
+        },
+        { allowLocalConsented: true }
+      )
+    ).toThrow(/consent/)
+
+    const validLocal = validateLocalConsentedFixture(
+      {
+        ...corpus,
+        provenance: {
+          ...corpus.provenance,
+          source: 'local_consented',
+          consent: 'operator-rehearsal-consent-2026-09-03',
+          licence: undefined
+        }
+      },
+      { allowLocalConsented: true }
+    )
+    expect(validLocal.provenance.source).toBe('local_consented')
+
+    const ciFixture = join(
+      root,
+      'scripts/service-understanding-benchmark/fixtures/synthetic-corpus.v1.json'
+    )
+    expect(isCiFixturePath(ciFixture)).toBe(true)
+    expect(() => loadLocalConsentedFixture(ciFixture, { allowLocalConsented: true })).toThrow(
+      /CI fixture path/
+    )
+
+    const dir = mkdtempSync(join(tmpdir(), 'su-local-'))
+    const localPath = join(dir, 'local.json')
+    writeFileSync(
+      localPath,
+      `${stableStringify({
+        ...corpus,
+        provenance: {
+          ...corpus.provenance,
+          source: 'local_consented',
+          consent: 'operator-rehearsal-consent-2026-09-03',
+          licence: undefined
+        }
+      })}\n`,
+      'utf8'
+    )
+    expect(
+      loadLocalConsentedFixture(localPath, { allowLocalConsented: true }).provenance.source
+    ).toBe('local_consented')
+  })
+
+  it('exposes topic/extraction/note metrics on the phase-coverage case', () => {
+    const { report } = runServiceUnderstandingHarness({ processingLatencyMode: 'disabled' })
+    const coverage = report.metrics.find((metric) => metric.caseId === 'phase-coverage-sunday')
+    expect(coverage).toBeDefined()
+    expect(coverage!.topic.labelAccuracy).not.toBeNull()
+    expect(coverage!.extraction.precision).toBe(1)
+    expect(coverage!.extraction.recall).toBe(1)
+    expect(coverage!.noteEvidence.citationCoverage).toBe(0.5)
+    expect(coverage!.noteEvidence.unsupportedClaimRate).toBe(0.5)
+    expect(coverage!.resources.peakRssMb).toBeNull()
+    expect(report.aggregate.extraction.precision).not.toBeNull()
   })
 })
