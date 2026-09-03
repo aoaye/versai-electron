@@ -134,6 +134,18 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('serviceTopicDetection:regenerate', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceTopicDetection:cancel', serviceRunId)
   },
+  serviceFacts: {
+    getCurrent: (serviceRunId) => ipcRenderer.invoke('serviceFacts:getCurrent', serviceRunId),
+    listOccurrences: (factVersionId, options) =>
+      ipcRenderer.invoke('serviceFacts:listOccurrences', factVersionId, options),
+    getSummary: (serviceRunId) => ipcRenderer.invoke('serviceFacts:getSummary', serviceRunId),
+    listOverrides: (serviceRunId) => ipcRenderer.invoke('serviceFacts:listOverrides', serviceRunId),
+    listConflicts: (factVersionId) =>
+      ipcRenderer.invoke('serviceFacts:listConflicts', factVersionId),
+    appendOverride: (input) => ipcRenderer.invoke('serviceFacts:appendOverride', input),
+    regenerate: (serviceRunId) => ipcRenderer.invoke('serviceFacts:regenerate', serviceRunId),
+    cancel: (serviceRunId) => ipcRenderer.invoke('serviceFacts:cancel', serviceRunId)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

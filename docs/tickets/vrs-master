@@ -1285,10 +1285,12 @@ Shipped one-pass PR #179 (detector, persistence, host, IPC, harness adapter). Li
 Shipped one-pass on `vrs-223`: `topic-detector-v1` shared detector, versioned occurrences/overrides/conflicts,
 post-alignment host with cancel, operator IPC; live provisional hard-disabled.
 
-### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments
+### VRS-224 — Extract Evidence-Linked Service Facts and Notable Moments (In review)
 
 Separate factual displayed songs/scriptures from evidence-linked mentions, exact quotes, decisions, and proposed
 actions; require resolvable spans and review, and never create external tasks or model-generated facts.
+Shipped one-pass on `vrs-224`: `fact-extractor-v1` shared module, versioned occurrences/overrides/conflicts,
+post-topic host with cancel, operator IPC; structured `fact-extraction` default OFF; live provisional hard-disabled.
 
 ### VRS-225 — Draft Reviewed Hierarchical Service Notes
 

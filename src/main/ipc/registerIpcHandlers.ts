@@ -19,6 +19,7 @@ import { registerServiceTranscriptHandlers } from './handlers/serviceTranscript'
 import { registerServiceTimelineHandlers } from './handlers/serviceTimeline'
 import { registerServicePlanAlignmentHandlers } from './handlers/servicePlanAlignment'
 import { registerServiceTopicDetectionHandlers } from './handlers/serviceTopicDetection'
+import { registerServiceFactsHandlers } from './handlers/serviceFacts'
 import { registerServiceClockHandlers } from './handlers/serviceClock'
 import { registerRecordingHandlers } from './handlers/recording'
 import { registerLyricTrackingHandlers } from './handlers/lyricTracking'
@@ -50,6 +51,7 @@ export function registerIpcHandlers(): void {
   registerServiceTimelineHandlers()
   registerServicePlanAlignmentHandlers()
   registerServiceTopicDetectionHandlers()
+  registerServiceFactsHandlers()
   registerServiceClockHandlers()
   registerRecordingHandlers()
   registerLyricTrackingHandlers()

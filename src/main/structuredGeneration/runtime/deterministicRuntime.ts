@@ -18,6 +18,10 @@ import {
   TOPIC_CONSOLIDATION_SCHEMA_VERSION,
   TOPIC_CONSOLIDATION_TASK_VERSION
 } from '../../../shared/structuredGeneration/tasks/topicConsolidation'
+import {
+  FACT_EXTRACTION_SCHEMA_VERSION,
+  FACT_EXTRACTION_TASK_VERSION
+} from '../../../shared/structuredGeneration/tasks/factExtraction'
 import type { SourceDocument } from '../../../shared/structuredGeneration/sourceSpans'
 import type { StructuredTaskId } from '../../../shared/structuredGeneration/types'
 import type {
@@ -40,6 +44,17 @@ function buildDeterministicOutput(
   taskId: StructuredTaskId,
   input: unknown
 ): Record<string, unknown> {
+  if (taskId === 'fact-extraction') {
+    const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+    const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''
+    return {
+      schemaVersion: FACT_EXTRACTION_SCHEMA_VERSION,
+      sourceHash,
+      taskVersion: FACT_EXTRACTION_TASK_VERSION,
+      candidates: []
+    }
+  }
+
   if (taskId === 'topic-consolidation') {
     const record = input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
     const sourceHash = typeof record.sourceHash === 'string' ? record.sourceHash : ''

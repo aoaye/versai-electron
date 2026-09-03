@@ -28,6 +28,10 @@ import {
   flushTopicDetections,
   scheduleTopicDetectionForRun
 } from '../../serviceUnderstanding/topicDetectionHost'
+import {
+  flushFactExtractions,
+  scheduleFactExtractionForRun
+} from '../../serviceUnderstanding/serviceFactsHost'
 import { planSnapshotItemInputSchema } from '../../../shared/serviceUnderstanding/planActual'
 import {
   onStructuredGenerationServiceRunEnded,
@@ -193,6 +197,8 @@ export function registerServiceEventsHandlers(): void {
       await flushPlanActualAlignments()
       scheduleTopicDetectionForRun(runId)
       await flushTopicDetections()
+      scheduleFactExtractionForRun(runId)
+      await flushFactExtractions()
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
