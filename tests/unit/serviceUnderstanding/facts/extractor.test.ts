@@ -250,7 +250,7 @@ describe('fact extractor (VRS-224)', () => {
           linkedResources: [
             {
               kind: 'scripture',
-              resourceId: 'JHN',
+              resourceId: 'scripture-1',
               title: 'John 3:16',
               startServiceUs: 1_000_000,
               endServiceUs: 10_000_000,
@@ -273,5 +273,24 @@ describe('fact extractor (VRS-224)', () => {
 
     const mentions = occurrences.filter((o) => o.kind === 'MENTIONED_SCRIPTURE')
     expect(mentions).toHaveLength(0)
+  })
+
+  it('matches lowercase ASR scripture mentions via case-insensitive candidate scan', () => {
+    const occurrences = extractFactOccurrences({
+      timelineSegments: [],
+      events: [],
+      tipSegments: [
+        {
+          id: 'tm',
+          text: 'turn with me to john 3:16',
+          startServiceUs: 1_000_000,
+          endServiceUs: 2_000_000
+        }
+      ],
+      parseReference: parseOk
+    })
+    const mentions = occurrences.filter((o) => o.kind === 'MENTIONED_SCRIPTURE')
+    expect(mentions).toHaveLength(1)
+    expect(mentions[0]!.status).toBe('PROPOSED')
   })
 })

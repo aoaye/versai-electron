@@ -27,7 +27,12 @@ export interface ExtractFactOccurrencesInput {
 export function extractFactOccurrences(input: ExtractFactOccurrencesInput): FactOccurrence[] {
   const policy = mergeFactPolicy(input.policy)
 
-  const displayed = materializeDisplayedOccurrences(input.timelineSegments, input.events, policy)
+  const displayed = materializeDisplayedOccurrences(
+    input.timelineSegments,
+    input.events,
+    policy,
+    input.parseReference
+  )
 
   const mentions = extractMentionedScriptures(
     input.tipSegments,

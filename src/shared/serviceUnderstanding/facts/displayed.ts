@@ -2,6 +2,7 @@ import { mergeFactPolicy, type FactExtractionPolicy } from './policy'
 import {
   FACTS_CONFIG_VERSION,
   type FactOccurrence,
+  type FactParseReference,
   type FactSourceEvent,
   type FactTimelineSegment
 } from './types'
@@ -20,10 +21,24 @@ function displayedKey(kind: string, resourceId: string, startServiceUs: number):
  * and FACTUAL AGENDA_ITEM_DISPLAYED events. Never invents resources.
  * Status is always CONFIRMED (these are factual).
  */
+function resolveDisplayedScriptureMeta(
+  label: string,
+  parseReference: FactParseReference | undefined
+): { canonicalIds: string[]; bookId: string | null } {
+  if (!parseReference || !label.trim()) return { canonicalIds: [], bookId: null }
+  const parsed = parseReference(label)
+  if (!parsed.ok) return { canonicalIds: [], bookId: null }
+  return {
+    canonicalIds: [...(parsed.value.canonicalIds ?? [])],
+    bookId: parsed.value.bookId ?? null
+  }
+}
+
 export function materializeDisplayedOccurrences(
   timelineSegments: readonly FactTimelineSegment[],
   events: readonly FactSourceEvent[],
-  policyOverrides?: Partial<FactExtractionPolicy>
+  policyOverrides?: Partial<FactExtractionPolicy>,
+  parseReference?: FactParseReference
 ): FactOccurrence[] {
   const policy = mergeFactPolicy(policyOverrides)
   const byKey = new Map<string, FactOccurrence>()
@@ -38,16 +53,24 @@ export function materializeDisplayedOccurrences(
     eventIds: string[]
   }): void => {
     const key = displayedKey(input.kind, input.resourceId, input.startServiceUs)
+    const scriptureMeta =
+      input.kind === 'DISPLAYED_SCRIPTURE'
+        ? resolveDisplayedScriptureMeta(input.label, parseReference)
+        : { canonicalIds: [] as string[], bookId: null as string | null }
     const existing = byKey.get(key)
     if (existing) {
       const mergedEvents = [...new Set([...existing.evidence.eventIds, ...input.eventIds])]
+      const mergedCanonical = [
+        ...new Set([...(existing.payload.canonicalIds ?? []), ...scriptureMeta.canonicalIds])
+      ]
       byKey.set(key, {
         ...existing,
         endServiceUs: Math.max(existing.endServiceUs, input.endServiceUs),
         evidence: { ...existing.evidence, eventIds: mergedEvents },
         payload: {
           ...existing.payload,
-          label: existing.payload.label || input.label
+          label: existing.payload.label || input.label,
+          canonicalIds: mergedCanonical
         }
       })
       return
@@ -65,9 +88,9 @@ export function materializeDisplayedOccurrences(
       payload: {
         label: input.label,
         resourceId: input.resourceId,
-        canonicalIds: [],
+        canonicalIds: scriptureMeta.canonicalIds,
         quoteText: null,
-        notes: null
+        notes: scriptureMeta.bookId ? `book:${scriptureMeta.bookId}` : null
       },
       evidence: {
         segmentIds: [],

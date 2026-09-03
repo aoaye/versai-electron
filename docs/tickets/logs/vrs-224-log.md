@@ -87,3 +87,14 @@ Quality gates:
 - No note synthesis (VRS-225).
 - No speaker attribution.
 - Live provisional remains hard-disabled until VRS-227.
+
+## Implementation Review — iteration 1
+
+**Date:** 2026-09-03
+**Reviewer:** Bugbot
+**Overall:** **CHANGES_REQUIRED** → fixed
+
+### Findings fixed
+
+1. Scripture candidate regex required Title Case → case-insensitive scan for ASR lowercase/ALL CAPS.
+2. Displayed↔mention dedupe compared agenda `itemId` to parser `bookId` → parse displayed titles into `canonicalIds`/`book:` notes and match on canonical ids, book notes, or normalized labels.

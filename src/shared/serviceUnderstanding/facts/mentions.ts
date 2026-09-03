@@ -7,11 +7,12 @@ import {
 } from './types'
 
 /**
- * Book-like candidate spans: optional leading ordinal + capitalized book tokens +
- * chapter(:verse) numbers. Shared stays free of DB aliases — resolution via parseReference.
+ * Book-like candidate spans: optional leading ordinal + book tokens + chapter(:verse).
+ * Case-insensitive so ASR lowercase / ALL CAPS still reach parseReference.
+ * Shared stays free of DB aliases — resolution via parseReference.
  */
 const SCRIPTURE_CANDIDATE =
-  /\b((?:\d\s+)?[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+(\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?(?:\s*[-–—]\s*\d{1,3}(?::\d{1,3})?)?)\b/g
+  /\b((?:\d\s+)?[A-Za-z]+(?:\s+[A-Za-z]+)?)\s+(\d{1,3}(?::\d{1,3}(?:\s*[-–—]\s*\d{1,3})?)?(?:\s*[-–—]\s*\d{1,3}(?::\d{1,3})?)?)\b/gi
 
 function timesOverlap(
   aStart: number,
@@ -23,13 +24,19 @@ function timesOverlap(
   return aStart <= bEnd + slackUs && bStart <= aEnd + slackUs
 }
 
+function normalizeRefLabel(label: string): string {
+  return label.trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
 function displayedCoversMention(
   displayed: readonly FactOccurrence[],
   canonicalIds: readonly string[],
   resourceId: string | null,
+  mentionLabel: string,
   startUs: number,
   endUs: number
 ): boolean {
+  const mentionNorm = normalizeRefLabel(mentionLabel)
   for (const d of displayed) {
     if (d.kind !== 'DISPLAYED_SCRIPTURE') continue
     if (!timesOverlap(d.startServiceUs, d.endServiceUs, startUs, endUs)) continue
@@ -38,10 +45,10 @@ function displayedCoversMention(
     if (canonicalIds.length > 0 && displayedIds.some((id) => canonicalIds.includes(id))) {
       return true
     }
-    // Same-time display without canonicals: treat overlapping display as covering spoken mention
-    // of the same resource when resource ids match via label heuristics is unavailable —
-    // only skip when resource ids match or we lack parse success for display.
-    if (!resourceId && canonicalIds.length === 0) continue
+    // Book id recorded on display notes when title was parsed (book:JHN).
+    if (resourceId && d.payload.notes === `book:${resourceId}`) return true
+    const displayNorm = normalizeRefLabel(d.payload.label ?? '')
+    if (displayNorm && mentionNorm && displayNorm === mentionNorm) return true
   }
   return false
 }
@@ -119,7 +126,7 @@ export function extractMentionedScriptures(
       const resourceId = bookId
       const label = parsed.value.label?.trim() || spanText
 
-      if (displayedCoversMention(displayed, canonicalIds, resourceId, startUs, endUs)) {
+      if (displayedCoversMention(displayed, canonicalIds, resourceId, label, startUs, endUs)) {
         continue
       }
 
