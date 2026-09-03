@@ -6,6 +6,7 @@ import {
   feedPhaseRecognitionTranscript,
   flushPhaseRecognitionPersists,
   getPhaseRecognitionSnapshot,
+  preparePhaseRecognitionServiceEnding,
   setPhaseRecognitionHostForTests,
   stopPhaseRecognition
 } from '../../../../src/main/serviceUnderstanding/phaseRecognitionHost'
@@ -136,8 +137,8 @@ describe('phaseRecognitionHost (VRS-220 Slice B)', () => {
     appendSpy.mockRestore()
   })
 
-  it('stop completes the analysis run', async () => {
-    retentionMode = 'SESSION_ONLY'
+  it('stop completes the analysis run under SAVE_LOCAL', async () => {
+    retentionMode = 'SAVE_LOCAL'
     const run = await startRun({ title: 'Stop', startSource: 'EXPLICIT' })
     const started = (await list(run.id))[0]!
 
@@ -150,6 +151,35 @@ describe('phaseRecognitionHost (VRS-220 Slice B)', () => {
 
     expect((await listAnalysisRuns(run.id))[0]?.status).toBe('COMPLETE')
     expect(getPhaseRecognitionSnapshot()).toBeNull()
+  })
+
+  it('SESSION_ONLY stop purges analysis_runs even without a transcript session', async () => {
+    retentionMode = 'SESSION_ONLY'
+    const run = await startRun({ title: 'Purge', startSource: 'EXPLICIT' })
+    feedPhaseRecognitionFactual([(await list(run.id))[0]!])
+    await flushPhaseRecognitionPersists()
+    expect(await listAnalysisRuns(run.id)).toHaveLength(1)
+
+    stopPhaseRecognition('service_ended')
+    await flushPhaseRecognitionPersists()
+
+    expect(await listAnalysisRuns(run.id)).toHaveLength(0)
+    expect(getPhaseRecognitionSnapshot()).toBeNull()
+  })
+
+  it('preparePhaseRecognitionServiceEnding transitions to OTHER before endRun', async () => {
+    retentionMode = 'SESSION_ONLY'
+    setPhaseRecognitionHostForTests({ policy: { minDwellUs: 0 } })
+    const run = await startRun({ title: 'Ending', startSource: 'EXPLICIT' })
+    feedPhaseRecognitionFactual([(await list(run.id))[0]!])
+    await flushPhaseRecognitionPersists()
+
+    preparePhaseRecognitionServiceEnding(run.id)
+    await flushPhaseRecognitionPersists()
+
+    expect(getPhaseRecognitionSnapshot()?.phase.phase).toBe('OTHER')
+    const phaseEvents = (await list(run.id)).filter((e) => e.eventType === 'SERVICE_PHASE_CHANGED')
+    expect(phaseEvents.some((e) => (e.payload as { phase: string }).phase === 'OTHER')).toBe(true)
   })
 
   it('transcript revision with null revision is a no-op; revision scores without throwing', async () => {

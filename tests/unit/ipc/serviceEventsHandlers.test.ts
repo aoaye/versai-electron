@@ -57,6 +57,8 @@ jest.mock('../../../src/main/lyricTracking/lyricTrackingHost', () => ({
 
 jest.mock('../../../src/main/serviceUnderstanding/phaseRecognitionHost', () => ({
   feedPhaseRecognitionFactual: jest.fn(),
+  flushPhaseRecognitionPersists: jest.fn(async () => undefined),
+  preparePhaseRecognitionServiceEnding: jest.fn(),
   stopPhaseRecognition: jest.fn()
 }))
 
@@ -221,5 +223,43 @@ describe('serviceEvents IPC handlers', () => {
       payload: phasePayload
     })
     expect(asFactual).toMatchObject({ success: false })
+  })
+
+  it('startRun feeds SERVICE_STARTED into phase recognition', async () => {
+    const { feedPhaseRecognitionFactual } =
+      await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const started = (await start(operator, {
+      title: 'Bootstrap phase',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    expect(started.success).toBe(true)
+    expect(feedPhaseRecognitionFactual).toHaveBeenCalled()
+    const fed = (feedPhaseRecognitionFactual as jest.Mock).mock.calls.at(-1)?.[0] as Array<{
+      eventType: string
+    }>
+    expect(fed.some((e) => e.eventType === 'SERVICE_STARTED')).toBe(true)
+  })
+
+  it('endRun prepares phase ending before stop', async () => {
+    const {
+      preparePhaseRecognitionServiceEnding,
+      flushPhaseRecognitionPersists,
+      stopPhaseRecognition
+    } = await import('../../../src/main/serviceUnderstanding/phaseRecognitionHost')
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const end = registeredHandle('serviceEvents:endRun')
+    const started = (await start(operator, {
+      title: 'End phase',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    await end(operator, started.data.id)
+    expect(preparePhaseRecognitionServiceEnding).toHaveBeenCalledWith(started.data.id)
+    expect(flushPhaseRecognitionPersists).toHaveBeenCalled()
+    expect(stopPhaseRecognition).toHaveBeenCalledWith('service_ended')
   })
 })

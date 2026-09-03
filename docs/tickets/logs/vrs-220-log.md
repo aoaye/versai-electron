@@ -197,6 +197,20 @@ Calibration / approved vs unsupported profiles deferred to Slice C harness repor
 
 Slice B persistence, then Slice C calibration + implementation review before ticket Complete.
 
+## Implementation Review — Slice B (iteration 1)
+
+**Date:** 2026-09-03
+**PR:** https://github.com/aoaye/versai-electron/pull/173
+**Reviewers:** [Bugbot](8e8d0d16-37ef-46f2-b745-138153a1fed1), [Security](0b1b8264-6671-4624-bc41-7496dfd6d5c2), [dimensions](462d336d-0c94-437f-ba0c-43512b03e6a8)
+**Overall:** **CHANGES_REQUIRED** (security PASS)
+
+### Must-fix (addressed)
+
+1. Feed `SERVICE_STARTED` after `startRun` into phase host.
+2. `preparePhaseRecognitionServiceEnding` before `endRun` (persist OTHER while ACTIVE) then stop.
+3. SESSION_ONLY stop purges orphan `analysis_runs` when no transcript session exists.
+4. IPC + host regression tests for lifecycle wiring.
+
 ## Implementation Review — Slice A (iteration 1)
 
 **Date:** 2026-09-03

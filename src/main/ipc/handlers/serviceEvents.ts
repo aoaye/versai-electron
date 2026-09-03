@@ -13,6 +13,8 @@ import * as serviceEventRepository from '../../../db/repositories/serviceEventRe
 import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking/lyricTrackingHost'
 import {
   feedPhaseRecognitionFactual,
+  flushPhaseRecognitionPersists,
+  preparePhaseRecognitionServiceEnding,
   stopPhaseRecognition
 } from '../../serviceUnderstanding/phaseRecognitionHost'
 import {
@@ -145,6 +147,9 @@ export function registerServiceEventsHandlers(): void {
         preflight: input.preflight
       })
       onStructuredGenerationServiceRunStarted()
+      // Repository inserts SERVICE_STARTED — feed phase host (mirrors append path).
+      const bootstrap = await serviceEventRepository.list(run.id, { limit: 8 })
+      feedPhaseRecognitionFactual(bootstrap)
       return { ...run, capabilitySnapshot }
     }, startRunSchema)(event, ...raw)
   })
@@ -152,6 +157,9 @@ export function registerServiceEventsHandlers(): void {
   ipcMain.handle('serviceEvents:endRun', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async (runId: string, endedAt?: Date | string | number) => {
+      // Persist OTHER while run is still ACTIVE; endRun then stamps factual SERVICE_ENDED.
+      preparePhaseRecognitionServiceEnding(runId)
+      await flushPhaseRecognitionPersists()
       const ended = await serviceEventRepository.endRun(runId, toDate(endedAt))
       releaseRunCapabilityFreeze()
       onStructuredGenerationServiceRunEnded()

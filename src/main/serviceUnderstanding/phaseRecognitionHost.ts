@@ -203,15 +203,44 @@ export function feedPhaseRecognitionTranscript(snapshot: StabilizedTranscriptSna
   handleApplyResult(state.serviceRunId, result)
 }
 
+/**
+ * Drive SERVICE_ENDED → OTHER while the run is still ACTIVE so INTERPRETED
+ * persistence can succeed before endRun flips status.
+ */
+export function preparePhaseRecognitionServiceEnding(runId: string, evidenceId?: string): void {
+  if (!state || state.serviceRunId !== runId) return
+
+  const serviceUs = nowServiceUs() ?? Math.max(0, state.recognizer.getSnapshot().serviceUs + 1_000)
+  const signals = scoreFactualEvent({
+    serviceUs,
+    id: evidenceId ?? `service-ending:${runId}`,
+    eventType: 'SERVICE_ENDED',
+    dataLevel: 'FACTUAL',
+    source: 'OPERATOR',
+    payload: { payloadVersion: 1, reason: 'EXPLICIT' }
+  })
+  const result = state.recognizer.ingestSignals(serviceUs, signals)
+  handleApplyResult(runId, result)
+}
+
 export function stopPhaseRecognition(reason = 'stopped'): void {
   const current = state
   state = null
-  if (!current?.analysisRunId) return
 
   const status = /discard|cancel/i.test(reason) ? ('CANCELLED' as const) : ('COMPLETE' as const)
   enqueuePersist(async () => {
     try {
-      await transcriptRepository.completeAnalysisRun(current.analysisRunId!, status, reason)
+      if (current?.analysisRunId) {
+        await transcriptRepository.completeAnalysisRun(current.analysisRunId, status, reason)
+      }
+      // SESSION_ONLY may create analysis_runs with no transcript session; endRun only
+      // purges when a session exists — clear orphan private analysis rows here.
+      if (
+        current?.serviceRunId &&
+        parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode) === 'SESSION_ONLY'
+      ) {
+        await transcriptRepository.purgeTranscriptPrivateContent(current.serviceRunId)
+      }
     } catch {
       // Fail-closed for callers: never throw from stop.
     }
