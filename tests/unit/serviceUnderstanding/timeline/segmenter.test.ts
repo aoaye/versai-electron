@@ -290,6 +290,27 @@ describe('buildServiceTimelineSegments', () => {
     expect(segments.find((s) => s.phase === 'MINISTRY')!.linkedResources).toHaveLength(0)
   })
 
+  it('ignores AGENDA song displays when SONG_STARTED/ENDED already own the song', () => {
+    const events = [
+      phaseEvent('p1', 1, 0, 'WORSHIP'),
+      agendaDisplayed('agenda-song', 2, 500, 'song-42', 'song', 'Dup title'),
+      songStarted('song-start', 3, 1_000, 'song-42', 'Amazing Grace'),
+      songEnded('song-end', 4, 8_000, 'song-42'),
+      phaseEvent('p2', 5, 10_000, 'SERMON', 'p1')
+    ]
+    const segments = buildServiceTimelineSegments({
+      events,
+      endServiceUs: serviceUsFromEventStartMs(15_000)
+    })
+    const worship = segments.find((s) => s.phase === 'WORSHIP')
+    expect(worship!.linkedResources).toHaveLength(1)
+    expect(worship!.linkedResources[0]).toMatchObject({
+      kind: 'song',
+      resourceId: 'song-42',
+      title: 'Amazing Grace'
+    })
+  })
+
   it('does not invent song/scripture/presentation without FACTUAL events', () => {
     const events = [phaseEvent('p1', 1, 0, 'WORSHIP'), phaseEvent('p2', 2, 5_000, 'SERMON', 'p1')]
     const segments = buildServiceTimelineSegments({

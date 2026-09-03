@@ -140,7 +140,7 @@ function collectFactualResources(events: readonly TimelineSourceEvent[]): Timeli
         title?: string
       }
       const kindMap: Record<string, TimelineLinkedResourceKind | undefined> = {
-        song: 'song',
+        // Songs are owned by SONG_STARTED/ENDED — skip agenda song to avoid duplicates.
         scripture: 'scripture',
         presentation: 'presentation'
       }
