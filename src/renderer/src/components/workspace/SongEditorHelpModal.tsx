@@ -156,12 +156,14 @@ Was blind but now I see`}
                   </h3>
                 </div>
                 <p className="text-xs text-text-secondary leading-relaxed">
-                  Type{' '}
+                  Paste a full lyric sheet into <span className="font-semibold">Bulk lyrics</span>,
+                  optionally with section tags, then click{' '}
+                  <span className="font-semibold">Apply lyrics</span> (or Ctrl/Cmd+Enter). Use the{' '}
                   <kbd className="px-1.5 py-0.5 bg-background border border-border rounded text-[10px] font-mono text-text-primary">
-                    [
+                    [verse]
                   </kbd>{' '}
-                  at the start of a line to open the tag picker. Select a section type to insert a
-                  tag — the tag tells VersAI what kind of section follows.
+                  palette buttons to insert markers at the caret. After Apply, refine lines and
+                  chords in the structure editor below.
                 </p>
 
                 {/* Tag chips */}

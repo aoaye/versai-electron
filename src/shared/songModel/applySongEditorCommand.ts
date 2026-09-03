@@ -3,6 +3,7 @@ import { normalizeLyricMatchingText } from '../lyricTracking/normalizeLyricLine'
 import { hashStringFnv1a } from '../textMeasurement/generatedPageHash'
 import type { SongSectionType } from '../types'
 import { parseChordSymbol } from './chordParse'
+import { applyBulkLyricsToStructure } from './applyBulkLyrics'
 import { newSongModelId } from './ids'
 import type {
   ApplySongEditorCommandResult,
@@ -384,6 +385,16 @@ export function applySongEditorCommand(
     case 'apply_lyric_structure': {
       next.structure = structuredClone(command.structure)
       next.structure.version = { ...doc.structure.version, ...command.structure.version }
+      break
+    }
+    case 'apply_bulk_lyrics': {
+      const applied = applyBulkLyricsToStructure(
+        structure,
+        command.lyrics,
+        command.resolveConflicts ?? 'block'
+      )
+      next.structure = applied.structure
+      conflicts.push(...applied.conflicts)
       break
     }
     case 'apply_projection_slide_groups': {
