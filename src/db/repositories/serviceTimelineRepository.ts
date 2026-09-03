@@ -20,10 +20,15 @@ import {
   TIMELINE_TASK_ID,
   type ServiceTimeline,
   type ServiceTimelineSegment,
+  type ServiceTimelineSummary,
+  type ServiceTimelineVersion,
+  type ListTimelineSegmentsOptions,
   type TimelineConflict,
+  type BuildTimelineResult,
   type TimelineOverride,
   type TimelineOverrideKind
 } from '../../shared/serviceUnderstanding/timeline'
+export type { BuildTimelineResult } from '../../shared/serviceUnderstanding/timeline'
 import type { ServicePhaseLabel } from '../../shared/serviceUnderstanding/replay/types'
 import * as serviceEventRepository from './serviceEventRepository'
 import * as transcriptRepository from './transcriptRepository'
@@ -40,11 +45,6 @@ export interface AppendTimelineOverrideInput {
 export interface BuildTimelineOptions {
   /** When true, start/complete an analysis_runs envelope (caller gates on retention). */
   recordAnalysisRun?: boolean
-}
-
-export interface BuildTimelineResult {
-  timeline: ServiceTimeline
-  conflicts: TimelineConflict[]
 }
 
 function mapVersion(
@@ -403,6 +403,95 @@ export async function getCurrentTimeline(serviceRunId: string): Promise<ServiceT
     ...mapVersion(version),
     segments: segments.map((s) => ({ ...s, analysisRunId: version.analysisRunId ?? null }))
   }
+}
+
+export async function getCurrentTimelineVersion(
+  serviceRunId: string
+): Promise<ServiceTimelineVersion | null> {
+  const timeline = await getCurrentTimeline(serviceRunId)
+  if (!timeline) return null
+  const { segments, ...version } = timeline
+  void segments
+  return version
+}
+
+export async function listTimelineSegments(
+  timelineVersionId: string,
+  options?: ListTimelineSegmentsOptions
+): Promise<ServiceTimelineSegment[]> {
+  const db = getDb()
+  const rows = db
+    .select()
+    .from(serviceTimelineSegments)
+    .where(eq(serviceTimelineSegments.timelineVersionId, timelineVersionId))
+    .orderBy(asc(serviceTimelineSegments.sequence))
+    .all()
+
+  const version = db
+    .select({ analysisRunId: serviceTimelineVersions.analysisRunId })
+    .from(serviceTimelineVersions)
+    .where(eq(serviceTimelineVersions.id, timelineVersionId))
+    .get()
+  const analysisRunId = version?.analysisRunId ?? null
+
+  let filtered = rows
+  if (options?.afterSequence !== undefined) {
+    filtered = filtered.filter((row) => row.sequence > options.afterSequence!)
+  }
+  if (options?.limit !== undefined) {
+    filtered = filtered.slice(0, options.limit)
+  }
+  return filtered.map((row) => ({
+    ...mapSegment(row),
+    analysisRunId
+  }))
+}
+
+export async function getTimelineSummary(
+  serviceRunId: string
+): Promise<ServiceTimelineSummary | null> {
+  const timeline = await getCurrentTimeline(serviceRunId)
+  if (!timeline) return null
+
+  const overrides = listOverridesForRun(serviceRunId)
+  const conflicts = await listTimelineConflicts(timeline.id)
+
+  let phaseSegmentCount = 0
+  let gapCount = 0
+  let clockDiscontinuityCount = 0
+  let linkedResourceCount = 0
+  let minStart: number | null = null
+  let maxEnd: number | null = null
+
+  for (const segment of timeline.segments) {
+    if (segment.kind === 'PHASE') phaseSegmentCount += 1
+    if (segment.kind === 'GAP') gapCount += 1
+    if (segment.kind === 'CLOCK_DISCONTINUITY') clockDiscontinuityCount += 1
+    linkedResourceCount += segment.linkedResources.length
+    minStart =
+      minStart == null ? segment.startServiceUs : Math.min(minStart, segment.startServiceUs)
+    const end = segment.endServiceUs ?? segment.startServiceUs
+    maxEnd = maxEnd == null ? end : Math.max(maxEnd, end)
+  }
+
+  return {
+    timelineVersionId: timeline.id,
+    serviceRunId: timeline.serviceRunId,
+    version: timeline.version,
+    segmentCount: timeline.segments.length,
+    phaseSegmentCount,
+    gapCount,
+    clockDiscontinuityCount,
+    linkedResourceCount,
+    overrideCount: overrides.length,
+    conflictCount: conflicts.length,
+    durationServiceUs:
+      minStart != null && maxEnd != null && maxEnd >= minStart ? maxEnd - minStart : null
+  }
+}
+
+export async function listTimelineOverrides(serviceRunId: string): Promise<TimelineOverride[]> {
+  return listOverridesForRun(serviceRunId)
 }
 
 export async function appendOverride(

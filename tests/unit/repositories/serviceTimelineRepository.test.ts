@@ -5,7 +5,10 @@ import {
   appendOverride,
   buildAndPersistTimeline,
   getCurrentTimeline,
+  getCurrentTimelineVersion,
+  getTimelineSummary,
   listTimelineConflicts,
+  listTimelineSegments,
   regenerateTimeline
 } from '../../../src/db/repositories/serviceTimelineRepository'
 import { clearServiceClock } from '../../../src/db/serviceClock'
@@ -80,6 +83,22 @@ describe('serviceTimelineRepository', () => {
     const current = await getCurrentTimeline(run.id)
     expect(current?.id).toBe(timeline.id)
     expect(current?.segments).toHaveLength(timeline.segments.length)
+  })
+
+  it('pages segments and returns compact summary', async () => {
+    const run = await seedEndedRunWithPhases()
+    const { timeline } = await buildAndPersistTimeline(run.id)
+
+    const version = await getCurrentTimelineVersion(run.id)
+    expect(version?.id).toBe(timeline.id)
+
+    const page = await listTimelineSegments(timeline.id, { limit: 1 })
+    expect(page).toHaveLength(1)
+
+    const summary = await getTimelineSummary(run.id)
+    expect(summary?.segmentCount).toBe(timeline.segments.length)
+    expect(summary?.phaseSegmentCount).toBeGreaterThan(0)
+    expect(summary?.durationServiceUs).not.toBeNull()
   })
 
   it('records analysis_runs when recordAnalysisRun is enabled', async () => {

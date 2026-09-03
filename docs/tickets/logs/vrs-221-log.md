@@ -130,6 +130,25 @@ Contracts Zod; segmenter (tips, UNCERTAIN, gaps, interrupted, clock); factual at
 **Finding:** Override anchors lost after second regenerate — `remapOverrideTargets` only looked at prior CURRENT version IDs and matched including `phase`, so relabel overrides became stale.
 **Fix:** Resolve anchors from any persisted segment id; structural match on `(kind, startServiceUs, endServiceUs)` only; regression test for third regenerate retaining PRAYER relabel.
 
+## Slice C progress
+
+**Date:** 2026-09-03
+**Status:** Complete (paged reads + summaries + IPC + Live-mutation invariant)
+
+### Shipped
+
+- `src/shared/serviceUnderstanding/timeline/types.ts` — `ServiceTimelineVersion`, `ServiceTimelineSummary`, `ListTimelineSegmentsOptions`, `appendTimelineOverrideInputSchema`, `BuildTimelineResult`
+- Repository: `getCurrentTimelineVersion`, `listTimelineSegments`, `getTimelineSummary`, `listTimelineOverrides`
+- `src/main/ipc/handlers/serviceTimeline.ts` — read/correct IPC (`getCurrent`, `listSegments`, `getSummary`, `listOverrides`, `listConflicts`, `appendOverride`, `regenerate`)
+- Preload + `VersaiServiceTimelineApi` in `versaiApi.ts`
+- Tests: `serviceTimelineHandlers.test.ts`, `liveMutationInvariant.test.ts`, repository paging/summary test
+
+### Quality gates (Slice C)
+
+- `npx jest tests/unit/serviceUnderstanding/timeline/ tests/unit/ipc/serviceTimelineHandlers.test.ts tests/unit/repositories/serviceTimelineRepository.test.ts` — pass
+- `npm run typecheck` — 0 errors
+- `npm run lint` — 0 warnings
+
 ## Slice A progress
 
 **Date:** 2026-09-03
