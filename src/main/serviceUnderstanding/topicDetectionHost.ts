@@ -2,9 +2,9 @@ import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
 import {
   buildAndPersistTopics,
   regenerateTopics,
-  type BuildTopicsOptions,
-  type BuildTopicsResult
+  type BuildTopicsOptions
 } from '../../db/repositories/topicDetectionRepository'
+import type { BuildTopicsResult } from '../../shared/serviceUnderstanding/topic'
 import { getAppSettings } from '../store'
 
 /** Hard-disabled until VRS-227 live resource gate passes. */
