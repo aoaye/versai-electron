@@ -177,3 +177,13 @@ Ticket remains **In progress** until Slice B lands — PR opens after Slice A fo
 
 **Date:** 2026-09-03  
 **Status:** In review (Slice A). Remaining AC: extraction/note/resource reporters, consent tooling polish.
+
+## Implementation Review — Iteration 1
+
+**Date:** 2026-09-03  
+**Overall:** CHANGES_REQUIRED (abstention FP/FN inverted; missing VRS-218 transcript adapter)
+
+### Fixes
+
+1. Swapped abstention FP/FN in `phaseMetrics.scoreSegment` to match VRS-164 lyric semantics; unit tests cover false abstention (FP) and failed abstention (FN).
+2. Renamed replay transcript cue to `startServiceUs` and added `toReplayTranscriptSegment` adapter from VRS-218 `TranscriptSegment`.
