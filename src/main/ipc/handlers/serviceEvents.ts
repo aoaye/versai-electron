@@ -12,6 +12,10 @@ import {
 import * as serviceEventRepository from '../../../db/repositories/serviceEventRepository'
 import { feedLyricTrackingFactual, stopLyricTracking } from '../../lyricTracking/lyricTrackingHost'
 import {
+  feedPhaseRecognitionFactual,
+  stopPhaseRecognition
+} from '../../serviceUnderstanding/phaseRecognitionHost'
+import {
   onStructuredGenerationServiceRunEnded,
   onStructuredGenerationServiceRunStarted
 } from './structuredGeneration'
@@ -102,8 +106,12 @@ function normalizeEventInput(raw: z.infer<typeof eventInputSchema>): ServiceEven
   if (raw.dataLevel === 'INTERPRETED' || raw.dataLevel === 'SYNTHESIZED') {
     throw new Error('INTERPRETED/SYNTHESIZED events cannot be appended via IPC')
   }
-  if (eventType === 'LYRIC_TRACKER_STATE_CHANGED' || eventType === 'SONG_POSITION_INFERRED') {
-    throw new Error('Lyric tracker interpreted event types cannot be appended via IPC')
+  if (
+    eventType === 'LYRIC_TRACKER_STATE_CHANGED' ||
+    eventType === 'SONG_POSITION_INFERRED' ||
+    eventType === 'SERVICE_PHASE_CHANGED'
+  ) {
+    throw new Error('Interpreted event types cannot be appended via IPC')
   }
   const payload = parseServiceEventPayload(eventType, raw.payload)
   return {
@@ -149,6 +157,7 @@ export function registerServiceEventsHandlers(): void {
       onStructuredGenerationServiceRunEnded()
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
+      stopPhaseRecognition('service_ended')
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
@@ -169,6 +178,7 @@ export function registerServiceEventsHandlers(): void {
         releaseRunCapabilityFreeze()
         syncNdiAfterFreezeRelease()
         stopLyricTracking('run_discarded')
+        stopPhaseRecognition('run_discarded')
       }, discardRunSchema)(event, ...raw)
     }
   )
@@ -178,6 +188,7 @@ export function registerServiceEventsHandlers(): void {
     return wrapHandler(async (runId, eventInput) => {
       const stored = await serviceEventRepository.append(runId, normalizeEventInput(eventInput))
       feedLyricTrackingFactual([stored])
+      feedPhaseRecognitionFactual([stored])
       return stored
     }, appendSchema)(event, ...raw)
   })
@@ -192,6 +203,7 @@ export function registerServiceEventsHandlers(): void {
           events.map((e) => normalizeEventInput(e))
         )
         feedLyricTrackingFactual(stored)
+        feedPhaseRecognitionFactual(stored)
         return stored
       }, appendBatchSchema)(event, ...raw)
     }

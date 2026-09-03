@@ -55,6 +55,11 @@ jest.mock('../../../src/main/lyricTracking/lyricTrackingHost', () => ({
   stopLyricTracking: jest.fn()
 }))
 
+jest.mock('../../../src/main/serviceUnderstanding/phaseRecognitionHost', () => ({
+  feedPhaseRecognitionFactual: jest.fn(),
+  stopPhaseRecognition: jest.fn()
+}))
+
 type HandleFn = (...args: unknown[]) => Promise<unknown>
 
 function registeredHandle(channel: string): HandleFn {
@@ -178,5 +183,43 @@ describe('serviceEvents IPC handlers', () => {
       }
     })
     expect(result).toMatchObject({ success: false })
+  })
+
+  it('rejects SERVICE_PHASE_CHANGED via IPC for INTERPRETED and FACTUAL forges', async () => {
+    const operator = { sender: { id: 1 } }
+    const start = registeredHandle('serviceEvents:startRun')
+    const append = registeredHandle('serviceEvents:append')
+    const started = (await start(operator, {
+      title: 'No phase forge',
+      startSource: 'EXPLICIT'
+    })) as { success: boolean; data: { id: string } }
+
+    const phasePayload = {
+      payloadVersion: 1 as const,
+      phase: 'WORSHIP' as const,
+      confidence: 0.8,
+      evidenceIds: ['e1'],
+      analysisRunId: null,
+      recognizerVersion: 'phase-recognizer-v1',
+      configVersion: 'phase-recognizer-v1-default'
+    }
+
+    const asInterpreted = await append(operator, started.data.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'INTERPRETED',
+      source: 'SYSTEM',
+      confidence: 0.8,
+      payload: phasePayload
+    })
+    expect(asInterpreted).toMatchObject({ success: false })
+
+    const asFactual = await append(operator, started.data.id, {
+      eventType: 'SERVICE_PHASE_CHANGED',
+      dataLevel: 'FACTUAL',
+      source: 'SYSTEM',
+      confidence: 0.8,
+      payload: phasePayload
+    })
+    expect(asFactual).toMatchObject({ success: false })
   })
 })

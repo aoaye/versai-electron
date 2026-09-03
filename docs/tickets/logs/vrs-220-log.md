@@ -234,3 +234,22 @@ Slice B persistence, then Slice C calibration + implementation review before tic
 - `npm run typecheck` — pass
 - `npm run lint` — pass
 - `npx jest tests/unit/serviceUnderstanding --no-coverage` — 42 passed (after SERVICE_ENDED×anchor fix)
+
+## Slice B progress
+
+**Date:** 2026-09-03
+**Scope:** Wire advisory phase recognition persistence — `SERVICE_PHASE_CHANGED` INTERPRETED events, VRS-218 `analysis_runs`, thin main host with retention fail-closed. No Preview/Live/ASR/lyric/scripture mutation. Embeddings/calibration remain Slice C.
+
+### Shipped
+
+- Extended `src/shared/serviceEvents.ts` with `SERVICE_PHASE_CHANGED`, strict Zod payload, INTERPRETED allowlist (lyric + phase). Phase enum inlined to avoid circular import with `replay/types`.
+- `phaseRecognitionHost`: in-memory FSM always; persist + `startAnalysisRun` only when retention is `SESSION_ONLY` | `SAVE_LOCAL`; OFF skips DB writes. Supersession via `lastPersistedEventId`. Stop completes/cancels analysis run.
+- IPC: reject phase type forges (same as lyric); feed/stop hooks beside lyric on serviceEvents + transcription `broadcastStabilized`.
+- Repository comment/error: lyric **or** phase INTERPRETED.
+- Tests: repository accept phase INTERPRETED; IPC reject forges; host retention OFF / SESSION_ONLY / persist fail-closed / stop complete.
+
+### Intentional deviations
+
+- `SERVICE_PHASES` duplicated as payload enum strings in `serviceEvents.ts` (circular import with `replay/types`).
+- Optional `serviceUnderstanding:phaseSnapshot` broadcast kept (simple, advisory).
+- Host test seam exports `flushPhaseRecognitionPersists` / `setPhaseRecognitionHostForTests` (policy override for dwell in tests).

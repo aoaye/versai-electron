@@ -303,9 +303,11 @@ function appendEventsInTransaction(
       if (dataLevel === 'FACTUAL') {
         // ok
       } else if (dataLevel === 'INTERPRETED' && isInterpretedServiceEventType(event.eventType)) {
-        // Lyric tracker INTERPRETED events only (VRS-167).
+        // Lyric (VRS-167) or phase (VRS-220) INTERPRETED events only.
       } else {
-        throw new Error('Only FACTUAL or lyric INTERPRETED events are accepted in this version')
+        throw new Error(
+          'Only FACTUAL or lyric/phase INTERPRETED events are accepted in this version'
+        )
       }
       if (event.supersedesEventId) {
         const prior = tx
