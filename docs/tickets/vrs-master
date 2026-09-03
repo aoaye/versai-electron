@@ -1250,7 +1250,10 @@ Store immutable committed transcript segments and versioned analysis runs agains
 foundation, with explicit Off/Session-only/Save-local retention, corrections, cleanup, and no upload.
 Merged PR #169 (2026-09-03). Implementation review PASS.
 
-### VRS-219 — Build the Service Understanding Replay and Evaluation Harness
+### VRS-219 — Build the Service Understanding Replay and Evaluation Harness (In review)
+
+Virtual-clock replay over VRS-161/218 contracts with synthetic CI corpus, phase metrics, and heuristic
+baseline. Slice A shipped for review; Slice B (extraction/note/resource polish) remains before Complete.
 
 Replay production events, transcripts, corrections, and plans under a virtual clock; report phase/topic/extraction/
 note evidence, boundary, calibration, latency, and resource metrics over licence-safe or consented fixtures.
