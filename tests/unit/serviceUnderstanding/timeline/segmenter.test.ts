@@ -100,6 +100,30 @@ function songEnded(
   }
 }
 
+function agendaDisplayed(
+  id: string,
+  sequence: number,
+  startMs: number,
+  itemId: string,
+  itemType: 'song' | 'scripture' | 'presentation' | 'media' | 'other',
+  title?: string
+): TimelineSourceEvent {
+  return {
+    id,
+    sequence,
+    eventType: 'AGENDA_ITEM_DISPLAYED',
+    dataLevel: 'FACTUAL',
+    source: 'OPERATOR',
+    startMs,
+    endMs: null,
+    startServiceUs: serviceUsFromEventStartMs(startMs),
+    endServiceUs: null,
+    confidence: 1,
+    supersedesEventId: null,
+    payload: { payloadVersion: 1, itemId, itemType, title }
+  }
+}
+
 describe('timeline contracts', () => {
   it('pins feature / task / config constants', () => {
     expect(TIMELINE_FEATURE_ID).toBe('service-understanding')
@@ -241,6 +265,29 @@ describe('buildServiceTimelineSegments', () => {
 
     const sermon = segments.find((s) => s.phase === 'SERMON')
     expect(sermon!.linkedResources).toHaveLength(0)
+  })
+
+  it('does not nest point-display agenda/slide under every later phase', () => {
+    const events = [
+      phaseEvent('p1', 1, 0, 'WORSHIP'),
+      agendaDisplayed('scripture-1', 2, 2_000, 'john-3-16', 'scripture', 'John 3:16'),
+      phaseEvent('p2', 3, 10_000, 'SERMON', 'p1'),
+      phaseEvent('p3', 4, 20_000, 'MINISTRY', 'p2')
+    ]
+    const segments = buildServiceTimelineSegments({
+      events,
+      endServiceUs: serviceUsFromEventStartMs(30_000)
+    })
+    const worship = segments.find((s) => s.phase === 'WORSHIP')
+    expect(worship!.linkedResources).toEqual([
+      expect.objectContaining({
+        kind: 'scripture',
+        resourceId: 'john-3-16',
+        evidenceEventIds: ['scripture-1']
+      })
+    ])
+    expect(segments.find((s) => s.phase === 'SERMON')!.linkedResources).toHaveLength(0)
+    expect(segments.find((s) => s.phase === 'MINISTRY')!.linkedResources).toHaveLength(0)
   })
 
   it('does not invent song/scripture/presentation without FACTUAL events', () => {

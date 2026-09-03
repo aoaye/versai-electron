@@ -11,6 +11,9 @@ import {
   type TimelineSourceEvent
 } from './types'
 
+/** Instant display events without endMs span this many µs for overlap attachment. */
+const POINT_DISPLAY_DURATION_US = 1
+
 /**
  * Convert service-event `startMs` to canonical service µs.
  *
@@ -143,12 +146,15 @@ function collectFactualResources(events: readonly TimelineSourceEvent[]): Timeli
       }
       const kind = kindMap[payload.itemType]
       if (!kind) continue
+      // Instant display cues are point intervals — not open-ended (would nest under
+      // every later phase). Songs use SONG_STARTED/ENDED for duration.
+      const endUs = event.endServiceUs ?? event.startServiceUs + POINT_DISPLAY_DURATION_US
       resources.push({
         kind,
         resourceId: payload.itemId,
         title: payload.title,
         startServiceUs: event.startServiceUs,
-        endServiceUs: event.endServiceUs,
+        endServiceUs: endUs,
         evidenceEventIds: [event.id]
       })
       continue
@@ -160,12 +166,13 @@ function collectFactualResources(events: readonly TimelineSourceEvent[]): Timeli
         itemId?: string
         textPreview?: string
       }
+      const endUs = event.endServiceUs ?? event.startServiceUs + POINT_DISPLAY_DURATION_US
       resources.push({
         kind: 'slide',
         resourceId: payload.slideId,
         title: payload.textPreview,
         startServiceUs: event.startServiceUs,
-        endServiceUs: event.endServiceUs,
+        endServiceUs: endUs,
         evidenceEventIds: [event.id]
       })
     }
