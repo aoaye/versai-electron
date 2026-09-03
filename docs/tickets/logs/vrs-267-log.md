@@ -71,3 +71,7 @@
 **Bugbot** — PASS (no findings).
 
 **Security review** — PASS (no medium+ findings). Encryption honesty and local-first literals enforced; evidence refs reject prose smuggling; cascade enum complete for contract scope. VRS-269+ should re-derive retention on ingest and execute deletes via `cascadeTargetsForDelete()`.
+
+## Completion summary
+
+Merged via [PR #184](https://github.com/aoaye/versai-electron/pull/184) (`ec2019b`). Shipped versioned `ArchivedService` contracts (`ARCHIVE_CONTRACT_VERSION = 1`) with Zod, lifecycle/retention/cascade policy, and unit tests. No DB/IPC/search/UI — those remain VRS-268+.
