@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-268",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "VRS-268 profile freeze. Synthetic regression can PASS fts_lexical + exact_bounded_matrix for small/medium only. sqlite_vector remains BLOCKED (no native dep). sidecar_ann DEFER. Packaged OS / large archive soak never fabricated.",
+  "consumes": {
+    "thresholds": "thresholds.v1.json",
+    "fixture": "fixtures/synthetic-corpus.v1.json",
+    "selectedProfile": "src/shared/serviceArchive/archiveRetrievalProfile.ts"
+  },
+  "pins": {
+    "corpusPath": "fixtures/synthetic-corpus.v1.json",
+    "corpusVersion": 1,
+    "profileVersion": "v1.0.0",
+    "runtime": "nodejs-tsx-offline",
+    "reportVersion": 1,
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1",
+    "modelId": "hash-32",
+    "dimension": 32,
+    "quantization": "int8"
+  },
+  "persistence": {
+    "vectorsRebuildableFromTextAndModelHashes": true,
+    "acceleratorDisposable": true,
+    "acceleratorMetadataFields": [
+      "generation",
+      "checksum",
+      "modelId",
+      "dimension",
+      "quantization",
+      "builtAt"
+    ],
+    "forbidOpaqueIdOnlyVectorStore": true
+  },
+  "allocation": {
+    "forbidUnboundedWholeArchiveOnRendererOrLive": true,
+    "exactMatrixMaxRows": 5000,
+    "lexicalFallbackWhenSemanticUnavailable": true
+  },
+  "capabilities": {
+    "fts_lexical": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "approvedCorpusSizes": ["small", "medium"],
+      "safeDefault": "enabled",
+      "rationale": "SQLite FTS5 lexical search meets synthetic floors; zero new native deps."
+    },
+    "exact_bounded_matrix": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "approvedCorpusSizes": ["small", "medium"],
+      "safeDefault": "enabled",
+      "rationale": "Bounded exact cosine matrix PASSes synthetic floors; forbidden on renderer/Live."
+    },
+    "sqlite_vector": {
+      "decision": "BLOCKED",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "approvedCorpusSizes": [],
+      "safeDefault": "lexical_fallback",
+      "rationale": "No sqlite-vec in app; native packaging risk. Harness reports UNAVAILABLE."
+    },
+    "sidecar_ann": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "approvedCorpusSizes": [],
+      "safeDefault": "lexical_fallback",
+      "rationale": "ANN not justified for small/medium where exact matrix PASSes; packaging soak DEFER."
+    }
+  },
+  "proceduralGates": {
+    "packagedWindows": {
+      "decision": "DEFER",
+      "rationale": "Packaged Windows archive-search checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedMacOS": {
+      "decision": "DEFER",
+      "rationale": "Packaged macOS archive-search checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedLinux": {
+      "decision": "DEFER",
+      "rationale": "Packaged Linux archive-search checklist not executed. Do not advertise platform PASS."
+    },
+    "largeArchiveSoak": {
+      "decision": "DEFER",
+      "rationale": "Large synthetic / consented archive soak is not a CI gate. Use --include-large locally; do not invent numbers."
+    },
+    "annPackagingSoak": {
+      "decision": "DEFER",
+      "rationale": "No ANN dependency selected; packaging soak remains DEFER until a candidate is justified."
+    },
+    "sqliteVecPackaging": {
+      "decision": "BLOCKED",
+      "rationale": "sqlite-vec not present; do not add native vector extensions without an independent packaging ticket."
+    }
+  },
+  "selectedDefault": {
+    "smallMedium": ["fts_lexical", "exact_bounded_matrix"],
+    "semanticUnavailableFallback": "fts_lexical"
+  }
+}

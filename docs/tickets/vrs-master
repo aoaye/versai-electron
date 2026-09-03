@@ -1569,11 +1569,11 @@ Define versioned `ArchivedService`, `ArchiveEvidenceRef`, `ArchiveRetentionPolic
 `ArchiveVisibility` contracts over Epic 38 records.
 Shipped one-pass PR #184: `src/shared/serviceArchive/`, contract version 1.
 
-### VRS-268 — Select the cross-service indexing and retrieval profile (In progress)
+### VRS-268 — Select the cross-service indexing and retrieval profile (In review)
 
 Build a reproducible benchmark comparing SQLite FTS plus exact chunked cosine, persisted SQLite
 vector search where viable, and a bounded sidecar ANN index where justified.
-One-pass implementation on `vrs-268`.
+Selected default: FTS + exact bounded matrix (small/medium); sqlite-vec BLOCKED; ANN DEFER.
 
 ### VRS-269 — Build the incremental local archive ingestion and lifecycle pipeline
 
