@@ -113,12 +113,24 @@ function buildSizedCorpus(sizeClass: ArchiveCorpusSizeClass): ArchiveSyntheticCo
     const gold = documents.filter((d) => d.text.includes(topic)).slice(0, 5)
     if (gold.length === 0) continue
     const first = gold[0]!
+    const filter =
+      q % 3 === 0 ? { kind: first.kind } : q % 3 === 1 ? { tag: first.tags[0] } : undefined
+    const relevantIds = filter
+      ? gold
+          .filter((d) => {
+            if (filter.kind && d.kind !== filter.kind) return false
+            if (filter.tag && !d.tags.includes(filter.tag)) return false
+            return true
+          })
+          .map((d) => d.id)
+      : gold.map((d) => d.id)
+    if (relevantIds.length === 0) continue
     queries.push({
       id: `q-${sizeClass}-${q + 1}`,
       text: topic,
       kind: 'mixed',
-      relevantIds: gold.map((d) => d.id),
-      filter: q % 3 === 0 ? { kind: first.kind } : q % 3 === 1 ? { tag: first.tags[0] } : undefined
+      relevantIds,
+      filter
     })
   }
 

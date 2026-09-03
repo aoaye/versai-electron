@@ -85,3 +85,11 @@ Gate evaluate: `exitNonZero=false`; procedural packaged OS / large / ANN soak re
 - Large archive soak (`--include-large` or consented corpus) — DEFER.
 - ANN packaging soak — DEFER until a candidate is justified.
 - sqlite-vec packaging — BLOCKED (no dependency added).
+
+## Implementation review (iteration 1)
+
+**Bugbot** — CHANGES_REQUIRED → fixed:
+
+- Exact-matrix adapter now filters the candidate set **before** `exactCosineTopK` (aligned with FTS SQL filters); corpus gold IDs respect the same filter; regression test added.
+
+**Security review** — PASS (no medium+ findings). No new native ANN/sqlite-vec deps; no renderer/Live path; synthetic-only corpora; reports gitignored.

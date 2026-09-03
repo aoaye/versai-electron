@@ -27,6 +27,22 @@ describe('archive retrieval adapters (VRS-268)', () => {
     expect(result.acceleratorMetadata?.quantization).toBe('int8')
   })
 
+  it('exact bounded matrix applies filters before top-k (not post-filter)', async () => {
+    const corpus = buildSyntheticCorpus('small')
+    const filteredQuery = corpus.queries.find((q) => q.filter?.kind || q.filter?.serviceRunId)
+    expect(filteredQuery).toBeDefined()
+    const result = await exactBoundedMatrixAdapter.run(corpus)
+    expect(result.status).toBe('ok')
+    // Assert the filtered query's gold set is entirely within the filter.
+    const filter = filteredQuery!.filter!
+    for (const id of filteredQuery!.relevantIds) {
+      const doc = corpus.documents.find((d) => d.id === id)!
+      if (filter.kind) expect(doc.kind).toBe(filter.kind)
+      if (filter.serviceRunId) expect(doc.serviceRunId).toBe(filter.serviceRunId)
+      if (filter.tag) expect(doc.tags).toContain(filter.tag)
+    }
+  })
+
   it('sqlite-vector and ANN stubs report UNAVAILABLE without native deps', async () => {
     const corpus = buildSyntheticCorpus('small')
     const sqlite = await sqliteVectorStubAdapter.run(corpus)

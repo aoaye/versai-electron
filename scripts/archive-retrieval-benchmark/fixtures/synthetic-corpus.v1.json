@@ -398,13 +398,7 @@
           "id": "q-small-1",
           "text": "grace and forgiveness",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-1",
-            "doc-small-9",
-            "doc-small-17",
-            "doc-small-25",
-            "doc-small-33"
-          ],
+          "relevantIds": ["doc-small-1"],
           "filter": {
             "kind": "topic"
           }
@@ -440,13 +434,7 @@
           "id": "q-small-4",
           "text": "youth discipleship",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-4",
-            "doc-small-12",
-            "doc-small-20",
-            "doc-small-28",
-            "doc-small-36"
-          ],
+          "relevantIds": ["doc-small-4", "doc-small-20", "doc-small-28"],
           "filter": {
             "kind": "transcript"
           }
@@ -482,13 +470,7 @@
           "id": "q-small-7",
           "text": "mission partnership",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-7",
-            "doc-small-15",
-            "doc-small-23",
-            "doc-small-31",
-            "doc-small-39"
-          ],
+          "relevantIds": ["doc-small-7"],
           "filter": {
             "kind": "note"
           }
@@ -524,13 +506,7 @@
           "id": "q-small-10",
           "text": "community outreach",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-2",
-            "doc-small-10",
-            "doc-small-18",
-            "doc-small-26",
-            "doc-small-34"
-          ],
+          "relevantIds": ["doc-small-2"],
           "filter": {
             "kind": "note"
           }
@@ -566,13 +542,7 @@
           "id": "q-small-13",
           "text": "scripture meditation",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-5",
-            "doc-small-13",
-            "doc-small-21",
-            "doc-small-29",
-            "doc-small-37"
-          ],
+          "relevantIds": ["doc-small-5", "doc-small-13", "doc-small-29"],
           "filter": {
             "kind": "transcript"
           }
@@ -608,13 +578,7 @@
           "id": "q-small-16",
           "text": "hospitality ministry",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-small-8",
-            "doc-small-16",
-            "doc-small-24",
-            "doc-small-32",
-            "doc-small-40"
-          ],
+          "relevantIds": ["doc-small-8", "doc-small-24", "doc-small-40"],
           "filter": {
             "kind": "transcript"
           }
@@ -3842,13 +3806,7 @@
           "id": "q-medium-1",
           "text": "grace and forgiveness",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-1",
-            "doc-medium-9",
-            "doc-medium-17",
-            "doc-medium-25",
-            "doc-medium-33"
-          ],
+          "relevantIds": ["doc-medium-1"],
           "filter": {
             "kind": "topic"
           }
@@ -3884,13 +3842,7 @@
           "id": "q-medium-4",
           "text": "youth discipleship",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-4",
-            "doc-medium-12",
-            "doc-medium-20",
-            "doc-medium-28",
-            "doc-medium-36"
-          ],
+          "relevantIds": ["doc-medium-4", "doc-medium-20", "doc-medium-28"],
           "filter": {
             "kind": "transcript"
           }
@@ -3926,13 +3878,7 @@
           "id": "q-medium-7",
           "text": "mission partnership",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-7",
-            "doc-medium-15",
-            "doc-medium-23",
-            "doc-medium-31",
-            "doc-medium-39"
-          ],
+          "relevantIds": ["doc-medium-7"],
           "filter": {
             "kind": "note"
           }
@@ -3968,13 +3914,7 @@
           "id": "q-medium-10",
           "text": "community outreach",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-2",
-            "doc-medium-10",
-            "doc-medium-18",
-            "doc-medium-26",
-            "doc-medium-34"
-          ],
+          "relevantIds": ["doc-medium-2"],
           "filter": {
             "kind": "note"
           }
@@ -4010,13 +3950,7 @@
           "id": "q-medium-13",
           "text": "scripture meditation",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-5",
-            "doc-medium-13",
-            "doc-medium-21",
-            "doc-medium-29",
-            "doc-medium-37"
-          ],
+          "relevantIds": ["doc-medium-5", "doc-medium-13", "doc-medium-29"],
           "filter": {
             "kind": "transcript"
           }
@@ -4052,13 +3986,7 @@
           "id": "q-medium-16",
           "text": "hospitality ministry",
           "kind": "mixed",
-          "relevantIds": [
-            "doc-medium-8",
-            "doc-medium-16",
-            "doc-medium-24",
-            "doc-medium-32",
-            "doc-medium-40"
-          ],
+          "relevantIds": ["doc-medium-8", "doc-medium-24", "doc-medium-40"],
           "filter": {
             "kind": "transcript"
           }

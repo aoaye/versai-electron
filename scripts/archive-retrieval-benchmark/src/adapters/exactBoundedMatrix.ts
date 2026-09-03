@@ -69,28 +69,44 @@ export const exactBoundedMatrixAdapter: ArchiveRetrievalAdapter = {
     }
     const indexBuildMs = performance.now() - buildStarted
 
-    const rows = corpus.documents.map((doc) => ({
-      chunkId: doc.id,
-      canonicalVerseId: doc.id
-    }))
-
-    const index = { dimension, rows, int8 }
     const latencies: number[] = []
     let recallSum = 0
     let mrrSum = 0
+    let scoredQueries = 0
+
+    const idToRow = new Map(corpus.documents.map((d, i) => [d.id, i]))
 
     for (const query of corpus.queries) {
-      const allowed = new Set(filterDocs(corpus, query.filter).map((d) => d.id))
+      // Filter BEFORE top-k (match FTS adapter semantics) so constrained queries
+      // search only the allowed set rather than post-filtering a global top-k.
+      const filtered = filterDocs(corpus, query.filter)
+      const allowed = new Set(filtered.map((d) => d.id))
+      const relevant = query.relevantIds.filter((id) => allowed.has(id))
+      if (relevant.length === 0) continue
+
+      const filteredRows = filtered.map((doc) => ({
+        chunkId: doc.id,
+        canonicalVerseId: doc.id
+      }))
+      const filteredInt8 = new Int8Array(filtered.length * dimension)
+      for (let i = 0; i < filtered.length; i += 1) {
+        const srcIdx = idToRow.get(filtered[i]!.id)
+        if (srcIdx === undefined) continue
+        filteredInt8.set(int8.subarray(srcIdx * dimension, (srcIdx + 1) * dimension), i * dimension)
+      }
+      const filteredIndex = { dimension, rows: filteredRows, int8: filteredInt8 }
+
       const qVec = quantizeInt8((await engine.embed([query.text], 'query'))[0]!)
       const t0 = performance.now()
-      const raw = exactCosineTopK(index, qVec, 20)
-      const hits: ArchiveSearchHit[] = raw
-        .filter((hit) => allowed.has(hit.chunkId))
-        .slice(0, 10)
-        .map((hit) => ({ documentId: hit.chunkId, score: hit.score }))
+      const raw = exactCosineTopK(filteredIndex, qVec, 10)
+      const hits: ArchiveSearchHit[] = raw.map((hit) => ({
+        documentId: hit.chunkId,
+        score: hit.score
+      }))
       latencies.push(performance.now() - t0)
-      recallSum += scoreRecallAt1(query.relevantIds, hits)
-      mrrSum += scoreMrr(query.relevantIds, hits)
+      recallSum += scoreRecallAt1(relevant, hits)
+      mrrSum += scoreMrr(relevant, hits)
+      scoredQueries += 1
     }
 
     // Lifecycle: update = re-embed one row; delete = shrink matrix; rebuild = full re-embed
@@ -133,8 +149,8 @@ export const exactBoundedMatrixAdapter: ArchiveRetrievalAdapter = {
         rowCount: corpus.documents.length
       },
       search: {
-        recallAt1: corpus.queries.length === 0 ? 0 : recallSum / corpus.queries.length,
-        mrr: corpus.queries.length === 0 ? 0 : mrrSum / corpus.queries.length,
+        recallAt1: scoredQueries === 0 ? 0 : recallSum / scoredQueries,
+        mrr: scoredQueries === 0 ? 0 : mrrSum / scoredQueries,
         queryLatencyMsP95: percentile(latencies, 95)
       },
       acceleratorMetadata: {
