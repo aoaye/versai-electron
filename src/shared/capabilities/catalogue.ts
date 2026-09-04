@@ -1,5 +1,6 @@
 import { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../audioRouting/types'
 import { NDI_INTEGRATION_CAPABILITY } from '../ndi/types'
+import { MIDI_INTEGRATION_CAPABILITY } from '../midiControl/types'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'
 import { buildCoreFreeDefinitions } from './coreBaseline'
 import {
@@ -41,6 +42,14 @@ export function buildProductionCapabilityDefinitions(): CapabilityDefinition[] {
       coreFree: false,
       unavailableBehaviour: 'deny',
       description: 'NDI High Bandwidth SDR send'
+    }),
+    def({
+      key: MIDI_INTEGRATION_CAPABILITY,
+      valueKind: 'boolean',
+      scopes: ['user', 'device', 'organization', 'service_run'],
+      coreFree: false,
+      unavailableBehaviour: 'deny',
+      description: 'MIDI control mapping administration'
     }),
     def({
       key: AUDIO_ROUTING_MULTICHANNEL_CAPABILITY,
@@ -134,6 +143,13 @@ export const FIXTURE_PRODUCT_MAPPINGS: readonly ProductCapabilityMapping[] = [
       },
       {
         key: NDI_INTEGRATION_CAPABILITY,
+        scope: 'user',
+        subjectId: null,
+        value: true,
+        expiresAt: null
+      },
+      {
+        key: MIDI_INTEGRATION_CAPABILITY,
         scope: 'user',
         subjectId: null,
         value: true,

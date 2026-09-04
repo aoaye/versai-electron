@@ -217,6 +217,38 @@ export interface VersaiLocalControlApi {
   getAudit: (limit?: number) => Promise<IpcResponse<unknown[]>>
 }
 
+export interface VersaiMidiControlApi {
+  getStatus: () => Promise<IpcResponse<unknown>>
+  syncPorts: (ports: unknown[]) => Promise<IpcResponse<unknown>>
+  setEnabled: (enabled: boolean) => Promise<IpcResponse<unknown>>
+  startLearn: () => Promise<IpcResponse<unknown>>
+  cancelLearn: () => Promise<IpcResponse<unknown>>
+  confirmLearn: (input: {
+    commandId: string
+    targetKind?: string
+    targetId?: string | null
+    label?: string
+    feedbackEventId?: string | null
+    feedbackOut?: { kind: 'cc' | 'note_on'; channel: number; data1: number } | null
+    feedbackOutputPortId?: string | null
+  }) => Promise<IpcResponse<unknown>>
+  removeMapping: (mappingId: string) => Promise<IpcResponse<unknown>>
+  attachDevice: (input: {
+    bindingId: string
+    portId: string
+    nameHint?: string | null
+    manufacturerHint?: string | null
+  }) => Promise<IpcResponse<unknown>>
+  ingest: (input: {
+    bindingId: string
+    portId: string | null
+    nameHint: string | null
+    manufacturerHint: string | null
+    bytes: number[]
+    nowMs?: number
+  }) => Promise<IpcResponse<unknown>>
+}
+
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
@@ -1074,6 +1106,7 @@ export interface VersaiAPI {
   display: VersaiDisplayApi
   settings: VersaiSettingsApi
   localControl: VersaiLocalControlApi
+  midiControl: VersaiMidiControlApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi

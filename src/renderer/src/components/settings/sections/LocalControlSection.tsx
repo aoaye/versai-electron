@@ -3,6 +3,7 @@ import { Button, Switch } from '../../ui'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type { LocalControlPermissionScope } from '../../../../../shared/localControl'
+import { MidiControlPanel } from './MidiControlPanel'
 
 export interface LocalControlSectionProps {
   matchingIds: Set<string> | null
@@ -252,6 +253,8 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
           {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
         </div>
       </SettingsRow>
+
+      <MidiControlPanel matchingIds={matchingIds} />
     </SettingsSectionChrome>
   )
 }

@@ -15,6 +15,7 @@ import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
 import { useTimeCodeIngest } from './hooks/useTimeCodeIngest'
+import { useMidiControl } from './hooks/useMidiControl'
 import { useLiveSuggestions } from './hooks/useLiveSuggestions'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
@@ -167,6 +168,7 @@ function App(): React.JSX.Element {
   useLiveAudioCapture()
   useLiveTranscription()
   useTimeCodeIngest()
+  useMidiControl()
   const { phase: ndiPhase } = useNdiStatus()
   useAudioRoutingHydrate()
   useLiveSuggestions()

@@ -32,6 +32,7 @@ import { registerEntitlementHandlers } from './handlers/entitlements'
 import { registerWorkspacePopoutHandlers } from './handlers/workspacePopouts'
 import { registerStructuredGenerationHandlers } from './handlers/structuredGeneration'
 import { registerLocalControlHandlers } from './handlers/localControl'
+import { registerMidiControlHandlers } from './handlers/midiControl'
 import { installArchiveIngestRuntime } from '../serviceArchive/installRuntime'
 
 export function registerIpcHandlers(): void {
@@ -71,4 +72,5 @@ export function registerIpcHandlers(): void {
   registerWorkspacePopoutHandlers()
   registerStructuredGenerationHandlers()
   registerLocalControlHandlers()
+  registerMidiControlHandlers()
 }

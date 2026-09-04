@@ -1338,7 +1338,7 @@ read-only mode, expiry/rotation, revoke-all, connection inventory, and privacy-s
 Publish a versioned Companion module/reference profile covering connection/pairing, actions,
 feedback, variables, presets, reconnect, and migration.
 
-### VRS-234 — Add MIDI control, learn, mapping, and feedback
+### VRS-234 — Add MIDI control, learn, mapping, and feedback (In review)
 
 Add MIDI input/output device discovery, stable identity hints, reconnect, learn mode, mapping
 profiles, channel/message filters, value transforms, debounce/hysteresis, and LED/motor feedback.

@@ -8,4 +8,5 @@ export * from './runSnapshot'
 /** Soft capability keys registered in the catalogue fixtures (Epic 33). */
 export { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'
 export { NDI_INTEGRATION_CAPABILITY } from '../ndi/types'
+export { MIDI_INTEGRATION_CAPABILITY } from '../midiControl/types'
 export { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../audioRouting/types'
