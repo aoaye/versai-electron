@@ -235,3 +235,11 @@ Independent reviews after the implement pass:
 - `npm run lint` — 0 errors, 0 warnings.
 - `npm test` — 384 suites pass (1 skipped, unchanged); **2560** tests pass
   (+1 hard-delete consent revocation case).
+
+## Completion summary
+
+Merged PR [#199](https://github.com/aoaye/versai-electron/pull/199) into `main`
+(`6cc2c58`). Shipped reviewed speaker identity contracts + migration `0036` +
+`speakerIdentityRepository` with STALE-on-supersede and purge wiring. Review
+iteration closed split generation sync, reviewer-only `appendAssignment`, and
+hard-delete consent revocation. No IPC/UI (owned by VRS-278). Status → Complete.
