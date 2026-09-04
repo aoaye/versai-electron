@@ -49,3 +49,10 @@ Adapter honesty; repository versioning + cascade; host preempt/cancel/rerun/stal
 - Review UI → VRS-278
 - Real model packaging → separate ticket / VRS-275 BLOCKED lane
 - Live diarization → BLOCKED
+
+### Late brief alignment ([Explore VRS-276 design brief](8a528785-7ce7-4051-9765-81a4cd5e131b))
+
+- Production `manualBaselineAdapter` is **new** (does not ship the benchmark gold-label adapter).
+- Reruns supersede versions (timeline CURRENT/SUPERSEDED style); prior turns kept for VRS-278.
+- Static invariant: no identity/person columns in schema/contracts.
+- Migration remains **0035** (not 0033).
