@@ -176,3 +176,11 @@ Addressed Bugbot findings (security review: no medium+ issues):
    calendar bounds.
 5. **FTS sanitization** — `buildArchiveFtsMatchQuery` aligns with scripture/song
    token sanitize + explicit `AND`.
+
+## Completion summary
+
+**PR:** https://github.com/aoaye/versai-electron/pull/187 (merged)
+
+Shipped evidence-linked hybrid archive search: shared query/hit/facet/cursor contracts, FTS MATCH + exact-matrix arms fused with RRF (k=60), operator IPC `serviceArchive:search` / `cancelSearch`, and tests covering exact-entity preference, visibility gates, lexical fallback, pagination, and cancellation. Pre-PR fixes aligned ingest metadata keys, FTS oversample under filters, inclusive date bounds, and result-level post-filter labelling.
+
+No Archive UI in this ticket (VRS-271).

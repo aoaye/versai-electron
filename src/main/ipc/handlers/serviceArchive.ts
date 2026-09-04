@@ -18,6 +18,10 @@ import {
   type ArchiveSearchIpcInput
 } from '../../serviceArchive/ipcFacade'
 import { ArchiveSearchAbortError } from '../../serviceArchive/archiveSearchService'
+import {
+  getArchivedServiceSummary,
+  listArchivedServiceSummaries
+} from '../../../db/repositories/serviceArchiveRepository'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -70,6 +74,16 @@ const archiveSearchInputSchema = z.tuple([
 ])
 
 const archiveSearchCancelSchema = z.tuple([z.string().min(1).max(128)])
+
+const listServicesSchema = z.tuple([
+  z
+    .object({
+      includeDeleted: z.boolean().optional()
+    })
+    .strict()
+])
+
+const getServiceSchema = z.tuple([z.string().min(1).max(128)])
 
 export function registerServiceArchiveHandlers(): void {
   ipcMain.handle('serviceArchive:enqueue', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
@@ -140,6 +154,27 @@ export function registerServiceArchiveHandlers(): void {
       }, archiveSearchCancelSchema)(event, ...raw)
     }
   )
+
+  ipcMain.handle(
+    'serviceArchive:listServices',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (options: { includeDeleted?: boolean }) => listArchivedServiceSummaries(options),
+        listServicesSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:getService',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (serviceRunId: string) => {
+        return getArchivedServiceSummary(serviceRunId)
+      }, getServiceSchema)(event, ...raw)
+    }
+  )
 }
 
 export const SERVICE_ARCHIVE_IPC_CHANNELS = [
@@ -149,5 +184,7 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:cancel',
   'serviceArchive:reconcile',
   'serviceArchive:search',
-  'serviceArchive:cancelSearch'
+  'serviceArchive:cancelSearch',
+  'serviceArchive:listServices',
+  'serviceArchive:getService'
 ] as const

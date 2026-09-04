@@ -1,0 +1,77 @@
+/**
+ * Presentation helpers for the Archive workspace (VRS-271).
+ *
+ * These are pure formatters — no store access, no window.api calls. Kept
+ * separate so component smoke tests can import them without pulling in the
+ * IPC surface.
+ */
+
+import type {
+  ArchivedServiceSummary,
+  ArchiveLifecycleState,
+  ArchiveSourceKey
+} from '../../../../shared/serviceArchive'
+import type { TranscriptRetentionMode } from '../../../../shared/serviceTranscript'
+
+export const ARCHIVE_LIFECYCLE_LABEL: Record<ArchiveLifecycleState, string> = {
+  DRAFT: 'Draft',
+  FINALIZED: 'Finalized',
+  REOPENED: 'Reopened',
+  TOMBSTONED: 'Tombstoned',
+  DELETED: 'Deleted'
+}
+
+export const ARCHIVE_RETENTION_LABEL: Record<TranscriptRetentionMode, string> = {
+  OFF: 'Retention off',
+  SESSION_ONLY: 'Session only',
+  SAVE_LOCAL: 'Save local'
+}
+
+export const ARCHIVE_SOURCE_KEY_LABEL: Record<ArchiveSourceKey, string> = {
+  transcript: 'Transcript',
+  topics: 'Topics',
+  facts: 'Facts',
+  notes: 'Notes',
+  plans: 'Plans',
+  timelines: 'Timelines'
+}
+
+const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric'
+})
+
+const DATE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+})
+
+export function formatArchiveDate(iso: string | null): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return DATE_FORMATTER.format(date)
+}
+
+export function formatArchiveDateTime(iso: string | null): string {
+  if (!iso) return '—'
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '—'
+  return DATE_TIME_FORMATTER.format(date)
+}
+
+export function archiveServiceTitle(summary: ArchivedServiceSummary): string {
+  return summary.title?.trim() || 'Untitled service'
+}
+
+export function archiveServiceSecondary(summary: ArchivedServiceSummary): string {
+  const parts: string[] = []
+  if (summary.startedAt) parts.push(formatArchiveDate(summary.startedAt))
+  parts.push(ARCHIVE_RETENTION_LABEL[summary.retentionMode])
+  parts.push(ARCHIVE_LIFECYCLE_LABEL[summary.lifecycleState])
+  return parts.join(' · ')
+}

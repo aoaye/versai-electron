@@ -7,7 +7,7 @@
  * derived and rebuildable; deletion propagates via deletionGeneration + cascade targets.
  */
 
-import type { ServiceEventDataLevel } from '../serviceEvents'
+import type { ServiceEventDataLevel, ServiceRunStatus } from '../serviceEvents'
 import type { TranscriptRetentionMode } from '../serviceTranscript'
 
 /** Pinned contract version for ArchivedService serialization / migration. */
@@ -191,4 +191,30 @@ export interface ArchiveCascadePlan {
   serviceRunId: string
   deletionGeneration: number
   targets: readonly ArchiveCascadeTarget[]
+}
+
+/**
+ * Thin catalogue projection for the Archive workspace browse list (VRS-271).
+ * All fields are already retained in Epic 38 — this projection never adds
+ * inferred data. `title`/`startedAt`/`endedAt` come from the source-of-truth
+ * `service_runs` row when it still exists; they are `null` for orphan archives.
+ */
+export interface ArchivedServiceSummary {
+  serviceRunId: string
+  lifecycleState: ArchiveLifecycleState
+  deletionGeneration: number
+  archivedAt: string
+  finalizedAt: string | null
+  reopenedAt: string | null
+  /** Materialised from retention JSON so browse lists can filter without parsing. */
+  retentionMode: TranscriptRetentionMode
+  allowsDurableArchive: boolean
+  tombstonedAt: string | null
+  mayIndex: boolean
+  mayExport: boolean
+  /** Populated from `service_runs`; `null` when the run row is gone. */
+  title: string | null
+  startedAt: string | null
+  endedAt: string | null
+  runStatus: ServiceRunStatus | null
 }

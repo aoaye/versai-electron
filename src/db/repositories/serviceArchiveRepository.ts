@@ -24,14 +24,18 @@ import {
   ARCHIVE_RETRIEVAL_PROFILE_VERSION,
   ARCHIVE_VECTOR_PERSISTENCE_POLICY,
   type ArchiveLifecycleState,
+  type ArchiveRetentionPolicy,
   type ArchiveRetrievalSurface,
+  type ArchiveTombstone,
   type ArchivedService,
+  type ArchivedServiceSummary,
   type ArchiveVisibility,
   parseArchivedServiceForwardCompat,
   nextDeletionGeneration,
   deleteArchive,
   cascadeTargetsForDelete
 } from '../../shared/serviceArchive'
+import type { ServiceRun } from '../../shared/serviceEvents'
 import {
   ARCHIVE_CHUNK_PROFILE_VERSION,
   emptyIngestCheckpoint,
@@ -163,6 +167,119 @@ export function getArchivedService(serviceRunId: string): ArchivedService | null
     .get()
   if (!row) return null
   return parseArchivedServiceForwardCompat(JSON.parse(row.payloadJson))
+}
+
+function safeParse<T>(json: string | null | undefined, fallback: T): T {
+  if (!json) return fallback
+  try {
+    const parsed = JSON.parse(json)
+    return parsed as T
+  } catch {
+    return fallback
+  }
+}
+
+function summariseArchiveRow(
+  row: typeof archivedServices.$inferSelect,
+  run: ServiceRun | null
+): ArchivedServiceSummary {
+  const retention = safeParse<Partial<ArchiveRetentionPolicy>>(row.retentionJson, {})
+  const visibility = safeParse<Partial<ArchiveVisibility>>(row.visibilityJson, {})
+  const tombstone = safeParse<ArchiveTombstone | null>(row.tombstoneJson, null)
+  return {
+    serviceRunId: row.serviceRunId,
+    lifecycleState: row.lifecycleState as ArchiveLifecycleState,
+    deletionGeneration: row.deletionGeneration,
+    archivedAt: row.archivedAt.toISOString(),
+    finalizedAt: row.finalizedAt ? row.finalizedAt.toISOString() : null,
+    reopenedAt: row.reopenedAt ? row.reopenedAt.toISOString() : null,
+    retentionMode: retention.transcriptRetentionMode ?? 'OFF',
+    allowsDurableArchive: Boolean(retention.allowsDurableArchive),
+    tombstonedAt: tombstone?.tombstonedAt ?? null,
+    mayIndex: Boolean(visibility.mayIndex),
+    mayExport: Boolean(visibility.mayExport),
+    title: run?.title ?? null,
+    startedAt: run?.startedAt ? new Date(run.startedAt).toISOString() : null,
+    endedAt: run?.endedAt ? new Date(run.endedAt).toISOString() : null,
+    runStatus: (run?.status as ServiceRun['status'] | undefined) ?? null
+  }
+}
+
+function loadServiceRunsByIds(ids: readonly string[]): Map<string, ServiceRun> {
+  if (ids.length === 0) return new Map()
+  const db = getDb()
+  const set = new Set(ids)
+  const rows = db
+    .select()
+    .from(serviceRuns)
+    .all()
+    .filter((row) => set.has(row.id))
+  const out = new Map<string, ServiceRun>()
+  for (const row of rows) {
+    out.set(row.id, {
+      id: row.id,
+      planId: row.planId ?? null,
+      title: row.title,
+      startedAt: row.startedAt,
+      endedAt: row.endedAt ?? null,
+      startSource: row.startSource as ServiceRun['startSource'],
+      status: row.status as ServiceRun['status'],
+      createdAt: row.createdAt,
+      capabilitySnapshot: null
+    })
+  }
+  return out
+}
+
+/**
+ * Bounded catalogue projection for the Archive workspace browse list (VRS-271).
+ * Returns every archived service with its associated `service_runs` metadata when
+ * present. Ordered by service startedAt DESC (nulls last), then archivedAt DESC.
+ */
+export function listArchivedServiceSummaries(options?: {
+  includeDeleted?: boolean
+}): ArchivedServiceSummary[] {
+  const includeDeleted = options?.includeDeleted === true
+  const db = getDb()
+  const rows = db.select().from(archivedServices).all()
+  const runs = loadServiceRunsByIds(rows.map((row) => row.serviceRunId))
+  const summaries: ArchivedServiceSummary[] = []
+  for (const row of rows) {
+    const summary = summariseArchiveRow(row, runs.get(row.serviceRunId) ?? null)
+    if (!includeDeleted && summary.lifecycleState === 'DELETED') continue
+    summaries.push(summary)
+  }
+  summaries.sort((a, b) => {
+    const aStart = a.startedAt ? new Date(a.startedAt).getTime() : Number.NEGATIVE_INFINITY
+    const bStart = b.startedAt ? new Date(b.startedAt).getTime() : Number.NEGATIVE_INFINITY
+    if (aStart !== bStart) return bStart - aStart
+    const aArch = new Date(a.archivedAt).getTime()
+    const bArch = new Date(b.archivedAt).getTime()
+    return bArch - aArch
+  })
+  return summaries
+}
+
+/**
+ * Detail projection for a single archived service. Returns the full
+ * `ArchivedService` aggregate plus the `service_runs` snapshot fields the
+ * Archive detail pane needs. `null` when the archive row is gone.
+ */
+export function getArchivedServiceSummary(
+  serviceRunId: string
+): { archive: ArchivedService; summary: ArchivedServiceSummary } | null {
+  const db = getDb()
+  const row = db
+    .select()
+    .from(archivedServices)
+    .where(eq(archivedServices.serviceRunId, serviceRunId))
+    .get()
+  if (!row) return null
+  const runs = loadServiceRunsByIds([serviceRunId])
+  return {
+    archive: parseArchivedServiceForwardCompat(JSON.parse(row.payloadJson)),
+    summary: summariseArchiveRow(row, runs.get(serviceRunId) ?? null)
+  }
 }
 
 export function getActiveArchiveGeneration(): ArchiveIndexGenerationRecord | null {

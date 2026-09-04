@@ -90,7 +90,7 @@ export function revealPositionForPanel(
       }
       break
     case 'center':
-      if (api.getPanel('editor-viewer') && id === 'service-review') {
+      if (api.getPanel('editor-viewer') && (id === 'service-review' || id === 'archive')) {
         return { referencePanel: 'editor-viewer', direction: 'within' }
       }
       break

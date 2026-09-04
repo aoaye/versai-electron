@@ -9,11 +9,8 @@ import * as serviceFactsRepository from '../../db/repositories/serviceFactsRepos
 import * as serviceNotesRepository from '../../db/repositories/serviceNotesRepository'
 import * as planActualAlignmentRepository from '../../db/repositories/planActualAlignmentRepository'
 import * as serviceTimelineRepository from '../../db/repositories/serviceTimelineRepository'
-import {
-  hashArchiveText,
-  type ArchiveSourceDocument,
-  type ArchiveSourceKey
-} from '../../shared/serviceArchive'
+import { type ArchiveSourceDocument, type ArchiveSourceKey } from '../../shared/serviceArchive'
+import { hashArchiveText } from '../../shared/serviceArchive/chunker'
 import {
   SERMON_TOPIC_TAXONOMY,
   TOPIC_UNCLASSIFIED,
