@@ -1321,8 +1321,7 @@ procedural packaged/soak/corpus gates remain DEFER (honest).
 > surrendering Live or clock authority. Core path: VRS-230 → VRS-231 → VRS-232 → VRS-233, with
 > VRS-234/235/236 in parallel, then VRS-237.
 
-### VRS-230 — Define the production action, command, cue, and feedback model
-
+### VRS-230 — Define the production action, command, cue, and feedback model (Complete)
 Define a versioned registry of typed commands, read-only queries, events, cues, targets, results,
 and feedback values.
 
