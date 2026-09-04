@@ -1637,15 +1637,18 @@ Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSugges
 six Zod-strict contracts + migration 0036 + `speakerIdentityRepository`; review fixes for
 split generation, reviewer-only append, hard-delete consent revocation.
 
-### VRS-278 — Ship speaker assignment and diarization review (In review)
+### VRS-278 — Ship speaker assignment and diarization review (Complete)
 
 Extend Service Review/archive detail with Speakers panel: turn list + evidence sync, cluster
 labels, assignment, person picker, suggestions, split/merge, undo via supersession, audio
-play/seek; identity IPC over VRS-277.
+play/seek; identity IPC over VRS-277. Shipped PR #201; review fixes for evidence wiring,
+undo/race, adjacent merge, turn-scoped person link, cross-run assignment binding.
 
-### VRS-279 — Benchmark opt-in speaker recognition profiles
+### VRS-279 — Benchmark opt-in speaker recognition profiles (In progress)
 
 Create a consented local benchmark for closed-set speaker suggestion using reviewed turns.
+Mirror VRS-275: freeze `SELECTED_SPEAKER_RECOGNITION_PROFILE` to `manual_baseline` with
+recognition capability BLOCKED; nested recognition-benchmark harness.
 
 ### VRS-280 — Add consented speaker enrollment and recognition suggestions
 

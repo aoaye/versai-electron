@@ -225,3 +225,11 @@ Independent reviews after the implement pass:
 - `npm run lint` — 0 errors, 0 warnings.
 - `npm test` — 395 suites (1 skipped); **2611** tests pass (+2: non-adjacent merge,
   cross-run appendAssignment).
+
+## Completion summary
+
+Merged PR [#201](https://github.com/aoaye/versai-electron/pull/201) into `main`
+(`9b27c74`). Shipped Speakers panel (Review + Archive), identity IPC, reviewer diarization
+mutations, selective speaker staleness, and review-iteration fixes for evidence selection,
+undo/race guards, adjacent merge, turn-scoped person linking, and cross-run assignment
+binding. Peak-waveform canvas remains polish. Status → Complete.
