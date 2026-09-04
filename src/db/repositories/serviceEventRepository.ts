@@ -20,6 +20,7 @@ import {
   type ServiceRunCapabilitySnapshot
 } from '../../shared/capabilities/runSnapshot'
 import { clearServiceClock, getServiceClockStartMs, startServiceClock } from '../serviceClock'
+import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
 
 function mapRun(row: typeof serviceRuns.$inferSelect): ServiceRun {
   let capabilitySnapshot: ServiceRun['capabilitySnapshot'] = null
@@ -310,6 +311,10 @@ export async function discardRun(runId: string): Promise<void> {
   if (run.status === 'ENDED') {
     throw new Error('Ended runs cannot be discarded; they are part of archived history')
   }
+
+  // FTS virtual table has no FK cascade — clear searchable archive derivatives
+  // (chunks + FTS + open jobs) before deleting the run row.
+  cascadeArchiveSearchIndexesForRun(runId)
 
   db.delete(serviceRuns).where(eq(serviceRuns.id, runId)).run()
   if (run.status === 'ACTIVE') {

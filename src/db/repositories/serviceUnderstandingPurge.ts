@@ -1,6 +1,7 @@
 /**
  * Operator purge of post-service understanding artifacts for a run (VRS-226).
  * Deletes version roots; child rows cascade via FK. Does not delete service_runs/events.
+ * Also clears archive searchable derivatives (VRS-269 search_indexes cascade).
  */
 
 import { eq } from 'drizzle-orm'
@@ -13,12 +14,14 @@ import {
   serviceTimelineVersions,
   topicDetectionVersions
 } from '../schema'
+import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
 
 export async function purgeServiceUnderstandingForRun(serviceRunId: string): Promise<{
   derivedVersionsDeleted: number
+  archiveSearchCleared: boolean
 }> {
   const db = getDb()
-  return db.transaction((tx) => {
+  const derived = db.transaction((tx) => {
     let derivedVersionsDeleted = 0
 
     // Notes / facts / topics first (no cross-deps among version roots).
@@ -51,4 +54,7 @@ export async function purgeServiceUnderstandingForRun(serviceRunId: string): Pro
 
     return { derivedVersionsDeleted }
   })
+
+  cascadeArchiveSearchIndexesForRun(serviceRunId)
+  return { ...derived, archiveSearchCleared: true }
 }

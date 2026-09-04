@@ -294,6 +294,52 @@ export interface VersaiServiceNotesApi {
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
 }
 
+export interface VersaiServiceArchiveEnqueueInput {
+  serviceRunId: string
+  sourceKey: 'transcript' | 'topics' | 'facts' | 'notes' | 'plans' | 'timelines'
+  sourceHash?: string
+  deletionGeneration?: number
+}
+
+export interface VersaiServiceArchiveJob {
+  id: string
+  serviceRunId: string
+  sourceKey: string
+  deletionGeneration: number
+  status: string
+  sourceHash: string
+  checkpoint: {
+    phase: string
+    processedSourceRecordIds: string[]
+    chunkCount: number
+    lastError?: string | null
+  }
+  errorMessage: string | null
+  generationId: string | null
+  createdAt: string
+  updatedAt: string
+  startedAt: string | null
+  completedAt: string | null
+}
+
+export interface VersaiServiceArchiveApi {
+  enqueue: (
+    input: VersaiServiceArchiveEnqueueInput
+  ) => Promise<IpcResponse<VersaiServiceArchiveJob>>
+  getStatus: (jobId: string) => Promise<IpcResponse<VersaiServiceArchiveJob | null>>
+  listStatus: () => Promise<IpcResponse<VersaiServiceArchiveJob[]>>
+  cancel: (
+    jobId: string
+  ) => Promise<IpcResponse<{ cancelled: boolean; job: VersaiServiceArchiveJob | null }>>
+  reconcile: () => Promise<
+    IpcResponse<{
+      orphanChunksDeleted: number
+      orphanFtsDeleted: number
+      jobsReset: number
+    }>
+  >
+}
+
 export interface VersaiLyricTrackingApi {
   getSnapshot: () => Promise<IpcResponse<LyricTrackingSessionSnapshot>>
   bindLiveSong: (
@@ -866,6 +912,7 @@ export interface VersaiAPI {
   serviceTopicDetection: VersaiServiceTopicDetectionApi
   serviceFacts: VersaiServiceFactsApi
   serviceNotes: VersaiServiceNotesApi
+  serviceArchive: VersaiServiceArchiveApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi
   recording: VersaiRecordingApi

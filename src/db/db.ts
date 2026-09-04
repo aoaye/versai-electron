@@ -7,6 +7,7 @@ import { count } from 'drizzle-orm'
 import * as schema from './schema'
 import { ensureSongsFtsReady } from './songFts'
 import { ensureScriptureFtsReady } from './scriptureFts'
+import { ensureArchiveChunksFtsReady } from './archiveFts'
 import { seedCanonicalScripture } from './seedCanonicalScripture'
 import { seedVerseAlignments } from './seedVerseAlignments'
 import { seedBookAliases } from './seedBookAliases'
@@ -170,6 +171,12 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     ensureScriptureFtsReady()
   } catch (err) {
     console.warn('Failed to initialize scripture_fts:', err)
+  }
+
+  try {
+    ensureArchiveChunksFtsReady()
+  } catch (err) {
+    console.warn('Failed to initialize archive_chunks_fts:', err)
   }
 
   return dbInstance

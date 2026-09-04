@@ -3,6 +3,7 @@ import {
   text,
   integer,
   real,
+  blob,
   primaryKey,
   index,
   uniqueIndex
@@ -1221,5 +1222,131 @@ export const serviceNoteConflicts = sqliteTable(
   },
   (table) => ({
     versionIdx: index('service_note_conflicts_version_idx').on(table.noteVersionId)
+  })
+)
+
+/** Projected local service archive aggregate (VRS-269). */
+export const archivedServices = sqliteTable(
+  'archived_services',
+  {
+    serviceRunId: text('service_run_id')
+      .primaryKey()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    contractVersion: integer('contract_version').notNull(),
+    lifecycleState: text('lifecycle_state').notNull(),
+    retentionJson: text('retention_json').notNull(),
+    visibilityJson: text('visibility_json').notNull(),
+    deletionGeneration: integer('deletion_generation').notNull(),
+    evidenceRefsJson: text('evidence_refs_json').notNull(),
+    provenanceJson: text('provenance_json').notNull(),
+    tombstoneJson: text('tombstone_json'),
+    reviewedParticipantRefsJson: text('reviewed_participant_refs_json').notNull(),
+    archivedAt: integer('archived_at', { mode: 'timestamp' }).notNull(),
+    finalizedAt: integer('finalized_at', { mode: 'timestamp' }),
+    reopenedAt: integer('reopened_at', { mode: 'timestamp' }),
+    payloadJson: text('payload_json').notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    lifecycleIdx: index('archived_services_lifecycle_idx').on(table.lifecycleState),
+    deletionGenIdx: index('archived_services_deletion_gen_idx').on(table.deletionGeneration)
+  })
+)
+
+/** Versioned archive index generations — only one active at a time (VRS-269). */
+export const archiveIndexGenerations = sqliteTable(
+  'archive_index_generations',
+  {
+    id: text('id').primaryKey(),
+    profileVersion: text('profile_version').notNull(),
+    modelId: text('model_id').notNull(),
+    chunkProfileVersion: text('chunk_profile_version').notNull(),
+    status: text('status').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull(),
+    ready: integer('ready', { mode: 'boolean' }).notNull(),
+    rowCount: integer('row_count').notNull(),
+    checksum: text('checksum').notNull(),
+    exactMatrixBuilt: integer('exact_matrix_built', { mode: 'boolean' }).notNull(),
+    exactMatrixRows: integer('exact_matrix_rows').notNull(),
+    dimension: integer('dimension').notNull(),
+    quantization: text('quantization').notNull(),
+    errorMessage: text('error_message'),
+    builtAt: integer('built_at', { mode: 'timestamp' }),
+    activatedAt: integer('activated_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    activeIdx: index('archive_index_generations_active_idx').on(table.isActive),
+    statusIdx: index('archive_index_generations_status_idx').on(table.status)
+  })
+)
+
+/** Deterministic archive chunks belonging to one index generation (VRS-269). */
+export const archiveChunks = sqliteTable(
+  'archive_chunks',
+  {
+    id: text('id').primaryKey(),
+    generationId: text('generation_id')
+      .notNull()
+      .references(() => archiveIndexGenerations.id, { onDelete: 'cascade' }),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    sourceKey: text('source_key').notNull(),
+    sourceRecordId: text('source_record_id').notNull(),
+    deletionGeneration: integer('deletion_generation').notNull(),
+    ordinal: integer('ordinal').notNull(),
+    text: text('text').notNull(),
+    searchText: text('search_text').notNull(),
+    contentHash: text('content_hash').notNull(),
+    modelHash: text('model_hash').notNull(),
+    metadataJson: text('metadata_json').notNull(),
+    vectorInt8: blob('vector_int8'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    genSourceOrdinalUnique: uniqueIndex('archive_chunks_gen_source_ordinal_unique').on(
+      table.generationId,
+      table.sourceKey,
+      table.serviceRunId,
+      table.sourceRecordId,
+      table.ordinal
+    ),
+    generationIdx: index('archive_chunks_generation_idx').on(table.generationId),
+    runSourceIdx: index('archive_chunks_run_source_idx').on(table.serviceRunId, table.sourceKey),
+    contentHashIdx: index('archive_chunks_content_hash_idx').on(table.contentHash)
+  })
+)
+
+/** Idempotent archive ingest jobs keyed by run/source/deletion generation (VRS-269). */
+export const archiveIngestJobs = sqliteTable(
+  'archive_ingest_jobs',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    sourceKey: text('source_key').notNull(),
+    deletionGeneration: integer('deletion_generation').notNull(),
+    status: text('status').notNull(),
+    sourceHash: text('source_hash').notNull(),
+    checkpointJson: text('checkpoint_json').notNull(),
+    errorMessage: text('error_message'),
+    generationId: text('generation_id').references(() => archiveIndexGenerations.id, {
+      onDelete: 'set null'
+    }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+    startedAt: integer('started_at', { mode: 'timestamp' }),
+    completedAt: integer('completed_at', { mode: 'timestamp' })
+  },
+  (table) => ({
+    idempotencyUnique: uniqueIndex('archive_ingest_jobs_idempotency_unique').on(
+      table.serviceRunId,
+      table.sourceKey,
+      table.deletionGeneration
+    ),
+    statusIdx: index('archive_ingest_jobs_status_idx').on(table.status)
   })
 )
