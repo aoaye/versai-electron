@@ -191,3 +191,19 @@ EXIT=0
 - `annPackagingSoak` — DEFER (no ANN dependency justified; VRS-268 stub).
 - `sqliteVecPackaging` — BLOCKED (independent packaging ticket required; no sqlite-vec in the app).
 - `graphPrivacyGate` — DEFER; graph privacy assertion owned by VRS-283.
+
+## Implementation review — iteration 1
+
+**Bugbot:** PASS (no findings).
+
+**Security review:** CHANGES_REQUIRED (1 medium)
+
+- Packaged-OS checklist used JS truthiness (`&&`), so string values like `"false"` could
+  promote DEFER→PASS. Fixed: `platformRecordFromShape(raw, expectedOs)` requires
+  `schemaVersion === 1`, `os` match, and `typeof checklist[key] === 'boolean'`; invalid
+  records are rejected (null). Unit tests cover truthy-string rejection and os mismatch.
+
+### Gates (post-fix)
+
+- Targeted `archiveEpic44Gates` tests including platformRecordFromShape cases.
+- Full typecheck / lint / test / `benchmark:archive-epic44:gates` before PR.

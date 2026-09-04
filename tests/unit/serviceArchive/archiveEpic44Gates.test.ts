@@ -31,6 +31,7 @@ import {
   type Epic44VerificationReport
 } from '../../../src/shared/serviceArchive'
 import { evaluateArchiveRetrievalGates } from '../../../src/shared/serviceArchive/archiveRetrievalGates/evaluateGates'
+import { platformRecordFromShape } from '../../../scripts/archive-retrieval-benchmark/src/epic44/aggregator'
 
 const epic44PolicyPath = join(
   __dirname,
@@ -476,5 +477,49 @@ describe('evaluateArchiveEpic44Gates (VRS-274)', () => {
     })
     expect(evaluation.exitNonZero).toBe(true)
     expect(evaluation.exitReasons.some((r) => r.includes('policyVersion'))).toBe(true)
+  })
+})
+
+describe('platformRecordFromShape (packaged-OS honesty)', () => {
+  const valid = {
+    schemaVersion: 1 as const,
+    os: 'linux' as const,
+    recordedAt: '2026-09-04T12:00:00.000Z',
+    operator: 'op',
+    buildVersion: '1.0.0',
+    runtime: 'electron-30',
+    checklist: {
+      ftsSearchWorks: true,
+      exactMatrixWorksInWorkspace: true,
+      lexicalFallbackWhenSemanticUnavailable: true,
+      archiveWorkspaceOpens: true,
+      maintenanceActionsWork: true
+    },
+    notes: 'ok'
+  }
+
+  it('accepts strict boolean true checklist and sets checklistPass', () => {
+    const record = platformRecordFromShape(valid, 'linux')
+    expect(record?.checklistPass).toBe(true)
+    expect(record?.os).toBe('linux')
+  })
+
+  it('rejects truthy non-boolean checklist values (no false PASS)', () => {
+    const forged = {
+      ...valid,
+      checklist: {
+        ...valid.checklist,
+        ftsSearchWorks: 'false' as unknown as boolean
+      }
+    }
+    expect(platformRecordFromShape(forged, 'linux')).toBeNull()
+  })
+
+  it('rejects os mismatch against the filename slot', () => {
+    expect(platformRecordFromShape(valid, 'windows')).toBeNull()
+  })
+
+  it('rejects wrong schemaVersion', () => {
+    expect(platformRecordFromShape({ ...valid, schemaVersion: 2 }, 'linux')).toBeNull()
   })
 })

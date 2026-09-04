@@ -125,8 +125,10 @@ export function readPackagedRecords(
     const path = join(localDir, `${os}.record.v1.json`)
     if (!existsSync(path)) continue
     try {
-      const raw = JSON.parse(readFileSync(path, 'utf8')) as Epic44PlatformRecordShape
-      packaged[os] = platformRecordFromShape(raw)
+      const raw: unknown = JSON.parse(readFileSync(path, 'utf8'))
+      const record = platformRecordFromShape(raw, os)
+      if (record) packaged[os] = record
+      else console.error(`Rejected invalid packaged record ${path}`)
     } catch (error) {
       console.error(`Failed to parse packaged record ${path}:`, error)
     }
@@ -134,21 +136,45 @@ export function readPackagedRecords(
   return packaged
 }
 
-export function platformRecordFromShape(shape: Epic44PlatformRecordShape): Epic44PlatformRecord {
-  const checklistPass =
-    shape.checklist.ftsSearchWorks &&
-    shape.checklist.exactMatrixWorksInWorkspace &&
-    shape.checklist.lexicalFallbackWhenSemanticUnavailable &&
-    shape.checklist.archiveWorkspaceOpens &&
-    shape.checklist.maintenanceActionsWork
+const CHECKLIST_KEYS = [
+  'ftsSearchWorks',
+  'exactMatrixWorksInWorkspace',
+  'lexicalFallbackWhenSemanticUnavailable',
+  'archiveWorkspaceOpens',
+  'maintenanceActionsWork'
+] as const
+
+/**
+ * Parse an operator platform record. Returns null when the shape is invalid —
+ * including non-boolean checklist values (truthy strings must never promote PASS).
+ */
+export function platformRecordFromShape(
+  shape: unknown,
+  expectedOs: Epic44PackagedOsId
+): Epic44PlatformRecord | null {
+  if (!shape || typeof shape !== 'object') return null
+  const s = shape as Record<string, unknown>
+  if (s.schemaVersion !== 1) return null
+  if (s.os !== expectedOs) return null
+  if (typeof s.recordedAt !== 'string' || s.recordedAt.length === 0) return null
+  if (typeof s.operator !== 'string' || s.operator.length === 0) return null
+  if (typeof s.buildVersion !== 'string' || s.buildVersion.length === 0) return null
+  if (typeof s.runtime !== 'string' || s.runtime.length === 0) return null
+  if (s.notes !== undefined && typeof s.notes !== 'string') return null
+  if (!s.checklist || typeof s.checklist !== 'object') return null
+  const checklist = s.checklist as Record<string, unknown>
+  for (const key of CHECKLIST_KEYS) {
+    if (typeof checklist[key] !== 'boolean') return null
+  }
+  const checklistPass = CHECKLIST_KEYS.every((key) => checklist[key] === true)
   return {
-    os: shape.os,
-    recordedAt: shape.recordedAt,
-    operator: shape.operator,
-    buildVersion: shape.buildVersion,
-    runtime: shape.runtime,
+    os: expectedOs,
+    recordedAt: s.recordedAt,
+    operator: s.operator,
+    buildVersion: s.buildVersion,
+    runtime: s.runtime,
     checklistPass,
-    notes: shape.notes
+    notes: typeof s.notes === 'string' ? s.notes : undefined
   }
 }
 
