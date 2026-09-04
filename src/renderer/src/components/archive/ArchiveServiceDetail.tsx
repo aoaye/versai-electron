@@ -32,27 +32,53 @@ export interface ArchiveServiceDetailProps {
 }
 
 /**
- * Deterministic selection derived from a search hit's evidenceRef. Purely
- * presentational — never mutates any Live/Preview state.
+ * Deterministic selection derived from a search hit. Prefer `sourceRecordId`
+ * (Epic 38 row id) over `chunkId` so timeline/candidates/evidence can match;
+ * ingest rarely embeds `evidenceRef` in chunk metadata.
  */
 function selectionFromHit(hit: ArchiveSearchHit): ReviewSelection {
-  const evidenceIds = hit.evidenceRef?.id ? [hit.evidenceRef.id] : []
+  const source = sourceKeyToReviewSource(hit.sourceKey)
+  const recordId = hit.sourceRecordId
+  const evidenceIds = [
+    ...(hit.evidenceRef?.id ? [hit.evidenceRef.id] : []),
+    ...(recordId && recordId !== hit.evidenceRef?.id ? [recordId] : [])
+  ]
   const provenance: Record<string, string> = {
     generation: hit.generationId,
     model: hit.modelId,
     sourceKey: hit.sourceKey,
-    sourceRecord: hit.sourceRecordId
+    sourceRecord: hit.sourceRecordId,
+    chunkId: hit.chunkId
   }
   if (hit.evidenceRef?.dataLevel) provenance.dataLevel = hit.evidenceRef.dataLevel
   if (hit.evidenceRef?.analysisRunId) provenance.analysisRun = hit.evidenceRef.analysisRunId
   return {
-    source: hit.evidenceRef?.kind === 'note_version' ? 'note' : 'transcript',
-    id: hit.chunkId,
+    source,
+    id: recordId || hit.chunkId,
     label: hit.snippet.length > 96 ? `${hit.snippet.slice(0, 96)}…` : hit.snippet,
     evidenceIds,
     provenance,
     startServiceUs: null,
     endServiceUs: null
+  }
+}
+
+function sourceKeyToReviewSource(sourceKey: string): ReviewSelection['source'] {
+  switch (sourceKey) {
+    case 'transcript':
+      return 'transcript'
+    case 'topics':
+      return 'topic'
+    case 'facts':
+      return 'fact'
+    case 'notes':
+      return 'note'
+    case 'timelines':
+      return 'timeline'
+    case 'plans':
+      return 'alignment'
+    default:
+      return 'transcript'
   }
 }
 
@@ -70,7 +96,14 @@ export function ArchiveServiceDetail({
   const summary = detail?.summary ?? null
   const runId = summary?.serviceRunId ?? null
   const { data, loading: dataLoading, error: dataError, reload } = useArchiveDetailData(runId)
-  const [manualSelection, setManualSelection] = useState<ReviewSelection | null>(null)
+  // Key manual timeline/candidate picks to the current hit+run so a later search
+  // hit automatically drops the sticky manual selection without an effect.
+  const selectionEpoch = `${runId ?? ''}:${selectedHit?.chunkId ?? ''}`
+  const [manual, setManual] = useState<{
+    epoch: string
+    selection: ReviewSelection | null
+  }>({ epoch: selectionEpoch, selection: null })
+  const manualSelection = manual.epoch === selectionEpoch ? manual.selection : null
 
   const hitSelection = useMemo(
     () => (selectedHit ? selectionFromHit(selectedHit) : null),
@@ -79,11 +112,14 @@ export function ArchiveServiceDetail({
   const activeSelection = manualSelection ?? hitSelection
 
   const handleSelect = useCallback(
-    (selection: ReviewSelection | null) => setManualSelection(selection),
-    []
+    (selection: ReviewSelection | null) => setManual({ epoch: selectionEpoch, selection }),
+    [selectionEpoch]
   )
 
-  const handleClearSelection = useCallback(() => setManualSelection(null), [])
+  const handleClearSelection = useCallback(
+    () => setManual({ epoch: selectionEpoch, selection: null }),
+    [selectionEpoch]
+  )
 
   if (!summary) {
     return (

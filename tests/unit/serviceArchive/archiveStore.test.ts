@@ -174,6 +174,40 @@ describe('archiveStore smoke (VRS-271)', () => {
     expect(state.selectedServiceLoading).toBe(false)
   })
 
+  it('selectService ignores stale getService responses after a newer selection', async () => {
+    let resolveSlow: ((value: unknown) => void) | null = null
+    const slow = new Promise((resolve) => {
+      resolveSlow = resolve
+    })
+    const getServiceMock = jest.fn(async (serviceRunId: string) => {
+      if (serviceRunId === 'run-old') {
+        await slow
+        return {
+          success: true,
+          data: { summary: makeSummary({ serviceRunId: 'run-old', title: 'Old' }), archive: null }
+        }
+      }
+      return {
+        success: true,
+        data: {
+          summary: makeSummary({ serviceRunId: 'run-new', title: 'New' }),
+          archive: null
+        }
+      }
+    })
+    installApi({ getService: getServiceMock })
+
+    const first = useArchiveStore.getState().selectService('run-old')
+    await useArchiveStore.getState().selectService('run-new')
+    resolveSlow?.(undefined)
+    await first
+
+    const state = useArchiveStore.getState()
+    expect(state.selectedServiceRunId).toBe('run-new')
+    expect(state.selectedServiceDetail?.summary.serviceRunId).toBe('run-new')
+    expect(state.selectedServiceDetail?.summary.title).toBe('New')
+  })
+
   it('runSearch stores hits, facets, and index chrome with archive_workspace surface', async () => {
     const searchMock = jest.fn(async () => ({
       success: true,

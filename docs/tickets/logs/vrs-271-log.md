@@ -170,3 +170,15 @@
 - Speaker review (VRS-278) and graph (VRS-286) intentionally out of scope.
 - Disk usage meter omitted — no read-only IPC exists yet, and a fake
   reading would violate the honesty criterion.
+
+## Implementation review fixes (pre-PR)
+
+Addressed Bugbot findings (security review: no medium+ issues):
+
+1. **Hit evidence resolution** — `selectionFromHit` uses `sourceRecordId` as
+   the selection id / evidenceIds and maps `sourceKey` → review source so
+   timeline/candidates/inspector can match Epic 38 rows without `evidenceRef`.
+2. **Stale selectService** — ignore `getService` responses when
+   `selectedServiceRunId` has moved on.
+3. **Manual selection sticky** — clear `manualSelection` when `selectedHit` or
+   `runId` changes so subsequent hits update the inspector.

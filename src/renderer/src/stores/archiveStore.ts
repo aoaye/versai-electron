@@ -244,6 +244,8 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
     })
     try {
       const res = await window.api.serviceArchive.getService(serviceRunId)
+      // Drop stale responses when the operator moved on to another service/hit.
+      if (get().selectedServiceRunId !== serviceRunId) return
       if (!res.success) {
         set({
           selectedServiceLoading: false,
@@ -260,6 +262,7 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
           : 'This archived service is no longer available (deleted or purged).'
       })
     } catch (err) {
+      if (get().selectedServiceRunId !== serviceRunId) return
       set({
         selectedServiceLoading: false,
         selectedServiceError: err instanceof Error ? err.message : 'Failed to load archived service'
