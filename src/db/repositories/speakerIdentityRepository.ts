@@ -434,13 +434,16 @@ export async function splitPerson(input: {
         .run()
     }
 
-    bumpDeletionGeneration(
+    const generation = bumpDeletionGeneration(
       tx,
-      { scope: 'PERSON', scopeId: input.sourcePersonId, reason: 'person_merged' },
+      { scope: 'PERSON', scopeId: input.sourcePersonId, reason: 'person_split' },
       now
     )
 
-    tx.update(persons).set({ updatedAt: now }).where(eq(persons.id, input.sourcePersonId)).run()
+    tx.update(persons)
+      .set({ deletionGeneration: generation, updatedAt: now })
+      .where(eq(persons.id, input.sourcePersonId))
+      .run()
   })
 
   const source = db.select().from(persons).where(eq(persons.id, input.sourcePersonId)).get()
@@ -478,10 +481,14 @@ export async function tombstonePerson(
 
 /**
  * Hard-delete: participants are flipped back to `ANONYMOUS` (personId set
- * null by FK), display name is scrubbed to `deleted_person_<id>`, consents
- * cascade, suggestions cascade, and a generation bump records the purge.
- * Historical assignments continue to resolve — the participant is still
- * there, now anonymous; no assignment row is destroyed.
+ * null), display name is scrubbed to `deleted_person_<id>`, active consents
+ * are revoked with CONSENT-scoped deletion generations, suggestions that
+ * targeted the person are deleted, and a PERSON generation bump records the
+ * purge. Historical assignments continue to resolve — the participant is
+ * still there, now anonymous; no assignment row is destroyed.
+ *
+ * This is a soft status update (status=DELETED), not a physical DELETE, so
+ * FK ON DELETE CASCADE does not apply — consents must be revoked explicitly.
  */
 export async function hardDeletePerson(id: string): Promise<Person> {
   const db = getDb()
@@ -496,15 +503,41 @@ export async function hardDeletePerson(id: string): Promise<Person> {
       .where(eq(serviceParticipants.personId, id))
       .run()
 
+    // Revoke every active consent and bump CONSENT-scoped generations so
+    // VRS-280 biometric stores invalidate for this person.
+    const activeConsents = tx
+      .select()
+      .from(voiceEnrollmentConsents)
+      .where(
+        and(eq(voiceEnrollmentConsents.personId, id), eq(voiceEnrollmentConsents.status, 'GRANTED'))
+      )
+      .all()
+    for (const consent of activeConsents) {
+      const consentGeneration = bumpDeletionGeneration(
+        tx,
+        { scope: 'CONSENT', scopeId: consent.id, reason: 'consent_revoked' },
+        now
+      )
+      tx.update(voiceEnrollmentConsents)
+        .set({
+          status: 'REVOKED',
+          revokedAt: now,
+          deletionGenerationOnRevoke: consentGeneration
+        })
+        .where(eq(voiceEnrollmentConsents.id, consent.id))
+        .run()
+    }
+
+    // Drop suggestions targeting this person (soft-delete person leaves FK
+    // rows otherwise dangling as PENDING identity proposals).
+    tx.delete(speakerSuggestions).where(eq(speakerSuggestions.suggestedPersonId, id)).run()
+
     const generation = bumpDeletionGeneration(
       tx,
       { scope: 'PERSON', scopeId: id, reason: 'person_deleted' },
       now
     )
 
-    // Consents + suggestions cascade via FK ON DELETE CASCADE on the row delete
-    // below, but we scrub the display name first so a re-read shows a
-    // deterministic tombstone label even before cascade fires.
     tx.update(persons)
       .set({
         status: 'DELETED',
@@ -628,23 +661,29 @@ export interface AppendAssignmentInput {
   scope: AssignmentScope
   speakerClusterId?: string | null
   speakerTurnId?: string | null
-  source: AssignmentSource
+  /** Public append is reviewer-only; suggestion accepts use {@link acceptSuggestion}. */
+  source?: 'reviewer'
   acceptedFromSuggestionId?: string | null
   reviewerNoteExcerpt?: string | null
 }
 
 /**
  * Append a fresh reviewer assignment. Corrections use
- * {@link correctAssignment} — this API rejects `supersedes_assignment_id`
- * inputs so append-only intent is preserved at the boundary.
+ * {@link correctAssignment}. `suggestion_accepted` assignments are created
+ * only inside {@link acceptSuggestion} — this boundary rejects that source
+ * so model output cannot become identity without the accept transaction.
  */
 export async function appendAssignment(input: AppendAssignmentInput): Promise<SpeakerAssignment> {
   assertNoForbiddenIdentityField(input as unknown as Record<string, unknown>)
   validateAssignmentScope(input.scope, input.speakerClusterId, input.speakerTurnId)
-  if (input.source === 'suggestion_accepted' && !input.acceptedFromSuggestionId) {
-    throw new Error('suggestion_accepted assignments must record acceptedFromSuggestionId')
+  // Narrowed type is reviewer-only; still reject forged payloads at runtime.
+  const forgedSource = (input as { source?: string }).source
+  if (forgedSource === 'suggestion_accepted') {
+    throw new Error(
+      'suggestion_accepted assignments must be created via acceptSuggestion — appendAssignment is reviewer-only'
+    )
   }
-  if (input.source === 'reviewer' && input.acceptedFromSuggestionId) {
+  if (input.acceptedFromSuggestionId) {
     throw new Error('reviewer-source assignments must not carry acceptedFromSuggestionId')
   }
   const db = getDb()
@@ -659,8 +698,8 @@ export async function appendAssignment(input: AppendAssignmentInput): Promise<Sp
       scope: input.scope,
       speakerClusterId: input.speakerClusterId ?? null,
       speakerTurnId: input.speakerTurnId ?? null,
-      source: input.source,
-      acceptedFromSuggestionId: input.acceptedFromSuggestionId ?? null,
+      source: 'reviewer',
+      acceptedFromSuggestionId: null,
       supersedesAssignmentId: null,
       reviewerNoteExcerpt: input.reviewerNoteExcerpt ?? null,
       createdAt: now

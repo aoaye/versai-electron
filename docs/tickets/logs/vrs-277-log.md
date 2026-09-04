@@ -198,3 +198,40 @@ defence-in-depth alongside the Zod schemas.
 - `npm run typecheck` — pass (node + web).
 - `npm run lint` — 0 errors, 0 warnings.
 - `npm test` — 384 suites pass (1 skipped, unchanged); 2559 tests pass.
+
+## Implementation review — iteration 1
+
+Independent reviews after the implement pass:
+
+- [Bugbot](da144c21-05c5-47e0-843d-72e7126765eb): **CHANGES_REQUIRED** (1 high) —
+  `splitPerson` bumped the PERSON deletion-generation audit row but did not
+  write `persons.deletion_generation`, so downstream consumers reading the
+  column would miss the split.
+- [Security Review](15484787-6718-4fe9-ba78-754a0a420ddb): **CHANGES_REQUIRED**
+  (2 medium) —
+  1. `appendAssignment` accepted `source: 'suggestion_accepted'` without the
+     `acceptSuggestion` transaction, forging accepted identity.
+  2. `hardDeletePerson` was soft-delete only for consents: GRANTED
+     `voice_enrollment_consents` stayed active; comments incorrectly claimed
+     FK cascade.
+
+### Fixes
+
+1. `splitPerson` — after `bumpDeletionGeneration(..., 'person_split')`, write
+   the returned generation onto `persons.deletion_generation`. Added
+   `person_split` to `IDENTITY_DELETION_REASONS`. Test asserts column + audit
+   reason.
+2. `appendAssignment` — public API narrowed to reviewer-only (`source?:
+'reviewer'`); runtime reject of forged `suggestion_accepted` and of
+   `acceptedFromSuggestionId`. Accept path remains exclusively in
+   `acceptSuggestion`.
+3. `hardDeletePerson` — revoke every GRANTED consent with CONSENT-scoped
+   generation bumps; delete suggestions targeting the person; clarify
+   soft-delete comments. New test covers consent revocation + generation.
+
+### Re-verify
+
+- `npm run typecheck` — pass (node + web).
+- `npm run lint` — 0 errors, 0 warnings.
+- `npm test` — 384 suites pass (1 skipped, unchanged); **2560** tests pass
+  (+1 hard-delete consent revocation case).

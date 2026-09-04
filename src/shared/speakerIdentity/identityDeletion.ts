@@ -51,6 +51,7 @@ export const IDENTITY_DELETION_REASONS = [
   'person_tombstoned',
   'person_deleted',
   'person_merged',
+  'person_split',
   'participant_purged',
   'consent_revoked',
   'consent_expired',

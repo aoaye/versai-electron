@@ -224,12 +224,19 @@ describe('speakerIdentityRepository (VRS-277)', () => {
         participantIdsToMove: [p3.id]
       })
       expect(sourceAfter.status).toBe('ACTIVE')
+      expect(sourceAfter.deletionGeneration).toBe(1)
       expect(created.displayName).toBe('New Split')
 
       const participants = await listParticipantsForRun(runId)
       expect(participants.find((p) => p.id === p1.id)?.personId).toBe(source.id)
       expect(participants.find((p) => p.id === p2.id)?.personId).toBe(source.id)
       expect(participants.find((p) => p.id === p3.id)?.personId).toBe(created.id)
+
+      const generations = await listDeletionGenerations({
+        scope: 'PERSON',
+        scopeId: source.id
+      })
+      expect(generations[0]!.reason).toBe('person_split')
     })
 
     it('tombstone bumps deletion generation and blocks further updates', async () => {
@@ -274,6 +281,30 @@ describe('speakerIdentityRepository (VRS-277)', () => {
 
       const generation = await currentDeletionGeneration('PERSON', person.id)
       expect(generation).toBeGreaterThanOrEqual(1)
+    })
+
+    it('hard-delete revokes GRANTED consents and bumps CONSENT deletion generations', async () => {
+      const person = await createPerson({ displayName: 'Consented' })
+      const consent = await grantVoiceEnrollmentConsent({
+        personId: person.id,
+        purpose: 'speaker.recognition.local',
+        profileVersion: 'v1'
+      })
+      expect(consent.status).toBe('GRANTED')
+
+      await hardDeletePerson(person.id)
+
+      const consents = await listConsentsForPerson(person.id)
+      expect(consents).toHaveLength(1)
+      expect(consents[0]!.status).toBe('REVOKED')
+      expect(consents[0]!.deletionGenerationOnRevoke).toBeGreaterThanOrEqual(1)
+
+      const consentGens = await listDeletionGenerations({
+        scope: 'CONSENT',
+        scopeId: consent.id
+      })
+      expect(consentGens).toHaveLength(1)
+      expect(consentGens[0]!.reason).toBe('consent_revoked')
     })
   })
 
@@ -354,7 +385,7 @@ describe('speakerIdentityRepository (VRS-277)', () => {
           source: 'reviewer'
         })
       ).rejects.toThrow(/TURN assignment/)
-      // suggestion_accepted needs a ref
+      // suggestion_accepted must go through acceptSuggestion — public append rejects it.
       await expect(
         appendAssignment({
           serviceRunId: runId,
@@ -362,9 +393,9 @@ describe('speakerIdentityRepository (VRS-277)', () => {
           serviceParticipantId: participant.id,
           scope: 'CLUSTER',
           speakerClusterId: clusterId,
-          source: 'suggestion_accepted'
+          source: 'suggestion_accepted' as 'reviewer'
         })
-      ).rejects.toThrow(/acceptedFromSuggestionId/)
+      ).rejects.toThrow(/acceptSuggestion/)
     })
 
     it('correctAssignment appends a new row with supersedesAssignmentId (append-only)', async () => {
