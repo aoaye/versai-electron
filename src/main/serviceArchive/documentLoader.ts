@@ -70,6 +70,8 @@ export async function loadArchiveDocumentsForSource(
         const text = [label, notes].filter(Boolean).join('\n')
         return doc('topics', o.id, text, {
           taxonomyId: o.taxonomyId,
+          // Mirror singular + array keys so ArchiveSearch filters match ingest output.
+          topicIds: [o.taxonomyId],
           confidence: o.confidence,
           startServiceUs: o.startServiceUs,
           endServiceUs: o.endServiceUs
@@ -85,11 +87,27 @@ export async function loadArchiveDocumentsForSource(
           const parts = [f.payload.label, f.payload.quoteText ?? '', f.payload.notes ?? ''].filter(
             (p) => p.trim().length > 0
           )
+          const canonicalIds = (f.payload.canonicalIds ?? []).filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+          const resourceId = f.payload.resourceId ?? null
+          const isSong = f.kind === 'DISPLAYED_SONG'
+          const isScripture = f.kind === 'DISPLAYED_SCRIPTURE' || f.kind === 'MENTIONED_SCRIPTURE'
           return doc('facts', f.id, parts.join('\n'), {
             kind: f.kind,
             status: f.status,
             confidence: f.confidence,
-            resourceId: f.payload.resourceId ?? null
+            resourceId,
+            canonicalIds,
+            // Search-facing keys (VRS-270) — keep singular fields for Epic 38 fidelity.
+            scriptureCanonicalIds: isScripture
+              ? canonicalIds.length > 0
+                ? canonicalIds
+                : resourceId
+                  ? [resourceId]
+                  : []
+              : [],
+            songResourceIds: isSong && resourceId ? [resourceId] : []
           })
         })
     }

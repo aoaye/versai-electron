@@ -421,4 +421,120 @@ describe('VRS-270 archive search service', () => {
     // Structured arm still returns candidates deterministically.
     expect(result.hits.every((h) => h.sources.length > 0)).toBe(true)
   })
+
+  it('matches entity filters against documentLoader-shaped metadata keys', async () => {
+    const run = await startRun({ title: 'IngestMeta', startSource: 'EXPLICIT' })
+    upsertArchivedService(
+      finalizeArchive(archiveService({ serviceRunId: run.id, retentionMode: 'SAVE_LOCAL' }))
+    )
+    const built = await buildArchiveGeneration({
+      serviceRunId: run.id,
+      sourceKey: 'facts',
+      deletionGeneration: 0,
+      documents: [
+        doc('facts', 'Displayed John 3:16 from the lectern.', 'fact-scripture', {
+          kind: 'DISPLAYED_SCRIPTURE',
+          resourceId: 'JHN.3.16',
+          canonicalIds: ['JHN.3.16']
+        }),
+        doc('facts', 'Worship set opened with Amazing Grace.', 'fact-song', {
+          kind: 'DISPLAYED_SONG',
+          resourceId: 'song:amazing-grace'
+        })
+      ]
+    })
+    activateArchiveGeneration(built.generation.id)
+
+    const topics = await buildArchiveGeneration({
+      serviceRunId: run.id,
+      sourceKey: 'topics',
+      deletionGeneration: 0,
+      documents: [
+        doc('topics', 'Grace', 'topic-1', {
+          taxonomyId: 'sermon:grace',
+          topicIds: ['sermon:grace']
+        })
+      ]
+    })
+    activateArchiveGeneration(topics.generation.id)
+
+    const byScripture = await searchArchive({
+      filters: { scriptureCanonicalIds: ['JHN.3.16'] }
+    })
+    expect(byScripture.hits.map((h) => h.sourceRecordId)).toContain('fact-scripture')
+
+    const bySong = await searchArchive({
+      filters: { songResourceIds: ['song:amazing-grace'] }
+    })
+    expect(bySong.hits.map((h) => h.sourceRecordId)).toContain('fact-song')
+
+    const byTopic = await searchArchive({
+      filters: { topicIds: ['sermon:grace'] }
+    })
+    expect(byTopic.hits.map((h) => h.sourceRecordId)).toContain('topic-1')
+  })
+
+  it('keeps scoped lexical matches when many ineligible FTS hits exist', async () => {
+    const keep = await startRun({ title: 'KeepLexical', startSource: 'EXPLICIT' })
+    await endRun(keep.id)
+    const noise = await startRun({ title: 'NoiseLexical', startSource: 'EXPLICIT' })
+    await endRun(noise.id)
+    upsertArchivedService(
+      finalizeArchive(archiveService({ serviceRunId: keep.id, retentionMode: 'SAVE_LOCAL' }))
+    )
+    upsertArchivedService(
+      finalizeArchive(archiveService({ serviceRunId: noise.id, retentionMode: 'SAVE_LOCAL' }))
+    )
+
+    const noiseDocs = Array.from({ length: 60 }, (_, i) =>
+      doc('notes', `Grace noise sermon filler ${i}`, `noise-${i}`)
+    )
+    const noiseBuilt = await buildArchiveGeneration({
+      serviceRunId: noise.id,
+      sourceKey: 'notes',
+      deletionGeneration: 0,
+      documents: noiseDocs
+    })
+    activateArchiveGeneration(noiseBuilt.generation.id)
+
+    const keepBuilt = await buildArchiveGeneration({
+      serviceRunId: keep.id,
+      sourceKey: 'notes',
+      deletionGeneration: 0,
+      documents: [doc('notes', 'Grace unique keep-run sermon.', 'keep-1')]
+    })
+    activateArchiveGeneration(keepBuilt.generation.id)
+
+    const result = await searchArchive({
+      text: 'grace',
+      filters: { serviceRunIds: [keep.id] },
+      includeDebug: true
+    })
+    expect(result.hits.some((h) => h.sourceRecordId === 'keep-1')).toBe(true)
+    expect(result.hits.every((h) => h.serviceRunId === keep.id)).toBe(true)
+    expect(result.hits.every((h) => h.postFilterPartial !== true)).toBe(true)
+  })
+
+  it('treats dateTo as inclusive of the calendar day', async () => {
+    const run = await startRun({
+      title: 'DateBound',
+      startSource: 'EXPLICIT',
+      startedAt: new Date('2026-06-01T15:30:00.000Z')
+    })
+    upsertArchivedService(
+      finalizeArchive(archiveService({ serviceRunId: run.id, retentionMode: 'SAVE_LOCAL' }))
+    )
+    const built = await buildArchiveGeneration({
+      serviceRunId: run.id,
+      sourceKey: 'notes',
+      deletionGeneration: 0,
+      documents: [doc('notes', 'Calendar day bound note.', 'n-date')]
+    })
+    activateArchiveGeneration(built.generation.id)
+
+    const result = await searchArchive({
+      filters: { dateFrom: '2026-06-01', dateTo: '2026-06-01' }
+    })
+    expect(result.hits.map((h) => h.sourceRecordId)).toContain('n-date')
+  })
 })

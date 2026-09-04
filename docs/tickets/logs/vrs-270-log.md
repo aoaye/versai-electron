@@ -160,3 +160,19 @@ lexical > semantic > chunkId` so scripture/song/date hits are provably not
   synthetic-only for now — the archive corpus is bounded to the exact-matrix
   cap (5 000 rows) so the in-memory pipeline is well inside the profile. A
   benchmarked report belongs with VRS-268's own soak evidence.
+
+## Implementation review fixes (pre-PR)
+
+Addressed Bugbot findings (security review: no medium+ issues):
+
+1. **Entity metadata keys** — `annotateChunk` accepts documentLoader fields
+   (`taxonomyId`, `resourceId`, `canonicalIds`, `kind`); loader also projects
+   `scriptureCanonicalIds` / `songResourceIds` / `topicIds` arrays.
+2. **Lexical arm starvation** — FTS oversamples before intersecting
+   `eligibleChunkIds` so scoped filters do not lose eligible matches.
+3. **postFilterPartial** — corpus exclusions report only via
+   `partial.postFiltered`; hits are no longer blanket-stamped.
+4. **dateTo** — bare `YYYY-MM-DD` expands to end-of-day UTC for inclusive
+   calendar bounds.
+5. **FTS sanitization** — `buildArchiveFtsMatchQuery` aligns with scripture/song
+   token sanitize + explicit `AND`.

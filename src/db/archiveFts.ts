@@ -121,18 +121,19 @@ export function searchArchiveChunksFts(
 }
 
 /**
- * Build a defensive FTS5 MATCH expression from operator free text: tokenizes on
- * whitespace, strips FTS special characters, and adds prefix-matching (`*`) for
- * partial terms. Returns `null` when the query normalizes to nothing.
+ * Build a defensive FTS5 MATCH expression from operator free text.
+ * Aligns with scripture/song {@link buildFtsMatchQuery}: sanitize tokens and
+ * join with explicit `AND` so FTS5 keywords in user text cannot widen ranking.
+ * Returns `null` when the query normalizes to nothing.
  */
 export function buildArchiveFtsMatchQuery(text: string): string | null {
-  const stripped = text
-    .replace(/["'()*:^+-]/g, ' ') // drop FTS5 operators / quotes
-    .replace(/\s+/g, ' ')
-    .trim()
-  if (!stripped) return null
-  const tokens = stripped.split(' ').filter((t) => t.length > 0)
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  const tokens = trimmed
+    .split(/\s+/)
+    .map((token) => token.replace(/[^\p{L}\p{N}_'-]/gu, '').trim())
+    .filter((t) => t.length > 0)
   if (tokens.length === 0) return null
   // Prefix-match every whole token — porter+unicode61 tokenizer will still stem.
-  return tokens.map((t) => `${t}*`).join(' ')
+  return tokens.map((t) => `${t}*`).join(' AND ')
 }

@@ -166,13 +166,61 @@ function extractStringArray(value: unknown): readonly string[] {
   return out
 }
 
+function extractString(value: unknown): string | null {
+  return typeof value === 'string' && value.length > 0 ? value : null
+}
+
+function mergeUniqueIds(...groups: readonly (readonly string[])[]): readonly string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const group of groups) {
+    for (const id of group) {
+      if (!seen.has(id)) {
+        seen.add(id)
+        out.push(id)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Resolve search entity ids from chunk metadata. Accepts both VRS-270 array keys
+ * and VRS-269 documentLoader singular fields (`taxonomyId`, `resourceId`,
+ * `canonicalIds`) so filters work on real ingest output.
+ */
 function annotateChunk(row: ActiveArchiveChunkRow): FilterableChunk {
+  const meta = row.metadata
+  const kind = extractString(meta['kind'])
+  const resourceId = extractString(meta['resourceId'])
+  const taxonomyId = extractString(meta['taxonomyId'])
+  const canonicalIds = extractStringArray(meta['canonicalIds'])
+  const scriptureFromArrays = mergeUniqueIds(
+    extractStringArray(meta['scriptureCanonicalIds']),
+    canonicalIds
+  )
+  const isScriptureKind = kind === 'DISPLAYED_SCRIPTURE' || kind === 'MENTIONED_SCRIPTURE'
+  const isSongKind = kind === 'DISPLAYED_SONG'
+
+  const metaScriptureIds = mergeUniqueIds(
+    scriptureFromArrays,
+    isScriptureKind && resourceId && scriptureFromArrays.length === 0 ? [resourceId] : []
+  )
+  const metaSongIds = mergeUniqueIds(
+    extractStringArray(meta['songResourceIds']),
+    isSongKind && resourceId ? [resourceId] : []
+  )
+  const metaTopicIds = mergeUniqueIds(
+    extractStringArray(meta['topicIds']),
+    taxonomyId ? [taxonomyId] : []
+  )
+
   return {
     ...row,
-    metaScriptureIds: extractStringArray(row.metadata['scriptureCanonicalIds']),
-    metaSongIds: extractStringArray(row.metadata['songResourceIds']),
-    metaTopicIds: extractStringArray(row.metadata['topicIds']),
-    metaParticipantIds: extractStringArray(row.metadata['participantIds'])
+    metaScriptureIds,
+    metaSongIds,
+    metaTopicIds,
+    metaParticipantIds: extractStringArray(meta['participantIds'])
   }
 }
 
@@ -203,6 +251,14 @@ function chunkPassesFilters(chunk: FilterableChunk, filters: ArchiveSearchFilter
   return true
 }
 
+/** Expand bare `YYYY-MM-DD` bounds so inclusive calendar-day filters work. */
+function normalizeDateBound(value: string, endOfDay: boolean): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return endOfDay ? `${value}T23:59:59.999Z` : `${value}T00:00:00.000Z`
+  }
+  return value
+}
+
 function servicePassesDateFilters(
   service: ActiveArchiveServiceMeta | undefined,
   filters: ArchiveSearchFilters
@@ -210,8 +266,8 @@ function servicePassesDateFilters(
   if (!filters.dateFrom && !filters.dateTo) return true
   if (!service?.startedAt) return false
   const started = service.startedAt.toISOString()
-  if (filters.dateFrom && started < filters.dateFrom) return false
-  if (filters.dateTo && started > filters.dateTo) return false
+  if (filters.dateFrom && started < normalizeDateBound(filters.dateFrom, false)) return false
+  if (filters.dateTo && started > normalizeDateBound(filters.dateTo, true)) return false
   return true
 }
 
@@ -291,8 +347,14 @@ function lexicalArm(
 ): ArmHit[] {
   const match = buildArchiveFtsMatchQuery(text)
   if (!match) return []
-  const rows = searchArchiveChunksFts(generationId, match, limit)
-  const filtered = rows.filter((row) => eligibleChunkIds.has(row.chunkId))
+  // Oversample before intersecting with scoped filters so globally top-ranked
+  // but ineligible chunks cannot starve the FTS budget for eligible matches.
+  const fetchLimit = Math.min(
+    Math.max(limit * 20, eligibleChunkIds.size, limit),
+    Math.max(limit, 2_000)
+  )
+  const rows = searchArchiveChunksFts(generationId, match, fetchLimit)
+  const filtered = rows.filter((row) => eligibleChunkIds.has(row.chunkId)).slice(0, limit)
   return filtered.map((row, index) => ({
     source: 'lexical' as const,
     chunkId: row.chunkId,
@@ -619,7 +681,15 @@ export async function searchArchive(
     const chunk = chunkById.get(candidate.chunkId)
     if (!chunk) continue
     const service = services.get(chunk.serviceRunId)
-    if (!service) continue
+    // Re-check visibility at hydration (closes a narrow delete TOCTOU race).
+    if (!servicePassesVisibility(service) || !service) {
+      postFiltered = true
+      continue
+    }
+    if (chunk.deletionGeneration !== service.deletionGeneration) {
+      postFiltered = true
+      continue
+    }
     const { snippet, matchedSpans } = buildSnippet(chunk.text, normalized.text)
     const evidenceRef = extractEvidenceRef(chunk)
     hydratedHits.push({
@@ -637,8 +707,9 @@ export async function searchArchive(
       generationId: generation.id,
       modelId,
       profileVersion,
-      deletionGeneration: service.deletionGeneration,
-      postFilterPartial: postFiltered ? true : undefined
+      deletionGeneration: service.deletionGeneration
+      // postFilterPartial is reserved for per-hit trim races; corpus-level
+      // exclusions are reported only via `partial.postFiltered`.
     })
   }
 
