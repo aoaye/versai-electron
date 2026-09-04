@@ -26,3 +26,12 @@ export {
   ArchiveLowDiskError,
   ARCHIVE_MIN_FREE_BYTES
 } from './diskGuard'
+export {
+  searchArchive,
+  beginArchiveSearchRequest,
+  endArchiveSearchRequest,
+  cancelArchiveSearchRequest,
+  resetArchiveSearchForTests,
+  ArchiveSearchAbortError,
+  type ArchiveSearchOptions
+} from './archiveSearchService'

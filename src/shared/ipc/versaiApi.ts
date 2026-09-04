@@ -93,6 +93,7 @@ import type {
 } from '../structuredGeneration/ipcTypes'
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
+import type { ArchiveSearchQuery, ArchiveSearchResult } from '../serviceArchive/archiveSearch'
 import type {
   AppSettings,
   AudiencePayload,
@@ -322,6 +323,11 @@ export interface VersaiServiceArchiveJob {
   completedAt: string | null
 }
 
+export interface VersaiServiceArchiveSearchInput extends ArchiveSearchQuery {
+  /** Optional caller-supplied id for use with {@link VersaiServiceArchiveApi.cancelSearch}. */
+  requestId?: string
+}
+
 export interface VersaiServiceArchiveApi {
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
@@ -338,6 +344,8 @@ export interface VersaiServiceArchiveApi {
       jobsReset: number
     }>
   >
+  search: (input: VersaiServiceArchiveSearchInput) => Promise<IpcResponse<ArchiveSearchResult>>
+  cancelSearch: (requestId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
 }
 
 export interface VersaiLyricTrackingApi {
