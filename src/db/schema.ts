@@ -6,7 +6,8 @@ import {
   blob,
   primaryKey,
   index,
-  uniqueIndex
+  uniqueIndex,
+  type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core'
 
 // 1. Songs Table
@@ -1512,5 +1513,240 @@ export const speakerTurns = sqliteTable(
     runIdx: index('speaker_turns_run_idx').on(table.diarizationRunId),
     serviceRunIdx: index('speaker_turns_service_run_idx').on(table.serviceRunId),
     sourceIdx: index('speaker_turns_source_idx').on(table.diarizationRunId, table.source)
+  })
+)
+
+/**
+ * Reviewed identity tables (VRS-277).
+ *
+ * Identity lives here — never on `speaker_turns` / `speaker_clusters`
+ * (VRS-276 `FORBIDDEN_IDENTITY_COLUMNS`). See
+ * `src/shared/speakerIdentity/index.ts` for the shared contracts and the
+ * `FORBIDDEN_SENSITIVE_TRAIT_COLUMNS` + biometric invariants asserted by
+ * `tests/unit/speakerIdentity/identity*Invariant.test.ts`.
+ */
+export const persons = sqliteTable(
+  'persons',
+  {
+    id: text('id').primaryKey(),
+    /** User-supplied display name (1..120 chars, no line breaks). */
+    displayName: text('display_name').notNull(),
+    /** Enum on the shared side — DB stores narrow string; validated in repo. */
+    role: text('role').notNull().default('unspecified'),
+    pronounsHint: text('pronouns_hint'),
+    notes: text('notes'),
+    status: text('status').notNull().default('ACTIVE'),
+    deletionGeneration: integer('deletion_generation').notNull().default(0),
+    /**
+     * Self-reference — when merged, this row becomes TOMBSTONED and points
+     * at the surviving id so historical archive refs stay resolvable.
+     * `ON DELETE SET NULL` guards against dangling redirects.
+     */
+    mergedIntoPersonId: text('merged_into_person_id').references(
+      (): AnySQLiteColumn => persons.id,
+      { onDelete: 'set null' }
+    ),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    statusIdx: index('persons_status_idx').on(table.status),
+    deletionGenIdx: index('persons_deletion_generation_idx').on(table.deletionGeneration)
+  })
+)
+
+export const serviceParticipants = sqliteTable(
+  'service_participants',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    /** 'ANONYMOUS' | 'PERSON_LINKED'. */
+    kind: text('kind').notNull(),
+    /**
+     * `SET NULL` so hard-deleting a person flips its participants to
+     * anonymous rather than shattering the assignment chain.
+     */
+    personId: text('person_id').references(() => persons.id, { onDelete: 'set null' }),
+    /**
+     * Operator label ("Participant A"). Zod refuses labels that match
+     * `unknown | speaker_* | cluster_*` so anonymous participants can never
+     * masquerade as VRS-276 diarization clusters.
+     */
+    displayLabel: text('display_label').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('service_participants_run_idx').on(table.serviceRunId),
+    personIdx: index('service_participants_person_idx').on(table.personId),
+    runLabelUnique: uniqueIndex('service_participants_run_label_unique').on(
+      table.serviceRunId,
+      table.displayLabel
+    )
+  })
+)
+
+/**
+ * Model output — never identity. Only an explicit reviewer accept can turn a
+ * suggestion into a `SpeakerAssignment`. `status` transitions to STALE when
+ * the parent `diarization_runs.version_status` becomes SUPERSEDED unless the
+ * suggestion has already been ACCEPTED/REJECTED.
+ *
+ * Declared before `speakerAssignments` so `accepted_from_suggestion_id` on
+ * assignments can FK-reference it directly. The reverse pointer
+ * `accepted_assignment_id` here is intentionally not a DB FK — it is
+ * written in the same transaction as the assignment insert and the
+ * bidirectional FK would create an unresolvable creation-order deadlock.
+ */
+export const speakerSuggestions = sqliteTable(
+  'speaker_suggestions',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    diarizationRunId: text('diarization_run_id')
+      .notNull()
+      .references(() => diarizationRuns.id, { onDelete: 'cascade' }),
+    speakerClusterId: text('speaker_cluster_id')
+      .notNull()
+      .references(() => speakerClusters.id, { onDelete: 'cascade' }),
+    suggestedPersonId: text('suggested_person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    /** 'manual_hint' | 'recognition_pending' (VRS-280 writer). */
+    origin: text('origin').notNull(),
+    confidence: real('confidence'),
+    profileVersion: text('profile_version'),
+    /** 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'STALE'. */
+    status: text('status').notNull().default('PENDING'),
+    /** Opaque back-pointer set on accept — not a DB FK (see above). */
+    acceptedAssignmentId: text('accepted_assignment_id'),
+    rejectedReason: text('rejected_reason'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    resolvedAt: integer('resolved_at', { mode: 'timestamp' })
+  },
+  (table) => ({
+    runStatusIdx: index('speaker_suggestions_run_status_idx').on(table.serviceRunId, table.status),
+    diarizationStatusIdx: index('speaker_suggestions_diarization_status_idx').on(
+      table.diarizationRunId,
+      table.status
+    ),
+    personIdx: index('speaker_suggestions_person_idx').on(table.suggestedPersonId),
+    clusterIdx: index('speaker_suggestions_cluster_idx').on(table.speakerClusterId)
+  })
+)
+
+/**
+ * Append-only reviewer link between an anonymous VRS-276 cluster/turn and a
+ * `ServiceParticipant`. Corrections never mutate the source row — they
+ * insert a new row with `supersedes_assignment_id` pointing at it.
+ */
+export const speakerAssignments = sqliteTable(
+  'speaker_assignments',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    diarizationRunId: text('diarization_run_id')
+      .notNull()
+      .references(() => diarizationRuns.id, { onDelete: 'cascade' }),
+    serviceParticipantId: text('service_participant_id')
+      .notNull()
+      .references(() => serviceParticipants.id, { onDelete: 'cascade' }),
+    /** 'CLUSTER' | 'TURN'. */
+    scope: text('scope').notNull(),
+    /** SET NULL so stale evidence never breaks the historical chain. */
+    speakerClusterId: text('speaker_cluster_id').references(() => speakerClusters.id, {
+      onDelete: 'set null'
+    }),
+    speakerTurnId: text('speaker_turn_id').references(() => speakerTurns.id, {
+      onDelete: 'set null'
+    }),
+    /** 'reviewer' | 'suggestion_accepted'. */
+    source: text('source').notNull(),
+    acceptedFromSuggestionId: text('accepted_from_suggestion_id').references(
+      () => speakerSuggestions.id,
+      { onDelete: 'set null' }
+    ),
+    /** Self-reference — append-only correction chain. SET NULL preserves history. */
+    supersedesAssignmentId: text('supersedes_assignment_id').references(
+      (): AnySQLiteColumn => speakerAssignments.id,
+      { onDelete: 'set null' }
+    ),
+    reviewerNoteExcerpt: text('reviewer_note_excerpt'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('speaker_assignments_run_idx').on(table.serviceRunId),
+    diarizationIdx: index('speaker_assignments_diarization_idx').on(table.diarizationRunId),
+    participantIdx: index('speaker_assignments_participant_idx').on(table.serviceParticipantId),
+    clusterIdx: index('speaker_assignments_cluster_idx').on(table.speakerClusterId),
+    turnIdx: index('speaker_assignments_turn_idx').on(table.speakerTurnId),
+    supersedesIdx: index('speaker_assignments_supersedes_idx').on(table.supersedesAssignmentId)
+  })
+)
+
+/**
+ * Pre-biometric consent bookkeeping. VRS-277 does not persist templates or
+ * embeddings — this table records *permission* to derive one in VRS-280+.
+ */
+export const voiceEnrollmentConsents = sqliteTable(
+  'voice_enrollment_consents',
+  {
+    id: text('id').primaryKey(),
+    personId: text('person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'cascade' }),
+    /** 'speaker.recognition.local'. */
+    purpose: text('purpose').notNull(),
+    /** 'GRANTED' | 'REVOKED' | 'EXPIRED'. */
+    status: text('status').notNull().default('GRANTED'),
+    /** VRS-279 profile pinned at grant time. */
+    profileVersion: text('profile_version').notNull(),
+    grantedAt: integer('granted_at', { mode: 'timestamp' }).notNull(),
+    revokedAt: integer('revoked_at', { mode: 'timestamp' }),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }),
+    /** Set on revoke; enables VRS-280+ derivative purges. */
+    deletionGenerationOnRevoke: integer('deletion_generation_on_revoke'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    personIdx: index('voice_enrollment_consents_person_idx').on(table.personId),
+    statusIdx: index('voice_enrollment_consents_status_idx').on(table.status)
+  })
+)
+
+/**
+ * Monotonic identity deletion bookkeeping. Downstream stores (VRS-280
+ * templates, VRS-281 adaptation profiles, VRS-283 graph edges) read the max
+ * generation for a scope to know what to invalidate before serving.
+ */
+export const identityDeletionGenerations = sqliteTable(
+  'identity_deletion_generations',
+  {
+    id: text('id').primaryKey(),
+    /** 'PERSON' | 'PARTICIPANT' | 'CONSENT'. */
+    scope: text('scope').notNull(),
+    /** Polymorphic id; not a FK because the target row may already be gone. */
+    scopeId: text('scope_id').notNull(),
+    generation: integer('generation').notNull(),
+    /** Serialized `IdentityCascadeTarget[]`. */
+    cascadeTargetsJson: text('cascade_targets_json').notNull(),
+    /** Enumerated `IdentityDeletionReason`. */
+    reason: text('reason').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    scopeGenerationUnique: uniqueIndex('identity_deletion_generations_scope_generation_unique').on(
+      table.scope,
+      table.scopeId,
+      table.generation
+    ),
+    scopeIdx: index('identity_deletion_generations_scope_idx').on(table.scope, table.scopeId),
+    createdIdx: index('identity_deletion_generations_created_idx').on(table.createdAt)
   })
 )

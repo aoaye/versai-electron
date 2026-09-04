@@ -16,6 +16,7 @@ import {
 } from '../schema'
 import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
 import { purgeDiarizationForRun } from './diarizationRepository'
+import { purgeSpeakerIdentityForRun } from './speakerIdentityRepository'
 
 export async function purgeServiceUnderstandingForRun(serviceRunId: string): Promise<{
   derivedVersionsDeleted: number
@@ -23,6 +24,10 @@ export async function purgeServiceUnderstandingForRun(serviceRunId: string): Pro
   diarizationRunsDeleted: number
   diarizationTurnsDeleted: number
   diarizationClustersDeleted: number
+  identityParticipantsDeleted: number
+  identityAssignmentsDeleted: number
+  identitySuggestionsDeleted: number
+  identityGenerationsRecorded: number
 }> {
   const db = getDb()
   const derived = db.transaction((tx) => {
@@ -62,11 +67,21 @@ export async function purgeServiceUnderstandingForRun(serviceRunId: string): Pro
   cascadeArchiveSearchIndexesForRun(serviceRunId)
   // VRS-276: purge diarization runs + turns + clusters cascade off the same service run.
   const diarization = await purgeDiarizationForRun(serviceRunId)
+  // VRS-277: reviewed identity — remove participants/assignments/suggestions
+  // for the run and record `PARTICIPANT`-scoped deletion generations so
+  // downstream biometric derivative stores (VRS-280+) invalidate on next
+  // read. `persons` + `voice_enrollment_consents` are intentionally preserved
+  // — they belong to the local person directory and outlive individual runs.
+  const identity = await purgeSpeakerIdentityForRun(serviceRunId)
   return {
     ...derived,
     archiveSearchCleared: true,
     diarizationRunsDeleted: diarization.runsDeleted,
     diarizationTurnsDeleted: diarization.turnsDeleted,
-    diarizationClustersDeleted: diarization.clustersDeleted
+    diarizationClustersDeleted: diarization.clustersDeleted,
+    identityParticipantsDeleted: identity.participantsDeleted,
+    identityAssignmentsDeleted: identity.assignmentsDeleted,
+    identitySuggestionsDeleted: identity.suggestionsDeleted,
+    identityGenerationsRecorded: identity.generationsRecorded
   }
 }

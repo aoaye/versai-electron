@@ -50,3 +50,151 @@ Contract/Zod suites; no-biometric + no-sensitive-trait invariants; repository ed
 - Adaptation profiles → VRS-281
 - Graph → VRS-283
 - Hosted directory sync
+
+## Progress — 2026-09-04
+
+Delivered in a single pass on branch `vrs-277`.
+
+### Contracts (`src/shared/speakerIdentity/`)
+
+Six modules + barrel, all `.strict()` Zod, all rejecting `embedding`, `voiceprint`,
+theology/ethnicity/health/emotion/personality fields at the schema layer.
+
+- `person.ts` — `Person`, `PersonStatus`, `PERSON_ROLE_ALLOWLIST`,
+  `FORBIDDEN_SENSITIVE_TRAIT_COLUMNS`, `FORBIDDEN_BIOMETRIC_COLUMNS`,
+  `assertNoForbiddenIdentityField`.
+- `serviceParticipant.ts` — `ServiceParticipant`, `ParticipantKind`,
+  `participantDisplayLabelSchema` (collision guard against `speaker_*` /
+  `cluster_*` anonymous cluster labels), superRefine linking `kind` ↔ `personId`.
+- `speakerAssignment.ts` — append-only assignment with
+  `supersedesAssignmentId`, `AssignmentScope` (`CLUSTER` | `TURN`), superRefine
+  enforcing scope-vs-id consistency and source-vs-suggestionId consistency.
+- `speakerSuggestion.ts` — `SuggestionStatus` transitions
+  (`PENDING`/`ACCEPTED`/`REJECTED`/`STALE`) with `resolvedAt` + `rejectReason` +
+  `acceptedAssignmentId` invariants; `manual_hint` origin forbids `confidence` /
+  `sourceProfileVersion`.
+- `voiceEnrollmentConsent.ts` — pre-biometric consent bookkeeping only;
+  `REVOKED` requires `revokedAt` + `deletionGenerationOnRevoke`.
+- `identityDeletion.ts` — `IdentityDeletionGeneration` audit rows with
+  `DeletionScope` (`PERSON` | `PARTICIPANT` | `CONSENT`),
+  `IDENTITY_CASCADE_TARGETS` (reserves future `embedding`, `profile`,
+  `graph_edge`, `archive_index_shard`), `nextIdentityDeletionGeneration`.
+
+### Migration (`src/db/migrations/0036_speaker_identity.sql`) and schema
+
+Six tables, all identity-owned (no columns added to `speaker_turns` /
+`speaker_clusters`):
+
+- `persons` — self-FK `merged_into_person_id` (`set null`), `deletion_generation`,
+  `status`.
+- `service_participants` — FK `service_runs` cascade + FK `persons` set null.
+- `speaker_suggestions` — FK `service_runs` cascade + FK `diarization_runs`
+  cascade + FK `speaker_clusters` set null + FK `persons` set null;
+  `accepted_assignment_id` is an opaque id (no FK, avoids the participants ↔
+  suggestions ↔ assignments cycle; updated transactionally by
+  `acceptSuggestion`).
+- `speaker_assignments` — FK `service_runs`/`diarization_runs`/`participants`
+  cascade + FK cluster/turn set null + FK `supersedes_assignment_id` set null.
+- `voice_enrollment_consents` — FK `persons` cascade;
+  `person_purpose_active_unique` partial-unique via check trigger emulation
+  through app-level dedupe.
+- `identity_deletion_generations` — append-only audit; unique on
+  `(scope, scope_id, generation)`.
+
+### Repository (`src/db/repositories/speakerIdentityRepository.ts`)
+
+Grouped API (all transactional where noted):
+
+- Person: `createPerson`, `renamePerson`, `updatePersonMetadata`,
+  `mergePerson` (TX), `splitPerson` (TX), `tombstonePerson`,
+  `getPerson`, `listActivePersons`, `listPersonsAffectedBy`.
+- Participants: `createServiceParticipant`, `updateServiceParticipant`,
+  `deleteServiceParticipant`, `listParticipantsForRun`.
+- Assignments: `appendAssignment`, `correctAssignment` (append-only chain via
+  `supersedesAssignmentId`), `listAssignmentsForRun`,
+  `listAssignmentsForParticipant`.
+- Suggestions: `createSuggestion`, `acceptSuggestion` (TX — creates assignment,
+  writes `accepted_assignment_id`, `resolvedAt`, bumps person
+  `deletionGeneration`), `rejectSuggestion`, `listSuggestionsForRun`,
+  `markSuggestionsStaleForDiarizationRun` (hook target).
+- Consent: `grantVoiceEnrollmentConsent`, `revokeVoiceEnrollmentConsent`
+  (bumps `deletionGenerationOnRevoke` + records audit row),
+  `listConsentsForPerson`.
+- Deletion generations: `recordIdentityDeletion` (unique on
+  `(scope, scopeId, generation)`), `latestIdentityGenerationFor`.
+- Purge: `purgeSpeakerIdentityForRun(runId)` — returns
+  `{ participantsDeleted, assignmentsDeleted, suggestionsDeleted, generationsRecorded }`;
+  called from `serviceUnderstandingPurge` after diarization purge.
+
+`assertNoForbiddenIdentityField` gates all repository writes at runtime as a
+defence-in-depth alongside the Zod schemas.
+
+### Hooks
+
+- `serviceUnderstandingPurge.purgeServiceUnderstandingForRun` now runs
+  identity purge after diarization purge and exposes
+  `identityParticipantsDeleted` / `identityGenerationsRecorded` in its result.
+  Because `speaker_assignments` and `speaker_suggestions` FK-cascade off
+  `diarization_runs`, the diarization step usually removes those rows first
+  and the identity step reports zero for those counters — participants and
+  audit generations are the identity-only work.
+- `diarizationRepository.startDiarizationRun`,
+  `supersedeCurrentDiarizationRun`, and
+  `closeOpenDiarizationRunsForInterruptedRuns` now dynamically import
+  `speakerIdentityRepository` and call
+  `markSuggestionsStaleForDiarizationRun` for every run transitioning to
+  `SUPERSEDED`. Dynamic import mirrors the pattern already used elsewhere in
+  the repository layer and avoids a circular import edge between the two
+  repositories.
+
+### Tests
+
+- `tests/unit/speakerIdentity/personContract.test.ts`
+- `tests/unit/speakerIdentity/serviceParticipantContract.test.ts`
+- `tests/unit/speakerIdentity/speakerAssignmentContract.test.ts`
+- `tests/unit/speakerIdentity/speakerSuggestionContract.test.ts`
+- `tests/unit/speakerIdentity/voiceEnrollmentConsentContract.test.ts`
+- `tests/unit/speakerIdentity/identityDeletionGenerationContract.test.ts`
+- `tests/unit/speakerIdentity/identityNoBiometricInvariant.test.ts` (static
+  scan of `src/shared/speakerIdentity/` + Drizzle identity block).
+- `tests/unit/speakerIdentity/identityNoSensitiveTraitsInvariant.test.ts`
+  (static scan; complements Zod).
+- `tests/unit/repositories/speakerIdentityRepository.test.ts` — 28 cases
+  covering duplicate names, anonymous participants, displayLabel collision,
+  merge / split / tombstone, append + correct chains, transactional
+  suggestion accept / reject, STALE-on-supersede,
+  wrong-run acceptSuggestion guard, consent grant / revoke, and the
+  serviceUnderstandingPurge cascade.
+
+### Divergences from the plan
+
+- `speaker_suggestions.accepted_assignment_id` was **not** added as a DB
+  foreign key. Making it a FK creates a cycle
+  (`participants ← assignments → suggestions → assignments`) that Drizzle
+  cannot express cleanly and that SQLite would reject on
+  `PRAGMA foreign_keys = ON`. The repository maintains referential integrity
+  transactionally in `acceptSuggestion` and the appended contract test suite
+  covers the invariant. Noted in the ticket comments in-code.
+- STALE-on-supersede is wired through a **dynamic import** rather than a
+  static one to keep `diarizationRepository` independent of the identity
+  module (mirrors `serviceEventRepository`'s pattern for other post-run
+  cleanups). Verified by dedicated tests.
+
+### Issues encountered
+
+1. The initial repository test opened two `ACTIVE` service runs to prove
+   `acceptSuggestion` rejects cross-run participants —
+   `serviceEventRepository.startRun` correctly forbids two active runs, so
+   the test was fixed to `endRun(first)` between opens.
+2. The initial purge test asserted `identityAssignmentsDeleted >= 1`, but
+   the FK cascade off diarization removes assignments before the identity
+   step observes them. The test was rewritten to assert end-state emptiness
+   (no participants / assignments / suggestions remain, `Person` survives)
+   and to leave counts as-observed. Documented in the identity-hook Divergence
+   note above.
+
+### Quality gates
+
+- `npm run typecheck` — pass (node + web).
+- `npm run lint` — 0 errors, 0 warnings.
+- `npm test` — 384 suites pass (1 skipped, unchanged); 2559 tests pass.

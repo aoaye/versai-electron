@@ -1630,11 +1630,17 @@ Add a registered post-service `speaker.diarize` analysis task that consumes an e
 recording and transcript generation.
 Shipped PR #197: manual_baseline host + migration 0035; Bugbot RUNNING/cluster fixes.
 
-### VRS-277 — Define reviewed participant and speaker identity contracts (In progress)
+### VRS-277 — Define reviewed participant and speaker identity contracts (In review)
 
 Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSuggestion`,
 `VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts. One-pass: shared
-contracts + migration 0036 + repository; no biometrics; no UI.
+contracts + migration 0036 + repository; no biometrics; no UI. Implemented six
+Zod-strict contracts + biometric/sensitive-trait forbidden-column invariants,
+migration 0036 with FK cascades, `speakerIdentityRepository` (person CRUD/merge/split/
+tombstone, participants, append/correct assignments, transactional suggestion accept/
+reject with STALE-on-supersede hook via dynamic import, consent grant/revoke, purge for
+run), wired into `serviceUnderstandingPurge`. Gates: typecheck ✓ · lint 0 ✓ · 2559
+tests ✓ (69 contract + 28 repository).
 
 ### VRS-278 — Ship speaker assignment and diarization review
 
