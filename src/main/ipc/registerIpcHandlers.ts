@@ -24,6 +24,7 @@ import { registerServiceNotesHandlers } from './handlers/serviceNotes'
 import { registerServiceArchiveHandlers } from './handlers/serviceArchive'
 import { registerServiceClockHandlers } from './handlers/serviceClock'
 import { registerRecordingHandlers } from './handlers/recording'
+import { registerSpeakerDiarizationHandlers } from './handlers/speakerDiarization'
 import { registerLyricTrackingHandlers } from './handlers/lyricTracking'
 import { registerStageRuntimeHandlers } from './handlers/stageRuntime'
 import { registerNdiHandlers } from './handlers/ndi'
@@ -61,6 +62,7 @@ export function registerIpcHandlers(): void {
   installArchiveIngestRuntime()
   registerServiceClockHandlers()
   registerRecordingHandlers()
+  registerSpeakerDiarizationHandlers()
   registerLyricTrackingHandlers()
   registerStageRuntimeHandlers()
   registerNdiHandlers()

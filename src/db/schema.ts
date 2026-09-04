@@ -1419,3 +1419,98 @@ export const archiveCollectionItems = sqliteTable(
     )
   })
 )
+
+/**
+ * Post-service speaker diarization runs (VRS-276).
+ * Anonymous cluster/turn evidence pinned to a retained recording + transcript.
+ * Never person identity — see `src/shared/speakerDiarization/diarizationRun.ts`
+ * for the invariant. Reruns append a new `version` row and mark prior
+ * `version_status` as SUPERSEDED; prior rows are retained so reviewer refs
+ * (VRS-278) stay resolvable.
+ */
+export const diarizationRuns = sqliteTable(
+  'diarization_runs',
+  {
+    id: text('id').primaryKey(),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    recordingId: text('recording_id').notNull(),
+    version: integer('version').notNull(),
+    status: text('status').notNull(),
+    versionStatus: text('version_status').notNull(),
+    profileId: text('profile_id').notNull(),
+    featureId: text('feature_id').notNull(),
+    taskId: text('task_id').notNull(),
+    configVersion: text('config_version').notNull(),
+    analysisRunId: text('analysis_run_id').references(() => analysisRuns.id, {
+      onDelete: 'set null'
+    }),
+    sourceHashesJson: text('source_hashes_json').notNull(),
+    failureReason: text('failure_reason'),
+    startedAt: integer('started_at', { mode: 'timestamp' }).notNull(),
+    endedAt: integer('ended_at', { mode: 'timestamp' }),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runVersionUnique: uniqueIndex('diarization_runs_run_version_unique').on(
+      table.serviceRunId,
+      table.version
+    ),
+    runStatusIdx: index('diarization_runs_run_status_idx').on(
+      table.serviceRunId,
+      table.versionStatus
+    ),
+    recordingIdx: index('diarization_runs_recording_idx').on(table.recordingId)
+  })
+)
+
+export const speakerClusters = sqliteTable(
+  'speaker_clusters',
+  {
+    id: text('id').primaryKey(),
+    diarizationRunId: text('diarization_run_id')
+      .notNull()
+      .references(() => diarizationRuns.id, { onDelete: 'cascade' }),
+    /** Anonymous label (unknown | speaker_* | cluster_*). Never person identity. */
+    label: text('label').notNull(),
+    anonymous: integer('anonymous', { mode: 'boolean' }).notNull().default(true),
+    sourceTurnCount: integer('source_turn_count').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('speaker_clusters_run_idx').on(table.diarizationRunId)
+  })
+)
+
+export const speakerTurns = sqliteTable(
+  'speaker_turns',
+  {
+    id: text('id').primaryKey(),
+    diarizationRunId: text('diarization_run_id')
+      .notNull()
+      .references(() => diarizationRuns.id, { onDelete: 'cascade' }),
+    serviceRunId: text('service_run_id')
+      .notNull()
+      .references(() => serviceRuns.id, { onDelete: 'cascade' }),
+    recordingId: text('recording_id').notNull(),
+    speakerClusterId: text('speaker_cluster_id').references(() => speakerClusters.id, {
+      onDelete: 'set null'
+    }),
+    source: text('source').notNull(),
+    stale: integer('stale', { mode: 'boolean' }).notNull().default(false),
+    transcriptSegmentIdsJson: text('transcript_segment_ids_json').notNull(),
+    startServiceUs: integer('start_service_us'),
+    endServiceUs: integer('end_service_us'),
+    overlap: integer('overlap', { mode: 'boolean' }).notNull().default(false),
+    gapAfterUs: integer('gap_after_us'),
+    confidence: real('confidence'),
+    notes: text('notes'),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    runIdx: index('speaker_turns_run_idx').on(table.diarizationRunId),
+    serviceRunIdx: index('speaker_turns_service_run_idx').on(table.serviceRunId),
+    sourceIdx: index('speaker_turns_source_idx').on(table.diarizationRunId, table.source)
+  })
+)

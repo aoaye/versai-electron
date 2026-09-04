@@ -826,6 +826,8 @@ export type {
   VersaiProjectApi,
   VersaiServiceEventsApi,
   VersaiServiceTranscriptApi,
+  VersaiSpeakerDiarizationApi,
+  VersaiDiarizationRunOutcome,
   VersaiLyricTrackingApi,
   VersaiSettingsApi,
   VersaiSlidesApi,

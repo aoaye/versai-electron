@@ -85,6 +85,12 @@ import type {
   NoteOverride,
   NoteVersion
 } from '../serviceUnderstanding/notes'
+import type {
+  DiarizationRun,
+  DiarizationRunSummary,
+  SpeakerCluster,
+  SpeakerTurn
+} from '../speakerDiarization'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -313,6 +319,30 @@ export interface VersaiServiceNotesApi {
   exportMarkdown: (serviceRunId: string) => Promise<IpcResponse<string>>
   exportJson: (serviceRunId: string) => Promise<IpcResponse<string>>
   cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+}
+
+/** Post-service diarization outcome returned by regenerate (VRS-276). */
+export interface VersaiDiarizationRunOutcome {
+  status: 'ok' | 'skipped' | 'failed' | 'cancelled'
+  reason?: string
+  run?: DiarizationRun
+  summary?: DiarizationRunSummary
+}
+
+export interface VersaiSpeakerDiarizationApi {
+  getCurrent: (serviceRunId: string) => Promise<IpcResponse<DiarizationRun | null>>
+  getSummary: (serviceRunId: string) => Promise<IpcResponse<DiarizationRunSummary | null>>
+  list: (serviceRunId: string) => Promise<IpcResponse<DiarizationRun[]>>
+  listTurns: (
+    diarizationRunId: string,
+    options?: { limit?: number; offset?: number }
+  ) => Promise<IpcResponse<SpeakerTurn[]>>
+  listClusters: (diarizationRunId: string) => Promise<IpcResponse<SpeakerCluster[]>>
+  regenerate: (serviceRunId: string) => Promise<IpcResponse<VersaiDiarizationRunOutcome>>
+  cancel: (serviceRunId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+  delete: (
+    serviceRunId: string
+  ) => Promise<IpcResponse<{ runsDeleted: number; turnsDeleted: number; clustersDeleted: number }>>
 }
 
 export interface VersaiServiceArchiveEnqueueInput {
@@ -1033,6 +1063,7 @@ export interface VersaiAPI {
   serviceTopicDetection: VersaiServiceTopicDetectionApi
   serviceFacts: VersaiServiceFactsApi
   serviceNotes: VersaiServiceNotesApi
+  speakerDiarization: VersaiSpeakerDiarizationApi
   serviceArchive: VersaiServiceArchiveApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi

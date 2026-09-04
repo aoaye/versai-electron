@@ -195,6 +195,18 @@ const api: VersaiAPI = {
     cancelMaintenance: (requestId) =>
       ipcRenderer.invoke('serviceArchive:cancelMaintenance', requestId)
   },
+  speakerDiarization: {
+    getCurrent: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:getCurrent', serviceRunId),
+    getSummary: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:getSummary', serviceRunId),
+    list: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:list', serviceRunId),
+    listTurns: (diarizationRunId, options) =>
+      ipcRenderer.invoke('speakerDiarization:listTurns', diarizationRunId, options),
+    listClusters: (diarizationRunId) =>
+      ipcRenderer.invoke('speakerDiarization:listClusters', diarizationRunId),
+    regenerate: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:regenerate', serviceRunId),
+    cancel: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:cancel', serviceRunId),
+    delete: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:delete', serviceRunId)
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

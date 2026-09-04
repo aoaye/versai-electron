@@ -37,3 +37,38 @@ export {
   type DiarizationRoomCondition,
   type DiarizationThresholds
 } from './diarizationGates'
+export {
+  DIARIZATION_RUN_STATUSES,
+  DIARIZATION_TURN_SOURCES,
+  DIARIZATION_UNKNOWN_CLUSTER_LABEL,
+  DIARIZATION_VERSION_STATUSES,
+  FORBIDDEN_IDENTITY_COLUMNS,
+  SPEAKER_DIARIZE_CONFIG_VERSION,
+  SPEAKER_DIARIZE_FEATURE_ID,
+  SPEAKER_DIARIZE_TASK_ID,
+  anonymousClusterLabelSchema,
+  assertAnonymousClusterLabel,
+  diarizationAdapterOutputSchema,
+  diarizationRunStatusSchema,
+  diarizationTurnSourceSchema,
+  diarizationVersionStatusSchema,
+  speakerClusterInputSchema,
+  speakerTurnInputSchema,
+  type DiarizationAdapterClusterInput,
+  type DiarizationAdapterOutput,
+  type DiarizationAdapterOutputParsed,
+  type DiarizationAdapterTurnInput,
+  type DiarizationRun,
+  type DiarizationRunStatus,
+  type DiarizationRunSummary,
+  type DiarizationTurnSource,
+  type DiarizationVersionStatus,
+  type SpeakerCluster,
+  type SpeakerTurn
+} from './diarizationRun'
+export type {
+  DiarizationAdapter,
+  DiarizationAdapterInput,
+  DiarizationRecordingInput,
+  DiarizationTranscriptSegmentInput
+} from './adapter'

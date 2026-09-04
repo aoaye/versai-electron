@@ -114,6 +114,10 @@ export interface TranscriptDeleteResult {
   analysisDeleted: number
   /** Service-understanding rows removed for the same run (timeline/plan/topics/facts/notes). */
   derivedVersionsDeleted: number
+  /** VRS-276: diarization runs / turns / clusters cascade removed for the same service run. */
+  diarizationRunsDeleted?: number
+  diarizationTurnsDeleted?: number
+  diarizationClustersDeleted?: number
 }
 
 /** Default SAVE_LOCAL age prune (days). 0 disables. */

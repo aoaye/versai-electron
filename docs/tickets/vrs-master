@@ -1624,11 +1624,11 @@ Build a consented/licence-safe benchmark for post-service diarization over retai
 recordings aligned to VRS-218 transcript segments.
 Shipped PR #195: VRS-268-shaped harness; selected profile `manual_baseline`; live disabled.
 
-### VRS-276 — Integrate post-service speaker diarization with transcript evidence (In progress)
+### VRS-276 — Integrate post-service speaker diarization with transcript evidence (In review)
 
 Add a registered post-service `speaker.diarize` analysis task that consumes an explicitly retained
 recording and transcript generation. One-pass: contracts + migration + host using honest
-`manual_baseline` only; live preempt; cascade delete.
+`manual_baseline` only; live preempt; cascade delete. Implementation review pass pending.
 
 ### VRS-277 — Define reviewed participant and speaker identity contracts
 
