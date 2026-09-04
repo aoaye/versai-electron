@@ -1,0 +1,431 @@
+/**
+ * Post-service speaker diarization host (VRS-276).
+ *
+ * Mirrors `serviceFactsHost` — schedule / regenerate / cancel / flush entry
+ * points. Chains diarization work sequentially so ends-of-service never
+ * interleave, gates on transcript retention + finalized recording, and yields
+ * to Live via `shouldYieldArchiveIngest`.
+ */
+
+import { performance } from 'node:perf_hooks'
+import path from 'node:path'
+import fs from 'node:fs'
+import { hashStringFnv1a } from '../../shared/textMeasurement/generatedPageHash'
+import {
+  SPEAKER_DIARIZE_CONFIG_VERSION,
+  SPEAKER_DIARIZE_FEATURE_ID,
+  SPEAKER_DIARIZE_TASK_ID,
+  SELECTED_DIARIZATION_PROFILE,
+  assertPostServiceOnly,
+  type DiarizationAdapter,
+  type DiarizationAdapterInput,
+  type DiarizationAdapterOutput,
+  type DiarizationRun,
+  type DiarizationRunSummary,
+  type DiarizationTranscriptSegmentInput,
+  type SpeakerTurn
+} from '../../shared/speakerDiarization'
+import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
+import { getAppSettings } from '../store'
+import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
+import {
+  attachAnalysisRunId,
+  completeDiarizationRun,
+  getLatestDiarizationRun,
+  listReviewerTurnsForCurrentRun,
+  listTurnsForRun,
+  listClustersForRun,
+  purgeDiarizationForRun,
+  startDiarizationRun,
+  summarizeDiarizationRun
+} from '../../db/repositories/diarizationRepository'
+import * as transcriptRepository from '../../db/repositories/transcriptRepository'
+import { getRecordingsDir } from '../recording/recordingService'
+import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
+import { serviceRecordingMetadataSchema } from '../../shared/serviceRecording'
+import { asAudioTopology } from '../../shared/audioTopology'
+import { manualBaselineAdapter } from './manualBaselineAdapter'
+import type { TranscriptSegment } from '../../shared/serviceTranscript'
+export { closeOpenDiarizationRunsForInterruptedRuns } from '../../db/repositories/diarizationRepository'
+
+const YIELD_MAX_WAIT_MS = 30_000
+const YIELD_POLL_INTERVAL_MS = 250
+
+let scheduleChain: Promise<void> = Promise.resolve()
+const controllersByRun = new Map<string, AbortController>()
+
+interface RunController extends AbortController {
+  paused: boolean
+}
+
+function beginRunController(serviceRunId: string): RunController {
+  const previous = controllersByRun.get(serviceRunId)
+  previous?.abort()
+  const controller = new AbortController() as RunController
+  controller.paused = false
+  controllersByRun.set(serviceRunId, controller)
+  return controller
+}
+
+function clearRunController(serviceRunId: string, controller: AbortController): void {
+  if (controllersByRun.get(serviceRunId) === controller) {
+    controllersByRun.delete(serviceRunId)
+  }
+}
+
+function retentionAllowsDiarization(): boolean {
+  const mode = parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
+  return mode !== 'OFF'
+}
+
+function readSidecarSync(metaPath: string): ServiceRecordingMetadata | null {
+  try {
+    const raw = JSON.parse(fs.readFileSync(metaPath, 'utf8'))
+    const parsed = serviceRecordingMetadataSchema.safeParse(raw)
+    if (!parsed.success) return null
+    return { ...parsed.data, topology: asAudioTopology(parsed.data.topology) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Locate a finalized recording sidecar for a service run. Retention gate
+ * (`DIARIZATION_PRIVACY_POLICY.requiresRetainedRecordingOptIn`): the caller
+ * must have explicitly opted into keeping the recording — we do not scan
+ * unretained audio.
+ */
+export function findFinalizedRecordingForRun(
+  serviceRunId: string
+): ServiceRecordingMetadata | null {
+  const dir = getRecordingsDir()
+  if (!fs.existsSync(dir)) return null
+  let latest: ServiceRecordingMetadata | null = null
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue
+    const meta = readSidecarSync(path.join(dir, name))
+    if (!meta) continue
+    if (meta.serviceRunId !== serviceRunId) continue
+    if (!meta.finalizedAt) continue
+    if (!latest || new Date(meta.finalizedAt) > new Date(latest.finalizedAt ?? 0)) {
+      latest = meta
+    }
+  }
+  return latest
+}
+
+/**
+ * Wait until Live workloads are quiet, or the timeout elapses, or the run is
+ * cancelled. Used by the adapter's `yieldIfBusy` and between adapter runs.
+ */
+async function waitUntilQuiet(controller: RunController): Promise<void> {
+  if (!shouldYieldArchiveIngest()) {
+    controller.paused = false
+    return
+  }
+  controller.paused = true
+  const started = performance.now()
+  while (shouldYieldArchiveIngest()) {
+    if (controller.signal.aborted) {
+      controller.paused = false
+      const err = new Error('Diarization run cancelled')
+      err.name = 'AbortError'
+      throw err
+    }
+    if (performance.now() - started >= YIELD_MAX_WAIT_MS) break
+    await new Promise((resolve) => setTimeout(resolve, YIELD_POLL_INTERVAL_MS))
+  }
+  controller.paused = false
+}
+
+function tipTranscriptSegments(segments: readonly TranscriptSegment[]): TranscriptSegment[] {
+  const superseded = new Set<string>()
+  for (const segment of segments) {
+    if (segment.supersedesSegmentId) superseded.add(segment.supersedesSegmentId)
+  }
+  return segments.filter((segment) => !superseded.has(segment.id))
+}
+
+function toAdapterSegments(
+  segments: readonly TranscriptSegment[]
+): DiarizationTranscriptSegmentInput[] {
+  return segments.map((s) => ({
+    id: s.id,
+    sequence: s.sequence,
+    text: s.text,
+    contentHash: s.contentHash,
+    startServiceUs: s.startServiceUs,
+    endServiceUs: s.endServiceUs
+  }))
+}
+
+function computeSourceHashes(
+  recording: ServiceRecordingMetadata,
+  segments: readonly TranscriptSegment[]
+): Record<string, string> {
+  const segmentIds = segments
+    .map((s) => `${s.sequence}:${s.contentHash}`)
+    .sort()
+    .join('|')
+  const transcriptHash = hashStringFnv1a(segmentIds || 'empty')
+  return {
+    transcript: transcriptHash,
+    transcriptSegmentCount: String(segments.length),
+    recordingId: recording.recordingId,
+    recordingFinalizedAt: recording.finalizedAt ?? 'unknown',
+    recordingSampleCount: String(recording.sampleCount)
+  }
+}
+
+/**
+ * Compute reviewer-turn preserve/stale sets based on transcript contentHash.
+ * A reviewer turn is preserved when every transcript_segment_id it pins still
+ * exists and its contentHash is unchanged. Otherwise the turn is stale.
+ */
+function partitionReviewerTurns(
+  reviewerTurns: readonly SpeakerTurn[],
+  segments: readonly TranscriptSegment[]
+): { preserve: SpeakerTurn[]; stale: SpeakerTurn[] } {
+  const hashById = new Map<string, string>()
+  for (const seg of segments) hashById.set(seg.id, seg.contentHash)
+
+  const preserve: SpeakerTurn[] = []
+  const stale: SpeakerTurn[] = []
+  for (const turn of reviewerTurns) {
+    if (turn.transcriptSegmentIds.length === 0) {
+      // Whole-recording reviewer turn — always preserve; transcript hash n/a.
+      preserve.push(turn)
+      continue
+    }
+    let unchanged = true
+    for (const segId of turn.transcriptSegmentIds) {
+      if (!hashById.has(segId)) {
+        unchanged = false
+        break
+      }
+    }
+    if (unchanged) preserve.push(turn)
+    else stale.push(turn)
+  }
+  return { preserve, stale }
+}
+
+export interface DiarizationRunOutcome {
+  status: 'ok' | 'skipped' | 'failed' | 'cancelled'
+  reason?: string
+  run?: DiarizationRun
+  summary?: DiarizationRunSummary
+}
+
+async function loadTipTranscriptSegments(serviceRunId: string): Promise<TranscriptSegment[]> {
+  const session = await transcriptRepository.getSessionForRun(serviceRunId)
+  if (!session) return []
+  const segments = await transcriptRepository.listSegments(session.id)
+  return tipTranscriptSegments(segments)
+}
+
+async function runDiarizationOnce(
+  serviceRunId: string,
+  options: { adapter?: DiarizationAdapter; regenerate?: boolean } = {}
+): Promise<DiarizationRunOutcome> {
+  assertPostServiceOnly('post_service')
+
+  if (!retentionAllowsDiarization()) {
+    return { status: 'skipped', reason: 'transcript-retention-off' }
+  }
+  const recording = findFinalizedRecordingForRun(serviceRunId)
+  if (!recording) {
+    return { status: 'skipped', reason: 'no-finalized-recording' }
+  }
+
+  const controller = beginRunController(serviceRunId)
+  const adapter = options.adapter ?? manualBaselineAdapter
+  const profileId = SELECTED_DIARIZATION_PROFILE.selectedProfile
+
+  let analysisRunId: string | null = null
+  let diarizationRunId: string | null = null
+
+  try {
+    const segments = await loadTipTranscriptSegments(serviceRunId)
+    const sourceHashes = computeSourceHashes(recording, segments)
+
+    // Snapshot reviewer turns from the CURRENT run BEFORE we open a new
+    // diarization run (which would supersede CURRENT and hide those turns).
+    const priorReviewer = await listReviewerTurnsForCurrentRun(serviceRunId)
+    const { preserve, stale } = partitionReviewerTurns(priorReviewer, segments)
+
+    // Provenance envelope reuses transcriptRepository.startAnalysisRun.
+    const analysis = await transcriptRepository.startAnalysisRun({
+      serviceRunId,
+      featureId: SPEAKER_DIARIZE_FEATURE_ID,
+      taskId: SPEAKER_DIARIZE_TASK_ID,
+      configVersion: SPEAKER_DIARIZE_CONFIG_VERSION,
+      schemaVersion: '1',
+      sourceHashes: {
+        ...sourceHashes,
+        profileId,
+        regenerate: options.regenerate ? 'true' : 'false'
+      }
+    })
+    analysisRunId = analysis.id
+
+    const diarizationRun = await startDiarizationRun({
+      serviceRunId,
+      recordingId: recording.recordingId,
+      profileId,
+      analysisRunId,
+      sourceHashes
+    })
+    diarizationRunId = diarizationRun.id
+
+    if (controller.signal.aborted) {
+      throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
+    }
+    await waitUntilQuiet(controller)
+
+    const adapterInput: DiarizationAdapterInput = {
+      serviceRunId,
+      recording: {
+        recordingId: recording.recordingId,
+        fileName: recording.fileName,
+        serviceRunId: recording.serviceRunId,
+        sampleRate: recording.sampleRate,
+        channelCount: recording.channelCount,
+        sampleCount: recording.sampleCount,
+        finalizedAt: recording.finalizedAt ?? new Date().toISOString()
+      },
+      transcriptSegments: toAdapterSegments(segments),
+      signal: controller.signal,
+      yieldIfBusy: () => waitUntilQuiet(controller)
+    }
+
+    const output: DiarizationAdapterOutput = await adapter.run(adapterInput)
+
+    if (controller.signal.aborted) {
+      throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
+    }
+
+    const finalRun = await completeDiarizationRun(diarizationRun.id, {
+      status: 'COMPLETE',
+      clusters: output.clusters,
+      turns: output.turns,
+      preserveReviewerTurns: preserve,
+      staleReviewerTurns: stale
+    })
+
+    await transcriptRepository.completeAnalysisRun(analysisRunId, 'COMPLETE')
+
+    const summary = await summarizeDiarizationRun(finalRun.id)
+    return { status: 'ok', run: finalRun, summary: summary ?? undefined }
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === 'AbortError'
+    const outcomeStatus: DiarizationRunOutcome['status'] = aborted ? 'cancelled' : 'failed'
+    const message = err instanceof Error ? err.message : String(err)
+
+    if (diarizationRunId) {
+      await completeDiarizationRun(diarizationRunId, {
+        status: aborted ? 'CANCELLED' : 'FAILED',
+        failureReason: message
+      }).catch(() => undefined)
+    }
+    if (analysisRunId) {
+      await transcriptRepository
+        .completeAnalysisRun(analysisRunId, aborted ? 'CANCELLED' : 'FAILED', message)
+        .catch(() => undefined)
+    }
+    return { status: outcomeStatus, reason: message }
+  } finally {
+    clearRunController(serviceRunId, controller)
+  }
+}
+
+/** Post-service schedule — never blocks the caller. */
+export function scheduleDiarizationForRun(serviceRunId: string): void {
+  scheduleChain = scheduleChain
+    .then(async () => {
+      try {
+        await runDiarizationOnce(serviceRunId)
+      } catch {
+        // Diarization must never block endRun.
+      }
+    })
+    .catch(() => undefined)
+}
+
+/** Operator regenerate — awaited so IPC can return the outcome. */
+export async function regenerateDiarizationForRun(
+  serviceRunId: string,
+  options: { adapter?: DiarizationAdapter } = {}
+): Promise<DiarizationRunOutcome> {
+  const outcome = await runDiarizationOnce(serviceRunId, { ...options, regenerate: true })
+  return outcome
+}
+
+/** Cancel in-flight diarization for a run. */
+export function cancelDiarizationForRun(serviceRunId: string): boolean {
+  const controller = controllersByRun.get(serviceRunId)
+  if (!controller) return false
+  controller.abort()
+  controllersByRun.delete(serviceRunId)
+  return true
+}
+
+/** Explicit delete — used by operator IPC and cascade paths. */
+export async function deleteDiarizationForRun(
+  serviceRunId: string
+): Promise<{ runsDeleted: number; turnsDeleted: number; clustersDeleted: number }> {
+  return purgeDiarizationForRun(serviceRunId)
+}
+
+/** Read helpers. */
+export async function getCurrentDiarizationRun(
+  serviceRunId: string
+): Promise<DiarizationRun | null> {
+  return getLatestDiarizationRun(serviceRunId)
+}
+
+export async function listDiarizationTurns(
+  diarizationRunId: string,
+  options?: { limit?: number; offset?: number }
+): Promise<SpeakerTurn[]> {
+  return listTurnsForRun(diarizationRunId, options)
+}
+
+export async function listDiarizationClusters(
+  diarizationRunId: string
+): Promise<Awaited<ReturnType<typeof listClustersForRun>>> {
+  return listClustersForRun(diarizationRunId)
+}
+
+export async function getDiarizationSummary(
+  serviceRunId: string
+): Promise<DiarizationRunSummary | null> {
+  const run = await getLatestDiarizationRun(serviceRunId)
+  if (!run) return null
+  return summarizeDiarizationRun(run.id)
+}
+
+/** Await in-flight scheduling (tests + endRun). */
+export async function flushDiarization(): Promise<void> {
+  await scheduleChain
+}
+
+export function resetDiarizationHostForTests(): void {
+  for (const controller of controllersByRun.values()) {
+    controller.abort()
+  }
+  controllersByRun.clear()
+  scheduleChain = Promise.resolve()
+}
+
+/**
+ * Test-only accessor. Never used in production — exposed so the host tests
+ * can verify pause/resume behaviour during live yield.
+ */
+export function isControllerPausedForTests(serviceRunId: string): boolean {
+  const controller = controllersByRun.get(serviceRunId) as RunController | undefined
+  return Boolean(controller?.paused)
+}
+
+// Re-export attach helper for tests + admin scripts that want the raw envelope.
+export { attachAnalysisRunId }

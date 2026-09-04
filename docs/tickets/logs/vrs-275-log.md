@@ -162,3 +162,11 @@ Unit adapters + gates + profile invariants; fixture byte parity; leakGuard; type
 **Security review:** PASS (no medium+). Synthetic-only corpus; live disabled;
 real_model cannot fabricate PASS; harness excluded from electron-builder;
 leakGuard meaningful for fetch on CI path.
+
+## Completion summary
+
+Shipped one-pass PR #195 (`6482e39` merge). Offline diarization benchmark +
+`SELECTED_DIARIZATION_PROFILE` freeze to `manual_baseline`; live diarization
+disabled; real-model lane UNAVAILABLE/BLOCKED. Bugbot DER music false-alarm fix
+and Prettierignore for byte-stable fixture included. Next: VRS-276 production
+integration of `manual_baseline` only.

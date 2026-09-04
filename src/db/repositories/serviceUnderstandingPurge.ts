@@ -15,10 +15,14 @@ import {
   topicDetectionVersions
 } from '../schema'
 import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
+import { purgeDiarizationForRun } from './diarizationRepository'
 
 export async function purgeServiceUnderstandingForRun(serviceRunId: string): Promise<{
   derivedVersionsDeleted: number
   archiveSearchCleared: boolean
+  diarizationRunsDeleted: number
+  diarizationTurnsDeleted: number
+  diarizationClustersDeleted: number
 }> {
   const db = getDb()
   const derived = db.transaction((tx) => {
@@ -56,5 +60,13 @@ export async function purgeServiceUnderstandingForRun(serviceRunId: string): Pro
   })
 
   cascadeArchiveSearchIndexesForRun(serviceRunId)
-  return { ...derived, archiveSearchCleared: true }
+  // VRS-276: purge diarization runs + turns + clusters cascade off the same service run.
+  const diarization = await purgeDiarizationForRun(serviceRunId)
+  return {
+    ...derived,
+    archiveSearchCleared: true,
+    diarizationRunsDeleted: diarization.runsDeleted,
+    diarizationTurnsDeleted: diarization.turnsDeleted,
+    diarizationClustersDeleted: diarization.clustersDeleted
+  }
 }

@@ -33,6 +33,10 @@ import {
   scheduleFactExtractionForRun
 } from '../../serviceUnderstanding/serviceFactsHost'
 import { flushNotes, scheduleNotesForRun } from '../../serviceUnderstanding/serviceNotesHost'
+import {
+  flushDiarization,
+  scheduleDiarizationForRun
+} from '../../speakerDiarization/speakerDiarizationHost'
 import { planSnapshotItemInputSchema } from '../../../shared/serviceUnderstanding/planActual'
 import {
   onStructuredGenerationServiceRunEnded,
@@ -202,6 +206,10 @@ export function registerServiceEventsHandlers(): void {
       await flushFactExtractions()
       scheduleNotesForRun(runId)
       await flushNotes()
+      // VRS-276: post-service diarization runs AFTER notes and BEFORE the
+      // SAVE_LOCAL prune so retention purges can also cascade diarization.
+      scheduleDiarizationForRun(runId)
+      await flushDiarization()
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')

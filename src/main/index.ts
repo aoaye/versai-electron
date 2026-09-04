@@ -72,6 +72,14 @@ app.whenReady().then(async () => {
     } catch (err) {
       console.warn('[transcript-persist] startup retention reconcile failed', err)
     }
+    // VRS-276: close any diarization runs left RUNNING by an interrupted service run.
+    try {
+      const { closeOpenDiarizationRunsForInterruptedRuns } =
+        await import('./speakerDiarization/speakerDiarizationHost')
+      await closeOpenDiarizationRunsForInterruptedRuns()
+    } catch (err) {
+      console.warn('[speaker-diarization] startup close-open reconcile failed', err)
+    }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)

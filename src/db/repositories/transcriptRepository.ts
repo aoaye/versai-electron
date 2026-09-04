@@ -412,13 +412,19 @@ export async function deleteTranscriptForRun(serviceRunId: string): Promise<{
   analysisDeleted: number
   derivedVersionsDeleted: number
   archiveSearchCleared: boolean
+  diarizationRunsDeleted: number
+  diarizationTurnsDeleted: number
+  diarizationClustersDeleted: number
 }> {
   const derived = await purgeServiceUnderstandingForRun(serviceRunId)
   const transcript = await purgeTranscriptPrivateContent(serviceRunId)
   return {
     ...transcript,
     derivedVersionsDeleted: derived.derivedVersionsDeleted,
-    archiveSearchCleared: derived.archiveSearchCleared
+    archiveSearchCleared: derived.archiveSearchCleared,
+    diarizationRunsDeleted: derived.diarizationRunsDeleted,
+    diarizationTurnsDeleted: derived.diarizationTurnsDeleted,
+    diarizationClustersDeleted: derived.diarizationClustersDeleted
   }
 }
 
