@@ -1619,10 +1619,11 @@ packaged-OS DEFER until operator-recorded. Shipped PR #191.
 > consented enrollment, bounded adaptation profiles, and privacy/accuracy/deletion gates. Core path:
 > VRS-275 → VRS-276 → VRS-277 → VRS-278 → VRS-279 → VRS-280/281 → VRS-282.
 
-### VRS-275 — Benchmark post-service speaker diarization profiles
+### VRS-275 — Benchmark post-service speaker diarization profiles (In progress)
 
 Build a consented/licence-safe benchmark for post-service diarization over retained VRS-141
-recordings aligned to VRS-218 transcript segments.
+recordings aligned to VRS-218 transcript segments. One-pass: VRS-268-shaped harness + selected
+profile freeze; live diarization disabled; real-model lane honestly BLOCKED/UNAVAILABLE.
 
 ### VRS-276 — Integrate post-service speaker diarization with transcript evidence
 
