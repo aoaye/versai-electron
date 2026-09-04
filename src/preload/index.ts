@@ -169,7 +169,25 @@ const api: VersaiAPI = {
     search: (input) => ipcRenderer.invoke('serviceArchive:search', input),
     cancelSearch: (requestId) => ipcRenderer.invoke('serviceArchive:cancelSearch', requestId),
     listServices: (options) => ipcRenderer.invoke('serviceArchive:listServices', options ?? {}),
-    getService: (serviceRunId) => ipcRenderer.invoke('serviceArchive:getService', serviceRunId)
+    getService: (serviceRunId) => ipcRenderer.invoke('serviceArchive:getService', serviceRunId),
+    listSavedQueries: () => ipcRenderer.invoke('serviceArchive:listSavedQueries'),
+    getSavedQuery: (id) => ipcRenderer.invoke('serviceArchive:getSavedQuery', id),
+    createSavedQuery: (input) => ipcRenderer.invoke('serviceArchive:createSavedQuery', input),
+    updateSavedQuery: (input) => ipcRenderer.invoke('serviceArchive:updateSavedQuery', input),
+    deleteSavedQuery: (id) => ipcRenderer.invoke('serviceArchive:deleteSavedQuery', id),
+    reopenSavedQuery: (id) => ipcRenderer.invoke('serviceArchive:reopenSavedQuery', id),
+    listCollections: () => ipcRenderer.invoke('serviceArchive:listCollections'),
+    getCollection: (id) => ipcRenderer.invoke('serviceArchive:getCollection', id),
+    createCollection: (input) => ipcRenderer.invoke('serviceArchive:createCollection', input),
+    updateCollection: (input) => ipcRenderer.invoke('serviceArchive:updateCollection', input),
+    deleteCollection: (id) => ipcRenderer.invoke('serviceArchive:deleteCollection', id),
+    addCollectionItem: (input) => ipcRenderer.invoke('serviceArchive:addCollectionItem', input),
+    updateCollectionItem: (input) =>
+      ipcRenderer.invoke('serviceArchive:updateCollectionItem', input),
+    removeCollectionItem: (itemId) =>
+      ipcRenderer.invoke('serviceArchive:removeCollectionItem', itemId),
+    reorderCollection: (input) => ipcRenderer.invoke('serviceArchive:reorderCollection', input),
+    exportCollection: (input) => ipcRenderer.invoke('serviceArchive:exportCollection', input)
   },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),

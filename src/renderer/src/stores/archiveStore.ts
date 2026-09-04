@@ -15,12 +15,17 @@
 import { create } from 'zustand'
 import type {
   ArchivedServiceSummary,
+  ArchiveCollection,
+  ArchiveCollectionItem,
+  ArchiveEvidenceRef,
   ArchiveSearchFacetBucket,
   ArchiveSearchFilters,
   ArchiveSearchHit,
   ArchiveSearchPartialState,
   ArchiveSearchResult,
-  ArchiveSourceKey
+  ArchiveSourceKey,
+  ExportScope,
+  SavedArchiveQuery
 } from '../../../shared/serviceArchive'
 import { ARCHIVE_SOURCE_KEYS } from '../../../shared/serviceArchive'
 import type {
@@ -48,13 +53,33 @@ function draftToApiFilters(draft: ArchiveSearchDraftFilters): ArchiveSearchFilte
   }
 }
 
-export type ArchiveActionKind = 'delete' | 'export-md' | 'export-json' | 'reindex'
+export type ArchiveActionKind =
+  | 'delete'
+  | 'export-md'
+  | 'export-json'
+  | 'reindex'
+  | 'export-collection-self-contained'
 
 export interface ArchiveConfirmation {
   kind: ArchiveActionKind
   serviceRunId: string
   runLabel: string
   sourceKeys?: readonly ArchiveSourceKey[]
+  /** Populated for `export-collection-self-contained`. */
+  collectionId?: string
+  collectionName?: string
+  exportFormat?: 'markdown' | 'json'
+}
+
+export interface ArchiveCollectionWithItems {
+  collection: ArchiveCollection
+  items: ArchiveCollectionItem[]
+}
+
+export interface AddToCollectionInput {
+  collectionId: string
+  ref: ArchiveEvidenceRef
+  manualNote?: string | null
 }
 
 export interface ArchiveIndexChrome {
@@ -107,6 +132,24 @@ export interface ArchiveStoreState {
   /** Latest transient action feedback (success/error). Cleared by the UI. */
   actionNotice: { message: string; tone: 'success' | 'danger' | 'info' } | null
 
+  /* --------------- Saved queries (VRS-272) --------------- */
+  savedQueries: SavedArchiveQuery[]
+  savedQueriesLoading: boolean
+  savedQueriesError: string | null
+  /** ID of the saved query whose search state is currently loaded, if any. */
+  activeSavedQueryId: string | null
+  /** True while the save/rename dialog is open. */
+  savedQueryDialogOpen: boolean
+
+  /* ----------------- Collections (VRS-272) ---------------- */
+  collections: ArchiveCollection[]
+  collectionsLoading: boolean
+  collectionsError: string | null
+  selectedCollectionId: string | null
+  selectedCollection: ArchiveCollectionWithItems | null
+  selectedCollectionLoading: boolean
+  selectedCollectionError: string | null
+
   /* -------------------------- Actions -------------------------- */
   refreshBrowse: () => Promise<void>
   selectService: (serviceRunId: string | null) => Promise<void>
@@ -140,6 +183,34 @@ export interface ArchiveStoreState {
   exportNotesJsonForRun: (serviceRunId: string) => Promise<boolean>
 
   setActionNotice: (notice: { message: string; tone: 'success' | 'danger' | 'info' } | null) => void
+
+  /* -------------- Saved queries (VRS-272) -------------- */
+  refreshSavedQueries: () => Promise<void>
+  openSavedQueryDialog: () => void
+  closeSavedQueryDialog: () => void
+  createSavedQuery: (name: string) => Promise<SavedArchiveQuery | null>
+  applySavedQuery: (id: string) => Promise<boolean>
+  deleteSavedQuery: (id: string) => Promise<boolean>
+
+  /* --------------- Collections (VRS-272) --------------- */
+  refreshCollections: () => Promise<void>
+  selectCollection: (id: string | null) => Promise<void>
+  createCollection: (name: string, description?: string | null) => Promise<ArchiveCollection | null>
+  renameCollection: (id: string, name: string) => Promise<boolean>
+  deleteCollection: (id: string) => Promise<boolean>
+  addRefToCollection: (
+    input: AddToCollectionInput
+  ) => Promise<'added' | 'already_present' | 'error'>
+  updateCollectionItemNote: (itemId: string, manualNote: string | null) => Promise<boolean>
+  removeCollectionItem: (itemId: string) => Promise<boolean>
+  reorderCollectionItems: (collectionId: string, itemIds: readonly string[]) => Promise<boolean>
+  exportCollectionMarkdown: (collectionId: string, scope: ExportScope) => Promise<boolean>
+  exportCollectionJson: (collectionId: string, scope: ExportScope) => Promise<boolean>
+  /** Called by the confirm dialog for self-contained exports. */
+  confirmSelfContainedExport: (
+    collectionId: string,
+    format: 'markdown' | 'json'
+  ) => Promise<boolean>
 }
 
 const EMPTY_INDEX_CHROME: ArchiveIndexChrome = {
@@ -194,6 +265,20 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
 
   pendingConfirmation: null,
   actionNotice: null,
+
+  savedQueries: [],
+  savedQueriesLoading: false,
+  savedQueriesError: null,
+  activeSavedQueryId: null,
+  savedQueryDialogOpen: false,
+
+  collections: [],
+  collectionsLoading: false,
+  collectionsError: null,
+  selectedCollectionId: null,
+  selectedCollection: null,
+  selectedCollectionLoading: false,
+  selectedCollectionError: null,
 
   /* --------------------------- Browse --------------------------- */
   refreshBrowse: async () => {
@@ -279,19 +364,30 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
     }),
 
   /* --------------------------- Search --------------------------- */
-  setSearchText: (text) => set({ searchText: text }),
+  setSearchText: (text) =>
+    set((state) => ({
+      searchText: text,
+      // Manual edits detach the export from a previously applied saved query.
+      activeSavedQueryId: text === state.searchText ? state.activeSavedQueryId : null
+    })),
 
   setSearchFilter: (key, value) =>
-    set((state) => ({ searchFilters: { ...state.searchFilters, [key]: value } })),
+    set((state) => ({
+      searchFilters: { ...state.searchFilters, [key]: value },
+      activeSavedQueryId: null
+    })),
 
   toggleSourceKeyFilter: (key) =>
     set((state) => {
       const current = state.searchFilters.sourceKeys
       const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key]
-      return { searchFilters: { ...state.searchFilters, sourceKeys: next } }
+      return {
+        searchFilters: { ...state.searchFilters, sourceKeys: next },
+        activeSavedQueryId: null
+      }
     }),
 
-  clearSearchFilters: () => set({ searchFilters: emptyDraftFilters() }),
+  clearSearchFilters: () => set({ searchFilters: emptyDraftFilters(), activeSavedQueryId: null }),
 
   runSearch: async () => {
     const { searchText, searchFilters } = get()
@@ -420,6 +516,7 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       searchFacets: { sourceKey: [], serviceRunId: [] },
       searchError: null,
       selectedHitChunkId: null,
+      activeSavedQueryId: null,
       searchRequestSeq: get().searchRequestSeq + 1
     }),
 
@@ -514,6 +611,9 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
         return get().exportNotesJsonForRun(pending.serviceRunId)
       case 'reindex':
         return get().enqueueReindex(pending.serviceRunId, pending.sourceKeys)
+      case 'export-collection-self-contained':
+        if (!pending.collectionId || !pending.exportFormat) return false
+        return get().confirmSelfContainedExport(pending.collectionId, pending.exportFormat)
       default:
         return false
     }
@@ -622,5 +722,541 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
     }
   },
 
-  setActionNotice: (notice) => set({ actionNotice: notice })
+  setActionNotice: (notice) => set({ actionNotice: notice }),
+
+  /* -------------------- Saved queries (VRS-272) -------------------- */
+  refreshSavedQueries: async () => {
+    set({ savedQueriesLoading: true, savedQueriesError: null })
+    try {
+      const res = await window.api.serviceArchive.listSavedQueries()
+      if (!res.success) {
+        set({
+          savedQueriesLoading: false,
+          savedQueriesError: res.error?.message ?? 'Failed to load saved queries'
+        })
+        return
+      }
+      set({ savedQueries: res.data ?? [], savedQueriesLoading: false })
+    } catch (err) {
+      set({
+        savedQueriesLoading: false,
+        savedQueriesError: err instanceof Error ? err.message : 'Failed to load saved queries'
+      })
+    }
+  },
+
+  openSavedQueryDialog: () => set({ savedQueryDialogOpen: true }),
+  closeSavedQueryDialog: () => set({ savedQueryDialogOpen: false }),
+
+  createSavedQuery: async (name) => {
+    const trimmed = name.trim()
+    if (trimmed.length === 0) {
+      set({
+        actionNotice: { message: 'Saved query name must not be empty.', tone: 'danger' }
+      })
+      return null
+    }
+    const { searchText, searchFilters } = get()
+    try {
+      const res = await window.api.serviceArchive.createSavedQuery({
+        name: trimmed,
+        text: searchText.trim(),
+        filters: draftToApiFilters(searchFilters)
+      })
+      if (!res.success || !res.data) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to save query.',
+            tone: 'danger'
+          }
+        })
+        return null
+      }
+      await get().refreshSavedQueries()
+      set({
+        activeSavedQueryId: res.data.id,
+        savedQueryDialogOpen: false,
+        actionNotice: { message: `Saved query "${trimmed}".`, tone: 'success' }
+      })
+      return res.data
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to save query.',
+          tone: 'danger'
+        }
+      })
+      return null
+    }
+  },
+
+  applySavedQuery: async (id) => {
+    try {
+      const res = await window.api.serviceArchive.reopenSavedQuery(id)
+      if (!res.success || !res.data) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to load saved query.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      const outcome = res.data
+      if (!outcome.ok) {
+        set({
+          actionNotice: {
+            message:
+              outcome.code === 'incompatible_version'
+                ? `Saved query is incompatible with this app version (${outcome.message}).`
+                : outcome.message,
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      const inputs = outcome.value
+      const draft: ArchiveSearchDraftFilters = {
+        sourceKeys: inputs.filters.sourceKeys ? [...inputs.filters.sourceKeys] : [],
+        dateFrom: inputs.filters.dateFrom ?? null,
+        dateTo: inputs.filters.dateTo ?? null
+      }
+      set({
+        searchText: inputs.text,
+        searchFilters: draft,
+        activeSavedQueryId: outcome.savedQueryId,
+        actionNotice: { message: 'Saved query loaded.', tone: 'info' }
+      })
+      await get().runSearch()
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to load saved query.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  deleteSavedQuery: async (id) => {
+    try {
+      const res = await window.api.serviceArchive.deleteSavedQuery(id)
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to delete saved query.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      await get().refreshSavedQueries()
+      if (get().activeSavedQueryId === id) set({ activeSavedQueryId: null })
+      set({ actionNotice: { message: 'Saved query deleted.', tone: 'success' } })
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to delete saved query.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  /* -------------------- Collections (VRS-272) -------------------- */
+  refreshCollections: async () => {
+    set({ collectionsLoading: true, collectionsError: null })
+    try {
+      const res = await window.api.serviceArchive.listCollections()
+      if (!res.success) {
+        set({
+          collectionsLoading: false,
+          collectionsError: res.error?.message ?? 'Failed to load collections.'
+        })
+        return
+      }
+      set({ collections: res.data ?? [], collectionsLoading: false })
+      const selected = get().selectedCollectionId
+      if (selected && !(res.data ?? []).some((c) => c.id === selected)) {
+        set({
+          selectedCollectionId: null,
+          selectedCollection: null,
+          selectedCollectionError: null
+        })
+      }
+    } catch (err) {
+      set({
+        collectionsLoading: false,
+        collectionsError: err instanceof Error ? err.message : 'Failed to load collections.'
+      })
+    }
+  },
+
+  selectCollection: async (id) => {
+    if (id == null) {
+      set({
+        selectedCollectionId: null,
+        selectedCollection: null,
+        selectedCollectionError: null
+      })
+      return
+    }
+    set({
+      selectedCollectionId: id,
+      selectedCollectionLoading: true,
+      selectedCollectionError: null,
+      selectedCollection: null
+    })
+    try {
+      const res = await window.api.serviceArchive.getCollection(id)
+      if (get().selectedCollectionId !== id) return
+      if (!res.success) {
+        set({
+          selectedCollectionLoading: false,
+          selectedCollectionError: res.error?.message ?? 'Failed to load collection.'
+        })
+        return
+      }
+      const data = res.data ?? { collection: null, items: [] }
+      if (!data.collection) {
+        set({
+          selectedCollectionLoading: false,
+          selectedCollectionError: 'Collection is no longer available.',
+          selectedCollection: null
+        })
+        return
+      }
+      set({
+        selectedCollectionLoading: false,
+        selectedCollection: {
+          collection: data.collection,
+          items: [...data.items]
+        }
+      })
+    } catch (err) {
+      if (get().selectedCollectionId !== id) return
+      set({
+        selectedCollectionLoading: false,
+        selectedCollectionError: err instanceof Error ? err.message : 'Failed to load collection.'
+      })
+    }
+  },
+
+  createCollection: async (name, description) => {
+    const trimmed = name.trim()
+    if (trimmed.length === 0) {
+      set({
+        actionNotice: { message: 'Collection name must not be empty.', tone: 'danger' }
+      })
+      return null
+    }
+    try {
+      const res = await window.api.serviceArchive.createCollection({
+        name: trimmed,
+        description: description ?? null
+      })
+      if (!res.success || !res.data) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to create collection.',
+            tone: 'danger'
+          }
+        })
+        return null
+      }
+      await get().refreshCollections()
+      set({
+        actionNotice: { message: `Collection "${trimmed}" created.`, tone: 'success' }
+      })
+      return res.data
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to create collection.',
+          tone: 'danger'
+        }
+      })
+      return null
+    }
+  },
+
+  renameCollection: async (id, name) => {
+    try {
+      const res = await window.api.serviceArchive.updateCollection({ id, name })
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to rename collection.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      await get().refreshCollections()
+      if (get().selectedCollectionId === id) await get().selectCollection(id)
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to rename collection.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  deleteCollection: async (id) => {
+    try {
+      const res = await window.api.serviceArchive.deleteCollection(id)
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to delete collection.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      await get().refreshCollections()
+      if (get().selectedCollectionId === id) {
+        set({ selectedCollectionId: null, selectedCollection: null })
+      }
+      set({ actionNotice: { message: 'Collection deleted.', tone: 'success' } })
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to delete collection.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  addRefToCollection: async (input) => {
+    try {
+      const res = await window.api.serviceArchive.addCollectionItem({
+        collectionId: input.collectionId,
+        ref: input.ref,
+        manualNote: input.manualNote ?? null
+      })
+      if (!res.success || !res.data) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to add evidence to collection.',
+            tone: 'danger'
+          }
+        })
+        return 'error'
+      }
+      // Refresh collection view + list.
+      await Promise.all([
+        get().refreshCollections(),
+        get().selectedCollectionId === input.collectionId
+          ? get().selectCollection(input.collectionId)
+          : Promise.resolve()
+      ])
+      const outcome = res.data.status
+      set({
+        actionNotice:
+          outcome === 'added'
+            ? { message: 'Evidence added to collection.', tone: 'success' }
+            : { message: 'This evidence is already in the collection.', tone: 'info' }
+      })
+      return outcome
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to add evidence to collection.',
+          tone: 'danger'
+        }
+      })
+      return 'error'
+    }
+  },
+
+  updateCollectionItemNote: async (itemId, manualNote) => {
+    try {
+      const res = await window.api.serviceArchive.updateCollectionItem({
+        itemId,
+        manualNote
+      })
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to update note.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      const selected = get().selectedCollectionId
+      if (selected) await get().selectCollection(selected)
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to update note.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  removeCollectionItem: async (itemId) => {
+    try {
+      const res = await window.api.serviceArchive.removeCollectionItem(itemId)
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to remove item.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      const selected = get().selectedCollectionId
+      if (selected) await get().selectCollection(selected)
+      await get().refreshCollections()
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to remove item.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  reorderCollectionItems: async (collectionId, itemIds) => {
+    try {
+      const res = await window.api.serviceArchive.reorderCollection({
+        collectionId,
+        itemIds: [...itemIds]
+      })
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Failed to reorder items.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      if (get().selectedCollectionId === collectionId) {
+        await get().selectCollection(collectionId)
+      }
+      return true
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Failed to reorder items.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
+  exportCollectionMarkdown: async (collectionId, scope) => {
+    if (scope === 'self_contained') {
+      const collection = get().collections.find((c) => c.id === collectionId)
+      set({
+        pendingConfirmation: {
+          kind: 'export-collection-self-contained',
+          serviceRunId: collectionId,
+          runLabel: collection?.name ?? collectionId,
+          collectionId,
+          collectionName: collection?.name ?? collectionId,
+          exportFormat: 'markdown'
+        }
+      })
+      return true
+    }
+    return runCollectionExport(get, set, collectionId, 'markdown', 'reference_only')
+  },
+
+  exportCollectionJson: async (collectionId, scope) => {
+    if (scope === 'self_contained') {
+      const collection = get().collections.find((c) => c.id === collectionId)
+      set({
+        pendingConfirmation: {
+          kind: 'export-collection-self-contained',
+          serviceRunId: collectionId,
+          runLabel: collection?.name ?? collectionId,
+          collectionId,
+          collectionName: collection?.name ?? collectionId,
+          exportFormat: 'json'
+        }
+      })
+      return true
+    }
+    return runCollectionExport(get, set, collectionId, 'json', 'reference_only')
+  },
+
+  confirmSelfContainedExport: async (collectionId, format) => {
+    return runCollectionExport(get, set, collectionId, format, 'self_contained')
+  }
 }))
+
+async function runCollectionExport(
+  get: () => ArchiveStoreState,
+  set: (
+    partial: Partial<ArchiveStoreState> | ((state: ArchiveStoreState) => Partial<ArchiveStoreState>)
+  ) => void,
+  collectionId: string,
+  format: 'markdown' | 'json',
+  scope: ExportScope
+): Promise<boolean> {
+  try {
+    const activeSavedQueryId = get().activeSavedQueryId
+    const res = await window.api.serviceArchive.exportCollection({
+      collectionId,
+      format,
+      scope,
+      savedQueryId: activeSavedQueryId ?? null
+    })
+    if (!res.success || !res.data) {
+      set({
+        actionNotice: {
+          message: res.error?.message ?? 'Collection export failed.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+    const { filename, mimeType, contents, missingRefCount, privateTextRedacted } = res.data
+    const downloaded = downloadTextInBrowser(filename, contents, mimeType)
+    const scopeLabel = scope === 'self_contained' ? 'Self-contained' : 'Reference-only'
+    const parts = [`${scopeLabel} export ready.`]
+    if (missingRefCount > 0) parts.push(`${missingRefCount} missing ref(s) marked.`)
+    if (privateTextRedacted > 0)
+      parts.push(`${privateTextRedacted} item(s) had private text redacted (mayExport = false).`)
+    set({
+      actionNotice: downloaded
+        ? { message: parts.join(' '), tone: 'success' }
+        : {
+            message: 'Export prepared but browser download was blocked.',
+            tone: 'info'
+          }
+    })
+    return downloaded
+  } catch (err) {
+    set({
+      actionNotice: {
+        message: err instanceof Error ? err.message : 'Collection export failed.',
+        tone: 'danger'
+      }
+    })
+    return false
+  }
+}

@@ -9,6 +9,9 @@ import { ArchiveResultsList } from './ArchiveResultsList'
 import { ArchiveServiceDetail } from './ArchiveServiceDetail'
 import { ArchiveIndexStatus } from './ArchiveIndexStatus'
 import { ArchiveConfirmDialog } from './ArchiveConfirmDialog'
+import { ArchiveSaveQueryDialog } from './ArchiveSaveQueryDialog'
+import { ArchiveSavedQueriesPanel } from './ArchiveSavedQueriesPanel'
+import { ArchiveCollectionsPanel } from './ArchiveCollectionsPanel'
 import { archiveServiceTitle } from './labels'
 import type { ArchivedServiceSummary } from '../../../../shared/serviceArchive'
 
@@ -287,6 +290,14 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
         </section>
       </div>
 
+      <div
+        className="mt-2xs grid gap-2xs @[820px]:grid-cols-2"
+        data-testid="archive-workspace-side-panels"
+      >
+        <ArchiveSavedQueriesPanel />
+        <ArchiveCollectionsPanel selectedHit={selectedHit} />
+      </div>
+
       <ArchiveIndexStatus chrome={indexChrome} onReconcile={() => void reconcileIndex()} />
 
       <ArchiveConfirmDialog
@@ -294,6 +305,7 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
         onCancel={closeConfirmation}
         onConfirm={() => void confirmPending()}
       />
+      <ArchiveSaveQueryDialog />
     </div>
   )
 }

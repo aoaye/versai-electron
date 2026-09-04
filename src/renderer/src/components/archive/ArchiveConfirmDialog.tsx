@@ -12,7 +12,8 @@ const TITLES: Record<ArchiveActionKind, string> = {
   delete: 'Delete archived data?',
   'export-md': 'Export notes as Markdown?',
   'export-json': 'Export notes as JSON?',
-  reindex: 'Reindex archive sources?'
+  reindex: 'Reindex archive sources?',
+  'export-collection-self-contained': 'Include private source text in export?'
 }
 
 function describe(pending: ArchiveConfirmation): React.ReactNode {
@@ -53,6 +54,22 @@ function describe(pending: ArchiveConfirmation): React.ReactNode {
         </p>
       )
     }
+    case 'export-collection-self-contained': {
+      const format = pending.exportFormat === 'markdown' ? 'Markdown' : 'JSON'
+      return (
+        <>
+          <p>
+            Include resolved private source text in the {format} export of
+            <span className="font-semibold text-text-primary"> {pending.collectionName}</span>?
+          </p>
+          <p className="mt-xs text-[10px] text-text-muted">
+            Reference-only exports never carry private transcript text. Self-contained exports embed
+            source text for items whose archive allows export. The scope is recorded in the
+            manifest. Exports are always local — nothing is uploaded.
+          </p>
+        </>
+      )
+    }
     default:
       return null
   }
@@ -86,7 +103,9 @@ export function ArchiveConfirmDialog({
               ? 'Delete'
               : pending.kind === 'reindex'
                 ? 'Enqueue'
-                : 'Export'}
+                : pending.kind === 'export-collection-self-contained'
+                  ? 'Export with private text'
+                  : 'Export'}
           </Button>
         </div>
       }

@@ -8,6 +8,7 @@ import { ServiceReviewEvidenceInspector } from '../serviceReview/ServiceReviewEv
 import type { ReviewSelection } from '../../stores/serviceReviewStore'
 import type { VersaiServiceArchiveServiceDetail } from '../../../../shared/ipc/versaiApi'
 import type { ArchivedServiceSummary, ArchiveSearchHit } from '../../../../shared/serviceArchive'
+import { useArchiveStore } from '../../stores/archiveStore'
 import {
   ARCHIVE_LIFECYCLE_LABEL,
   ARCHIVE_RETENTION_LABEL,
@@ -255,17 +256,7 @@ export function ArchiveServiceDetail({
             >
               Delete…
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 text-[9px]"
-              disabled
-              aria-label="Save this query to a collection (coming in VRS-272)"
-              title="Save query — coming in VRS-272"
-            >
-              Save query…
-            </Button>
+            <SaveQueryButton />
           </div>
         </div>
       </header>
@@ -354,5 +345,33 @@ export function ArchiveServiceDetail({
         Evidence refs: {evidenceCount} · Cascade on delete: {cascadeTargets}
       </footer>
     </section>
+  )
+}
+
+function SaveQueryButton(): React.ReactElement {
+  const openDialog = useArchiveStore((s) => s.openSavedQueryDialog)
+  const hasSearchText = useArchiveStore((s) => s.searchText.trim().length > 0)
+  const filters = useArchiveStore((s) => s.searchFilters)
+  const hasFilters =
+    filters.sourceKeys.length > 0 || Boolean(filters.dateFrom) || Boolean(filters.dateTo)
+  const disabled = !hasSearchText && !hasFilters
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="h-6 text-[9px]"
+      disabled={disabled}
+      onClick={openDialog}
+      aria-label="Save current archive search as a saved query"
+      data-testid="archive-detail-save-query"
+      title={
+        disabled
+          ? 'Enter a search or select filters first.'
+          : 'Save the current search text + filters.'
+      }
+    >
+      Save query…
+    </Button>
   )
 }

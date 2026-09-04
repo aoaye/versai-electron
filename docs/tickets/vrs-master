@@ -1587,15 +1587,21 @@ Implement a main-process `ArchiveSearchService` that combines typed SQL filters,
 entity/reference matching, FTS, and the VRS-268 semantic profile through deterministic fusion.
 Shipped one-pass PR #187: hybrid search, IPC, pre-PR Bugbot fixes.
 
-### VRS-271 — Ship the local archive and service-detail workspace (In review)
+### VRS-271 — Ship the local archive and service-detail workspace (Complete)
 
 Add an Archive workspace with service list/grid, filters, facets, saved query state, search result
 groups, and a service-detail route reusing Epic 38 timeline/transcript/topic/note components.
+Shipped one-pass PR #188: Dockview Archive panel, catalogue IPC, search UI, Bugbot + build fixes.
 
-### VRS-272 — Add saved archive queries, collections, and evidence exports
+### VRS-272 — Add saved archive queries, collections, and evidence exports (In review)
 
 Add local saved queries and user-curated evidence collections containing stable references plus
-optional manual labels/notes.
+optional manual labels/notes. One-pass on branch `vrs-272`: shared schema (`savedQueries` +
+`collections` + `exportManifest` with pinned schema versions), migration `0034_archive_collections`,
+`archiveCollectionsRepository` with dedupe + deterministic sortOrder, `serviceArchive:*` IPC CRUD +
+export, `archiveStore` + Archive workspace panels (saved queries, collections, self-contained
+export confirm gate). Exports are reference-only by default; self-contained mode is gated by
+`mayExport` and recorded in the manifest.
 
 ### VRS-273 — Recover, migrate, reindex, and delete local archives safely
 

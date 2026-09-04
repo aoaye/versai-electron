@@ -182,3 +182,11 @@ Addressed Bugbot findings (security review: no medium+ issues):
    `selectedServiceRunId` has moved on.
 3. **Manual selection sticky** — clear `manualSelection` when `selectedHit` or
    `runId` changes so subsequent hits update the inspector.
+
+## Completion summary
+
+**PR:** https://github.com/aoaye/versai-electron/pull/188 (merged)
+
+Shipped the Archive Dockview workspace: browse catalogue IPC, session search/facets, virtualized results, service detail reusing Service Review evidence UI, scoped delete/export/reindex, and Live/Preview mutation invariant tests. Pre-PR fixes covered hit evidence resolution, stale `getService`, sticky selection, and keeping `node:crypto` chunker out of the renderer bundle so CI build passes.
+
+Persisted saved queries / collections / evidence-bundle exports deferred to VRS-272.

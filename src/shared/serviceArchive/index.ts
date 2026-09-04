@@ -97,3 +97,53 @@ export {
   type ArchiveSearchSemanticOutcome,
   type ArchiveSearchSource
 } from './archiveSearch'
+export {
+  SAVED_QUERY_SCHEMA_VERSION,
+  SAVED_QUERY_NAME_MAX_LEN,
+  SAVED_QUERY_MAX_PER_INSTALL,
+  savedArchiveQueryPayloadSchema,
+  saveArchiveQueryInputSchema,
+  updateArchiveQueryInputSchema,
+  reopenSavedArchiveQueryPayload,
+  savedArchiveQueriesEqual,
+  type ArchiveSearchQueryInputs,
+  type SavedArchiveQuery,
+  type SaveArchiveQueryInput,
+  type UpdateArchiveQueryInput,
+  type SavedArchiveQueryReopenResult
+} from './savedQueries'
+export {
+  COLLECTION_SCHEMA_VERSION,
+  COLLECTION_NAME_MAX_LEN,
+  COLLECTION_DESCRIPTION_MAX_LEN,
+  COLLECTION_MANUAL_NOTE_MAX_LEN,
+  COLLECTION_MAX_ITEMS,
+  COLLECTION_MAX_PER_INSTALL,
+  archiveEvidenceRefEquals,
+  archiveEvidenceRefIdentity,
+  createCollectionInputSchema,
+  updateCollectionInputSchema,
+  addCollectionItemInputSchema,
+  updateCollectionItemInputSchema,
+  reorderCollectionInputSchema,
+  type ArchiveCollection,
+  type ArchiveCollectionItem,
+  type AddCollectionItemInput,
+  type AddCollectionItemOutcome,
+  type UpdateCollectionItemInput,
+  type ReorderCollectionInput,
+  type CreateCollectionInput,
+  type UpdateCollectionInput
+} from './collections'
+export {
+  EXPORT_MANIFEST_SCHEMA_VERSION,
+  buildCollectionExportManifest,
+  buildEvidenceCitation,
+  renderCollectionExportJson,
+  renderCollectionExportMarkdown,
+  type CollectionExportManifest,
+  type ExportCollectionItem,
+  type ExportScope,
+  type ExportServiceMetadata,
+  type BuildCollectionExportManifestInput
+} from './exportManifest'

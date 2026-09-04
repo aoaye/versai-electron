@@ -1350,3 +1350,72 @@ export const archiveIngestJobs = sqliteTable(
     statusIdx: index('archive_ingest_jobs_status_idx').on(table.status)
   })
 )
+
+/** Saved archive search queries (VRS-272). Local-only. */
+export const archiveSavedQueries = sqliteTable(
+  'archive_saved_queries',
+  {
+    id: text('id').primaryKey(),
+    schemaVersion: integer('schema_version').notNull(),
+    name: text('name').notNull(),
+    text: text('text').notNull(),
+    filtersJson: text('filters_json').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    updatedAtIdx: index('archive_saved_queries_updated_at_idx').on(table.updatedAt),
+    nameUnique: uniqueIndex('archive_saved_queries_name_unique').on(table.name)
+  })
+)
+
+/** Curated evidence collections (VRS-272). */
+export const archiveCollections = sqliteTable(
+  'archive_collections',
+  {
+    id: text('id').primaryKey(),
+    schemaVersion: integer('schema_version').notNull(),
+    name: text('name').notNull(),
+    description: text('description'),
+    itemCount: integer('item_count').notNull().default(0),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    updatedAtIdx: index('archive_collections_updated_at_idx').on(table.updatedAt),
+    nameUnique: uniqueIndex('archive_collections_name_unique').on(table.name)
+  })
+)
+
+/**
+ * Collection items — stable evidence refs + optional manual notes (VRS-272).
+ * `ref_identity` is a deterministic dedupe key derived from kind + id + version
+ * + analysisRunId; the repository writes it so the DB can enforce uniqueness.
+ */
+export const archiveCollectionItems = sqliteTable(
+  'archive_collection_items',
+  {
+    id: text('id').primaryKey(),
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => archiveCollections.id, { onDelete: 'cascade' }),
+    refKind: text('ref_kind').notNull(),
+    refId: text('ref_id').notNull(),
+    refJson: text('ref_json').notNull(),
+    refIdentity: text('ref_identity').notNull(),
+    manualNote: text('manual_note'),
+    sortOrder: integer('sort_order').notNull(),
+    addedAt: integer('added_at', { mode: 'timestamp' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
+  },
+  (table) => ({
+    collectionIdx: index('archive_collection_items_collection_idx').on(
+      table.collectionId,
+      table.sortOrder
+    ),
+    dedupeUnique: uniqueIndex('archive_collection_items_dedupe_unique').on(
+      table.collectionId,
+      table.refIdentity
+    )
+  })
+)

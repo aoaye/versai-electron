@@ -8,6 +8,15 @@ import {
   ARCHIVE_SEARCH_MAX_QUERY_LEN
 } from '../../../shared/serviceArchive/archiveSearch'
 import {
+  saveArchiveQueryInputSchema,
+  updateArchiveQueryInputSchema,
+  createCollectionInputSchema,
+  updateCollectionInputSchema,
+  addCollectionItemInputSchema,
+  updateCollectionItemInputSchema,
+  reorderCollectionInputSchema
+} from '../../../shared/serviceArchive'
+import {
   cancelArchiveIngest,
   cancelArchiveSearchRequest,
   enqueueArchiveIngest,
@@ -22,6 +31,25 @@ import {
   getArchivedServiceSummary,
   listArchivedServiceSummaries
 } from '../../../db/repositories/serviceArchiveRepository'
+import {
+  addArchiveCollectionItem,
+  createArchiveCollection,
+  createSavedArchiveQuery,
+  deleteArchiveCollection,
+  deleteSavedArchiveQuery,
+  getArchiveCollection,
+  getSavedArchiveQuery,
+  listArchiveCollectionItems,
+  listArchiveCollections,
+  listSavedArchiveQueries,
+  removeArchiveCollectionItem,
+  reopenSavedArchiveQuery,
+  reorderArchiveCollection,
+  updateArchiveCollection,
+  updateArchiveCollectionItem,
+  updateSavedArchiveQuery
+} from '../../../db/repositories/archiveCollectionsRepository'
+import { exportArchiveCollection } from '../../serviceArchive/collectionExport'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -84,6 +112,24 @@ const listServicesSchema = z.tuple([
 ])
 
 const getServiceSchema = z.tuple([z.string().min(1).max(128)])
+
+const savedQueryCreateSchema = z.tuple([saveArchiveQueryInputSchema])
+const savedQueryUpdateSchema = z.tuple([updateArchiveQueryInputSchema])
+const collectionCreateSchema = z.tuple([createCollectionInputSchema])
+const collectionUpdateSchema = z.tuple([updateCollectionInputSchema])
+const collectionItemAddSchema = z.tuple([addCollectionItemInputSchema])
+const collectionItemUpdateSchema = z.tuple([updateCollectionItemInputSchema])
+const collectionReorderSchema = z.tuple([reorderCollectionInputSchema])
+const collectionExportSchema = z.tuple([
+  z
+    .object({
+      collectionId: z.string().min(1).max(128),
+      format: z.enum(['markdown', 'json']),
+      scope: z.enum(['reference_only', 'self_contained']),
+      savedQueryId: z.string().min(1).max(128).nullable().optional()
+    })
+    .strict()
+])
 
 export function registerServiceArchiveHandlers(): void {
   ipcMain.handle('serviceArchive:enqueue', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
@@ -175,6 +221,183 @@ export function registerServiceArchiveHandlers(): void {
       }, getServiceSchema)(event, ...raw)
     }
   )
+
+  /* -------------------- Saved queries (VRS-272) -------------------- */
+  ipcMain.handle(
+    'serviceArchive:listSavedQueries',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async () => listSavedArchiveQueries(), emptySchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:getSavedQuery',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (id: string) => getSavedArchiveQuery(id), jobIdSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:createSavedQuery',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => createSavedArchiveQuery(input), savedQueryCreateSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:updateSavedQuery',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => updateSavedArchiveQuery(input), savedQueryUpdateSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:deleteSavedQuery',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (id: string) => ({ deleted: deleteSavedArchiveQuery(id) }),
+        jobIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:reopenSavedQuery',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (id: string) => reopenSavedArchiveQuery(id), jobIdSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  /* -------------------- Collections (VRS-272) -------------------- */
+  ipcMain.handle(
+    'serviceArchive:listCollections',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async () => listArchiveCollections(), emptySchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:getCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (id: string) => {
+        const collection = getArchiveCollection(id)
+        if (!collection) return { collection: null, items: [] }
+        return { collection, items: listArchiveCollectionItems(id) }
+      }, jobIdSchema)(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:createCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => createArchiveCollection(input), collectionCreateSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:updateCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => updateArchiveCollection(input), collectionUpdateSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:deleteCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (id: string) => ({ deleted: deleteArchiveCollection(id) }),
+        jobIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:addCollectionItem',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => addArchiveCollectionItem(input), collectionItemAddSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:updateCollectionItem',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input) => updateArchiveCollectionItem(input),
+        collectionItemUpdateSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:removeCollectionItem',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (id: string) => ({ removed: removeArchiveCollectionItem(id) }),
+        jobIdSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:reorderCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => reorderArchiveCollection(input), collectionReorderSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:exportCollection',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => {
+        const result = exportArchiveCollection(input)
+        return {
+          filename: result.filename,
+          mimeType: result.mimeType,
+          contents: result.contents,
+          missingRefCount: result.missingRefCount,
+          privateTextRedacted: result.privateTextRedacted,
+          manifest: result.manifest
+        }
+      }, collectionExportSchema)(event, ...raw)
+    }
+  )
 }
 
 export const SERVICE_ARCHIVE_IPC_CHANNELS = [
@@ -186,5 +409,21 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:search',
   'serviceArchive:cancelSearch',
   'serviceArchive:listServices',
-  'serviceArchive:getService'
+  'serviceArchive:getService',
+  'serviceArchive:listSavedQueries',
+  'serviceArchive:getSavedQuery',
+  'serviceArchive:createSavedQuery',
+  'serviceArchive:updateSavedQuery',
+  'serviceArchive:deleteSavedQuery',
+  'serviceArchive:reopenSavedQuery',
+  'serviceArchive:listCollections',
+  'serviceArchive:getCollection',
+  'serviceArchive:createCollection',
+  'serviceArchive:updateCollection',
+  'serviceArchive:deleteCollection',
+  'serviceArchive:addCollectionItem',
+  'serviceArchive:updateCollectionItem',
+  'serviceArchive:removeCollectionItem',
+  'serviceArchive:reorderCollection',
+  'serviceArchive:exportCollection'
 ] as const
