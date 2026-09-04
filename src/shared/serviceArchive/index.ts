@@ -61,14 +61,9 @@ export {
   type ArchiveIndexGenerationRecord,
   type ArchiveIndexGenerationStatus
 } from './ingestTypes'
-export {
-  ARCHIVE_CHUNK_MAX_CHARS,
-  archiveModelHash,
-  chunkArchiveDocument,
-  chunkArchiveDocuments,
-  hashArchiveText,
-  stableArchiveChunkId
-} from './chunker'
+// Chunker stays off the barrel: it uses node:crypto and must not enter the
+// renderer bundle (VRS-271 Archive UI imports this package). Import from
+// `serviceArchive/chunker` in main/db/tests instead.
 export {
   ARCHIVE_SEARCH_SOURCES,
   ARCHIVE_SEARCH_RRF_K,
