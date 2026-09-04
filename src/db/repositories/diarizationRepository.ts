@@ -285,7 +285,7 @@ export async function completeDiarizationRun(
             diarizationRunId: id,
             serviceRunId: existing.serviceRunId,
             recordingId: existing.recordingId,
-            speakerClusterId: null,
+            speakerClusterId: turn.speakerClusterId,
             source: 'reviewer',
             stale: false,
             transcriptSegmentIdsJson: JSON.stringify(turn.transcriptSegmentIds),
@@ -309,7 +309,7 @@ export async function completeDiarizationRun(
             diarizationRunId: id,
             serviceRunId: existing.serviceRunId,
             recordingId: existing.recordingId,
-            speakerClusterId: null,
+            speakerClusterId: turn.speakerClusterId,
             source: 'reviewer',
             stale: true,
             transcriptSegmentIdsJson: JSON.stringify(turn.transcriptSegmentIds),
@@ -503,20 +503,17 @@ export async function purgeDiarizationForRun(
 }
 
 /**
- * Close any diarization runs left in RUNNING when the service run was
- * INTERRUPTED (e.g. crash / restart). Marks status FAILED and version
- * SUPERSEDED so a subsequent regenerate can create version N+1.
+ * Close any diarization runs left in RUNNING after process restart.
+ *
+ * Post-service diarization often runs after `endRun` has already set the
+ * service run to ENDED. A crash mid-job would leave a CURRENT row stuck in
+ * RUNNING forever if we only looked at INTERRUPTED service runs. On startup
+ * there is no in-memory AbortController, so every RUNNING row is finalized as
+ * FAILED / SUPERSEDED so a subsequent regenerate can open version N+1.
  */
 export async function closeOpenDiarizationRunsForInterruptedRuns(): Promise<number> {
   const db = getDb()
-  const interrupted = db
-    .select({ id: serviceRuns.id })
-    .from(serviceRuns)
-    .where(eq(serviceRuns.status, 'INTERRUPTED'))
-    .all()
-  if (interrupted.length === 0) return 0
   const now = new Date()
-  const runIds = interrupted.map((row) => row.id)
   const result = db
     .update(diarizationRuns)
     .set({
@@ -525,9 +522,7 @@ export async function closeOpenDiarizationRunsForInterruptedRuns(): Promise<numb
       failureReason: 'interrupted',
       endedAt: now
     })
-    .where(
-      and(inArray(diarizationRuns.serviceRunId, runIds), eq(diarizationRuns.status, 'RUNNING'))
-    )
+    .where(eq(diarizationRuns.status, 'RUNNING'))
     .run()
   return result.changes
 }

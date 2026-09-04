@@ -166,3 +166,17 @@ Adapter honesty; repository versioning + cascade; host preempt/cancel/rerun/stal
 - No real ML model path is wired. Only `manual_baseline` is honest and
   shippable per VRS-275; `energy_vad_heuristic` and
   `agglomerative_local_stub` remain DEFER and unwired.
+
+## Implementation review — iteration 1
+
+**Bugbot:** CHANGES_REQUIRED (2 findings)
+
+- High: `closeOpenDiarizationRunsForInterruptedRuns` only finalized RUNNING
+  rows for INTERRUPTED service runs — crash after ENDED left CURRENT RUNNING
+  forever. Fixed: close every RUNNING diarization row on startup.
+- Medium: preserved reviewer turns always wrote `speakerClusterId: null`.
+  Fixed: carry forward `turn.speakerClusterId` for preserve and stale copies.
+  Repository test asserts cluster assignment survives regenerate.
+
+**Security review:** PASS (no medium+). Operator IPC gate; post-service only;
+retention fail-closed; anonymous cluster assert; parameterized SQL; cascade purge.

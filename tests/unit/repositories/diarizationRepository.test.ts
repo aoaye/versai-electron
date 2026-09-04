@@ -6,7 +6,7 @@
 import { and, eq } from 'drizzle-orm'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
 import { getDb } from '../../../src/db/db'
-import { discardRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
+import { discardRun, endRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
 import {
   closeOpenDiarizationRunsForInterruptedRuns,
   completeDiarizationRun,
@@ -170,6 +170,12 @@ describe('diarizationRepository (VRS-276)', () => {
 
     // Simulate a reviewer turn recorded against v1 (VRS-278 will do this later).
     const db = getDb()
+    const v1Cluster = db
+      .select()
+      .from(speakerClusters)
+      .where(eq(speakerClusters.diarizationRunId, v1.id))
+      .get()
+    expect(v1Cluster).toBeDefined()
     const reviewerTurnId = 'reviewer-turn-1'
     db.insert(speakerTurns)
       .values({
@@ -177,7 +183,7 @@ describe('diarizationRepository (VRS-276)', () => {
         diarizationRunId: v1.id,
         serviceRunId: run.id,
         recordingId: 'rec-1',
-        speakerClusterId: null,
+        speakerClusterId: v1Cluster!.id,
         source: 'reviewer',
         stale: false,
         transcriptSegmentIdsJson: JSON.stringify(['seg-A']),
@@ -193,8 +199,9 @@ describe('diarizationRepository (VRS-276)', () => {
 
     const reviewer = await listReviewerTurnsForCurrentRun(run.id)
     expect(reviewer).toHaveLength(1)
+    expect(reviewer[0]!.speakerClusterId).toBe(v1Cluster!.id)
 
-    // v2 preserves the reviewer turn verbatim.
+    // v2 preserves the reviewer turn verbatim (including cluster assignment).
     const v2 = await startDiarizationRun({
       serviceRunId: run.id,
       recordingId: 'rec-1',
@@ -211,6 +218,7 @@ describe('diarizationRepository (VRS-276)', () => {
     const v2Turns = await listTurnsForRun(v2.id, { source: 'reviewer' })
     expect(v2Turns).toHaveLength(1)
     expect(v2Turns[0]!.stale).toBe(false)
+    expect(v2Turns[0]!.speakerClusterId).toBe(v1Cluster!.id)
 
     // v3 marks the reviewer turn stale because underlying transcript changed.
     // The host gathers reviewer turns FIRST (from the CURRENT v2), then opens v3.
@@ -335,6 +343,31 @@ describe('diarizationRepository (VRS-276)', () => {
     expect(row?.status).toBe('FAILED')
     expect(row?.versionStatus).toBe('SUPERSEDED')
     expect(row?.failureReason).toBe('interrupted')
+  })
+
+  it('closeOpenDiarizationRunsForInterruptedRuns finalises RUNNING rows after ENDED service run', async () => {
+    // Post-service diarization runs after endRun — crash must not leave CURRENT RUNNING forever.
+    const run = await openRun()
+    await endRun(run.id)
+    const openDiarization = await startDiarizationRun({
+      serviceRunId: run.id,
+      recordingId: 'rec-1',
+      profileId: 'manual_baseline',
+      analysisRunId: null,
+      sourceHashes: {}
+    })
+
+    const closed = await closeOpenDiarizationRunsForInterruptedRuns()
+    expect(closed).toBe(1)
+
+    const db = getDb()
+    const row = db
+      .select()
+      .from(diarizationRuns)
+      .where(eq(diarizationRuns.id, openDiarization.id))
+      .get()
+    expect(row?.status).toBe('FAILED')
+    expect(row?.versionStatus).toBe('SUPERSEDED')
   })
 
   it('cascade deletes diarization rows when the parent service run is discarded', async () => {
