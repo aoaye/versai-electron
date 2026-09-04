@@ -94,6 +94,7 @@ import type {
 import type { ReferenceParseResult } from '../referenceParser'
 import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
 import type { ArchiveSearchQuery, ArchiveSearchResult } from '../serviceArchive/archiveSearch'
+import type { ArchivedService, ArchivedServiceSummary } from '../serviceArchive/types'
 import type {
   AppSettings,
   AudiencePayload,
@@ -328,6 +329,19 @@ export interface VersaiServiceArchiveSearchInput extends ArchiveSearchQuery {
   requestId?: string
 }
 
+export interface VersaiServiceArchiveListInput {
+  /**
+   * Include archives whose lifecycle is `DELETED`. Default is false so operators
+   * see only actionable rows.
+   */
+  includeDeleted?: boolean
+}
+
+export interface VersaiServiceArchiveServiceDetail {
+  archive: ArchivedService
+  summary: ArchivedServiceSummary
+}
+
 export interface VersaiServiceArchiveApi {
   enqueue: (
     input: VersaiServiceArchiveEnqueueInput
@@ -346,6 +360,20 @@ export interface VersaiServiceArchiveApi {
   >
   search: (input: VersaiServiceArchiveSearchInput) => Promise<IpcResponse<ArchiveSearchResult>>
   cancelSearch: (requestId: string) => Promise<IpcResponse<{ cancelled: boolean }>>
+  /**
+   * Bounded catalogue projection for the Archive workspace browse list (VRS-271).
+   * Read-only — never mutates Preview / Live / presentation state.
+   */
+  listServices: (
+    options?: VersaiServiceArchiveListInput
+  ) => Promise<IpcResponse<ArchivedServiceSummary[]>>
+  /**
+   * Detail projection for a single archived service. `null` when the archive row
+   * is gone so deep links can surface an honest empty state.
+   */
+  getService: (
+    serviceRunId: string
+  ) => Promise<IpcResponse<VersaiServiceArchiveServiceDetail | null>>
 }
 
 export interface VersaiLyricTrackingApi {

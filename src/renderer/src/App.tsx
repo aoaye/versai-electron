@@ -71,6 +71,7 @@ import { TitleBar } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
+import { ArchiveWorkspace } from './components/archive'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
@@ -643,6 +644,10 @@ function App(): React.JSX.Element {
       reviewStore.setSelectedRunId(reviewStore.lastReviewableRun.id)
     }
     dockviewControllerRef.current?.focusOrReveal('service-review')
+  }, [])
+
+  const handleOpenArchive = useCallback(() => {
+    dockviewControllerRef.current?.focusOrReveal('archive')
   }, [])
 
   const handleDiscardService = useCallback(() => {
@@ -2139,6 +2144,7 @@ function App(): React.JSX.Element {
           serviceReviewAvailable={Boolean(
             lastEndedRunId || lastReviewableRun || serviceOpenRun?.status === 'INTERRUPTED'
           )}
+          onOpenArchive={handleOpenArchive}
           onDiscardService={handleDiscardService}
           onDismissServiceFallbackNotice={() =>
             useServiceEventStore.getState().clearFallbackNotice()
@@ -2289,6 +2295,11 @@ function App(): React.JSX.Element {
                     <ServiceReviewWorkspace
                       onClose={() => dockviewControllerRef.current?.hideActive()}
                     />
+                  </PanelErrorBoundary>
+                ),
+                archive: (
+                  <PanelErrorBoundary area="service" onError={logPanelError}>
+                    <ArchiveWorkspace onClose={() => dockviewControllerRef.current?.hideActive()} />
                   </PanelErrorBoundary>
                 ),
                 'output-preview': (

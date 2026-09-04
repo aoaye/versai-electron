@@ -1,0 +1,103 @@
+import React from 'react'
+import { Button, Modal } from '../ui'
+import type { ArchiveActionKind, ArchiveConfirmation } from '../../stores/archiveStore'
+
+export interface ArchiveConfirmDialogProps {
+  pending: ArchiveConfirmation | null
+  onCancel: () => void
+  onConfirm: () => void
+}
+
+const TITLES: Record<ArchiveActionKind, string> = {
+  delete: 'Delete archived data?',
+  'export-md': 'Export notes as Markdown?',
+  'export-json': 'Export notes as JSON?',
+  reindex: 'Reindex archive sources?'
+}
+
+function describe(pending: ArchiveConfirmation): React.ReactNode {
+  switch (pending.kind) {
+    case 'delete':
+      return (
+        <>
+          <p>
+            This permanently deletes transcript segments and derived analysis for
+            <span className="font-semibold text-text-primary"> {pending.runLabel}</span> (run id
+            <span className="tabular-nums"> {pending.serviceRunId}</span>).
+          </p>
+          <p className="mt-xs text-[10px] text-text-muted">
+            Preview and Live are not affected. This cannot be undone.
+          </p>
+        </>
+      )
+    case 'export-md':
+    case 'export-json': {
+      const format = pending.kind === 'export-md' ? 'Markdown (.md)' : 'JSON (.json)'
+      return (
+        <p>
+          Export accepted / current notes for
+          <span className="font-semibold text-text-primary"> {pending.runLabel}</span> as {format}?
+        </p>
+      )
+    }
+    case 'reindex': {
+      const scope =
+        pending.sourceKeys && pending.sourceKeys.length > 0
+          ? pending.sourceKeys.join(', ')
+          : 'all sources'
+      return (
+        <p>
+          Enqueue archive reindex ({scope}) for
+          <span className="font-semibold text-text-primary"> {pending.runLabel}</span>? Existing
+          entries stay searchable while the job runs.
+        </p>
+      )
+    }
+    default:
+      return null
+  }
+}
+
+export function ArchiveConfirmDialog({
+  pending,
+  onCancel,
+  onConfirm
+}: ArchiveConfirmDialogProps): React.ReactElement | null {
+  if (!pending) return null
+  const dangerous = pending.kind === 'delete'
+  return (
+    <Modal
+      isOpen
+      onClose={onCancel}
+      title={TITLES[pending.kind]}
+      size="sm"
+      footer={
+        <div className="flex w-full items-center justify-end gap-sm">
+          <Button variant="secondary" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button
+            variant={dangerous ? 'danger' : 'primary'}
+            size="sm"
+            onClick={onConfirm}
+            data-testid="archive-confirm-submit"
+          >
+            {pending.kind === 'delete'
+              ? 'Delete'
+              : pending.kind === 'reindex'
+                ? 'Enqueue'
+                : 'Export'}
+          </Button>
+        </div>
+      }
+    >
+      <div
+        className="text-sm text-text-secondary"
+        data-testid="archive-confirm-dialog"
+        data-kind={pending.kind}
+      >
+        {describe(pending)}
+      </div>
+    </Modal>
+  )
+}

@@ -44,7 +44,8 @@ describe('workspace panel actions (VRS-192)', () => {
       'Editor / Viewer',
       'Output Preview',
       'Media Browser',
-      'Service Review'
+      'Service Review',
+      'Archive'
     ])
     expect(entries.find((e) => e.id === 'output-preview')?.present).toBe(true)
     expect(entries.find((e) => e.id === 'service-flow')?.present).toBe(false)

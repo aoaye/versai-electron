@@ -136,6 +136,8 @@ export interface WorkspaceHeaderProps {
   onOpenServiceReview?: () => void
   /** True when a reviewable run id is available. */
   serviceReviewAvailable?: boolean
+  /** Open Archive workspace for browsing retained services (VRS-271). */
+  onOpenArchive?: () => void
   /** VRS-141 optional local service recording */
   recordingActive?: boolean
   onOpenRecordingPreflight?: () => void
@@ -211,6 +213,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onDismissEntitlementRunDeferredNotice,
   onOpenServiceReview,
   serviceReviewAvailable = false,
+  onOpenArchive,
   recordingActive = false,
   onOpenRecordingPreflight,
   onStopRecording
@@ -299,6 +302,15 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             id: 'open-service-review',
             label: 'Open Service Review',
             onClick: () => onOpenServiceReview?.()
+          }
+        ]
+      : []),
+    ...(onOpenArchive
+      ? [
+          {
+            id: 'open-archive',
+            label: 'Open Archive',
+            onClick: () => onOpenArchive?.()
           }
         ]
       : []),
@@ -971,6 +983,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
                 >
                   Review
+                </Button>
+              ) : null}
+              {onOpenArchive ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onOpenArchive?.()}
+                  aria-label="Open Archive"
+                  title="Open Archive"
+                  data-testid="open-archive"
+                  className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+                >
+                  Archive
                 </Button>
               ) : null}
               {recordingActive ? (

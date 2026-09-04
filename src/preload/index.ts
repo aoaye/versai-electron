@@ -167,7 +167,9 @@ const api: VersaiAPI = {
     cancel: (jobId) => ipcRenderer.invoke('serviceArchive:cancel', jobId),
     reconcile: () => ipcRenderer.invoke('serviceArchive:reconcile'),
     search: (input) => ipcRenderer.invoke('serviceArchive:search', input),
-    cancelSearch: (requestId) => ipcRenderer.invoke('serviceArchive:cancelSearch', requestId)
+    cancelSearch: (requestId) => ipcRenderer.invoke('serviceArchive:cancelSearch', requestId),
+    listServices: (options) => ipcRenderer.invoke('serviceArchive:listServices', options ?? {}),
+    getService: (serviceRunId) => ipcRenderer.invoke('serviceArchive:getService', serviceRunId)
   },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
