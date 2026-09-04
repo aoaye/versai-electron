@@ -100,6 +100,14 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           timeCodeUserOffsetUs: 0,
           timeCodeFreewheelMs: 2000,
           timeCodeDiagnosticsEnabled: false,
+          localControl: {
+            enabled: false,
+            bindMode: 'loopback',
+            port: 18981,
+            maxPayloadBytes: 64 * 1024,
+            rateLimitPerSec: 30,
+            outboundQueueCapacity: 64
+          },
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

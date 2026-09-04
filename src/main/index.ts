@@ -16,6 +16,9 @@ import { markCleanExitSync, setAppQuitting } from './crashRecovery'
 import { writeLogSync } from './diagnostics/logger'
 import { getRecordingStatus, stopRecording } from './recording/recordingService'
 import { getNdiOutputService } from './ndi/ndiOutputService'
+import { getLocalControlService } from './localControl/localControlService'
+import { getAppSettings } from './store'
+import { normalizeLocalControlSettings } from '../shared/localControl'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -98,6 +101,9 @@ app.whenReady().then(async () => {
   registerIpcHandlers()
   installMediaPermissionHandler()
   setupAppMenu()
+  getLocalControlService().applySettingsSync(
+    normalizeLocalControlSettings(getAppSettings().localControl)
+  )
   createWindow()
 
   app.on('activate', function () {
@@ -121,6 +127,11 @@ app.on('window-all-closed', () => {
 app.on('before-quit', () => {
   setAppQuitting(true)
   closeAllWorkspacePopouts({ redock: true })
+  try {
+    getLocalControlService().stop()
+  } catch {
+    // Best-effort local control teardown.
+  }
   try {
     getNdiOutputService().dispose()
   } catch {

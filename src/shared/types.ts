@@ -396,6 +396,10 @@ export interface AppSettings {
   /** Default font for non-scripture presentation / slide text on outputs. */
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
+  /**
+   * Local control API (VRS-231). Off by default; loopback unless LAN is explicit.
+   */
+  localControl?: import('./localControl').LocalControlSettings
   /** Countdown timer presets in seconds */
   timerPresets?: number[]
   /** Left workspace panel stack order */
