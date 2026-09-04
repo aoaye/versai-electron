@@ -1,0 +1,2328 @@
+{
+  "version": 1,
+  "evidenceDesignation": "synthetic-regression-only",
+  "sessions": [
+    {
+      "id": "ses-01",
+      "durationMs": 30000,
+      "speakerIds": ["spk-1", "spk-2"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1931,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1931,
+          "endMs": 4673,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4673,
+          "endMs": 7170,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7170,
+          "endMs": 8304,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8304,
+          "endMs": 10425,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10425,
+          "endMs": 11492,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11492,
+          "endMs": 13782,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13782,
+          "endMs": 14833,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 14833,
+          "endMs": 17463,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 17463,
+          "endMs": 18847,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18847,
+          "endMs": 21095,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21095,
+          "endMs": 22481,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22481,
+          "endMs": 24864,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24864,
+          "endMs": 27292,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27292,
+          "endMs": 28421,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28421,
+          "endMs": 29355,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29355,
+          "endMs": 30000,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "quiet",
+        "music": "noMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "53fc95c58c7528e9"
+    },
+    {
+      "id": "ses-02",
+      "durationMs": 30000,
+      "speakerIds": ["spk-1", "spk-2"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1931,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1931,
+          "endMs": 3803,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 3803,
+          "endMs": 4765,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4765,
+          "endMs": 7233,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7233,
+          "endMs": 8037,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8037,
+          "endMs": 9600,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9600,
+          "endMs": 11836,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11836,
+          "endMs": 13206,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13206,
+          "endMs": 15228,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15228,
+          "endMs": 17547,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 17547,
+          "endMs": 18990,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18990,
+          "endMs": 20650,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20650,
+          "endMs": 23057,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 23057,
+          "endMs": 24404,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24404,
+          "endMs": 26238,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26238,
+          "endMs": 28214,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27814,
+          "endMs": 28414,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 28214,
+          "endMs": 29360,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29360,
+          "endMs": 30000,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29600,
+          "endMs": 30000,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "quiet",
+        "music": "noMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "ee6b7ca3accb31f7"
+    },
+    {
+      "id": "ses-03",
+      "durationMs": 30000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1931,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1931,
+          "endMs": 3942,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 3942,
+          "endMs": 5128,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 5128,
+          "endMs": 6867,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6867,
+          "endMs": 9073,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9073,
+          "endMs": 11189,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10789,
+          "endMs": 11389,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 11189,
+          "endMs": 13276,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13276,
+          "endMs": 15410,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15410,
+          "endMs": 17450,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 17450,
+          "endMs": 19887,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 19887,
+          "endMs": 21321,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21321,
+          "endMs": 23638,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 23638,
+          "endMs": 24458,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24458,
+          "endMs": 25752,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 25752,
+          "endMs": 28149,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 28149,
+          "endMs": 29430,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29430,
+          "endMs": 30000,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "noisy",
+        "music": "noMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "53dcc4a9a9f696d9"
+    },
+    {
+      "id": "ses-04",
+      "durationMs": 45000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1929,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1929,
+          "endMs": 4104,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4104,
+          "endMs": 5395,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4995,
+          "endMs": 5595,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 5395,
+          "endMs": 7400,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7400,
+          "endMs": 10049,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10049,
+          "endMs": 12774,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 12374,
+          "endMs": 12974,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 12774,
+          "endMs": 13930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13930,
+          "endMs": 15781,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15381,
+          "endMs": 15981,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 15781,
+          "endMs": 17244,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 16844,
+          "endMs": 17444,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 17244,
+          "endMs": 20033,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20033,
+          "endMs": 22081,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22081,
+          "endMs": 22942,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22942,
+          "endMs": 24439,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24039,
+          "endMs": 24639,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 24439,
+          "endMs": 25583,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 25583,
+          "endMs": 28072,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28072,
+          "endMs": 29022,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28622,
+          "endMs": 29222,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 29022,
+          "endMs": 31067,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31067,
+          "endMs": 31937,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31937,
+          "endMs": 34330,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 33930,
+          "endMs": 34530,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 34330,
+          "endMs": 35694,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 35694,
+          "endMs": 38453,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 38453,
+          "endMs": 40715,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 40315,
+          "endMs": 40915,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 40715,
+          "endMs": 41920,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 41920,
+          "endMs": 43932,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 43932,
+          "endMs": 45000,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "noisy",
+        "music": "noMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "ed4add01a8499575"
+    },
+    {
+      "id": "ses-05",
+      "durationMs": 45000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1930,
+          "endMs": 3997,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 3997,
+          "endMs": 5010,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 5010,
+          "endMs": 6243,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6243,
+          "endMs": 7731,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7731,
+          "endMs": 9028,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9028,
+          "endMs": 10316,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10316,
+          "endMs": 11907,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11907,
+          "endMs": 13382,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13382,
+          "endMs": 16035,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 16035,
+          "endMs": 18058,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18058,
+          "endMs": 20200,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20200,
+          "endMs": 22172,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22172,
+          "endMs": 23639,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 23639,
+          "endMs": 25564,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 25564,
+          "endMs": 27692,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27692,
+          "endMs": 28817,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28817,
+          "endMs": 31313,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31313,
+          "endMs": 33251,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 33251,
+          "endMs": 34428,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 34428,
+          "endMs": 36824,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 36824,
+          "endMs": 38723,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 38723,
+          "endMs": 41391,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 41391,
+          "endMs": 42757,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 42757,
+          "endMs": 44259,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 44259,
+          "endMs": 45000,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 44600,
+          "endMs": 45000,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "quiet",
+        "music": "withMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "be34bdaf10c440bd"
+    },
+    {
+      "id": "ses-06",
+      "durationMs": 45000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1930,
+          "endMs": 4382,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4382,
+          "endMs": 6860,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6860,
+          "endMs": 9229,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9229,
+          "endMs": 11916,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11916,
+          "endMs": 13687,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13687,
+          "endMs": 14923,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 14923,
+          "endMs": 15819,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15819,
+          "endMs": 16871,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 16471,
+          "endMs": 17071,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 16871,
+          "endMs": 18466,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18466,
+          "endMs": 20200,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20200,
+          "endMs": 22116,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22116,
+          "endMs": 24049,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24049,
+          "endMs": 26373,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26373,
+          "endMs": 27660,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27660,
+          "endMs": 28817,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28417,
+          "endMs": 29017,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 28817,
+          "endMs": 31278,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31278,
+          "endMs": 33480,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 33480,
+          "endMs": 35265,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 35265,
+          "endMs": 37786,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 37786,
+          "endMs": 40171,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 40171,
+          "endMs": 42920,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 42520,
+          "endMs": 43120,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 42920,
+          "endMs": 44584,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 44184,
+          "endMs": 44784,
+          "speakerId": "spk-4",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 44584,
+          "endMs": 45000,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "quiet",
+        "music": "withMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "2c583872dcfa5ecf"
+    },
+    {
+      "id": "ses-07",
+      "durationMs": 60000,
+      "speakerIds": ["spk-1", "spk-2"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1930,
+          "endMs": 4244,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 4244,
+          "endMs": 6310,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6310,
+          "endMs": 7321,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7321,
+          "endMs": 8573,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8573,
+          "endMs": 10777,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10777,
+          "endMs": 12697,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 12697,
+          "endMs": 13745,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13745,
+          "endMs": 16526,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 16526,
+          "endMs": 17598,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 17598,
+          "endMs": 19319,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 19319,
+          "endMs": 21032,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21032,
+          "endMs": 22103,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22103,
+          "endMs": 23639,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 23639,
+          "endMs": 25152,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 25152,
+          "endMs": 27029,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27029,
+          "endMs": 29507,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29507,
+          "endMs": 31314,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31314,
+          "endMs": 33947,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 33947,
+          "endMs": 35402,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 35402,
+          "endMs": 37467,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 37467,
+          "endMs": 39550,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 39550,
+          "endMs": 42321,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 42321,
+          "endMs": 44737,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 44737,
+          "endMs": 46931,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 46931,
+          "endMs": 48468,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 48468,
+          "endMs": 50959,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 50959,
+          "endMs": 53330,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 53330,
+          "endMs": 55250,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 55250,
+          "endMs": 57291,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 57291,
+          "endMs": 58532,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 58532,
+          "endMs": 60000,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "noisy",
+        "music": "withMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "868848f1ec728193"
+    },
+    {
+      "id": "ses-08",
+      "durationMs": 60000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1930,
+          "endMs": 3661,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 3661,
+          "endMs": 6430,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6430,
+          "endMs": 8116,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8116,
+          "endMs": 9234,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 9234,
+          "endMs": 11683,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11683,
+          "endMs": 13314,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13314,
+          "endMs": 15420,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15020,
+          "endMs": 15620,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 15420,
+          "endMs": 18048,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18048,
+          "endMs": 20457,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20457,
+          "endMs": 21872,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21872,
+          "endMs": 23039,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 23039,
+          "endMs": 24045,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24045,
+          "endMs": 26718,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26718,
+          "endMs": 27826,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27826,
+          "endMs": 29212,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29212,
+          "endMs": 31166,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 31166,
+          "endMs": 32735,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 32735,
+          "endMs": 34019,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 34019,
+          "endMs": 35883,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 35883,
+          "endMs": 38636,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 38236,
+          "endMs": 38836,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 38636,
+          "endMs": 41406,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 41406,
+          "endMs": 42972,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 42972,
+          "endMs": 44996,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 44996,
+          "endMs": 47563,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 47563,
+          "endMs": 49287,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 49287,
+          "endMs": 51646,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 51246,
+          "endMs": 51846,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 51646,
+          "endMs": 52643,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 52643,
+          "endMs": 54763,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 54763,
+          "endMs": 56240,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 56240,
+          "endMs": 57956,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 57956,
+          "endMs": 60000,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "noisy",
+        "music": "withMusic",
+        "language": "english",
+        "channel": "singleMic"
+      },
+      "fingerprint": "3c52fbdc9f78061e"
+    },
+    {
+      "id": "ses-09",
+      "durationMs": 60000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1930,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1930,
+          "endMs": 3522,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 3522,
+          "endMs": 6023,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6023,
+          "endMs": 8544,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8544,
+          "endMs": 10563,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 10563,
+          "endMs": 12721,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 12721,
+          "endMs": 14057,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 14057,
+          "endMs": 15910,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15910,
+          "endMs": 17122,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 17122,
+          "endMs": 19917,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 19917,
+          "endMs": 21255,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21255,
+          "endMs": 22771,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22771,
+          "endMs": 24473,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24473,
+          "endMs": 26616,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26616,
+          "endMs": 28663,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28663,
+          "endMs": 30187,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 30187,
+          "endMs": 32671,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 32671,
+          "endMs": 35093,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 35093,
+          "endMs": 37382,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 37382,
+          "endMs": 39692,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 39692,
+          "endMs": 41409,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 41409,
+          "endMs": 43441,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 43441,
+          "endMs": 46109,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 46109,
+          "endMs": 48026,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 48026,
+          "endMs": 50607,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 50607,
+          "endMs": 52832,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 52832,
+          "endMs": 54300,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 54300,
+          "endMs": 55891,
+          "speakerId": "spk-4",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 55891,
+          "endMs": 57621,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 57621,
+          "endMs": 58453,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 58453,
+          "endMs": 60000,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "quiet",
+        "music": "noMusic",
+        "language": "nonEnglish",
+        "channel": "singleMic"
+      },
+      "fingerprint": "0e1468f631414649"
+    },
+    {
+      "id": "ses-10",
+      "durationMs": 30000,
+      "speakerIds": ["spk-1", "spk-2"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1983,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 1983,
+          "endMs": 4628,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4628,
+          "endMs": 7079,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 7079,
+          "endMs": 8527,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8527,
+          "endMs": 9768,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 9768,
+          "endMs": 11825,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 11825,
+          "endMs": 14233,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 14233,
+          "endMs": 15890,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 15890,
+          "endMs": 18550,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 18550,
+          "endMs": 21028,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 21028,
+          "endMs": 22530,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22530,
+          "endMs": 25307,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 25307,
+          "endMs": 27974,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 27974,
+          "endMs": 30000,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "quiet",
+        "music": "noMusic",
+        "language": "nonEnglish",
+        "channel": "singleMic"
+      },
+      "fingerprint": "985e99a6cfd4464d"
+    },
+    {
+      "id": "ses-11",
+      "durationMs": 45000,
+      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1983,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1983,
+          "endMs": 4597,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4597,
+          "endMs": 6707,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6307,
+          "endMs": 6907,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 6707,
+          "endMs": 8937,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8537,
+          "endMs": 9137,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 8937,
+          "endMs": 10281,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9881,
+          "endMs": 10481,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 10281,
+          "endMs": 12227,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 12227,
+          "endMs": 13266,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13266,
+          "endMs": 14851,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 14451,
+          "endMs": 15051,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 14851,
+          "endMs": 16843,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 16443,
+          "endMs": 17043,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 16843,
+          "endMs": 18048,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18048,
+          "endMs": 20815,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20415,
+          "endMs": 21015,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 20815,
+          "endMs": 23305,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22905,
+          "endMs": 23505,
+          "speakerId": "spk-1",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 23305,
+          "endMs": 24740,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24740,
+          "endMs": 26049,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26049,
+          "endMs": 28376,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 28376,
+          "endMs": 29685,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29685,
+          "endMs": 30628,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 30628,
+          "endMs": 33326,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 33326,
+          "endMs": 35469,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 35069,
+          "endMs": 35669,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 35469,
+          "endMs": 38166,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 37766,
+          "endMs": 38366,
+          "speakerId": "spk-3",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 38166,
+          "endMs": 39871,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 39871,
+          "endMs": 41273,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 40873,
+          "endMs": 41473,
+          "speakerId": "spk-2",
+          "overlap": true,
+          "music": false
+        },
+        {
+          "startMs": 41273,
+          "endMs": 43293,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 43293,
+          "endMs": 45000,
+          "speakerId": "spk-3",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "dry",
+        "noise": "noisy",
+        "music": "noMusic",
+        "language": "nonEnglish",
+        "channel": "singleMic"
+      },
+      "fingerprint": "9bb3d46607219737"
+    },
+    {
+      "id": "ses-12",
+      "durationMs": 30000,
+      "speakerIds": ["spk-1", "spk-2"],
+      "gold": [
+        {
+          "startMs": 0,
+          "endMs": 1982,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 1982,
+          "endMs": 4738,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 4738,
+          "endMs": 6557,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 6557,
+          "endMs": 7567,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 7567,
+          "endMs": 8905,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 8905,
+          "endMs": 9715,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 9715,
+          "endMs": 10972,
+          "speakerId": null,
+          "overlap": false,
+          "music": true
+        },
+        {
+          "startMs": 10972,
+          "endMs": 13692,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 13692,
+          "endMs": 16462,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 16462,
+          "endMs": 18627,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 18627,
+          "endMs": 20127,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 20127,
+          "endMs": 22272,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 22272,
+          "endMs": 24383,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 24383,
+          "endMs": 26338,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 26338,
+          "endMs": 27298,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 27298,
+          "endMs": 29066,
+          "speakerId": "spk-2",
+          "overlap": false,
+          "music": false
+        },
+        {
+          "startMs": 29066,
+          "endMs": 30000,
+          "speakerId": "spk-1",
+          "overlap": false,
+          "music": false
+        }
+      ],
+      "dimensions": {
+        "room": "reverb",
+        "noise": "noisy",
+        "music": "noMusic",
+        "language": "nonEnglish",
+        "channel": "singleMic"
+      },
+      "fingerprint": "322b89cdc96f5929"
+    }
+  ]
+}

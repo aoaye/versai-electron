@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-275",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "VRS-275 post-service speaker diarization freeze. manual_baseline is the shipped default. energy_vad_heuristic + agglomerative_local_stub DEFER (segmentation / stub only; not shippable as automatic profiles). real_model_shipped remains UNAVAILABLE — no model in the app. Live diarization disabled. No fabricated packaged OS PASS.",
+  "consumes": {
+    "thresholds": "thresholds.v1.json",
+    "fixture": "fixtures/synthetic-corpus.v1.json",
+    "selectedProfile": "src/shared/speakerDiarization/diarizationProfile.ts"
+  },
+  "pins": {
+    "corpusPath": "fixtures/synthetic-corpus.v1.json",
+    "corpusVersion": 1,
+    "profileVersion": "v1.0.0",
+    "runtime": "nodejs-tsx-offline",
+    "reportVersion": 1,
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1",
+    "modelId": "none-shipped",
+    "dimension": 0
+  },
+  "privacy": {
+    "forbidAudioOffDevice": true,
+    "forbidEmbeddingOffDevice": true,
+    "requiresRetainedRecordingOptIn": true,
+    "liveDiarizationAllowed": false
+  },
+  "allocation": {
+    "forbidRendererOrLiveExecution": true,
+    "maxCorpusDurationSecs": 600,
+    "maxSpeakersPerSession": 8
+  },
+  "capabilities": {
+    "manual_baseline": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "manual",
+      "rationale": "Manual review is always available and produces zero fabricated speaker attribution."
+    },
+    "energy_vad_heuristic": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "Energy VAD segments speech/non-speech only; it cannot assign speaker identity. Manual assignment remains the shipped path."
+    },
+    "agglomerative_local_stub": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "Local hash-embedding + agglomerative clustering stub; not backed by a real speaker representation."
+    },
+    "real_model_shipped": {
+      "decision": "UNAVAILABLE",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "No diarization model in the app; adding one is a separate packaging + licence + soak ticket."
+    }
+  },
+  "proceduralGates": {
+    "packagedWindows": {
+      "decision": "DEFER",
+      "rationale": "Packaged Windows diarization checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedMacOS": {
+      "decision": "DEFER",
+      "rationale": "Packaged macOS diarization checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedLinux": {
+      "decision": "DEFER",
+      "rationale": "Packaged Linux diarization checklist not executed. Do not advertise platform PASS."
+    },
+    "consentedCorpusSoak": {
+      "decision": "DEFER",
+      "rationale": "Consented retained-recording soak is not a CI gate; run locally with the operator flow and record in the ticket log."
+    },
+    "realModelPackagingSoak": {
+      "decision": "BLOCKED",
+      "rationale": "No real diarization model exists in the app; packaging + accuracy + licence soak is a separate ticket."
+    },
+    "liveDiarization": {
+      "decision": "BLOCKED",
+      "rationale": "Live diarization is not shipped in v1. Bounded-latency adaptation evidence is required before this is even scoped."
+    }
+  },
+  "selectedDefault": {
+    "profile": "manual_baseline",
+    "manualAssignmentFallback": "manual_baseline"
+  }
+}
