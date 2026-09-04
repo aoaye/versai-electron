@@ -5,7 +5,10 @@
     {
       "id": "ses-01",
       "durationMs": 30000,
-      "speakerIds": ["spk-1", "spk-2"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -139,7 +142,10 @@
     {
       "id": "ses-02",
       "durationMs": 30000,
-      "speakerIds": ["spk-1", "spk-2"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -294,7 +300,11 @@
     {
       "id": "ses-03",
       "durationMs": 30000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -435,7 +445,11 @@
     {
       "id": "ses-04",
       "durationMs": 45000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -681,7 +695,12 @@
     {
       "id": "ses-05",
       "durationMs": 45000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3",
+        "spk-4"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -885,7 +904,12 @@
     {
       "id": "ses-06",
       "durationMs": 45000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3",
+        "spk-4"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -1096,7 +1120,10 @@
     {
       "id": "ses-07",
       "durationMs": 60000,
-      "speakerIds": ["spk-1", "spk-2"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -1335,7 +1362,11 @@
     {
       "id": "ses-08",
       "durationMs": 60000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -1595,7 +1626,12 @@
     {
       "id": "ses-09",
       "durationMs": 60000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3", "spk-4"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3",
+        "spk-4"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -1827,7 +1863,10 @@
     {
       "id": "ses-10",
       "durationMs": 30000,
-      "speakerIds": ["spk-1", "spk-2"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -1940,7 +1979,11 @@
     {
       "id": "ses-11",
       "durationMs": 45000,
-      "speakerIds": ["spk-1", "spk-2", "spk-3"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2",
+        "spk-3"
+      ],
       "gold": [
         {
           "startMs": 0,
@@ -2193,7 +2236,10 @@
     {
       "id": "ses-12",
       "durationMs": 30000,
-      "speakerIds": ["spk-1", "spk-2"],
+      "speakerIds": [
+        "spk-1",
+        "spk-2"
+      ],
       "gold": [
         {
           "startMs": 0,

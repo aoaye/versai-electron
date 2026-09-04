@@ -46,7 +46,11 @@ function rasterize(
     for (let f = startFrame; f < endFrame; f += 1) {
       const frame = out[f]!
       if (seg.music) {
+        // Music is non-speech: clear any prior speech/overlap label so later
+        // scoring treats the frame as non-speech (false-alarm eligible).
         frame.music = true
+        frame.speakerId = null
+        frame.overlap = false
         continue
       }
       if (seg.overlap && frame.speakerId !== null && frame.speakerId !== seg.speakerId) {
@@ -201,7 +205,10 @@ export function scoreSession(
       }
     }
 
-    if (g.speakerId === null && p.speakerId !== null) falseAlarm += 1
+    // False alarm: speech predicted on any non-speech gold frame (silence or music).
+    // Use music flag as well as null speakerId so overlap-then-music raster order
+    // cannot leave a stale speakerId that undercounts FA.
+    if ((g.speakerId === null || g.music) && p.speakerId !== null) falseAlarm += 1
     if (p.unknown) unknownPredictions += 1
     // p.unknown with p.speakerId === null is a valid abstention; already counted.
   }

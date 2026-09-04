@@ -149,3 +149,16 @@ Unit adapters + gates + profile invariants; fixture byte parity; leakGuard; type
 
 - Status moved `In progress` → `In review`.
 - No PR opened yet (per instructions).
+
+## Implementation review — iteration 1
+
+**Bugbot:** CHANGES_REQUIRED (1 medium)
+
+- DER false-alarm undercounted music frames when overlap speech painted before
+  music left a stale `speakerId`. Fixed in `scoring.ts`: music raster clears
+  speaker/overlap; FA counts `(speakerId === null || music)`. New
+  `diarizationScoring.test.ts` covers the overlap→music case.
+
+**Security review:** PASS (no medium+). Synthetic-only corpus; live disabled;
+real_model cannot fabricate PASS; harness excluded from electron-builder;
+leakGuard meaningful for fetch on CI path.
