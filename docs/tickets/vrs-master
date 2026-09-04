@@ -1605,11 +1605,13 @@ Add an archive maintenance service with preflight, resumable migration/reindex, 
 orphan cleanup, backup-aware repair, model retirement, and scoped/full rebuild.
 Shipped one-pass PR #190: maintenance host, audit/rebuild/compact IPC + UI, Bugbot Cancel/fail fixes.
 
-### VRS-274 — Verify archive relevance, privacy, scale, and recovery (In progress)
+### VRS-274 — Verify archive relevance, privacy, scale, and recovery (In review)
 
 Run versioned small/medium/large archive corpora and fault/privacy fixtures through the complete
 Epic 44 pipeline. One-pass: Epic-44 aggregator gates + e2e soak composing VRS-268–273, honest
-packaged-OS DEFER until operator-recorded.
+packaged-OS DEFER until operator-recorded. Shipped
+`src/shared/serviceArchive/archiveEpic44Gates/` + `scripts/archive-retrieval-benchmark/epic44-*` +
+`archiveEpic44E2E.test.ts`; `benchmark:archive-epic44:gates` exits 0 with procedural DEFER.
 
 ---
 

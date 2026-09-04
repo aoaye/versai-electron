@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-274",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "VRS-274 Epic-44 (Local Service Archive & Cross-Service Search) capability freeze. Composes VRS-268 retrieval harness + VRS-269–273 e2e soak. Packaged OS gates never fabricate PASS: promotion requires an operator-recorded platform record under epic44-platforms/local/<os>.record.v1.json. Large-archive soak, ANN packaging, and graph privacy remain procedural DEFER.",
+  "consumes": {
+    "retrievalPolicy": "capability-policy.v1.json",
+    "retrievalThresholds": "thresholds.v1.json",
+    "thresholds": "epic44-thresholds.v1.json",
+    "platformsDir": "epic44-platforms/",
+    "capabilityRecord": "src/shared/serviceArchive/archiveEpic44Gates/capabilityRecord.ts"
+  },
+  "pins": {
+    "retrievalPolicyRef": "scripts/archive-retrieval-benchmark/capability-policy.v1.json",
+    "retrievalThresholdsRef": "scripts/archive-retrieval-benchmark/thresholds.v1.json",
+    "retrievalProfileRef": "src/shared/serviceArchive/archiveRetrievalProfile.ts",
+    "retrievalReportVersion": 1,
+    "epic44ReportVersion": 1,
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1",
+    "modelId": "hash-32",
+    "chunkProfileVersion": "archive-chunks-v1",
+    "profileVersion": "v1.0.0"
+  },
+  "failClosed": {
+    "lexicalOrStructuredFallbackWhenSemanticBlocked": true,
+    "reviewGatedOffByCapabilityFailure": false
+  },
+  "capabilities": {
+    "ingest": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "VRS-269 ingest host activates atomic index generations; idempotent on (run, source, deletionGeneration)."
+    },
+    "retrieval": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "lexical_fallback",
+      "rationale": "VRS-268 selected profile: FTS + bounded exact matrix PASS small/medium; renderer/Live falls back to lexical when semantic unavailable."
+    },
+    "search": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "lexical_fallback",
+      "rationale": "VRS-270 hybrid RRF fusion returns exact/structured/lexical hits with evidence links; semantic optional."
+    },
+    "workspace": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "VRS-271 Archive workspace catalogue + search + evidence; renderer-safe."
+    },
+    "collections": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "reference_only",
+      "rationale": "VRS-272 saved queries / collections / exports; reference-only exports never embed private text; mayExport gates self-contained scope."
+    },
+    "maintenance": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "VRS-273 maintenance host: audit + resumable rebuild + compact; prior generation stays active on fault/upgrade; backup guard refuses."
+    },
+    "liveConcurrency": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "VRS-269/273 yield archive work under asrBusy / presentationBusy; search still returns within generous latency budget."
+    },
+    "review": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "enabled",
+      "rationale": "Canonical Service Review path remains usable under fail-closed policy when archive capabilities are BLOCKED."
+    }
+  },
+  "proceduralGates": {
+    "packaged.windows": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged Windows archive-workspace checklist not executed. Promotion requires epic44-platforms/local/windows.record.v1.json (operator-recorded)."
+    },
+    "packaged.macos": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged macOS archive-workspace checklist not executed. Promotion requires epic44-platforms/local/macos.record.v1.json (operator-recorded)."
+    },
+    "packaged.linux": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged Linux archive-workspace checklist not executed. Promotion requires epic44-platforms/local/linux.record.v1.json (operator-recorded)."
+    },
+    "largeArchiveSoak": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Large synthetic / consented archive soak is not a CI gate. Use --include-large locally; do not invent numbers."
+    },
+    "annPackagingSoak": {
+      "decision": "DEFER",
+      "operatorRecordable": false,
+      "rationale": "No ANN dependency selected; packaging soak remains DEFER (VRS-268 stub)."
+    },
+    "sqliteVecPackaging": {
+      "decision": "BLOCKED",
+      "operatorRecordable": false,
+      "rationale": "sqlite-vec not present; do not add native vector extensions without an independent packaging ticket."
+    },
+    "graphPrivacyGate": {
+      "decision": "DEFER",
+      "operatorRecordable": false,
+      "rationale": "Graph inputs owned by VRS-283. Epic 44 records graphInputsPresent=false and defers graph privacy assertion."
+    }
+  },
+  "vrs274": {
+    "requireExactPolicyVersion": true,
+    "requirePackagedRecordForPromotion": true,
+    "forbidFabricatedPackagedPass": true
+  }
+}
