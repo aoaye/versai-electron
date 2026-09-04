@@ -14,6 +14,7 @@ import type {
   TranscriptSessionStatus
 } from '../../shared/serviceTranscript'
 import { purgeServiceUnderstandingForRun } from './serviceUnderstandingPurge'
+import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
 
 function mapSession(row: typeof transcriptSessions.$inferSelect): TranscriptSession {
   return {
@@ -254,13 +255,14 @@ export async function closeTranscriptSession(sessionId: string): Promise<Transcr
 /**
  * SESSION_ONLY cleanup: delete transcript segments + analysis runs for the run,
  * mark sessions PURGED. Does not touch service_events / service_runs.
+ * Clears archive searchable derivatives before returning (VRS-269).
  */
 export async function purgeTranscriptPrivateContent(serviceRunId: string): Promise<{
   segmentsDeleted: number
   analysisDeleted: number
 }> {
   const db = getDb()
-  return db.transaction((tx) => {
+  const result = db.transaction((tx) => {
     const seg = tx
       .delete(transcriptSegments)
       .where(eq(transcriptSegments.serviceRunId, serviceRunId))
@@ -279,6 +281,9 @@ export async function purgeTranscriptPrivateContent(serviceRunId: string): Promi
       analysisDeleted: analysis.changes
     }
   })
+  // Cascade searchable archive indexes (idempotent if already cleared by understanding purge).
+  cascadeArchiveSearchIndexesForRun(serviceRunId)
+  return result
 }
 
 export async function startAnalysisRun(input: StartAnalysisRunInput): Promise<AnalysisRun> {
@@ -406,12 +411,14 @@ export async function deleteTranscriptForRun(serviceRunId: string): Promise<{
   segmentsDeleted: number
   analysisDeleted: number
   derivedVersionsDeleted: number
+  archiveSearchCleared: boolean
 }> {
   const derived = await purgeServiceUnderstandingForRun(serviceRunId)
   const transcript = await purgeTranscriptPrivateContent(serviceRunId)
   return {
     ...transcript,
-    derivedVersionsDeleted: derived.derivedVersionsDeleted
+    derivedVersionsDeleted: derived.derivedVersionsDeleted,
+    archiveSearchCleared: derived.archiveSearchCleared
   }
 }
 

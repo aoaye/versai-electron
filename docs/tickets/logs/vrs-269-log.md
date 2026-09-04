@@ -57,3 +57,6 @@
 ## Progress
 
 - Design review recorded; ticket → In progress; implementation in one pass.
+- Shipped: migration `0033_service_archive` (archived_services, archive_index_generations, archive_chunks, archive_chunks_fts, archive_ingest_jobs); deterministic chunker; `serviceArchiveRepository` with incremental upsert + atomic activate; bounded host with live yield / low-disk fail-closed / cancel-resume; operator IPC `serviceArchive:*`; purge hooks cascade `search_indexes` before complete.
+- Gates: typecheck pass; lint 0 warnings; npm test 349 passed (1 skipped). Prior lyric latency flake unrelated and green on retry.
+- Ticket → In review; ACs checked.

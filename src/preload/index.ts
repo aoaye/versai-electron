@@ -160,6 +160,13 @@ const api: VersaiAPI = {
     exportJson: (serviceRunId) => ipcRenderer.invoke('serviceNotes:exportJson', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('serviceNotes:cancel', serviceRunId)
   },
+  serviceArchive: {
+    enqueue: (input) => ipcRenderer.invoke('serviceArchive:enqueue', input),
+    getStatus: (jobId) => ipcRenderer.invoke('serviceArchive:getStatus', jobId),
+    listStatus: () => ipcRenderer.invoke('serviceArchive:listStatus'),
+    cancel: (jobId) => ipcRenderer.invoke('serviceArchive:cancel', jobId),
+    reconcile: () => ipcRenderer.invoke('serviceArchive:reconcile')
+  },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
     bindLiveSong: (context) => ipcRenderer.invoke('lyricTracking:bindLiveSong', context),

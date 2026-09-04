@@ -45,3 +45,27 @@ export {
   type ArchiveRetrievalGateReportLike,
   type ArchiveRetrievalThresholds
 } from './archiveRetrievalGates'
+export {
+  ARCHIVE_SOURCE_KEYS,
+  ARCHIVE_CHUNK_PROFILE_VERSION,
+  ARCHIVE_INDEX_GENERATION_STATUSES,
+  ARCHIVE_INGEST_JOB_STATUSES,
+  emptyIngestCheckpoint,
+  isArchiveSourceKey,
+  type ArchiveSourceKey,
+  type ArchiveSourceDocument,
+  type ArchiveChunk,
+  type ArchiveIngestCheckpoint,
+  type ArchiveIngestJobRecord,
+  type ArchiveIngestJobStatus,
+  type ArchiveIndexGenerationRecord,
+  type ArchiveIndexGenerationStatus
+} from './ingestTypes'
+export {
+  ARCHIVE_CHUNK_MAX_CHARS,
+  archiveModelHash,
+  chunkArchiveDocument,
+  chunkArchiveDocuments,
+  hashArchiveText,
+  stableArchiveChunkId
+} from './chunker'
