@@ -260,6 +260,36 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['revoke', 'inventory', 'clients', 'audit']
   },
   {
+    id: 'midi-control-enable',
+    section: 'localControl',
+    label: 'MIDI control',
+    keywords: ['midi', 'controller', 'cc', 'note', 'transport', 'learn']
+  },
+  {
+    id: 'midi-control-profile',
+    section: 'localControl',
+    label: 'MIDI profile armed',
+    keywords: ['midi', 'profile', 'capability', 'mapping']
+  },
+  {
+    id: 'midi-control-devices',
+    section: 'localControl',
+    label: 'MIDI devices',
+    keywords: ['midi', 'unbound', 'reconnect', 'device']
+  },
+  {
+    id: 'midi-control-learn',
+    section: 'localControl',
+    label: 'MIDI learn',
+    keywords: ['midi', 'learn', 'confirm', 'bind']
+  },
+  {
+    id: 'midi-control-mappings',
+    section: 'localControl',
+    label: 'MIDI mappings',
+    keywords: ['midi', 'mapping', 'command']
+  },
+  {
     id: 'live-automation-level',
     section: 'audio',
     label: 'Automation level',

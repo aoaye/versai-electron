@@ -109,6 +109,9 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
             outboundQueueCapacity: 64,
             lanExposureAcknowledgedAtMs: null
           },
+          midiControl: {
+            enabled: false
+          },
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

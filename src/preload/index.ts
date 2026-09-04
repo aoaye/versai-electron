@@ -46,6 +46,17 @@ const api: VersaiAPI = {
     revokeAll: () => ipcRenderer.invoke('localControl:revokeAll'),
     getAudit: (limit) => ipcRenderer.invoke('localControl:getAudit', limit)
   },
+  midiControl: {
+    getStatus: () => ipcRenderer.invoke('midiControl:getStatus'),
+    syncPorts: (ports) => ipcRenderer.invoke('midiControl:syncPorts', ports),
+    setEnabled: (enabled) => ipcRenderer.invoke('midiControl:setEnabled', enabled),
+    startLearn: () => ipcRenderer.invoke('midiControl:startLearn'),
+    cancelLearn: () => ipcRenderer.invoke('midiControl:cancelLearn'),
+    confirmLearn: (input) => ipcRenderer.invoke('midiControl:confirmLearn', input),
+    removeMapping: (mappingId) => ipcRenderer.invoke('midiControl:removeMapping', mappingId),
+    attachDevice: (input) => ipcRenderer.invoke('midiControl:attachDevice', input),
+    ingest: (input) => ipcRenderer.invoke('midiControl:ingest', input)
+  },
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),

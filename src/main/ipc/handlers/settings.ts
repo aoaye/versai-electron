@@ -5,6 +5,11 @@ import { applyVadSettings } from '../../audio/vadPipeline'
 import { wrapHandler } from '../wrapHandler'
 import { getLocalControlService } from '../../localControl/localControlService'
 import { mergeLocalControlSettings } from '../../../shared/localControl'
+import { getMidiControlService } from '../../midiControl/midiControlService'
+import {
+  defaultMidiControlSettings,
+  normalizeMidiControlSettings
+} from '../../../shared/midiControl'
 
 function maybeApplyVadSettings(settings: Partial<AppSettings>): void {
   if (settings.audioVadEnabled === undefined && settings.audioVadSensitivity === undefined) {
@@ -23,6 +28,15 @@ function maybeApplyLocalControl(settings: Partial<AppSettings>): void {
   getLocalControlService().applySettingsSync(current.localControl)
 }
 
+function maybeApplyMidiControl(settings: Partial<AppSettings>): void {
+  if (settings.midiControl === undefined) return
+  const current = getAppSettings()
+  const normalized = normalizeMidiControlSettings(
+    current.midiControl ?? defaultMidiControlSettings()
+  )
+  getMidiControlService().applySettingsEnabled(normalized.enabled)
+}
+
 export function registerSettingsHandlers(): void {
   ipcMain.handle(
     'settings:get',
@@ -37,9 +51,17 @@ export function registerSettingsHandlers(): void {
         const current = getAppSettings()
         patch.localControl = mergeLocalControlSettings(current.localControl, patch.localControl)
       }
+      if (patch.midiControl !== undefined) {
+        const current = getAppSettings()
+        patch.midiControl = {
+          ...normalizeMidiControlSettings(current.midiControl),
+          ...normalizeMidiControlSettings(patch.midiControl)
+        }
+      }
       updateAppSettings(patch)
       maybeApplyVadSettings(patch)
       maybeApplyLocalControl(patch)
+      maybeApplyMidiControl(patch)
     })
   )
 }

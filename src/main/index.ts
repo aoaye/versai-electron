@@ -19,8 +19,10 @@ import { getRecordingStatus, stopRecording } from './recording/recordingService'
 import { getNdiOutputService } from './ndi/ndiOutputService'
 import { getLocalControlService } from './localControl/localControlService'
 import { initLocalControlSecurityRuntime } from './localControl/securityRuntime'
+import { getMidiControlService } from './midiControl/midiControlService'
 import { getAppSettings } from './store'
 import { normalizeLocalControlSettings } from '../shared/localControl'
+import { normalizeMidiControlSettings } from '../shared/midiControl'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -115,6 +117,10 @@ app.whenReady().then(async () => {
   getLocalControlService().applySettingsSync(
     normalizeLocalControlSettings(getAppSettings().localControl)
   )
+  getMidiControlService().applySettingsEnabled(
+    normalizeMidiControlSettings(getAppSettings().midiControl).enabled
+  )
+  void getMidiControlService().ensureLoaded()
   createWindow()
 
   app.on('activate', function () {

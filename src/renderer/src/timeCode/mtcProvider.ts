@@ -18,6 +18,8 @@ import type { TimeCodeIngestController } from './timeCodeIngestController'
 interface WebMIDIAccessLike {
   inputs: Map<string, WebMIDIInputLike>
   onstatechange: ((event: WebMIDIConnectionEvent) => void) | null
+  addEventListener?: (type: string, listener: (event: WebMIDIConnectionEvent) => void) => void
+  removeEventListener?: (type: string, listener: (event: WebMIDIConnectionEvent) => void) => void
 }
 
 interface WebMIDIConnectionEvent {
@@ -52,6 +54,7 @@ export class MtcProvider {
   private assembler: MtcAssembler | null = null
   private portId: string
   private previousFrame: number | null = null
+  private stateChangeHandler: ((event: WebMIDIConnectionEvent) => void) | null = null
 
   constructor(options: MtcProviderOptions) {
     this.controller = options.controller
@@ -71,8 +74,14 @@ export class MtcProvider {
         return
       }
       this.access = access
-      this.access.onstatechange = (event) => {
+      this.stateChangeHandler = (event) => {
         this.handleStateChange(event)
+      }
+      // Prefer EventTarget listeners so MIDI control can share the same access.
+      if (typeof this.access.addEventListener === 'function') {
+        this.access.addEventListener('statechange', this.stateChangeHandler)
+      } else {
+        this.access.onstatechange = this.stateChangeHandler
       }
     }
     this.attachInput(portId)
@@ -81,7 +90,12 @@ export class MtcProvider {
   disable(): void {
     this.detachInput()
     if (this.access) {
-      this.access.onstatechange = null
+      if (this.stateChangeHandler && typeof this.access.removeEventListener === 'function') {
+        this.access.removeEventListener('statechange', this.stateChangeHandler)
+      } else {
+        this.access.onstatechange = null
+      }
+      this.stateChangeHandler = null
       this.access = null
     }
     void this.controller.disable()

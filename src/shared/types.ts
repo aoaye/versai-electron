@@ -400,6 +400,11 @@ export interface AppSettings {
    * Local control API (VRS-231). Off by default; loopback unless LAN is explicit.
    */
   localControl?: import('./localControl').LocalControlSettings
+  /**
+   * MIDI control dispatch enable (VRS-234). Off by default.
+   * Mapping profiles live under userData/midi-control; this flag only arms ingest.
+   */
+  midiControl?: import('./midiControl').MidiControlSettings
   /** Countdown timer presets in seconds */
   timerPresets?: number[]
   /** Left workspace panel stack order */
@@ -830,6 +835,8 @@ export type {
   VersaiDiarizationRunOutcome,
   VersaiLyricTrackingApi,
   VersaiSettingsApi,
+  VersaiLocalControlApi,
+  VersaiMidiControlApi,
   VersaiSlidesApi,
   VersaiSongsApi,
   VersaiStageApi,
