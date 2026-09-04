@@ -180,3 +180,11 @@ Adapter honesty; repository versioning + cascade; host preempt/cancel/rerun/stal
 
 **Security review:** PASS (no medium+). Operator IPC gate; post-service only;
 retention fail-closed; anonymous cluster assert; parameterized SQL; cascade purge.
+
+## Completion summary
+
+Shipped one-pass PR #197 (`fc20efc` merge). Post-service `speaker.diarize` with
+migration 0035, CURRENT/SUPERSEDED versioning, honest `manual_baseline` adapter,
+operator IPC, live preempt, and cascade purge. Review fixes: close all RUNNING
+diarization rows on startup; preserve reviewer `speakerClusterId` across regenerate.
+Next: VRS-277 identity contracts (separate tables — never columns on speaker_turns).
