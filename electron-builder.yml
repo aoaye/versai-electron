@@ -9,6 +9,7 @@ files:
   - '!scripts/ndi-benchmark/**'
   - '!scripts/retrieval-benchmark/**'
   - '!scripts/archive-retrieval-benchmark/**'
+  - '!scripts/diarization-benchmark/**'
   - '!scripts/lyric-following-benchmark/**'
   - '!src/*'
   - '!electron.vite.config.{js,ts,mjs,cjs}'

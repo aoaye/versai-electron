@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-275",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "Synthetic regression floors for manual_baseline (the shipped default). All other profiles must remain non-PASS. Never promote packaged OS PASS or real_model PASS from these numbers alone.",
+  "fixture": "fixtures/synthetic-corpus.v1.json",
+  "profiles": {
+    "manual_baseline": {
+      "maxDer": 0.05,
+      "maxConfusion": 0.05,
+      "maxOverlapMissRate": 0.2,
+      "minAbstentionOnNonSpeech": 0.95,
+      "maxAlignmentErrorMs": 25,
+      "maxProcessingLatencyMsPerAudioSecP95": 20,
+      "maxRssBytes": 200000000,
+      "maxDiskBytes": 50000000,
+      "maxPackageDeltaBytes": 0
+    }
+  },
+  "stubs": {
+    "energy_vad_heuristic": {
+      "expectStatus": "DEFER"
+    },
+    "agglomerative_local_stub": {
+      "expectStatus": "DEFER"
+    },
+    "real_model_shipped": {
+      "expectStatus": "UNAVAILABLE"
+    }
+  },
+  "allocation": {
+    "requireForbidRendererOrLiveExecution": true,
+    "maxSpeakersPerSession": 8
+  }
+}
