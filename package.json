@@ -41,7 +41,10 @@
     "benchmark:lyric-field": "npm --prefix scripts/lyric-field-benchmark run benchmark --",
     "benchmark:musical-section": "npm --prefix scripts/musical-section-benchmark run benchmark --",
     "benchmark:archive-retrieval": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark --",
-    "benchmark:archive-retrieval:gates": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:gates --"
+    "benchmark:archive-retrieval:gates": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:gates --",
+    "benchmark:archive-epic44": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:epic44 --",
+    "benchmark:archive-epic44:gates": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:epic44:gates --",
+    "benchmark:archive-epic44:record-packaged": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:epic44:record-packaged --"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

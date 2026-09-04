@@ -8,7 +8,10 @@
     "benchmark": "tsx src/cli.ts",
     "benchmark:validate": "tsx src/cli.ts --validate-only",
     "benchmark:gates": "tsx src/cli.ts --evaluate-gates",
-    "benchmark:write-fixture": "tsx src/cli.ts --write-fixture"
+    "benchmark:write-fixture": "tsx src/cli.ts --write-fixture",
+    "benchmark:epic44": "tsx src/cli.ts --epic44",
+    "benchmark:epic44:gates": "tsx src/cli.ts --evaluate-epic44-gates",
+    "benchmark:epic44:record-packaged": "tsx src/cli.ts"
   },
   "devDependencies": {
     "tsx": "^4.20.5"

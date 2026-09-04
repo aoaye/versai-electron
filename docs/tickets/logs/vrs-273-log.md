@@ -151,3 +151,14 @@ canonical-only rebuild + deletionGeneration pin; backup guard cancels in-flight 
 
 - Targeted unit tests for maintenance host + store (see commit).
 - Full `npm test` / typecheck / lint before PR.
+
+## Completion summary
+
+Shipped one-pass PR #190 (`e68f018` merge). Archive maintenance host reuses the VRS-269
+build/activate/reconcile/cascade pipeline for integrity audit, resumable scoped/full rebuild,
+orphan reconcile, and best-effort VACUUM with honest SQLite/WAL/backup residual limits.
+Operator-gated IPC + Archive chrome (audit, rebuild/compact confirms, Cancel). Review fixes:
+optimistic running record so Cancel works mid-flight; rebuild returns `failed` when source
+loader/build errors leave `checkpoint.lastError`. Backup import cancels in-flight maintenance
+and refuses new ops while the DB is closed. Physical wipe guarantees remain out of scope by
+design. Next: VRS-274 epic verification gate.

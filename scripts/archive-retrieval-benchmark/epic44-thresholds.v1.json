@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-274",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "Synthetic regression floors for Epic 44 (ingest → search → workspace → collections → maintenance → live). Never promote packaged OS or large-archive soak on these floors alone.",
+  "ingest": {
+    "minCorrectAfterActivate": 1,
+    "minIdempotentRatio": 1
+  },
+  "search": {
+    "minRecallAt1": 0.8,
+    "minFilterCorrectness": 1,
+    "minEvidenceResolvedRatio": 1
+  },
+  "workspace": {
+    "minRebuildAfterPurgeCleanRatio": 1
+  },
+  "collections": {
+    "maxPrivateTextLeaks": 0
+  },
+  "maintenance": {
+    "minUpgradeAtomicRatio": 1,
+    "minLowDiskFailClosedRatio": 1,
+    "minBackupGuardRefuseRatio": 1
+  },
+  "liveConcurrency": {
+    "maxSearchLatencyMsWhileAsrBusy": 5000
+  }
+}
