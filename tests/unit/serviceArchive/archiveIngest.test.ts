@@ -33,13 +33,15 @@ import {
   setArchiveAutoDrain,
   setArchiveFreeBytesProvider,
   setArchiveLiveWorkloadProvider,
-  resetArchiveLiveWorkloadProvider
+  resetArchiveLiveWorkloadProvider,
+  resetArchiveDiskGuardForTests
 } from '../../../src/main/serviceArchive'
 import { getSqlite } from '../../../src/db/db'
 import { ensureArchiveChunksFtsTable } from '../../../src/db/archiveFts'
 import { archiveIndexGenerations } from '../../../src/db/schema'
 import { eq } from 'drizzle-orm'
 import { getDb } from '../../../src/db/db'
+import { serviceRuns } from '../../../src/db/schema'
 
 function doc(
   sourceKey: ArchiveSourceDocument['sourceKey'],
@@ -66,6 +68,7 @@ describe('VRS-269 archive ingest pipeline', () => {
   afterEach(() => {
     resetArchiveIngestHostForTests()
     setArchiveFreeBytesProvider(null)
+    resetArchiveDiskGuardForTests()
     resetArchiveLiveWorkloadProvider()
     closeActiveTestDatabase()
   })
@@ -391,5 +394,31 @@ describe('VRS-269 archive ingest pipeline', () => {
       )
       .get(built.generation.id) as { c: number }
     expect(row.c).toBeGreaterThan(0)
+  })
+
+  it('discardRun clears archive FTS orphans before deleting the run', async () => {
+    const { discardRun } = await import('../../../src/db/repositories/serviceEventRepository')
+    const run = await startRun({ title: 'DiscardFTS', startSource: 'EXPLICIT' })
+    upsertArchivedService(archiveService({ serviceRunId: run.id, retentionMode: 'SAVE_LOCAL' }))
+    const built = await buildArchiveGeneration({
+      serviceRunId: run.id,
+      sourceKey: 'notes',
+      deletionGeneration: 0,
+      documents: [doc('notes', 'Discard must wipe this searchable text.')]
+    })
+    activateArchiveGeneration(built.generation.id)
+    ensureArchiveChunksFtsTable()
+    expect(countActiveArchiveSearchDerivatives(run.id).fts).toBeGreaterThan(0)
+
+    await discardRun(run.id)
+
+    const ftsLeft = getSqlite()
+      .prepare(`SELECT COUNT(*) AS c FROM archive_chunks_fts WHERE service_run_id = ?`)
+      .get(run.id) as { c: number }
+    expect(ftsLeft.c).toBe(0)
+    expect(countActiveArchiveSearchDerivatives(run.id).chunks).toBe(0)
+    expect(
+      getDb().select().from(serviceRuns).where(eq(serviceRuns.id, run.id)).get()
+    ).toBeUndefined()
   })
 })

@@ -30,6 +30,7 @@ import { registerNdiHandlers } from './handlers/ndi'
 import { registerEntitlementHandlers } from './handlers/entitlements'
 import { registerWorkspacePopoutHandlers } from './handlers/workspacePopouts'
 import { registerStructuredGenerationHandlers } from './handlers/structuredGeneration'
+import { installArchiveIngestRuntime } from '../serviceArchive/installRuntime'
 
 export function registerIpcHandlers(): void {
   registerDiagnosticsHandlers()
@@ -56,6 +57,8 @@ export function registerIpcHandlers(): void {
   registerServiceFactsHandlers()
   registerServiceNotesHandlers()
   registerServiceArchiveHandlers()
+  // Production document loader + live-yield + userData disk volume (idempotent).
+  installArchiveIngestRuntime()
   registerServiceClockHandlers()
   registerRecordingHandlers()
   registerLyricTrackingHandlers()

@@ -1,6 +1,7 @@
 /**
  * Low-disk fail-closed guard for archive ingest (VRS-269).
- * Injectable for tests; default uses free space under the userData-ish path.
+ * Injectable for tests; default measures free space on the Electron userData volume
+ * (where `database.db` lives), not a generic home `.config` path.
  */
 
 import { statfs } from 'node:fs/promises'
@@ -21,13 +22,26 @@ export class ArchiveLowDiskError extends Error {
 type FreeBytesProvider = () => Promise<number>
 
 let freeBytesProvider: FreeBytesProvider | null = null
+/** Directory on the volume that holds the app database (set from main via installRuntime). */
+let userDataPath: string | null = null
 
 export function setArchiveFreeBytesProvider(provider: FreeBytesProvider | null): void {
   freeBytesProvider = provider
 }
 
+export function setArchiveUserDataPath(path: string | null): void {
+  userDataPath = path
+}
+
+export function resetArchiveDiskGuardForTests(): void {
+  freeBytesProvider = null
+  userDataPath = null
+}
+
 async function defaultFreeBytes(): Promise<number> {
-  const target = join(homedir(), '.config')
+  // Prefer Electron userData (database.db volume). Fall back to ~/.config/versai only
+  // when installRuntime has not run (e.g. isolated unit tests without Electron app).
+  const target = userDataPath ?? join(homedir(), '.config', 'versai')
   try {
     const stats = await statfs(target)
     return Number(stats.bfree) * Number(stats.bsize)

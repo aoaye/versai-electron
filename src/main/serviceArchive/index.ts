@@ -21,6 +21,8 @@ export {
 export {
   assertArchiveDiskSpace,
   setArchiveFreeBytesProvider,
+  setArchiveUserDataPath,
+  resetArchiveDiskGuardForTests,
   ArchiveLowDiskError,
   ARCHIVE_MIN_FREE_BYTES
 } from './diskGuard'
