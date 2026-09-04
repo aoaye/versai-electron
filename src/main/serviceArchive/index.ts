@@ -41,3 +41,15 @@ export {
   type ExportCollectionInput,
   type ExportCollectionResult
 } from './collectionExport'
+export {
+  buildArchiveIntegrityReport,
+  cancelArchiveMaintenance,
+  getArchiveMaintenanceStatus,
+  listArchiveMaintenanceStatuses,
+  resetArchiveMaintenanceHostForTests,
+  runArchiveMaintenance,
+  setArchiveMaintenanceBackupBusy,
+  setArchiveMaintenanceDocumentLoader,
+  ArchiveMaintenanceError,
+  ArchiveMaintenanceRefused
+} from './archiveMaintenanceHost'

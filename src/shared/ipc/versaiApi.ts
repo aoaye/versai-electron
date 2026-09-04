@@ -100,6 +100,9 @@ import type {
   AddCollectionItemOutcome,
   ArchiveCollection,
   ArchiveCollectionItem,
+  ArchiveIntegrityReport,
+  ArchiveMaintenanceRequest,
+  ArchiveMaintenanceStatusRecord,
   CollectionExportManifest,
   CreateCollectionInput,
   ExportScope,
@@ -436,6 +439,26 @@ export interface VersaiServiceArchiveApi {
       manifest: CollectionExportManifest
     }>
   >
+
+  /* -------------------- Maintenance (VRS-273) -------------------- */
+  /** Read-only integrity audit. Never mutates archived_services / chunk rows. */
+  audit: () => Promise<IpcResponse<ArchiveIntegrityReport>>
+  /**
+   * Run a maintenance operation (audit / reconcile / scoped rebuild / full
+   * rebuild / compact). Resolves with the terminal status record.
+   */
+  maintain: (
+    input: ArchiveMaintenanceRequest
+  ) => Promise<IpcResponse<ArchiveMaintenanceStatusRecord>>
+  /** Fetch a single request status; when `requestId` is omitted, list all. */
+  getMaintenanceStatus: (
+    requestId?: string
+  ) => Promise<
+    IpcResponse<ArchiveMaintenanceStatusRecord | ArchiveMaintenanceStatusRecord[] | null>
+  >
+  cancelMaintenance: (
+    requestId: string
+  ) => Promise<IpcResponse<{ cancelled: boolean; record: ArchiveMaintenanceStatusRecord | null }>>
 }
 
 export interface VersaiLyricTrackingApi {

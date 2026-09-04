@@ -187,7 +187,13 @@ const api: VersaiAPI = {
     removeCollectionItem: (itemId) =>
       ipcRenderer.invoke('serviceArchive:removeCollectionItem', itemId),
     reorderCollection: (input) => ipcRenderer.invoke('serviceArchive:reorderCollection', input),
-    exportCollection: (input) => ipcRenderer.invoke('serviceArchive:exportCollection', input)
+    exportCollection: (input) => ipcRenderer.invoke('serviceArchive:exportCollection', input),
+    audit: () => ipcRenderer.invoke('serviceArchive:audit'),
+    maintain: (input) => ipcRenderer.invoke('serviceArchive:maintain', input),
+    getMaintenanceStatus: (requestId) =>
+      ipcRenderer.invoke('serviceArchive:getMaintenanceStatus', requestId),
+    cancelMaintenance: (requestId) =>
+      ipcRenderer.invoke('serviceArchive:cancelMaintenance', requestId)
   },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),

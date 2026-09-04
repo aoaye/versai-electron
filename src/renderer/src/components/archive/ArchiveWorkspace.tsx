@@ -65,6 +65,8 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
   const closeConfirmation = useArchiveStore((s) => s.closeConfirmation)
   const confirmPending = useArchiveStore((s) => s.confirmPending)
   const setActionNotice = useArchiveStore((s) => s.setActionNotice)
+  const runAudit = useArchiveStore((s) => s.runAudit)
+  const cancelMaintenance = useArchiveStore((s) => s.cancelMaintenance)
 
   useEffect(() => {
     void refreshBrowse()
@@ -136,6 +138,24 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
     },
     [openConfirmation]
   )
+
+  const handleRequestFullRebuild = useCallback(() => {
+    openConfirmation({
+      kind: 'maintenance-full-rebuild',
+      serviceRunId: 'archive',
+      runLabel: 'Full archive rebuild',
+      maintenanceKind: 'full_rebuild'
+    })
+  }, [openConfirmation])
+
+  const handleRequestCompact = useCallback(() => {
+    openConfirmation({
+      kind: 'maintenance-compact',
+      serviceRunId: 'archive',
+      runLabel: 'Archive compaction (VACUUM)',
+      maintenanceKind: 'compact'
+    })
+  }, [openConfirmation])
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
@@ -298,7 +318,14 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
         <ArchiveCollectionsPanel selectedHit={selectedHit} />
       </div>
 
-      <ArchiveIndexStatus chrome={indexChrome} onReconcile={() => void reconcileIndex()} />
+      <ArchiveIndexStatus
+        chrome={indexChrome}
+        onReconcile={() => void reconcileIndex()}
+        onRunAudit={() => void runAudit()}
+        onRunRebuild={handleRequestFullRebuild}
+        onRunCompact={handleRequestCompact}
+        onCancelMaintenance={(requestId) => void cancelMaintenance(requestId)}
+      />
 
       <ArchiveConfirmDialog
         pending={pendingConfirmation}

@@ -152,3 +152,11 @@ Addressed Bugbot findings (security review: no medium+ issues):
 2. **Hit→ref kind** — synthesised refs map `sourceKey` to the matching `ArchiveEvidenceKind`.
 3. **Stale saved query on export** — clearing/editing search text or filters clears
    `activeSavedQueryId` so exports do not attach a superseded query.
+
+## Completion summary
+
+**PR:** https://github.com/aoaye/versai-electron/pull/189 (merged)
+
+Shipped local saved archive queries (versioned reopen), curated evidence collections with ordered refs and manual notes, and reference-only / explicit self-contained Markdown & JSON exports with `mayExport` gating. Pre-PR fixes covered chunk-fallback export status, hit→evidence kind mapping, and clearing stale saved-query binding on manual search edits.
+
+Recover / migrate / full rebuild deferred to VRS-273.
