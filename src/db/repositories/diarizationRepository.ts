@@ -857,6 +857,38 @@ export async function mergeTurns(input: MergeTurnsInput): Promise<SpeakerTurn> {
     return aStart - bStart
   })
 
+  // Require temporal adjacency: each turn's end must equal the next start.
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const cur = sorted[i]!
+    const next = sorted[i + 1]!
+    if (cur.endServiceUs == null || next.startServiceUs == null) {
+      throw new Error('mergeTurns requires timed turns with start/end service µs')
+    }
+    if (cur.endServiceUs !== next.startServiceUs) {
+      throw new Error('mergeTurns requires temporally adjacent turns')
+    }
+  }
+
+  // Refuse merges that would swallow an intervening non-stale turn.
+  const spanStart = sorted[0]!.startServiceUs
+  const spanEnd = sorted[sorted.length - 1]!.endServiceUs
+  if (spanStart != null && spanEnd != null) {
+    const selectedIds = new Set(sorted.map((r) => r.id))
+    const siblings = db
+      .select()
+      .from(speakerTurns)
+      .where(eq(speakerTurns.diarizationRunId, first.diarizationRunId))
+      .all()
+    for (const sibling of siblings) {
+      if (selectedIds.has(sibling.id) || sibling.stale) continue
+      if (sibling.startServiceUs == null || sibling.endServiceUs == null) continue
+      const overlapsSpan = sibling.startServiceUs < spanEnd && sibling.endServiceUs > spanStart
+      if (overlapsSpan) {
+        throw new Error('mergeTurns refuses to swallow intervening turns')
+      }
+    }
+  }
+
   const startServiceUs = sorted[0]!.startServiceUs
   const endServiceUs = sorted[sorted.length - 1]!.endServiceUs
   const gapAfterUs = sorted[sorted.length - 1]!.gapAfterUs ?? null

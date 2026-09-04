@@ -141,6 +141,61 @@ describe('diarizationRepository reviewer mutations (VRS-278)', () => {
     expect(originals.every((t) => t.stale)).toBe(true)
   })
 
+  it('mergeTurns rejects non-adjacent turns', async () => {
+    const run = await startRun({ title: 'non-adjacent merge', startSource: 'EXPLICIT' })
+    const diar = await startDiarizationRun({
+      serviceRunId: run.id,
+      recordingId: 'rec-gap',
+      profileId: 'manual_baseline',
+      analysisRunId: null,
+      sourceHashes: {}
+    })
+    await completeDiarizationRun(diar.id, {
+      status: 'COMPLETE',
+      clusters: [{ label: 'unknown', anonymous: true, sourceTurnCount: 3 }],
+      turns: [
+        {
+          speakerClusterIndex: 0,
+          source: 'auto',
+          transcriptSegmentIds: ['a'],
+          startServiceUs: 0,
+          endServiceUs: 1_000_000,
+          overlap: false,
+          gapAfterUs: null,
+          confidence: null,
+          notes: null
+        },
+        {
+          speakerClusterIndex: 0,
+          source: 'auto',
+          transcriptSegmentIds: ['b'],
+          startServiceUs: 1_000_000,
+          endServiceUs: 2_000_000,
+          overlap: false,
+          gapAfterUs: null,
+          confidence: null,
+          notes: null
+        },
+        {
+          speakerClusterIndex: 0,
+          source: 'auto',
+          transcriptSegmentIds: ['c'],
+          startServiceUs: 2_000_000,
+          endServiceUs: 3_000_000,
+          overlap: false,
+          gapAfterUs: null,
+          confidence: null,
+          notes: null
+        }
+      ]
+    })
+    const turns = await listTurnsForRun(diar.id)
+    // Skip the middle turn — not adjacent.
+    await expect(mergeTurns({ turnIds: [turns[0]!.id, turns[2]!.id] })).rejects.toThrow(
+      /adjacent|intervening/
+    )
+  })
+
   it('mergeTurns rejects a single-turn request', async () => {
     const ctx = await openRunWithDiarization()
     const [target] = await listTurnsForRun(ctx.diarizationRunId)

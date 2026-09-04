@@ -324,7 +324,18 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   },
 
   loadRun: async (runId) => {
-    set({ loading: true, lastError: null, selectedRunId: runId, selection: null })
+    set({
+      loading: true,
+      lastError: null,
+      selectedRunId: runId,
+      selection: null,
+      // Reset speaker UI state when switching runs so undo cannot target
+      // assignments from a previous service.
+      speakerUndoStack: [],
+      speakerSelection: null,
+      speakerStalePreview: null,
+      speakerError: null
+    })
     try {
       const timelineApi = window.api?.serviceTimeline
       const alignmentApi = window.api?.servicePlanAlignment
@@ -599,6 +610,8 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
     if (!identityApi) return
     try {
       const res = await identityApi.getReviewBundle(runId)
+      // Ignore stale responses after the operator switched runs.
+      if (get().selectedRunId !== runId) return
       if (!res.success || !res.data) {
         set({
           diarizationRun: null,
@@ -611,6 +624,7 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
           persons: [],
           speakerPlaybackUri: null,
           speakerSelection: null,
+          speakerUndoStack: [],
           speakerError: null
         })
         return
@@ -626,16 +640,76 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         suggestions: bundle.suggestions,
         persons: bundle.persons,
         speakerPlaybackUri: bundle.playbackUri,
+        speakerUndoStack: [],
+        speakerSelection: null,
         speakerError: null
       })
     } catch (err) {
+      if (get().selectedRunId !== runId) return
       set({
         speakerError: err instanceof Error ? err.message : 'Failed to load speaker review bundle'
       })
     }
   },
 
-  selectSpeaker: (selection) => set({ speakerSelection: selection }),
+  selectSpeaker: (selection) => {
+    if (!selection) {
+      set({ speakerSelection: null })
+      return
+    }
+    const state = get()
+    if (selection.kind === 'turn') {
+      const turn = state.speakerTurns.find((t) => t.id === selection.id)
+      if (!turn) {
+        set({ speakerSelection: selection })
+        return
+      }
+      const cluster = turn.speakerClusterId
+        ? (state.speakerClusters.find((c) => c.id === turn.speakerClusterId) ?? null)
+        : null
+      const provenance: Record<string, string> = {
+        source: turn.source,
+        confidence: turn.confidence == null ? 'unknown' : String(turn.confidence)
+      }
+      if (turn.overlap) provenance.overlap = 'true'
+      if (turn.stale) provenance.stale = 'true'
+      if (cluster) provenance.clusterLabel = cluster.label
+      set({
+        speakerSelection: selection,
+        selection: {
+          source: 'speaker_turn',
+          id: turn.id,
+          label: cluster?.label ?? 'Speaker turn',
+          evidenceIds: [...turn.transcriptSegmentIds],
+          provenance,
+          startServiceUs: turn.startServiceUs,
+          endServiceUs: turn.endServiceUs
+        }
+      })
+      return
+    }
+
+    const cluster = state.speakerClusters.find((c) => c.id === selection.id) ?? null
+    const clusterTurns = state.speakerTurns.filter(
+      (t) => t.speakerClusterId === selection.id && !t.stale
+    )
+    const evidenceIds = [...new Set(clusterTurns.flatMap((t) => t.transcriptSegmentIds))]
+    set({
+      speakerSelection: selection,
+      selection: {
+        source: 'speaker_cluster',
+        id: selection.id,
+        label: cluster?.label ?? 'Speaker cluster',
+        evidenceIds,
+        provenance: {
+          anonymous: cluster?.anonymous ? 'true' : 'false',
+          turnCount: String(clusterTurns.length)
+        },
+        startServiceUs: clusterTurns[0]?.startServiceUs ?? null,
+        endServiceUs: clusterTurns[clusterTurns.length - 1]?.endServiceUs ?? null
+      }
+    })
+  },
 
   assignCluster: async ({ clusterId, participantId, reviewerNoteExcerpt = null }) => {
     const runId = get().selectedRunId

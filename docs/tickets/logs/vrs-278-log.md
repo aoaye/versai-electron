@@ -194,3 +194,34 @@ component renders identically for the mutable reviewer flow and the read-only ar
 - Peak waveform canvas + boundary drag handles.
 - Voice enrolment / recognition UI (VRS-279/280).
 - Multi-select column in the turn list (candidate for the merge/relabel iteration ticket).
+
+## Implementation review — iteration 1
+
+Independent reviews after the implement pass:
+
+- [Bugbot](053e3638-04b3-4f40-928f-007222690928): **CHANGES_REQUIRED** — 3 high, 2 medium
+  1. `selectSpeaker` never populated `ReviewSelection` evidence for the inspector
+  2. `speakerUndoStack` survived run switches
+  3. `loadSpeakerLayer` had no `selectedRunId` race guard
+  4. `mergeTurns` skipped temporal adjacency / intervening-turn checks
+  5. Person picker always linked/assigned at cluster scope when a turn was selected
+- [Security Review](4c8abe65-9bda-460e-8d8c-74a2cbe9f0e5): **PASS** (no medium+); recommended
+  hardening — cross-run binding on `appendAssignment` / `correctAssignment`
+
+### Fixes
+
+1. `selectSpeaker` builds a `ReviewSelection` (`speaker_turn` / `speaker_cluster`) with
+   transcript `evidenceIds`, provenance, and service timestamps.
+2. `loadRun` + `loadSpeakerLayer` clear `speakerUndoStack` / selection; apply results only
+   when `selectedRunId` still matches the requested run.
+3. `mergeTurns` requires abutting start/end µs and refuses intervening non-stale turns.
+4. Person picker uses `resolveTurnEffectiveAssignment` + `onAssignTurn` for turn selection.
+5. `appendAssignment` / `correctAssignment` verify participant (and diarization run) belong
+   to the assignment's service run.
+
+### Re-verify
+
+- `npm run typecheck` — pass (node + web).
+- `npm run lint` — 0 errors, 0 warnings.
+- `npm test` — 395 suites (1 skipped); **2611** tests pass (+2: non-adjacent merge,
+  cross-run appendAssignment).

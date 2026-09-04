@@ -12,7 +12,10 @@ import type {
   SpeakerSuggestion,
   SuggestionRejectReason
 } from '../../../../shared/speakerIdentity'
-import { resolveClusterAssignment } from '../../../../shared/speakerIdentity/currentAssignments'
+import {
+  resolveClusterAssignment,
+  resolveTurnEffectiveAssignment
+} from '../../../../shared/speakerIdentity/currentAssignments'
 import type { SpeakerStalePreview } from '../../../../shared/serviceUnderstanding/review/previewDownstreamStale'
 import { Button } from '../ui'
 import { SpeakerAssignmentBar } from './SpeakerAssignmentBar'
@@ -415,11 +418,32 @@ export function ServiceReviewSpeakersPanel({
             onClose={() => setPersonPickerOpen(false)}
             onCreatePerson={actions.onCreatePerson}
             onSelectPerson={async (personId) => {
-              // If the current selection targets a cluster, we look up the effective
-              // participant for that cluster and re-link it; otherwise, if we're on a
-              // turn, we take that turn's cluster assignment.
-              const clusterId =
-                selectedCluster?.id ?? (selectedTurn ? selectedTurn.speakerClusterId : null)
+              // Turn selection uses turn-effective assignment (TURN override wins
+              // over CLUSTER). Cluster selection stays cluster-scoped.
+              if (selectedTurn) {
+                const effective = resolveTurnEffectiveAssignment(assignments, selectedTurn)
+                const participant = effective
+                  ? (participantsById.get(effective.serviceParticipantId) ?? null)
+                  : null
+                if (participant) {
+                  await actions.onLinkParticipantToPerson(participant.id, personId)
+                } else {
+                  const created = await actions.onCreateParticipant({
+                    kind: 'PERSON_LINKED',
+                    displayLabel: personsById.get(personId)?.displayName ?? 'Person',
+                    personId
+                  })
+                  if (created) {
+                    await actions.onAssignTurn({
+                      turnId: selectedTurn.id,
+                      participantId: created.id
+                    })
+                  }
+                }
+                return
+              }
+
+              const clusterId = selectedCluster?.id ?? null
               if (!clusterId) return
               const effective = resolveClusterAssignment(assignments, clusterId)
               const participant = effective
