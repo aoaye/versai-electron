@@ -1,0 +1,4006 @@
+{
+  "version": 1,
+  "evidenceDesignation": "synthetic-regression-only",
+  "corpora": {
+    "small": {
+      "version": 1,
+      "sizeClass": "small",
+      "modelId": "hash-32",
+      "dimension": 32,
+      "documents": [
+        {
+          "id": "doc-small-1",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-small-2",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on community outreach.",
+          "contentHash": "5441a2c0b095df1c0607f21be8a3ee87488ee1ac732c3787720e4119c44f4cf2",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-small-3",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-small-4",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-small-5",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-small-6",
+          "serviceRunId": "run-2",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-small-7",
+          "serviceRunId": "run-3",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about mission partnership.",
+          "contentHash": "2a031925ae6e6957e92da2f92db0d62615f9e801e9352f76165e28f338ff8b8c",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-small-8",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-small-9",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-small-10",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-small-11",
+          "serviceRunId": "run-3",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-small-12",
+          "serviceRunId": "run-4",
+          "kind": "note",
+          "text": "Reference note linking youth discipleship to next week plan.",
+          "contentHash": "d51fc92e885688830afaad1e42d475b3dd795a87d26225bf27ddb96df475ad12",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-small-13",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-small-14",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-small-15",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-small-16",
+          "serviceRunId": "run-4",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-small-17",
+          "serviceRunId": "run-1",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on grace and forgiveness.",
+          "contentHash": "6085013465fdae6913ad36f819b5ad76c5a5b013bc0d7864d298bfdc3d0db6d0",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-small-18",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-small-19",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-small-20",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-small-21",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-small-22",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about pastoral care.",
+          "contentHash": "ca37df4d6884acc706cb7870fbe5f6fd1a16cc91321ff64200582547a010bdb2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-small-23",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-small-24",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-small-25",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-small-26",
+          "serviceRunId": "run-2",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-small-27",
+          "serviceRunId": "run-3",
+          "kind": "note",
+          "text": "Reference note linking worship planning to next week plan.",
+          "contentHash": "b059ed407728fc1e34cce60edf2f5502976cb15ec7cbdedf3cbf2ae8087abb04",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-small-28",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-small-29",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-small-30",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-small-31",
+          "serviceRunId": "run-3",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-small-32",
+          "serviceRunId": "run-4",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on hospitality ministry.",
+          "contentHash": "3fcac3b99493c219c2b8b5bf155fc6621024dbce5b6e6c1c1c031cf175bbb6e7",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-small-33",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-small-34",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-small-35",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-small-36",
+          "serviceRunId": "run-4",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-small-37",
+          "serviceRunId": "run-1",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about scripture meditation.",
+          "contentHash": "dd05746208447440decc04a979194dbdee565a1bff905c1a44dc057edae51699",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-small-38",
+          "serviceRunId": "run-2",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-small-39",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-small-40",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-small-41",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-small-42",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking community outreach to next week plan.",
+          "contentHash": "56a6b754da675b9d1177f3e90369e236ea3ce208256af74cef1f7e1f57fe75d7",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-small-43",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-small-44",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-small-45",
+          "serviceRunId": "run-1",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-small-46",
+          "serviceRunId": "run-2",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-small-47",
+          "serviceRunId": "run-3",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on mission partnership.",
+          "contentHash": "83b4f71bd68a2f2db4cd1f70b3650a47fff5e04bd2eae507cff8a9906a65649d",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-small-48",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        }
+      ],
+      "queries": [
+        {
+          "id": "q-small-1",
+          "text": "grace and forgiveness",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-1"],
+          "filter": {
+            "kind": "topic"
+          }
+        },
+        {
+          "id": "q-small-2",
+          "text": "community outreach",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-2",
+            "doc-small-10",
+            "doc-small-18",
+            "doc-small-26",
+            "doc-small-34"
+          ],
+          "filter": {
+            "tag": "community"
+          }
+        },
+        {
+          "id": "q-small-3",
+          "text": "worship planning",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-3",
+            "doc-small-11",
+            "doc-small-19",
+            "doc-small-27",
+            "doc-small-35"
+          ]
+        },
+        {
+          "id": "q-small-4",
+          "text": "youth discipleship",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-4", "doc-small-20", "doc-small-28"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-small-5",
+          "text": "scripture meditation",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-5",
+            "doc-small-13",
+            "doc-small-21",
+            "doc-small-29",
+            "doc-small-37"
+          ],
+          "filter": {
+            "tag": "scripture"
+          }
+        },
+        {
+          "id": "q-small-6",
+          "text": "pastoral care",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-6",
+            "doc-small-14",
+            "doc-small-22",
+            "doc-small-30",
+            "doc-small-38"
+          ]
+        },
+        {
+          "id": "q-small-7",
+          "text": "mission partnership",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-7"],
+          "filter": {
+            "kind": "note"
+          }
+        },
+        {
+          "id": "q-small-8",
+          "text": "hospitality ministry",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-8",
+            "doc-small-16",
+            "doc-small-24",
+            "doc-small-32",
+            "doc-small-40"
+          ],
+          "filter": {
+            "tag": "hospitality"
+          }
+        },
+        {
+          "id": "q-small-9",
+          "text": "grace and forgiveness",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-1",
+            "doc-small-9",
+            "doc-small-17",
+            "doc-small-25",
+            "doc-small-33"
+          ]
+        },
+        {
+          "id": "q-small-10",
+          "text": "community outreach",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-2"],
+          "filter": {
+            "kind": "note"
+          }
+        },
+        {
+          "id": "q-small-11",
+          "text": "worship planning",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-3",
+            "doc-small-11",
+            "doc-small-19",
+            "doc-small-27",
+            "doc-small-35"
+          ],
+          "filter": {
+            "tag": "worship"
+          }
+        },
+        {
+          "id": "q-small-12",
+          "text": "youth discipleship",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-4",
+            "doc-small-12",
+            "doc-small-20",
+            "doc-small-28",
+            "doc-small-36"
+          ]
+        },
+        {
+          "id": "q-small-13",
+          "text": "scripture meditation",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-5", "doc-small-13", "doc-small-29"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-small-14",
+          "text": "pastoral care",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-6",
+            "doc-small-14",
+            "doc-small-22",
+            "doc-small-30",
+            "doc-small-38"
+          ],
+          "filter": {
+            "tag": "pastoral"
+          }
+        },
+        {
+          "id": "q-small-15",
+          "text": "mission partnership",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-small-7",
+            "doc-small-15",
+            "doc-small-23",
+            "doc-small-31",
+            "doc-small-39"
+          ]
+        },
+        {
+          "id": "q-small-16",
+          "text": "hospitality ministry",
+          "kind": "mixed",
+          "relevantIds": ["doc-small-8", "doc-small-24", "doc-small-40"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-small-anchor",
+          "text": "reminds us that worship",
+          "kind": "transcript",
+          "relevantIds": ["doc-small-3"],
+          "filter": {
+            "serviceRunId": "run-3"
+          }
+        }
+      ]
+    },
+    "medium": {
+      "version": 1,
+      "sizeClass": "medium",
+      "modelId": "hash-32",
+      "dimension": 32,
+      "documents": [
+        {
+          "id": "doc-medium-1",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-2",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on community outreach.",
+          "contentHash": "5441a2c0b095df1c0607f21be8a3ee87488ee1ac732c3787720e4119c44f4cf2",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-3",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-4",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-5",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-6",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-7",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about mission partnership.",
+          "contentHash": "2a031925ae6e6957e92da2f92db0d62615f9e801e9352f76165e28f338ff8b8c",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-8",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-9",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-10",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-11",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-12",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking youth discipleship to next week plan.",
+          "contentHash": "d51fc92e885688830afaad1e42d475b3dd795a87d26225bf27ddb96df475ad12",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-13",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-14",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-15",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-16",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-17",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on grace and forgiveness.",
+          "contentHash": "6085013465fdae6913ad36f819b5ad76c5a5b013bc0d7864d298bfdc3d0db6d0",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-18",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-19",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-20",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-21",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-22",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about pastoral care.",
+          "contentHash": "ca37df4d6884acc706cb7870fbe5f6fd1a16cc91321ff64200582547a010bdb2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-23",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-24",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-25",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-26",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-27",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking worship planning to next week plan.",
+          "contentHash": "b059ed407728fc1e34cce60edf2f5502976cb15ec7cbdedf3cbf2ae8087abb04",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-28",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-29",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-30",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-31",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-32",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on hospitality ministry.",
+          "contentHash": "3fcac3b99493c219c2b8b5bf155fc6621024dbce5b6e6c1c1c031cf175bbb6e7",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-33",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-34",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-35",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-36",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-37",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about scripture meditation.",
+          "contentHash": "dd05746208447440decc04a979194dbdee565a1bff905c1a44dc057edae51699",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-38",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-39",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-40",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-41",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-42",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking community outreach to next week plan.",
+          "contentHash": "56a6b754da675b9d1177f3e90369e236ea3ce208256af74cef1f7e1f57fe75d7",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-43",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-44",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-45",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-46",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-47",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on mission partnership.",
+          "contentHash": "83b4f71bd68a2f2db4cd1f70b3650a47fff5e04bd2eae507cff8a9906a65649d",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-48",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-49",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-50",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-51",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-52",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about youth discipleship.",
+          "contentHash": "8aee5e58044738d823076648b5a76adde1801b294c4047cdc45fb6754db0bf1c",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-53",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-54",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-55",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-56",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-57",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking grace and forgiveness to next week plan.",
+          "contentHash": "9bfae005c9a91b26cd91a78d379e417faaf389cf2fb27703b930bc6501750663",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-58",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-59",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-60",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-61",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-62",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on pastoral care.",
+          "contentHash": "8b706dfc6008490c47f8f51ed94b19b164637e07fe6776c27b7dec68a214e370",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-63",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-64",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-65",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-66",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-67",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about worship planning.",
+          "contentHash": "1bc9f8f8e62bc0f5f4066b40182d4d161b8423aab869bca081e9ef26302df05d",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-68",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-69",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-70",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-71",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-72",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking hospitality ministry to next week plan.",
+          "contentHash": "946551abab6eeb73dc83c905f869afce3abe22c4bff7045acec6e02c2c3cb785",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-73",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-74",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-75",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-76",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-77",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on scripture meditation.",
+          "contentHash": "567464ab85168912ac8c03e9c797ba6cc576ca2121bb74969e13c7f6df2bf706",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-78",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-79",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-80",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-81",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-82",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about community outreach.",
+          "contentHash": "527d9dc9b101bd21509b5b24de868b1c1982269a4e04a4bb8f05037a3ec2b5e3",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-83",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-84",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-85",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-86",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-87",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking mission partnership to next week plan.",
+          "contentHash": "0cc771946becb82256086ee38bc1ed468d5b513ef999789022b7900d86c18521",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-88",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-89",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-90",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-91",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-92",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on youth discipleship.",
+          "contentHash": "e1411a0768049bf3454e3d10c14439d8382c7ebf5c80aaa0c87e219dc691c8d5",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-93",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-94",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-95",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-96",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-97",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about grace and forgiveness.",
+          "contentHash": "5e8e7fe9bcbb02749b8aefc91a4126f9406823f86694ead4b44fb8b041621c3a",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-98",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-99",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-100",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-101",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-102",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking pastoral care to next week plan.",
+          "contentHash": "c11356b6eccd0165df564ca830a19a889d2d4e8b3ca18ad7467fc14b231dcbc2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-103",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-104",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-105",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-106",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-107",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on worship planning.",
+          "contentHash": "6fd51433881bbac914d9c817f63e0ed2b7d55f28c8ab6c687531412cdf88b80a",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-108",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-109",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-110",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-111",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-112",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about hospitality ministry.",
+          "contentHash": "7ab303df29ee300fb4d41b7e2464a50a786e0a44ea9940b2bd322164fa1ad510",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-113",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-114",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-115",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-116",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-117",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking scripture meditation to next week plan.",
+          "contentHash": "e7e82ac1b46f58badec027f3a9f94b67aecd70c6a95c5f521cc87ac6f90f842b",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-118",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-119",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-120",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-121",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-122",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on community outreach.",
+          "contentHash": "5441a2c0b095df1c0607f21be8a3ee87488ee1ac732c3787720e4119c44f4cf2",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-123",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-124",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-125",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-126",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-127",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about mission partnership.",
+          "contentHash": "2a031925ae6e6957e92da2f92db0d62615f9e801e9352f76165e28f338ff8b8c",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-128",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-129",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-130",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-131",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-132",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking youth discipleship to next week plan.",
+          "contentHash": "d51fc92e885688830afaad1e42d475b3dd795a87d26225bf27ddb96df475ad12",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-133",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-134",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-135",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-136",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-137",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on grace and forgiveness.",
+          "contentHash": "6085013465fdae6913ad36f819b5ad76c5a5b013bc0d7864d298bfdc3d0db6d0",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-138",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-139",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-140",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-141",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-142",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about pastoral care.",
+          "contentHash": "ca37df4d6884acc706cb7870fbe5f6fd1a16cc91321ff64200582547a010bdb2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-143",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-144",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-145",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-146",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-147",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking worship planning to next week plan.",
+          "contentHash": "b059ed407728fc1e34cce60edf2f5502976cb15ec7cbdedf3cbf2ae8087abb04",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-148",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-149",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-150",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-151",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-152",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on hospitality ministry.",
+          "contentHash": "3fcac3b99493c219c2b8b5bf155fc6621024dbce5b6e6c1c1c031cf175bbb6e7",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-153",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-154",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-155",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-156",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-157",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about scripture meditation.",
+          "contentHash": "dd05746208447440decc04a979194dbdee565a1bff905c1a44dc057edae51699",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-158",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-159",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-160",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-161",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-162",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking community outreach to next week plan.",
+          "contentHash": "56a6b754da675b9d1177f3e90369e236ea3ce208256af74cef1f7e1f57fe75d7",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-163",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-164",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-165",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-166",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-167",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on mission partnership.",
+          "contentHash": "83b4f71bd68a2f2db4cd1f70b3650a47fff5e04bd2eae507cff8a9906a65649d",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-168",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-169",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-170",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-171",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-172",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about youth discipleship.",
+          "contentHash": "8aee5e58044738d823076648b5a76adde1801b294c4047cdc45fb6754db0bf1c",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-173",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-174",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-175",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-176",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-177",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking grace and forgiveness to next week plan.",
+          "contentHash": "9bfae005c9a91b26cd91a78d379e417faaf389cf2fb27703b930bc6501750663",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-178",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-179",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-180",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-181",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-182",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on pastoral care.",
+          "contentHash": "8b706dfc6008490c47f8f51ed94b19b164637e07fe6776c27b7dec68a214e370",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-183",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-184",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-185",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-186",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-187",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about worship planning.",
+          "contentHash": "1bc9f8f8e62bc0f5f4066b40182d4d161b8423aab869bca081e9ef26302df05d",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-188",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-189",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-190",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-191",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-192",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking hospitality ministry to next week plan.",
+          "contentHash": "946551abab6eeb73dc83c905f869afce3abe22c4bff7045acec6e02c2c3cb785",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-193",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-194",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-195",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-196",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-197",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on scripture meditation.",
+          "contentHash": "567464ab85168912ac8c03e9c797ba6cc576ca2121bb74969e13c7f6df2bf706",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-198",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-199",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-200",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-201",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-202",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about community outreach.",
+          "contentHash": "527d9dc9b101bd21509b5b24de868b1c1982269a4e04a4bb8f05037a3ec2b5e3",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-203",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-204",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-205",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-206",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-207",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking mission partnership to next week plan.",
+          "contentHash": "0cc771946becb82256086ee38bc1ed468d5b513ef999789022b7900d86c18521",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-208",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-209",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-210",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-211",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-212",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on youth discipleship.",
+          "contentHash": "e1411a0768049bf3454e3d10c14439d8382c7ebf5c80aaa0c87e219dc691c8d5",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-213",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-214",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-215",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-216",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-217",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about grace and forgiveness.",
+          "contentHash": "5e8e7fe9bcbb02749b8aefc91a4126f9406823f86694ead4b44fb8b041621c3a",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-218",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-219",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-220",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-221",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-222",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking pastoral care to next week plan.",
+          "contentHash": "c11356b6eccd0165df564ca830a19a889d2d4e8b3ca18ad7467fc14b231dcbc2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-223",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-224",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-225",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-226",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-227",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on worship planning.",
+          "contentHash": "6fd51433881bbac914d9c817f63e0ed2b7d55f28c8ab6c687531412cdf88b80a",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-228",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-229",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-230",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-231",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-232",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about hospitality ministry.",
+          "contentHash": "7ab303df29ee300fb4d41b7e2464a50a786e0a44ea9940b2bd322164fa1ad510",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-233",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-234",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-235",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-236",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-237",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking scripture meditation to next week plan.",
+          "contentHash": "e7e82ac1b46f58badec027f3a9f94b67aecd70c6a95c5f521cc87ac6f90f842b",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-238",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-239",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-240",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-241",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-242",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on community outreach.",
+          "contentHash": "5441a2c0b095df1c0607f21be8a3ee87488ee1ac732c3787720e4119c44f4cf2",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-243",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-244",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-245",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-246",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-247",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about mission partnership.",
+          "contentHash": "2a031925ae6e6957e92da2f92db0d62615f9e801e9352f76165e28f338ff8b8c",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-248",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-249",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-250",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-251",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-252",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking youth discipleship to next week plan.",
+          "contentHash": "d51fc92e885688830afaad1e42d475b3dd795a87d26225bf27ddb96df475ad12",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-253",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-254",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-255",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-256",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-257",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on grace and forgiveness.",
+          "contentHash": "6085013465fdae6913ad36f819b5ad76c5a5b013bc0d7864d298bfdc3d0db6d0",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-258",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-259",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-260",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-261",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-262",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about pastoral care.",
+          "contentHash": "ca37df4d6884acc706cb7870fbe5f6fd1a16cc91321ff64200582547a010bdb2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-263",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-264",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-265",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-266",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-267",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking worship planning to next week plan.",
+          "contentHash": "b059ed407728fc1e34cce60edf2f5502976cb15ec7cbdedf3cbf2ae8087abb04",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-268",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-269",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-270",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-271",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-272",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on hospitality ministry.",
+          "contentHash": "3fcac3b99493c219c2b8b5bf155fc6621024dbce5b6e6c1c1c031cf175bbb6e7",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-273",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-274",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-275",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-276",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-277",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about scripture meditation.",
+          "contentHash": "dd05746208447440decc04a979194dbdee565a1bff905c1a44dc057edae51699",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-278",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-279",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-280",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-281",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-282",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking community outreach to next week plan.",
+          "contentHash": "56a6b754da675b9d1177f3e90369e236ea3ce208256af74cef1f7e1f57fe75d7",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-283",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-284",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-285",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-286",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-287",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on mission partnership.",
+          "contentHash": "83b4f71bd68a2f2db4cd1f70b3650a47fff5e04bd2eae507cff8a9906a65649d",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-288",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-289",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-290",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-291",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-292",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about youth discipleship.",
+          "contentHash": "8aee5e58044738d823076648b5a76adde1801b294c4047cdc45fb6754db0bf1c",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-293",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-294",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-295",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-296",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-297",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking grace and forgiveness to next week plan.",
+          "contentHash": "9bfae005c9a91b26cd91a78d379e417faaf389cf2fb27703b930bc6501750663",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-298",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-299",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-300",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-301",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-302",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on pastoral care.",
+          "contentHash": "8b706dfc6008490c47f8f51ed94b19b164637e07fe6776c27b7dec68a214e370",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-303",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-304",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-305",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-306",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-307",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about worship planning.",
+          "contentHash": "1bc9f8f8e62bc0f5f4066b40182d4d161b8423aab869bca081e9ef26302df05d",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-308",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-309",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-310",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-311",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-312",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking hospitality ministry to next week plan.",
+          "contentHash": "946551abab6eeb73dc83c905f869afce3abe22c4bff7045acec6e02c2c3cb785",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-313",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-314",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-315",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-316",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-317",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on scripture meditation.",
+          "contentHash": "567464ab85168912ac8c03e9c797ba6cc576ca2121bb74969e13c7f6df2bf706",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-318",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-319",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-320",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-321",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-322",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about community outreach.",
+          "contentHash": "527d9dc9b101bd21509b5b24de868b1c1982269a4e04a4bb8f05037a3ec2b5e3",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-323",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-324",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-325",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-326",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-327",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking mission partnership to next week plan.",
+          "contentHash": "0cc771946becb82256086ee38bc1ed468d5b513ef999789022b7900d86c18521",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-328",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-329",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-330",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-331",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-332",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on youth discipleship.",
+          "contentHash": "e1411a0768049bf3454e3d10c14439d8382c7ebf5c80aaa0c87e219dc691c8d5",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-333",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-334",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-335",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-336",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-337",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about grace and forgiveness.",
+          "contentHash": "5e8e7fe9bcbb02749b8aefc91a4126f9406823f86694ead4b44fb8b041621c3a",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-338",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-339",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-340",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-341",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-342",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Reference note linking pastoral care to next week plan.",
+          "contentHash": "c11356b6eccd0165df564ca830a19a889d2d4e8b3ca18ad7467fc14b231dcbc2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-343",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-344",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-345",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-346",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-347",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on worship planning.",
+          "contentHash": "6fd51433881bbac914d9c817f63e0ed2b7d55f28c8ab6c687531412cdf88b80a",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-348",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-349",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-350",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-351",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-352",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about hospitality ministry.",
+          "contentHash": "7ab303df29ee300fb4d41b7e2464a50a786e0a44ea9940b2bd322164fa1ad510",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-353",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-354",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-355",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-356",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-357",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Reference note linking scripture meditation to next week plan.",
+          "contentHash": "e7e82ac1b46f58badec027f3a9f94b67aecd70c6a95c5f521cc87ac6f90f842b",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-358",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-359",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-360",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-361",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: grace and forgiveness",
+          "contentHash": "68f89042669c8735bf5883ff8a83309cb341e16fe794cecd7ffdada224e647b5",
+          "tags": ["grace", "topic"]
+        },
+        {
+          "id": "doc-medium-362",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on community outreach.",
+          "contentHash": "5441a2c0b095df1c0607f21be8a3ee87488ee1ac732c3787720e4119c44f4cf2",
+          "tags": ["community", "note"]
+        },
+        {
+          "id": "doc-medium-363",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-364",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-365",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-366",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: pastoral care",
+          "contentHash": "6ea8ca9282b340594d6a0498ac09becac263f14803b4b3bc651d6de8a93af046",
+          "tags": ["pastoral", "topic"]
+        },
+        {
+          "id": "doc-medium-367",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about mission partnership.",
+          "contentHash": "2a031925ae6e6957e92da2f92db0d62615f9e801e9352f76165e28f338ff8b8c",
+          "tags": ["mission", "note"]
+        },
+        {
+          "id": "doc-medium-368",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-369",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-370",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-371",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: worship planning",
+          "contentHash": "8a2f966f38534ab53231b2d502550bafa599d7804c17293c3a9a9725c46597a0",
+          "tags": ["worship", "topic"]
+        },
+        {
+          "id": "doc-medium-372",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Reference note linking youth discipleship to next week plan.",
+          "contentHash": "d51fc92e885688830afaad1e42d475b3dd795a87d26225bf27ddb96df475ad12",
+          "tags": ["youth", "note"]
+        },
+        {
+          "id": "doc-medium-373",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-374",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-375",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-376",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: hospitality ministry",
+          "contentHash": "92c07d74211da955bfb6e4597b4d2e4dbccd24561e8b3f518da66a1b657a0110",
+          "tags": ["hospitality", "topic"]
+        },
+        {
+          "id": "doc-medium-377",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on grace and forgiveness.",
+          "contentHash": "6085013465fdae6913ad36f819b5ad76c5a5b013bc0d7864d298bfdc3d0db6d0",
+          "tags": ["grace", "note"]
+        },
+        {
+          "id": "doc-medium-378",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-379",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-380",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-381",
+          "serviceRunId": "run-1",
+          "kind": "topic",
+          "text": "Topic boundary: scripture meditation",
+          "contentHash": "aca1393bb970cb6841ed3d7e13197151dbecfaf1c9b2e2a698b9a43798e9f7bd",
+          "tags": ["scripture", "topic"]
+        },
+        {
+          "id": "doc-medium-382",
+          "serviceRunId": "run-2",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about pastoral care.",
+          "contentHash": "ca37df4d6884acc706cb7870fbe5f6fd1a16cc91321ff64200582547a010bdb2",
+          "tags": ["pastoral", "note"]
+        },
+        {
+          "id": "doc-medium-383",
+          "serviceRunId": "run-3",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-384",
+          "serviceRunId": "run-4",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        },
+        {
+          "id": "doc-medium-385",
+          "serviceRunId": "run-5",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-386",
+          "serviceRunId": "run-6",
+          "kind": "topic",
+          "text": "Topic boundary: community outreach",
+          "contentHash": "9a7e206c297ccd039bf70960ec0f54b5e3fca56786f1b05754831c3ade5fdd28",
+          "tags": ["community", "topic"]
+        },
+        {
+          "id": "doc-medium-387",
+          "serviceRunId": "run-7",
+          "kind": "note",
+          "text": "Reference note linking worship planning to next week plan.",
+          "contentHash": "b059ed407728fc1e34cce60edf2f5502976cb15ec7cbdedf3cbf2ae8087abb04",
+          "tags": ["worship", "note"]
+        },
+        {
+          "id": "doc-medium-388",
+          "serviceRunId": "run-8",
+          "kind": "transcript",
+          "text": "Questions from the floor about youth discipleship will be taken after the close.",
+          "contentHash": "44699eaba066761817eb459370bfd64caaf91299a32a38ff0bd1b269b8c4a9a9",
+          "tags": ["youth", "transcript"]
+        },
+        {
+          "id": "doc-medium-389",
+          "serviceRunId": "run-9",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on scripture meditation and how it shapes our week.",
+          "contentHash": "2cd913959fa181b0cd50a8d8e07851399b18d23087ed245222efc32914b5b113",
+          "tags": ["scripture", "transcript"]
+        },
+        {
+          "id": "doc-medium-390",
+          "serviceRunId": "run-10",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-391",
+          "serviceRunId": "run-11",
+          "kind": "topic",
+          "text": "Topic boundary: mission partnership",
+          "contentHash": "acafac1f92a36196752b0d713ea900fb2cbec1730cb1dc6840716e4fddc09aac",
+          "tags": ["mission", "topic"]
+        },
+        {
+          "id": "doc-medium-392",
+          "serviceRunId": "run-12",
+          "kind": "note",
+          "text": "Observation: congregation responded well to teaching on hospitality ministry.",
+          "contentHash": "3fcac3b99493c219c2b8b5bf155fc6621024dbce5b6e6c1c1c031cf175bbb6e7",
+          "tags": ["hospitality", "note"]
+        },
+        {
+          "id": "doc-medium-393",
+          "serviceRunId": "run-13",
+          "kind": "transcript",
+          "text": "Today we gather to reflect on grace and forgiveness and how it shapes our week.",
+          "contentHash": "b38067995329a77c77b30ca1088db4057b68c5de5ececbc09794872a2ed61707",
+          "tags": ["grace", "transcript"]
+        },
+        {
+          "id": "doc-medium-394",
+          "serviceRunId": "run-14",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for community outreach in our neighbourhood.",
+          "contentHash": "4105d9077d60df0936c1bd83cec79d28de1da2f750c4584f926e222add651118",
+          "tags": ["community", "transcript"]
+        },
+        {
+          "id": "doc-medium-395",
+          "serviceRunId": "run-15",
+          "kind": "transcript",
+          "text": "The reading reminds us that worship planning is central to our shared life.",
+          "contentHash": "4448d9b055ecb5bfb8f071d17cee81fdaa4cad44cfc72013013dc7fdd77952d3",
+          "tags": ["worship", "transcript"]
+        },
+        {
+          "id": "doc-medium-396",
+          "serviceRunId": "run-16",
+          "kind": "topic",
+          "text": "Topic boundary: youth discipleship",
+          "contentHash": "2ccfd4f36e87f94debfba9b53e00a397247ca27a4f97c94c33bad5d3c0fa0467",
+          "tags": ["youth", "topic"]
+        },
+        {
+          "id": "doc-medium-397",
+          "serviceRunId": "run-17",
+          "kind": "note",
+          "text": "Action item: follow up with volunteers about scripture meditation.",
+          "contentHash": "dd05746208447440decc04a979194dbdee565a1bff905c1a44dc057edae51699",
+          "tags": ["scripture", "note"]
+        },
+        {
+          "id": "doc-medium-398",
+          "serviceRunId": "run-18",
+          "kind": "transcript",
+          "text": "Let us consider practical steps for pastoral care in our neighbourhood.",
+          "contentHash": "ba3031bd0a3624f346a839e09f3f4264b040fdd346c26f02e035dda97fe10b14",
+          "tags": ["pastoral", "transcript"]
+        },
+        {
+          "id": "doc-medium-399",
+          "serviceRunId": "run-19",
+          "kind": "transcript",
+          "text": "The reading reminds us that mission partnership is central to our shared life.",
+          "contentHash": "b3f6285553b239f43832845ff4146caa7065683c9263d632d64b8e0cdd267458",
+          "tags": ["mission", "transcript"]
+        },
+        {
+          "id": "doc-medium-400",
+          "serviceRunId": "run-20",
+          "kind": "transcript",
+          "text": "Questions from the floor about hospitality ministry will be taken after the close.",
+          "contentHash": "a42cced453d2d6ede1cd3cd1ab41050f42220b6def33b00f0c71646dfeee52c4",
+          "tags": ["hospitality", "transcript"]
+        }
+      ],
+      "queries": [
+        {
+          "id": "q-medium-1",
+          "text": "grace and forgiveness",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-1"],
+          "filter": {
+            "kind": "topic"
+          }
+        },
+        {
+          "id": "q-medium-2",
+          "text": "community outreach",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-2",
+            "doc-medium-10",
+            "doc-medium-18",
+            "doc-medium-26",
+            "doc-medium-34"
+          ],
+          "filter": {
+            "tag": "community"
+          }
+        },
+        {
+          "id": "q-medium-3",
+          "text": "worship planning",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-3",
+            "doc-medium-11",
+            "doc-medium-19",
+            "doc-medium-27",
+            "doc-medium-35"
+          ]
+        },
+        {
+          "id": "q-medium-4",
+          "text": "youth discipleship",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-4", "doc-medium-20", "doc-medium-28"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-medium-5",
+          "text": "scripture meditation",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-5",
+            "doc-medium-13",
+            "doc-medium-21",
+            "doc-medium-29",
+            "doc-medium-37"
+          ],
+          "filter": {
+            "tag": "scripture"
+          }
+        },
+        {
+          "id": "q-medium-6",
+          "text": "pastoral care",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-6",
+            "doc-medium-14",
+            "doc-medium-22",
+            "doc-medium-30",
+            "doc-medium-38"
+          ]
+        },
+        {
+          "id": "q-medium-7",
+          "text": "mission partnership",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-7"],
+          "filter": {
+            "kind": "note"
+          }
+        },
+        {
+          "id": "q-medium-8",
+          "text": "hospitality ministry",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-8",
+            "doc-medium-16",
+            "doc-medium-24",
+            "doc-medium-32",
+            "doc-medium-40"
+          ],
+          "filter": {
+            "tag": "hospitality"
+          }
+        },
+        {
+          "id": "q-medium-9",
+          "text": "grace and forgiveness",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-1",
+            "doc-medium-9",
+            "doc-medium-17",
+            "doc-medium-25",
+            "doc-medium-33"
+          ]
+        },
+        {
+          "id": "q-medium-10",
+          "text": "community outreach",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-2"],
+          "filter": {
+            "kind": "note"
+          }
+        },
+        {
+          "id": "q-medium-11",
+          "text": "worship planning",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-3",
+            "doc-medium-11",
+            "doc-medium-19",
+            "doc-medium-27",
+            "doc-medium-35"
+          ],
+          "filter": {
+            "tag": "worship"
+          }
+        },
+        {
+          "id": "q-medium-12",
+          "text": "youth discipleship",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-4",
+            "doc-medium-12",
+            "doc-medium-20",
+            "doc-medium-28",
+            "doc-medium-36"
+          ]
+        },
+        {
+          "id": "q-medium-13",
+          "text": "scripture meditation",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-5", "doc-medium-13", "doc-medium-29"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-medium-14",
+          "text": "pastoral care",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-6",
+            "doc-medium-14",
+            "doc-medium-22",
+            "doc-medium-30",
+            "doc-medium-38"
+          ],
+          "filter": {
+            "tag": "pastoral"
+          }
+        },
+        {
+          "id": "q-medium-15",
+          "text": "mission partnership",
+          "kind": "mixed",
+          "relevantIds": [
+            "doc-medium-7",
+            "doc-medium-15",
+            "doc-medium-23",
+            "doc-medium-31",
+            "doc-medium-39"
+          ]
+        },
+        {
+          "id": "q-medium-16",
+          "text": "hospitality ministry",
+          "kind": "mixed",
+          "relevantIds": ["doc-medium-8", "doc-medium-24", "doc-medium-40"],
+          "filter": {
+            "kind": "transcript"
+          }
+        },
+        {
+          "id": "q-medium-anchor",
+          "text": "reminds us that worship",
+          "kind": "transcript",
+          "relevantIds": ["doc-medium-3"],
+          "filter": {
+            "serviceRunId": "run-3"
+          }
+        }
+      ]
+    }
+  }
+}

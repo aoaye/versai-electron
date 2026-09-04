@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-268",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-04T00:00:00.000Z",
+  "notes": "Synthetic regression floors for small/medium archive corpora + hash-32 embeddings. Field/packaged promotion requires separate evidence — never promote on these alone.",
+  "fixture": "fixtures/synthetic-corpus.v1.json",
+  "profiles": {
+    "fts_lexical": {
+      "minRecallAt1": 0.5,
+      "minMrr": 0.5,
+      "maxQueryLatencyMsP95": 50,
+      "maxIndexBuildMs": 5000,
+      "maxRssBytes": 200000000,
+      "maxDiskBytes": 50000000,
+      "maxUpdateMs": 2000,
+      "maxDeleteMs": 2000,
+      "maxRebuildMs": 5000
+    },
+    "exact_bounded_matrix": {
+      "minRecallAt1": 0.5,
+      "minMrr": 0.5,
+      "maxQueryLatencyMsP95": 50,
+      "maxIndexBuildMs": 15000,
+      "maxRssBytes": 200000000,
+      "maxDiskBytes": 50000000,
+      "maxUpdateMs": 5000,
+      "maxDeleteMs": 2000,
+      "maxRebuildMs": 15000
+    }
+  },
+  "stubs": {
+    "sqlite_vector": {
+      "expectStatus": "UNAVAILABLE"
+    },
+    "sidecar_ann": {
+      "expectStatus": "UNAVAILABLE"
+    }
+  },
+  "allocation": {
+    "requireForbidUnboundedWholeArchiveOnRendererOrLive": true,
+    "maxExactMatrixRows": 5000
+  }
+}
