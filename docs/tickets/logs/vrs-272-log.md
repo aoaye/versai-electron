@@ -142,3 +142,13 @@
   cheap for MVP; large corpora may want a dedicated (kind, id) → serviceRunId index once VRS-274
   scale fixtures land.
 - Ticket left in **In review**; not marked Complete.
+
+## Implementation review fixes (pre-PR)
+
+Addressed Bugbot findings (security review: no medium+ issues):
+
+1. **Chunk fallback** — indexed chunk matches resolve as present (use chunk text when needed);
+   no longer stamped `evidence_deleted`.
+2. **Hit→ref kind** — synthesised refs map `sourceKey` to the matching `ArchiveEvidenceKind`.
+3. **Stale saved query on export** — clearing/editing search text or filters clears
+   `activeSavedQueryId` so exports do not attach a superseded query.

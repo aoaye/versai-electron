@@ -364,19 +364,30 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
     }),
 
   /* --------------------------- Search --------------------------- */
-  setSearchText: (text) => set({ searchText: text }),
+  setSearchText: (text) =>
+    set((state) => ({
+      searchText: text,
+      // Manual edits detach the export from a previously applied saved query.
+      activeSavedQueryId: text === state.searchText ? state.activeSavedQueryId : null
+    })),
 
   setSearchFilter: (key, value) =>
-    set((state) => ({ searchFilters: { ...state.searchFilters, [key]: value } })),
+    set((state) => ({
+      searchFilters: { ...state.searchFilters, [key]: value },
+      activeSavedQueryId: null
+    })),
 
   toggleSourceKeyFilter: (key) =>
     set((state) => {
       const current = state.searchFilters.sourceKeys
       const next = current.includes(key) ? current.filter((k) => k !== key) : [...current, key]
-      return { searchFilters: { ...state.searchFilters, sourceKeys: next } }
+      return {
+        searchFilters: { ...state.searchFilters, sourceKeys: next },
+        activeSavedQueryId: null
+      }
     }),
 
-  clearSearchFilters: () => set({ searchFilters: emptyDraftFilters() }),
+  clearSearchFilters: () => set({ searchFilters: emptyDraftFilters(), activeSavedQueryId: null }),
 
   runSearch: async () => {
     const { searchText, searchFilters } = get()
@@ -505,6 +516,7 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       searchFacets: { sourceKey: [], serviceRunId: [] },
       searchError: null,
       selectedHitChunkId: null,
+      activeSavedQueryId: null,
       searchRequestSeq: get().searchRequestSeq + 1
     }),
 

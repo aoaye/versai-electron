@@ -2,12 +2,44 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, Input, Textarea } from '../ui'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { formatArchiveDate } from './labels'
-import type { ArchiveEvidenceRef, ArchiveSearchHit } from '../../../../shared/serviceArchive'
+import type {
+  ArchiveEvidenceKind,
+  ArchiveEvidenceRef,
+  ArchiveSearchHit
+} from '../../../../shared/serviceArchive'
 import { archiveEvidenceRefIdentity } from '../../../../shared/serviceArchive'
 
 export interface ArchiveCollectionsPanelProps {
   /** Currently focused search hit. When present, "Add to collection" is enabled. */
   selectedHit: ArchiveSearchHit | null
+}
+
+/** Map ingest source keys onto ArchiveEvidenceKind when hit.evidenceRef is absent. */
+function evidenceKindForSourceKey(sourceKey: string): ArchiveEvidenceKind {
+  switch (sourceKey) {
+    case 'transcript':
+      return 'transcript_segment'
+    case 'topics':
+      return 'topic_detection_version'
+    case 'facts':
+      return 'fact_version'
+    case 'notes':
+      return 'note_version'
+    case 'plans':
+      return 'plan_snapshot'
+    case 'timelines':
+      return 'timeline_version'
+    default:
+      return 'transcript_segment'
+  }
+}
+
+function evidenceRefFromHit(hit: ArchiveSearchHit): ArchiveEvidenceRef {
+  if (hit.evidenceRef) return hit.evidenceRef
+  return {
+    kind: evidenceKindForSourceKey(hit.sourceKey),
+    id: hit.sourceRecordId
+  }
 }
 
 /**
@@ -46,13 +78,7 @@ export function ArchiveCollectionsPanel({
 
   const hitRef = useMemo<ArchiveEvidenceRef | null>(() => {
     if (!selectedHit) return null
-    if (selectedHit.evidenceRef) return selectedHit.evidenceRef
-    // Fall back to synthesising a transcript_segment ref from the hit so
-    // researchers can still capture chunks that lack an embedded ref.
-    return {
-      kind: 'transcript_segment',
-      id: selectedHit.sourceRecordId
-    }
+    return evidenceRefFromHit(selectedHit)
   }, [selectedHit])
 
   const handleCreate = useCallback(async () => {

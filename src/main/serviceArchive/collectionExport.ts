@@ -122,18 +122,24 @@ function resolveItems(
     }
 
     // Fallback: locate service via archive_chunks source_record_id (chunk-only
-    // projection). If present, the archived_services row is authoritative.
-    const chunkArchive = findArchiveViaChunk(archives, item.ref.id)
-    if (chunkArchive) {
+    // projection). Chunk presence means the evidence is still indexed — do not
+    // mark `evidence_deleted`.
+    const chunkHit = findArchiveViaChunk(archives, item.ref.id)
+    if (chunkHit) {
       const meta = metadataFor(
-        chunkArchive.archive,
-        runsById.get(chunkArchive.archive.serviceRunId) ?? null
+        chunkHit.archive,
+        runsById.get(chunkHit.archive.serviceRunId) ?? null
       )
-      const resolution: RefResolution = {
-        service: meta,
-        missingReason: 'evidence_deleted'
+      const resolution: RefResolution = { service: meta }
+      if (scope === 'self_contained') {
+        if (!chunkHit.archive.visibility.mayExport) {
+          resolution.resolvedText = null
+          resolution.redacted = true
+        } else {
+          resolution.resolvedText =
+            resolveEvidenceText(item.ref.kind, item.ref.id) ?? chunkHit.chunkText ?? null
+        }
       }
-      if (scope === 'self_contained') resolution.resolvedText = null
       out.set(item.id, resolution)
       continue
     }
@@ -150,16 +156,19 @@ function resolveItems(
 function findArchiveViaChunk(
   archives: readonly ArchivedService[],
   refId: string
-): { archive: ArchivedService } | null {
+): { archive: ArchivedService; chunkText: string | null } | null {
   const db = getDb()
   const chunk = db
-    .select({ serviceRunId: archiveChunks.serviceRunId })
+    .select({
+      serviceRunId: archiveChunks.serviceRunId,
+      text: archiveChunks.text
+    })
     .from(archiveChunks)
     .where(eq(archiveChunks.sourceRecordId, refId))
     .get()
   if (!chunk) return null
   const archive = archives.find((entry) => entry.serviceRunId === chunk.serviceRunId)
-  return archive ? { archive } : null
+  return archive ? { archive, chunkText: chunk.text ?? null } : null
 }
 
 function metadataFor(

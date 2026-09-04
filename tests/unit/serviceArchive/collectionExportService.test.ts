@@ -175,4 +175,53 @@ describe('exportArchiveCollection (VRS-272)', () => {
     expect(result.manifest.items[0]!.missingReason).toBe('archive_missing')
     expect(result.contents).toMatch(/Missing:/)
   })
+
+  it('resolves chunk-only evidence without marking evidence_deleted', async () => {
+    const run = await startRun({ title: 'Chunk only', startSource: 'EXPLICIT' })
+    await endRun(run.id)
+    const archive = finalizeArchive(
+      archiveService({
+        serviceRunId: run.id,
+        retentionMode: 'SAVE_LOCAL',
+        evidenceRefs: []
+      })
+    )
+    upsertArchivedService({
+      ...archive,
+      visibility: { ...defaultArchiveVisibility(), mayExport: true }
+    })
+
+    const { activateArchiveGeneration, buildArchiveGeneration } =
+      await import('../../../src/db/repositories/serviceArchiveRepository')
+    const { hashArchiveText } = await import('../../../src/shared/serviceArchive/chunker')
+    const sourceRecordId = 'occ-fact-1'
+    const built = await buildArchiveGeneration({
+      serviceRunId: run.id,
+      sourceKey: 'facts',
+      deletionGeneration: 0,
+      documents: [
+        {
+          sourceKey: 'facts',
+          sourceRecordId,
+          text: 'Displayed scripture from the lectern.',
+          sourceHash: hashArchiveText('Displayed scripture from the lectern.')
+        }
+      ]
+    })
+    activateArchiveGeneration(built.generation.id)
+
+    const collection = createArchiveCollection({ name: 'Chunk refs' })
+    addArchiveCollectionItem({
+      collectionId: collection.id,
+      ref: { kind: 'fact_version', id: sourceRecordId }
+    })
+    const result = exportArchiveCollection({
+      collectionId: collection.id,
+      format: 'markdown',
+      scope: 'self_contained'
+    })
+    expect(result.manifest.missingRefCount).toBe(0)
+    expect(result.manifest.items[0]!.missingReason).toBeUndefined()
+    expect(result.manifest.items[0]!.resolvedText).toMatch(/scripture/i)
+  })
 })
