@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
 import { createMainWindow, createSplashWindow } from './windowManager'
 import { registerIpcHandlers } from './ipc/registerIpcHandlers'
@@ -17,6 +18,7 @@ import { writeLogSync } from './diagnostics/logger'
 import { getRecordingStatus, stopRecording } from './recording/recordingService'
 import { getNdiOutputService } from './ndi/ndiOutputService'
 import { getLocalControlService } from './localControl/localControlService'
+import { initLocalControlSecurityRuntime } from './localControl/securityRuntime'
 import { getAppSettings } from './store'
 import { normalizeLocalControlSettings } from '../shared/localControl'
 
@@ -101,6 +103,7 @@ app.whenReady().then(async () => {
   registerIpcHandlers()
   installMediaPermissionHandler()
   setupAppMenu()
+  initLocalControlSecurityRuntime(path.join(app.getPath('userData'), 'local-control'))
   getLocalControlService().applySettingsSync(
     normalizeLocalControlSettings(getAppSettings().localControl)
   )

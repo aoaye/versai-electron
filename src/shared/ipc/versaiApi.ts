@@ -192,6 +192,25 @@ export interface VersaiSettingsApi {
   update: (settings: Partial<AppSettings> & { clearKeys?: string[] }) => Promise<IpcResponse<void>>
 }
 
+export interface VersaiLocalControlApi {
+  getStatus: () => Promise<IpcResponse<unknown>>
+  getLanExposureInfo: () => Promise<IpcResponse<unknown>>
+  acknowledgeLanExposure: () => Promise<IpcResponse<unknown>>
+  enableLan: () => Promise<IpcResponse<unknown>>
+  disableLan: () => Promise<IpcResponse<unknown>>
+  startPairing: (input?: {
+    scopes?: unknown
+    ttlMs?: number
+    displayNameHint?: string
+    credentialExpiresAtMs?: number | null
+  }) => Promise<IpcResponse<{ code: string; expiresAtMs: number; scopes: string[] }>>
+  cancelPairing: () => Promise<IpcResponse<void>>
+  listClients: () => Promise<IpcResponse<unknown[]>>
+  revokeClient: (clientId: string) => Promise<IpcResponse<boolean>>
+  revokeAll: () => Promise<IpcResponse<number>>
+  getAudit: (limit?: number) => Promise<IpcResponse<unknown[]>>
+}
+
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
@@ -1024,6 +1043,7 @@ export interface VersaiAPI {
   fs: VersaiFsApi
   display: VersaiDisplayApi
   settings: VersaiSettingsApi
+  localControl: VersaiLocalControlApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi

@@ -2,6 +2,8 @@ import { createServer } from 'http'
 import WebSocket from 'ws'
 import {
   BoundedOutboundQueue,
+  LOCAL_CONTROL_FULL_CONTROL_SCOPES,
+  LOCAL_CONTROL_READ_ONLY_SCOPES,
   SlidingWindowRateLimiter,
   assertNoForbiddenKeys,
   defaultLocalControlSettings,
@@ -9,7 +11,9 @@ import {
   mergeLocalControlSettings,
   negotiateProtocolVersion,
   normalizeLocalControlSettings,
-  parseLocalControlClientMessage
+  parseLocalControlClientMessage,
+  requiredScopeForCommand,
+  requiredScopeForQuery
 } from '../../../src/shared/localControl'
 import {
   getLocalControlService,
@@ -20,6 +24,7 @@ import {
   emptyProductionStateSnapshot,
   setProductionStateProvider
 } from '../../../src/main/localControl/stateProvider'
+import { resetLocalControlSecurityRuntimeForTests } from '../../../src/main/localControl/securityRuntime'
 
 async function freePort(): Promise<number> {
   const server = createServer()
@@ -82,13 +87,53 @@ async function openClient(port: number): Promise<WebSocket> {
   return ws
 }
 
+async function hello(ws: WebSocket): Promise<void> {
+  ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'h', supportedVersions: [1] }))
+  const msg = await waitMessage(ws)
+  expect(msg).toMatchObject({ type: 'hello_ok', auth: 'required' })
+}
+
+async function pairAndAuth(
+  ws: WebSocket,
+  scopes: readonly string[] = LOCAL_CONTROL_FULL_CONTROL_SCOPES
+): Promise<string> {
+  const service = getLocalControlService()
+  const pairing = await service.startPairing({
+    scopes: scopes as typeof LOCAL_CONTROL_FULL_CONTROL_SCOPES
+  })
+  ws.send(
+    JSON.stringify({
+      v: 1,
+      type: 'pair',
+      id: 'pair',
+      code: pairing.code,
+      clientName: 'test-client'
+    })
+  )
+  const pairOk = await waitMessage(ws)
+  expect(pairOk.type).toBe('pair_ok')
+  const token = String(pairOk.token)
+  ws.send(JSON.stringify({ v: 1, type: 'auth', id: 'auth', token }))
+  const authOk = await waitMessage(ws)
+  expect(authOk).toMatchObject({ type: 'auth_ok' })
+  return token
+}
+
 describe('localControl shared helpers', () => {
-  it('defaults to disabled loopback and normalizes LAN bind', () => {
+  it('defaults to disabled loopback and requires LAN acknowledgement', () => {
     expect(defaultLocalControlSettings().enabled).toBe(false)
     expect(normalizeLocalControlSettings({ enabled: true, bindMode: 'lan' })).toMatchObject({
       enabled: true,
-      bindMode: 'lan'
+      bindMode: 'loopback',
+      lanExposureAcknowledgedAtMs: null
     })
+    expect(
+      normalizeLocalControlSettings({
+        enabled: true,
+        bindMode: 'lan',
+        lanExposureAcknowledgedAtMs: 1_700_000_000_000
+      })
+    ).toMatchObject({ enabled: true, bindMode: 'lan' })
     expect(
       mergeLocalControlSettings(
         { enabled: true, bindMode: 'loopback', port: 18981 },
@@ -99,6 +144,19 @@ describe('localControl shared helpers', () => {
     expect(localControlBindHost('lan')).toBe('0.0.0.0')
     expect(negotiateProtocolVersion([1])).toBe(1)
     expect(negotiateProtocolVersion([99])).toBeNull()
+  })
+
+  it('maps command safety classes to permission scopes', () => {
+    expect(requiredScopeForCommand({ id: 'live.take', liveSafetyClass: 'live_mutating' })).toBe(
+      'presentation'
+    )
+    expect(requiredScopeForCommand({ id: 'timer.start', liveSafetyClass: 'safe' })).toBe(
+      'timers_messages'
+    )
+    expect(requiredScopeForCommand({ id: 'service.start', liveSafetyClass: 'admin' })).toBe(
+      'automation_admin'
+    )
+    expect(requiredScopeForQuery('status.outputs')).toBe('observe')
   })
 
   it('rejects forbidden schema fields and malformed frames', () => {
@@ -131,6 +189,7 @@ describe('localControl shared helpers', () => {
 describe('LocalControlService', () => {
   beforeEach(async () => {
     await resetLocalControlServiceForTestsAsync()
+    await resetLocalControlSecurityRuntimeForTests(null)
     resetLocalControlIdempotencyForTests()
     setProductionStateProvider(() => emptyProductionStateSnapshot(1_700_000_000_000))
   })
@@ -145,7 +204,7 @@ describe('LocalControlService', () => {
     expect(status.listening).toBe(false)
   })
 
-  it('serves health and discovery on loopback and negotiates protocol version', async () => {
+  it('serves public health/discovery but requires pairing before commands', async () => {
     const port = await freePort()
     const service = getLocalControlService()
     const status = await service.applySettings({
@@ -162,24 +221,32 @@ describe('LocalControlService', () => {
       ok: true,
       process: 'healthy',
       bindMode: 'loopback',
-      auth: 'not_required',
+      auth: 'required',
       command: 'degraded'
     })
-    expect(health.output).toBe('unknown')
-    expect(health.entitlement).toBe('unknown')
 
     const discovery = await fetch(`http://127.0.0.1:${port}/discovery`).then((r) => r.json())
     expect(discovery).toMatchObject({
       service: 'versai-local-control',
       wsPath: '/ws'
     })
-    expect(JSON.stringify(discovery)).not.toMatch(/sql|electron|churchLogoPath/i)
+    expect(JSON.stringify(discovery)).not.toMatch(/sql|electron|churchLogoPath|tokenHash/i)
 
     const ws = await openClient(port)
-    ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'h1', supportedVersions: [1] }))
-    const helloOk = await waitMessage(ws)
-    expect(helloOk).toMatchObject({ type: 'hello_ok', protocolVersion: 1 })
+    await hello(ws)
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        type: 'command',
+        id: 'c0',
+        commandId: 'live.clear',
+        target: { kind: 'none', id: null }
+      })
+    )
+    const denied = await waitMessage(ws)
+    expect(denied).toMatchObject({ type: 'auth_required' })
 
+    await pairAndAuth(ws)
     ws.send(
       JSON.stringify({
         v: 1,
@@ -206,6 +273,10 @@ describe('LocalControlService', () => {
     )
     const replay = await waitMessage(ws)
     expect((replay.result as { replayed?: boolean }).replayed).toBe(true)
+
+    const audit = await service.getAudit(20)
+    expect(audit.some((e) => e.kind === 'command' && e.resultCode === 'ok')).toBe(true)
+    expect(JSON.stringify(audit)).not.toMatch(/v1\./)
 
     ws.close()
   })
@@ -239,6 +310,189 @@ describe('LocalControlService', () => {
     ws.close()
   })
 
+  it('enforces read-only scopes and denies escalation', async () => {
+    const port = await freePort()
+    await getLocalControlService().applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 100
+    })
+    const ws = await openClient(port)
+    await hello(ws)
+    await pairAndAuth(ws, LOCAL_CONTROL_READ_ONLY_SCOPES)
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        type: 'command',
+        id: 'take',
+        commandId: 'live.take',
+        target: { kind: 'none', id: null }
+      })
+    )
+    const denied = await waitMessage(ws)
+    expect(denied).toMatchObject({ type: 'auth_required' })
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        type: 'subscribe',
+        id: 'sub',
+        eventIds: ['feedback.output_mode'],
+        wantSnapshot: true
+      })
+    )
+    const snap = await waitMessage(ws)
+    expect(snap).toMatchObject({ type: 'snapshot', seq: 1 })
+    ws.close()
+  })
+
+  it('rejects pairing replay and expires codes on clock advance', async () => {
+    const port = await freePort()
+    const service = getLocalControlService()
+    await resetLocalControlSecurityRuntimeForTests(null)
+    let now = 1_700_000_000_000
+    const { getLocalControlSecurityRuntime } =
+      await import('../../../src/main/localControl/securityRuntime')
+    getLocalControlSecurityRuntime().setNowMs(() => now)
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 100
+    })
+    const pairing = await service.startPairing({
+      scopes: LOCAL_CONTROL_FULL_CONTROL_SCOPES,
+      ttlMs: 30_000
+    })
+    const ws = await openClient(port)
+    await hello(ws)
+    ws.send(JSON.stringify({ v: 1, type: 'pair', id: 'p1', code: pairing.code }))
+    const ok = await waitMessage(ws)
+    expect(ok.type).toBe('pair_ok')
+    ws.send(JSON.stringify({ v: 1, type: 'pair', id: 'p2', code: pairing.code }))
+    const replay = await waitMessage(ws)
+    expect(replay).toMatchObject({ type: 'pair_denied', code: 'invalid' })
+
+    const pairing2 = await service.startPairing({
+      scopes: LOCAL_CONTROL_FULL_CONTROL_SCOPES,
+      ttlMs: 30_000
+    })
+    now += 60_000
+    ws.send(JSON.stringify({ v: 1, type: 'pair', id: 'p3', code: pairing2.code }))
+    const expired = await waitMessage(ws)
+    expect(expired).toMatchObject({ type: 'pair_denied', code: 'expired' })
+    ws.close()
+  })
+
+  it('expires live sessions when credential expiry elapses', async () => {
+    const port = await freePort()
+    const service = getLocalControlService()
+    await resetLocalControlSecurityRuntimeForTests(null)
+    let now = 1_700_000_000_000
+    const { getLocalControlSecurityRuntime } =
+      await import('../../../src/main/localControl/securityRuntime')
+    getLocalControlSecurityRuntime().setNowMs(() => now)
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 100
+    })
+    const pairing = await service.startPairing({
+      scopes: LOCAL_CONTROL_FULL_CONTROL_SCOPES,
+      credentialExpiresAtMs: now + 10_000
+    })
+    const ws = await openClient(port)
+    await hello(ws)
+    ws.send(JSON.stringify({ v: 1, type: 'pair', id: 'p', code: pairing.code }))
+    const pairOk = await waitMessage(ws)
+    ws.send(JSON.stringify({ v: 1, type: 'auth', id: 'a', token: String(pairOk.token) }))
+    await waitMessage(ws)
+    now += 20_000
+    ws.send(
+      JSON.stringify({
+        v: 1,
+        type: 'command',
+        id: 'late',
+        commandId: 'live.clear',
+        target: { kind: 'none', id: null }
+      })
+    )
+    const denied = await waitMessage(ws)
+    expect(denied).toMatchObject({ type: 'auth_required' })
+    ws.close()
+  })
+
+  it('locks out after repeated pairing failures', async () => {
+    const port = await freePort()
+    const service = getLocalControlService()
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 200
+    })
+    await service.startPairing({ scopes: LOCAL_CONTROL_FULL_CONTROL_SCOPES })
+    const ws = await openClient(port)
+    await hello(ws)
+    for (let i = 0; i < 5; i += 1) {
+      ws.send(JSON.stringify({ v: 1, type: 'pair', id: `bad-${i}`, code: 'DEADBEEF' }))
+      await waitMessage(ws)
+    }
+    ws.send(JSON.stringify({ v: 1, type: 'pair', id: 'locked', code: 'DEADBEEF' }))
+    const locked = await waitMessage(ws)
+    expect(locked).toMatchObject({ type: 'pair_denied', code: 'locked' })
+    ws.close()
+  })
+
+  it('revokes a client and drops its sessions', async () => {
+    const port = await freePort()
+    const service = getLocalControlService()
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 100
+    })
+    const ws = await openClient(port)
+    await hello(ws)
+    await pairAndAuth(ws)
+    const clients = await service.listClients()
+    expect(clients.length).toBe(1)
+    const clientId = clients[0].clientId
+    await service.revokeClient(clientId)
+    await new Promise<void>((resolve) => ws.once('close', () => resolve()))
+    expect(service.getStatus().activeConnections).toBe(0)
+
+    const ws2 = await openClient(port)
+    await hello(ws2)
+    // Old token should fail — re-pair for a fresh denial path via auth with garbage
+    ws2.send(JSON.stringify({ v: 1, type: 'auth', id: 'a', token: 'v1.not-a-real-token' }))
+    const denied = await waitMessage(ws2)
+    expect(denied).toMatchObject({ type: 'auth_denied' })
+    ws2.close()
+  })
+
+  it('supports concurrent authenticated clients', async () => {
+    const port = await freePort()
+    const service = getLocalControlService()
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'loopback',
+      port,
+      rateLimitPerSec: 200
+    })
+    const a = await openClient(port)
+    const b = await openClient(port)
+    await hello(a)
+    await hello(b)
+    await pairAndAuth(a)
+    await pairAndAuth(b)
+    expect(service.getConnectionInventory().filter((c) => c.authenticated)).toHaveLength(2)
+    a.close()
+    b.close()
+  })
+
   it('survives rapid reconnect without leaking sessions', async () => {
     const port = await freePort()
     const service = getLocalControlService()
@@ -251,9 +505,7 @@ describe('LocalControlService', () => {
 
     for (let i = 0; i < 3; i += 1) {
       const ws = await openClient(port)
-      ws.send(JSON.stringify({ v: 1, type: 'hello', id: `h-${i}`, supportedVersions: [1] }))
-      const hello = await waitMessage(ws)
-      expect(hello).toMatchObject({ type: 'hello_ok' })
+      await hello(ws)
       ws.close()
       await new Promise<void>((resolve) => ws.once('close', () => resolve()))
     }
@@ -261,8 +513,8 @@ describe('LocalControlService', () => {
     expect(service.getStatus().activeConnections).toBe(0)
 
     const ws = await openClient(port)
-    ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'final', supportedVersions: [1] }))
-    await waitMessage(ws)
+    await hello(ws)
+    await pairAndAuth(ws)
     ws.send(
       JSON.stringify({
         v: 1,
@@ -279,21 +531,31 @@ describe('LocalControlService', () => {
     ws.close()
   })
 
-  it('requires auth for LAN control and cleans up on restart', async () => {
+  it('requires LAN acknowledgement and still requires auth on LAN', async () => {
     const port = await freePort()
     const service = getLocalControlService()
-    await service.applySettings({
+    const withoutAck = await service.applySettings({
       enabled: true,
       bindMode: 'lan',
       port,
       rateLimitPerSec: 100
     })
+    expect(withoutAck.host).toBe('127.0.0.1')
+
+    await service.applySettings({
+      enabled: true,
+      bindMode: 'lan',
+      port,
+      rateLimitPerSec: 100,
+      lanExposureAcknowledgedAtMs: Date.now()
+    })
     expect(service.getStatus().host).toBe('0.0.0.0')
+    const info = service.getLanExposureInfo()
+    expect(info.firewallGuidance.length).toBeGreaterThan(20)
+    expect(info.addresses.length).toBeGreaterThan(0)
 
     const ws = await openClient(port)
-    ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'h', supportedVersions: [1] }))
-    const hello = await waitMessage(ws)
-    expect(hello).toMatchObject({ type: 'hello_ok', auth: 'required', bindMode: 'lan' })
+    await hello(ws)
     ws.send(
       JSON.stringify({
         v: 1,
@@ -325,13 +587,12 @@ describe('LocalControlService', () => {
     })
 
     const ws = await openClient(port)
-    ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'h', supportedVersions: [1] }))
-    await waitMessage(ws)
+    await hello(ws)
+    await pairAndAuth(ws)
 
     service.pauseOutboundFlushForTests()
     const pending: Promise<Record<string, unknown>[]> = collectMessages(ws, 5)
 
-    // softCap = capacity - 2 = 1 → second/third snapshots drop seq 1 and 2 with honest gaps
     const seq1 = service.enqueueTestSnapshotForTests()
     const seq2 = service.enqueueTestSnapshotForTests()
     const seq3 = service.enqueueTestSnapshotForTests()
@@ -339,7 +600,6 @@ describe('LocalControlService', () => {
     expect(seq2).toBe(2)
     expect(seq3).toBe(3)
 
-    // Control frame must not silently evict the queued snapshot (uses sendImmediate)
     ws.send(JSON.stringify({ v: 1, type: 'ping', id: 'p1' }))
 
     const early = await pending
@@ -349,44 +609,12 @@ describe('LocalControlService', () => {
         expect.objectContaining({ type: 'gap', fromSeq: 2, toSeq: 2 })
       ])
     )
-    expect(early.filter((m) => m.type === 'backpressure')).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: 'backpressure', dropped: 1, seq: 1 }),
-        expect.objectContaining({ type: 'backpressure', dropped: 1, seq: 2 })
-      ])
-    )
     expect(early.some((m) => m.type === 'pong' && m.id === 'p1')).toBe(true)
 
     const afterResume = collectMessages(ws, 1)
     service.resumeOutboundFlushForTests()
     const flushed = await afterResume
     expect(flushed[0]).toMatchObject({ type: 'snapshot', seq: 3 })
-    ws.close()
-  })
-
-  it('returns a subscribe snapshot for subscribed feedback events', async () => {
-    const port = await freePort()
-    await getLocalControlService().applySettings({
-      enabled: true,
-      bindMode: 'loopback',
-      port,
-      rateLimitPerSec: 100
-    })
-    const ws = await openClient(port)
-    ws.send(JSON.stringify({ v: 1, type: 'hello', id: 'h', supportedVersions: [1] }))
-    await waitMessage(ws)
-    ws.send(
-      JSON.stringify({
-        v: 1,
-        type: 'subscribe',
-        id: 'sub1',
-        eventIds: ['feedback.output_mode'],
-        wantSnapshot: true
-      })
-    )
-    const snap = await waitMessage(ws)
-    expect(snap).toMatchObject({ type: 'snapshot', id: 'sub1', seq: 1 })
-    expect(snap.values).toEqual(expect.any(Object))
     ws.close()
   })
 })

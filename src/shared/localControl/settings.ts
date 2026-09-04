@@ -12,12 +12,17 @@ export type LocalControlBindMode = 'loopback' | 'lan'
 export interface LocalControlSettings {
   /** Off by default — service does not listen until explicitly enabled. */
   enabled: boolean
-  /** LAN bind requires explicit `lan`; default loopback. */
+  /** LAN bind requires explicit `lan` plus `lanExposureAcknowledgedAtMs`. */
   bindMode: LocalControlBindMode
   port: number
   maxPayloadBytes: number
   rateLimitPerSec: number
   outboundQueueCapacity: number
+  /**
+   * Operator acknowledgement timestamp for LAN exposure (bind addresses + firewall guidance).
+   * Required before `bindMode` may be `lan`.
+   */
+  lanExposureAcknowledgedAtMs: number | null
 }
 
 export function defaultLocalControlSettings(): LocalControlSettings {
@@ -27,7 +32,8 @@ export function defaultLocalControlSettings(): LocalControlSettings {
     port: LOCAL_CONTROL_DEFAULT_PORT,
     maxPayloadBytes: LOCAL_CONTROL_MAX_PAYLOAD_BYTES,
     rateLimitPerSec: LOCAL_CONTROL_RATE_LIMIT_PER_SEC,
-    outboundQueueCapacity: LOCAL_CONTROL_OUTBOUND_QUEUE_CAPACITY
+    outboundQueueCapacity: LOCAL_CONTROL_OUTBOUND_QUEUE_CAPACITY,
+    lanExposureAcknowledgedAtMs: null
   }
 }
 
@@ -51,13 +57,21 @@ export function normalizeLocalControlSettings(raw: unknown): LocalControlSetting
     typeof o.outboundQueueCapacity === 'number' && o.outboundQueueCapacity >= 3
       ? Math.min(Math.floor(o.outboundQueueCapacity), 256)
       : defaults.outboundQueueCapacity
+  const lanExposureAcknowledgedAtMs =
+    typeof o.lanExposureAcknowledgedAtMs === 'number' &&
+    Number.isFinite(o.lanExposureAcknowledgedAtMs) &&
+    o.lanExposureAcknowledgedAtMs > 0
+      ? Math.floor(o.lanExposureAcknowledgedAtMs)
+      : null
+  const wantLan = o.bindMode === 'lan'
   return {
     enabled: o.enabled === true,
-    bindMode: o.bindMode === 'lan' ? 'lan' : 'loopback',
+    bindMode: wantLan && lanExposureAcknowledgedAtMs != null ? 'lan' : 'loopback',
     port,
     maxPayloadBytes,
     rateLimitPerSec,
-    outboundQueueCapacity
+    outboundQueueCapacity,
+    lanExposureAcknowledgedAtMs
   }
 }
 

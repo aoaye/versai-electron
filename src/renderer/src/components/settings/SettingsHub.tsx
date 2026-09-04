@@ -14,6 +14,7 @@ import { AppearanceSection } from './sections/AppearanceSection'
 import { OutputsSection } from './sections/OutputsSection'
 import { MediaSection } from './sections/MediaSection'
 import { AudioSection } from './sections/AudioSection'
+import { LocalControlSection } from './sections/LocalControlSection'
 import { ShortcutsSection } from './sections/ShortcutsSection'
 import { BackupSection } from './sections/BackupSection'
 import { DiagnosticsSection } from './sections/DiagnosticsSection'
@@ -150,6 +151,9 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
               )}
               {activeSection === 'media' && <MediaSection matchingIds={matchingIds} />}
               {activeSection === 'audio' && <AudioSection matchingIds={matchingIds} />}
+              {activeSection === 'localControl' && (
+                <LocalControlSection matchingIds={matchingIds} />
+              )}
               {activeSection === 'shortcuts' && <ShortcutsSection matchingIds={matchingIds} />}
               {activeSection === 'backup' && <BackupSection matchingIds={matchingIds} />}
               {activeSection === 'diagnostics' && (

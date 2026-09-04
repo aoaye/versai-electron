@@ -1,4 +1,5 @@
 import type { ProductionCommandResult } from '../productionControl/types'
+import type { LocalControlPermissionScope } from './permissions'
 import type { LocalControlBindMode } from './settings'
 
 export type LocalControlAuthMode = 'not_required' | 'required' | 'unavailable'
@@ -34,6 +35,7 @@ export interface LocalControlDiscoveryDocument {
 export type LocalControlClientMessageType =
   | 'hello'
   | 'auth'
+  | 'pair'
   | 'command'
   | 'query'
   | 'subscribe'
@@ -46,6 +48,8 @@ export type LocalControlServerMessageType =
   | 'auth_ok'
   | 'auth_required'
   | 'auth_denied'
+  | 'pair_ok'
+  | 'pair_denied'
   | 'command_result'
   | 'query_result'
   | 'snapshot'
@@ -68,6 +72,14 @@ export interface LocalControlAuthMessage {
   type: 'auth'
   id: string
   token?: string
+}
+
+export interface LocalControlPairMessage {
+  v: number
+  type: 'pair'
+  id: string
+  code: string
+  clientName?: string
 }
 
 export interface LocalControlCommandMessage {
@@ -114,6 +126,7 @@ export interface LocalControlPingMessage {
 export type LocalControlClientMessage =
   | LocalControlHelloMessage
   | LocalControlAuthMessage
+  | LocalControlPairMessage
   | LocalControlCommandMessage
   | LocalControlQueryMessage
   | LocalControlSubscribeMessage
@@ -137,6 +150,25 @@ export interface LocalControlHelloRejectMessage {
   code: string
   message: string
   supportedVersions: readonly number[]
+}
+
+export interface LocalControlAuthOkMessage {
+  v: number
+  type: 'auth_ok'
+  id: string
+  clientId: string
+  scopes: LocalControlPermissionScope[]
+  expiresAtMs: number | null
+}
+
+export interface LocalControlPairOkMessage {
+  v: number
+  type: 'pair_ok'
+  id: string
+  clientId: string
+  token: string
+  scopes: LocalControlPermissionScope[]
+  expiresAtMs: number | null
 }
 
 export interface LocalControlCommandResultMessage {
@@ -181,7 +213,10 @@ export interface LocalControlEventMessage {
 export type LocalControlServerMessage =
   | LocalControlHelloOkMessage
   | LocalControlHelloRejectMessage
-  | { v: number; type: 'auth_ok' | 'auth_required' | 'auth_denied'; id: string; message?: string }
+  | LocalControlAuthOkMessage
+  | { v: number; type: 'auth_required' | 'auth_denied'; id: string; message?: string }
+  | LocalControlPairOkMessage
+  | { v: number; type: 'pair_denied'; id: string; code: string; message: string }
   | LocalControlCommandResultMessage
   | {
       v: number

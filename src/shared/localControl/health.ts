@@ -20,7 +20,7 @@ export function buildLocalControlDiscovery(
     protocolVersions: [...LOCAL_CONTROL_SUPPORTED_PROTOCOL_VERSIONS],
     registryVersion: PRODUCTION_CONTROL_REGISTRY_VERSION,
     wsPath: '/ws',
-    features: ['commands', 'queries', 'subscriptions']
+    features: ['commands', 'queries', 'subscriptions', 'pairing']
   }
 }
 
