@@ -1593,17 +1593,13 @@ Add an Archive workspace with service list/grid, filters, facets, saved query st
 groups, and a service-detail route reusing Epic 38 timeline/transcript/topic/note components.
 Shipped one-pass PR #188: Dockview Archive panel, catalogue IPC, search UI, Bugbot + build fixes.
 
-### VRS-272 — Add saved archive queries, collections, and evidence exports (In review)
+### VRS-272 — Add saved archive queries, collections, and evidence exports (Complete)
 
 Add local saved queries and user-curated evidence collections containing stable references plus
-optional manual labels/notes. One-pass on branch `vrs-272`: shared schema (`savedQueries` +
-`collections` + `exportManifest` with pinned schema versions), migration `0034_archive_collections`,
-`archiveCollectionsRepository` with dedupe + deterministic sortOrder, `serviceArchive:*` IPC CRUD +
-export, `archiveStore` + Archive workspace panels (saved queries, collections, self-contained
-export confirm gate). Exports are reference-only by default; self-contained mode is gated by
-`mayExport` and recorded in the manifest.
+optional manual labels/notes.
+Shipped one-pass PR #189: saved queries, collections, ref/self-contained exports, Bugbot fixes.
 
-### VRS-273 — Recover, migrate, reindex, and delete local archives safely
+### VRS-273 — Recover, migrate, reindex, and delete local archives safely (In progress)
 
 Add an archive maintenance service with preflight, resumable migration/reindex, integrity audit,
 orphan cleanup, backup-aware repair, model retirement, and scoped/full rebuild.
