@@ -1,0 +1,300 @@
+{
+  "version": 1,
+  "moduleId": "versai-local-control",
+  "registryVersion": 1,
+  "label": "VersAI Local Control",
+  "protocolVersion": 1,
+  "defaultPort": 18981,
+  "wsPath": "/ws",
+  "streamDeckNativePlugin": false,
+  "actions": [
+    {
+      "id": "live.take",
+      "kind": "command",
+      "title": "Take",
+      "description": "Promote Preview to Live",
+      "commandId": "live.take",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.next",
+      "kind": "command",
+      "title": "Next",
+      "description": "Advance Live slide",
+      "commandId": "live.next",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.previous",
+      "kind": "command",
+      "title": "Previous",
+      "description": "Previous Live slide",
+      "commandId": "live.previous",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.clear",
+      "kind": "command",
+      "title": "Clear",
+      "description": "Emergency clear",
+      "commandId": "live.clear",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.blackout",
+      "kind": "command",
+      "title": "Blackout",
+      "description": "Emergency blackout",
+      "commandId": "live.blackout",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.logo",
+      "kind": "command",
+      "title": "Logo",
+      "description": "Emergency logo",
+      "commandId": "live.logo",
+      "defaultTargetKind": "none",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "live.preview",
+      "kind": "command",
+      "title": "Preview",
+      "description": "Load selection into Preview",
+      "commandId": "live.preview",
+      "defaultTargetKind": "agenda_item",
+      "requiredScope": "presentation",
+      "advanced": true
+    },
+    {
+      "id": "live.hot_take",
+      "kind": "command",
+      "title": "Hot take",
+      "description": "Take a target directly to Live",
+      "commandId": "live.hot_take",
+      "defaultTargetKind": "slide",
+      "requiredScope": "presentation",
+      "advanced": true
+    },
+    {
+      "id": "agenda.select_item",
+      "kind": "command",
+      "title": "Select item",
+      "description": "Select agenda item for Preview",
+      "commandId": "agenda.select_item",
+      "defaultTargetKind": "agenda_item",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "agenda.select_section",
+      "kind": "command",
+      "title": "Select section",
+      "description": "Select service-flow section",
+      "commandId": "agenda.select_section",
+      "defaultTargetKind": "section",
+      "requiredScope": "presentation"
+    },
+    {
+      "id": "timer.start",
+      "kind": "command",
+      "title": "Start timer",
+      "description": "Start a stage timer",
+      "commandId": "timer.start",
+      "defaultTargetKind": "timer",
+      "requiredScope": "timers_messages"
+    },
+    {
+      "id": "timer.stop",
+      "kind": "command",
+      "title": "Stop timer",
+      "description": "Stop a stage timer",
+      "commandId": "timer.stop",
+      "defaultTargetKind": "timer",
+      "requiredScope": "timers_messages"
+    },
+    {
+      "id": "service.start",
+      "kind": "command",
+      "title": "Start service",
+      "description": "Start a service run (admin)",
+      "commandId": "service.start",
+      "defaultTargetKind": "none",
+      "requiredScope": "automation_admin",
+      "advanced": true
+    },
+    {
+      "id": "service.end",
+      "kind": "command",
+      "title": "End service",
+      "description": "End the active service run (admin)",
+      "commandId": "service.end",
+      "defaultTargetKind": "none",
+      "requiredScope": "automation_admin",
+      "advanced": true
+    }
+  ],
+  "feedbacks": [
+    {
+      "id": "feedback.output_mode",
+      "kind": "event",
+      "title": "Output mode",
+      "eventId": "feedback.output_mode",
+      "variableId": "output_mode"
+    },
+    {
+      "id": "feedback.live_item_id",
+      "kind": "event",
+      "title": "Live item",
+      "eventId": "feedback.live_item_id",
+      "variableId": "live_item_id"
+    },
+    {
+      "id": "feedback.live_slide_id",
+      "kind": "event",
+      "title": "Live slide",
+      "eventId": "feedback.live_slide_id",
+      "variableId": "live_slide_id"
+    },
+    {
+      "id": "feedback.preview_item_id",
+      "kind": "event",
+      "title": "Preview item",
+      "eventId": "feedback.preview_item_id",
+      "variableId": "preview_item_id"
+    },
+    {
+      "id": "feedback.automation_available",
+      "kind": "event",
+      "title": "Automation available",
+      "eventId": "feedback.automation_available",
+      "variableId": "automation_available"
+    },
+    {
+      "id": "feedback.service_time_us",
+      "kind": "event",
+      "title": "Service time (µs)",
+      "eventId": "feedback.service_time_us",
+      "variableId": "service_time_us"
+    }
+  ],
+  "variables": [
+    {
+      "id": "output_mode",
+      "title": "Output mode",
+      "eventId": "feedback.output_mode"
+    },
+    {
+      "id": "live_item_id",
+      "title": "Live item",
+      "eventId": "feedback.live_item_id"
+    },
+    {
+      "id": "live_slide_id",
+      "title": "Live slide",
+      "eventId": "feedback.live_slide_id"
+    },
+    {
+      "id": "preview_item_id",
+      "title": "Preview item",
+      "eventId": "feedback.preview_item_id"
+    },
+    {
+      "id": "automation_available",
+      "title": "Automation available",
+      "eventId": "feedback.automation_available"
+    },
+    {
+      "id": "service_time_us",
+      "title": "Service time (µs)",
+      "eventId": "feedback.service_time_us"
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset.take",
+      "page": "nav",
+      "title": "Take",
+      "actionId": "live.take",
+      "text": "TAKE"
+    },
+    {
+      "id": "preset.next",
+      "page": "nav",
+      "title": "Next",
+      "actionId": "live.next",
+      "text": "NEXT"
+    },
+    {
+      "id": "preset.prev",
+      "page": "nav",
+      "title": "Previous",
+      "actionId": "live.previous",
+      "text": "PREV"
+    },
+    {
+      "id": "preset.clear",
+      "page": "emergency",
+      "title": "Clear",
+      "actionId": "live.clear",
+      "feedbackId": "feedback.output_mode",
+      "text": "CLEAR"
+    },
+    {
+      "id": "preset.black",
+      "page": "emergency",
+      "title": "Blackout",
+      "actionId": "live.blackout",
+      "feedbackId": "feedback.output_mode",
+      "text": "BLACK"
+    },
+    {
+      "id": "preset.logo",
+      "page": "emergency",
+      "title": "Logo",
+      "actionId": "live.logo",
+      "feedbackId": "feedback.output_mode",
+      "text": "LOGO"
+    },
+    {
+      "id": "preset.select_item",
+      "page": "agenda",
+      "title": "Select item",
+      "actionId": "agenda.select_item",
+      "text": "ITEM"
+    },
+    {
+      "id": "preset.select_section",
+      "page": "agenda",
+      "title": "Select section",
+      "actionId": "agenda.select_section",
+      "text": "SECT"
+    },
+    {
+      "id": "preset.timer_start",
+      "page": "timers",
+      "title": "Start timer",
+      "actionId": "timer.start",
+      "text": "T-GO"
+    },
+    {
+      "id": "preset.timer_stop",
+      "page": "timers",
+      "title": "Stop timer",
+      "actionId": "timer.stop",
+      "text": "T-STOP"
+    },
+    {
+      "id": "preset.status_output",
+      "page": "status",
+      "title": "Output status",
+      "feedbackId": "feedback.output_mode",
+      "text": "$(versai:output_mode)"
+    }
+  ]
+}

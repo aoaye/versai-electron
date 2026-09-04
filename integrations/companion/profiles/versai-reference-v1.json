@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "moduleId": "versai-local-control",
+  "label": "VersAI reference Stream Deck page (via Companion)",
+  "streamDeckNativePlugin": false,
+  "pages": [
+    {
+      "id": "nav",
+      "title": "Navigation",
+      "buttons": [
+        { "presetId": "preset.take", "row": 0, "col": 0 },
+        { "presetId": "preset.next", "row": 0, "col": 1 },
+        { "presetId": "preset.prev", "row": 0, "col": 2 }
+      ]
+    },
+    {
+      "id": "emergency",
+      "title": "Emergency",
+      "buttons": [
+        { "presetId": "preset.clear", "row": 0, "col": 0 },
+        { "presetId": "preset.black", "row": 0, "col": 1 },
+        { "presetId": "preset.logo", "row": 0, "col": 2 }
+      ]
+    },
+    {
+      "id": "agenda",
+      "title": "Agenda",
+      "buttons": [
+        { "presetId": "preset.select_item", "row": 0, "col": 0 },
+        { "presetId": "preset.select_section", "row": 0, "col": 1 }
+      ]
+    },
+    {
+      "id": "timers",
+      "title": "Timers",
+      "buttons": [
+        { "presetId": "preset.timer_start", "row": 0, "col": 0 },
+        { "presetId": "preset.timer_stop", "row": 0, "col": 1 }
+      ]
+    },
+    {
+      "id": "status",
+      "title": "Status",
+      "buttons": [{ "presetId": "preset.status_output", "row": 0, "col": 0 }]
+    }
+  ],
+  "notes": [
+    "Import into Bitfocus Companion. Use a Stream Deck as Companion surface.",
+    "Do not install a separate native Elgato plugin from this repo — none is provided.",
+    "Agenda/timer buttons require configured target IDs; without them they stay unavailable."
+  ]
+}
