@@ -35,3 +35,9 @@ export {
   ArchiveSearchAbortError,
   type ArchiveSearchOptions
 } from './archiveSearchService'
+export {
+  exportArchiveCollection,
+  CollectionExportError,
+  type ExportCollectionInput,
+  type ExportCollectionResult
+} from './collectionExport'

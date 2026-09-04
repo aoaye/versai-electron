@@ -118,7 +118,19 @@ function resetStore(): void {
     },
     selectedHitChunkId: null,
     pendingConfirmation: null,
-    actionNotice: null
+    actionNotice: null,
+    savedQueries: [],
+    savedQueriesLoading: false,
+    savedQueriesError: null,
+    activeSavedQueryId: null,
+    savedQueryDialogOpen: false,
+    collections: [],
+    collectionsLoading: false,
+    collectionsError: null,
+    selectedCollectionId: null,
+    selectedCollection: null,
+    selectedCollectionLoading: false,
+    selectedCollectionError: null
   })
 }
 

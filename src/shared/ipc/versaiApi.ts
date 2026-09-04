@@ -96,6 +96,22 @@ import type { RetrievalSearchResult } from '../retrieval/retrievalProfile'
 import type { ArchiveSearchQuery, ArchiveSearchResult } from '../serviceArchive/archiveSearch'
 import type { ArchivedService, ArchivedServiceSummary } from '../serviceArchive/types'
 import type {
+  AddCollectionItemInput,
+  AddCollectionItemOutcome,
+  ArchiveCollection,
+  ArchiveCollectionItem,
+  CollectionExportManifest,
+  CreateCollectionInput,
+  ExportScope,
+  ReorderCollectionInput,
+  SavedArchiveQuery,
+  SavedArchiveQueryReopenResult,
+  SaveArchiveQueryInput,
+  UpdateArchiveQueryInput,
+  UpdateCollectionInput,
+  UpdateCollectionItemInput
+} from '../serviceArchive'
+import type {
   AppSettings,
   AudiencePayload,
   AutosaveProbeResult,
@@ -374,6 +390,52 @@ export interface VersaiServiceArchiveApi {
   getService: (
     serviceRunId: string
   ) => Promise<IpcResponse<VersaiServiceArchiveServiceDetail | null>>
+
+  /* -------------------- Saved queries (VRS-272) -------------------- */
+  listSavedQueries: () => Promise<IpcResponse<SavedArchiveQuery[]>>
+  getSavedQuery: (id: string) => Promise<IpcResponse<SavedArchiveQuery | null>>
+  createSavedQuery: (input: SaveArchiveQueryInput) => Promise<IpcResponse<SavedArchiveQuery>>
+  updateSavedQuery: (input: UpdateArchiveQueryInput) => Promise<IpcResponse<SavedArchiveQuery>>
+  deleteSavedQuery: (id: string) => Promise<IpcResponse<{ deleted: boolean }>>
+  reopenSavedQuery: (
+    id: string
+  ) => Promise<IpcResponse<SavedArchiveQueryReopenResult & { savedQueryId: string }>>
+
+  /* -------------------- Collections (VRS-272) -------------------- */
+  listCollections: () => Promise<IpcResponse<ArchiveCollection[]>>
+  getCollection: (
+    id: string
+  ) => Promise<
+    IpcResponse<{ collection: ArchiveCollection | null; items: ArchiveCollectionItem[] }>
+  >
+  createCollection: (input: CreateCollectionInput) => Promise<IpcResponse<ArchiveCollection>>
+  updateCollection: (input: UpdateCollectionInput) => Promise<IpcResponse<ArchiveCollection>>
+  deleteCollection: (id: string) => Promise<IpcResponse<{ deleted: boolean }>>
+  addCollectionItem: (
+    input: AddCollectionItemInput
+  ) => Promise<IpcResponse<AddCollectionItemOutcome>>
+  updateCollectionItem: (
+    input: UpdateCollectionItemInput
+  ) => Promise<IpcResponse<ArchiveCollectionItem>>
+  removeCollectionItem: (itemId: string) => Promise<IpcResponse<{ removed: boolean }>>
+  reorderCollection: (
+    input: ReorderCollectionInput
+  ) => Promise<IpcResponse<ArchiveCollectionItem[]>>
+  exportCollection: (input: {
+    collectionId: string
+    format: 'markdown' | 'json'
+    scope: ExportScope
+    savedQueryId?: string | null
+  }) => Promise<
+    IpcResponse<{
+      filename: string
+      mimeType: string
+      contents: string
+      missingRefCount: number
+      privateTextRedacted: number
+      manifest: CollectionExportManifest
+    }>
+  >
 }
 
 export interface VersaiLyricTrackingApi {
