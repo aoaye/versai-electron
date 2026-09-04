@@ -687,6 +687,31 @@ export async function appendAssignment(input: AppendAssignmentInput): Promise<Sp
     throw new Error('reviewer-source assignments must not carry acceptedFromSuggestionId')
   }
   const db = getDb()
+
+  const participant = db
+    .select()
+    .from(serviceParticipants)
+    .where(eq(serviceParticipants.id, input.serviceParticipantId))
+    .get()
+  if (!participant) {
+    throw new Error(`Service participant not found: ${input.serviceParticipantId}`)
+  }
+  if (participant.serviceRunId !== input.serviceRunId) {
+    throw new Error('Participant does not belong to the assignment service run')
+  }
+
+  const diarizationRun = db
+    .select()
+    .from(diarizationRuns)
+    .where(eq(diarizationRuns.id, input.diarizationRunId))
+    .get()
+  if (!diarizationRun) {
+    throw new Error(`Diarization run not found: ${input.diarizationRunId}`)
+  }
+  if (diarizationRun.serviceRunId !== input.serviceRunId) {
+    throw new Error('Diarization run does not belong to the assignment service run')
+  }
+
   const now = new Date()
   const id = randomUUID()
   db.insert(speakerAssignments)
@@ -728,13 +753,29 @@ export async function correctAssignment(input: {
     .where(eq(speakerAssignments.id, input.supersedesAssignmentId))
     .get()
   if (!prior) throw new Error(`Prior assignment not found: ${input.supersedesAssignmentId}`)
+
+  const nextParticipantId = input.serviceParticipantId ?? prior.serviceParticipantId
+  if (input.serviceParticipantId && input.serviceParticipantId !== prior.serviceParticipantId) {
+    const participant = db
+      .select()
+      .from(serviceParticipants)
+      .where(eq(serviceParticipants.id, input.serviceParticipantId))
+      .get()
+    if (!participant) {
+      throw new Error(`Service participant not found: ${input.serviceParticipantId}`)
+    }
+    if (participant.serviceRunId !== prior.serviceRunId) {
+      throw new Error('Participant does not belong to the assignment service run')
+    }
+  }
+
   const id = randomUUID()
   db.insert(speakerAssignments)
     .values({
       id,
       serviceRunId: prior.serviceRunId,
       diarizationRunId: prior.diarizationRunId,
-      serviceParticipantId: input.serviceParticipantId ?? prior.serviceParticipantId,
+      serviceParticipantId: nextParticipantId,
       scope: prior.scope,
       speakerClusterId: prior.speakerClusterId,
       speakerTurnId: prior.speakerTurnId,

@@ -1630,23 +1630,18 @@ Add a registered post-service `speaker.diarize` analysis task that consumes an e
 recording and transcript generation.
 Shipped PR #197: manual_baseline host + migration 0035; Bugbot RUNNING/cluster fixes.
 
-### VRS-277 — Define reviewed participant and speaker identity contracts (In review)
+### VRS-277 — Define reviewed participant and speaker identity contracts (Complete)
 
 Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSuggestion`,
-`VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts. One-pass: shared
-contracts + migration 0036 + repository; no biometrics; no UI. Implemented six
-Zod-strict contracts + biometric/sensitive-trait forbidden-column invariants,
-migration 0036 with FK cascades, `speakerIdentityRepository` (person CRUD/merge/split/
-tombstone, participants, append/correct assignments, transactional suggestion accept/
-reject with STALE-on-supersede hook via dynamic import, consent grant/revoke, purge for
-run), wired into `serviceUnderstandingPurge`. Gates: typecheck ✓ · lint 0 ✓ · 2559
-tests ✓ (69 contract + 28 repository).
+`VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts. Shipped PR #199:
+six Zod-strict contracts + migration 0036 + `speakerIdentityRepository`; review fixes for
+split generation, reviewer-only append, hard-delete consent revocation.
 
-### VRS-278 — Ship speaker assignment and diarization review
+### VRS-278 — Ship speaker assignment and diarization review (In review)
 
-Extend Service Review/archive detail with synchronized waveform/timeline, transcript turns, cluster
-colors, overlap and uncertainty, participant assignment, split/merge/relabel, bulk accept, and
-undo/revert.
+Extend Service Review/archive detail with Speakers panel: turn list + evidence sync, cluster
+labels, assignment, person picker, suggestions, split/merge, undo via supersession, audio
+play/seek; identity IPC over VRS-277.
 
 ### VRS-279 — Benchmark opt-in speaker recognition profiles
 

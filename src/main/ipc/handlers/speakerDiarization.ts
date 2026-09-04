@@ -7,9 +7,15 @@ import {
   deleteDiarizationForRun,
   getCurrentDiarizationRun,
   getDiarizationSummary,
+  getRecordingPlaybackUri,
   listDiarizationClusters,
   listDiarizationTurns,
-  regenerateDiarizationForRun
+  regenerateDiarizationForRun,
+  reviewerAssignTurnToCluster,
+  reviewerCorrectBoundary,
+  reviewerMergeTurns,
+  reviewerRelabelCluster,
+  reviewerSplitTurn
 } from '../../speakerDiarization/speakerDiarizationHost'
 import { listDiarizationRunsForService } from '../../../db/repositories/diarizationRepository'
 
@@ -32,6 +38,57 @@ const listTurnsSchema = z.tuple([
       offset: z.number().int().nonnegative().optional()
     })
     .optional()
+])
+
+const splitTurnSchema = z.tuple([
+  z
+    .object({
+      turnId: z.string().min(1),
+      boundaryServiceUs: z.number().int(),
+      firstHalfTranscriptSegmentIds: z.array(z.string().min(1)).optional(),
+      notes: z.string().max(500).nullable().optional()
+    })
+    .strict()
+])
+
+const mergeTurnsSchema = z.tuple([
+  z
+    .object({
+      turnIds: z.array(z.string().min(1)).min(2),
+      speakerClusterId: z.string().min(1).nullable().optional(),
+      notes: z.string().max(500).nullable().optional()
+    })
+    .strict()
+])
+
+const relabelClusterSchema = z.tuple([
+  z
+    .object({
+      clusterId: z.string().min(1),
+      label: z.string().min(1).max(64)
+    })
+    .strict()
+])
+
+const correctBoundarySchema = z.tuple([
+  z
+    .object({
+      turnId: z.string().min(1),
+      startServiceUs: z.number().int().optional(),
+      endServiceUs: z.number().int().optional(),
+      gapAfterUs: z.number().int().nullable().optional()
+    })
+    .strict()
+])
+
+const assignTurnClusterSchema = z.tuple([
+  z
+    .object({
+      turnId: z.string().min(1),
+      speakerClusterId: z.string().min(1).nullable(),
+      notes: z.string().max(500).nullable().optional()
+    })
+    .strict()
 ])
 
 export function registerSpeakerDiarizationHandlers(): void {
@@ -122,6 +179,89 @@ export function registerSpeakerDiarizationHandlers(): void {
       )(event, ...raw)
     }
   )
+
+  // -------------------- Reviewer mutations (VRS-278) --------------------
+
+  ipcMain.handle(
+    'speakerDiarization:splitTurn',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          turnId: string
+          boundaryServiceUs: number
+          firstHalfTranscriptSegmentIds?: string[]
+          notes?: string | null
+        }) => reviewerSplitTurn(input),
+        splitTurnSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:mergeTurns',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          turnIds: string[]
+          speakerClusterId?: string | null
+          notes?: string | null
+        }) => reviewerMergeTurns(input),
+        mergeTurnsSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:relabelCluster',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { clusterId: string; label: string }) => reviewerRelabelCluster(input),
+        relabelClusterSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:correctBoundary',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: {
+          turnId: string
+          startServiceUs?: number
+          endServiceUs?: number
+          gapAfterUs?: number | null
+        }) => reviewerCorrectBoundary(input),
+        correctBoundarySchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:assignTurnCluster',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (input: { turnId: string; speakerClusterId: string | null; notes?: string | null }) =>
+          reviewerAssignTurnToCluster(input),
+        assignTurnClusterSchema
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'speakerDiarization:getPlaybackUri',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (serviceRunId: string) => ({ uri: getRecordingPlaybackUri(serviceRunId) }),
+        runIdSchema
+      )(event, ...raw)
+    }
+  )
 }
 
 /** IPC channel manifest exposed for Live-mutation invariant tests. */
@@ -133,5 +273,11 @@ export const SPEAKER_DIARIZATION_IPC_CHANNELS = [
   'speakerDiarization:listClusters',
   'speakerDiarization:regenerate',
   'speakerDiarization:cancel',
-  'speakerDiarization:delete'
+  'speakerDiarization:delete',
+  'speakerDiarization:splitTurn',
+  'speakerDiarization:mergeTurns',
+  'speakerDiarization:relabelCluster',
+  'speakerDiarization:correctBoundary',
+  'speakerDiarization:assignTurnCluster',
+  'speakerDiarization:getPlaybackUri'
 ] as const

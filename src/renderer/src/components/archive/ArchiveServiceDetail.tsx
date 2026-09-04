@@ -5,6 +5,7 @@ import { RecordKindBadge } from '../serviceReview/RecordKindBadge'
 import { ServiceReviewTimeline } from '../serviceReview/ServiceReviewTimeline'
 import { ServiceReviewCandidates } from '../serviceReview/ServiceReviewCandidates'
 import { ServiceReviewEvidenceInspector } from '../serviceReview/ServiceReviewEvidenceInspector'
+import { ServiceReviewSpeakersPanel } from '../serviceReview/ServiceReviewSpeakersPanel'
 import type { ReviewSelection } from '../../stores/serviceReviewStore'
 import type { VersaiServiceArchiveServiceDetail } from '../../../../shared/ipc/versaiApi'
 import type { ArchivedServiceSummary, ArchiveSearchHit } from '../../../../shared/serviceArchive'
@@ -335,6 +336,24 @@ export function ArchiveServiceDetail({
             transcriptSegments={data?.transcriptSegments ?? []}
             onClear={handleClearSelection}
           />
+          {data?.speakerBundle ? (
+            <ServiceReviewSpeakersPanel
+              diarizationRun={data.speakerBundle.diarizationRun}
+              diarizationSummary={data.speakerBundle.diarizationSummary}
+              clusters={data.speakerBundle.clusters}
+              turns={data.speakerBundle.turns}
+              participants={data.speakerBundle.participants}
+              assignments={data.speakerBundle.assignments}
+              suggestions={data.speakerBundle.suggestions}
+              persons={data.speakerBundle.persons}
+              playbackUri={data.speakerBundle.playbackUri}
+              selection={null}
+              busy={false}
+              error={null}
+              stalePreview={null}
+              canUndo={false}
+            />
+          ) : null}
         </div>
       </div>
 

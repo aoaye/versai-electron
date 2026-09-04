@@ -91,6 +91,18 @@ import type {
   SpeakerCluster,
   SpeakerTurn
 } from '../speakerDiarization'
+import type {
+  EnrollmentPurpose,
+  ParticipantKind,
+  Person,
+  PersonRole,
+  ServiceParticipant,
+  SpeakerAssignment,
+  SpeakerSuggestion,
+  SuggestionRejectReason,
+  SuggestionStatus,
+  VoiceEnrollmentConsent
+} from '../speakerIdentity'
 import type { DiagnosticStatus, LogArea, LogLevel } from '../diagnostics'
 import type {
   StructuredGenerationEngineStatus,
@@ -394,6 +406,160 @@ export interface VersaiSpeakerDiarizationApi {
   delete: (
     serviceRunId: string
   ) => Promise<IpcResponse<{ runsDeleted: number; turnsDeleted: number; clustersDeleted: number }>>
+  /** Reviewer split — reviewer-only; never mutates transcript segments. */
+  splitTurn: (input: {
+    turnId: string
+    boundaryServiceUs: number
+    firstHalfTranscriptSegmentIds?: string[]
+    notes?: string | null
+  }) => Promise<IpcResponse<{ originalTurnId: string; reviewerTurns: SpeakerTurn[] }>>
+  mergeTurns: (input: {
+    turnIds: string[]
+    speakerClusterId?: string | null
+    notes?: string | null
+  }) => Promise<IpcResponse<SpeakerTurn>>
+  relabelCluster: (input: {
+    clusterId: string
+    label: string
+  }) => Promise<IpcResponse<SpeakerCluster>>
+  correctBoundary: (input: {
+    turnId: string
+    startServiceUs?: number
+    endServiceUs?: number
+    gapAfterUs?: number | null
+  }) => Promise<IpcResponse<SpeakerTurn>>
+  assignTurnCluster: (input: {
+    turnId: string
+    speakerClusterId: string | null
+    notes?: string | null
+  }) => Promise<IpcResponse<SpeakerTurn>>
+  /** `null` when no retained recording is available for playback. */
+  getPlaybackUri: (serviceRunId: string) => Promise<IpcResponse<{ uri: string | null }>>
+}
+
+// -------------------- Reviewed identity (VRS-278) --------------------
+
+export interface VersaiSpeakerReviewBundle {
+  diarizationRun: DiarizationRun | null
+  diarizationSummary: DiarizationRunSummary | null
+  clusters: SpeakerCluster[]
+  turns: SpeakerTurn[]
+  participants: ServiceParticipant[]
+  assignments: SpeakerAssignment[]
+  suggestions: SpeakerSuggestion[]
+  persons: Person[]
+  playbackUri: string | null
+}
+
+export interface VersaiCreatePersonInput {
+  displayName: string
+  role?: PersonRole
+  pronounsHint?: string | null
+  notes?: string | null
+}
+
+export interface VersaiUpdatePersonInput {
+  displayName?: string
+  role?: PersonRole
+  pronounsHint?: string | null
+  notes?: string | null
+}
+
+export interface VersaiCreateParticipantInput {
+  serviceRunId: string
+  kind: ParticipantKind
+  personId?: string | null
+  displayLabel: string
+}
+
+export interface VersaiAppendAssignmentInput {
+  serviceRunId: string
+  diarizationRunId: string
+  serviceParticipantId: string
+  scope: 'CLUSTER' | 'TURN'
+  speakerClusterId?: string | null
+  speakerTurnId?: string | null
+  reviewerNoteExcerpt?: string | null
+}
+
+export interface VersaiCorrectAssignmentInput {
+  supersedesAssignmentId: string
+  serviceParticipantId?: string
+  reviewerNoteExcerpt?: string | null
+}
+
+export interface VersaiAcceptSuggestionInput {
+  suggestionId: string
+  serviceParticipantId: string
+  reviewerNoteExcerpt?: string | null
+}
+
+export interface VersaiBulkAcceptSuggestionsInput {
+  /** Suggestion → participant map. Reviewer must explicitly pick per suggestion. */
+  entries: Array<{
+    suggestionId: string
+    serviceParticipantId: string
+    reviewerNoteExcerpt?: string | null
+  }>
+}
+
+export interface VersaiGrantConsentInput {
+  personId: string
+  purpose: EnrollmentPurpose
+  profileVersion: string
+  expiresAt?: string | null
+}
+
+export interface VersaiSpeakerIdentityApi {
+  getReviewBundle: (serviceRunId: string) => Promise<IpcResponse<VersaiSpeakerReviewBundle | null>>
+
+  /* -------- Person -------- */
+  listPersons: (options?: {
+    includeTombstoned?: boolean
+    includeDeleted?: boolean
+  }) => Promise<IpcResponse<Person[]>>
+  createPerson: (input: VersaiCreatePersonInput) => Promise<IpcResponse<Person>>
+  updatePerson: (id: string, input: VersaiUpdatePersonInput) => Promise<IpcResponse<Person>>
+  tombstonePerson: (id: string, reason?: string) => Promise<IpcResponse<Person>>
+  hardDeletePerson: (id: string) => Promise<IpcResponse<Person>>
+
+  /* -------- Participant -------- */
+  listParticipants: (serviceRunId: string) => Promise<IpcResponse<ServiceParticipant[]>>
+  createParticipant: (
+    input: VersaiCreateParticipantInput
+  ) => Promise<IpcResponse<ServiceParticipant>>
+  linkParticipantToPerson: (
+    participantId: string,
+    personId: string | null
+  ) => Promise<IpcResponse<ServiceParticipant>>
+
+  /* -------- Assignment -------- */
+  listAssignments: (serviceRunId: string) => Promise<IpcResponse<SpeakerAssignment[]>>
+  appendAssignment: (input: VersaiAppendAssignmentInput) => Promise<IpcResponse<SpeakerAssignment>>
+  correctAssignment: (
+    input: VersaiCorrectAssignmentInput
+  ) => Promise<IpcResponse<SpeakerAssignment>>
+
+  /* -------- Suggestion -------- */
+  listSuggestions: (
+    serviceRunId: string,
+    options?: { status?: SuggestionStatus }
+  ) => Promise<IpcResponse<SpeakerSuggestion[]>>
+  acceptSuggestion: (
+    input: VersaiAcceptSuggestionInput
+  ) => Promise<IpcResponse<{ suggestion: SpeakerSuggestion; assignment: SpeakerAssignment }>>
+  rejectSuggestion: (
+    suggestionId: string,
+    reason: SuggestionRejectReason
+  ) => Promise<IpcResponse<SpeakerSuggestion>>
+  bulkAcceptSuggestions: (
+    input: VersaiBulkAcceptSuggestionsInput
+  ) => Promise<IpcResponse<Array<{ suggestion: SpeakerSuggestion; assignment: SpeakerAssignment }>>>
+
+  /* -------- Consent -------- */
+  listConsents: (personId: string) => Promise<IpcResponse<VoiceEnrollmentConsent[]>>
+  grantConsent: (input: VersaiGrantConsentInput) => Promise<IpcResponse<VoiceEnrollmentConsent>>
+  revokeConsent: (consentId: string) => Promise<IpcResponse<VoiceEnrollmentConsent>>
 }
 
 export interface VersaiServiceArchiveEnqueueInput {
@@ -1117,6 +1283,7 @@ export interface VersaiAPI {
   serviceFacts: VersaiServiceFactsApi
   serviceNotes: VersaiServiceNotesApi
   speakerDiarization: VersaiSpeakerDiarizationApi
+  speakerIdentity: VersaiSpeakerIdentityApi
   serviceArchive: VersaiServiceArchiveApi
   lyricTracking: VersaiLyricTrackingApi
   serviceClock: VersaiServiceClockApi

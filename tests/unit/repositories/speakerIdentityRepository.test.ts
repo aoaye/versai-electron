@@ -398,6 +398,29 @@ describe('speakerIdentityRepository (VRS-277)', () => {
       ).rejects.toThrow(/acceptSuggestion/)
     })
 
+    it('appendAssignment refuses a participant from a different service run', async () => {
+      const first = await seedRunWithDiarization()
+      await endRun(first.runId)
+      const other = await openRun()
+      const person = await createPerson({ displayName: 'Cross' })
+      const otherParticipant = await createServiceParticipant({
+        serviceRunId: other.id,
+        kind: 'PERSON_LINKED',
+        personId: person.id,
+        displayLabel: 'Other'
+      })
+      await expect(
+        appendAssignment({
+          serviceRunId: first.runId,
+          diarizationRunId: first.diarizationRunId,
+          serviceParticipantId: otherParticipant.id,
+          scope: 'CLUSTER',
+          speakerClusterId: first.clusterId,
+          source: 'reviewer'
+        })
+      ).rejects.toThrow(/service run/)
+    })
+
     it('correctAssignment appends a new row with supersedesAssignmentId (append-only)', async () => {
       const { runId, diarizationRunId, clusterId } = await seedRunWithDiarization()
       const person = await createPerson({ displayName: 'A' })

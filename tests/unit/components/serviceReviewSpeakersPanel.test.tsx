@@ -1,0 +1,374 @@
+/**
+ * VRS-278 — component tests for the Speakers panel.
+ *
+ * Focus is on the invariants that matter to reviewers:
+ * - cluster legend renders both colour AND text label (a11y)
+ * - stale suggestions may not be accepted, only rejected
+ * - bulk-accept batches pass through onBulkAcceptSuggestions
+ * - action-less mode disables editing (Archive read-only path)
+ */
+
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { ServiceReviewSpeakersPanel } from '../../../src/renderer/src/components/serviceReview/ServiceReviewSpeakersPanel'
+import type {
+  DiarizationRun,
+  DiarizationRunSummary,
+  SpeakerCluster,
+  SpeakerTurn
+} from '../../../src/shared/speakerDiarization'
+import type {
+  Person,
+  ServiceParticipant,
+  SpeakerAssignment,
+  SpeakerSuggestion
+} from '../../../src/shared/speakerIdentity'
+
+const now = new Date('2026-09-04T12:00:00Z')
+
+function makeRun(): DiarizationRun {
+  return {
+    id: 'diar-1',
+    serviceRunId: 'run-1',
+    recordingId: 'rec-1',
+    version: 1,
+    status: 'COMPLETE',
+    versionStatus: 'CURRENT',
+    profileId: 'manual_baseline',
+    featureId: 'speaker-perception',
+    taskId: 'speaker.diarize',
+    configVersion: 'diarization-manual-baseline-v1',
+    analysisRunId: null,
+    sourceHashes: {},
+    failureReason: null,
+    startedAt: now,
+    endedAt: now,
+    createdAt: now
+  }
+}
+
+function makeSummary(): DiarizationRunSummary {
+  return {
+    diarizationRunId: 'diar-1',
+    serviceRunId: 'run-1',
+    recordingId: 'rec-1',
+    version: 1,
+    status: 'COMPLETE',
+    versionStatus: 'CURRENT',
+    clusterCount: 2,
+    turnCount: 2,
+    reviewerTurnCount: 0,
+    staleTurnCount: 0,
+    createdAt: now
+  }
+}
+
+function makeCluster(id: string, label: string): SpeakerCluster {
+  return {
+    id,
+    diarizationRunId: 'diar-1',
+    label,
+    anonymous: true,
+    sourceTurnCount: 1,
+    createdAt: now
+  }
+}
+
+function makeTurn(overrides: Partial<SpeakerTurn>): SpeakerTurn {
+  return {
+    id: 't-1',
+    diarizationRunId: 'diar-1',
+    serviceRunId: 'run-1',
+    recordingId: 'rec-1',
+    speakerClusterId: 'cl-1',
+    source: 'auto',
+    stale: false,
+    transcriptSegmentIds: [],
+    startServiceUs: 0,
+    endServiceUs: 1_000_000,
+    overlap: false,
+    gapAfterUs: null,
+    confidence: null,
+    notes: null,
+    createdAt: now,
+    ...overrides
+  }
+}
+
+function makeParticipant(overrides: Partial<ServiceParticipant>): ServiceParticipant {
+  return {
+    id: 'part-1',
+    serviceRunId: 'run-1',
+    kind: 'ANONYMOUS',
+    personId: null,
+    displayLabel: 'Speaker A',
+    invitedAt: null,
+    createdAt: now,
+    ...overrides
+  }
+}
+
+function makePerson(overrides: Partial<Person>): Person {
+  return {
+    id: 'per-1',
+    displayName: 'Alice',
+    status: 'ACTIVE',
+    role: 'other',
+    tags: [],
+    notes: null,
+    tombstoneReason: null,
+    deletionGeneration: 0,
+    createdAt: now,
+    updatedAt: now,
+    tombstonedAt: null,
+    hardDeletedAt: null,
+    ...overrides
+  }
+}
+
+function makeAssignment(overrides: Partial<SpeakerAssignment>): SpeakerAssignment {
+  return {
+    id: 'a-1',
+    serviceRunId: 'run-1',
+    diarizationRunId: 'diar-1',
+    serviceParticipantId: 'part-1',
+    scope: 'CLUSTER',
+    speakerClusterId: 'cl-1',
+    speakerTurnId: null,
+    source: 'reviewer',
+    acceptedFromSuggestionId: null,
+    supersedesAssignmentId: null,
+    reviewerNoteExcerpt: null,
+    createdAt: now,
+    ...overrides
+  }
+}
+
+function makeSuggestion(overrides: Partial<SpeakerSuggestion>): SpeakerSuggestion {
+  return {
+    id: 'sug-1',
+    serviceRunId: 'run-1',
+    diarizationRunId: 'diar-1',
+    speakerClusterId: 'cl-1',
+    suggestedPersonId: 'per-1',
+    origin: 'manual_hint',
+    confidence: null,
+    profileVersion: null,
+    status: 'PENDING',
+    acceptedAssignmentId: null,
+    rejectedReason: null,
+    createdAt: now,
+    resolvedAt: null,
+    ...overrides
+  }
+}
+
+const NOOP_ACTIONS = {
+  onSelectSpeaker: jest.fn(),
+  onAssignCluster: jest.fn(async () => true),
+  onAssignTurn: jest.fn(async () => true),
+  onAcceptSuggestion: jest.fn(async () => true),
+  onRejectSuggestion: jest.fn(async () => true),
+  onBulkAcceptSuggestions: jest.fn(async () => true),
+  onSplitTurn: jest.fn(async () => true),
+  onMergeTurns: jest.fn(async () => true),
+  onRelabelCluster: jest.fn(async () => true),
+  onCorrectBoundary: jest.fn(async () => true),
+  onCreateParticipant: jest.fn(async () => null),
+  onCreatePerson: jest.fn(async () => null),
+  onLinkParticipantToPerson: jest.fn(async () => true),
+  onUndo: jest.fn(async () => true),
+  onClearStalePreview: jest.fn(),
+  onClearError: jest.fn()
+}
+
+beforeEach(() => {
+  Object.values(NOOP_ACTIONS).forEach((fn) => {
+    if (typeof fn === 'function' && 'mockClear' in fn) (fn as jest.Mock).mockClear()
+  })
+})
+
+describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
+  it('renders cluster chips with both a colour swatch and a text label', () => {
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown'), makeCluster('cl-2', 'speaker_b')]}
+        turns={[makeTurn({})]}
+        participants={[makeParticipant({})]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    const legend = screen.getByTestId('speaker-cluster-legend')
+    const chip1 = within(legend).getByTestId('speaker-cluster-chip-cl-1')
+    // Text label is visible for a11y, not just the colour swatch.
+    expect(chip1).toHaveTextContent('unknown')
+    const chip2 = within(legend).getByTestId('speaker-cluster-chip-cl-2')
+    expect(chip2).toHaveTextContent('speaker_b')
+  })
+
+  it('renders empty audio strip when no playback URI is available', () => {
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[]}
+        turns={[]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(screen.getByTestId('speaker-audio-strip-empty')).toBeInTheDocument()
+  })
+
+  it('lets the reviewer accept a PENDING suggestion when a candidate participant is linked', () => {
+    const person = makePerson({})
+    const participant = makeParticipant({ id: 'part-linked', personId: person.id })
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[]}
+        participants={[participant]}
+        assignments={[]}
+        suggestions={[makeSuggestion({})]}
+        persons={[person]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    const accept = screen.getByTestId('speaker-suggestion-accept-sug-1')
+    fireEvent.click(accept)
+    expect(NOOP_ACTIONS.onAcceptSuggestion).toHaveBeenCalledWith({
+      suggestionId: 'sug-1',
+      participantId: 'part-linked'
+    })
+  })
+
+  it('never renders an accept action for a STALE suggestion', () => {
+    const person = makePerson({})
+    const participant = makeParticipant({ id: 'part-linked', personId: person.id })
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[]}
+        participants={[participant]}
+        assignments={[]}
+        suggestions={[
+          makeSuggestion({
+            id: 'sug-stale',
+            status: 'STALE',
+            resolvedAt: null,
+            acceptedAssignmentId: null
+          })
+        ]}
+        persons={[person]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(screen.queryByTestId('speaker-suggestion-accept-sug-stale')).toBeNull()
+    // Reject remains available for stale suggestions.
+    expect(screen.getByTestId('speaker-suggestion-reject-sug-stale')).toBeInTheDocument()
+  })
+
+  it('hides editing controls entirely when actions prop is omitted (Archive read-only)', () => {
+    const person = makePerson({})
+    const participant = makeParticipant({ id: 'part-linked', personId: person.id })
+    render(
+      <ServiceReviewSpeakersPanel
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[makeTurn({})]}
+        participants={[participant]}
+        assignments={[makeAssignment({ serviceParticipantId: 'part-linked' })]}
+        suggestions={[makeSuggestion({})]}
+        persons={[person]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    // No assign controls, no bulk-accept, no edit toolbar.
+    expect(screen.queryByTestId('speaker-assign-participant-select')).toBeNull()
+    expect(screen.queryByTestId('speaker-create-anonymous')).toBeNull()
+    expect(screen.queryByTestId('speaker-edit-toolbar')).toBeNull()
+    expect(screen.queryByTestId('speaker-bulk-accept-bar')).toBeNull()
+    // But data-only render still works — clusters + turns + suggestion rows.
+    expect(screen.getByTestId('speaker-cluster-legend')).toBeInTheDocument()
+    expect(screen.getByTestId('speaker-turn-list')).toBeInTheDocument()
+    expect(screen.getByTestId('speaker-suggestion-sug-1')).toBeInTheDocument()
+  })
+
+  it('bulk-accept sends only PENDING suggestions with linked participants', () => {
+    const person = makePerson({})
+    const participant = makeParticipant({ id: 'part-linked', personId: person.id })
+    const suggestions = [
+      makeSuggestion({ id: 'sug-1' }),
+      makeSuggestion({ id: 'sug-orphan', suggestedPersonId: 'per-missing' })
+    ]
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[]}
+        participants={[participant]}
+        assignments={[]}
+        suggestions={suggestions}
+        persons={[person]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    // Only the one with a candidate has an enabled checkbox.
+    const goodCheckbox = screen.getByTestId('speaker-suggestion-bulk-check-sug-1')
+    fireEvent.click(goodCheckbox)
+    const bar = screen.getByTestId('speaker-bulk-accept-bar')
+    const accept = within(bar).getByTestId('speaker-bulk-accept')
+    fireEvent.click(accept)
+    expect(NOOP_ACTIONS.onBulkAcceptSuggestions).toHaveBeenCalledWith([
+      { suggestionId: 'sug-1', participantId: 'part-linked' }
+    ])
+  })
+})
