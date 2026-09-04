@@ -281,6 +281,28 @@ describe('VRS-273 archive maintenance host', () => {
     expect(getArchivedService(run.id)?.lifecycleState).toBe('DELETED')
   })
 
+  it('rebuild reports failed when a source loader throws (does not toast success)', async () => {
+    const run = await startRun({ title: 'LoaderFail', startSource: 'EXPLICIT' })
+    upsertArchivedService(
+      finalizeArchive(archiveService({ serviceRunId: run.id, retentionMode: 'SAVE_LOCAL' }))
+    )
+    setArchiveMaintenanceDocumentLoader(async (_serviceRunId, sourceKey) => {
+      if (sourceKey === 'transcript') {
+        throw new Error('canonical table unavailable')
+      }
+      return []
+    })
+
+    const record = await runArchiveMaintenance({
+      kind: 'scoped_rebuild',
+      requestId: 'req-rebuild-loader-fail',
+      scope: { serviceRunIds: [run.id], sourceKeys: ['transcript'] }
+    })
+    expect(record.status).toBe('failed')
+    expect(record.errorMessage).toMatch(/loader_failed:transcript/)
+    expect(record.checkpoint?.lastError).toMatch(/canonical table unavailable/)
+  })
+
   it('deleted/purged sources never reintroduce private text on a subsequent rebuild', async () => {
     const run = await startRun({ title: 'NoRevive', startSource: 'EXPLICIT' })
     upsertArchivedService(

@@ -30,7 +30,11 @@ import type {
   ExportScope,
   SavedArchiveQuery
 } from '../../../shared/serviceArchive'
-import { ARCHIVE_SOURCE_KEYS } from '../../../shared/serviceArchive'
+import {
+  ARCHIVE_SOURCE_KEYS,
+  defaultArchiveEraseLimitations,
+  emptyMaintenanceProgress
+} from '../../../shared/serviceArchive'
 import type {
   VersaiServiceArchiveJob,
   VersaiServiceArchiveServiceDetail
@@ -666,8 +670,29 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `${kind}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`)
+    const now = new Date().toISOString()
+    // Optimistic running record so Cancel is available while the blocking IPC awaits.
+    const optimistic: ArchiveMaintenanceStatusRecord = {
+      requestId,
+      kind,
+      status: 'running',
+      reason: options?.reason ?? null,
+      scope: options?.scope ?? null,
+      checkpoint: null,
+      progress: emptyMaintenanceProgress(),
+      createdAt: now,
+      updatedAt: now,
+      startedAt: now,
+      completedAt: null,
+      errorMessage: null,
+      limitations: defaultArchiveEraseLimitations()
+    }
     set((state) => ({
-      indexChrome: { ...state.indexChrome, maintenanceInFlight: true }
+      indexChrome: {
+        ...state.indexChrome,
+        maintenanceInFlight: true,
+        maintenance: optimistic
+      }
     }))
     try {
       const res = await window.api.serviceArchive.maintain({
@@ -678,7 +703,21 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       })
       if (!res.success || !res.data) {
         set((state) => ({
-          indexChrome: { ...state.indexChrome, maintenanceInFlight: false },
+          indexChrome: {
+            ...state.indexChrome,
+            maintenanceInFlight: false,
+            maintenance:
+              state.indexChrome.maintenance?.requestId === requestId &&
+              (state.indexChrome.maintenance.status === 'running' ||
+                state.indexChrome.maintenance.status === 'paused')
+                ? {
+                    ...state.indexChrome.maintenance,
+                    status: 'failed',
+                    completedAt: new Date().toISOString(),
+                    errorMessage: res.error?.message ?? 'Maintenance failed.'
+                  }
+                : state.indexChrome.maintenance
+          },
           actionNotice: {
             message: res.error?.message ?? 'Maintenance failed.',
             tone: 'danger'
@@ -708,7 +747,21 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       return record
     } catch (err) {
       set((state) => ({
-        indexChrome: { ...state.indexChrome, maintenanceInFlight: false },
+        indexChrome: {
+          ...state.indexChrome,
+          maintenanceInFlight: false,
+          maintenance:
+            state.indexChrome.maintenance?.requestId === requestId &&
+            (state.indexChrome.maintenance.status === 'running' ||
+              state.indexChrome.maintenance.status === 'paused')
+              ? {
+                  ...state.indexChrome.maintenance,
+                  status: 'failed',
+                  completedAt: new Date().toISOString(),
+                  errorMessage: err instanceof Error ? err.message : 'Maintenance failed.'
+                }
+              : state.indexChrome.maintenance
+        },
         actionNotice: {
           message: err instanceof Error ? err.message : 'Maintenance failed.',
           tone: 'danger'

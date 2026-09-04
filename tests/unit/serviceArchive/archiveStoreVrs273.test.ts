@@ -149,6 +149,35 @@ describe('archiveStore maintenance smoke (VRS-273)', () => {
     expect(listStatus).toHaveBeenCalled()
   })
 
+  it('runMaintenance publishes an optimistic running record so Cancel is available mid-flight', async () => {
+    let resolveMaintain!: (value: { success: true; data: ArchiveMaintenanceStatusRecord }) => void
+    const maintainPromise = new Promise<{ success: true; data: ArchiveMaintenanceStatusRecord }>(
+      (resolve) => {
+        resolveMaintain = resolve
+      }
+    )
+    ;(window as unknown as { api: Record<string, Record<string, unknown>> }).api = {
+      serviceArchive: {
+        maintain: jest.fn(() => maintainPromise),
+        listStatus: jest.fn(async () => ({ success: true, data: [] }))
+      }
+    }
+
+    const runPromise = useArchiveStore.getState().runMaintenance('full_rebuild', {
+      requestId: 'req-optimistic'
+    })
+    // Before IPC resolves, chrome must already expose a running requestId for Cancel.
+    await Promise.resolve()
+    const mid = useArchiveStore.getState().indexChrome
+    expect(mid.maintenanceInFlight).toBe(true)
+    expect(mid.maintenance?.requestId).toBe('req-optimistic')
+    expect(mid.maintenance?.status).toBe('running')
+
+    resolveMaintain({ success: true, data: makeRecord({ requestId: 'req-optimistic' }) })
+    await runPromise
+    expect(useArchiveStore.getState().indexChrome.maintenance?.status).toBe('completed')
+  })
+
   it('cancelMaintenance surfaces the cancel record without throwing', async () => {
     const record = makeRecord({ status: 'cancelled', errorMessage: 'cancelled' })
     ;(window as unknown as { api: Record<string, Record<string, unknown>> }).api = {

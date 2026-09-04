@@ -680,6 +680,26 @@ async function runRebuild(
     })
   }
 
+  // Intentional skips (deleted / deletionGeneration advance) leave lastError null.
+  // Loader or build failures that were continued leave lastError set — report failed
+  // so the UI does not toast success after a partial rebuild.
+  if (checkpoint.lastError) {
+    return updateStatus(requestId, {
+      status: 'failed',
+      completedAt: iso(),
+      checkpoint: { ...checkpoint },
+      errorMessage: checkpoint.lastError,
+      progress: {
+        phase: 'done',
+        totalRuns: plan.length,
+        totalSources,
+        processedRuns,
+        processedSources,
+        chunksWritten
+      }
+    })
+  }
+
   return updateStatus(requestId, {
     status: 'completed',
     completedAt: iso(),

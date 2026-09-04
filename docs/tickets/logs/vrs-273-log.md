@@ -130,3 +130,24 @@
   handshake point.
 - VRS-274 (fault/privacy fixtures) should exercise this host end-to-end with a
   synthetic large corpus and injected disk pressure.
+
+## Implementation review — iteration 1
+
+**Bugbot:** CHANGES_REQUIRED (2 findings)
+
+- High: Cancel hidden during maintenance — `runMaintenance` never stored `requestId` /
+  optimistic running record until IPC returned, so Cancel never appeared mid-flight.
+  Fixed: optimistic `status: 'running'` record written before `maintain` await; failure
+  paths demote optimistic running/paused to failed.
+- Medium: Rebuild always reports completed — `runRebuild` cleared `lastError` and returned
+  `completed` even after loader/build `continue` failures. Fixed: preserve `lastError` and
+  return `failed` + `errorMessage` when set; intentional skips (deleted / deletionGeneration)
+  still complete cleanly. New test covers loader throw → failed.
+
+**Security review:** PASS (no medium+). Operator gate on new IPCs; Zod-bound inputs;
+canonical-only rebuild + deletionGeneration pin; backup guard cancels in-flight ops.
+
+### Gates (post-fix)
+
+- Targeted unit tests for maintenance host + store (see commit).
+- Full `npm test` / typecheck / lint before PR.
