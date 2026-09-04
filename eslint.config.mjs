@@ -20,7 +20,9 @@ export default defineConfig(
       'scripts/retrieval-benchmark/corpora/**',
       'scripts/retrieval-benchmark/models/**',
       'scripts/lyric-following-benchmark/results/**',
-      'src/renderer/src/audio/pcmCaptureProcessor.js'
+      'src/renderer/src/audio/pcmCaptureProcessor.js',
+      // Bitfocus Companion package is CommonJS and linted separately via `node --test`.
+      'integrations/companion/**'
     ]
   },
   tseslint.configs.recommended,

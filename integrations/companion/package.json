@@ -1,0 +1,30 @@
+{
+  "name": "versai-local-control",
+  "version": "1.0.0",
+  "description": "Bitfocus Companion module for VersAI local control (VRS-233). Stream Deck via Companion only — not a native Elgato plugin.",
+  "main": "src/main.js",
+  "scripts": {
+    "test": "node --test test/manifest.test.js test/client.test.js"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aoaye/versai-electron.git",
+    "directory": "integrations/companion"
+  },
+  "keywords": [
+    "bitfocus",
+    "companion",
+    "versai",
+    "streamdeck",
+    "local-control"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@companion-module/base": "~1.11.0",
+    "ws": "^8.18.0"
+  },
+  "private": true
+}

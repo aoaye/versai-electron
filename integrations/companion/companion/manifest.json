@@ -1,0 +1,26 @@
+{
+  "id": "versai-local-control",
+  "name": "VersAI Local Control",
+  "shortname": "versai",
+  "description": "Control VersAI over the local-control WebSocket. Stream Deck via Companion only — not a native Elgato plugin.",
+  "version": "1.0.0",
+  "license": "MIT",
+  "repository": "git+https://github.com/aoaye/versai-electron.git",
+  "bugs": "https://github.com/aoaye/versai-electron/issues",
+  "maintainers": [
+    {
+      "name": "VersAI",
+      "email": "support@example.com"
+    }
+  ],
+  "runtime": {
+    "type": "node18",
+    "api": "nodejs-ipc",
+    "apiVersion": "1.0.0",
+    "entrypoint": "../src/main.js"
+  },
+  "legacyIds": [],
+  "manufacturer": "VersAI",
+  "products": ["Local Control"],
+  "keywords": ["versai", "worship", "presentation", "streamdeck", "companion"]
+}

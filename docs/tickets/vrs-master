@@ -1333,7 +1333,7 @@ Add a main-process WebSocket API plus minimal HTTP health/discovery endpoints ov
 Add short-lived pairing, securely stored per-client credentials, scoped read/control permissions,
 read-only mode, expiry/rotation, revoke-all, connection inventory, and privacy-safe command audit.
 
-### VRS-233 — Ship Companion and Stream Deck control mappings
+### VRS-233 — Ship Companion and Stream Deck control mappings (Complete)
 
 Publish a versioned Companion module/reference profile covering connection/pairing, actions,
 feedback, variables, presets, reconnect, and migration.
