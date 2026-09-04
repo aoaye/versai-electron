@@ -1325,8 +1325,7 @@ procedural packaged/soak/corpus gates remain DEFER (honest).
 Define a versioned registry of typed commands, read-only queries, events, cues, targets, results,
 and feedback values.
 
-### VRS-231 — Implement the versioned local control API
-
+### VRS-231 — Implement the versioned local control API (Complete)
 Add a main-process WebSocket API plus minimal HTTP health/discovery endpoints over VRS-230.
 
 ### VRS-232 — Secure local-control pairing, permissions, revocation, and audit
