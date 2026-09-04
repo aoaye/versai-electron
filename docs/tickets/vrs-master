@@ -1575,13 +1575,13 @@ Build a reproducible benchmark comparing SQLite FTS plus exact chunked cosine, p
 vector search where viable, and a bounded sidecar ANN index where justified.
 Shipped one-pass PR #185: FTS + exact bounded matrix (small/medium); sqlite-vec BLOCKED; ANN DEFER.
 
-### VRS-269 — Build the incremental local archive ingestion and lifecycle pipeline (In review)
+### VRS-269 — Build the incremental local archive ingestion and lifecycle pipeline (Complete)
 
 Add a main-process archive repository and bounded job queue that projects committed VRS-267 records
 into versioned structured, FTS, and selected semantic indexes.
-One-pass implementation on `vrs-269`: migration 0033, chunker, repository, host queue, operator IPC.
+Shipped one-pass PR #186: migration 0033, chunker, repository, host queue, operator IPC, review fixes.
 
-### VRS-270 — Implement evidence-linked hybrid cross-service search
+### VRS-270 — Implement evidence-linked hybrid cross-service search (In review)
 
 Implement a main-process `ArchiveSearchService` that combines typed SQL filters, exact
 entity/reference matching, FTS, and the VRS-268 semantic profile through deterministic fusion.

@@ -16,14 +16,17 @@ import {
   archiveChunks,
   archiveIndexGenerations,
   archiveIngestJobs,
-  archivedServices
+  archivedServices,
+  serviceRuns
 } from '../schema'
 import {
   ARCHIVE_RETRIEVAL_ALLOCATION_POLICY,
   ARCHIVE_RETRIEVAL_PROFILE_VERSION,
   ARCHIVE_VECTOR_PERSISTENCE_POLICY,
+  type ArchiveLifecycleState,
   type ArchiveRetrievalSurface,
   type ArchivedService,
+  type ArchiveVisibility,
   parseArchivedServiceForwardCompat,
   nextDeletionGeneration,
   deleteArchive,
@@ -898,4 +901,119 @@ export function countActiveArchiveSearchDerivatives(serviceRunId: string): {
     )
     .get(serviceRunId, active.id) as { c: number }
   return { chunks, fts: fts.c }
+}
+
+/* -------------------------------------------------------------------------- */
+/* VRS-270 — search-facing repository helpers                                  */
+/* -------------------------------------------------------------------------- */
+
+/** Per-archived-service metadata needed to gate/rank search hits. */
+export interface ActiveArchiveServiceMeta {
+  serviceRunId: string
+  lifecycleState: ArchiveLifecycleState
+  mayIndex: boolean
+  deletionGeneration: number
+  /** service_runs.startedAt, for date filters — null when the run row is gone. */
+  startedAt: Date | null
+}
+
+/** Row from the active generation, parsed for direct search consumption. */
+export interface ActiveArchiveChunkRow {
+  id: string
+  serviceRunId: string
+  sourceKey: string
+  sourceRecordId: string
+  ordinal: number
+  text: string
+  searchText: string
+  contentHash: string
+  modelHash: string
+  metadata: Record<string, unknown>
+  /** Chunk's own recorded deletionGeneration — compared against the service's current one. */
+  deletionGeneration: number
+  vectorInt8: Buffer | null
+}
+
+/**
+ * Map of serviceRunId → search-facing metadata for every archived service.
+ * Runs without an archived_services row are omitted (nothing to gate).
+ */
+export function loadActiveArchiveServiceMap(): Map<string, ActiveArchiveServiceMeta> {
+  const db = getDb()
+  const archives = db.select().from(archivedServices).all()
+  const runIds = new Set(archives.map((row) => row.serviceRunId))
+  const runRows =
+    runIds.size === 0
+      ? []
+      : db
+          .select()
+          .from(serviceRuns)
+          .all()
+          .filter((row) => runIds.has(row.id))
+  const runById = new Map(runRows.map((row) => [row.id, row]))
+
+  const out = new Map<string, ActiveArchiveServiceMeta>()
+  for (const row of archives) {
+    let mayIndex = true
+    try {
+      const visibility = JSON.parse(row.visibilityJson) as ArchiveVisibility
+      mayIndex = Boolean(visibility?.mayIndex)
+    } catch {
+      mayIndex = false
+    }
+    out.set(row.serviceRunId, {
+      serviceRunId: row.serviceRunId,
+      lifecycleState: row.lifecycleState as ArchiveLifecycleState,
+      mayIndex,
+      deletionGeneration: row.deletionGeneration,
+      startedAt: runById.get(row.serviceRunId)?.startedAt ?? null
+    })
+  }
+  return out
+}
+
+/**
+ * Load the active generation's chunk rows in one bounded pass. The archive
+ * exact-matrix cap keeps this comfortably in memory. Vectors are only loaded
+ * when the caller asks (semantic arm) so the lexical path stays cheap.
+ */
+export function loadActiveArchiveChunks(options?: { includeVectors?: boolean }): {
+  generation: ArchiveIndexGenerationRecord | null
+  chunks: ActiveArchiveChunkRow[]
+} {
+  const generation = getActiveArchiveGeneration()
+  if (!generation) return { generation: null, chunks: [] }
+  const db = getDb()
+  const rows = db
+    .select()
+    .from(archiveChunks)
+    .where(eq(archiveChunks.generationId, generation.id))
+    .all()
+  const includeVectors = options?.includeVectors === true
+  const chunks: ActiveArchiveChunkRow[] = rows.map((row) => {
+    let metadata: Record<string, unknown> = {}
+    try {
+      const parsed = JSON.parse(row.metadataJson)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        metadata = parsed as Record<string, unknown>
+      }
+    } catch {
+      metadata = {}
+    }
+    return {
+      id: row.id,
+      serviceRunId: row.serviceRunId,
+      sourceKey: row.sourceKey,
+      sourceRecordId: row.sourceRecordId,
+      ordinal: row.ordinal,
+      text: row.text,
+      searchText: row.searchText,
+      contentHash: row.contentHash,
+      modelHash: row.modelHash,
+      metadata,
+      deletionGeneration: row.deletionGeneration,
+      vectorInt8: includeVectors ? ((row.vectorInt8 as Buffer | null) ?? null) : null
+    }
+  })
+  return { generation, chunks }
 }

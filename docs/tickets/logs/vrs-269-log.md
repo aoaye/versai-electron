@@ -69,3 +69,11 @@ Addressed Bugbot + security findings before opening the PR:
 2. **Live yield** — provider peeks ACTIVE `service_runs`, transcription `running|loading`, and open audience/stage/stream windows.
 3. **Disk guard** — measures free space on Electron `userData` volume (DB path), not `~/.config`.
 4. **discardRun FTS** — calls `cascadeArchiveSearchIndexesForRun` before deleting the run so `archive_chunks_fts` orphans are cleared (FK cascade does not cover FTS).
+
+## Completion summary
+
+**PR:** https://github.com/aoaye/versai-electron/pull/186 (merged)
+
+Shipped the local archive ingest/lifecycle pipeline end-to-end: versioned index generations with atomic activation, deterministic chunking for Epic 38 sources, FTS + bounded exact-matrix vectors under the VRS-268 profile, idempotent jobs with live yield / low-disk fail-closed, operator IPC, and delete cascades that clear searchable derivatives (including FTS) before completion. Pre-PR fixes wired the production document loader, live-workload provider, userData disk volume, and `discardRun` FTS cascade.
+
+No ArchiveSearchService or Archive UI in this ticket (VRS-270 / VRS-271).

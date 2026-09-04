@@ -83,3 +83,57 @@ export function countArchiveFtsForGeneration(generationId: string): number {
 export function ensureArchiveChunksFtsReady(): void {
   ensureArchiveChunksFtsTable()
 }
+
+export interface ArchiveFtsHit {
+  chunkId: string
+  serviceRunId: string
+  sourceKey: string
+  /** SQLite bm25() rank — lower is better. */
+  bm25Rank: number
+}
+
+/**
+ * FTS5 MATCH over the active generation. Callers must supply a fully-quoted
+ * or SQL-safe match expression — this helper does not attempt to sanitize
+ * operator-provided text (that is {@link buildArchiveFtsMatchQuery}).
+ */
+export function searchArchiveChunksFts(
+  generationId: string,
+  matchQuery: string,
+  limit: number
+): ArchiveFtsHit[] {
+  ensureArchiveChunksFtsTable()
+  if (!matchQuery.trim() || limit <= 0) return []
+  const sqlite = getSqlite()
+  const rows = sqlite
+    .prepare(
+      `SELECT chunk_id AS chunkId,
+              service_run_id AS serviceRunId,
+              source_key AS sourceKey,
+              bm25(archive_chunks_fts) AS bm25Rank
+       FROM archive_chunks_fts
+       WHERE generation_id = ? AND archive_chunks_fts MATCH ?
+       ORDER BY bm25Rank ASC
+       LIMIT ?`
+    )
+    .all(generationId, matchQuery, limit) as ArchiveFtsHit[]
+  return rows
+}
+
+/**
+ * Build a defensive FTS5 MATCH expression from operator free text.
+ * Aligns with scripture/song {@link buildFtsMatchQuery}: sanitize tokens and
+ * join with explicit `AND` so FTS5 keywords in user text cannot widen ranking.
+ * Returns `null` when the query normalizes to nothing.
+ */
+export function buildArchiveFtsMatchQuery(text: string): string | null {
+  const trimmed = text.trim()
+  if (!trimmed) return null
+  const tokens = trimmed
+    .split(/\s+/)
+    .map((token) => token.replace(/[^\p{L}\p{N}_'-]/gu, '').trim())
+    .filter((t) => t.length > 0)
+  if (tokens.length === 0) return null
+  // Prefix-match every whole token — porter+unicode61 tokenizer will still stem.
+  return tokens.map((t) => `${t}*`).join(' AND ')
+}
