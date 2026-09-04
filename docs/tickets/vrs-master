@@ -1599,19 +1599,17 @@ Add local saved queries and user-curated evidence collections containing stable 
 optional manual labels/notes.
 Shipped one-pass PR #189: saved queries, collections, ref/self-contained exports, Bugbot fixes.
 
-### VRS-273 — Recover, migrate, reindex, and delete local archives safely (In review)
+### VRS-273 — Recover, migrate, reindex, and delete local archives safely (Complete)
 
 Add an archive maintenance service with preflight, resumable migration/reindex, integrity audit,
 orphan cleanup, backup-aware repair, model retirement, and scoped/full rebuild.
-One-pass implementation: shared maintenance types + Zod, `archiveMaintenanceHost` reusing the
-VRS-269 build/activate/reconcile pipeline, backup-aware guard coordinated with `app:importBackup`,
-operator-gated IPC (`audit`/`maintain`/`getMaintenanceStatus`/`cancelMaintenance`), and Archive
-workspace chrome for audit summary, rebuild/compact confirms, and honest erasure limitations.
+Shipped one-pass PR #190: maintenance host, audit/rebuild/compact IPC + UI, Bugbot Cancel/fail fixes.
 
-### VRS-274 — Verify archive relevance, privacy, scale, and recovery
+### VRS-274 — Verify archive relevance, privacy, scale, and recovery (In progress)
 
 Run versioned small/medium/large archive corpora and fault/privacy fixtures through the complete
-Epic 44 pipeline.
+Epic 44 pipeline. One-pass: Epic-44 aggregator gates + e2e soak composing VRS-268–273, honest
+packaged-OS DEFER until operator-recorded.
 
 ---
 
