@@ -207,3 +207,16 @@ EXIT=0
 
 - Targeted `archiveEpic44Gates` tests including platformRecordFromShape cases.
 - Full typecheck / lint / test / `benchmark:archive-epic44:gates` before PR.
+
+## Completion summary
+
+Shipped one-pass PR #191 (`2a5aa6b` merge). Epic 44 verification gate
+(`archiveEpic44Gates`) composes VRS-268 retrieval with a Jest e2e soak over
+ingest/search/collections/maintenance; fail-closed leaves Service Review usable.
+Capabilities ingest/retrieval/search/workspace/collections/maintenance/liveConcurrency/review
+PASS on synthetic evidence. Packaged Win/macOS/Linux, large soak, ANN, and graph privacy
+remain honest procedural DEFER/BLOCKED (operator record + VRS-283). Security fix:
+strict boolean checklist parsing so truthy strings cannot fabricate packaged PASS.
+
+**Epic 44 core path (VRS-267 → VRS-274) is complete.** No further tickets are listed
+under Epic 44 in `vrs-master`. Downstream consumers: VRS-283 / VRS-290 / VRS-298.
