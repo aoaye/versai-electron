@@ -1,6 +1,6 @@
 # VRS-234 — Add MIDI control, learn, mapping, and feedback
 
-**Ticket:** VRS-234 | **Epic:** 39 | **Status:** In progress
+**Ticket:** VRS-234 | **Epic:** 39 | **Status:** Complete
 
 ## Design Review
 
@@ -85,3 +85,17 @@ Re-run review for PASS.
 ## Walkthrough (pre-merge)
 
 Implemented MIDI control beside VRS-175 MTC: shared parse/match/stamp/migrate, main profile store + capability-gated admin IPC, app-lifetime renderer runtime using EventTarget listeners, Settings learn/confirm/attach/feedback UI, dispatch via VRS-230 (`source: 'midi'`).
+
+## Completion Summary
+
+**Merged:** PR #200 → `main` (`1e995ff`)
+
+Shipped MIDI control for Epic 39:
+
+- Shared `src/shared/midiControl/**` (parse with hard MTC reject, filters, CC debounce/hysteresis, feedback stamps, migrate, device match by `lastPortId` only).
+- Main `MidiControlService` + atomic `userData/midi-control/profile.json`; admin IPC gated by `integration.midi`.
+- App-lifetime `MidiControlRuntime` / `useMidiControl` (coexists with MTC via `addEventListener`); Settings panel for enable/learn/confirm/attach/boolean feedback.
+- Dispatch through `executeLocalControlCommand` with `source: 'midi'` (stub `accepted_not_wired` until live wiring).
+- 16 unit tests; full suite green; implementation review PASS after three iterations (Settings-only ingest, silent name bind, and feedback fidelity were fixed).
+
+**Issues:** Initial Settings-scoped MIDI broke live use and MTC handlers; fixed with app-lifetime runtime and EventTarget listeners. Name-only auto-bind removed; reconnect requires explicit attach.
