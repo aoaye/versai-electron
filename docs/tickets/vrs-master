@@ -1328,7 +1328,7 @@ and feedback values.
 ### VRS-231 — Implement the versioned local control API (Complete)
 Add a main-process WebSocket API plus minimal HTTP health/discovery endpoints over VRS-230.
 
-### VRS-232 — Secure local-control pairing, permissions, revocation, and audit
+### VRS-232 — Secure local-control pairing, permissions, revocation, and audit (Complete)
 
 Add short-lived pairing, securely stored per-client credentials, scoped read/control permissions,
 read-only mode, expiry/rotation, revoke-all, connection inventory, and privacy-safe command audit.

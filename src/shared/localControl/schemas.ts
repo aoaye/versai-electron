@@ -23,6 +23,16 @@ export const localControlAuthSchema = z
   })
   .strict()
 
+export const localControlPairSchema = z
+  .object({
+    v: z.number().int().positive(),
+    type: z.literal('pair'),
+    id: idSchema,
+    code: z.string().min(4).max(32),
+    clientName: z.string().max(64).optional()
+  })
+  .strict()
+
 export const localControlCommandSchema = z
   .object({
     v: z.number().int().positive(),
@@ -83,6 +93,7 @@ export const localControlPingSchema = z
 const inboundUnion = z.discriminatedUnion('type', [
   localControlHelloSchema,
   localControlAuthSchema,
+  localControlPairSchema,
   localControlCommandSchema,
   localControlQuerySchema,
   localControlSubscribeSchema,
@@ -97,6 +108,8 @@ const FORBIDDEN_KEYS = new Set([
   'querySql',
   'accessToken',
   'providerToken',
+  'tokenHash',
+  'tokenSalt',
   'electron',
   'BrowserWindow',
   'store',

@@ -33,6 +33,19 @@ const api: VersaiAPI = {
     get: () => ipcRenderer.invoke('settings:get'),
     update: (settings) => ipcRenderer.invoke('settings:update', settings)
   },
+  localControl: {
+    getStatus: () => ipcRenderer.invoke('localControl:getStatus'),
+    getLanExposureInfo: () => ipcRenderer.invoke('localControl:getLanExposureInfo'),
+    acknowledgeLanExposure: () => ipcRenderer.invoke('localControl:acknowledgeLanExposure'),
+    enableLan: () => ipcRenderer.invoke('localControl:enableLan'),
+    disableLan: () => ipcRenderer.invoke('localControl:disableLan'),
+    startPairing: (input) => ipcRenderer.invoke('localControl:startPairing', input),
+    cancelPairing: () => ipcRenderer.invoke('localControl:cancelPairing'),
+    listClients: () => ipcRenderer.invoke('localControl:listClients'),
+    revokeClient: (clientId) => ipcRenderer.invoke('localControl:revokeClient', clientId),
+    revokeAll: () => ipcRenderer.invoke('localControl:revokeAll'),
+    getAudit: (limit) => ipcRenderer.invoke('localControl:getAudit', limit)
+  },
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),

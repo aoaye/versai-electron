@@ -5,6 +5,7 @@ export type SettingsSectionId =
   | 'outputs'
   | 'media'
   | 'audio'
+  | 'localControl'
   | 'shortcuts'
   | 'backup'
   | 'diagnostics'
@@ -25,6 +26,7 @@ export const SETTINGS_SECTIONS: { id: SettingsSectionId; label: string }[] = [
   { id: 'outputs', label: 'Outputs & Displays' },
   { id: 'media', label: 'Media / Library / Import' },
   { id: 'audio', label: 'Live Audio' },
+  { id: 'localControl', label: 'Local Control' },
   { id: 'shortcuts', label: 'Shortcuts' },
   { id: 'backup', label: 'Backup' },
   { id: 'diagnostics', label: 'Diagnostics' },
@@ -232,6 +234,30 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'audio',
     label: 'Live transcription backend',
     keywords: ['moonshine', 'whisper', 'asr', 'model', 'backend', 'quality']
+  },
+  {
+    id: 'local-control-enable',
+    section: 'localControl',
+    label: 'Enable local control API',
+    keywords: ['companion', 'websocket', 'pairing', 'automation', 'local control']
+  },
+  {
+    id: 'local-control-lan',
+    section: 'localControl',
+    label: 'LAN exposure',
+    keywords: ['lan', 'firewall', 'bind', 'network', 'local control']
+  },
+  {
+    id: 'local-control-pairing',
+    section: 'localControl',
+    label: 'Pairing codes',
+    keywords: ['pair', 'token', 'read-only', 'scopes']
+  },
+  {
+    id: 'local-control-clients',
+    section: 'localControl',
+    label: 'Paired clients',
+    keywords: ['revoke', 'inventory', 'clients', 'audit']
   },
   {
     id: 'live-automation-level',

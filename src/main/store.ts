@@ -106,7 +106,8 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
             port: 18981,
             maxPayloadBytes: 64 * 1024,
             rateLimitPerSec: 30,
-            outboundQueueCapacity: 64
+            outboundQueueCapacity: 64,
+            lanExposureAcknowledgedAtMs: null
           },
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }

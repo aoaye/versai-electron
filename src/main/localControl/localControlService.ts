@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'http'
+import { networkInterfaces } from 'os'
 import { WebSocketServer, type WebSocket } from 'ws'
 import {
   BoundedOutboundQueue,
@@ -12,12 +13,15 @@ import {
   negotiateProtocolVersion,
   normalizeLocalControlSettings,
   parseLocalControlClientMessage,
+  requiredScopeForCommand,
+  requiredScopeForQuery,
+  type LocalControlPermissionScope,
   type LocalControlServerMessage,
   type LocalControlSettings
 } from '../../shared/localControl'
 import { PRODUCTION_CONTROL_REGISTRY_VERSION } from '../../shared/productionControl/types'
-import { deriveProductionFeedback } from '../../shared/productionControl'
-import { localControlAllowsCommands, resolveLocalControlAuthMode } from './authPlaceholder'
+import { deriveProductionFeedback, getProductionCommand } from '../../shared/productionControl'
+import { localControlSessionMay, resolveLocalControlAuthMode } from './auth'
 import {
   executeLocalControlCommand,
   executeLocalControlQuery,
@@ -25,6 +29,9 @@ import {
 } from './commandBridge'
 import type { ProductionTargetKind } from '../../shared/productionControl/types'
 import { getProductionStateSnapshot } from './stateProvider'
+import { getLocalControlSecurityRuntime } from './securityRuntime'
+import type { LocalControlAuditEntry } from './auditLog'
+import type { PublicLocalControlClient } from './clientCredentialStore'
 
 type SessionPhase = 'awaiting_hello' | 'ready' | 'closing'
 
@@ -37,6 +44,9 @@ interface ClientSession {
   seq: number
   flushScheduled: boolean
   strikeCount: number
+  clientId: string | null
+  scopes: Set<LocalControlPermissionScope>
+  expiresAtMs: number | null
 }
 
 export interface LocalControlServiceStatus {
@@ -173,6 +183,134 @@ export class LocalControlService {
     void this.stopAsync()
   }
 
+  dropSessionsForClient(clientId: string): number {
+    let dropped = 0
+    for (const session of [...this.sessions]) {
+      if (session.clientId === clientId) {
+        this.closeSession(session)
+        dropped += 1
+      }
+    }
+    return dropped
+  }
+
+  dropAllAuthenticatedSessions(): number {
+    let dropped = 0
+    for (const session of [...this.sessions]) {
+      if (session.clientId != null) {
+        this.closeSession(session)
+        dropped += 1
+      }
+    }
+    return dropped
+  }
+
+  getConnectionInventory(): Array<{
+    clientId: string | null
+    scopes: LocalControlPermissionScope[]
+    authenticated: boolean
+  }> {
+    return [...this.sessions].map((session) => ({
+      clientId: session.clientId,
+      scopes: [...session.scopes],
+      authenticated: session.clientId != null
+    }))
+  }
+
+  getLanExposureInfo(): {
+    bindMode: LocalControlSettings['bindMode']
+    host: string
+    port: number
+    addresses: string[]
+    firewallGuidance: string
+    acknowledgedAtMs: number | null
+  } {
+    const addresses: string[] = []
+    const ifaces = networkInterfaces()
+    for (const list of Object.values(ifaces)) {
+      if (!list) continue
+      for (const entry of list) {
+        if (entry.internal) continue
+        const family = String(entry.family)
+        if (family === 'IPv4' || family === '4') {
+          addresses.push(entry.address)
+        }
+      }
+    }
+    return {
+      bindMode: this.settings.bindMode,
+      host: localControlBindHost(this.settings.bindMode),
+      port: this.settings.port,
+      addresses: addresses.length > 0 ? addresses : ['127.0.0.1'],
+      firewallGuidance:
+        'Allow inbound TCP to the VersAI local-control port only from trusted operator devices. Prefer loopback when Companion runs on this machine. Disable LAN when finished.',
+      acknowledgedAtMs: this.settings.lanExposureAcknowledgedAtMs
+    }
+  }
+
+  async startPairing(input: {
+    scopes: readonly LocalControlPermissionScope[]
+    ttlMs?: number
+    displayNameHint?: string
+    credentialExpiresAtMs?: number | null
+  }): Promise<{ code: string; expiresAtMs: number; scopes: LocalControlPermissionScope[] }> {
+    return getLocalControlSecurityRuntime().pairing.startPairing(input)
+  }
+
+  cancelPairing(): void {
+    getLocalControlSecurityRuntime().pairing.cancelPairing()
+  }
+
+  async listClients(): Promise<PublicLocalControlClient[]> {
+    return getLocalControlSecurityRuntime().credentials.listPublicClients()
+  }
+
+  async revokeClient(clientId: string): Promise<boolean> {
+    const ok = await getLocalControlSecurityRuntime().credentials.revokeClient(clientId)
+    if (ok) {
+      this.dropSessionsForClient(clientId)
+      await getLocalControlSecurityRuntime().audit.append({
+        clientId,
+        kind: 'revoke',
+        resultCode: 'ok',
+        targetIdPresent: false
+      })
+    }
+    return ok
+  }
+
+  async revokeAllClients(): Promise<number> {
+    const count = await getLocalControlSecurityRuntime().credentials.revokeAll()
+    this.dropAllAuthenticatedSessions()
+    await getLocalControlSecurityRuntime().audit.append({
+      clientId: null,
+      kind: 'revoke_all',
+      resultCode: 'ok',
+      targetIdPresent: false
+    })
+    return count
+  }
+
+  async getAudit(limit = 100): Promise<LocalControlAuditEntry[]> {
+    return getLocalControlSecurityRuntime().audit.list(limit)
+  }
+
+  private sessionMay(session: ClientSession, required: LocalControlPermissionScope): boolean {
+    const clockNow = getLocalControlSecurityRuntime().currentTimeMs()
+    const ok = localControlSessionMay({ ...session, nowMs: clockNow }, required)
+    if (
+      !ok &&
+      session.clientId != null &&
+      session.expiresAtMs != null &&
+      clockNow >= session.expiresAtMs
+    ) {
+      session.clientId = null
+      session.scopes.clear()
+      session.expiresAtMs = null
+    }
+    return ok
+  }
+
   private handleHttp(req: IncomingMessage, res: ServerResponse): void {
     const host = localControlBindHost(this.settings.bindMode)
     const url = new URL(req.url ?? '/', `http://${host}`)
@@ -187,7 +325,7 @@ export class LocalControlService {
         listening: this.server != null,
         activeConnections: this.sessions.size,
         auth: resolveLocalControlAuthMode(this.settings.bindMode),
-        command: localControlAllowsCommands(this.settings.bindMode) ? 'degraded' : 'unavailable',
+        command: this.settings.enabled && this.server != null ? 'degraded' : 'unavailable',
         output: 'unknown',
         entitlement: 'unknown',
         process: this.stopping ? 'stopping' : 'healthy'
@@ -220,7 +358,10 @@ export class LocalControlService {
       subscriptions: new Set(),
       seq: 0,
       flushScheduled: false,
-      strikeCount: 0
+      strikeCount: 0,
+      clientId: null,
+      scopes: new Set(),
+      expiresAtMs: null
     }
     this.sessions.add(session)
     socket.on('message', (data, isBinary) => {
@@ -447,30 +588,120 @@ export class LocalControlService {
           id: msg.id
         })
         return
-      case 'auth': {
-        if (localControlAllowsCommands(this.settings.bindMode)) {
+      case 'pair': {
+        const security = getLocalControlSecurityRuntime()
+        const redeemed = await security.pairing.redeem({
+          code: msg.code,
+          clientName: msg.clientName
+        })
+        if (!redeemed.ok) {
+          await security.audit.append({
+            clientId: null,
+            kind: 'pair',
+            resultCode: redeemed.reason,
+            targetIdPresent: false
+          })
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
-            type: 'auth_ok',
-            id: msg.id
+            type: 'pair_denied',
+            id: msg.id,
+            code: redeemed.reason,
+            message:
+              redeemed.reason === 'locked'
+                ? 'Too many pairing attempts; try again later'
+                : 'Pairing code invalid or expired'
           })
-        } else {
+          return
+        }
+        await security.audit.append({
+          clientId: redeemed.clientId,
+          kind: 'pair',
+          resultCode: 'ok',
+          targetIdPresent: false,
+          scopes: redeemed.scopes
+        })
+        this.enqueue(session, {
+          v: LOCAL_CONTROL_PROTOCOL_VERSION,
+          type: 'pair_ok',
+          id: msg.id,
+          clientId: redeemed.clientId,
+          token: redeemed.token,
+          scopes: redeemed.scopes,
+          expiresAtMs: redeemed.expiresAtMs
+        })
+        return
+      }
+      case 'auth': {
+        const security = getLocalControlSecurityRuntime()
+        const token = msg.token
+        if (!token) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
             id: msg.id,
-            message: 'LAN pairing required (VRS-232)'
+            message: 'Bearer token required'
           })
+          return
         }
+        const verified = await security.credentials.verifyToken(token)
+        if (!verified.ok) {
+          await security.audit.append({
+            clientId: null,
+            kind: 'auth',
+            resultCode: verified.reason,
+            targetIdPresent: false
+          })
+          this.enqueue(session, {
+            v: LOCAL_CONTROL_PROTOCOL_VERSION,
+            type: 'auth_denied',
+            id: msg.id,
+            message: 'Authentication failed'
+          })
+          return
+        }
+        session.clientId = verified.record.clientId
+        session.scopes = new Set(verified.record.scopes)
+        session.expiresAtMs = verified.record.expiresAtMs
+        await security.audit.append({
+          clientId: verified.record.clientId,
+          kind: 'auth',
+          resultCode: 'ok',
+          targetIdPresent: false,
+          scopes: verified.record.scopes
+        })
+        this.enqueue(session, {
+          v: LOCAL_CONTROL_PROTOCOL_VERSION,
+          type: 'auth_ok',
+          id: msg.id,
+          clientId: verified.record.clientId,
+          scopes: [...verified.record.scopes],
+          expiresAtMs: verified.record.expiresAtMs
+        })
         return
       }
       case 'command': {
-        if (!localControlAllowsCommands(this.settings.bindMode)) {
+        const registry = getLocalControlRegistry()
+        const definition = getProductionCommand(registry, msg.commandId)
+        const required = definition
+          ? requiredScopeForCommand(definition)
+          : ('presentation' as LocalControlPermissionScope)
+        if (!this.sessionMay(session, required)) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
             id: msg.id,
-            message: 'LAN pairing required before commands'
+            message: session.clientId
+              ? `Missing scope ${required}`
+              : 'Authentication required before commands'
+          })
+          await getLocalControlSecurityRuntime().audit.append({
+            clientId: session.clientId,
+            kind: 'command',
+            commandId: msg.commandId,
+            correlationId: msg.correlationId ?? msg.id,
+            resultCode: session.clientId ? 'scope_denied' : 'auth_required',
+            targetKind: msg.target?.kind,
+            targetIdPresent: msg.target?.id != null
           })
           return
         }
@@ -488,6 +719,16 @@ export class LocalControlService {
           issuedAtMs: Date.now(),
           cancelTokenId: msg.cancelTokenId ?? null
         })
+        await getLocalControlSecurityRuntime().audit.append({
+          clientId: session.clientId,
+          kind: 'command',
+          commandId: msg.commandId,
+          correlationId: msg.correlationId ?? msg.id,
+          resultCode: result.ok ? 'ok' : result.code,
+          targetKind,
+          targetIdPresent: msg.target?.id != null,
+          serviceTimeUs: getProductionStateSnapshot().serviceTimeUs ?? null
+        })
         this.enqueue(session, {
           v: LOCAL_CONTROL_PROTOCOL_VERSION,
           type: 'command_result',
@@ -497,12 +738,21 @@ export class LocalControlService {
         return
       }
       case 'query': {
-        if (!localControlAllowsCommands(this.settings.bindMode)) {
+        if (!this.sessionMay(session, requiredScopeForQuery(msg.queryId))) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
             id: msg.id,
-            message: 'LAN pairing required before queries'
+            message: session.clientId
+              ? 'Missing scope observe'
+              : 'Authentication required before queries'
+          })
+          await getLocalControlSecurityRuntime().audit.append({
+            clientId: session.clientId,
+            kind: 'query',
+            commandId: msg.queryId,
+            resultCode: session.clientId ? 'scope_denied' : 'auth_required',
+            targetIdPresent: false
           })
           return
         }
@@ -516,6 +766,13 @@ export class LocalControlService {
           })
           return
         }
+        await getLocalControlSecurityRuntime().audit.append({
+          clientId: session.clientId,
+          kind: 'query',
+          commandId: msg.queryId,
+          resultCode: 'ok',
+          targetIdPresent: false
+        })
         this.enqueue(session, {
           v: LOCAL_CONTROL_PROTOCOL_VERSION,
           type: 'query_result',
@@ -526,30 +783,38 @@ export class LocalControlService {
         return
       }
       case 'subscribe': {
-        if (!localControlAllowsCommands(this.settings.bindMode)) {
+        if (!this.sessionMay(session, 'observe')) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
             id: msg.id,
-            message: 'LAN pairing required before subscriptions'
+            message: session.clientId
+              ? 'Missing scope observe'
+              : 'Authentication required before subscriptions'
           })
           return
         }
         for (const eventId of msg.eventIds) {
           session.subscriptions.add(eventId)
         }
+        await getLocalControlSecurityRuntime().audit.append({
+          clientId: session.clientId,
+          kind: 'subscribe',
+          resultCode: 'ok',
+          targetIdPresent: false
+        })
         if (msg.wantSnapshot !== false) {
           this.sendSnapshot(session, msg.id)
         }
         return
       }
       case 'unsubscribe': {
-        if (!localControlAllowsCommands(this.settings.bindMode)) {
+        if (!this.sessionMay(session, 'observe')) {
           this.enqueue(session, {
             v: LOCAL_CONTROL_PROTOCOL_VERSION,
             type: 'auth_required',
             id: msg.id,
-            message: 'LAN pairing required before subscriptions'
+            message: 'Authentication required before subscriptions'
           })
           return
         }
