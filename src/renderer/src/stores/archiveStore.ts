@@ -18,6 +18,9 @@ import type {
   ArchiveCollection,
   ArchiveCollectionItem,
   ArchiveEvidenceRef,
+  ArchiveIntegrityReport,
+  ArchiveMaintenanceOpKind,
+  ArchiveMaintenanceStatusRecord,
   ArchiveSearchFacetBucket,
   ArchiveSearchFilters,
   ArchiveSearchHit,
@@ -59,6 +62,8 @@ export type ArchiveActionKind =
   | 'export-json'
   | 'reindex'
   | 'export-collection-self-contained'
+  | 'maintenance-full-rebuild'
+  | 'maintenance-compact'
 
 export interface ArchiveConfirmation {
   kind: ArchiveActionKind
@@ -69,6 +74,8 @@ export interface ArchiveConfirmation {
   collectionId?: string
   collectionName?: string
   exportFormat?: 'markdown' | 'json'
+  /** Populated for `maintenance-*` kinds. */
+  maintenanceKind?: ArchiveMaintenanceOpKind
 }
 
 export interface ArchiveCollectionWithItems {
@@ -89,6 +96,12 @@ export interface ArchiveIndexChrome {
   partial: ArchiveSearchPartialState | null
   postFiltered: boolean
   jobs: VersaiServiceArchiveJob[]
+  /** Latest audit report, if any. */
+  auditReport: ArchiveIntegrityReport | null
+  auditRunning: boolean
+  /** Most recent maintenance record surfaced to the UI. */
+  maintenance: ArchiveMaintenanceStatusRecord | null
+  maintenanceInFlight: boolean
 }
 
 export interface ArchiveStoreState {
@@ -174,6 +187,18 @@ export interface ArchiveStoreState {
   ) => Promise<boolean>
   reconcileIndex: () => Promise<boolean>
 
+  /* -------------- Maintenance (VRS-273) -------------- */
+  runAudit: () => Promise<boolean>
+  runMaintenance: (
+    kind: ArchiveMaintenanceOpKind,
+    options?: {
+      requestId?: string
+      reason?: string
+      scope?: { serviceRunIds?: readonly string[]; sourceKeys?: readonly ArchiveSourceKey[] }
+    }
+  ) => Promise<ArchiveMaintenanceStatusRecord | null>
+  cancelMaintenance: (requestId: string) => Promise<boolean>
+
   openConfirmation: (input: ArchiveConfirmation) => void
   closeConfirmation: () => void
   confirmPending: () => Promise<boolean>
@@ -219,7 +244,11 @@ const EMPTY_INDEX_CHROME: ArchiveIndexChrome = {
   profileVersion: '',
   partial: null,
   postFiltered: false,
-  jobs: []
+  jobs: [],
+  auditReport: null,
+  auditRunning: false,
+  maintenance: null,
+  maintenanceInFlight: false
 }
 
 function downloadTextInBrowser(filename: string, contents: string, mime: string): boolean {
@@ -593,6 +622,136 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
     }
   },
 
+  /* ---------------------- Maintenance (VRS-273) ---------------------- */
+  runAudit: async () => {
+    set((state) => ({
+      indexChrome: { ...state.indexChrome, auditRunning: true }
+    }))
+    try {
+      const res = await window.api.serviceArchive.audit()
+      if (!res.success || !res.data) {
+        set((state) => ({
+          indexChrome: { ...state.indexChrome, auditRunning: false },
+          actionNotice: {
+            message: res.error?.message ?? 'Archive audit failed.',
+            tone: 'danger'
+          }
+        }))
+        return false
+      }
+      const report = res.data
+      set((state) => ({
+        indexChrome: { ...state.indexChrome, auditRunning: false, auditReport: report },
+        actionNotice: {
+          message: `Audit complete — ${report.issues.length} issue${report.issues.length === 1 ? '' : 's'} found.`,
+          tone: report.issues.length === 0 ? 'success' : 'info'
+        }
+      }))
+      return true
+    } catch (err) {
+      set((state) => ({
+        indexChrome: { ...state.indexChrome, auditRunning: false },
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Archive audit failed.',
+          tone: 'danger'
+        }
+      }))
+      return false
+    }
+  },
+
+  runMaintenance: async (kind, options) => {
+    const requestId =
+      options?.requestId ??
+      (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${kind}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`)
+    set((state) => ({
+      indexChrome: { ...state.indexChrome, maintenanceInFlight: true }
+    }))
+    try {
+      const res = await window.api.serviceArchive.maintain({
+        kind,
+        requestId,
+        reason: options?.reason ?? null,
+        scope: options?.scope
+      })
+      if (!res.success || !res.data) {
+        set((state) => ({
+          indexChrome: { ...state.indexChrome, maintenanceInFlight: false },
+          actionNotice: {
+            message: res.error?.message ?? 'Maintenance failed.',
+            tone: 'danger'
+          }
+        }))
+        return null
+      }
+      const record = res.data
+      set((state) => ({
+        indexChrome: {
+          ...state.indexChrome,
+          maintenanceInFlight: false,
+          maintenance: record,
+          auditReport: record.auditReport ?? state.indexChrome.auditReport
+        },
+        actionNotice:
+          record.status === 'completed'
+            ? { message: `Maintenance (${kind}) completed.`, tone: 'success' }
+            : record.status === 'cancelled'
+              ? { message: `Maintenance (${kind}) cancelled.`, tone: 'info' }
+              : {
+                  message: record.errorMessage ?? `Maintenance (${kind}) did not complete.`,
+                  tone: 'danger'
+                }
+      }))
+      await get().refreshIndexStatus()
+      return record
+    } catch (err) {
+      set((state) => ({
+        indexChrome: { ...state.indexChrome, maintenanceInFlight: false },
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Maintenance failed.',
+          tone: 'danger'
+        }
+      }))
+      return null
+    }
+  },
+
+  cancelMaintenance: async (requestId) => {
+    try {
+      const res = await window.api.serviceArchive.cancelMaintenance(requestId)
+      if (!res.success) {
+        set({
+          actionNotice: {
+            message: res.error?.message ?? 'Cancel failed.',
+            tone: 'danger'
+          }
+        })
+        return false
+      }
+      set((state) => ({
+        indexChrome: {
+          ...state.indexChrome,
+          maintenance: res.data?.record ?? state.indexChrome.maintenance
+        },
+        actionNotice: {
+          message: 'Maintenance cancellation requested.',
+          tone: 'info'
+        }
+      }))
+      return Boolean(res.data?.cancelled)
+    } catch (err) {
+      set({
+        actionNotice: {
+          message: err instanceof Error ? err.message : 'Cancel failed.',
+          tone: 'danger'
+        }
+      })
+      return false
+    }
+  },
+
   /* ------------------------- Confirmations ----------------------- */
   openConfirmation: (input) => set({ pendingConfirmation: input }),
 
@@ -614,6 +773,18 @@ export const useArchiveStore = create<ArchiveStoreState>((set, get) => ({
       case 'export-collection-self-contained':
         if (!pending.collectionId || !pending.exportFormat) return false
         return get().confirmSelfContainedExport(pending.collectionId, pending.exportFormat)
+      case 'maintenance-full-rebuild': {
+        const record = await get().runMaintenance('full_rebuild', {
+          reason: pending.runLabel
+        })
+        return record?.status === 'completed'
+      }
+      case 'maintenance-compact': {
+        const record = await get().runMaintenance('compact', {
+          reason: pending.runLabel
+        })
+        return record?.status === 'completed'
+      }
       default:
         return false
     }

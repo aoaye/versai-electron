@@ -8,6 +8,7 @@ import {
   ARCHIVE_SEARCH_MAX_QUERY_LEN
 } from '../../../shared/serviceArchive/archiveSearch'
 import {
+  archiveMaintenanceRequestSchema,
   saveArchiveQueryInputSchema,
   updateArchiveQueryInputSchema,
   createCollectionInputSchema,
@@ -16,6 +17,13 @@ import {
   updateCollectionItemInputSchema,
   reorderCollectionInputSchema
 } from '../../../shared/serviceArchive'
+import {
+  buildArchiveIntegrityReport,
+  cancelArchiveMaintenance,
+  getArchiveMaintenanceStatus,
+  listArchiveMaintenanceStatuses,
+  runArchiveMaintenance
+} from '../../serviceArchive/archiveMaintenanceHost'
 import {
   cancelArchiveIngest,
   cancelArchiveSearchRequest,
@@ -130,6 +138,10 @@ const collectionExportSchema = z.tuple([
     })
     .strict()
 ])
+
+const auditSchema = emptySchema
+const maintainSchema = z.tuple([archiveMaintenanceRequestSchema])
+const maintenanceIdSchema = z.tuple([z.string().min(1).max(128)])
 
 export function registerServiceArchiveHandlers(): void {
   ipcMain.handle('serviceArchive:enqueue', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
@@ -398,6 +410,50 @@ export function registerServiceArchiveHandlers(): void {
       }, collectionExportSchema)(event, ...raw)
     }
   )
+
+  /* -------------------- Maintenance (VRS-273) -------------------- */
+  ipcMain.handle('serviceArchive:audit', async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => buildArchiveIntegrityReport(), auditSchema)(event, ...raw)
+  })
+
+  ipcMain.handle(
+    'serviceArchive:maintain',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (input) => runArchiveMaintenance(input), maintainSchema)(
+        event,
+        ...raw
+      )
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:getMaintenanceStatus',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(
+        async (requestId?: string) => {
+          if (typeof requestId === 'string' && requestId.length > 0) {
+            return getArchiveMaintenanceStatus(requestId)
+          }
+          return listArchiveMaintenanceStatuses()
+        },
+        z.tuple([z.string().min(1).max(128).optional()])
+      )(event, ...raw)
+    }
+  )
+
+  ipcMain.handle(
+    'serviceArchive:cancelMaintenance',
+    async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
+      if (!isOperatorSender(event)) return unauthorized()
+      return wrapHandler(async (requestId: string) => {
+        const record = cancelArchiveMaintenance(requestId)
+        return { cancelled: record?.status === 'cancelled', record }
+      }, maintenanceIdSchema)(event, ...raw)
+    }
+  )
 }
 
 export const SERVICE_ARCHIVE_IPC_CHANNELS = [
@@ -425,5 +481,9 @@ export const SERVICE_ARCHIVE_IPC_CHANNELS = [
   'serviceArchive:updateCollectionItem',
   'serviceArchive:removeCollectionItem',
   'serviceArchive:reorderCollection',
-  'serviceArchive:exportCollection'
+  'serviceArchive:exportCollection',
+  'serviceArchive:audit',
+  'serviceArchive:maintain',
+  'serviceArchive:getMaintenanceStatus',
+  'serviceArchive:cancelMaintenance'
 ] as const

@@ -8,6 +8,11 @@ import { closeDatabase, initDatabase } from '../../../db'
 import { wrapHandler } from '../wrapHandler'
 import { validateSafeExternalUrl } from '../../../shared/entitlements'
 import { isOperatorWebContents } from '../../stageRuntime/stageRuntimeService'
+import {
+  cancelArchiveMaintenance,
+  listArchiveMaintenanceStatuses,
+  setArchiveMaintenanceBackupBusy
+} from '../../serviceArchive/archiveMaintenanceHost'
 
 export function registerAppHandlers(): void {
   ipcMain.handle(
@@ -113,6 +118,19 @@ export function registerAppHandlers(): void {
           return { success: false, error: { message: 'Invalid backup file format' } }
         }
 
+        // Coordinate with archive maintenance (VRS-273): cancel in-flight ops
+        // and refuse new ones while the DB is closed for import.
+        setArchiveMaintenanceBackupBusy(true)
+        for (const record of listArchiveMaintenanceStatuses()) {
+          if (
+            record.status === 'running' ||
+            record.status === 'pending' ||
+            record.status === 'paused'
+          ) {
+            cancelArchiveMaintenance(record.requestId)
+          }
+        }
+
         closeDatabase()
 
         const dbPath = path.join(app.getPath('userData'), 'database.db')
@@ -121,6 +139,7 @@ export function registerAppHandlers(): void {
 
         restoreAppSettings(backupPayload.settings)
         initDatabase()
+        setArchiveMaintenanceBackupBusy(false)
 
         const focusedWindow = BrowserWindow.getFocusedWindow()
         if (focusedWindow) {
@@ -136,6 +155,7 @@ export function registerAppHandlers(): void {
         } catch {
           // Fallback: ignore re-initialization error if already active
         }
+        setArchiveMaintenanceBackupBusy(false)
         throw error
       }
     })

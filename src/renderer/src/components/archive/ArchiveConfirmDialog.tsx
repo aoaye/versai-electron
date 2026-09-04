@@ -13,7 +13,9 @@ const TITLES: Record<ArchiveActionKind, string> = {
   'export-md': 'Export notes as Markdown?',
   'export-json': 'Export notes as JSON?',
   reindex: 'Reindex archive sources?',
-  'export-collection-self-contained': 'Include private source text in export?'
+  'export-collection-self-contained': 'Include private source text in export?',
+  'maintenance-full-rebuild': 'Rebuild the entire archive index?',
+  'maintenance-compact': 'Compact archive storage?'
 }
 
 function describe(pending: ArchiveConfirmation): React.ReactNode {
@@ -70,6 +72,30 @@ function describe(pending: ArchiveConfirmation): React.ReactNode {
         </>
       )
     }
+    case 'maintenance-full-rebuild':
+      return (
+        <>
+          <p>
+            Rebuild the entire archive index from canonical retained records. The prior generation
+            stays searchable until each new generation activates.
+          </p>
+          <p className="mt-xs text-[10px] text-text-muted">
+            Deleted / tombstoned services are never reindexed — their source text is gone. Live and
+            Preview are not affected. This can take several minutes on large archives.
+          </p>
+        </>
+      )
+    case 'maintenance-compact':
+      return (
+        <>
+          <p>Run VACUUM to reclaim SQLite freelist space and truncate the WAL.</p>
+          <p className="mt-xs text-[10px] text-text-muted">
+            VersAI cannot guarantee physical erasure. Freelist pages, WAL contents, filesystem
+            residuals, and earlier <span className="tabular-nums">.versai</span> backups may still
+            hold deleted rows. The audit report documents each residual.
+          </p>
+        </>
+      )
     default:
       return null
   }
@@ -105,7 +131,11 @@ export function ArchiveConfirmDialog({
                 ? 'Enqueue'
                 : pending.kind === 'export-collection-self-contained'
                   ? 'Export with private text'
-                  : 'Export'}
+                  : pending.kind === 'maintenance-full-rebuild'
+                    ? 'Rebuild'
+                    : pending.kind === 'maintenance-compact'
+                      ? 'Compact'
+                      : 'Export'}
           </Button>
         </div>
       }

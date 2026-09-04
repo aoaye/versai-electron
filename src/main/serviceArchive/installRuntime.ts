@@ -13,6 +13,7 @@ import { loadArchiveDocumentsForSource } from './documentLoader'
 import { setArchiveDocumentLoader } from './archiveIngestHost'
 import { setArchiveLiveWorkloadProvider } from './liveWorkload'
 import { setArchiveUserDataPath } from './diskGuard'
+import { setArchiveMaintenanceDocumentLoader } from './archiveMaintenanceHost'
 
 let installed = false
 
@@ -51,6 +52,7 @@ export function installArchiveIngestRuntime(): void {
   }
 
   setArchiveDocumentLoader(loadArchiveDocumentsForSource)
+  setArchiveMaintenanceDocumentLoader(loadArchiveDocumentsForSource)
   setArchiveLiveWorkloadProvider(() => {
     let asrBusy = false
     try {
