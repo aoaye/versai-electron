@@ -93,3 +93,7 @@ Gate evaluate: `exitNonZero=false`; procedural packaged OS / large / ANN soak re
 - Exact-matrix adapter now filters the candidate set **before** `exactCosineTopK` (aligned with FTS SQL filters); corpus gold IDs respect the same filter; regression test added.
 
 **Security review** — PASS (no medium+ findings). No new native ANN/sqlite-vec deps; no renderer/Live path; synthetic-only corpora; reports gitignored.
+
+## Completion summary
+
+Merged via [PR #185](https://github.com/aoaye/versai-electron/pull/185) (`cf7a5d1`). Selected default archive retrieval profile: FTS lexical + exact bounded matrix for small/medium; sqlite-vec BLOCKED; ANN DEFER. Bugbot filter-before-top-k fix included.
