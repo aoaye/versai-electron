@@ -1581,12 +1581,13 @@ Add a main-process archive repository and bounded job queue that projects commit
 into versioned structured, FTS, and selected semantic indexes.
 Shipped one-pass PR #186: migration 0033, chunker, repository, host queue, operator IPC, review fixes.
 
-### VRS-270 — Implement evidence-linked hybrid cross-service search (In review)
+### VRS-270 — Implement evidence-linked hybrid cross-service search (Complete)
 
 Implement a main-process `ArchiveSearchService` that combines typed SQL filters, exact
 entity/reference matching, FTS, and the VRS-268 semantic profile through deterministic fusion.
+Shipped one-pass PR #187: hybrid search, IPC, pre-PR Bugbot fixes.
 
-### VRS-271 — Ship the local archive and service-detail workspace
+### VRS-271 — Ship the local archive and service-detail workspace (In progress)
 
 Add an Archive workspace with service list/grid, filters, facets, saved query state, search result
 groups, and a service-detail route reusing Epic 38 timeline/transcript/topic/note components.
