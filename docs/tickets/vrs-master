@@ -1624,16 +1624,23 @@ Build a consented/licence-safe benchmark for post-service diarization over retai
 recordings aligned to VRS-218 transcript segments.
 Shipped PR #195: VRS-268-shaped harness; selected profile `manual_baseline`; live disabled.
 
-### VRS-276 — Integrate post-service speaker diarization with transcript evidence (In review)
+### VRS-276 — Integrate post-service speaker diarization with transcript evidence (Complete)
 
 Add a registered post-service `speaker.diarize` analysis task that consumes an explicitly retained
-recording and transcript generation. One-pass: contracts + migration + host using honest
-`manual_baseline` only; live preempt; cascade delete. Implementation review pass pending.
+recording and transcript generation.
+Shipped PR #197: manual_baseline host + migration 0035; Bugbot RUNNING/cluster fixes.
 
-### VRS-277 — Define reviewed participant and speaker identity contracts
+### VRS-277 — Define reviewed participant and speaker identity contracts (In review)
 
 Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSuggestion`,
-`VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts.
+`VoiceEnrollmentConsent`, and `IdentityDeletionGeneration` contracts. One-pass: shared
+contracts + migration 0036 + repository; no biometrics; no UI. Implemented six
+Zod-strict contracts + biometric/sensitive-trait forbidden-column invariants,
+migration 0036 with FK cascades, `speakerIdentityRepository` (person CRUD/merge/split/
+tombstone, participants, append/correct assignments, transactional suggestion accept/
+reject with STALE-on-supersede hook via dynamic import, consent grant/revoke, purge for
+run), wired into `serviceUnderstandingPurge`. Gates: typecheck ✓ · lint 0 ✓ · 2559
+tests ✓ (69 contract + 28 repository).
 
 ### VRS-278 — Ship speaker assignment and diarization review
 

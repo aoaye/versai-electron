@@ -151,6 +151,20 @@ export async function startDiarizationRun(
   const version = nextVersion(input.serviceRunId)
   const configVersion = input.configVersion ?? SPEAKER_DIARIZE_CONFIG_VERSION
 
+  // Collect run ids that will transition to SUPERSEDED in this call so we
+  // can stale any PENDING VRS-277 suggestions attached to them after commit.
+  const supersededRunIds = db
+    .select({ id: diarizationRuns.id })
+    .from(diarizationRuns)
+    .where(
+      and(
+        eq(diarizationRuns.serviceRunId, input.serviceRunId),
+        eq(diarizationRuns.versionStatus, 'CURRENT')
+      )
+    )
+    .all()
+    .map((row) => row.id)
+
   db.transaction((tx) => {
     tx.update(diarizationRuns)
       .set({ versionStatus: 'SUPERSEDED' })
@@ -184,9 +198,29 @@ export async function startDiarizationRun(
       .run()
   })
 
+  await staleSuggestionsForRuns(supersededRunIds)
+
   const row = db.select().from(diarizationRuns).where(eq(diarizationRuns.id, id)).get()
   if (!row) throw new Error('Failed to open diarization run')
   return mapRun(row)
+}
+
+/**
+ * VRS-277 hook — mark PENDING suggestions on newly-superseded diarization
+ * runs as STALE. Dynamically imported to keep the diarization repo free of
+ * a top-level dependency on the identity module (mirrors the transcript
+ * cleanup pattern in `serviceEventRepository.endRun`).
+ */
+async function staleSuggestionsForRuns(runIds: readonly string[]): Promise<void> {
+  if (runIds.length === 0) return
+  try {
+    const { markSuggestionsStaleForDiarizationRun } = await import('./speakerIdentityRepository')
+    for (const runId of runIds) {
+      await markSuggestionsStaleForDiarizationRun(runId)
+    }
+  } catch (err) {
+    console.warn('[speaker-identity] failed to stale suggestions on supersede', err)
+  }
 }
 
 type DiarizationTx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
@@ -442,6 +476,19 @@ export async function supersedeCurrentDiarizationRun(
 ): Promise<number> {
   const db = getDb()
   const now = new Date()
+
+  const supersededRunIds = db
+    .select({ id: diarizationRuns.id })
+    .from(diarizationRuns)
+    .where(
+      and(
+        eq(diarizationRuns.serviceRunId, serviceRunId),
+        eq(diarizationRuns.versionStatus, 'CURRENT')
+      )
+    )
+    .all()
+    .map((row) => row.id)
+
   const result = db
     .update(diarizationRuns)
     .set({
@@ -457,6 +504,8 @@ export async function supersedeCurrentDiarizationRun(
       )
     )
     .run()
+
+  await staleSuggestionsForRuns(supersededRunIds)
   return result.changes
 }
 
@@ -514,6 +563,14 @@ export async function purgeDiarizationForRun(
 export async function closeOpenDiarizationRunsForInterruptedRuns(): Promise<number> {
   const db = getDb()
   const now = new Date()
+
+  const supersededRunIds = db
+    .select({ id: diarizationRuns.id })
+    .from(diarizationRuns)
+    .where(eq(diarizationRuns.status, 'RUNNING'))
+    .all()
+    .map((row) => row.id)
+
   const result = db
     .update(diarizationRuns)
     .set({
@@ -524,6 +581,8 @@ export async function closeOpenDiarizationRunsForInterruptedRuns(): Promise<numb
     })
     .where(eq(diarizationRuns.status, 'RUNNING'))
     .run()
+
+  await staleSuggestionsForRuns(supersededRunIds)
   return result.changes
 }
 
