@@ -1618,19 +1618,17 @@ packaged-OS DEFER until operator-recorded. Shipped PR #191.
 > consented enrollment, bounded adaptation profiles, and privacy/accuracy/deletion gates. Core path:
 > VRS-275 → VRS-276 → VRS-277 → VRS-278 → VRS-279 → VRS-280/281 → VRS-282.
 
-### VRS-275 — Benchmark post-service speaker diarization profiles (In review)
+### VRS-275 — Benchmark post-service speaker diarization profiles (Complete)
 
 Build a consented/licence-safe benchmark for post-service diarization over retained VRS-141
-recordings aligned to VRS-218 transcript segments. One-pass: VRS-268-shaped harness + selected
-profile freeze; live diarization disabled; real-model lane honestly BLOCKED/UNAVAILABLE.
-`SELECTED_DIARIZATION_PROFILE = 'manual_baseline'`; manual assignment fallback for every
-UNAVAILABLE/BLOCKED/DEFER outcome. Packaged OS, consented soak, and real-model packaging soak
-remain honest DEFER/BLOCKED.
+recordings aligned to VRS-218 transcript segments.
+Shipped PR #195: VRS-268-shaped harness; selected profile `manual_baseline`; live disabled.
 
-### VRS-276 — Integrate post-service speaker diarization with transcript evidence
+### VRS-276 — Integrate post-service speaker diarization with transcript evidence (In progress)
 
 Add a registered post-service `speaker.diarize` analysis task that consumes an explicitly retained
-recording and transcript generation.
+recording and transcript generation. One-pass: contracts + migration + host using honest
+`manual_baseline` only; live preempt; cascade delete.
 
 ### VRS-277 — Define reviewed participant and speaker identity contracts
 
