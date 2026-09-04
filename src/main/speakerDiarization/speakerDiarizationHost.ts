@@ -29,18 +29,29 @@ import { parseTranscriptRetentionMode } from '../../shared/serviceTranscript'
 import { getAppSettings } from '../store'
 import { shouldYieldArchiveIngest } from '../serviceArchive/liveWorkload'
 import {
+  assignTurnToCluster,
   attachAnalysisRunId,
   completeDiarizationRun,
+  correctBoundary,
   getLatestDiarizationRun,
   listReviewerTurnsForCurrentRun,
   listTurnsForRun,
   listClustersForRun,
+  mergeTurns as mergeTurnsRepo,
   purgeDiarizationForRun,
+  relabelCluster as relabelClusterRepo,
+  splitTurn as splitTurnRepo,
   startDiarizationRun,
-  summarizeDiarizationRun
+  summarizeDiarizationRun,
+  type AssignTurnToClusterInput,
+  type CorrectBoundaryInput,
+  type MergeTurnsInput,
+  type RelabelClusterInput,
+  type SplitTurnInput
 } from '../../db/repositories/diarizationRepository'
 import * as transcriptRepository from '../../db/repositories/transcriptRepository'
 import { getRecordingsDir } from '../recording/recordingService'
+import { toLocalFileUrl } from '../../shared/utils'
 import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
 import { serviceRecordingMetadataSchema } from '../../shared/serviceRecording'
 import { asAudioTopology } from '../../shared/audioTopology'
@@ -425,6 +436,57 @@ export function resetDiarizationHostForTests(): void {
 export function isControllerPausedForTests(serviceRunId: string): boolean {
   const controller = controllersByRun.get(serviceRunId) as RunController | undefined
   return Boolean(controller?.paused)
+}
+
+// -------------------- Reviewer mutations (VRS-278) --------------------
+
+/**
+ * Reviewer edits from Service Review / Archive detail. Delegates persistence
+ * to the diarization repository, which never touches transcript text or Live
+ * state. These wrappers exist so IPC (`speakerDiarization:*`) can call one
+ * host module the tests / invariants already stub.
+ */
+
+export async function reviewerSplitTurn(input: SplitTurnInput): Promise<{
+  originalTurnId: string
+  reviewerTurns: SpeakerTurn[]
+}> {
+  return splitTurnRepo(input)
+}
+
+export async function reviewerMergeTurns(input: MergeTurnsInput): Promise<SpeakerTurn> {
+  return mergeTurnsRepo(input)
+}
+
+export async function reviewerRelabelCluster(
+  input: RelabelClusterInput
+): Promise<Awaited<ReturnType<typeof relabelClusterRepo>>> {
+  return relabelClusterRepo(input)
+}
+
+export async function reviewerCorrectBoundary(input: CorrectBoundaryInput): Promise<SpeakerTurn> {
+  return correctBoundary(input)
+}
+
+export async function reviewerAssignTurnToCluster(
+  input: AssignTurnToClusterInput
+): Promise<SpeakerTurn> {
+  return assignTurnToCluster(input)
+}
+
+/**
+ * Return a local-file URI for the retained recording that the given service
+ * run diarized. `null` when no finalized recording exists (retention off /
+ * wiped) so the UI can render an honest empty state instead of a broken
+ * audio element.
+ */
+export function getRecordingPlaybackUri(serviceRunId: string): string | null {
+  const recording = findFinalizedRecordingForRun(serviceRunId)
+  if (!recording) return null
+  const dir = getRecordingsDir()
+  const abs = path.join(dir, recording.fileName)
+  if (!fs.existsSync(abs)) return null
+  return toLocalFileUrl(abs)
 }
 
 // Re-export attach helper for tests + admin scripts that want the raw envelope.

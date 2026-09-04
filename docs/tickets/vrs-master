@@ -1637,7 +1637,7 @@ Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSugges
 six Zod-strict contracts + migration 0036 + `speakerIdentityRepository`; review fixes for
 split generation, reviewer-only append, hard-delete consent revocation.
 
-### VRS-278 — Ship speaker assignment and diarization review (In progress)
+### VRS-278 — Ship speaker assignment and diarization review (In review)
 
 Extend Service Review/archive detail with Speakers panel: turn list + evidence sync, cluster
 labels, assignment, person picker, suggestions, split/merge, undo via supersession, audio

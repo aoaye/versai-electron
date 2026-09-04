@@ -9,6 +9,7 @@ import { ServiceReviewEvidenceInspector } from './ServiceReviewEvidenceInspector
 import { ServiceReviewCandidates } from './ServiceReviewCandidates'
 import { ServiceReviewNotes } from './ServiceReviewNotes'
 import { ServiceReviewStaleDialog } from './ServiceReviewStaleDialog'
+import { ServiceReviewSpeakersPanel } from './ServiceReviewSpeakersPanel'
 
 function downloadText(filename: string, contents: string, mime: string): void {
   const blob = new Blob([contents], { type: mime })
@@ -57,6 +58,38 @@ export function ServiceReviewWorkspace({
   const confirmFact = useServiceReviewStore((s) => s.confirmFact)
   const dismissFact = useServiceReviewStore((s) => s.dismissFact)
   const acceptNotes = useServiceReviewStore((s) => s.acceptNotes)
+
+  // Speaker layer bindings
+  const diarizationRun = useServiceReviewStore((s) => s.diarizationRun)
+  const diarizationSummary = useServiceReviewStore((s) => s.diarizationSummary)
+  const speakerClusters = useServiceReviewStore((s) => s.speakerClusters)
+  const speakerTurns = useServiceReviewStore((s) => s.speakerTurns)
+  const participants = useServiceReviewStore((s) => s.participants)
+  const assignments = useServiceReviewStore((s) => s.assignments)
+  const suggestions = useServiceReviewStore((s) => s.suggestions)
+  const persons = useServiceReviewStore((s) => s.persons)
+  const speakerPlaybackUri = useServiceReviewStore((s) => s.speakerPlaybackUri)
+  const speakerSelection = useServiceReviewStore((s) => s.speakerSelection)
+  const speakerBusy = useServiceReviewStore((s) => s.speakerBusy)
+  const speakerError = useServiceReviewStore((s) => s.speakerError)
+  const speakerStalePreview = useServiceReviewStore((s) => s.speakerStalePreview)
+  const speakerUndoStack = useServiceReviewStore((s) => s.speakerUndoStack)
+  const selectSpeaker = useServiceReviewStore((s) => s.selectSpeaker)
+  const assignCluster = useServiceReviewStore((s) => s.assignCluster)
+  const assignTurn = useServiceReviewStore((s) => s.assignTurn)
+  const acceptSpeakerSuggestion = useServiceReviewStore((s) => s.acceptSpeakerSuggestion)
+  const rejectSpeakerSuggestion = useServiceReviewStore((s) => s.rejectSpeakerSuggestion)
+  const bulkAcceptSpeakerSuggestions = useServiceReviewStore((s) => s.bulkAcceptSpeakerSuggestions)
+  const splitSpeakerTurn = useServiceReviewStore((s) => s.splitSpeakerTurn)
+  const mergeSpeakerTurns = useServiceReviewStore((s) => s.mergeSpeakerTurns)
+  const relabelSpeakerCluster = useServiceReviewStore((s) => s.relabelSpeakerCluster)
+  const correctSpeakerBoundary = useServiceReviewStore((s) => s.correctSpeakerBoundary)
+  const createParticipant = useServiceReviewStore((s) => s.createParticipant)
+  const createSpeakerPerson = useServiceReviewStore((s) => s.createSpeakerPerson)
+  const linkParticipantToPerson = useServiceReviewStore((s) => s.linkParticipantToPerson)
+  const undoSpeakerEdit = useServiceReviewStore((s) => s.undoSpeakerEdit)
+  const clearSpeakerStalePreview = useServiceReviewStore((s) => s.clearSpeakerStalePreview)
+  const clearSpeakerError = useServiceReviewStore((s) => s.clearSpeakerError)
   const exportNotesMarkdown = useServiceReviewStore((s) => s.exportNotesMarkdown)
   const exportNotesJson = useServiceReviewStore((s) => s.exportNotesJson)
   const deleteTranscriptAndDerived = useServiceReviewStore((s) => s.deleteTranscriptAndDerived)
@@ -285,15 +318,51 @@ export function ServiceReviewWorkspace({
               transcriptSegments={transcriptSegments}
               onClear={clearSelection}
             />
-            <ServiceReviewNotes
-              noteCurrent={noteCurrent}
-              noteAccepted={noteAccepted}
-              selectedId={selection?.id ?? null}
-              busy={busy}
-              onSelect={selectClaim}
-              onAccept={() => void acceptNotes()}
-              onRequestNoteRegen={() => requestRerun('notes')}
-            />
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <ServiceReviewNotes
+                noteCurrent={noteCurrent}
+                noteAccepted={noteAccepted}
+                selectedId={selection?.id ?? null}
+                busy={busy}
+                onSelect={selectClaim}
+                onAccept={() => void acceptNotes()}
+                onRequestNoteRegen={() => requestRerun('notes')}
+              />
+              <ServiceReviewSpeakersPanel
+                diarizationRun={diarizationRun}
+                diarizationSummary={diarizationSummary}
+                clusters={speakerClusters}
+                turns={speakerTurns}
+                participants={participants}
+                assignments={assignments}
+                suggestions={suggestions}
+                persons={persons}
+                playbackUri={speakerPlaybackUri}
+                selection={speakerSelection}
+                busy={speakerBusy}
+                error={speakerError}
+                stalePreview={speakerStalePreview}
+                canUndo={speakerUndoStack.length > 0}
+                actions={{
+                  onSelectSpeaker: selectSpeaker,
+                  onAssignCluster: assignCluster,
+                  onAssignTurn: assignTurn,
+                  onAcceptSuggestion: acceptSpeakerSuggestion,
+                  onRejectSuggestion: rejectSpeakerSuggestion,
+                  onBulkAcceptSuggestions: bulkAcceptSpeakerSuggestions,
+                  onSplitTurn: splitSpeakerTurn,
+                  onMergeTurns: mergeSpeakerTurns,
+                  onRelabelCluster: relabelSpeakerCluster,
+                  onCorrectBoundary: correctSpeakerBoundary,
+                  onCreateParticipant: createParticipant,
+                  onCreatePerson: createSpeakerPerson,
+                  onLinkParticipantToPerson: linkParticipantToPerson,
+                  onUndo: undoSpeakerEdit,
+                  onClearStalePreview: clearSpeakerStalePreview,
+                  onClearError: clearSpeakerError
+                }}
+              />
+            </div>
           </div>
         </div>
       )}

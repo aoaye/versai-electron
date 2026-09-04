@@ -1,6 +1,8 @@
 /**
- * Service Review workspace state (VRS-226).
+ * Service Review workspace state (VRS-226 / VRS-278).
  * Loads domain IPC for a completed/interrupted run; never mutates Preview/Live.
+ * Speaker layer (VRS-278) is additive: turns, clusters, assignments,
+ * suggestions, and person directory are loaded via one identity round-trip.
  */
 
 import { create } from 'zustand'
@@ -14,9 +16,24 @@ import type { TranscriptSegment, TranscriptSession } from '../../../shared/servi
 import type { TranscriptRetentionMode } from '../../../shared/serviceTranscript'
 import {
   previewDownstreamStale,
+  previewSpeakerDownstreamStale,
   type AnalysisDomain,
-  type DownstreamStalePreview
+  type DownstreamStalePreview,
+  type SpeakerStalePreview
 } from '../../../shared/serviceUnderstanding/review/previewDownstreamStale'
+import type {
+  DiarizationRun,
+  DiarizationRunSummary,
+  SpeakerCluster,
+  SpeakerTurn
+} from '../../../shared/speakerDiarization'
+import type {
+  Person,
+  ServiceParticipant,
+  SpeakerAssignment,
+  SpeakerSuggestion,
+  SuggestionRejectReason
+} from '../../../shared/speakerIdentity'
 
 const BOUNDED_PAGE = 200
 
@@ -27,6 +44,30 @@ export type ReviewSelectionSource =
   | 'fact'
   | 'note'
   | 'transcript'
+  | 'speaker_turn'
+  | 'speaker_cluster'
+
+/** Selection metadata for the Speakers panel (used by `speakerSelection`). */
+export interface SpeakerSelection {
+  kind: 'turn' | 'cluster'
+  id: string
+}
+
+/**
+ * Local undo stack entry for the speaker layer. Undo replays a superseded
+ * assignment forward via `correctAssignment` — mirrors the repository's
+ * append-only history so citations from older versions still resolve.
+ */
+export interface SpeakerUndoEntry {
+  action: 'assign_cluster' | 'assign_turn' | 'accept_suggestion' | 'correct_assignment'
+  assignmentId: string
+  /** Reason surfaced to the stale preview. */
+  staleReason:
+    | 'assignment_added'
+    | 'assignment_corrected'
+    | 'suggestion_accepted'
+    | 'turn_reassigned'
+}
 
 export interface ReviewSelection {
   source: ReviewSelectionSource
@@ -67,6 +108,22 @@ export interface ServiceReviewState {
   stalePreview: DownstreamStalePreview | null
   pendingRerunScope: AnalysisDomain | null
 
+  /* -------- Speaker layer (VRS-278) -------- */
+  diarizationRun: DiarizationRun | null
+  diarizationSummary: DiarizationRunSummary | null
+  speakerClusters: SpeakerCluster[]
+  speakerTurns: SpeakerTurn[]
+  participants: ServiceParticipant[]
+  assignments: SpeakerAssignment[]
+  suggestions: SpeakerSuggestion[]
+  persons: Person[]
+  speakerPlaybackUri: string | null
+  speakerSelection: SpeakerSelection | null
+  speakerUndoStack: SpeakerUndoEntry[]
+  speakerBusy: boolean
+  speakerError: string | null
+  speakerStalePreview: SpeakerStalePreview | null
+
   rememberReviewableRun: (run: ServiceRun | null) => void
   clearReviewableRun: (runId?: string | null) => void
   setSelectedRunId: (runId: string | null) => void
@@ -87,6 +144,49 @@ export interface ServiceReviewState {
   exportNotesMarkdown: () => Promise<string | null>
   exportNotesJson: () => Promise<string | null>
   deleteTranscriptAndDerived: () => Promise<boolean>
+
+  /* -------- Speaker actions (VRS-278) -------- */
+  loadSpeakerLayer: (runId: string) => Promise<void>
+  selectSpeaker: (selection: SpeakerSelection | null) => void
+  assignCluster: (input: {
+    clusterId: string
+    participantId: string
+    reviewerNoteExcerpt?: string | null
+  }) => Promise<boolean>
+  assignTurn: (input: {
+    turnId: string
+    participantId: string
+    reviewerNoteExcerpt?: string | null
+  }) => Promise<boolean>
+  acceptSpeakerSuggestion: (input: {
+    suggestionId: string
+    participantId: string
+  }) => Promise<boolean>
+  rejectSpeakerSuggestion: (
+    suggestionId: string,
+    reason: SuggestionRejectReason
+  ) => Promise<boolean>
+  bulkAcceptSpeakerSuggestions: (
+    entries: Array<{ suggestionId: string; participantId: string }>
+  ) => Promise<boolean>
+  splitSpeakerTurn: (input: { turnId: string; boundaryServiceUs: number }) => Promise<boolean>
+  mergeSpeakerTurns: (turnIds: string[]) => Promise<boolean>
+  relabelSpeakerCluster: (clusterId: string, label: string) => Promise<boolean>
+  correctSpeakerBoundary: (input: {
+    turnId: string
+    startServiceUs?: number
+    endServiceUs?: number
+  }) => Promise<boolean>
+  createParticipant: (input: {
+    kind: 'ANONYMOUS' | 'PERSON_LINKED'
+    displayLabel: string
+    personId?: string | null
+  }) => Promise<ServiceParticipant | null>
+  createSpeakerPerson: (input: { displayName: string }) => Promise<Person | null>
+  linkParticipantToPerson: (participantId: string, personId: string | null) => Promise<boolean>
+  undoSpeakerEdit: () => Promise<boolean>
+  clearSpeakerStalePreview: () => void
+  clearSpeakerError: () => void
 }
 
 function reviveRunMeta(run: ServiceRun): ServiceReviewRunMeta {
@@ -145,6 +245,20 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   selection: null,
   stalePreview: null,
   pendingRerunScope: null,
+  diarizationRun: null,
+  diarizationSummary: null,
+  speakerClusters: [],
+  speakerTurns: [],
+  participants: [],
+  assignments: [],
+  suggestions: [],
+  persons: [],
+  speakerPlaybackUri: null,
+  speakerSelection: null,
+  speakerUndoStack: [],
+  speakerBusy: false,
+  speakerError: null,
+  speakerStalePreview: null,
 
   rememberReviewableRun: (run) => {
     if (!run) return
@@ -172,7 +286,20 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       selection: null,
       stalePreview: null,
       pendingRerunScope: null,
-      lastError: null
+      lastError: null,
+      diarizationRun: null,
+      diarizationSummary: null,
+      speakerClusters: [],
+      speakerTurns: [],
+      participants: [],
+      assignments: [],
+      suggestions: [],
+      persons: [],
+      speakerPlaybackUri: null,
+      speakerSelection: null,
+      speakerUndoStack: [],
+      speakerError: null,
+      speakerStalePreview: null
     })
   },
 
@@ -291,6 +418,9 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         transcriptSegments,
         lastError: null
       })
+
+      // Speaker layer (VRS-278) — additive load; never overrides Review data on failure.
+      await get().loadSpeakerLayer(runId)
     } catch (err) {
       set({
         loading: false,
@@ -460,5 +590,440 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
     }
     await get().loadRun(runId)
     return true
-  }
+  },
+
+  /* ---------------- Speaker layer (VRS-278) ---------------- */
+
+  loadSpeakerLayer: async (runId: string) => {
+    const identityApi = window.api?.speakerIdentity
+    if (!identityApi) return
+    try {
+      const res = await identityApi.getReviewBundle(runId)
+      if (!res.success || !res.data) {
+        set({
+          diarizationRun: null,
+          diarizationSummary: null,
+          speakerClusters: [],
+          speakerTurns: [],
+          participants: [],
+          assignments: [],
+          suggestions: [],
+          persons: [],
+          speakerPlaybackUri: null,
+          speakerSelection: null,
+          speakerError: null
+        })
+        return
+      }
+      const bundle = res.data
+      set({
+        diarizationRun: bundle.diarizationRun,
+        diarizationSummary: bundle.diarizationSummary,
+        speakerClusters: bundle.clusters,
+        speakerTurns: bundle.turns,
+        participants: bundle.participants,
+        assignments: bundle.assignments,
+        suggestions: bundle.suggestions,
+        persons: bundle.persons,
+        speakerPlaybackUri: bundle.playbackUri,
+        speakerError: null
+      })
+    } catch (err) {
+      set({
+        speakerError: err instanceof Error ? err.message : 'Failed to load speaker review bundle'
+      })
+    }
+  },
+
+  selectSpeaker: (selection) => set({ speakerSelection: selection }),
+
+  assignCluster: async ({ clusterId, participantId, reviewerNoteExcerpt = null }) => {
+    const runId = get().selectedRunId
+    const run = get().diarizationRun
+    if (!runId || !run) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.appendAssignment({
+        serviceRunId: runId,
+        diarizationRunId: run.id,
+        serviceParticipantId: participantId,
+        scope: 'CLUSTER',
+        speakerClusterId: clusterId,
+        speakerTurnId: null,
+        reviewerNoteExcerpt
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Assign cluster failed' })
+        return false
+      }
+      const undo: SpeakerUndoEntry = {
+        action: 'assign_cluster',
+        assignmentId: res.data.id,
+        staleReason: 'assignment_added'
+      }
+      set((state) => ({
+        assignments: [...state.assignments, res.data!],
+        speakerUndoStack: [...state.speakerUndoStack, undo],
+        speakerStalePreview: previewSpeakerDownstreamStale('assignment_added', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  assignTurn: async ({ turnId, participantId, reviewerNoteExcerpt = null }) => {
+    const runId = get().selectedRunId
+    const run = get().diarizationRun
+    if (!runId || !run) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.appendAssignment({
+        serviceRunId: runId,
+        diarizationRunId: run.id,
+        serviceParticipantId: participantId,
+        scope: 'TURN',
+        speakerClusterId: null,
+        speakerTurnId: turnId,
+        reviewerNoteExcerpt
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Assign turn failed' })
+        return false
+      }
+      const undo: SpeakerUndoEntry = {
+        action: 'assign_turn',
+        assignmentId: res.data.id,
+        staleReason: 'assignment_added'
+      }
+      set((state) => ({
+        assignments: [...state.assignments, res.data!],
+        speakerUndoStack: [...state.speakerUndoStack, undo],
+        speakerStalePreview: previewSpeakerDownstreamStale('assignment_added', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  acceptSpeakerSuggestion: async ({ suggestionId, participantId }) => {
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.acceptSuggestion({
+        suggestionId,
+        serviceParticipantId: participantId,
+        reviewerNoteExcerpt: null
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Accept suggestion failed' })
+        return false
+      }
+      const { suggestion, assignment } = res.data
+      set((state) => ({
+        assignments: [...state.assignments, assignment],
+        suggestions: state.suggestions.map((s) => (s.id === suggestion.id ? suggestion : s)),
+        speakerUndoStack: [
+          ...state.speakerUndoStack,
+          {
+            action: 'accept_suggestion',
+            assignmentId: assignment.id,
+            staleReason: 'suggestion_accepted'
+          }
+        ],
+        speakerStalePreview: previewSpeakerDownstreamStale('suggestion_accepted', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  rejectSpeakerSuggestion: async (suggestionId, reason) => {
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.rejectSuggestion(suggestionId, reason)
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Reject suggestion failed' })
+        return false
+      }
+      const rejected = res.data
+      set((state) => ({
+        suggestions: state.suggestions.map((s) => (s.id === rejected.id ? rejected : s))
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  bulkAcceptSpeakerSuggestions: async (entries) => {
+    if (entries.length === 0) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.bulkAcceptSuggestions({
+        entries: entries.map((e) => ({
+          suggestionId: e.suggestionId,
+          serviceParticipantId: e.participantId,
+          reviewerNoteExcerpt: null
+        }))
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Bulk accept failed' })
+        return false
+      }
+      const accepted = res.data
+      set((state) => ({
+        assignments: [...state.assignments, ...accepted.map((a) => a.assignment)],
+        suggestions: state.suggestions.map((s) => {
+          const match = accepted.find((a) => a.suggestion.id === s.id)
+          return match ? match.suggestion : s
+        }),
+        speakerUndoStack: [
+          ...state.speakerUndoStack,
+          ...accepted.map((a) => ({
+            action: 'accept_suggestion' as const,
+            assignmentId: a.assignment.id,
+            staleReason: 'suggestion_accepted' as const
+          }))
+        ],
+        speakerStalePreview: previewSpeakerDownstreamStale('suggestion_accepted', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  splitSpeakerTurn: async ({ turnId, boundaryServiceUs }) => {
+    const runId = get().selectedRunId
+    if (!runId) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerDiarization.splitTurn({
+        turnId,
+        boundaryServiceUs
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Split turn failed' })
+        return false
+      }
+      set((state) => ({
+        speakerStalePreview: previewSpeakerDownstreamStale('turn_split', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      await get().loadSpeakerLayer(runId)
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  mergeSpeakerTurns: async (turnIds) => {
+    const runId = get().selectedRunId
+    if (!runId || turnIds.length < 2) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerDiarization.mergeTurns({ turnIds })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Merge turns failed' })
+        return false
+      }
+      set((state) => ({
+        speakerStalePreview: previewSpeakerDownstreamStale('turn_merged', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      await get().loadSpeakerLayer(runId)
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  relabelSpeakerCluster: async (clusterId, label) => {
+    const runId = get().selectedRunId
+    if (!runId) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerDiarization.relabelCluster({ clusterId, label })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Relabel cluster failed' })
+        return false
+      }
+      const relabelled = res.data
+      set((state) => ({
+        speakerClusters: state.speakerClusters.map((c) =>
+          c.id === relabelled.id ? relabelled : c
+        ),
+        speakerStalePreview: previewSpeakerDownstreamStale('cluster_relabelled', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  correctSpeakerBoundary: async (input) => {
+    const runId = get().selectedRunId
+    if (!runId) return false
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerDiarization.correctBoundary({
+        turnId: input.turnId,
+        startServiceUs: input.startServiceUs,
+        endServiceUs: input.endServiceUs
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Boundary correction failed' })
+        return false
+      }
+      set((state) => ({
+        speakerStalePreview: previewSpeakerDownstreamStale('turn_boundary_corrected', {
+          hasAcceptedNotes: Boolean(state.noteAccepted) || state.noteCurrent?.status === 'ACCEPTED',
+          hasManualLockedBlocks: hasManualLocked(state.noteCurrent?.document.sections)
+        })
+      }))
+      await get().loadSpeakerLayer(runId)
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  createParticipant: async (input) => {
+    const runId = get().selectedRunId
+    if (!runId) return null
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.createParticipant({
+        serviceRunId: runId,
+        kind: input.kind,
+        personId: input.personId ?? null,
+        displayLabel: input.displayLabel
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Create participant failed' })
+        return null
+      }
+      const participant = res.data
+      set((state) => ({ participants: [...state.participants, participant] }))
+      return participant
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  createSpeakerPerson: async (input) => {
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.createPerson({
+        displayName: input.displayName
+      })
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Create person failed' })
+        return null
+      }
+      const person = res.data
+      set((state) => ({ persons: [...state.persons, person] }))
+      return person
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  linkParticipantToPerson: async (participantId, personId) => {
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      const res = await window.api.speakerIdentity.linkParticipantToPerson(participantId, personId)
+      if (!res.success || !res.data) {
+        set({ speakerError: res.error?.message ?? 'Link participant failed' })
+        return false
+      }
+      const updated = res.data
+      set((state) => ({
+        participants: state.participants.map((p) => (p.id === updated.id ? updated : p))
+      }))
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  undoSpeakerEdit: async () => {
+    const state = get()
+    const last = state.speakerUndoStack[state.speakerUndoStack.length - 1]
+    if (!last) return false
+    // Prior assignment for this scope is the row immediately before the tip in
+    // the assignments list — we walk the history for the same
+    // cluster/turn/participant scope from the store copy.
+    const target = state.assignments.find((a) => a.id === last.assignmentId)
+    if (!target) return false
+    // Find the immediate predecessor with the same scope+cluster/turn key.
+    const predecessor = [...state.assignments]
+      .filter((a) => a.id !== target.id)
+      .filter((a) => {
+        if (target.scope === 'CLUSTER') return a.speakerClusterId === target.speakerClusterId
+        return a.speakerTurnId === target.speakerTurnId
+      })
+      .reverse()
+      .find((a) => a.createdAt <= target.createdAt)
+
+    set({ speakerBusy: true, speakerError: null })
+    try {
+      if (predecessor) {
+        const res = await window.api.speakerIdentity.correctAssignment({
+          supersedesAssignmentId: target.id,
+          serviceParticipantId: predecessor.serviceParticipantId
+        })
+        if (!res.success || !res.data) {
+          set({ speakerError: res.error?.message ?? 'Undo failed' })
+          return false
+        }
+        set((prev) => ({
+          assignments: [...prev.assignments, res.data!],
+          speakerUndoStack: prev.speakerUndoStack.slice(0, -1),
+          speakerStalePreview: previewSpeakerDownstreamStale('assignment_corrected', {
+            hasAcceptedNotes: Boolean(prev.noteAccepted) || prev.noteCurrent?.status === 'ACCEPTED',
+            hasManualLockedBlocks: hasManualLocked(prev.noteCurrent?.document.sections)
+          })
+        }))
+      } else {
+        // No prior assignment — pop the undo entry silently. Correction chain
+        // has nothing to point at (would violate the FK), so we can't undo the
+        // very first assignment through supersession; reviewer must edit
+        // directly. Surface a friendly message.
+        set((prev) => ({
+          speakerError:
+            'No prior assignment to revert to — edit the assignment directly to change it.',
+          speakerUndoStack: prev.speakerUndoStack.slice(0, -1)
+        }))
+        return false
+      }
+      return true
+    } finally {
+      set({ speakerBusy: false })
+    }
+  },
+
+  clearSpeakerStalePreview: () => set({ speakerStalePreview: null }),
+  clearSpeakerError: () => set({ speakerError: null })
 }))

@@ -91,3 +91,11 @@ export {
   type IdentityDeletionGeneration,
   type IdentityDeletionReason
 } from './identityDeletion'
+
+export {
+  resolveAssignmentChain,
+  resolveClusterAssignment,
+  resolveCurrentAssignments,
+  resolveTurnAssignment,
+  resolveTurnEffectiveAssignment
+} from './currentAssignments'

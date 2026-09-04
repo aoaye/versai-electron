@@ -14,6 +14,7 @@ import type { TopicOccurrence } from '../../../../shared/serviceUnderstanding/to
 import type { FactOccurrence } from '../../../../shared/serviceUnderstanding/facts/types'
 import type { NoteVersion } from '../../../../shared/serviceUnderstanding/notes/types'
 import type { TranscriptSegment, TranscriptSession } from '../../../../shared/serviceTranscript'
+import type { VersaiSpeakerReviewBundle } from '../../../../shared/ipc/versaiApi'
 
 const BOUNDED_PAGE = 200
 
@@ -26,6 +27,8 @@ export interface ArchiveDetailData {
   noteAccepted: NoteVersion | null
   transcriptSession: TranscriptSession | null
   transcriptSegments: TranscriptSegment[]
+  /** Read-only speaker bundle for Archive detail (VRS-278). `null` when no diarization exists. */
+  speakerBundle: VersaiSpeakerReviewBundle | null
 }
 
 interface State {
@@ -180,6 +183,19 @@ export function useArchiveDetailData(runId: string | null): UseArchiveDetailData
         }, sequenceCursor)
       }
 
+      // Speaker bundle (VRS-278) — read-only for Archive detail so Archive can
+      // mount the Speakers panel without racing the Service Review store.
+      let speakerBundle: VersaiSpeakerReviewBundle | null = null
+      const identityApi = window.api?.speakerIdentity
+      if (identityApi) {
+        try {
+          const bundleRes = await identityApi.getReviewBundle(targetRunId)
+          if (bundleRes?.success && bundleRes.data) speakerBundle = bundleRes.data
+        } catch {
+          speakerBundle = null
+        }
+      }
+
       dispatch({
         type: 'success',
         runId: targetRunId,
@@ -191,7 +207,8 @@ export function useArchiveDetailData(runId: string | null): UseArchiveDetailData
           noteCurrent: noteCurrentRes?.success ? (noteCurrentRes.data ?? null) : null,
           noteAccepted: noteAcceptedRes?.success ? (noteAcceptedRes.data ?? null) : null,
           transcriptSession,
-          transcriptSegments
+          transcriptSegments,
+          speakerBundle
         }
       })
     } catch (err) {

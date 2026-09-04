@@ -687,3 +687,421 @@ export async function attachAnalysisRunId(
     .where(eq(diarizationRuns.id, diarizationRunId))
     .run()
 }
+
+// -------------------- Reviewer mutations (VRS-278) --------------------
+
+/**
+ * Reviewer edits never mutate transcript segments, live state, or the
+ * anonymous adapter output. They insert new `reviewer`-source turns and mark
+ * the originals as stale so the assignment chain (VRS-277) can still resolve.
+ *
+ * `stale = true` on a reviewer turn means an edit has replaced it (split /
+ * merged / boundary-corrected) and it should be hidden from the primary UI
+ * but preserved for citation stability.
+ */
+
+async function loadTurn(id: string): Promise<typeof speakerTurns.$inferSelect | null> {
+  const db = getDb()
+  const row = db.select().from(speakerTurns).where(eq(speakerTurns.id, id)).get()
+  return row ?? null
+}
+
+export interface SplitTurnInput {
+  /** Turn to split. Must belong to a CURRENT diarization run. */
+  turnId: string
+  /** Boundary between the two halves, in service microseconds. */
+  boundaryServiceUs: number
+  /**
+   * Optional split of transcript segments between the two halves. Reviewer
+   * chooses which segment ids stay with the first half; the rest go to the
+   * second half. Omit to keep the original set on the first half.
+   */
+  firstHalfTranscriptSegmentIds?: readonly string[]
+  /** Optional reviewer note excerpt on the resulting turns. */
+  notes?: string | null
+}
+
+/**
+ * Split one turn into two reviewer turns at `boundaryServiceUs`. The original
+ * row is marked `stale` and two new `reviewer`-source rows are inserted with
+ * the same cluster attribution. Transcript segments are re-partitioned by the
+ * caller's whitelist.
+ */
+export async function splitTurn(input: SplitTurnInput): Promise<{
+  originalTurnId: string
+  reviewerTurns: SpeakerTurn[]
+}> {
+  const existing = await loadTurn(input.turnId)
+  if (!existing) throw new Error(`Turn not found: ${input.turnId}`)
+  if (existing.stale) throw new Error('Turn is already stale — refresh before editing')
+  if (existing.startServiceUs == null || existing.endServiceUs == null) {
+    throw new Error('Turn must have start and end times to split')
+  }
+  if (
+    input.boundaryServiceUs <= existing.startServiceUs ||
+    input.boundaryServiceUs >= existing.endServiceUs
+  ) {
+    throw new Error('Split boundary must lie strictly inside the turn')
+  }
+
+  let originalSegmentIds: string[] = []
+  try {
+    const parsed = JSON.parse(existing.transcriptSegmentIdsJson) as unknown
+    if (Array.isArray(parsed)) {
+      originalSegmentIds = parsed.filter((v): v is string => typeof v === 'string')
+    }
+  } catch {
+    originalSegmentIds = []
+  }
+
+  const firstIds = new Set<string>(input.firstHalfTranscriptSegmentIds ?? originalSegmentIds)
+  const firstSegments = originalSegmentIds.filter((id) => firstIds.has(id))
+  const secondSegments = originalSegmentIds.filter((id) => !firstIds.has(id))
+
+  const db = getDb()
+  const now = new Date()
+  const firstId = randomUUID()
+  const secondId = randomUUID()
+
+  db.transaction((tx) => {
+    tx.update(speakerTurns).set({ stale: true }).where(eq(speakerTurns.id, existing.id)).run()
+
+    tx.insert(speakerTurns)
+      .values({
+        id: firstId,
+        diarizationRunId: existing.diarizationRunId,
+        serviceRunId: existing.serviceRunId,
+        recordingId: existing.recordingId,
+        speakerClusterId: existing.speakerClusterId,
+        source: 'reviewer',
+        stale: false,
+        transcriptSegmentIdsJson: JSON.stringify(firstSegments),
+        startServiceUs: existing.startServiceUs,
+        endServiceUs: input.boundaryServiceUs,
+        overlap: Boolean(existing.overlap),
+        gapAfterUs: null,
+        confidence: existing.confidence ?? null,
+        notes: input.notes ?? existing.notes ?? null,
+        createdAt: now
+      })
+      .run()
+
+    tx.insert(speakerTurns)
+      .values({
+        id: secondId,
+        diarizationRunId: existing.diarizationRunId,
+        serviceRunId: existing.serviceRunId,
+        recordingId: existing.recordingId,
+        speakerClusterId: existing.speakerClusterId,
+        source: 'reviewer',
+        stale: false,
+        transcriptSegmentIdsJson: JSON.stringify(secondSegments),
+        startServiceUs: input.boundaryServiceUs,
+        endServiceUs: existing.endServiceUs,
+        overlap: Boolean(existing.overlap),
+        gapAfterUs: existing.gapAfterUs ?? null,
+        confidence: existing.confidence ?? null,
+        notes: input.notes ?? existing.notes ?? null,
+        createdAt: now
+      })
+      .run()
+  })
+
+  const first = db.select().from(speakerTurns).where(eq(speakerTurns.id, firstId)).get()
+  const second = db.select().from(speakerTurns).where(eq(speakerTurns.id, secondId)).get()
+  if (!first || !second) throw new Error('splitTurn failed to persist reviewer turns')
+  return {
+    originalTurnId: existing.id,
+    reviewerTurns: [mapTurn(first), mapTurn(second)]
+  }
+}
+
+export interface MergeTurnsInput {
+  /** Ordered turn ids to merge. Must be same diarization run + adjacent by time. */
+  turnIds: readonly string[]
+  /** Optional cluster override for the merged reviewer turn. */
+  speakerClusterId?: string | null
+  /** Optional reviewer note excerpt on the resulting turn. */
+  notes?: string | null
+}
+
+/**
+ * Merge N adjacent turns into a single reviewer turn spanning the earliest
+ * start to the latest end. Originals are marked stale; the merged turn
+ * inherits the cluster of the first (or the caller's override) and the union
+ * of transcript segment ids. Never touches transcript prose.
+ */
+export async function mergeTurns(input: MergeTurnsInput): Promise<SpeakerTurn> {
+  if (input.turnIds.length < 2) throw new Error('mergeTurns requires at least two turns')
+  const db = getDb()
+
+  const rows = db
+    .select()
+    .from(speakerTurns)
+    .where(inArray(speakerTurns.id, [...input.turnIds]))
+    .all()
+  if (rows.length !== input.turnIds.length) {
+    throw new Error('One or more turns not found for merge')
+  }
+  const first = rows[0]!
+  for (const row of rows) {
+    if (row.diarizationRunId !== first.diarizationRunId) {
+      throw new Error('mergeTurns turns must share a diarization run')
+    }
+    if (row.stale) throw new Error(`Turn ${row.id} is already stale`)
+  }
+
+  const sorted = [...rows].sort((a, b) => {
+    const aStart = a.startServiceUs ?? Number.MAX_SAFE_INTEGER
+    const bStart = b.startServiceUs ?? Number.MAX_SAFE_INTEGER
+    return aStart - bStart
+  })
+
+  const startServiceUs = sorted[0]!.startServiceUs
+  const endServiceUs = sorted[sorted.length - 1]!.endServiceUs
+  const gapAfterUs = sorted[sorted.length - 1]!.gapAfterUs ?? null
+
+  const segmentIds: string[] = []
+  const seen = new Set<string>()
+  for (const row of sorted) {
+    try {
+      const parsed = JSON.parse(row.transcriptSegmentIdsJson) as unknown
+      if (Array.isArray(parsed)) {
+        for (const id of parsed) {
+          if (typeof id === 'string' && !seen.has(id)) {
+            seen.add(id)
+            segmentIds.push(id)
+          }
+        }
+      }
+    } catch {
+      /* tolerate malformed */
+    }
+  }
+
+  const overlap = sorted.some((row) => Boolean(row.overlap))
+  const clusterId =
+    input.speakerClusterId !== undefined
+      ? input.speakerClusterId
+      : (sorted[0]!.speakerClusterId ?? null)
+
+  const now = new Date()
+  const mergedId = randomUUID()
+  db.transaction((tx) => {
+    for (const row of sorted) {
+      tx.update(speakerTurns).set({ stale: true }).where(eq(speakerTurns.id, row.id)).run()
+    }
+    tx.insert(speakerTurns)
+      .values({
+        id: mergedId,
+        diarizationRunId: first.diarizationRunId,
+        serviceRunId: first.serviceRunId,
+        recordingId: first.recordingId,
+        speakerClusterId: clusterId,
+        source: 'reviewer',
+        stale: false,
+        transcriptSegmentIdsJson: JSON.stringify(segmentIds),
+        startServiceUs,
+        endServiceUs,
+        overlap,
+        gapAfterUs,
+        confidence: null,
+        notes: input.notes ?? null,
+        createdAt: now
+      })
+      .run()
+  })
+
+  const merged = db.select().from(speakerTurns).where(eq(speakerTurns.id, mergedId)).get()
+  if (!merged) throw new Error('mergeTurns failed to persist reviewer turn')
+  return mapTurn(merged)
+}
+
+export interface RelabelClusterInput {
+  /** Cluster to relabel. Must be anonymous (label check enforced). */
+  clusterId: string
+  /** New anonymous label. Enforced by `assertAnonymousClusterLabel`. */
+  label: string
+}
+
+/**
+ * Rename an anonymous cluster label. Identity is never written — the label
+ * regex refuses anything outside `unknown | speaker_* | cluster_*`. The
+ * reviewer surface is expected to prefer human display via
+ * `SpeakerAssignment` / `Person`, not the cluster label itself.
+ */
+export async function relabelCluster(input: RelabelClusterInput): Promise<SpeakerCluster> {
+  assertAnonymousClusterLabel(input.label)
+  const db = getDb()
+  const existing = db
+    .select()
+    .from(speakerClusters)
+    .where(eq(speakerClusters.id, input.clusterId))
+    .get()
+  if (!existing) throw new Error(`Cluster not found: ${input.clusterId}`)
+  db.update(speakerClusters)
+    .set({ label: input.label })
+    .where(eq(speakerClusters.id, input.clusterId))
+    .run()
+  const updated = db
+    .select()
+    .from(speakerClusters)
+    .where(eq(speakerClusters.id, input.clusterId))
+    .get()
+  if (!updated) throw new Error('Relabelled cluster vanished')
+  return mapCluster(updated)
+}
+
+export interface CorrectBoundaryInput {
+  turnId: string
+  startServiceUs?: number
+  endServiceUs?: number
+  gapAfterUs?: number | null
+  /**
+   * When true, mark the turn as `reviewer`-source (append a shadow reviewer
+   * row and stale the original). When false (default), edit in place — used
+   * by tests that verify raw persistence without full reviewer rewrite.
+   */
+  writeAsReviewerTurn?: boolean
+}
+
+/**
+ * Adjust the start/end/gap of a turn. Reviewer-source turns are edited in
+ * place; auto turns get a `reviewer` shadow row that supersedes them. Never
+ * touches transcript prose or Live state.
+ */
+export async function correctBoundary(input: CorrectBoundaryInput): Promise<SpeakerTurn> {
+  const existing = await loadTurn(input.turnId)
+  if (!existing) throw new Error(`Turn not found: ${input.turnId}`)
+  if (existing.stale) throw new Error('Turn is already stale — refresh before editing')
+
+  const newStart = input.startServiceUs ?? existing.startServiceUs
+  const newEnd = input.endServiceUs ?? existing.endServiceUs
+  if (newStart != null && newEnd != null && newStart >= newEnd) {
+    throw new Error('Boundary start must be strictly less than end')
+  }
+
+  const db = getDb()
+  const now = new Date()
+
+  if (existing.source === 'reviewer' && !input.writeAsReviewerTurn) {
+    db.update(speakerTurns)
+      .set({
+        startServiceUs: newStart,
+        endServiceUs: newEnd,
+        gapAfterUs: input.gapAfterUs === undefined ? existing.gapAfterUs : input.gapAfterUs
+      })
+      .where(eq(speakerTurns.id, existing.id))
+      .run()
+    const updated = db.select().from(speakerTurns).where(eq(speakerTurns.id, existing.id)).get()
+    if (!updated) throw new Error('Boundary edit vanished')
+    return mapTurn(updated)
+  }
+
+  // Auto or writeAsReviewerTurn=true: shadow reviewer row.
+  const reviewerId = randomUUID()
+  let segmentIds: string[] = []
+  try {
+    const parsed = JSON.parse(existing.transcriptSegmentIdsJson) as unknown
+    if (Array.isArray(parsed)) {
+      segmentIds = parsed.filter((v): v is string => typeof v === 'string')
+    }
+  } catch {
+    segmentIds = []
+  }
+
+  db.transaction((tx) => {
+    tx.update(speakerTurns).set({ stale: true }).where(eq(speakerTurns.id, existing.id)).run()
+    tx.insert(speakerTurns)
+      .values({
+        id: reviewerId,
+        diarizationRunId: existing.diarizationRunId,
+        serviceRunId: existing.serviceRunId,
+        recordingId: existing.recordingId,
+        speakerClusterId: existing.speakerClusterId,
+        source: 'reviewer',
+        stale: false,
+        transcriptSegmentIdsJson: JSON.stringify(segmentIds),
+        startServiceUs: newStart,
+        endServiceUs: newEnd,
+        overlap: Boolean(existing.overlap),
+        gapAfterUs:
+          input.gapAfterUs === undefined ? (existing.gapAfterUs ?? null) : input.gapAfterUs,
+        confidence: existing.confidence ?? null,
+        notes: existing.notes ?? null,
+        createdAt: now
+      })
+      .run()
+  })
+
+  const row = db.select().from(speakerTurns).where(eq(speakerTurns.id, reviewerId)).get()
+  if (!row) throw new Error('correctBoundary failed to persist reviewer turn')
+  return mapTurn(row)
+}
+
+export interface AssignTurnToClusterInput {
+  turnId: string
+  speakerClusterId: string | null
+  notes?: string | null
+}
+
+/**
+ * Change a turn's cluster attribution as a reviewer edit. Emits a new
+ * reviewer row and stales the original — identity never lives on the turn.
+ */
+export async function assignTurnToCluster(input: AssignTurnToClusterInput): Promise<SpeakerTurn> {
+  const existing = await loadTurn(input.turnId)
+  if (!existing) throw new Error(`Turn not found: ${input.turnId}`)
+  if (existing.stale) throw new Error('Turn is already stale — refresh before editing')
+  if (input.speakerClusterId) {
+    const db0 = getDb()
+    const cluster = db0
+      .select()
+      .from(speakerClusters)
+      .where(eq(speakerClusters.id, input.speakerClusterId))
+      .get()
+    if (!cluster) throw new Error(`Cluster not found: ${input.speakerClusterId}`)
+    if (cluster.diarizationRunId !== existing.diarizationRunId) {
+      throw new Error('Cluster must belong to the same diarization run as the turn')
+    }
+  }
+
+  const db = getDb()
+  const now = new Date()
+  const reviewerId = randomUUID()
+  let segmentIds: string[] = []
+  try {
+    const parsed = JSON.parse(existing.transcriptSegmentIdsJson) as unknown
+    if (Array.isArray(parsed)) {
+      segmentIds = parsed.filter((v): v is string => typeof v === 'string')
+    }
+  } catch {
+    segmentIds = []
+  }
+
+  db.transaction((tx) => {
+    tx.update(speakerTurns).set({ stale: true }).where(eq(speakerTurns.id, existing.id)).run()
+    tx.insert(speakerTurns)
+      .values({
+        id: reviewerId,
+        diarizationRunId: existing.diarizationRunId,
+        serviceRunId: existing.serviceRunId,
+        recordingId: existing.recordingId,
+        speakerClusterId: input.speakerClusterId,
+        source: 'reviewer',
+        stale: false,
+        transcriptSegmentIdsJson: JSON.stringify(segmentIds),
+        startServiceUs: existing.startServiceUs,
+        endServiceUs: existing.endServiceUs,
+        overlap: Boolean(existing.overlap),
+        gapAfterUs: existing.gapAfterUs ?? null,
+        confidence: existing.confidence ?? null,
+        notes: input.notes ?? existing.notes ?? null,
+        createdAt: now
+      })
+      .run()
+  })
+  const row = db.select().from(speakerTurns).where(eq(speakerTurns.id, reviewerId)).get()
+  if (!row) throw new Error('assignTurnToCluster failed to persist reviewer turn')
+  return mapTurn(row)
+}

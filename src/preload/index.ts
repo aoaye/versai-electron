@@ -229,7 +229,43 @@ const api: VersaiAPI = {
       ipcRenderer.invoke('speakerDiarization:listClusters', diarizationRunId),
     regenerate: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:regenerate', serviceRunId),
     cancel: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:cancel', serviceRunId),
-    delete: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:delete', serviceRunId)
+    delete: (serviceRunId) => ipcRenderer.invoke('speakerDiarization:delete', serviceRunId),
+    splitTurn: (input) => ipcRenderer.invoke('speakerDiarization:splitTurn', input),
+    mergeTurns: (input) => ipcRenderer.invoke('speakerDiarization:mergeTurns', input),
+    relabelCluster: (input) => ipcRenderer.invoke('speakerDiarization:relabelCluster', input),
+    correctBoundary: (input) => ipcRenderer.invoke('speakerDiarization:correctBoundary', input),
+    assignTurnCluster: (input) => ipcRenderer.invoke('speakerDiarization:assignTurnCluster', input),
+    getPlaybackUri: (serviceRunId) =>
+      ipcRenderer.invoke('speakerDiarization:getPlaybackUri', serviceRunId)
+  },
+  speakerIdentity: {
+    getReviewBundle: (serviceRunId) =>
+      ipcRenderer.invoke('speakerIdentity:getReviewBundle', serviceRunId),
+    listPersons: (options) => ipcRenderer.invoke('speakerIdentity:listPersons', options),
+    createPerson: (input) => ipcRenderer.invoke('speakerIdentity:createPerson', input),
+    updatePerson: (id, input) => ipcRenderer.invoke('speakerIdentity:updatePerson', id, input),
+    tombstonePerson: (id, reason) =>
+      ipcRenderer.invoke('speakerIdentity:tombstonePerson', id, reason),
+    hardDeletePerson: (id) => ipcRenderer.invoke('speakerIdentity:hardDeletePerson', id),
+    listParticipants: (serviceRunId) =>
+      ipcRenderer.invoke('speakerIdentity:listParticipants', serviceRunId),
+    createParticipant: (input) => ipcRenderer.invoke('speakerIdentity:createParticipant', input),
+    linkParticipantToPerson: (participantId, personId) =>
+      ipcRenderer.invoke('speakerIdentity:linkParticipantToPerson', participantId, personId),
+    listAssignments: (serviceRunId) =>
+      ipcRenderer.invoke('speakerIdentity:listAssignments', serviceRunId),
+    appendAssignment: (input) => ipcRenderer.invoke('speakerIdentity:appendAssignment', input),
+    correctAssignment: (input) => ipcRenderer.invoke('speakerIdentity:correctAssignment', input),
+    listSuggestions: (serviceRunId, options) =>
+      ipcRenderer.invoke('speakerIdentity:listSuggestions', serviceRunId, options),
+    acceptSuggestion: (input) => ipcRenderer.invoke('speakerIdentity:acceptSuggestion', input),
+    rejectSuggestion: (suggestionId, reason) =>
+      ipcRenderer.invoke('speakerIdentity:rejectSuggestion', suggestionId, reason),
+    bulkAcceptSuggestions: (input) =>
+      ipcRenderer.invoke('speakerIdentity:bulkAcceptSuggestions', input),
+    listConsents: (personId) => ipcRenderer.invoke('speakerIdentity:listConsents', personId),
+    grantConsent: (input) => ipcRenderer.invoke('speakerIdentity:grantConsent', input),
+    revokeConsent: (consentId) => ipcRenderer.invoke('speakerIdentity:revokeConsent', consentId)
   },
   lyricTracking: {
     getSnapshot: () => ipcRenderer.invoke('lyricTracking:getSnapshot'),
