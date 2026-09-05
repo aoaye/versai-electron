@@ -1,6 +1,6 @@
 # VRS-237 — Add automation management, preflight, and epic verification
 
-**Ticket:** VRS-237 | **Epic:** 39 | **Status:** In review
+**Ticket:** VRS-237 | **Epic:** 39 | **Status:** Complete
 
 ## Design Review
 
