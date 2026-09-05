@@ -53,6 +53,10 @@ export function scopeForLiveSafetyClass(
   if (commandId.startsWith('lighting.')) {
     return 'automation_admin'
   }
+  // Timecode cue arm/suspend/cancel are automation admin (VRS-236).
+  if (commandId.startsWith('cue.')) {
+    return 'automation_admin'
+  }
   if (commandId.startsWith('test.')) {
     return 'tests'
   }

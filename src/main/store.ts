@@ -115,6 +115,9 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           lightingControl: {
             enabled: false
           },
+          timecodeCues: {
+            enabled: false
+          },
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

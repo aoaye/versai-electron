@@ -16,6 +16,12 @@ import {
   LIGHTING_INTEGRATION_CAPABILITY,
   normalizeLightingControlSettings
 } from '../../../shared/lightingControl'
+import { getCueSchedulerService } from '../../timecodeCues/cueSchedulerService'
+import {
+  defaultTimecodeCuesSettings,
+  TIMECODE_CUES_INTEGRATION_CAPABILITY,
+  normalizeTimecodeCuesSettings
+} from '../../../shared/timecodeCues'
 import { CapabilityDeniedError } from '../../../shared/capabilities/enforce'
 import { requireCapabilityForLiveSession } from '../../entitlements/capabilityGate'
 
@@ -63,6 +69,23 @@ function maybeApplyLightingControl(settings: Partial<AppSettings>): void {
   getLightingControlService().applySettingsEnabled(normalized.enabled)
 }
 
+function maybeApplyTimecodeCues(settings: Partial<AppSettings>): void {
+  if (settings.timecodeCues === undefined) return
+  try {
+    requireCapabilityForLiveSession(TIMECODE_CUES_INTEGRATION_CAPABILITY)
+  } catch (err) {
+    if (err instanceof CapabilityDeniedError) {
+      return
+    }
+    throw err
+  }
+  const current = getAppSettings()
+  const normalized = normalizeTimecodeCuesSettings(
+    current.timecodeCues ?? defaultTimecodeCuesSettings()
+  )
+  getCueSchedulerService().applySettingsEnabled(normalized.enabled)
+}
+
 export function registerSettingsHandlers(): void {
   ipcMain.handle(
     'settings:get',
@@ -100,11 +123,28 @@ export function registerSettingsHandlers(): void {
           }
         }
       }
+      if (patch.timecodeCues !== undefined) {
+        try {
+          requireCapabilityForLiveSession(TIMECODE_CUES_INTEGRATION_CAPABILITY)
+          const current = getAppSettings()
+          patch.timecodeCues = {
+            ...normalizeTimecodeCuesSettings(current.timecodeCues),
+            ...normalizeTimecodeCuesSettings(patch.timecodeCues)
+          }
+        } catch (err) {
+          if (err instanceof CapabilityDeniedError) {
+            delete patch.timecodeCues
+          } else {
+            throw err
+          }
+        }
+      }
       updateAppSettings(patch)
       maybeApplyVadSettings(patch)
       maybeApplyLocalControl(patch)
       maybeApplyMidiControl(patch)
       maybeApplyLightingControl(patch)
+      maybeApplyTimecodeCues(patch)
     })
   )
 }

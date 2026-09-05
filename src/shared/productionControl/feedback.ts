@@ -37,6 +37,9 @@ export function deriveProductionFeedback(
   push('feedback.lighting_armed', snapshot.lightingArmed)
   push('feedback.lighting_phase', snapshot.lightingPhase)
   push('feedback.lighting_last_error', snapshot.lightingLastError)
+  push('feedback.cue_armed', snapshot.cueArmed)
+  push('feedback.cue_phase', snapshot.cuePhase)
+  push('feedback.cue_last_error', snapshot.cueLastError)
 
   return values
 }

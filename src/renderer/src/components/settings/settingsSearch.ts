@@ -320,6 +320,24 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['lighting', 'test', 'guarded']
   },
   {
+    id: 'timecode-cues-enable',
+    section: 'localControl',
+    label: 'Time-coded cues',
+    keywords: ['timecode', 'cue', 'sequence', 'arm', 'chase', 'service clock']
+  },
+  {
+    id: 'timecode-cues-arm',
+    section: 'localControl',
+    label: 'Cue arm & disarm',
+    keywords: ['timecode', 'cue', 'arm', 'disarm', 'sequence']
+  },
+  {
+    id: 'timecode-cues-sequences',
+    section: 'localControl',
+    label: 'Cue sequences',
+    keywords: ['timecode', 'cue', 'sequence', 'demo']
+  },
+  {
     id: 'live-automation-level',
     section: 'audio',
     label: 'Automation level',

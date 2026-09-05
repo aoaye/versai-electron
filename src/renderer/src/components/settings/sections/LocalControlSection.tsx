@@ -5,6 +5,7 @@ import { isSettingsRowVisible } from '../settingsSearch'
 import type { LocalControlPermissionScope } from '../../../../../shared/localControl'
 import { MidiControlPanel } from './MidiControlPanel'
 import { LightingControlPanel } from './LightingControlPanel'
+import { TimecodeCuesPanel } from './TimecodeCuesPanel'
 
 export interface LocalControlSectionProps {
   matchingIds: Set<string> | null
@@ -257,6 +258,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
       <MidiControlPanel matchingIds={matchingIds} />
       <LightingControlPanel matchingIds={matchingIds} />
+      <TimecodeCuesPanel matchingIds={matchingIds} />
     </SettingsSectionChrome>
   )
 }
