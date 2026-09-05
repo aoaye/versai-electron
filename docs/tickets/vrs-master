@@ -1348,7 +1348,7 @@ profiles, channel/message filters, value transforms, debounce/hysteresis, and LE
 Define lighting endpoints, universes, channels, named looks, fades, priorities, and blackout/release
 semantics.
 
-### VRS-236 — Execute armed time-coded cues without surrendering clock authority (In review)
+### VRS-236 — Execute armed time-coded cues without surrendering clock authority (Complete)
 
 Add versioned cue sequences whose triggers are service time or bounded external-frame mappings.
 
@@ -1637,7 +1637,7 @@ Define local `Person`, `ServiceParticipant`, `SpeakerAssignment`, `SpeakerSugges
 six Zod-strict contracts + migration 0036 + `speakerIdentityRepository`; review fixes for
 split generation, reviewer-only append, hard-delete consent revocation.
 
-### VRS-278 — Ship speaker assignment and diarization review (In review)
+### VRS-278 — Ship speaker assignment and diarization review (Complete)
 
 Extend Service Review/archive detail with Speakers panel: turn list + evidence sync, cluster
 labels, assignment, person picker, suggestions, split/merge, undo via supersession, audio
