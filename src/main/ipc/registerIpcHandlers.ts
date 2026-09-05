@@ -33,6 +33,7 @@ import { registerWorkspacePopoutHandlers } from './handlers/workspacePopouts'
 import { registerStructuredGenerationHandlers } from './handlers/structuredGeneration'
 import { registerLocalControlHandlers } from './handlers/localControl'
 import { registerMidiControlHandlers } from './handlers/midiControl'
+import { registerLightingControlHandlers } from './handlers/lightingControl'
 import { installArchiveIngestRuntime } from '../serviceArchive/installRuntime'
 
 export function registerIpcHandlers(): void {
@@ -73,4 +74,5 @@ export function registerIpcHandlers(): void {
   registerStructuredGenerationHandlers()
   registerLocalControlHandlers()
   registerMidiControlHandlers()
+  registerLightingControlHandlers()
 }

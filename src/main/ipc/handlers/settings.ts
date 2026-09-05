@@ -10,6 +10,14 @@ import {
   defaultMidiControlSettings,
   normalizeMidiControlSettings
 } from '../../../shared/midiControl'
+import { getLightingControlService } from '../../lightingControl/lightingControlService'
+import {
+  defaultLightingControlSettings,
+  LIGHTING_INTEGRATION_CAPABILITY,
+  normalizeLightingControlSettings
+} from '../../../shared/lightingControl'
+import { CapabilityDeniedError } from '../../../shared/capabilities/enforce'
+import { requireCapabilityForLiveSession } from '../../entitlements/capabilityGate'
 
 function maybeApplyVadSettings(settings: Partial<AppSettings>): void {
   if (settings.audioVadEnabled === undefined && settings.audioVadSensitivity === undefined) {
@@ -37,6 +45,24 @@ function maybeApplyMidiControl(settings: Partial<AppSettings>): void {
   getMidiControlService().applySettingsEnabled(normalized.enabled)
 }
 
+function maybeApplyLightingControl(settings: Partial<AppSettings>): void {
+  if (settings.lightingControl === undefined) return
+  try {
+    requireCapabilityForLiveSession(LIGHTING_INTEGRATION_CAPABILITY)
+  } catch (err) {
+    if (err instanceof CapabilityDeniedError) {
+      // Ignore enable attempts when capability is denied — keep prior runtime state.
+      return
+    }
+    throw err
+  }
+  const current = getAppSettings()
+  const normalized = normalizeLightingControlSettings(
+    current.lightingControl ?? defaultLightingControlSettings()
+  )
+  getLightingControlService().applySettingsEnabled(normalized.enabled)
+}
+
 export function registerSettingsHandlers(): void {
   ipcMain.handle(
     'settings:get',
@@ -58,10 +84,27 @@ export function registerSettingsHandlers(): void {
           ...normalizeMidiControlSettings(patch.midiControl)
         }
       }
+      if (patch.lightingControl !== undefined) {
+        try {
+          requireCapabilityForLiveSession(LIGHTING_INTEGRATION_CAPABILITY)
+          const current = getAppSettings()
+          patch.lightingControl = {
+            ...normalizeLightingControlSettings(current.lightingControl),
+            ...normalizeLightingControlSettings(patch.lightingControl)
+          }
+        } catch (err) {
+          if (err instanceof CapabilityDeniedError) {
+            delete patch.lightingControl
+          } else {
+            throw err
+          }
+        }
+      }
       updateAppSettings(patch)
       maybeApplyVadSettings(patch)
       maybeApplyLocalControl(patch)
       maybeApplyMidiControl(patch)
+      maybeApplyLightingControl(patch)
     })
   )
 }

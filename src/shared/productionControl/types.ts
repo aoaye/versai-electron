@@ -192,6 +192,12 @@ export interface ProductionStateSnapshot {
   /** When false, automation transports are degraded; manual remains available. */
   automationAvailable: boolean
   serviceTimeUs: ServiceTimeUs | null
+  /** Lighting arm state (VRS-235); false when lighting is disabled/disarmed. */
+  lightingArmed: boolean
+  /** Lighting runtime phase string for feedback. */
+  lightingPhase: string | null
+  /** Last lighting adapter/status error, if any. */
+  lightingLastError: string | null
 }
 
 export interface ProductionAvailabilityEntry {

@@ -20,9 +20,11 @@ import { getNdiOutputService } from './ndi/ndiOutputService'
 import { getLocalControlService } from './localControl/localControlService'
 import { initLocalControlSecurityRuntime } from './localControl/securityRuntime'
 import { getMidiControlService } from './midiControl/midiControlService'
+import { getLightingControlService } from './lightingControl/lightingControlService'
 import { getAppSettings } from './store'
 import { normalizeLocalControlSettings } from '../shared/localControl'
 import { normalizeMidiControlSettings } from '../shared/midiControl'
+import { normalizeLightingControlSettings } from '../shared/lightingControl'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -121,6 +123,10 @@ app.whenReady().then(async () => {
     normalizeMidiControlSettings(getAppSettings().midiControl).enabled
   )
   void getMidiControlService().ensureLoaded()
+  getLightingControlService().applySettingsEnabled(
+    normalizeLightingControlSettings(getAppSettings().lightingControl).enabled
+  )
+  void getLightingControlService().ensureLoaded()
   createWindow()
 
   app.on('activate', function () {

@@ -213,6 +213,94 @@ export function buildV1ProductionCommands(): ProductionCommandDefinition[] {
       repeatable: false,
       domainAction: 'end-service',
       emitsFacts: ['OPERATOR_ACTION', 'SERVICE_ENDED']
+    },
+    {
+      id: 'lighting.apply_look',
+      kind: 'command',
+      title: 'Apply lighting look',
+      description: 'Apply a named lighting look to configured endpoints (requires arm or test)',
+      params: [field('lookId', 'string', true, 'Look id')],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'armed_only',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'lighting.blackout',
+      kind: 'command',
+      title: 'Lighting blackout',
+      description: 'Zero all lighting endpoint channels (distinct from live.blackout)',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'armed_only',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'lighting.release',
+      kind: 'command',
+      title: 'Release lighting',
+      description: 'Blackout and disarm lighting transmitters',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'armed_only',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'lighting.arm',
+      kind: 'command',
+      title: 'Arm lighting',
+      description: 'Allow lighting looks to transmit',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'lighting.disarm',
+      kind: 'command',
+      title: 'Disarm lighting',
+      description: 'Stop allowing lighting looks to transmit',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'lighting.test',
+      kind: 'command',
+      title: 'Test lighting look',
+      description: 'Time-bounded test send; requires confirmed=true; blocked in Live unless armed',
+      params: [
+        field('lookId', 'string', true, 'Look id'),
+        field('confirmed', 'boolean', true, 'Operator confirmation'),
+        field('durationMs', 'number', false, 'Optional test duration (clamped to max 30s)')
+      ],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.lighting',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
     }
   ]
 }
@@ -250,6 +338,19 @@ export function buildV1ProductionQueries(): ProductionQueryDefinition[] {
       params: [],
       capabilityKey: null,
       feedbackIds: ['feedback.service_time_us']
+    },
+    {
+      id: 'status.lighting',
+      kind: 'query',
+      title: 'Lighting status',
+      description: 'Armed flag, phase, and last lighting error',
+      params: [],
+      capabilityKey: 'integration.lighting',
+      feedbackIds: [
+        'feedback.lighting_armed',
+        'feedback.lighting_phase',
+        'feedback.lighting_last_error'
+      ]
     }
   ]
 }
@@ -296,6 +397,27 @@ export function buildV1ProductionEvents(): ProductionEventDefinition[] {
       kind: 'event',
       title: 'Service time (µs)',
       description: 'Derived from VRS-174 service clock owner',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.lighting_armed',
+      kind: 'event',
+      title: 'Lighting armed',
+      description: 'Derived from lighting control arm state',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.lighting_phase',
+      kind: 'event',
+      title: 'Lighting phase',
+      description: 'Derived from lighting runtime phase',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.lighting_last_error',
+      kind: 'event',
+      title: 'Lighting last error',
+      description: 'Derived from lighting adapter/status error',
       derivedFromState: true
     }
   ]

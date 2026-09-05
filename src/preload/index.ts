@@ -57,6 +57,20 @@ const api: VersaiAPI = {
     attachDevice: (input) => ipcRenderer.invoke('midiControl:attachDevice', input),
     ingest: (input) => ipcRenderer.invoke('midiControl:ingest', input)
   },
+  lightingControl: {
+    getStatus: () => ipcRenderer.invoke('lightingControl:getStatus'),
+    setEnabled: (enabled) => ipcRenderer.invoke('lightingControl:setEnabled', enabled),
+    setArmed: (armed) => ipcRenderer.invoke('lightingControl:setArmed', armed),
+    setFailSafe: (failSafe) => ipcRenderer.invoke('lightingControl:setFailSafe', failSafe),
+    upsertEndpoint: (endpoint) => ipcRenderer.invoke('lightingControl:upsertEndpoint', endpoint),
+    removeEndpoint: (endpointId) =>
+      ipcRenderer.invoke('lightingControl:removeEndpoint', endpointId),
+    upsertLook: (look) => ipcRenderer.invoke('lightingControl:upsertLook', look),
+    removeLook: (lookId) => ipcRenderer.invoke('lightingControl:removeLook', lookId),
+    previewLook: (lookId) => ipcRenderer.invoke('lightingControl:previewLook', lookId),
+    startTest: (input) => ipcRenderer.invoke('lightingControl:startTest', input),
+    stopTest: () => ipcRenderer.invoke('lightingControl:stopTest')
+  },
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),

@@ -112,6 +112,9 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           midiControl: {
             enabled: false
           },
+          lightingControl: {
+            enabled: false
+          },
           shortcuts: { ...DEFAULT_SHORTCUTS }
         }
       }

@@ -24,7 +24,10 @@ export function emptyProductionStateSnapshot(atMs = Date.now()): ProductionState
       'core.live.manual_navigation': true
     },
     automationAvailable: true,
-    serviceTimeUs: null
+    serviceTimeUs: null,
+    lightingArmed: false,
+    lightingPhase: 'disabled',
+    lightingLastError: null
   }
 }
 

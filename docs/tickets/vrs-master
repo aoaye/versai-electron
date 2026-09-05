@@ -1343,7 +1343,7 @@ feedback, variables, presets, reconnect, and migration.
 Add MIDI input/output device discovery, stable identity hints, reconnect, learn mode, mapping
 profiles, channel/message filters, value transforms, debounce/hysteresis, and LED/motor feedback.
 
-### VRS-235 — Add guarded DMX, Art-Net, and sACN lighting cues
+### VRS-235 — Add guarded DMX, Art-Net, and sACN lighting cues (In review)
 
 Define lighting endpoints, universes, channels, named looks, fades, priorities, and blackout/release
 semantics.

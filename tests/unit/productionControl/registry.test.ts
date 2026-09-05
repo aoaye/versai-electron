@@ -50,6 +50,9 @@ function snapshot(over?: Partial<ProductionStateSnapshot>): ProductionStateSnaps
     },
     automationAvailable: true,
     serviceTimeUs: 5_000_000,
+    lightingArmed: false,
+    lightingPhase: 'disarmed',
+    lightingLastError: null,
     ...over
   }
 }
