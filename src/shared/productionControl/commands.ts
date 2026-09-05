@@ -301,6 +301,81 @@ export function buildV1ProductionCommands(): ProductionCommandDefinition[] {
       repeatable: true,
       domainAction: null,
       emitsFacts: []
+    },
+    {
+      id: 'cue.arm_sequence',
+      kind: 'command',
+      title: 'Arm cue sequence',
+      description:
+        'Explicitly arm a time-coded cue sequence for the current service run (enable ≠ armed)',
+      params: [
+        field('sequenceId', 'string', true, 'Sequence id'),
+        field('serviceRunId', 'string', true, 'ACTIVE service run id binding')
+      ],
+      targetKinds: ['none', 'service_run'],
+      capabilityKey: 'integration.timecode_cues',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'cue.disarm_sequence',
+      kind: 'command',
+      title: 'Disarm cue sequence',
+      description: 'Disarm the active time-coded cue sequence; no further fires',
+      params: [field('sequenceId', 'string', false, 'Sequence id; omit to disarm active')],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.timecode_cues',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'cue.suspend',
+      kind: 'command',
+      title: 'Suspend cue chase',
+      description:
+        'Suspend armed cue evaluation (loss / manual override); manual ops remain intact',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.timecode_cues',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'cue.resume',
+      kind: 'command',
+      title: 'Resume cue chase',
+      description: 'Resume suspended cue evaluation; catch-up policy is none (MVP)',
+      params: [],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.timecode_cues',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
+    },
+    {
+      id: 'cue.cancel_remaining',
+      kind: 'command',
+      title: 'Cancel remaining cues',
+      description: 'Cancel all not-yet-fired cues in the armed sequence',
+      params: [field('sequenceId', 'string', false, 'Sequence id; omit to target active')],
+      targetKinds: ['none'],
+      capabilityKey: 'integration.timecode_cues',
+      liveSafetyClass: 'admin',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: null,
+      emitsFacts: []
     }
   ]
 }
@@ -351,6 +426,15 @@ export function buildV1ProductionQueries(): ProductionQueryDefinition[] {
         'feedback.lighting_phase',
         'feedback.lighting_last_error'
       ]
+    },
+    {
+      id: 'status.cues',
+      kind: 'query',
+      title: 'Cue scheduler status',
+      description: 'Armed flag, phase, and last cue scheduler error',
+      params: [],
+      capabilityKey: 'integration.timecode_cues',
+      feedbackIds: ['feedback.cue_armed', 'feedback.cue_phase', 'feedback.cue_last_error']
     }
   ]
 }
@@ -418,6 +502,27 @@ export function buildV1ProductionEvents(): ProductionEventDefinition[] {
       kind: 'event',
       title: 'Lighting last error',
       description: 'Derived from lighting adapter/status error',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.cue_armed',
+      kind: 'event',
+      title: 'Cue sequence armed',
+      description: 'Derived from timecode cue scheduler arm state',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.cue_phase',
+      kind: 'event',
+      title: 'Cue scheduler phase',
+      description: 'Derived from timecode cue scheduler phase',
+      derivedFromState: true
+    },
+    {
+      id: 'feedback.cue_last_error',
+      kind: 'event',
+      title: 'Cue scheduler last error',
+      description: 'Derived from cue scheduler status error',
       derivedFromState: true
     }
   ]

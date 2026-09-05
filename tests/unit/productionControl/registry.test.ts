@@ -53,6 +53,9 @@ function snapshot(over?: Partial<ProductionStateSnapshot>): ProductionStateSnaps
     lightingArmed: false,
     lightingPhase: 'disarmed',
     lightingLastError: null,
+    cueArmed: false,
+    cuePhase: 'disarmed',
+    cueLastError: null,
     ...over
   }
 }

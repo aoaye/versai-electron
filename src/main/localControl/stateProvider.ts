@@ -27,7 +27,10 @@ export function emptyProductionStateSnapshot(atMs = Date.now()): ProductionState
     serviceTimeUs: null,
     lightingArmed: false,
     lightingPhase: 'disabled',
-    lightingLastError: null
+    lightingLastError: null,
+    cueArmed: false,
+    cuePhase: 'disabled',
+    cueLastError: null
   }
 }
 

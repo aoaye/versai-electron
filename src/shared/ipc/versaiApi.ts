@@ -279,6 +279,18 @@ export interface VersaiLightingControlApi {
   stopTest: () => Promise<IpcResponse<unknown>>
 }
 
+export interface VersaiTimecodeCuesApi {
+  getStatus: () => Promise<IpcResponse<unknown>>
+  setEnabled: (enabled: boolean) => Promise<IpcResponse<unknown>>
+  armSequence: (input: {
+    sequenceId: string
+    serviceRunId: string
+  }) => Promise<IpcResponse<unknown>>
+  disarmSequence: (sequenceId?: string) => Promise<IpcResponse<unknown>>
+  upsertSequence: (sequence: unknown) => Promise<IpcResponse<unknown>>
+  removeSequence: (sequenceId: string) => Promise<IpcResponse<unknown>>
+}
+
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
@@ -1292,6 +1304,7 @@ export interface VersaiAPI {
   localControl: VersaiLocalControlApi
   midiControl: VersaiMidiControlApi
   lightingControl: VersaiLightingControlApi
+  timecodeCues: VersaiTimecodeCuesApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi

@@ -410,6 +410,11 @@ export interface AppSettings {
    * Looks/endpoints live under userData/lighting-control.
    */
   lightingControl?: import('./lightingControl').LightingControlSettings
+  /**
+   * Time-coded cue sequences enable (VRS-236). Off by default.
+   * Profiles live under userData/timecode-cues; enable ≠ armed.
+   */
+  timecodeCues?: import('./timecodeCues').TimecodeCuesSettings
   /** Countdown timer presets in seconds */
   timerPresets?: number[]
   /** Left workspace panel stack order */
@@ -853,6 +858,7 @@ export type {
   VersaiLocalControlApi,
   VersaiMidiControlApi,
   VersaiLightingControlApi,
+  VersaiTimecodeCuesApi,
   VersaiSlidesApi,
   VersaiSongsApi,
   VersaiStageApi,

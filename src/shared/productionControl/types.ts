@@ -198,6 +198,12 @@ export interface ProductionStateSnapshot {
   lightingPhase: string | null
   /** Last lighting adapter/status error, if any. */
   lightingLastError: string | null
+  /** Timecode cue sequence armed (VRS-236); false when disabled/disarmed. */
+  cueArmed: boolean
+  /** Cue scheduler phase string for feedback. */
+  cuePhase: string | null
+  /** Last cue scheduler error, if any. */
+  cueLastError: string | null
 }
 
 export interface ProductionAvailabilityEntry {

@@ -12,9 +12,12 @@ import {
 } from '../../shared/productionControl'
 import { productionFailure } from '../../shared/productionControl/results'
 import { getLightingControlService } from '../lightingControl/lightingControlService'
+import { getCueSchedulerService } from '../timecodeCues/cueSchedulerService'
 import { getProductionStateSnapshot } from './stateProvider'
 import { isCapabilityAllowedForLiveSession } from '../entitlements/capabilityGate'
 import { LIGHTING_INTEGRATION_CAPABILITY } from '../../shared/lightingControl'
+import { TIMECODE_CUES_INTEGRATION_CAPABILITY } from '../../shared/timecodeCues'
+import { nowServiceUs } from '../../db/serviceClock'
 
 const registry = buildProductionControlRegistry()
 const idempotency = new ProductionIdempotencyCache()
@@ -31,10 +34,12 @@ export function resetLocalControlIdempotencyForTests(): void {
   idempotency.clear()
 }
 
-/** Merge live lighting status into the production snapshot for validate/feedback. */
+/** Merge live lighting + cue status into the production snapshot for validate/feedback. */
 export function getEnrichedProductionStateSnapshot(): ProductionStateSnapshot {
   const base = getProductionStateSnapshot()
   const lighting = getLightingControlService().getStatusContribution()
+  const cues = getCueSchedulerService().getStatusContribution()
+
   const existingLightingCap = base.capabilityAllowed['integration.lighting']
   let lightingAllowed = existingLightingCap === true
   if (typeof existingLightingCap !== 'boolean') {
@@ -45,21 +50,45 @@ export function getEnrichedProductionStateSnapshot(): ProductionStateSnapshot {
       lightingAllowed = false
     }
   }
+
+  const existingCueCap = base.capabilityAllowed['integration.timecode_cues']
+  let cueAllowed = existingCueCap === true
+  if (typeof existingCueCap !== 'boolean') {
+    try {
+      cueAllowed = isCapabilityAllowedForLiveSession(TIMECODE_CUES_INTEGRATION_CAPABILITY)
+    } catch {
+      cueAllowed = false
+    }
+  }
+
+  let serviceTimeUs = base.serviceTimeUs
+  try {
+    const live = nowServiceUs()
+    if (live != null) serviceTimeUs = live
+  } catch {
+    // Clock unavailable — keep base snapshot value.
+  }
+
   return {
     ...base,
+    serviceTimeUs,
     lightingArmed: lighting.lightingArmed,
     lightingPhase: lighting.lightingPhase,
     lightingLastError: lighting.lightingLastError,
+    cueArmed: cues.cueArmed,
+    cuePhase: cues.cuePhase,
+    cueLastError: cues.cueLastError,
     capabilityAllowed: {
       ...base.capabilityAllowed,
-      'integration.lighting': lightingAllowed
+      'integration.lighting': lightingAllowed,
+      'integration.timecode_cues': cueAllowed
     }
   }
 }
 
 /**
  * Validate via VRS-230 then execute.
- * lighting.* commands are wired to LightingControlService; other commands remain stubbed.
+ * lighting.* → LightingControlService; cue.* → CueSchedulerService; others stubbed.
  */
 export function executeLocalControlCommand(
   request: ProductionCommandRequest
@@ -78,6 +107,12 @@ export function executeLocalControlCommand(
 
   if (request.commandId.startsWith('lighting.')) {
     const result = getLightingControlService().executeValidated(request, validated.definition)
+    rememberIdempotentResult(idempotency, request, result)
+    return result
+  }
+
+  if (request.commandId.startsWith('cue.')) {
+    const result = getCueSchedulerService().executeValidated(request, validated.definition)
     rememberIdempotentResult(idempotency, request, result)
     return result
   }

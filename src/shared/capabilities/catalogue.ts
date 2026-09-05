@@ -2,6 +2,7 @@ import { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../audioRouting/types'
 import { NDI_INTEGRATION_CAPABILITY } from '../ndi/types'
 import { MIDI_INTEGRATION_CAPABILITY } from '../midiControl/types'
 import { LIGHTING_INTEGRATION_CAPABILITY } from '../lightingControl/types'
+import { TIMECODE_CUES_INTEGRATION_CAPABILITY } from '../timecodeCues/types'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'
 import { buildCoreFreeDefinitions } from './coreBaseline'
 import {
@@ -59,6 +60,14 @@ export function buildProductionCapabilityDefinitions(): CapabilityDefinition[] {
       coreFree: false,
       unavailableBehaviour: 'deny',
       description: 'Lighting control (Art-Net / sACN) administration'
+    }),
+    def({
+      key: TIMECODE_CUES_INTEGRATION_CAPABILITY,
+      valueKind: 'boolean',
+      scopes: ['user', 'device', 'organization', 'service_run'],
+      coreFree: false,
+      unavailableBehaviour: 'deny',
+      description: 'Time-coded cue sequence administration'
     }),
     def({
       key: AUDIO_ROUTING_MULTICHANNEL_CAPABILITY,
@@ -166,6 +175,13 @@ export const FIXTURE_PRODUCT_MAPPINGS: readonly ProductCapabilityMapping[] = [
       },
       {
         key: LIGHTING_INTEGRATION_CAPABILITY,
+        scope: 'user',
+        subjectId: null,
+        value: true,
+        expiresAt: null
+      },
+      {
+        key: TIMECODE_CUES_INTEGRATION_CAPABILITY,
         scope: 'user',
         subjectId: null,
         value: true,

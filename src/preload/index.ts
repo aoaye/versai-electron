@@ -71,6 +71,14 @@ const api: VersaiAPI = {
     startTest: (input) => ipcRenderer.invoke('lightingControl:startTest', input),
     stopTest: () => ipcRenderer.invoke('lightingControl:stopTest')
   },
+  timecodeCues: {
+    getStatus: () => ipcRenderer.invoke('timecodeCues:getStatus'),
+    setEnabled: (enabled) => ipcRenderer.invoke('timecodeCues:setEnabled', enabled),
+    armSequence: (input) => ipcRenderer.invoke('timecodeCues:armSequence', input),
+    disarmSequence: (sequenceId) => ipcRenderer.invoke('timecodeCues:disarmSequence', sequenceId),
+    upsertSequence: (sequence) => ipcRenderer.invoke('timecodeCues:upsertSequence', sequence),
+    removeSequence: (sequenceId) => ipcRenderer.invoke('timecodeCues:removeSequence', sequenceId)
+  },
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),

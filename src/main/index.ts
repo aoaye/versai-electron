@@ -21,10 +21,12 @@ import { getLocalControlService } from './localControl/localControlService'
 import { initLocalControlSecurityRuntime } from './localControl/securityRuntime'
 import { getMidiControlService } from './midiControl/midiControlService'
 import { getLightingControlService } from './lightingControl/lightingControlService'
+import { getCueSchedulerService } from './timecodeCues/cueSchedulerService'
 import { getAppSettings } from './store'
 import { normalizeLocalControlSettings } from '../shared/localControl'
 import { normalizeMidiControlSettings } from '../shared/midiControl'
 import { normalizeLightingControlSettings } from '../shared/lightingControl'
+import { normalizeTimecodeCuesSettings } from '../shared/timecodeCues'
 
 // Must be registered before app ready
 registerLocalFileScheme()
@@ -127,6 +129,14 @@ app.whenReady().then(async () => {
     normalizeLightingControlSettings(getAppSettings().lightingControl).enabled
   )
   void getLightingControlService().ensureLoaded()
+  getCueSchedulerService().applySettingsEnabled(
+    normalizeTimecodeCuesSettings(getAppSettings().timecodeCues).enabled
+  )
+  void getCueSchedulerService()
+    .ensureLoaded()
+    .then(() => {
+      getCueSchedulerService().startTick()
+    })
   createWindow()
 
   app.on('activate', function () {
@@ -154,6 +164,11 @@ app.on('before-quit', () => {
     getLocalControlService().stop()
   } catch {
     // Best-effort local control teardown.
+  }
+  try {
+    getCueSchedulerService().stopTick()
+  } catch {
+    // Best-effort cue scheduler teardown.
   }
   try {
     getNdiOutputService().dispose()
