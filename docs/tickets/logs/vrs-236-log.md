@@ -1,6 +1,6 @@
 # VRS-236 — Execute armed time-coded cues without surrendering clock authority
 
-**Ticket:** VRS-236 | **Epic:** 39 | **Status:** In progress
+**Ticket:** VRS-236 | **Epic:** 39 | **Status:** Complete
 
 ## Design Review
 
