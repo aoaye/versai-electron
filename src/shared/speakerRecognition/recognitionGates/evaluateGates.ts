@@ -374,23 +374,27 @@ export function evaluateRecognitionGates(options: {
     ) {
       exitReasons.push(`Claimed-shippable profile did not PASS: ${row.capability}`)
     }
-    // Fabricated PASS on any non-shippable profile is a hard failure.
+    // Fabricated PASS on any non-shippable profile is a hard failure —
+    // inspect both the evaluated capability decision AND the raw adapter
+    // report status. Stubs with requiredSyntheticRegression=false would
+    // otherwise downgrade to BLOCKED without flipping exitNonZero.
     if (
-      (row.capability === 'hash_embedding_stub' ||
-        row.capability === 'enrollment_agg_stub' ||
-        row.capability === 'real_model_shipped') &&
-      row.decision === 'PASS'
+      row.capability === 'hash_embedding_stub' ||
+      row.capability === 'enrollment_agg_stub' ||
+      row.capability === 'real_model_shipped'
     ) {
-      exitReasons.push(
-        `${row.capability} must not PASS without drift + open-set + packaging + accuracy evidence`
-      )
-    }
-    if (row.capability === 'real_model_shipped') {
+      if (row.decision === 'PASS') {
+        exitReasons.push(
+          `${row.capability} must not PASS without drift + open-set + packaging + accuracy evidence`
+        )
+      }
       const fabricated = report.rows.some(
         (r) => r.profileId === row.capability && (r.status === 'ok' || r.status === 'PASS')
       )
       if (fabricated) {
-        exitReasons.push('real_model_shipped adapter must remain UNAVAILABLE — no model shipped')
+        exitReasons.push(
+          `${row.capability} adapter must not report ok/PASS — fabricated recognition success`
+        )
       }
     }
   }

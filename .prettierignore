@@ -9,3 +9,4 @@ scripts/service-understanding-benchmark/fixtures/synthetic-corpus.v1.json
 scripts/lyric-following-benchmark/fixtures/synthetic-corpus.v2.json
 scripts/diarization-benchmark/fixtures/synthetic-corpus.v1.json
 scripts/archive-retrieval-benchmark/fixtures/synthetic-corpus.v1.json
+scripts/recognition-benchmark/fixtures/synthetic-corpus.v1.json

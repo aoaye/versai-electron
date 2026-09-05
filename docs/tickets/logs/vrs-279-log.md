@@ -113,3 +113,30 @@ VRS-276 Complete · VRS-277 Complete · VRS-278 merged (PR #201).
 ### VRS-280 status
 
 `recognitionCapability: 'BLOCKED'` in the shared constant, in the policy JSON, in the harness report, and in the gate evaluator output. Every reference to VRS-280 in the harness README / EVALUATION states that VRS-280 remains blocked until an independent ticket ships a real profile that PASSes the gates in this harness. No production enrolment, IPC, UI, or template store was added.
+
+## Implementation review — iteration 1
+
+Independent reviews after the implement pass:
+
+- [Bugbot](a017e3c1-8ff0-4ecf-9ab6-0cb4d397efd8): **CHANGES_REQUIRED** (1 high) —
+  stub fabricated `ok`/`PASS` downgraded capability to BLOCKED but did not flip
+  `exitNonZero` (stubs have `requiredSyntheticRegression: false`), unlike
+  `real_model_shipped`.
+- [Security Review](b92e9ec1-a113-4f1e-8fdd-79281ebe9c6c): **PASS** (no medium+).
+
+### Fixes
+
+1. Gate exit loop now inspects raw report adapter status for
+   `hash_embedding_stub`, `enrollment_agg_stub`, and `real_model_shipped` —
+   any `ok`/`PASS` is a hard failure with an explicit exit reason.
+2. Gate test asserts `exitNonZero` + reason match for fabricated stub PASS.
+3. Regenerated `fixtures/synthetic-corpus.v1.json` (byte-parity with
+   `stableStringify`) and added it to `.prettierignore` so lint-staged cannot
+   reformat it out of sync with the generator (same pattern as diarization).
+
+### Re-verify
+
+- `npm run typecheck` — pass.
+- `npm run lint` — pass.
+- `npm run benchmark:recognition:gates` — exit 0 (`recognitionCapability: BLOCKED`).
+- `npm test` — 401 suites (1 skipped); **2655** tests pass.

@@ -376,6 +376,10 @@ describe('evaluateRecognitionGates (VRS-279)', () => {
       })
       const row = evaluation.capabilities.find((r) => r.capability === profile)
       expect(row?.decision).not.toBe('PASS')
+      expect(evaluation.exitNonZero).toBe(true)
+      expect(evaluation.exitReasons.join('|')).toMatch(
+        new RegExp(`${profile}.*fabricated|${profile}.*ok/PASS`, 'i')
+      )
     }
   })
 
