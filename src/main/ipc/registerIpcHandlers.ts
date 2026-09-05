@@ -36,6 +36,7 @@ import { registerLocalControlHandlers } from './handlers/localControl'
 import { registerMidiControlHandlers } from './handlers/midiControl'
 import { registerLightingControlHandlers } from './handlers/lightingControl'
 import { registerTimecodeCuesHandlers } from './handlers/timecodeCues'
+import { registerAutomationWorkspaceHandlers } from './handlers/automationWorkspace'
 import { installArchiveIngestRuntime } from '../serviceArchive/installRuntime'
 
 export function registerIpcHandlers(): void {
@@ -79,4 +80,5 @@ export function registerIpcHandlers(): void {
   registerMidiControlHandlers()
   registerLightingControlHandlers()
   registerTimecodeCuesHandlers()
+  registerAutomationWorkspaceHandlers()
 }

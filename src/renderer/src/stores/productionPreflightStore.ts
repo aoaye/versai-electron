@@ -6,6 +6,7 @@ import {
 } from '../../../shared/preflight'
 import { useSettingsStore } from './settingsStore'
 import { useEntitlementStore } from './entitlementStore'
+import { useTimeCodeDiagnosticsStore } from './timeCodeDiagnosticsStore'
 import { getAudioRoutingEngine } from '../audio/audioRoutingEngine'
 import { normaliseStageRouteLibrary } from '../../../shared/stageRoutes'
 import { normaliseStageProfileLibrary } from '../../../shared/stageProfiles'
@@ -13,6 +14,9 @@ import type { StartServiceRunInput } from '../../../shared/serviceEvents'
 import { useServiceEventStore } from './serviceEventStore'
 import { useServiceFlowStore } from './serviceFlowStore'
 import { projectItemsToPlanSnapshot } from '../serviceUnderstanding/planSnapshotFromProject'
+import { MIDI_INTEGRATION_CAPABILITY } from '../../../shared/midiControl'
+import { LIGHTING_INTEGRATION_CAPABILITY } from '../../../shared/lightingControl'
+import { TIMECODE_CUES_INTEGRATION_CAPABILITY } from '../../../shared/timecodeCues'
 
 interface ProductionPreflightState {
   open: boolean
@@ -25,6 +29,15 @@ interface ProductionPreflightState {
   close: () => void
   refresh: () => Promise<void>
   confirmStart: () => Promise<boolean>
+}
+
+function decisionAllowed(
+  decisions: Readonly<Record<string, { outcome?: string }>>,
+  key: string
+): boolean | null {
+  const d = decisions[key]
+  if (!d) return null
+  return d.outcome === 'ALLOWED'
 }
 
 async function collectReport(): Promise<ProductionPreflightReport> {
@@ -47,7 +60,109 @@ async function collectReport(): Promise<ProductionPreflightReport> {
   const audioLib = settings.audioRouting
   const audioConfigured = Boolean(audioLib?.profiles?.some((p) => p.enabled))
 
-  // Timecode / storage probes are intentionally stubbed until dedicated IPC exists.
+  // Time code lock from diagnostics (VRS-175 / VRS-237 unstub).
+  const tcDiag = useTimeCodeDiagnosticsStore.getState()
+  const ltcEnabled = settings.ltcEnabled === true
+  const mtcEnabled = settings.mtcEnabled === true
+  const timecodeConfigured = ltcEnabled || mtcEnabled
+  let timecodeLocked: boolean | null = null
+  if (timecodeConfigured) {
+    const states = [
+      ltcEnabled ? tcDiag.ltc.state : null,
+      mtcEnabled ? tcDiag.mtc.state : null
+    ].filter((s): s is NonNullable<typeof s> => s != null && s !== 'DISABLED')
+    if (states.length === 0) {
+      timecodeLocked = false
+    } else {
+      timecodeLocked = states.some((s) => s === 'LOCKED' || s === 'FREEWHEEL')
+    }
+  }
+
+  // Automation subsystem probes — fail soft like NDI (settings strips may not be on SettingsState).
+  let localControlConfigured = false
+  let localControlListening: boolean | null = null
+  try {
+    const res = await window.api.localControl?.getStatus()
+    if (res?.success && res.data && typeof res.data === 'object') {
+      const data = res.data as { listening?: boolean; settings?: { enabled?: boolean } }
+      localControlConfigured = data.settings?.enabled === true
+      if (typeof data.listening === 'boolean') localControlListening = data.listening
+    }
+  } catch {
+    localControlListening = null
+  }
+
+  let midiConfigured = false
+  let midiCapabilityAllowed = decisionAllowed(decisions, MIDI_INTEGRATION_CAPABILITY)
+  let midiDeviceIssue: string | null = null
+  try {
+    const res = await window.api.midiControl?.getStatus()
+    if (res?.success && res.data && typeof res.data === 'object') {
+      const data = res.data as {
+        settingsEnabled?: boolean
+        profile?: { enabled?: boolean; devices?: Array<{ matchState?: string }> }
+        adminAllowed?: boolean
+      }
+      midiConfigured = data.settingsEnabled === true || data.profile?.enabled === true
+      if (typeof data.adminAllowed === 'boolean') midiCapabilityAllowed = data.adminAllowed
+      const ambiguous = (data.profile?.devices ?? []).filter((d) => d.matchState === 'ambiguous')
+      if (ambiguous.length > 0) {
+        midiDeviceIssue = `${ambiguous.length} MIDI device binding(s) are ambiguous — bind explicitly.`
+      }
+    }
+  } catch {
+    // leave defaults
+  }
+
+  let lightingConfigured = false
+  let lightingCapabilityAllowed = decisionAllowed(decisions, LIGHTING_INTEGRATION_CAPABILITY)
+  let lightingPhase: string | null = null
+  let lightingLastError: string | null = null
+  try {
+    const res = await window.api.lightingControl?.getStatus()
+    if (res?.success && res.data && typeof res.data === 'object') {
+      const data = res.data as {
+        settingsEnabled?: boolean
+        profile?: { enabled?: boolean }
+        status?: { phase?: string; lastError?: string | null }
+        adminAllowed?: boolean
+      }
+      lightingConfigured = data.settingsEnabled === true || data.profile?.enabled === true
+      if (typeof data.adminAllowed === 'boolean') lightingCapabilityAllowed = data.adminAllowed
+      lightingPhase = data.status?.phase ?? null
+      lightingLastError = data.status?.lastError ?? null
+    }
+  } catch {
+    // leave defaults
+  }
+
+  let timecodeCuesConfigured = false
+  let timecodeCuesCapabilityAllowed = decisionAllowed(
+    decisions,
+    TIMECODE_CUES_INTEGRATION_CAPABILITY
+  )
+  let timecodeCuesPhase: string | null = null
+  let timecodeCuesLastError: string | null = null
+  try {
+    const res = await window.api.timecodeCues?.getStatus()
+    if (res?.success && res.data && typeof res.data === 'object') {
+      const data = res.data as {
+        settingsEnabled?: boolean
+        profile?: { enabled?: boolean }
+        status?: { phase?: string; lastError?: string | null }
+        adminAllowed?: boolean
+      }
+      timecodeCuesConfigured = data.settingsEnabled === true || data.profile?.enabled === true
+      if (typeof data.adminAllowed === 'boolean') {
+        timecodeCuesCapabilityAllowed = data.adminAllowed
+      }
+      timecodeCuesPhase = data.status?.phase ?? null
+      timecodeCuesLastError = data.status?.lastError ?? null
+    }
+  } catch {
+    // leave defaults
+  }
+
   return buildProductionPreflightReport({
     nowMs: Date.now(),
     stageRoutes: routes,
@@ -71,8 +186,21 @@ async function collectReport(): Promise<ProductionPreflightReport> {
         ? settings.transcriptRetentionMode
         : 'OFF',
     transcriptRetentionDays: settings.transcriptRetentionDays ?? 30,
-    timecodeConfigured: false,
-    timecodeLocked: null,
+    timecodeConfigured,
+    timecodeLocked,
+    localControlConfigured,
+    localControlListening,
+    midiConfigured,
+    midiCapabilityAllowed,
+    midiDeviceIssue,
+    lightingConfigured,
+    lightingCapabilityAllowed,
+    lightingPhase,
+    lightingLastError,
+    timecodeCuesConfigured,
+    timecodeCuesCapabilityAllowed,
+    timecodeCuesPhase,
+    timecodeCuesLastError,
     decisions,
     entitlementSnapshot: {
       product: entitlementSnap.product,

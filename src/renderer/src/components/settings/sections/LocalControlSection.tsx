@@ -6,6 +6,7 @@ import type { LocalControlPermissionScope } from '../../../../../shared/localCon
 import { MidiControlPanel } from './MidiControlPanel'
 import { LightingControlPanel } from './LightingControlPanel'
 import { TimecodeCuesPanel } from './TimecodeCuesPanel'
+import { AutomationWorkspacePanel } from './AutomationWorkspacePanel'
 
 export interface LocalControlSectionProps {
   matchingIds: Set<string> | null
@@ -259,6 +260,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
       <MidiControlPanel matchingIds={matchingIds} />
       <LightingControlPanel matchingIds={matchingIds} />
       <TimecodeCuesPanel matchingIds={matchingIds} />
+      <AutomationWorkspacePanel matchingIds={matchingIds} />
     </SettingsSectionChrome>
   )
 }

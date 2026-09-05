@@ -162,6 +162,21 @@ export class LightingControlService {
     this.persistEnabled = false
   }
 
+  /** Import seam (VRS-237) — replace profile disarmed and persist. */
+  async replaceProfileFromImport(profile: LightingControlProfile): Promise<LightingControlProfile> {
+    await this.ensureLoaded()
+    this.clearCoalesceTimers()
+    await this.stopTestInternal({ releaseEvenIfDisabled: true })
+    this.profile = {
+      ...profile,
+      armed: false
+    }
+    this.lastError = null
+    this.phaseOverride = null
+    await this.persist()
+    return this.profile
+  }
+
   async setProfileEnabled(enabled: boolean): Promise<LightingControlProfile> {
     await this.ensureLoaded()
     const next = enabled === true

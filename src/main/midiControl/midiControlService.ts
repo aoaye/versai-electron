@@ -375,6 +375,16 @@ export class MidiControlService {
     this.persistEnabled = false
   }
 
+  /** Import seam (VRS-237) — replace profile and persist. */
+  async replaceProfileFromImport(profile: MidiControlProfile): Promise<MidiControlProfile> {
+    await this.ensureLoaded()
+    this.profile = migrateMidiControlProfile(profile)
+    this.learnActive = false
+    this.pendingCapture = null
+    await this.persist()
+    return this.profile
+  }
+
   clearStampsForTests(): void {
     this.stamps.clear()
   }
