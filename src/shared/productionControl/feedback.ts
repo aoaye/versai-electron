@@ -34,6 +34,9 @@ export function deriveProductionFeedback(
   push('feedback.preview_item_id', snapshot.previewItemId)
   push('feedback.automation_available', snapshot.automationAvailable)
   push('feedback.service_time_us', snapshot.serviceTimeUs == null ? null : snapshot.serviceTimeUs)
+  push('feedback.lighting_armed', snapshot.lightingArmed)
+  push('feedback.lighting_phase', snapshot.lightingPhase)
+  push('feedback.lighting_last_error', snapshot.lightingLastError)
 
   return values
 }

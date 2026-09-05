@@ -261,6 +261,24 @@ export interface VersaiMidiControlApi {
   }) => Promise<IpcResponse<unknown>>
 }
 
+export interface VersaiLightingControlApi {
+  getStatus: () => Promise<IpcResponse<unknown>>
+  setEnabled: (enabled: boolean) => Promise<IpcResponse<unknown>>
+  setArmed: (armed: boolean) => Promise<IpcResponse<unknown>>
+  setFailSafe: (failSafe: 'hold' | 'release') => Promise<IpcResponse<unknown>>
+  upsertEndpoint: (endpoint: unknown) => Promise<IpcResponse<unknown>>
+  removeEndpoint: (endpointId: string) => Promise<IpcResponse<unknown>>
+  upsertLook: (look: unknown) => Promise<IpcResponse<unknown>>
+  removeLook: (lookId: string) => Promise<IpcResponse<unknown>>
+  previewLook: (lookId: string) => Promise<IpcResponse<unknown>>
+  startTest: (input: {
+    lookId: string
+    confirmed: boolean
+    durationMs?: number
+  }) => Promise<IpcResponse<unknown>>
+  stopTest: () => Promise<IpcResponse<unknown>>
+}
+
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
@@ -1273,6 +1291,7 @@ export interface VersaiAPI {
   settings: VersaiSettingsApi
   localControl: VersaiLocalControlApi
   midiControl: VersaiMidiControlApi
+  lightingControl: VersaiLightingControlApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi

@@ -25,6 +25,7 @@ import { localControlSessionMay, resolveLocalControlAuthMode } from './auth'
 import {
   executeLocalControlCommand,
   executeLocalControlQuery,
+  getEnrichedProductionStateSnapshot,
   getLocalControlRegistry
 } from './commandBridge'
 import type { ProductionTargetKind } from '../../shared/productionControl/types'
@@ -834,7 +835,7 @@ export class LocalControlService {
 
   private sendSnapshot(session: ClientSession, id?: string): void {
     const registry = getLocalControlRegistry()
-    const feedback = deriveProductionFeedback(registry.events, getProductionStateSnapshot())
+    const feedback = deriveProductionFeedback(registry.events, getEnrichedProductionStateSnapshot())
     const values: Record<string, string | number | boolean | null> = {}
     for (const entry of feedback) {
       if (session.subscriptions.has(entry.eventId)) {

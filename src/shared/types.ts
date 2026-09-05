@@ -405,6 +405,11 @@ export interface AppSettings {
    * Mapping profiles live under userData/midi-control; this flag only arms ingest.
    */
   midiControl?: import('./midiControl').MidiControlSettings
+  /**
+   * Lighting control enable (VRS-235). Off by default.
+   * Looks/endpoints live under userData/lighting-control.
+   */
+  lightingControl?: import('./lightingControl').LightingControlSettings
   /** Countdown timer presets in seconds */
   timerPresets?: number[]
   /** Left workspace panel stack order */
@@ -847,6 +852,7 @@ export type {
   VersaiSettingsApi,
   VersaiLocalControlApi,
   VersaiMidiControlApi,
+  VersaiLightingControlApi,
   VersaiSlidesApi,
   VersaiSongsApi,
   VersaiStageApi,

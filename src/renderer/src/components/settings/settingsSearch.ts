@@ -290,6 +290,36 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['midi', 'mapping', 'command']
   },
   {
+    id: 'lighting-control-enable',
+    section: 'localControl',
+    label: 'Lighting control',
+    keywords: ['lighting', 'dmx', 'art-net', 'artnet', 'sacn', 'look']
+  },
+  {
+    id: 'lighting-control-arm',
+    section: 'localControl',
+    label: 'Lighting arm & fail-safe',
+    keywords: ['lighting', 'arm', 'disarm', 'fail-safe', 'hold', 'release']
+  },
+  {
+    id: 'lighting-control-fail-safe',
+    section: 'localControl',
+    label: 'Lighting fail-safe',
+    keywords: ['lighting', 'fail-safe', 'hold', 'release', 'blackout']
+  },
+  {
+    id: 'lighting-control-endpoints',
+    section: 'localControl',
+    label: 'Lighting endpoints',
+    keywords: ['lighting', 'universe', 'endpoint', 'look']
+  },
+  {
+    id: 'lighting-control-test',
+    section: 'localControl',
+    label: 'Lighting test',
+    keywords: ['lighting', 'test', 'guarded']
+  },
+  {
     id: 'live-automation-level',
     section: 'audio',
     label: 'Automation level',

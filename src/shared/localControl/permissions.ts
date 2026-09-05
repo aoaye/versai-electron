@@ -49,7 +49,11 @@ export function scopeForLiveSafetyClass(
   if (commandId.startsWith('timer.') || commandId.startsWith('message.')) {
     return 'timers_messages'
   }
-  if (commandId.startsWith('test.') || commandId.includes('.test')) {
+  // Lighting test is admin-grade physical output — not the generic `tests` scope.
+  if (commandId.startsWith('lighting.')) {
+    return 'automation_admin'
+  }
+  if (commandId.startsWith('test.')) {
     return 'tests'
   }
   switch (safety) {
