@@ -291,6 +291,23 @@ export interface VersaiTimecodeCuesApi {
   removeSequence: (sequenceId: string) => Promise<IpcResponse<unknown>>
 }
 
+export interface VersaiAutomationWorkspaceApi {
+  getSnapshot: () => Promise<IpcResponse<unknown>>
+  dryRunCommand: (request: unknown) => Promise<IpcResponse<unknown>>
+  dryRunCueTick: (input?: {
+    sequenceId?: string
+    serviceUs?: number
+    nowMs?: number
+  }) => Promise<IpcResponse<unknown>>
+  exportBundle: () => Promise<IpcResponse<unknown>>
+  previewImport: (raw: unknown) => Promise<IpcResponse<unknown>>
+  applyImport: (input: {
+    raw: unknown
+    acceptedDiffIds: string[]
+    previewToken?: string | null
+  }) => Promise<IpcResponse<unknown>>
+}
+
 export interface VersaiAudioApi {
   pushFrame: (pcm16: Int16Array) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
@@ -1305,6 +1322,7 @@ export interface VersaiAPI {
   midiControl: VersaiMidiControlApi
   lightingControl: VersaiLightingControlApi
   timecodeCues: VersaiTimecodeCuesApi
+  automationWorkspace: VersaiAutomationWorkspaceApi
   audio: VersaiAudioApi
   transcription: VersaiTranscriptionApi
   serviceEvents: VersaiServiceEventsApi

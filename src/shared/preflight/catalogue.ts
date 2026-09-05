@@ -7,6 +7,9 @@ import type { CapabilityKey, EntitlementDecision } from '../capabilities/types'
 import { NDI_INTEGRATION_CAPABILITY } from '../ndi/types'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../stageProfiles/types'
 import { AUDIO_ROUTING_MULTICHANNEL_CAPABILITY } from '../audioRouting/types'
+import { MIDI_INTEGRATION_CAPABILITY } from '../midiControl/types'
+import { LIGHTING_INTEGRATION_CAPABILITY } from '../lightingControl/types'
+import { TIMECODE_CUES_INTEGRATION_CAPABILITY } from '../timecodeCues/types'
 import type { StageRouteLibrary } from '../stageRoutes/types'
 import { countEnabledRoutes } from '../stageRoutes/normalize'
 import type { NdiRuntimeStatus } from '../ndi/types'
@@ -29,6 +32,10 @@ export type PreflightSubsystem =
   | 'output_load'
   | 'entitlements'
   | 'displays'
+  | 'local_control'
+  | 'midi'
+  | 'lighting'
+  | 'timecode_cues'
 
 export interface PreflightCheckResult {
   id: string
@@ -77,6 +84,23 @@ export interface ProductionPreflightContext {
   transcriptRetentionDays: number
   timecodeConfigured: boolean
   timecodeLocked: boolean | null
+  /** Local Control HTTP/WS surface (VRS-237). */
+  localControlConfigured: boolean
+  localControlListening: boolean | null
+  /** MIDI integration probes (VRS-237). */
+  midiConfigured: boolean
+  midiCapabilityAllowed: boolean | null
+  midiDeviceIssue: string | null
+  /** Lighting integration probes (VRS-237). */
+  lightingConfigured: boolean
+  lightingCapabilityAllowed: boolean | null
+  lightingPhase: string | null
+  lightingLastError: string | null
+  /** Time-coded cue sequences (VRS-237). */
+  timecodeCuesConfigured: boolean
+  timecodeCuesCapabilityAllowed: boolean | null
+  timecodeCuesPhase: string | null
+  timecodeCuesLastError: string | null
   decisions: Readonly<Record<string, EntitlementDecision>>
   /** Optional public entitlement snapshot fields for the entitlements.snapshot row (VRS-189). */
   entitlementSnapshot?: Pick<
@@ -324,7 +348,160 @@ export function buildProductionPreflightReport(
         subsystem: 'timecode',
         severity: 'ready',
         title: 'Time code',
-        detail: 'Time-code source reports locked.',
+        detail:
+          ctx.timecodeLocked === true
+            ? 'Time-code source reports locked.'
+            : 'Time-code ingest is configured; lock state unknown.',
+        configured: true,
+        blockingCore: false
+      })
+    }
+  }
+
+  // Local Control (VRS-237)
+  if (ctx.localControlConfigured) {
+    if (ctx.localControlListening === false) {
+      results.push({
+        id: 'local_control.not_listening',
+        subsystem: 'local_control',
+        severity: 'unavailable',
+        title: 'Local Control not listening',
+        detail: 'Local Control is enabled but the HTTP/WS server is not listening.',
+        configured: true,
+        blockingCore: false
+      })
+    } else {
+      results.push({
+        id: 'local_control.ok',
+        subsystem: 'local_control',
+        severity: 'ready',
+        title: 'Local Control',
+        detail:
+          ctx.localControlListening === true
+            ? 'Local Control API is listening.'
+            : 'Local Control is enabled.',
+        configured: true,
+        blockingCore: false
+      })
+    }
+  }
+
+  // MIDI (VRS-237)
+  if (ctx.midiConfigured) {
+    if (ctx.midiCapabilityAllowed === false) {
+      results.push({
+        id: 'midi.capability',
+        subsystem: 'midi',
+        severity: 'blocked_for_capability',
+        title: 'MIDI not entitled',
+        detail: 'MIDI control is enabled but integration.midi is not allowed.',
+        capabilityKey: MIDI_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else if (ctx.midiDeviceIssue) {
+      results.push({
+        id: 'midi.device',
+        subsystem: 'midi',
+        severity: 'unavailable',
+        title: 'MIDI device issue',
+        detail: ctx.midiDeviceIssue,
+        capabilityKey: MIDI_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else {
+      results.push({
+        id: 'midi.ok',
+        subsystem: 'midi',
+        severity: 'ready',
+        title: 'MIDI control',
+        detail: 'MIDI profile is configured.',
+        capabilityKey: MIDI_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    }
+  }
+
+  // Lighting (VRS-237)
+  if (ctx.lightingConfigured) {
+    if (ctx.lightingCapabilityAllowed === false) {
+      results.push({
+        id: 'lighting.capability',
+        subsystem: 'lighting',
+        severity: 'blocked_for_capability',
+        title: 'Lighting not entitled',
+        detail: 'Lighting control is enabled but integration.lighting is not allowed.',
+        capabilityKey: LIGHTING_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else if (
+      ctx.lightingPhase === 'unavailable' ||
+      ctx.lightingPhase === 'failed' ||
+      ctx.lightingLastError
+    ) {
+      results.push({
+        id: 'lighting.runtime',
+        subsystem: 'lighting',
+        severity: 'unavailable',
+        title: 'Lighting runtime issue',
+        detail: ctx.lightingLastError || `Lighting phase: ${ctx.lightingPhase ?? 'unknown'}.`,
+        capabilityKey: LIGHTING_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else {
+      results.push({
+        id: 'lighting.ok',
+        subsystem: 'lighting',
+        severity: 'ready',
+        title: 'Lighting control',
+        detail: `Lighting phase: ${ctx.lightingPhase ?? 'unknown'}.`,
+        capabilityKey: LIGHTING_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    }
+  }
+
+  // Timecode cues (VRS-237)
+  if (ctx.timecodeCuesConfigured) {
+    if (ctx.timecodeCuesCapabilityAllowed === false) {
+      results.push({
+        id: 'timecode_cues.capability',
+        subsystem: 'timecode_cues',
+        severity: 'blocked_for_capability',
+        title: 'Cue sequences not entitled',
+        detail: 'Time-coded cues are enabled but integration.timecode_cues is not allowed.',
+        capabilityKey: TIMECODE_CUES_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else if (
+      ctx.timecodeCuesPhase === 'unavailable' ||
+      ctx.timecodeCuesPhase === 'failed' ||
+      ctx.timecodeCuesLastError
+    ) {
+      results.push({
+        id: 'timecode_cues.runtime',
+        subsystem: 'timecode_cues',
+        severity: 'unavailable',
+        title: 'Cue scheduler issue',
+        detail: ctx.timecodeCuesLastError || `Cue phase: ${ctx.timecodeCuesPhase ?? 'unknown'}.`,
+        capabilityKey: TIMECODE_CUES_INTEGRATION_CAPABILITY,
+        configured: true,
+        blockingCore: false
+      })
+    } else {
+      results.push({
+        id: 'timecode_cues.ok',
+        subsystem: 'timecode_cues',
+        severity: 'ready',
+        title: 'Time-coded cues',
+        detail: `Cue phase: ${ctx.timecodeCuesPhase ?? 'unknown'}.`,
+        capabilityKey: TIMECODE_CUES_INTEGRATION_CAPABILITY,
         configured: true,
         blockingCore: false
       })

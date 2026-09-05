@@ -89,10 +89,13 @@ export function getEnrichedProductionStateSnapshot(): ProductionStateSnapshot {
 /**
  * Validate via VRS-230 then execute.
  * lighting.* → LightingControlService; cue.* → CueSchedulerService; others stubbed.
+ * mode 'dry_run' (VRS-237): full validation, no lighting/cue/MIDI side-effect executors.
  */
 export function executeLocalControlCommand(
-  request: ProductionCommandRequest
+  request: ProductionCommandRequest,
+  options?: { mode?: 'live' | 'dry_run' }
 ): ProductionCommandResult {
+  const mode = options?.mode ?? 'live'
   const snapshot = getEnrichedProductionStateSnapshot()
 
   const validated = validateProductionCommandRequest({
@@ -103,6 +106,19 @@ export function executeLocalControlCommand(
   })
   if (!('definition' in validated)) {
     return validated
+  }
+
+  if (mode === 'dry_run') {
+    const result = successFromDomainAction({
+      commandId: request.commandId,
+      correlationId: request.correlationId,
+      idempotencyKey: request.idempotencyKey,
+      domainAction: validated.definition.domainAction,
+      detail: 'dry_run_would_execute',
+      completedAtMs: Date.now()
+    })
+    // Do not remember dry-run in the live idempotency cache.
+    return result
   }
 
   if (request.commandId.startsWith('lighting.')) {

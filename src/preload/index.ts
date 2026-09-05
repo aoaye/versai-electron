@@ -79,6 +79,14 @@ const api: VersaiAPI = {
     upsertSequence: (sequence) => ipcRenderer.invoke('timecodeCues:upsertSequence', sequence),
     removeSequence: (sequenceId) => ipcRenderer.invoke('timecodeCues:removeSequence', sequenceId)
   },
+  automationWorkspace: {
+    getSnapshot: () => ipcRenderer.invoke('automationWorkspace:getSnapshot'),
+    dryRunCommand: (request) => ipcRenderer.invoke('automationWorkspace:dryRunCommand', request),
+    dryRunCueTick: (input) => ipcRenderer.invoke('automationWorkspace:dryRunCueTick', input),
+    exportBundle: () => ipcRenderer.invoke('automationWorkspace:exportBundle'),
+    previewImport: (raw) => ipcRenderer.invoke('automationWorkspace:previewImport', raw),
+    applyImport: (input) => ipcRenderer.invoke('automationWorkspace:applyImport', input)
+  },
   audio: {
     pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),

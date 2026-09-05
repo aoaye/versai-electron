@@ -1352,7 +1352,7 @@ semantics.
 
 Add versioned cue sequences whose triggers are service time or bounded external-frame mappings.
 
-### VRS-237 — Add automation management, preflight, and epic verification
+### VRS-237 — Add automation management, preflight, and epic verification (In review)
 
 Add one automation workspace for connections, mappings, cue sequences, arming, conflicts,
 import/export, diagnostics, and dry-run simulation.

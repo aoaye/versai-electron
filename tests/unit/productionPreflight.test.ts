@@ -40,6 +40,19 @@ function baseCtx(overrides?: Partial<ProductionPreflightContext>): ProductionPre
     transcriptRetentionDays: 30,
     timecodeConfigured: false,
     timecodeLocked: null,
+    localControlConfigured: false,
+    localControlListening: null,
+    midiConfigured: false,
+    midiCapabilityAllowed: null,
+    midiDeviceIssue: null,
+    lightingConfigured: false,
+    lightingCapabilityAllowed: null,
+    lightingPhase: null,
+    lightingLastError: null,
+    timecodeCuesConfigured: false,
+    timecodeCuesCapabilityAllowed: null,
+    timecodeCuesPhase: null,
+    timecodeCuesLastError: null,
     decisions: {},
     ...overrides
   }
@@ -126,5 +139,36 @@ describe('production preflight catalogue (VRS-182)', () => {
     expect(row).toBeDefined()
     expect(row!.subsystem).toBe('transcript')
     expect(row!.detail).toMatch(/session only/i)
+  })
+
+  it('reports local_control / midi / lighting / timecode_cues severities (VRS-237)', () => {
+    const report = buildProductionPreflightReport(
+      baseCtx({
+        localControlConfigured: true,
+        localControlListening: false,
+        midiConfigured: true,
+        midiCapabilityAllowed: false,
+        lightingConfigured: true,
+        lightingCapabilityAllowed: true,
+        lightingPhase: 'failed',
+        lightingLastError: 'adapter crash',
+        timecodeCuesConfigured: true,
+        timecodeCuesCapabilityAllowed: true,
+        timecodeCuesPhase: 'armed',
+        timecodeCuesLastError: null,
+        timecodeConfigured: true,
+        timecodeLocked: false
+      })
+    )
+    expect(report.results.find((r) => r.id === 'local_control.not_listening')?.severity).toBe(
+      'unavailable'
+    )
+    expect(report.results.find((r) => r.id === 'midi.capability')?.severity).toBe(
+      'blocked_for_capability'
+    )
+    expect(report.results.find((r) => r.id === 'lighting.runtime')?.severity).toBe('unavailable')
+    expect(report.results.find((r) => r.id === 'timecode_cues.ok')?.severity).toBe('ready')
+    expect(report.results.find((r) => r.id === 'timecode.lock')?.severity).toBe('warning')
+    expect(preflightBlocksCore(report)).toBe(false)
   })
 })

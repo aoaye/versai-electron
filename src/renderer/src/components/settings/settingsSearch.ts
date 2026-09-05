@@ -338,6 +338,24 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['timecode', 'cue', 'sequence', 'demo']
   },
   {
+    id: 'automation-workspace-inspect',
+    section: 'localControl',
+    label: 'Automation workspace',
+    keywords: ['automation', 'workspace', 'conflicts', 'dry-run', 'preflight', 'import', 'export']
+  },
+  {
+    id: 'automation-workspace-dry-run',
+    section: 'localControl',
+    label: 'Automation dry-run',
+    keywords: ['automation', 'dry-run', 'simulate', 'cue', 'lighting']
+  },
+  {
+    id: 'automation-workspace-import',
+    section: 'localControl',
+    label: 'Automation import/export',
+    keywords: ['automation', 'import', 'export', 'bundle', 'review']
+  },
+  {
     id: 'live-automation-level',
     section: 'audio',
     label: 'Automation level',

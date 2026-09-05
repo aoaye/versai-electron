@@ -166,6 +166,30 @@ export class CueSchedulerService {
     this.lastError = null
   }
 
+  /** Import seam (VRS-237) — replace profile disarmed and persist. */
+  async replaceProfileFromImport(profile: TimecodeCuesProfile): Promise<TimecodeCuesProfile> {
+    await this.ensureLoaded()
+    this.disarmAllInternal()
+    this.stopTick()
+    this.profile = {
+      ...profile,
+      sequences: profile.sequences.map((s) => ({
+        ...s,
+        armed: false,
+        armedServiceRunId: null,
+        cues: s.cues.map((c) => ({
+          ...c,
+          armState: c.armState === 'cancelled' ? ('cancelled' as const) : ('disarmed' as const)
+        }))
+      }))
+    }
+    this.suspended = false
+    this.lastError = null
+    await this.persist()
+    if (this.settingsEnabled && this.profile.enabled) this.startTick()
+    return this.profile
+  }
+
   async setProfileEnabled(enabled: boolean): Promise<TimecodeCuesProfile> {
     await this.ensureLoaded()
     const next = enabled === true
