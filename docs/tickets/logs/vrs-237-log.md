@@ -1,6 +1,6 @@
 # VRS-237 — Add automation management, preflight, and epic verification
 
-**Ticket:** VRS-237 | **Epic:** 39 | **Status:** In progress
+**Ticket:** VRS-237 | **Epic:** 39 | **Status:** In review
 
 ## Design Review
 
@@ -25,18 +25,22 @@
 1. Workspace aggregates existing profiles — Settings strips remain enable/arm.
 2. Dry-run never presentation/MIDI-out/lighting-UDP; detail `dry_run_would_execute`.
 3. Extend VRS-182 catalogue; `preflightBlocksCore` stays false.
-4. Import requires review acceptance; secrets never exported.
+4. Import requires review acceptance + previewToken; secrets never exported; per-subsystem capability; rollback on partial failure.
 5. Sticky automation allow via existing VRS-188 — unit fixtures only.
 6. Packaged six-hour Win/mac/Linux → VRS-326 (blocker edge softened).
 
-### Edge cases
+## Implementation Review — Iteration 1
 
-Dry-run while Live; armed_only while disarmed; import version mismatch; mid-run entitlement sticky; Core never blocked; lighting unclaimed loopback honesty.
+**Overall:** CHANGES_REQUIRED
 
-### Test plan
+Fixes applied: previewToken TOCTOU, per-subsystem capability, rollback, cue dry-run armState, feedback paths in snapshot/UI.
 
-Unit preflight/dry-run/import/conflicts/sticky; virtual-clock reconnect/flood/loss/jump/crash; typecheck/lint/test. No packaged marathon in this ticket.
+## Implementation Review — Final
 
-### Not Blocked / Not Split
+**Overall:** PASS
 
-MVP Proceed; marathon half already owned by VRS-326.
+Evidence: typecheck PASS; lint clean; `npm test` 403 suites / 2659 tests PASS.
+
+## Completion summary
+
+Closed Epic 39 operator management with automation workspace inspect/dry-run/import-review and Local Control preflight extensions. Packaged marathon remains VRS-326.
