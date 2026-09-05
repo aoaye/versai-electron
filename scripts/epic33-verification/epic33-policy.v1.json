@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-326",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-05T00:00:00.000Z",
+  "notes": "VRS-326 Epic-33 (Professional Stage, Broadcast & Synchronized Media) capability freeze. Synthetic concurrent / fault / virtual-clock evidence may PASS. Packaged Win/mac/Linux and sustained six-hour gates never fabricate PASS: promotion requires operator-recorded platform / six-hour records under epic33-platforms/local/.",
+  "consumes": {
+    "thresholds": "epic33-thresholds.v1.json",
+    "platformsDir": "epic33-platforms/",
+    "capabilityRecord": "src/shared/epic33Verification/capabilityRecord.ts"
+  },
+  "pins": {
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1",
+    "epic33ReportVersion": 1,
+    "stageBuilderBudgetMs": 50,
+    "ndiIntervalMsP95Budget": 25
+  },
+  "failClosed": {
+    "corePresentationGatedOffByOptionalFailure": false,
+    "optionalSubsystems": ["stage", "ndi", "audio", "recording", "timecode"]
+  },
+  "capabilities": {
+    "corePresentation": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "Core Audience presentation remains usable under fail-closed policy when optional Epic 33 subsystems are BLOCKED."
+    },
+    "stage": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "optional",
+      "rationale": "VRS-177 multi-route Stage synthetic builder budget and Audience isolation hold under unit concurrent stubs."
+    },
+    "ndi": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "optional",
+      "rationale": "VRS-178/179 NDI synthetic concurrent budgets; honest unavailable is not fabricated PASS."
+    },
+    "audio": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "optional",
+      "rationale": "VRS-181 multichannel routing: device-loss silence and click isolation hold under synthetic fault stubs."
+    },
+    "recording": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "optional",
+      "rationale": "Recording policy/storage synthetic soak; secrets never appear in verification reports."
+    },
+    "timecode": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "optional",
+      "rationale": "VRS-174 service-clock mapping remains consistent through virtual long advances and discontinuities."
+    },
+    "concurrentSubsystems": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "Synthetic concurrent Stage/NDI/audio/recording/timecode stubs stay within Epic 33 budgets without blocking Audience."
+    },
+    "faultRecovery": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "enabled",
+      "rationale": "Staged fault stubs recover or fail closed on optional paths while core Audience remains usable."
+    }
+  },
+  "proceduralGates": {
+    "packaged.windows": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged Windows professional-outputs checklist not executed. Promotion requires epic33-platforms/local/windows.record.v1.json (operator-recorded)."
+    },
+    "packaged.macos": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged macOS professional-outputs checklist not executed. Promotion requires epic33-platforms/local/macos.record.v1.json (operator-recorded)."
+    },
+    "packaged.linux": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Packaged Linux professional-outputs checklist not executed. Promotion requires epic33-platforms/local/linux.record.v1.json (operator-recorded)."
+    },
+    "sustainedSixHour": {
+      "decision": "DEFER",
+      "operatorRecordable": true,
+      "rationale": "Sustained six-hour wall / packaged marathon is not a CI gate. Virtual ≥6h advances cover synthetic regression; promotion requires operator six-hour record."
+    }
+  },
+  "vrs326": {
+    "requireExactPolicyVersion": true,
+    "requirePackagedRecordForPromotion": true,
+    "forbidFabricatedPackagedPass": true,
+    "requireSixHourRecordForPromotion": true
+  }
+}

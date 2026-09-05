@@ -28,6 +28,8 @@ CI / `npm test` runs:
 - Companion-style WS client: pair → subscribe → command → reconnect snapshot without feedback-loop commands
 
 Fill hardware rows (12+) before release sign-off. Packaged Win/mac/Linux six-hour
-marathon and cross-platform fault matrices remain **VRS-326**. VRS-237 closes Epic 39
-operator management with unit/virtual-clock evidence (dry-run isolation, import review,
-preflight subsystem severities, sticky capability freeze) — not packaged marathon hours.
+marathon and cross-platform fault matrices remain **VRS-326** — see
+[professional-outputs verification matrix](../professional-outputs/verification-matrix.md)
+(honest DEFER until operator records). VRS-237 closes Epic 39 operator management with
+unit/virtual-clock evidence (dry-run isolation, import review, preflight subsystem
+severities, sticky capability freeze) — not packaged marathon hours.
