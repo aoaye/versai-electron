@@ -1371,7 +1371,7 @@ virtual long-service clock, and privacy-safe diagnostics export (split from VRS-
 > download, atomic install/rollback, update policy, offline transfer, and channel integration
 > verification. Core path: VRS-238 → VRS-239 → VRS-240 → VRS-241 → VRS-242/243 → VRS-244.
 
-### VRS-238 — Define managed catalogue, manifest, package, and trust contracts
+### VRS-238 — Define managed catalogue, manifest, package, and trust contracts (Complete)
 
 Define versioned catalogue, artifact, signed-manifest, dependency, compatibility, entitlement,
 territory, provenance, channel, revocation, and installed-state contracts.

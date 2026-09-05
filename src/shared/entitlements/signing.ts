@@ -3,7 +3,13 @@
  * Public keys only in the app — no private signing material ships in production.
  */
 
-import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto'
+import { canonicalizeJson } from '../crypto/canonicalizeJson'
+import {
+  findEd25519TrustKey,
+  generateEd25519KeyPair,
+  signEd25519Payload,
+  verifyEd25519Signature
+} from '../crypto/ed25519'
 import { ENTITLEMENT_ENVELOPE_FORMAT_VERSION } from './types'
 import type {
   EntitlementSignatureMetadata,
@@ -11,6 +17,8 @@ import type {
   EntitlementSubjectContext
 } from './types'
 import { entitlementContextKey } from './types'
+
+export { canonicalizeJson }
 
 /** Client-enforced maximum offline grace (60 days). Envelope may be shorter, never longer. */
 export const MAX_OFFLINE_GRACE_MS = 60 * 24 * 60 * 60 * 1000
@@ -65,19 +73,6 @@ export type EntitlementVerifyResult = EntitlementVerifyOk | EntitlementVerifyFai
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
-}
-
-/** Deterministic JSON for signing (sorted object keys; arrays preserve order). */
-export function canonicalizeJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') {
-    return JSON.stringify(value)
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => canonicalizeJson(v)).join(',')}]`
-  }
-  const obj = value as Record<string, unknown>
-  const keys = Object.keys(obj).sort()
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalizeJson(obj[k])}`).join(',')}}`
 }
 
 /** Payload covered by the signature — excludes signature bytes and accessToken. */
@@ -152,17 +147,11 @@ function findTrustKey(
   keyId: string,
   nowMs: number
 ): EntitlementVerifyFail | EntitlementTrustKey {
-  const key = store.keys.find((k) => k.keyId === keyId)
-  if (!key) {
-    return { ok: false, reason: 'unknown_key', detail: `Unknown signing key ${keyId}` }
+  const found = findEd25519TrustKey(store, keyId, nowMs)
+  if (!found.ok) {
+    return { ok: false, reason: found.reason, detail: found.detail }
   }
-  if (nowMs < key.notBeforeMs) {
-    return { ok: false, reason: 'key_not_yet_valid', detail: `Key ${keyId} not yet valid` }
-  }
-  if (key.notAfterMs !== null && nowMs > key.notAfterMs) {
-    return { ok: false, reason: 'key_expired', detail: `Key ${keyId} expired` }
-  }
-  return key
+  return found.key
 }
 
 export function verifyEntitlementEnvelope(input: {
@@ -231,22 +220,11 @@ export function verifyEntitlementEnvelope(input: {
   if ('ok' in keyOrFail && keyOrFail.ok === false) return keyOrFail
   const key = keyOrFail as EntitlementTrustKey
 
-  let valid = false
-  try {
-    const publicKey = createPublicKey({
-      key: Buffer.from(key.publicKeySpkiBase64, 'base64'),
-      format: 'der',
-      type: 'spki'
-    })
-    valid = verify(
-      null,
-      Buffer.from(buildEntitlementSigningPayload(envelope), 'utf8'),
-      publicKey,
-      Buffer.from(sig.signature, 'base64')
-    )
-  } catch {
-    return { ok: false, reason: 'invalid_signature', detail: 'Signature verification failed' }
-  }
+  const valid = verifyEd25519Signature({
+    payloadUtf8: buildEntitlementSigningPayload(envelope),
+    signatureBase64: sig.signature,
+    publicKeySpkiBase64: key.publicKeySpkiBase64
+  })
   if (!valid) {
     return { ok: false, reason: 'invalid_signature', detail: 'Signature mismatch' }
   }
@@ -271,17 +249,7 @@ export function generateEntitlementSigningKeyPair(keyId: string): {
   trustKey: EntitlementTrustKey
   privateKeyPem: string
 } {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519')
-  const spki = publicKey.export({ type: 'spki', format: 'der' }) as Buffer
-  return {
-    trustKey: {
-      keyId,
-      publicKeySpkiBase64: spki.toString('base64'),
-      notBeforeMs: 0,
-      notAfterMs: null
-    },
-    privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString()
-  }
+  return generateEd25519KeyPair(keyId)
 }
 
 export function signEntitlementEnvelope(
@@ -299,12 +267,10 @@ export function signEntitlementEnvelope(
       signature: null
     }
   }
-  const privateKey = createPrivateKey(input.privateKeyPem)
-  const signature = sign(
-    null,
-    Buffer.from(buildEntitlementSigningPayload(withMeta), 'utf8'),
-    privateKey
-  ).toString('base64')
+  const signature = signEd25519Payload(
+    buildEntitlementSigningPayload(withMeta),
+    input.privateKeyPem
+  )
   return {
     ...withMeta,
     signature: {
