@@ -1357,7 +1357,7 @@ Add versioned cue sequences whose triggers are service time or bounded external-
 Add one automation workspace for connections, mappings, cue sequences, arming, conflicts,
 import/export, diagnostics, and dry-run simulation.
 
-### VRS-326 — Verify Professional Outputs with Packaged Multi-Subsystem Scenarios
+### VRS-326 — Verify Professional Outputs with Packaged Multi-Subsystem Scenarios (Complete)
 
 Packaged Win/mac/Linux concurrent Stage+NDI+audio+recording+timecode scenarios, fault injection,
 virtual long-service clock, and privacy-safe diagnostics export (split from VRS-182).

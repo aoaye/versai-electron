@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-326",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-05T00:00:00.000Z",
+  "notes": "Synthetic regression floors for Epic 33 (Stage / NDI / audio / recording / concurrent / fault / virtual clock). Never promote packaged OS or sustained six-hour soak on these floors alone. Budgets mirror VRS-177 builder (<50ms), VRS-178 NDI interval generosity, and VRS-174 six-hour µs advance.",
+  "stage": {
+    "maxPayloadBuildMs": 50
+  },
+  "ndi": {
+    "maxIntervalMsP95": 25,
+    "maxDroppedFrameRatio": 0.02
+  },
+  "audio": {
+    "minDeviceLossSilenceRatio": 1
+  },
+  "recording": {
+    "maxSecretsInReport": 0
+  },
+  "concurrent": {
+    "minSubsystemsActive": 4,
+    "maxStagePayloadBuildMs": 50
+  },
+  "fault": {
+    "minRecoveredRatio": 1
+  },
+  "virtualClock": {
+    "minAdvancedUs": 21600000000
+  }
+}
