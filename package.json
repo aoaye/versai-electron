@@ -46,7 +46,9 @@
     "benchmark:archive-epic44:gates": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:epic44:gates --",
     "benchmark:archive-epic44:record-packaged": "node scripts/ensure-sqlite-native-bindings.mjs && npm --prefix scripts/archive-retrieval-benchmark run benchmark:epic44:record-packaged --",
     "benchmark:diarization": "npm --prefix scripts/diarization-benchmark run benchmark --",
-    "benchmark:diarization:gates": "npm --prefix scripts/diarization-benchmark run benchmark:gates --"
+    "benchmark:diarization:gates": "npm --prefix scripts/diarization-benchmark run benchmark:gates --",
+    "benchmark:recognition": "npm --prefix scripts/recognition-benchmark run benchmark --",
+    "benchmark:recognition:gates": "npm --prefix scripts/recognition-benchmark run benchmark:gates --"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

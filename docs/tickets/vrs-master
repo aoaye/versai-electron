@@ -1644,11 +1644,13 @@ labels, assignment, person picker, suggestions, split/merge, undo via supersessi
 play/seek; identity IPC over VRS-277. Shipped PR #201; review fixes for evidence wiring,
 undo/race, adjacent merge, turn-scoped person link, cross-run assignment binding.
 
-### VRS-279 — Benchmark opt-in speaker recognition profiles (In progress)
+### VRS-279 — Benchmark opt-in speaker recognition profiles (In review)
 
 Create a consented local benchmark for closed-set speaker suggestion using reviewed turns.
 Mirror VRS-275: freeze `SELECTED_SPEAKER_RECOGNITION_PROFILE` to `manual_baseline` with
-recognition capability BLOCKED; nested recognition-benchmark harness.
+recognition capability BLOCKED; nested recognition-benchmark harness with FAR/FRR/EER/top-k/
+open-set/calibration/drift metrics and template inversion / attack surface notes. Templates
+stay harness-local; VRS-280 remains blocked.
 
 ### VRS-280 — Add consented speaker enrollment and recognition suggestions
 
