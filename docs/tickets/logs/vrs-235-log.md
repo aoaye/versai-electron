@@ -1,6 +1,6 @@
 # VRS-235 — Add guarded DMX, Art-Net, and sACN lighting cues
 
-**Ticket:** VRS-235 | **Epic:** 39 | **Status:** In review
+**Ticket:** VRS-235 | **Epic:** 39 | **Status:** Complete
 
 ## Design Review
 
