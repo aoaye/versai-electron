@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "thresholdsVersion": "v1",
+  "sourceTicket": "VRS-279",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-05T00:00:00.000Z",
+  "notes": "Synthetic regression floors for manual_baseline (no biometric recognition). All other profiles must remain non-PASS. Never promote packaged OS PASS or real_model PASS from these numbers alone.",
+  "fixture": "fixtures/synthetic-corpus.v1.json",
+  "profiles": {
+    "manual_baseline": {
+      "maxFar": 0,
+      "maxFrr": 0,
+      "maxEer": 0,
+      "minTop1": 1,
+      "minTop5": 1,
+      "minOpenSetUnknownReject": 1,
+      "maxOpenSetUnknownFalseAccept": 0,
+      "maxCalibrationError": 0.05,
+      "maxSessionDrift": 0,
+      "maxProcessingLatencyMsPerAudioSecP95": 50,
+      "maxRssBytes": 200000000,
+      "maxDiskBytes": 50000000,
+      "maxPackageDeltaBytes": 0
+    }
+  },
+  "stubs": {
+    "hash_embedding_stub": {
+      "expectStatus": "DEFER"
+    },
+    "enrollment_agg_stub": {
+      "expectStatus": "DEFER"
+    },
+    "real_model_shipped": {
+      "expectStatus": "UNAVAILABLE"
+    }
+  },
+  "allocation": {
+    "requireForbidRendererOrLiveExecution": true,
+    "maxEnrolledSpeakers": 12,
+    "maxTrialsPerRun": 4000
+  }
+}

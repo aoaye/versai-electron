@@ -1,0 +1,16 @@
+{
+  "name": "versai-recognition-benchmark",
+  "private": true,
+  "version": "0.0.0",
+  "description": "VRS-279 offline post-service speaker recognition covering-matrix harness. Not imported by the app.",
+  "type": "module",
+  "scripts": {
+    "benchmark": "tsx src/cli.ts",
+    "benchmark:validate": "tsx src/cli.ts --validate-only",
+    "benchmark:gates": "tsx src/cli.ts --evaluate-gates",
+    "benchmark:write-fixture": "tsx src/cli.ts --write-fixture"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5"
+  }
+}

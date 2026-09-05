@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": "v1",
+  "sourceTicket": "VRS-279",
+  "evidenceDesignation": "synthetic-regression-only",
+  "updatedAt": "2026-09-05T00:00:00.000Z",
+  "notes": "VRS-279 post-service speaker recognition freeze. manual_baseline is the shipped default (no biometric recognition); hash_embedding_stub + enrollment_agg_stub DEFER (stubs only, no real speaker representation); real_model_shipped remains UNAVAILABLE — no model in the app. Recognition capability BLOCKED. Live recognition disabled. No fabricated packaged OS PASS. VRS-280 remains blocked until a real profile PASSes gates in a separate ticket.",
+  "consumes": {
+    "thresholds": "thresholds.v1.json",
+    "fixture": "fixtures/synthetic-corpus.v1.json",
+    "selectedProfile": "src/shared/speakerRecognition/recognitionProfile.ts"
+  },
+  "pins": {
+    "corpusPath": "fixtures/synthetic-corpus.v1.json",
+    "corpusVersion": 1,
+    "profileVersion": "v1.0.0",
+    "runtime": "nodejs-tsx-offline",
+    "reportVersion": 1,
+    "thresholdsVersion": "v1",
+    "policyVersion": "v1",
+    "modelId": "none-shipped",
+    "dimension": 32
+  },
+  "privacy": {
+    "forbidAudioOffDevice": true,
+    "forbidEmbeddingOffDevice": true,
+    "forbidTemplateOffDevice": true,
+    "forbidTemplateInTelemetryOrExport": true,
+    "requiresVoiceEnrollmentConsent": true,
+    "requiresRetainedRecordingOptIn": true,
+    "liveRecognitionAllowed": false
+  },
+  "allocation": {
+    "forbidRendererOrLiveExecution": true,
+    "maxCorpusDurationSecs": 600,
+    "maxEnrolledSpeakers": 12,
+    "maxTrialsPerRun": 4000
+  },
+  "capabilities": {
+    "manual_baseline": {
+      "decision": "PASS",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": true,
+      "requiredSyntheticRegression": true,
+      "safeDefault": "manual",
+      "rationale": "Manual assignment is always available and produces zero fabricated biometric recognition. Recognition capability remains BLOCKED at the constant."
+    },
+    "hash_embedding_stub": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "Deterministic hash-embedding stub over synthetic vectors; not backed by a real speaker representation."
+    },
+    "enrollment_agg_stub": {
+      "decision": "DEFER",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "Aggregated centroid stub; same limitation as the hash stub; no drift/open-set evidence."
+    },
+    "real_model_shipped": {
+      "decision": "UNAVAILABLE",
+      "evidenceDesignation": "synthetic-regression-only",
+      "claimedShippable": false,
+      "requiredSyntheticRegression": false,
+      "safeDefault": "manual",
+      "rationale": "No recognition model in the app; adding one is a separate packaging + licence + drift + open-set + soak ticket."
+    }
+  },
+  "proceduralGates": {
+    "packagedWindows": {
+      "decision": "DEFER",
+      "rationale": "Packaged Windows recognition checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedMacOS": {
+      "decision": "DEFER",
+      "rationale": "Packaged macOS recognition checklist not executed. Do not advertise platform PASS."
+    },
+    "packagedLinux": {
+      "decision": "DEFER",
+      "rationale": "Packaged Linux recognition checklist not executed. Do not advertise platform PASS."
+    },
+    "consentedEnrolmentSoak": {
+      "decision": "DEFER",
+      "rationale": "Consented reviewer enrolment soak is not a CI gate; run locally with the operator flow and record in the ticket log."
+    },
+    "realModelPackagingSoak": {
+      "decision": "BLOCKED",
+      "rationale": "No real recognition model exists in the app; packaging + accuracy + drift + open-set + licence soak is a separate ticket."
+    },
+    "liveRecognition": {
+      "decision": "BLOCKED",
+      "rationale": "Live recognition is not shipped in v1. Bounded-latency, drift, and false-match evidence are required before this is even scoped."
+    }
+  },
+  "selectedDefault": {
+    "profile": "manual_baseline",
+    "recognitionCapability": "BLOCKED",
+    "manualAssignmentFallback": "manual_baseline"
+  }
+}
