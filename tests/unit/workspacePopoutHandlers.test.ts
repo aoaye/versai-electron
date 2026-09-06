@@ -58,7 +58,9 @@ describe('workspace pop-out IPC handlers receive their payloads (VRS-327)', () =
   })
 
   it('forwards pending bounds entries', async () => {
-    const entries = [{ groupId: '1', displayId: 0, bounds: { x: 0, y: 0, width: 10, height: 10 } }]
+    const entries = [
+      { groupId: '1', displayId: 0, position: { x: 0, y: 0, width: 10, height: 10 } }
+    ]
     await handlers.get('workspacePopout:setPendingBounds')?.({}, entries)
     expect(popouts.setPendingWorkspacePopoutBounds).toHaveBeenCalledWith(entries)
   })
@@ -67,6 +69,24 @@ describe('workspace pop-out IPC handlers receive their payloads (VRS-327)', () =
     const result = await handlers.get('workspacePopout:setPendingBounds')?.({}, 'nonsense')
     expect(result).toEqual({ success: true })
     expect(popouts.setPendingWorkspacePopoutBounds).not.toHaveBeenCalled()
+  })
+
+  it('drops bounds entries with a missing group id', async () => {
+    await handlers.get('workspacePopout:setPendingBounds')?.({}, [{ displayId: 0 }])
+    expect(popouts.setPendingWorkspacePopoutBounds).not.toHaveBeenCalled()
+  })
+
+  it('strips non-finite positions rather than passing them to window placement', async () => {
+    await handlers.get('workspacePopout:setPendingBounds')?.({}, [
+      { groupId: '1', position: { x: Number.NaN, y: 0, width: 10, height: 10 } }
+    ])
+    expect(popouts.setPendingWorkspacePopoutBounds).toHaveBeenCalledWith([{ groupId: '1' }])
+  })
+
+  it('ignores an unrecognised theme value', async () => {
+    const result = await handlers.get('workspacePopout:broadcastTheme')?.({}, 'neon')
+    expect(result).toEqual({ success: true })
+    expect(popouts.broadcastWorkspacePopoutTheme).not.toHaveBeenCalled()
   })
 
   it('honours an explicit redock:false on closeAll', async () => {

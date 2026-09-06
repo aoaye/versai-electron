@@ -8,7 +8,15 @@ import {
   resolveWorkspacePopoutUrlForRenderer,
   setPendingWorkspacePopoutBounds
 } from '../../workspacePopoutWindows'
-import type { WorkspacePopoutPersistedMeta } from '@shared/workspacePopoutBounds'
+import { normalizePopoutsMeta } from '@shared/workspacePopoutBounds'
+
+type PopoutTheme = 'dark' | 'light' | 'system'
+
+const POPOUT_THEMES: readonly PopoutTheme[] = ['dark', 'light', 'system']
+
+function isPopoutTheme(value: unknown): value is PopoutTheme {
+  return typeof value === 'string' && (POPOUT_THEMES as readonly string[]).includes(value)
+}
 
 export function registerWorkspacePopoutHandlers(): void {
   ipcMain.handle(
@@ -19,9 +27,12 @@ export function registerWorkspacePopoutHandlers(): void {
   ipcMain.handle(
     'workspacePopout:setPendingBounds',
     // wrapHandler forwards only the invoke arguments, never the IpcMainInvokeEvent.
-    wrapHandler(async (entries: WorkspacePopoutPersistedMeta[]) => {
-      if (!Array.isArray(entries)) return
-      setPendingWorkspacePopoutBounds(entries)
+    // Normalize at the boundary: these payloads reach window placement, so drop
+    // entries with a missing group id or non-finite bounds rather than trusting them.
+    wrapHandler(async (entries: unknown) => {
+      const normalized = normalizePopoutsMeta(entries)
+      if (!normalized) return
+      setPendingWorkspacePopoutBounds(normalized)
     })
   )
 
@@ -38,7 +49,8 @@ export function registerWorkspacePopoutHandlers(): void {
 
   ipcMain.handle(
     'workspacePopout:broadcastTheme',
-    wrapHandler(async (theme: 'dark' | 'light' | 'system') => {
+    wrapHandler(async (theme: unknown) => {
+      if (!isPopoutTheme(theme)) return
       broadcastWorkspacePopoutTheme(theme)
     })
   )

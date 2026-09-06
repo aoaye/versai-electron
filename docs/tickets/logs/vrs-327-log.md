@@ -209,3 +209,50 @@ Two tests in that file and one in `multi-document-workspace.test.ts` fail, but t
 **identically on the `main` baseline** with this branch stashed — a strict-mode selector ambiguity
 on the text `Library`, which now matches both the Dockview tab and the Workspace menu item. Not
 caused by this ticket; not fixed here.
+
+## Implementation Review — iteration 1
+
+Three independent reviewers ran against the branch diff. None had written the code.
+
+| Reviewer          | Scope                                                  | Verdict                                                        |
+| ----------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
+| `security-review` | IPC surface, preload bridge, theme class injection     | **PASS** — no medium/high/critical                             |
+| `bugbot`          | Defect-first review of the branch diff                 | 1 medium finding, **already fixed** before the review returned |
+| `generalPurpose`  | UX, Consistency, Architecture, Edge cases, Performance | Pending                                                        |
+
+### bugbot — "Global maximize state mislabels groups" (medium)
+
+Reported against `VersaiDockviewGroupActions.tsx:20-43`: `containerApi.hasMaximizedGroup()` is
+global, so with one group maximized every other group's control reads "Restore" with
+`aria-pressed=true`, and clicking it calls `exitMaximizedGroup()` on the unrelated group.
+
+**Already resolved.** This is the same defect found in self-review and fixed in `466a60f`; bugbot
+analysed the first commit `7096543`, where `hasMaximizedGroup()` sat at exactly lines 20/26/38.
+`HEAD` reads per-group `api.isMaximized()` and additionally gates maximize to the `grid` location,
+which bugbot did not raise. Verified by `rg hasMaximizedGroup` returning only the explanatory
+comment in the current file. No further change.
+
+### security-review — PASS, with one item actioned
+
+The verdict was that the handler fix "enables behavior that was always intended and callable via
+IPC" and grants no privilege a renderer could not already reach, and that
+`syncDockviewThemeClasses` cannot inject class names because only a boolean selects from a fixed
+list. Three hygiene items were listed below the reporting threshold.
+
+Two were actioned, because this ticket is what made those payload paths live — before the fix all
+three handlers received `undefined`, so renderer-supplied data had never actually reached main:
+
+- `workspacePopout:setPendingBounds` now normalizes at the boundary with the existing
+  `normalizePopoutsMeta` (`src/shared/workspacePopoutBounds.ts:146`), dropping entries with a
+  missing group id and stripping non-finite bounds before they can reach window placement.
+- `workspacePopout:broadcastTheme` now ignores any value outside `dark` / `light` / `system`.
+
+Not actioned, with reasons: IPC sender checks (main and pop-out renderers are the same local trust
+level, and the pop-out legitimately needs this API) and `webSecurity: false` on pop-out windows
+(pre-existing VRS-195 decision, untouched by this diff and not this ticket's concern).
+
+Four tests were added for the new validation, including that a `NaN` position is stripped rather
+than forwarded.
+
+Gates after the hardening: typecheck 0 errors, lint 0 warnings, `npm test` 416 suites /
+2776 passed, 0 failed.
