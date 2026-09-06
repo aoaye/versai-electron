@@ -17,6 +17,7 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 import './dockviewTheme.css'
 import { VersaiDockviewTab } from './VersaiDockviewTab'
+import { VersaiDockviewGroupActions } from './VersaiDockviewGroupActions'
 import {
   WORKSPACE_PANEL_DEFINITIONS,
   isWorkspacePanelId,
@@ -76,6 +77,8 @@ export type DockviewWorkspaceController = {
 export interface DockviewWorkspaceProps {
   panels: DockviewWorkspacePanels
   liveTranscriptVisible?: boolean
+  /** Drives the spaced light/dark Dockview theme (VRS-327). */
+  isDark?: boolean
   /** Initial / restored layout from settings (VRS-193). */
   layoutSnapshot?: WorkspaceLayoutSnapshot | null
   onLayoutSnapshotChange?: (snapshot: WorkspaceLayoutSnapshot) => void
@@ -103,6 +106,7 @@ function collectPresentIds(api: DockviewApi): WorkspacePanelId[] {
 export function DockviewWorkspace({
   panels,
   liveTranscriptVisible = true,
+  isDark = true,
   layoutSnapshot = null,
   onLayoutSnapshotChange,
   onControllerReady,
@@ -110,7 +114,8 @@ export function DockviewWorkspace({
   onActivePanelChange,
   onBeforeDocumentPanelRemove
 }: DockviewWorkspaceProps): React.JSX.Element {
-  const theme = useMemo(() => createVersaiDockviewTheme(), [])
+  // Applied live via Dockview `updateOptions`; does not remount the dock.
+  const theme = useMemo(() => createVersaiDockviewTheme(isDark), [isDark])
   const liveVisibleRef = useRef(liveTranscriptVisible)
   useEffect(() => {
     liveVisibleRef.current = liveTranscriptVisible
@@ -549,9 +554,10 @@ export function DockviewWorkspace({
 
   return (
     <WorkspacePanelsContext.Provider value={panels}>
+      {/* Rounding and elevation belong to each group (spaced theme), not an outer frame. */}
       <div
         ref={hostRef}
-        className="h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-border-subtle"
+        className="h-full w-full min-h-0 min-w-0 flex-1 overflow-hidden"
         data-testid="dockview-workspace"
       >
         <DockviewReact
@@ -560,11 +566,11 @@ export function DockviewWorkspace({
           popoutUrl={popoutUrl}
           components={components}
           defaultTabComponent={defaultTabComponent}
+          rightHeaderActionsComponent={VersaiDockviewGroupActions}
           onReady={onReady}
           getTabContextMenuItems={getTabContextMenuItems}
           floatingGroupBounds="boundedWithinViewport"
           keyboardNavigation
-          singleTabMode="fullwidth"
         />
       </div>
     </WorkspacePanelsContext.Provider>

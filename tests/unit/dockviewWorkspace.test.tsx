@@ -7,6 +7,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { DockviewWorkspace } from '../../src/renderer/src/workspace/DockviewWorkspace'
 import { buildDefaultDockviewLayout } from '../../src/renderer/src/workspace/buildDefaultDockviewLayout'
 import { WorkspacePanelsMenu } from '../../src/renderer/src/components/workspace/WorkspacePanelsMenu'
+import { WORKSPACE_COLLAPSED_STRIP_PX } from '../../src/renderer/src/workspace/versaiDockviewTheme'
 import type { DockviewApi } from 'dockview-react'
 import type { WorkspacePanelId } from '../../src/shared/workspacePanels'
 
@@ -238,7 +239,10 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     } as unknown as DockviewApi
 
     buildDefaultDockviewLayout(api, { liveTranscriptVisible: true })
-    expect(sizes.some((s) => s.id === 'live-transcript' && s.height === 40)).toBe(true)
+    // Collapsed groups must not be shorter than their own tab strip (VRS-327).
+    expect(
+      sizes.some((s) => s.id === 'live-transcript' && s.height === WORKSPACE_COLLAPSED_STRIP_PX)
+    ).toBe(true)
 
     sizes.length = 0
     panels.clear()

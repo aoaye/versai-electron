@@ -140,3 +140,11 @@ Independent reviews after the implement pass:
 - `npm run lint` — pass.
 - `npm run benchmark:recognition:gates` — exit 0 (`recognitionCapability: BLOCKED`).
 - `npm test` — 401 suites (1 skipped); **2655** tests pass.
+
+## Completion summary
+
+Merged PR [#205](https://github.com/aoaye/versai-electron/pull/205) into `main`
+(`735aebe`). Shipped the recognition benchmark harness, froze
+`SELECTED_SPEAKER_RECOGNITION_PROFILE` to `manual_baseline` with
+`recognitionCapability: 'BLOCKED'`, and kept VRS-280 closed. Iteration-1 Bugbot
+fix treats fabricated stub `ok`/`PASS` as a hard gate failure. Status → Complete.

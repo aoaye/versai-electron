@@ -1117,11 +1117,16 @@ privacy, old-client, and packaged Windows/macOS/Linux verification.
 > cross-monitor pop-outs. Layout operations never change project content, Preview, Live, timers, or dedicated
 > Audience/Stage/Stream outputs. The epic also retires the legacy pane implementation and completes the responsive,
 > accessibility, keyboard, recovery, packaging, and long-session verification required for live use.
+>
+> Visual follow-up added 2026-09-06: VRS-197 closed the functional migration; VRS-327 aligns Dockview chrome
+> with the official Light Spaced / Abyss Spaced look (gutters, rounded groups, compact tabs, header actions)
+> without changing layout behavior or adopting demo widgets / dockview-enterprise.
 
 ### VRS-191 — Establish the Dockview Workspace Foundation
 
 Add `dockview-react`, a typed singleton panel registry, VersAI theme adapter, stable panel hosts, and the current
 workspace arrangement as the deterministic first-run layout without changing feature or Preview/Live behavior.
+**Spaced-theme visual alignment of that adapter → VRS-327 (2026-09-06).**
 
 ### VRS-192 — Enable Controlled Docking, Tabbing, Floating, and Maximize
 
@@ -1147,11 +1152,18 @@ and clamped display bounds, hotplug/open-failure recovery, safe redocking, and s
 
 Standardize compact panel/tab chrome, actions, density, overflow, menus, shortcuts, focus, and accessibility across
 grid, tabbed, maximized, floating, and pop-out locations while removing duplicate feature/layout affordances.
+**Flush token-mapped chrome shipped here; official spaced/rounded Dockview look → VRS-327 (2026-09-06).**
 
 ### VRS-197 — Retire the Legacy Pane Engine and Verify the Dockable Workspace
 
 Remove superseded pane components/state after a usage audit; Dockview + WorkspaceLayoutSnapshot is the sole
 workspace layout engine. Close Epic 35 with viewport, relaunch, preset, and Dockview panel-ID evidence.
+
+### VRS-327 — Match Dockview Workspace Chrome to Official Spaced Themes
+
+Restyle the shipped Dockview shell to the official Light Spaced / Abyss Spaced chrome (gutters, rounded groups,
+compact tabs, policy-gated header actions) using VersAI tokens. Do not copy demo widgets, activity bars, or
+`dockview-enterprise`.
 
 ---
 
@@ -1644,13 +1656,13 @@ labels, assignment, person picker, suggestions, split/merge, undo via supersessi
 play/seek; identity IPC over VRS-277. Shipped PR #201; review fixes for evidence wiring,
 undo/race, adjacent merge, turn-scoped person link, cross-run assignment binding.
 
-### VRS-279 — Benchmark opt-in speaker recognition profiles (In review)
+### VRS-279 — Benchmark opt-in speaker recognition profiles (Complete)
 
 Create a consented local benchmark for closed-set speaker suggestion using reviewed turns.
 Mirror VRS-275: freeze `SELECTED_SPEAKER_RECOGNITION_PROFILE` to `manual_baseline` with
 recognition capability BLOCKED; nested recognition-benchmark harness with FAR/FRR/EER/top-k/
 open-set/calibration/drift metrics and template inversion / attack surface notes. Templates
-stay harness-local; VRS-280 remains blocked.
+stay harness-local; VRS-280 remains blocked. Shipped PR #205 (`735aebe`).
 
 ### VRS-280 — Add consented speaker enrollment and recognition suggestions
 
@@ -1973,6 +1985,7 @@ Feature wave after Epic 23 (added 2026-08-17):
 - **Epic 34** — local capabilities and live-safe entitlement foundation. It precedes paid production enforcement and
   later automation/cloud client epics; hosted billing and entitlement issuance are intentionally separate.
 - **Epic 35** — controlled dockable workspace and UI refresh, including layouts and managed multi-monitor pop-outs.
+  Functional close is VRS-197; spaced-theme chrome alignment is VRS-327 (2026-09-06).
 - **Epic 36** — optional follow-up for true multi-document song/deck editing after the Dockview workspace is stable.
 - **Epic 37** — local structured-generation foundation followed by reviewed lyric formatting, projection coaching,
   song quality/metadata assistance, and a combined safety/performance release gate.

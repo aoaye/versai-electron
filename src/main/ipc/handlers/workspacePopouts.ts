@@ -18,7 +18,8 @@ export function registerWorkspacePopoutHandlers(): void {
 
   ipcMain.handle(
     'workspacePopout:setPendingBounds',
-    wrapHandler(async (_event, entries: WorkspacePopoutPersistedMeta[]) => {
+    // wrapHandler forwards only the invoke arguments, never the IpcMainInvokeEvent.
+    wrapHandler(async (entries: WorkspacePopoutPersistedMeta[]) => {
       if (!Array.isArray(entries)) return
       setPendingWorkspacePopoutBounds(entries)
     })
@@ -37,7 +38,7 @@ export function registerWorkspacePopoutHandlers(): void {
 
   ipcMain.handle(
     'workspacePopout:broadcastTheme',
-    wrapHandler(async (_event, theme: 'dark' | 'light' | 'system') => {
+    wrapHandler(async (theme: 'dark' | 'light' | 'system') => {
       broadcastWorkspacePopoutTheme(theme)
     })
   )
@@ -51,7 +52,7 @@ export function registerWorkspacePopoutHandlers(): void {
 
   ipcMain.handle(
     'workspacePopout:closeAll',
-    wrapHandler(async (_event, options?: { redock?: boolean }) => {
+    wrapHandler(async (options?: { redock?: boolean }) => {
       closeAllWorkspacePopouts({ redock: options?.redock !== false })
     })
   )

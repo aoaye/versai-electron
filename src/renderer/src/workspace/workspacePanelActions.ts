@@ -15,6 +15,7 @@ import {
   isWorkspacePanelId,
   type WorkspacePanelId
 } from '../../../shared/workspacePanels'
+import { WORKSPACE_COLLAPSED_STRIP_PX } from './versaiDockviewTheme'
 
 export type WorkspacePanelPresence = ReadonlySet<WorkspacePanelId>
 
@@ -184,6 +185,26 @@ export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): 
   }
 }
 
+/**
+ * Enablement for the group tab-strip header actions (VRS-327).
+ * Document panels and unknown ids get no actions, matching the tab context menu.
+ */
+export function workspaceGroupHeaderActions(activePanelId: string | undefined | null): {
+  canMaximize: boolean
+  canPopOut: boolean
+  title: string | null
+} {
+  if (!activePanelId || !isWorkspacePanelId(activePanelId)) {
+    return { canMaximize: false, canPopOut: false, title: null }
+  }
+  const def = getWorkspacePanelDefinition(activePanelId)
+  return {
+    canMaximize: def.maximizable,
+    canPopOut: def.popOutEligible,
+    title: def.title
+  }
+}
+
 /** Apply settings-driven Live transcript collapse without remounting Dockview. */
 export function applyLiveTranscriptVisibility(
   api: Pick<DockviewApi, 'getPanel'>,
@@ -202,7 +223,7 @@ export function applyLiveTranscriptVisibility(
     maximumHeight: Number.MAX_SAFE_INTEGER
   })
   if (def.defaultCollapsed) {
-    live.api.setSize({ height: 40 })
+    live.api.setSize({ height: WORKSPACE_COLLAPSED_STRIP_PX })
   }
 }
 

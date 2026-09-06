@@ -12,6 +12,7 @@ import {
   revealPositionForPanel,
   workspaceActivePanelActions
 } from '../../src/renderer/src/workspace/workspacePanelActions'
+import { WORKSPACE_COLLAPSED_STRIP_PX } from '../../src/renderer/src/workspace/versaiDockviewTheme'
 
 describe('workspace panel actions (VRS-192)', () => {
   it('builds tab menus with maximize/float and Hide for hideable panels', () => {
@@ -135,7 +136,8 @@ describe('workspace panel actions (VRS-192)', () => {
     sizes.length = 0
     constraints.length = 0
     applyLiveTranscriptVisibility(api, true)
-    expect(sizes.some((s) => s.height === 40)).toBe(true)
+    // Collapsed groups must not be shorter than their own tab strip (VRS-327).
+    expect(sizes.some((s) => s.height === WORKSPACE_COLLAPSED_STRIP_PX)).toBe(true)
     expect(constraints.some((c) => c.minimumHeight === 120)).toBe(true)
   })
 })

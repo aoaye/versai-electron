@@ -2199,6 +2199,7 @@ function App(): React.JSX.Element {
           {settingsHydrated ? (
             <DockviewWorkspace
               liveTranscriptVisible={liveTranscriptVisible}
+              isDark={isDark}
               layoutSnapshot={workspaceLayout}
               onLayoutSnapshotChange={handleWorkspaceLayoutSnapshotChange}
               onControllerReady={handleDockviewControllerReady}
