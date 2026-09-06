@@ -17,16 +17,19 @@ export function VersaiDockviewGroupActions({
   group,
   location
 }: IDockviewHeaderActionsProps): React.JSX.Element | null {
-  const [isMaximized, setIsMaximized] = useState(() => containerApi.hasMaximizedGroup())
-  const [isPopout, setIsPopout] = useState(() => api.location.type === 'popout')
+  // Per-group, not containerApi.hasMaximizedGroup(): that is true whenever *any*
+  // group is maximized, which would mislabel every other group's control.
+  const [isMaximized, setIsMaximized] = useState(() => api.isMaximized())
+  const [locationType, setLocationType] = useState(() => api.location.type)
 
   useEffect(() => {
     const disposables = [
       containerApi.onDidMaximizedGroupChange(() => {
-        setIsMaximized(containerApi.hasMaximizedGroup())
+        setIsMaximized(api.isMaximized())
       }),
       api.onDidLocationChange(() => {
-        setIsPopout(api.location.type === 'popout')
+        setLocationType(api.location.type)
+        setIsMaximized(api.isMaximized())
       })
     ]
     return () => {
@@ -35,12 +38,10 @@ export function VersaiDockviewGroupActions({
   }, [api, containerApi])
 
   const onToggleMaximize = useCallback(() => {
-    if (containerApi.hasMaximizedGroup()) {
-      containerApi.exitMaximizedGroup()
-      return
-    }
+    // maximizeWorkspacePanel re-checks registry policy and toggles on the
+    // panel's own group.
     if (activePanel) maximizeWorkspacePanel(activePanel)
-  }, [activePanel, containerApi])
+  }, [activePanel])
 
   const onTogglePopout = useCallback(() => {
     if (api.location.type === 'popout') {
@@ -51,9 +52,16 @@ export function VersaiDockviewGroupActions({
   }, [api, containerApi, group])
 
   // Edge (auto-hide) groups have no room for actions; the demo omits them too.
-  if (location?.type === 'edge') return null
+  const resolvedLocation = location?.type ?? locationType
+  if (resolvedLocation === 'edge') return null
 
-  const { canMaximize, canPopOut, title } = workspaceGroupHeaderActions(activePanel?.id)
+  const policy = workspaceGroupHeaderActions(activePanel?.id)
+  const isPopout = resolvedLocation === 'popout'
+  // Dockview only maximizes groups docked in the grid, so offering it on a
+  // floating or popped-out group would be a control that does nothing.
+  const canMaximize = policy.canMaximize && resolvedLocation === 'grid'
+  const canPopOut = policy.canPopOut
+  const title = policy.title
   if (!canMaximize && !canPopOut) return null
 
   const maximizeLabel = isMaximized ? `Restore ${title}` : `Maximize ${title}`

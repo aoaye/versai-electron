@@ -9,10 +9,13 @@ import { workspaceGroupHeaderActions } from '../../src/renderer/src/workspace/wo
 type Overrides = {
   panelId?: string | null
   locationType?: 'grid' | 'floating' | 'popout' | 'edge'
-  hasMaximizedGroup?: boolean
+  /** Whether THIS group is maximized. */
+  groupMaximized?: boolean
+  /** Whether some OTHER group is maximized. */
+  otherGroupMaximized?: boolean
   addPopoutGroup?: jest.Mock
-  exitMaximizedGroup?: jest.Mock
   maximize?: jest.Mock
+  exitMaximized?: jest.Mock
   moveTo?: jest.Mock
 }
 
@@ -20,10 +23,11 @@ function makeProps(overrides: Overrides = {}): IDockviewHeaderActionsProps {
   const {
     panelId = 'service-flow',
     locationType = 'grid',
-    hasMaximizedGroup = false,
+    groupMaximized = false,
+    otherGroupMaximized = false,
     addPopoutGroup = jest.fn(() => Promise.resolve(true)),
-    exitMaximizedGroup = jest.fn(),
     maximize = jest.fn(),
+    exitMaximized = jest.fn(),
     moveTo = jest.fn()
   } = overrides
 
@@ -31,9 +35,9 @@ function makeProps(overrides: Overrides = {}): IDockviewHeaderActionsProps {
     ? {
         id: panelId,
         api: {
-          isMaximized: () => hasMaximizedGroup,
+          isMaximized: () => groupMaximized,
           maximize,
-          exitMaximized: jest.fn()
+          exitMaximized
         }
       }
     : undefined
@@ -41,12 +45,13 @@ function makeProps(overrides: Overrides = {}): IDockviewHeaderActionsProps {
   return {
     api: {
       location: { type: locationType },
+      isMaximized: () => groupMaximized,
       onDidLocationChange: () => ({ dispose: () => undefined }),
       moveTo
     },
     containerApi: {
-      hasMaximizedGroup: () => hasMaximizedGroup,
-      exitMaximizedGroup,
+      hasMaximizedGroup: () => groupMaximized || otherGroupMaximized,
+      exitMaximizedGroup: jest.fn(),
       onDidMaximizedGroupChange: () => ({ dispose: () => undefined }),
       addPopoutGroup
     },
@@ -113,16 +118,40 @@ describe('VersaiDockviewGroupActions (VRS-327)', () => {
     expect(screen.queryByTestId('dockview-group-actions')).toBeNull()
   })
 
-  it('shows a restore affordance while a group is maximized', () => {
-    render(<VersaiDockviewGroupActions {...makeProps({ hasMaximizedGroup: true })} />)
+  it('shows a restore affordance while this group is maximized', () => {
+    render(<VersaiDockviewGroupActions {...makeProps({ groupMaximized: true })} />)
     const button = screen.getByLabelText('Restore Agenda')
     expect(button.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('still offers maximize when a different group is the maximized one', () => {
+    render(<VersaiDockviewGroupActions {...makeProps({ otherGroupMaximized: true })} />)
+    expect(screen.getByLabelText('Maximize Agenda')).toBeTruthy()
+    expect(screen.queryByLabelText('Restore Agenda')).toBeNull()
   })
 
   it('offers redock instead of pop-out when already popped out', () => {
     render(<VersaiDockviewGroupActions {...makeProps({ locationType: 'popout' })} />)
     expect(screen.getByLabelText('Dock Agenda back')).toBeTruthy()
     expect(screen.queryByLabelText('Pop out Agenda')).toBeNull()
+  })
+
+  it('omits maximize outside the grid, where Dockview cannot maximize', () => {
+    for (const locationType of ['floating', 'popout'] as const) {
+      const { unmount } = render(<VersaiDockviewGroupActions {...makeProps({ locationType })} />)
+      expect(screen.queryByLabelText('Maximize Agenda')).toBeNull()
+      expect(screen.queryByLabelText('Restore Agenda')).toBeNull()
+      unmount()
+    }
+  })
+
+  it('renders nothing for a floating group whose panel cannot pop out', () => {
+    render(
+      <VersaiDockviewGroupActions
+        {...makeProps({ panelId: 'live-transcript', locationType: 'floating' })}
+      />
+    )
+    expect(screen.queryByTestId('dockview-group-actions')).toBeNull()
   })
 
   it('maximizes through the shared policy helper', () => {
@@ -132,16 +161,16 @@ describe('VersaiDockviewGroupActions (VRS-327)', () => {
     expect(maximize).toHaveBeenCalledTimes(1)
   })
 
-  it('exits an existing maximized group instead of stacking maximize', () => {
-    const exitMaximizedGroup = jest.fn()
+  it('restores this group rather than maximizing it again', () => {
+    const exitMaximized = jest.fn()
     const maximize = jest.fn()
     render(
       <VersaiDockviewGroupActions
-        {...makeProps({ hasMaximizedGroup: true, exitMaximizedGroup, maximize })}
+        {...makeProps({ groupMaximized: true, exitMaximized, maximize })}
       />
     )
     fireEvent.click(screen.getByLabelText('Restore Agenda'))
-    expect(exitMaximizedGroup).toHaveBeenCalledTimes(1)
+    expect(exitMaximized).toHaveBeenCalledTimes(1)
     expect(maximize).not.toHaveBeenCalled()
   })
 

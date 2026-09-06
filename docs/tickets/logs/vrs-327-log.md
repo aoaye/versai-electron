@@ -106,3 +106,106 @@ widgets/activity bars, add a generic "add tab" control, or restyle panel interio
 "Comparable to the dockview.dev demo" is inherently visual and cannot be asserted by CI. It is
 verified by screenshot review against the reference images; every other criterion has a code or
 test path.
+
+## Implementation
+
+### What shipped
+
+| File                               | Change                                                                                                                                                                              |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `versaiDockviewTheme.ts`           | `createVersaiDockviewTheme(isDark)` composes `themeAbyssSpaced` / `themeLightSpaced`; adds `versaiDockviewThemeClasses`, `syncDockviewThemeClasses`, `WORKSPACE_COLLAPSED_STRIP_PX` |
+| `dockviewTheme.css`                | Spaced surface mapping, transparent separators, drag-over tokens, shared tab-strip icon-button chrome                                                                               |
+| `DockviewWorkspace.tsx`            | Reactive `isDark` theme, `singleTabMode` removed, outer host frame removed, `rightHeaderActionsComponent` wired                                                                     |
+| `VersaiDockviewGroupActions.tsx`   | New — policy-gated maximize/restore and pop-out/redock                                                                                                                              |
+| `workspacePanelActions.ts`         | New `workspaceGroupHeaderActions` policy helper; collapsed height uses the shared constant                                                                                          |
+| `buildDefaultDockviewLayout.ts`    | Four `40` literals replaced with `WORKSPACE_COLLAPSED_STRIP_PX`                                                                                                                     |
+| `popout_index.tsx`                 | Keeps both Dockview theme classes in sync on bootstrap, theme sync, and container attach                                                                                            |
+| `ipc/handlers/workspacePopouts.ts` | Removed the bogus `_event` parameter from three handlers                                                                                                                            |
+| `App.tsx`                          | Passes `isDark` to `DockviewWorkspace`                                                                                                                                              |
+
+### Divergences from the ticket plan
+
+- **Radius comes from the upstream spaced contract, not `--radius`.** The plan said to align
+  `--dv-border-radius` with VersAI `--radius` (`0.375rem` / 6px). Inheriting the spaced class gives
+  12px group / 8px tab radius instead. Clamping to 6px would have lost the visual identity the
+  ticket exists to adopt, and would have meant re-declaring ~40 lines of upstream descendant rules
+  locally. The spaced class is inherited as-is and only colour is overridden.
+- **Tab-strip surface mapping was rebuilt after the first screenshot pass.** The initial mapping
+  put the strip on `--background-secondary` and the active tab on `--background-elevated`, which
+  made the active pill nearly invisible in dark mode (`#161b22` vs `#11151a`). It now mirrors the
+  upstream spaced idiom: the strip shares the group surface and the selected tab is a contrasting
+  `--background-tertiary` pill.
+- **The active-tab accent bar was repositioned, not removed.** At `left/right: 25%` it rendered as
+  an underline of the tab title. It now insets by the tab radius so it spans the pill.
+- **Three defects were fixed that the ticket did not anticipate** — see plan steps 7–9.
+
+### Defects found while verifying
+
+1. **Dead CSS selectors (pre-existing).** `dockviewTheme.css` targeted `.tabs-container .tab`.
+   Dockview 8.x prefixes every class with `dv-`; `rg -c "\.tabs-container[ .,:{>]"` returns **0**
+   matches in `dockview.css` against 51 for `.dv-tabs-container`. Those rules had never applied.
+   Also removed two non-existent variables (`--dv-background-color`,
+   `--dv-overlay-background-color`) and replaced them with the real
+   `--dv-drag-over-background-color` / `--dv-drag-over-border-color` / `--dv-edge-dock-indicator-color`.
+2. **Pop-out theme class (see plan step 8).** `getDockviewTheme`
+   (`dockview-core.noStyle.js:512-526`) returns the _first_ class matching `dockview-theme-`, and
+   `PopoutWindow` applies exactly that one string (`:14065`). `updateTheme` (`:17952`) refreshes only
+   the main shell. So a two-class theme name silently dropped the VersAI token class in pop-outs.
+3. **Pop-out IPC payloads (pre-existing, see plan step 9).** Proven by instrumentation: before the
+   fix the pop-out logged `onThemeSync fired: undefined`; after, `onThemeSync fired: dark`.
+4. **Global vs per-group maximize state (self-review, in the new component).** The first cut of
+   `VersaiDockviewGroupActions` read `containerApi.hasMaximizedGroup()`, which is true whenever
+   _any_ group is maximized. Every other group's control would have been labelled "Restore" and
+   clicking it would have un-maximized the unrelated group. `isMaximized()` is per-group
+   (`dockview-core.noStyle.js:11197-11200` → `accessor.isMaximizedGroup(this._group)`), so state
+   now comes from `api.isMaximized()` and the toggle delegates to `maximizeWorkspacePanel`, which
+   acts on the panel's own group.
+5. **Dead maximize control outside the grid (self-review).** `maximize()` returns early unless
+   `location.type === 'grid'` (`dockview-core.noStyle.js:11194-11196`), so a floating or popped-out
+   group would have shown a maximize button that did nothing. Maximize is now gated on the grid
+   location, which also means a floating `live-transcript` group renders no actions at all.
+
+### Verification evidence
+
+Gates:
+
+```
+npm run typecheck   → 0 errors
+npm run lint        → 0 errors, 0 warnings
+npm test            → 416 suites passed, 2770 passed / 1 skipped, 0 failed
+```
+
+New tests: `tests/unit/versaiDockviewTheme.test.ts` (11), `versaiDockviewGroupActions.test.tsx`
+(16), `workspacePopoutHandlers.test.ts` (6). Existing `dockviewWorkspace` and
+`workspacePanelActions` suites updated to import `WORKSPACE_COLLAPSED_STRIP_PX` instead of asserting
+the literal `40`.
+
+Runtime evidence, captured by launching the built app under Playwright and driving the real theme
+control (harness deleted afterwards):
+
+- Dark and light passes both render rounded group cards on a recessed canvas with gutters, a
+  contrasting active-tab pill, and two header icons per group. `live-transcript` shows **one** icon
+  (no pop-out), confirming registry policy reaches the UI.
+- Pop-out theme sync, via the new header pop-out button:
+
+```
+light : container="dv-popout-window dockview-theme-versai dv-dockview dockview-theme-light-spaced" root=light canvas=rgb(255,255,255)
+dark  : container="dv-popout-window dockview-theme-versai dv-dockview dockview-theme-abyss-spaced" root=dark  canvas=rgb(17,21,26)
+light : container="… dockview-theme-light-spaced" root=light canvas=rgb(255,255,255)
+```
+
+Both classes are present and the stale spaced class is removed on every flip.
+
+E2E (`tests/e2e/workspace-viewport.test.ts`) — the density risk the design review flagged is clear:
+
+```
+✓ 1024x768 has no horizontal overflow
+✓ 1920x1080 has no horizontal overflow
+✓ shrinking from 1920 to the minimum has no horizontal overflow
+✓ workspace layout is restored after relaunch
+```
+
+Two tests in that file and one in `multi-document-workspace.test.ts` fail, but they fail
+**identically on the `main` baseline** with this branch stashed — a strict-mode selector ambiguity
+on the text `Library`, which now matches both the Dockview tab and the Workspace menu item. Not
+caused by this ticket; not fixed here.
