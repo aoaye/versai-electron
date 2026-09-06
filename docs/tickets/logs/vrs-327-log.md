@@ -414,7 +414,7 @@ Two independent reviewers ran against the full branch diff after iteration 2.
 | Reviewer         | Focus                                                                        | Verdict                                                                     |
 | ---------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `generalPurpose` | UX, Correctness, Edge cases, Performance, Testing, Architecture, Consistency | Performance and Architecture **PASS**; five dimensions **CHANGES_REQUIRED** |
-| `bugbot`         | Defect-first review of the branch diff                                       | See below                                                                   |
+| `bugbot`         | Defect-first review of the branch diff                                       | Ran against `692b39d`; outcome recorded below once reported                 |
 
 The reviewer re-ran every gate itself, reproduced the `lyricEvidenceMatcher` flake and confirmed
 it passes 15/15 in isolation, and independently proved three of the iteration-2 fixes non-vacuous
