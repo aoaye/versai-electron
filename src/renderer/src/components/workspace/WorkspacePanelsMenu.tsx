@@ -4,7 +4,8 @@ import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
 import { Button, Dropdown, type DropdownItem } from '../ui'
 import {
   listWorkspaceMenuEntries,
-  workspaceActivePanelActions
+  workspaceActivePanelActions,
+  type WorkspaceGroupLocation
 } from '../../workspace/workspacePanelActions'
 
 export interface WorkspacePanelsMenuProps {
@@ -15,6 +16,8 @@ export interface WorkspacePanelsMenuProps {
   onHideActive?: () => void
   onResetLayout?: () => void
   activePanelId?: WorkspacePanelId | null
+  /** Where the active panel's group lives; gates maximize (VRS-327). */
+  activePanelLocation?: WorkspaceGroupLocation | null
   /** Compact icon-only trigger for dense headers. */
   iconOnly?: boolean
 }
@@ -32,10 +35,14 @@ export function WorkspacePanelsMenu({
   onHideActive,
   onResetLayout,
   activePanelId = null,
+  activePanelLocation = null,
   iconOnly = false
 }: WorkspacePanelsMenuProps): React.JSX.Element {
   const present = useMemo(() => new Set(presentIds), [presentIds])
-  const activeActions = useMemo(() => workspaceActivePanelActions(activePanelId), [activePanelId])
+  const activeActions = useMemo(
+    () => workspaceActivePanelActions(activePanelId, activePanelLocation),
+    [activePanelId, activePanelLocation]
+  )
 
   const items: DropdownItem[] = useMemo(() => {
     const panelItems: DropdownItem[] = listWorkspaceMenuEntries(present).map((entry) => ({

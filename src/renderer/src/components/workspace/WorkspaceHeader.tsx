@@ -14,6 +14,7 @@ import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
 import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
+import type { WorkspaceGroupLocation } from '../../workspace/workspacePanelActions'
 import { Button, Dropdown, Input, SegmentedControl } from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
@@ -91,6 +92,8 @@ export interface WorkspaceHeaderProps {
   /** Present Dockview panel ids for the Workspace / Panels menu (VRS-192). */
   workspacePresentPanelIds?: readonly WorkspacePanelId[]
   workspaceActivePanelId?: WorkspacePanelId | null
+  /** Where the active panel's group lives; gates maximize (VRS-327). */
+  workspaceActivePanelLocation?: WorkspaceGroupLocation | null
   onSelectWorkspacePanel?: (id: WorkspacePanelId) => void
   onMaximizeActiveWorkspacePanel?: () => void
   onFloatActiveWorkspacePanel?: () => void
@@ -172,6 +175,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   layoutViewControlsEnabled = true,
   workspacePresentPanelIds,
   workspaceActivePanelId = null,
+  workspaceActivePanelLocation = null,
   onSelectWorkspacePanel,
   onMaximizeActiveWorkspacePanel,
   onFloatActiveWorkspacePanel,
@@ -487,6 +491,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           presentIds={workspacePresentPanelIds ?? []}
           onSelectPanel={onSelectWorkspacePanel}
           activePanelId={workspaceActivePanelId}
+          activePanelLocation={workspaceActivePanelLocation}
           onMaximizeActive={onMaximizeActiveWorkspacePanel}
           onFloatActive={onFloatActiveWorkspacePanel}
           onHideActive={onHideActiveWorkspacePanel}

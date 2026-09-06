@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { ArrowsIn, ArrowsOut, ArrowSquareOut } from '@phosphor-icons/react'
-import { maximizeWorkspacePanel, workspaceGroupHeaderActions } from './workspacePanelActions'
+import {
+  maximizeWorkspacePanel,
+  workspaceGroupHeaderActions,
+  type WorkspaceGroupLocation
+} from './workspacePanelActions'
 
 /**
  * Group tab-strip actions (VRS-327): maximize/restore and pop-out/redock.
@@ -20,7 +24,6 @@ export function VersaiDockviewGroupActions({
   // Per-group, not containerApi.hasMaximizedGroup(): that is true whenever *any*
   // group is maximized, which would mislabel every other group's control.
   const [isMaximized, setIsMaximized] = useState(() => api.isMaximized())
-  const [locationType, setLocationType] = useState(() => api.location.type)
 
   useEffect(() => {
     const disposables = [
@@ -28,7 +31,6 @@ export function VersaiDockviewGroupActions({
         setIsMaximized(api.isMaximized())
       }),
       api.onDidLocationChange(() => {
-        setLocationType(api.location.type)
         setIsMaximized(api.isMaximized())
       })
     ]
@@ -51,8 +53,10 @@ export function VersaiDockviewGroupActions({
     void containerApi.addPopoutGroup(group)
   }, [api, containerApi, group])
 
+  // Dockview supplies `location` and re-renders header actions when it changes;
+  // `api` is read at render time, so neither needs its own state.
   // Edge (auto-hide) groups have no room for actions; the demo omits them too.
-  const resolvedLocation = location?.type ?? locationType
+  const resolvedLocation = (location?.type ?? api.location.type) as WorkspaceGroupLocation
   if (resolvedLocation === 'edge') return null
 
   // Registry policy *and* the location gate both come from the shared helper, so

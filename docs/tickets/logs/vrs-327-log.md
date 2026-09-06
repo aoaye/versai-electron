@@ -111,17 +111,17 @@ test path.
 
 ### What shipped
 
-| File                               | Change                                                                                                                                                                              |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `versaiDockviewTheme.ts`           | `createVersaiDockviewTheme(isDark)` composes `themeAbyssSpaced` / `themeLightSpaced`; adds `versaiDockviewThemeClasses`, `syncDockviewThemeClasses`, `WORKSPACE_COLLAPSED_STRIP_PX` |
-| `dockviewTheme.css`                | Spaced surface mapping, transparent separators, drag-over tokens, shared tab-strip icon-button chrome                                                                               |
-| `DockviewWorkspace.tsx`            | Reactive `isDark` theme, `singleTabMode` removed, outer host frame removed, `rightHeaderActionsComponent` wired                                                                     |
-| `VersaiDockviewGroupActions.tsx`   | New — policy-gated maximize/restore and pop-out/redock                                                                                                                              |
-| `workspacePanelActions.ts`         | New `workspaceGroupHeaderActions` policy helper; collapsed height uses the shared constant                                                                                          |
-| `buildDefaultDockviewLayout.ts`    | Four `40` literals replaced with `WORKSPACE_COLLAPSED_STRIP_PX`                                                                                                                     |
-| `popout_index.tsx`                 | Keeps both Dockview theme classes in sync on bootstrap, theme sync, and container attach                                                                                            |
-| `ipc/handlers/workspacePopouts.ts` | Removed the bogus `_event` parameter from three handlers                                                                                                                            |
-| `App.tsx`                          | Passes `isDark` to `DockviewWorkspace`                                                                                                                                              |
+| File                               | Change                                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `versaiDockviewTheme.ts`           | `createVersaiDockviewTheme(isDark)` composes `themeAbyssSpaced` / `themeLightSpaced`; adds `versaiDockviewThemeClasses` and `syncDockviewThemeClasses` |
+| `dockviewTheme.css`                | Spaced surface mapping, transparent separators, drag-over tokens, shared tab-strip icon-button chrome                                                  |
+| `DockviewWorkspace.tsx`            | Reactive `isDark` theme, `singleTabMode` removed, outer host frame removed, `rightHeaderActionsComponent` wired                                        |
+| `VersaiDockviewGroupActions.tsx`   | New — policy-gated maximize/restore and pop-out/redock                                                                                                 |
+| `workspacePanelActions.ts`         | New `workspaceGroupHeaderActions` policy helper and `canMaximizeWorkspacePanel` location gate                                                          |
+| `popoutThemeController.ts`         | New — pop-out theme application, extracted from the bootstrap so it is testable                                                                        |
+| `popout_index.tsx`                 | Reduced to wiring; the controller keeps both Dockview theme classes in sync and follows OS scheme changes                                              |
+| `ipc/handlers/workspacePopouts.ts` | Removed the bogus `_event` parameter from three handlers                                                                                               |
+| `App.tsx`                          | Passes `isDark` to `DockviewWorkspace`                                                                                                                 |
 
 ### Divergences from the ticket plan
 
@@ -175,10 +175,13 @@ npm run lint        → 0 errors, 0 warnings
 npm test            → 416 suites passed, 2770 passed / 1 skipped, 0 failed
 ```
 
-New tests: `tests/unit/versaiDockviewTheme.test.ts` (11), `versaiDockviewGroupActions.test.tsx`
-(16), `workspacePopoutHandlers.test.ts` (6). Existing `dockviewWorkspace` and
-`workspacePanelActions` suites updated to import `WORKSPACE_COLLAPSED_STRIP_PX` instead of asserting
-the literal `40`.
+New tests: `tests/unit/versaiDockviewTheme.test.ts` (10), `versaiDockviewGroupActions.test.tsx`
+(16), `workspacePopoutHandlers.test.ts` (6).
+
+> Corrected after review iteration 2: this table originally credited a
+> `WORKSPACE_COLLAPSED_STRIP_PX` constant and four replaced `40` literals. That change was
+> withdrawn as inert — see "Withdrawn" under iteration 2 — and `buildDefaultDockviewLayout.ts`
+> is unchanged from `main`.
 
 Runtime evidence, captured by launching the built app under Playwright and driving the real theme
 control (harness deleted afterwards):
@@ -377,8 +380,8 @@ latency budget of 15ms and measuring 17.7ms. It passes 15/15 in isolation, and t
 touches nothing it imports — a load-sensitive flake under full-suite parallelism, the same
 class as the `DisplayTemplateEditor` timeout noted in iteration 1.
 
-New tests (25 across 3 files), all confirmed non-vacuous by reverting the fix and watching
-them fail:
+New tests — 19 added and 1 removed across 6 files — each confirmed non-vacuous by reverting
+the corresponding fix and watching them fail:
 
 | File                                       | Covers                                                                                                                                                                        |
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -403,3 +406,141 @@ Screenshots captured in both schemes at that size (`test-results/vrs327-min-1024
 each of the six groups shows its tab strip, its header actions, and readable content. The
 dark capture was taken by clicking the header theme control, which also demonstrates the
 live theme swap with no reload.
+
+## Implementation Review — iteration 3
+
+Two independent reviewers ran against the full branch diff after iteration 2.
+
+| Reviewer         | Focus                                                                        | Verdict                                                                     |
+| ---------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `generalPurpose` | UX, Correctness, Edge cases, Performance, Testing, Architecture, Consistency | Performance and Architecture **PASS**; five dimensions **CHANGES_REQUIRED** |
+| `bugbot`         | Defect-first review of the branch diff                                       | See below                                                                   |
+
+The reviewer re-ran every gate itself, reproduced the `lyricEvidenceMatcher` flake and confirmed
+it passes 15/15 in isolation, and independently proved three of the iteration-2 fixes non-vacuous
+by reverting them. Six of the eight iteration-1 items were confirmed genuinely fixed. Two findings
+were new, and one iteration-1 item turned out to be only half done.
+
+### The blocking finding: the location gate never reached the menus
+
+Iteration 2 claimed the maximize location gate was applied to "all four surfaces". It was applied
+to the shared predicate and to three surfaces. The two menus call
+`workspaceActivePanelActions(activePanelId)` with **one argument**, so `location` fell back to its
+`= 'grid'` default and `canMaximize` collapsed to exactly the pre-fix `def.maximizable`. Floating
+Agenda and opening the Workspace menu still offered an enabled Maximize that did nothing.
+
+The optional parameter with a permissive default is what allowed this: adding it changed no call
+site and produced no error. So the fix is not just to pass the value but to remove the default —
+`location` is now **required** on `canMaximizeWorkspacePanel`,
+`describeWorkspaceTabContextMenu`, `workspaceActivePanelActions`, and
+`workspaceGroupHeaderActions`. Making it required immediately surfaced both missing call sites as
+compile errors, which is the property that keeps a fifth surface from repeating this.
+
+One correction to the review: it reported `WorkspacePanelsMenu` as "not mounted anywhere". It is —
+`WorkspaceHeader.tsx:486` renders it, and `App.tsx` renders `WorkspaceHeader`. So **both** menus
+were live and both were affected, not one.
+
+Plumbing the value needed a small widening of `onActivePanelChange` to `(panelId, location)`.
+Reporting it only on active-panel change would have been wrong: floating or popping out a group
+changes its location while the active panel stays the same. It is therefore also re-reported on
+`onDidLayoutChange`, deduped against the last reported pair so wiring it to a frequent event does
+not churn `App` state.
+
+Acceptance criterion "Maximize is offered only where Dockview can perform it, consistently across
+the group header, the tab context menu, and the Workspace menu" is delivered as of this iteration,
+not the last.
+
+**Test.** The iteration-2 test named after this surface never rendered it — it called
+`workspaceActivePanelActions('service-flow', 'floating')` directly, passing the one argument the
+menu never passed. `tests/unit/workspaceMenu.test.tsx` now renders both menus with a floating
+active panel and asserts the Maximize item is `aria-disabled`. Radix opens on `pointerdown`, which
+jsdom cannot synthesise, so the menus are opened with `Enter`; Radix omits `aria-disabled`
+entirely when an item is enabled, so the helper compares against `=== 'true'` rather than
+expecting `"false"`. Confirmed non-vacuous by restoring the one-argument call at both sites: 3 of
+the 6 tests fail.
+
+### Dockview popups had lost their edges
+
+`--dv-group-view-background-color` had been repurposed as the recessed canvas, with `.dv-groupview`
+and `.dv-content-container` overridden back to an elevated surface. But upstream uses that variable
+in nine rules, and the two overrides covered only the two that were checked. The reachable casualty
+was `.dv-tabs-overflow-container` (`dockview.css:622-631`), which takes its background from that
+variable and its `1px` border from `--dv-tab-divider-color` — set to `transparent` here so in-strip
+tabs are separated by gutters rather than hairlines. The tab-overflow popup was therefore painted
+canvas-dark, borderless, over a group card: an edgeless panel at roughly 1.1:1 contrast. Its item
+separators had gone the same way.
+
+Patching that one selector would have left the same latent trap for the other consumers. Instead the
+variable keeps its upstream meaning — an elevated surface for group cards and every popup that
+borrows it — and the canvas is painted by an explicit `.dv-dockview` rule. The redundant
+`.dv-groupview` background override is gone; its border remains. The overflow popup then gets its
+own lifted surface, border, and shadow so it reads as a menu, and `--dv-context-menu-background-color`
+is mapped so the keyboard-docking hint follows.
+
+While adding that rule the first attempt targeted `.dv-tab-title-tooltip`, which does not exist in
+8.2.0 — the class is `.dv-keyboard-docking-hint`. Caught before commit by checking the class against
+the stylesheet, which is the same dead-selector mistake this ticket already fixed once.
+
+Verified at 1024x768 with the popup open:
+
+|                           | Before                   | After                             |
+| ------------------------- | ------------------------ | --------------------------------- |
+| Popup background vs group | canvas over card, ~1.1:1 | `--background-tertiary` over card |
+| Popup border              | `transparent`            | `1px` `--border-subtle`           |
+| Popup shadow              | none                     | `0 8px 24px rgba(0,0,0,.35)`      |
+
+Re-measured after the remap, since it changes every group surface: canvas `rgb(11,13,16)` vs group
+`rgb(17,21,26)` in dark, 0px overflow on both axes, 0 of 6 groups shorter than their tab strip, 0 of
+16 icon buttons under 24x24.
+
+### Smaller items
+
+- **Pop-out first paint.** `popoutThemeController` initialised `isDark = true` and painted before
+  the stored setting arrived, so on a light OS a pop-out flashed dark — and stayed dark if
+  `settings.get()` ever returned without a `theme`. It now resolves from the media query.
+- **Dead state removed.** `VersaiDockviewGroupActions` kept a `locationType` state that was only
+  ever a fallback for a prop Dockview always supplies and refreshes. Replaced with a render-time
+  read of `api.location.type`, keeping the fallback (the prop is typed optional) without the state
+  or the extra subscription work.
+- **Misleading guard.** `maximizeWorkspacePanel`'s exit path was gated on `isWorkspacePanelId`
+  under a comment saying restoring is always allowed. The guard is gone; the comment is now true.
+- **Persistence test strengthened.** It asserted only that two snapshots were different objects.
+  It now asserts `onLayoutSnapshotChange` actually fires after a header restore, which is the
+  behaviour its title claims.
+- **Log corrected.** The "What shipped" table still credited the withdrawn
+  `WORKSPACE_COLLAPSED_STRIP_PX`, and the test count read "25 across 3 files" where the real figure
+  is 19 added and 1 removed across 6 files. Both fixed, with a note marking the correction.
+
+### Deliberate decision: the two exits from Editor Focus differ
+
+The reviewer flagged that "Exit Editor Focus" restores the pre-focus snapshot while the group
+header's Restore only un-maximizes, and asked for a deliberate decision rather than an accident.
+
+Keeping the difference. "Exit Editor Focus" is a named mode, so returning the layout the operator
+had before entering it is the expected behaviour. The header control is labelled "Restore
+<panel>" — a generic un-maximize on one group. Having it silently revert the whole workspace layout
+would be a surprise well beyond what the label promises. Both routes end Editor Focus and restore
+persistence; only the named mode restores the named layout.
+
+### Left for the user to decide: VRS-279 bookkeeping on this branch
+
+The reviewer correctly notes that flipping VRS-279 to Complete (`vrs-279.md`, its log, and
+`vrs-master`) is unrelated to this ticket and sits against `github-workflow.mdc`. `main` still
+records VRS-279 as `In review` even though its code is merged, so the content is not duplicated —
+it is accurate bookkeeping on the wrong branch. Removing it means either pushing docs directly to
+`main` or opening a second PR for a status line, and both are merge-workflow choices that belong to
+the user rather than to this ticket. Left in place and raised explicitly instead of decided
+silently.
+
+### Verification — iteration 3
+
+Gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test` **417 suites / 2798
+passed**, 1 failed.
+
+The failure this run was `tests/unit/components/DisplayTemplateEditor.test.tsx` timing out at 5000ms;
+it passes 15/15 in isolation and the branch touches nothing it imports. Note that the failing suite
+**differs between runs** — `lyricEvidenceMatcher` in iteration 2, `DisplayTemplateEditor` here —
+which is itself evidence of load sensitivity under full-suite parallelism rather than a regression.
+
+New this iteration: `tests/unit/workspaceMenu.test.tsx` grows from 1 test to 6, covering both menus
+across grid / floating / popout, and confirming float stays enabled while maximize is gated.

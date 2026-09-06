@@ -9,7 +9,8 @@ import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
 import { Button, Dropdown, type DropdownItem } from '../ui'
 import {
   listWorkspaceMenuEntries,
-  workspaceActivePanelActions
+  workspaceActivePanelActions,
+  type WorkspaceGroupLocation
 } from '../../workspace/workspacePanelActions'
 import { DEFAULT_SHORTCUTS, mergeWithDefaults } from '../../../../shared/keyboardShortcuts'
 import type { KeyboardShortcuts } from '../../../../shared/types'
@@ -17,6 +18,8 @@ import type { KeyboardShortcuts } from '../../../../shared/types'
 export interface WorkspaceMenuProps {
   presentIds: readonly WorkspacePanelId[]
   activePanelId?: WorkspacePanelId | null
+  /** Where the active panel's group lives; gates maximize (VRS-327). */
+  activePanelLocation?: WorkspaceGroupLocation | null
   activeWorkflowPresetId?: string | null
   editorFocusActive?: boolean
   userPresets?: readonly WorkspaceUserPreset[]
@@ -41,6 +44,7 @@ export interface WorkspaceMenuProps {
 export function WorkspaceMenu({
   presentIds,
   activePanelId = null,
+  activePanelLocation = null,
   activeWorkflowPresetId = null,
   editorFocusActive = false,
   userPresets = [],
@@ -60,7 +64,10 @@ export function WorkspaceMenu({
 }: WorkspaceMenuProps): React.JSX.Element {
   const activeShortcuts = useMemo(() => mergeWithDefaults(shortcuts), [shortcuts])
   const present = useMemo(() => new Set(presentIds), [presentIds])
-  const activeActions = useMemo(() => workspaceActivePanelActions(activePanelId), [activePanelId])
+  const activeActions = useMemo(
+    () => workspaceActivePanelActions(activePanelId, activePanelLocation),
+    [activePanelId, activePanelLocation]
+  )
 
   const items: DropdownItem[] = useMemo(() => {
     const out: DropdownItem[] = []

@@ -31,7 +31,7 @@ export type WorkspaceGroupLocation = 'grid' | 'floating' | 'popout' | 'edge'
  */
 export function canMaximizeWorkspacePanel(
   panelId: string,
-  location: WorkspaceGroupLocation = 'grid'
+  location: WorkspaceGroupLocation | null
 ): boolean {
   if (!isWorkspacePanelId(panelId)) return false
   if (location !== 'grid') return false
@@ -67,7 +67,7 @@ export function resolveWorkspaceTabContextMenuItems(
 /** Shape-only check for tests (no live panel). */
 export function describeWorkspaceTabContextMenu(
   panelId: string,
-  location: WorkspaceGroupLocation = 'grid'
+  location: WorkspaceGroupLocation
 ): Array<string | { label: string }> {
   if (!isWorkspacePanelId(panelId)) return []
   const def = getWorkspacePanelDefinition(panelId)
@@ -189,7 +189,7 @@ export function listWorkspaceMenuEntries(presence: WorkspacePanelPresence): Arra
 /** Enablement for Panels-menu actions tied to the Dockview active panel. */
 export function workspaceActivePanelActions(
   activeId: WorkspacePanelId | null,
-  location: WorkspaceGroupLocation = 'grid'
+  location: WorkspaceGroupLocation | null
 ): {
   canMaximize: boolean
   canFloat: boolean
@@ -214,7 +214,7 @@ export function workspaceActivePanelActions(
  */
 export function workspaceGroupHeaderActions(
   activePanelId: string | undefined | null,
-  location: WorkspaceGroupLocation = 'grid'
+  location: WorkspaceGroupLocation | null
 ): {
   canMaximize: boolean
   canPopOut: boolean
@@ -254,10 +254,9 @@ export function applyLiveTranscriptVisibility(
 }
 
 export function maximizeWorkspacePanel(panel: IDockviewPanel): void {
-  // Restoring is always allowed: a maximized group reports location 'grid'
-  // anyway, but exiting must never be blocked by the entry gate.
+  // Exiting is never blocked by the entry gate: whatever let this group be
+  // maximized, the operator must be able to undo it.
   if (panel.api.isMaximized()) {
-    if (!isWorkspacePanelId(panel.id)) return
     panel.api.exitMaximized()
     return
   }

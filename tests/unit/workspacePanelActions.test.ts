@@ -68,7 +68,7 @@ describe('maximize location gate (VRS-327)', () => {
 
 describe('workspace panel actions (VRS-192)', () => {
   it('builds tab menus with maximize/float and Hide for hideable panels', () => {
-    const agenda = describeWorkspaceTabContextMenu('service-flow')
+    const agenda = describeWorkspaceTabContextMenu('service-flow', 'grid')
     expect(agenda).toContain('maximize')
     expect(agenda).toContain('float')
     expect(agenda).toContainEqual({ label: 'Hide' })
@@ -76,11 +76,11 @@ describe('workspace panel actions (VRS-192)', () => {
   })
 
   it('includes popout for eligible panels but not live transcript', () => {
-    expect(describeWorkspaceTabContextMenu('live-transcript')).not.toContain('popout')
+    expect(describeWorkspaceTabContextMenu('live-transcript', 'grid')).not.toContain('popout')
   })
 
   it('omits Hide for the required editor panel', () => {
-    const editor = describeWorkspaceTabContextMenu('editor-viewer')
+    const editor = describeWorkspaceTabContextMenu('editor-viewer', 'grid')
     expect(editor).toContain('maximize')
     expect(editor).toContain('float')
     expect(editor).not.toContainEqual({ label: 'Hide' })
@@ -150,19 +150,19 @@ describe('workspace panel actions (VRS-192)', () => {
   })
 
   it('tracks active-panel action enablement when Dockview focus changes', () => {
-    expect(workspaceActivePanelActions('editor-viewer')).toEqual({
+    expect(workspaceActivePanelActions('editor-viewer', 'grid')).toEqual({
       canMaximize: true,
       canFloat: true,
       canHide: false,
       title: 'Editor / Viewer'
     })
-    expect(workspaceActivePanelActions('service-flow')).toEqual({
+    expect(workspaceActivePanelActions('service-flow', 'grid')).toEqual({
       canMaximize: true,
       canFloat: true,
       canHide: true,
       title: 'Agenda'
     })
-    expect(workspaceActivePanelActions(null).canHide).toBe(false)
+    expect(workspaceActivePanelActions(null, 'grid').canHide).toBe(false)
   })
 
   it('applies live transcript visibility without requiring remount', () => {

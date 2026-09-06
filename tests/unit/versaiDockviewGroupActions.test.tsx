@@ -67,7 +67,7 @@ function makeProps(overrides: Overrides = {}): IDockviewHeaderActionsProps {
 
 describe('workspaceGroupHeaderActions policy (VRS-327)', () => {
   it('allows maximize and pop-out for a fully capable panel', () => {
-    expect(workspaceGroupHeaderActions('service-flow')).toEqual({
+    expect(workspaceGroupHeaderActions('service-flow', 'grid')).toEqual({
       canMaximize: true,
       canPopOut: true,
       title: 'Agenda'
@@ -75,14 +75,14 @@ describe('workspaceGroupHeaderActions policy (VRS-327)', () => {
   })
 
   it('forbids pop-out for the live transcript', () => {
-    const actions = workspaceGroupHeaderActions('live-transcript')
+    const actions = workspaceGroupHeaderActions('live-transcript', 'grid')
     expect(actions.canMaximize).toBe(true)
     expect(actions.canPopOut).toBe(false)
   })
 
   it('returns no actions for document panels and unknown ids', () => {
     for (const id of ['doc-abc123', 'not-a-panel', undefined, null]) {
-      expect(workspaceGroupHeaderActions(id)).toEqual({
+      expect(workspaceGroupHeaderActions(id, 'grid')).toEqual({
         canMaximize: false,
         canPopOut: false,
         title: null

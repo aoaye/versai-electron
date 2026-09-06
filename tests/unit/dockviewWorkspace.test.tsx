@@ -258,7 +258,10 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
  * rearrangement.
  */
 describe('Editor Focus reconciliation (VRS-327)', () => {
-  function renderWorkspace(onEditorFocusChange: jest.Mock): {
+  function renderWorkspace(
+    onEditorFocusChange: jest.Mock,
+    onLayoutSnapshotChange?: jest.Mock
+  ): {
     controllerRef: { current: DockviewWorkspaceController | null }
   } {
     const controllerRef: { current: DockviewWorkspaceController | null } = { current: null }
@@ -268,6 +271,7 @@ describe('Editor Focus reconciliation (VRS-327)', () => {
           onControllerReady={(c) => {
             controllerRef.current = c
           }}
+          onLayoutSnapshotChange={onLayoutSnapshotChange}
           onEditorFocusChange={onEditorFocusChange}
           panels={{
             'service-flow': <div>Agenda panel</div>,
@@ -311,7 +315,8 @@ describe('Editor Focus reconciliation (VRS-327)', () => {
 
   it('resumes persisting the operator layout after a header restore', async () => {
     const onEditorFocusChange = jest.fn()
-    const { controllerRef } = renderWorkspace(onEditorFocusChange)
+    const onLayoutSnapshotChange = jest.fn()
+    const { controllerRef } = renderWorkspace(onEditorFocusChange, onLayoutSnapshotChange)
     await waitFor(() => {
       expect(controllerRef.current).toBeTruthy()
       expect(screen.getByTestId('workspace-panel-editor-viewer')).toBeTruthy()
@@ -322,6 +327,7 @@ describe('Editor Focus reconciliation (VRS-327)', () => {
     })
     // While focused, the layout to persist is the pre-focus snapshot.
     const focusedSnapshot = controllerRef.current?.captureWorkingLayoutSnapshot()
+    onLayoutSnapshotChange.mockClear()
 
     const restore = await waitFor(() => screen.getByLabelText('Restore Editor / Viewer'))
     act(() => {
@@ -331,7 +337,12 @@ describe('Editor Focus reconciliation (VRS-327)', () => {
       expect(controllerRef.current?.isEditorFocusActive()).toBe(false)
     })
 
-    // After restoring, it must be the live layout again, not the stale snapshot.
+    // Persistence must actually resume, not merely be un-suppressed.
+    await waitFor(() => {
+      expect(onLayoutSnapshotChange).toHaveBeenCalled()
+    })
+
+    // And the layout offered for saving is the live one, not the stale snapshot.
     const liveSnapshot = controllerRef.current?.captureWorkingLayoutSnapshot()
     expect(liveSnapshot).toBeTruthy()
     expect(liveSnapshot).not.toBe(focusedSnapshot)

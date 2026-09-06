@@ -42,7 +42,8 @@ import {
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
   maximizeWorkspacePanel,
-  resolveWorkspaceTabContextMenuItems
+  resolveWorkspaceTabContextMenuItems,
+  type WorkspaceGroupLocation
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
 import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
@@ -84,7 +85,14 @@ export interface DockviewWorkspaceProps {
   onLayoutSnapshotChange?: (snapshot: WorkspaceLayoutSnapshot) => void
   onControllerReady?: (controller: DockviewWorkspaceController | null) => void
   onPresenceChange?: (presentIds: WorkspacePanelId[]) => void
-  onActivePanelChange?: (panelId: WorkspacePanelId | null) => void
+  /**
+   * Active panel and where its group currently lives. The location is needed
+   * because maximize is only possible for groups docked in the grid (VRS-327).
+   */
+  onActivePanelChange?: (
+    panelId: WorkspacePanelId | null,
+    location: WorkspaceGroupLocation | null
+  ) => void
   /** Fires when Editor Focus ends outside `toggleEditorFocus` (VRS-327). */
   onEditorFocusChange?: (active: boolean) => void
   /** When false, document panel close/hide is blocked (VRS-198). */
@@ -150,6 +158,25 @@ export function DockviewWorkspace({
       onPresenceChange?.(collectPresentIds(api))
     },
     [onPresenceChange]
+  )
+
+  const lastActiveReportRef = useRef<{
+    id: WorkspacePanelId | null
+    location: WorkspaceGroupLocation | null
+  }>({ id: null, location: null })
+
+  /** Deduped, so wiring this to layout changes does not churn consumers. */
+  const reportActivePanel = useCallback(
+    (api: DockviewApi) => {
+      const panel = api.activePanel
+      const id = panel && isWorkspacePanelId(panel.id) ? (panel.id as WorkspacePanelId) : null
+      const location = panel ? (panel.api.location.type as WorkspaceGroupLocation) : null
+      const previous = lastActiveReportRef.current
+      if (previous.id === id && previous.location === location) return
+      lastActiveReportRef.current = { id, location }
+      onActivePanelChange?.(id, location)
+    },
+    [onActivePanelChange]
   )
 
   const clearPersistTimer = useCallback(() => {
@@ -431,13 +458,16 @@ export function DockviewWorkspace({
         schedulePersist(api)
       }),
       api.onDidLayoutChange(() => {
+        // Also re-reports the active panel: floating or popping out its group
+        // changes the location without changing which panel is active.
+        reportActivePanel(api)
         schedulePersist(api)
       }),
       api.onDidActivePanelChange((ev) => {
+        reportActivePanel(api)
         const panel = ev.panel
         const panelId =
           panel && isWorkspacePanelId(panel.id) ? (panel.id as WorkspacePanelId) : null
-        onActivePanelChange?.(panelId)
         if (!panelId) return
         requestAnimationFrame(() => {
           focusWorkspacePanelContent(panelId, hostRef.current)
@@ -462,7 +492,7 @@ export function DockviewWorkspace({
   }, [
     apiEpoch,
     publishPresence,
-    onActivePanelChange,
+    reportActivePanel,
     schedulePersist,
     clearEditorFocusState,
     onEditorFocusChange

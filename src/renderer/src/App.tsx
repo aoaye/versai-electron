@@ -94,6 +94,7 @@ import { finalizeDocumentSessionClose } from './documents/documentSessionLifecyc
 import { useWorkspacePopoutSync } from './workspace/useWorkspacePopoutSync'
 import type { WorkspacePopoutPersistedMeta } from '../../shared/workspacePopoutBounds'
 import type { WorkspacePanelId } from '../../shared/workspacePanels'
+import type { WorkspaceGroupLocation } from './workspace/workspacePanelActions'
 import { WORKSPACE_PANEL_IDS } from '../../shared/workspacePanels'
 import type { WorkspaceLayoutSnapshot } from '../../shared/workspaceLayoutSnapshot'
 import {
@@ -308,6 +309,8 @@ function App(): React.JSX.Element {
   const [workspaceActivePanelId, setWorkspaceActivePanelId] = useState<WorkspacePanelId | null>(
     'editor-viewer'
   )
+  const [workspaceActivePanelLocation, setWorkspaceActivePanelLocation] =
+    useState<WorkspaceGroupLocation | null>('grid')
   const [outputPreviewVisible, setOutputPreviewVisible] = useState(true)
   const [editorFocusActive, setEditorFocusActive] = useState(false)
   const handleDockviewControllerReady = useCallback(
@@ -342,9 +345,13 @@ function App(): React.JSX.Element {
       setOutputPreviewVisible(controller.isOutputPreviewVisible())
     }
   }, [])
-  const handleWorkspaceActivePanelChange = useCallback((id: WorkspacePanelId | null) => {
-    setWorkspaceActivePanelId(id)
-  }, [])
+  const handleWorkspaceActivePanelChange = useCallback(
+    (id: WorkspacePanelId | null, location: WorkspaceGroupLocation | null) => {
+      setWorkspaceActivePanelId(id)
+      setWorkspaceActivePanelLocation(location)
+    },
+    []
+  )
 
   // --- Global Zustand Stores ---
   const {
@@ -2056,6 +2063,7 @@ function App(): React.JSX.Element {
             <WorkspaceMenu
               presentIds={workspacePresentPanelIds}
               activePanelId={workspaceActivePanelId}
+              activePanelLocation={workspaceActivePanelLocation}
               activeWorkflowPresetId={activeWorkflowPresetId}
               editorFocusActive={editorFocusActive}
               userPresets={workspaceUserPresets}
@@ -2114,6 +2122,7 @@ function App(): React.JSX.Element {
           onDeleteWorkflowPreset={handleDeleteWorkflowPreset}
           workspacePresentPanelIds={workspacePresentPanelIds}
           workspaceActivePanelId={workspaceActivePanelId}
+          workspaceActivePanelLocation={workspaceActivePanelLocation}
           onSelectWorkspacePanel={handleSelectWorkspacePanel}
           onMaximizeActiveWorkspacePanel={handleMaximizeActiveWorkspacePanel}
           onFloatActiveWorkspacePanel={handleFloatActiveWorkspacePanel}

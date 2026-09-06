@@ -27,7 +27,6 @@ export function createPopoutThemeController(
 ): PopoutThemeController {
   const doc = win.document
   let setting: PopoutThemeSetting = 'system'
-  let isDark = true
 
   const schemeQuery =
     typeof win.matchMedia === 'function' ? win.matchMedia(SYSTEM_DARK_QUERY) : null
@@ -36,6 +35,11 @@ export function createPopoutThemeController(
     if (theme === 'system') return schemeQuery?.matches ?? true
     return theme === 'dark'
   }
+
+  // Resolved, not assumed dark: the first paint happens before the stored
+  // setting arrives over IPC, and on a light OS a hardcoded default would flash
+  // dark chrome — or stay dark for good if no setting is ever delivered.
+  let isDark = resolveIsDark('system')
 
   const paint = (): void => {
     doc.documentElement.classList.toggle('dark', isDark)

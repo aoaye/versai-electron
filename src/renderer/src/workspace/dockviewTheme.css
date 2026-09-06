@@ -6,8 +6,12 @@
  */
 
 .dockview-theme-versai {
-  /* Canvas behind the group cards. */
-  --dv-group-view-background-color: var(--background);
+  /*
+   * Surface for group cards. Upstream also borrows this for the tab-overflow
+   * popup, tab tooltips, edge peek, and floating containers, so it must stay an
+   * elevated surface; the workspace canvas is painted separately below.
+   */
+  --dv-group-view-background-color: var(--background-elevated);
 
   /*
    * Mirrors the upstream spaced mapping: the tab strip shares the group's
@@ -38,14 +42,20 @@
   /* Gutters separate groups, so hairline dividers would double the seam. */
   --dv-separator-border: transparent;
   --dv-tab-divider-color: transparent;
+  --dv-context-menu-background-color: var(--background-tertiary);
 
   /* Group surface sits above the workspace canvas. */
   --dv-floating-group-border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
-/* Each group is a card on the workspace canvas. */
+/* The recessed canvas the group cards sit on. */
+.dockview-theme-versai.dv-dockview,
+.dockview-theme-versai .dv-dockview {
+  background-color: var(--background);
+}
+
+/* Each group is a card on that canvas. */
 .dockview-theme-versai .dv-groupview {
-  background-color: var(--background-elevated);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
@@ -127,4 +137,29 @@
 .dockview-theme-versai .dv-tabs-container .dv-tab:focus-visible {
   outline: 2px solid var(--action-primary, #5c7cff);
   outline-offset: -2px;
+}
+
+/*
+ * The tab-overflow popup takes its border and item separators from
+ * --dv-tab-divider-color, which is transparent here so in-strip tabs are
+ * separated by gutters rather than hairlines. It opens over a group card, so it
+ * needs its own edge and a lifted surface to read as a menu.
+ */
+.dockview-theme-versai .dv-tabs-overflow-container {
+  background-color: var(--background-tertiary);
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+  box-shadow: var(--dv-floating-box-shadow);
+}
+
+.dockview-theme-versai .dv-tabs-overflow-container .dv-tab:not(:last-child) {
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+.dockview-theme-versai .dv-tabs-overflow-container input {
+  border-bottom-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
+}
+
+/* The keyboard-docking hint borrows the divider colour for its border too. */
+.dockview-theme-versai .dv-keyboard-docking-hint {
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
