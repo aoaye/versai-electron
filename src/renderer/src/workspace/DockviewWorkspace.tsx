@@ -42,7 +42,6 @@ import {
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
   maximizeWorkspacePanel,
-  resolveWorkspaceTabContextMenuItems,
   type WorkspaceGroupLocation
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
@@ -598,12 +597,6 @@ export function DockviewWorkspace({
     [hidePanel]
   )
 
-  const getTabContextMenuItems = useCallback(
-    (params: { panel: IDockviewPanel }) =>
-      resolveWorkspaceTabContextMenuItems(params.panel, hidePanel),
-    [hidePanel]
-  )
-
   return (
     <WorkspacePanelsContext.Provider value={panels}>
       {/* Rounding and elevation belong to each group (spaced theme), not an outer frame. */}
@@ -620,9 +613,7 @@ export function DockviewWorkspace({
           defaultTabComponent={defaultTabComponent}
           rightHeaderActionsComponent={VersaiDockviewGroupActions}
           onReady={onReady}
-          getTabContextMenuItems={getTabContextMenuItems}
           floatingGroupBounds="boundedWithinViewport"
-          keyboardNavigation
         />
       </div>
     </WorkspacePanelsContext.Provider>

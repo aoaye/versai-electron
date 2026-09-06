@@ -4,6 +4,7 @@
  */
 
 import type { DockviewApi } from 'dockview-react'
+import { DEFAULT_PANEL_STATES } from '../../../shared/panelStates'
 import type { PanelStates } from '../../../shared/types'
 import {
   defaultWorkspacePanelPlacement,
@@ -21,6 +22,12 @@ export type BuildDefaultDockviewLayoutOptions = {
   /** Legacy pane collapse/size hints (migration). */
   panelStates?: PanelStates
 }
+
+/** First-run proportions as a share of the Dockview viewport. */
+const DEFAULT_LAYOUT_LEFT_WIDTH_PCT = DEFAULT_PANEL_STATES.left.sizePct
+/** Half the legacy 24% right column — compact output preview on the right. */
+const DEFAULT_LAYOUT_OUTPUT_WIDTH_PCT = DEFAULT_PANEL_STATES.right.sizePct / 2
+const DEFAULT_LAYOUT_MEDIA_HEIGHT_PCT = DEFAULT_PANEL_STATES.bottom.sizePct
 
 function addOnce(
   api: DockviewApi,
@@ -46,6 +53,10 @@ function addOnce(
 
 /**
  * Deterministic default layout matching the pre-Dockview workspace regions.
+ *
+ * Panel add order matters for Dockview's grid: anchor the left stack first so it
+ * spans the full workspace height, then place editor / output on the right, with
+ * media below the editor column only (not under the left stack).
  */
 export function buildDefaultDockviewLayout(
   api: DockviewApi,
@@ -65,7 +76,17 @@ export function buildDefaultDockviewLayout(
     ...placement.bottom
   ])
 
-  addOnce(api, 'editor-viewer')
+  const [leftTop, leftMid, leftBottom] = leftOrder as [
+    WorkspacePanelId,
+    WorkspacePanelId,
+    WorkspacePanelId
+  ]
+
+  addOnce(api, leftTop)
+  addOnce(api, 'editor-viewer', {
+    referencePanel: leftTop,
+    direction: 'right'
+  })
   addOnce(api, 'output-preview', {
     referencePanel: 'editor-viewer',
     direction: 'right'
@@ -73,16 +94,6 @@ export function buildDefaultDockviewLayout(
   addOnce(api, 'media-browser', {
     referencePanel: 'editor-viewer',
     direction: 'below'
-  })
-
-  const [leftTop, leftMid, leftBottom] = leftOrder as [
-    WorkspacePanelId,
-    WorkspacePanelId,
-    WorkspacePanelId
-  ]
-  addOnce(api, leftTop, {
-    referencePanel: 'editor-viewer',
-    direction: 'left'
   })
   addOnce(api, leftMid, {
     referencePanel: leftTop,
@@ -96,6 +107,8 @@ export function buildDefaultDockviewLayout(
   const panelStates = options.panelStates
   if (panelStates) {
     applyLegacySizeHints(api, panelStates)
+  } else {
+    applyDefaultSizeHints(api)
   }
 
   const live = api.getPanel('live-transcript') ?? liveOrBottom
@@ -108,6 +121,30 @@ export function buildDefaultDockviewLayout(
     live.api.setSize({ height: 40 })
   } else if (liveDef.defaultCollapsed) {
     live.api.setSize({ height: 40 })
+  }
+}
+
+function applyDefaultSizeHints(api: DockviewApi): void {
+  const width = api.width || 1200
+  const height = api.height || 800
+  const preview = api.getPanel('output-preview')
+  const media = api.getPanel('media-browser')
+  const leftTop = api.getPanel('service-flow') ?? api.getPanel('library-browser')
+
+  if (preview) {
+    preview.api.setSize({
+      width: Math.round((width * DEFAULT_LAYOUT_OUTPUT_WIDTH_PCT) / 100)
+    })
+  }
+  if (media) {
+    media.api.setSize({
+      height: Math.round((height * DEFAULT_LAYOUT_MEDIA_HEIGHT_PCT) / 100)
+    })
+  }
+  if (leftTop) {
+    leftTop.api.setSize({
+      width: Math.round((width * DEFAULT_LAYOUT_LEFT_WIDTH_PCT) / 100)
+    })
   }
 }
 

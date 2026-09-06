@@ -10,12 +10,17 @@ import { createPopoutThemeController } from './workspace/popoutThemeController'
 
 const theme = createPopoutThemeController()
 
-window.api.settings.get().then((res) => {
-  if (res.success && res.data?.theme) {
-    theme.apply(res.data.theme)
-  }
-})
+const api = window.api
+if (api?.settings?.get) {
+  void api.settings.get().then((res) => {
+    if (res.success && res.data?.theme) {
+      theme.apply(res.data.theme)
+    }
+  })
+}
 
-window.api.workspacePopout.onThemeSync((next) => {
-  theme.apply(next)
-})
+if (api?.workspacePopout?.onThemeSync) {
+  api.workspacePopout.onThemeSync((next) => {
+    theme.apply(next)
+  })
+}

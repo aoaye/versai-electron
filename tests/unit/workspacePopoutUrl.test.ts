@@ -14,6 +14,17 @@ describe('workspacePopoutUrl (VRS-195)', () => {
     expect(isAllowlistedWorkspacePopoutUrl('javascript:alert(1)', origin)).toBe(false)
   })
 
+  it('treats localhost and 127.0.0.1 as equivalent loopback hosts', () => {
+    expect(isAllowlistedWorkspacePopoutUrl('http://localhost:39281/popout.html', origin)).toBe(true)
+    expect(
+      isAllowlistedWorkspacePopoutUrl(
+        'http://127.0.0.1:39281/popout.html',
+        'http://localhost:39281'
+      )
+    ).toBe(true)
+    expect(isAllowlistedWorkspacePopoutUrl('http://localhost:9999/popout.html', origin)).toBe(false)
+  })
+
   it('builds popout URL from origin', () => {
     expect(buildWorkspacePopoutUrl(origin)).toBe(`${origin}/popout.html`)
   })

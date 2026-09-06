@@ -544,3 +544,30 @@ which is itself evidence of load sensitivity under full-suite parallelism rather
 
 New this iteration: `tests/unit/workspaceMenu.test.tsx` grows from 1 test to 6, covering both menus
 across grid / floating / popout, and confirming float stays enabled while maximize is gated.
+
+## Follow-up — UX polish (underline, header align, popout, enterprise noise)
+
+**Date:** 2026-09-06
+
+### Changes
+
+- **Removed the active-tab blue underline.** The `.versai-dockview-tab--active::after`
+  accent read as a stray underline under narrow titles (e.g. Live transcript). Active
+  state is now the spaced theme pill only; the `--active` class was dropped.
+- **Aligned maximize / pop-out with spaced tabs.** `.versai-dockview-group-actions` now
+  uses `height: 100%` and `padding-block: var(--dv-tab-margin-block)` so the icons share
+  the tab pill centerline.
+- **Stopped requesting dockview-enterprise APIs.** Dropped `getTabContextMenuItems` and
+  `keyboardNavigation` from `DockviewReact` (community build logs those as unavailable).
+  Policy helpers for a future VersAI-owned menu remain in `workspacePanelActions`.
+- **Hardened workspace pop-outs for Electron 39 + Vite.** Keep explicit
+  `sandbox: false` so the child shares the opener process, allow `about:blank`
+  when the frame name is a workspace pop-out, treat `localhost` ↔ `127.0.0.1` as
+  equivalent on the same port, register blank-created windows, and guard
+  `popout_index` when `window.api` is missing so Dockview can still mount into
+  the child.
+
+### Issues
+
+- Packaged e2e pop-outs already worked; the user-facing failure was Vite / process-sharing.
+  Diagnostic e2e harnesses created during investigation were deleted.

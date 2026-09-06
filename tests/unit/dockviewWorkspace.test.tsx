@@ -47,6 +47,75 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(() => buildDefaultDockviewLayout(api)).toThrow(/Duplicate/)
   })
 
+  it('buildDefaultDockviewLayout anchors the left stack before editor/output/media splits', () => {
+    const positions: Array<{ id: string; position?: unknown }> = []
+    const panels = new Map<string, unknown>()
+    const api = {
+      width: 1200,
+      height: 800,
+      getPanel: (id: string) => panels.get(id) ?? undefined,
+      addPanel: (opts: { id: string; position?: unknown }) => {
+        positions.push({ id: opts.id, position: opts.position })
+        const panel = {
+          id: opts.id,
+          api: {
+            setSize: (): void => undefined,
+            setConstraints: (): void => undefined,
+            setActive: (): void => undefined
+          }
+        }
+        panels.set(opts.id, panel)
+        return panel
+      }
+    } as unknown as DockviewApi
+
+    buildDefaultDockviewLayout(api)
+
+    expect(positions.map((p) => p.id)).toEqual([
+      'service-flow',
+      'editor-viewer',
+      'output-preview',
+      'media-browser',
+      'library-browser',
+      'live-transcript'
+    ])
+    expect(positions[0].position).toBeUndefined()
+    expect(positions[1].position).toEqual({
+      referencePanel: 'service-flow',
+      direction: 'right'
+    })
+    expect(positions[3].position).toEqual({
+      referencePanel: 'editor-viewer',
+      direction: 'below'
+    })
+  })
+
+  it('buildDefaultDockviewLayout sizes output preview to half the legacy right column', () => {
+    const sizes: Array<{ id: string; width?: number; height?: number }> = []
+    const panels = new Map<string, unknown>()
+    const api = {
+      width: 1200,
+      height: 800,
+      getPanel: (id: string) => panels.get(id) ?? undefined,
+      addPanel: (opts: { id: string }) => {
+        const panel = {
+          id: opts.id,
+          api: {
+            setSize: (size: { width?: number; height?: number }) =>
+              sizes.push({ id: opts.id, ...size }),
+            setConstraints: (): void => undefined,
+            setActive: (): void => undefined
+          }
+        }
+        panels.set(opts.id, panel)
+        return panel
+      }
+    } as unknown as DockviewApi
+
+    buildDefaultDockviewLayout(api)
+    expect(sizes.find((s) => s.id === 'output-preview')?.width).toBe(144)
+  })
+
   it('renders Dockview shell with all six layout-required panel hosts and enables docking chrome', async () => {
     render(
       <div style={{ width: 1200, height: 800 }}>
@@ -155,7 +224,9 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(src).not.toMatch(/\bdisableDnd\b/)
     expect(src).not.toMatch(/\bdisableFloatingGroups\b/)
     expect(src).toMatch(/floatingGroupBounds=["']boundedWithinViewport["']/)
-    expect(src).toMatch(/\bkeyboardNavigation\b/)
+    // Community Dockview ignores enterprise-only props; do not request them.
+    expect(src).not.toMatch(/\bkeyboardNavigation\b/)
+    expect(src).not.toMatch(/\bgetTabContextMenuItems\b/)
   })
 
   it('persists layout via WorkspaceLayoutSnapshot with debounce and reset (VRS-193)', () => {

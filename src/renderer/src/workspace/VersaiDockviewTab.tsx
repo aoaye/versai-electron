@@ -11,7 +11,8 @@ export interface VersaiDockviewTabProps extends IDockviewPanelHeaderProps {
 }
 
 /**
- * VersAI Dockview tab chrome (VRS-196): registry title, accessible close/hide, active underline.
+ * VersAI Dockview tab chrome (VRS-196): registry title and accessible close/hide.
+ * Active state is the spaced theme's pill background — no extra underline.
  */
 export function VersaiDockviewTab({
   onHidePanel,
@@ -32,9 +33,7 @@ export function VersaiDockviewTab({
 
   return (
     <div
-      className={`versai-dockview-tab flex h-full min-w-0 items-stretch ${
-        isActive ? 'versai-dockview-tab--active' : ''
-      }`}
+      className="versai-dockview-tab flex h-full min-w-0 items-stretch"
       data-panel-id={panelId}
       data-active={isActive ? 'true' : 'false'}
     >

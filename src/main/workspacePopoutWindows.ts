@@ -141,15 +141,22 @@ export function handleWorkspacePopoutWindowOpen(details: HandlerDetails): {
   overrideBrowserWindowOptions?: Electron.BrowserWindowConstructorOptions
 } {
   const origin = getRendererOriginSync()
-  if (!origin) return { action: 'deny' }
-  if (!isAllowlistedWorkspacePopoutUrl(details.url, origin)) {
-    console.warn('[workspace-popout] denied non-allowlisted URL:', details.url)
+  if (!origin) {
+    console.warn('[workspace-popout] denied: renderer origin not ready')
     return { action: 'deny' }
   }
 
   const parsed = parseWorkspacePopoutFrameName(details.frameName)
   if (!parsed) {
     console.warn('[workspace-popout] denied unknown frame:', details.frameName)
+    return { action: 'deny' }
+  }
+
+  // Electron may open about:blank first, then navigate to popout.html. Deny only
+  // when the URL is neither blank nor an allowlisted pop-out document.
+  const isBlank = details.url === 'about:blank' || details.url === ''
+  if (!isBlank && !isAllowlistedWorkspacePopoutUrl(details.url, origin)) {
+    console.warn('[workspace-popout] denied non-allowlisted URL:', details.url, 'origin:', origin)
     return { action: 'deny' }
   }
 
@@ -170,6 +177,9 @@ export function handleWorkspacePopoutWindowOpen(details: HandlerDetails): {
       show: false,
       ...(process.platform === 'linux' ? { icon } : {}),
       webPreferences: {
+        // Electron 39+: child windows default to sandboxed. A sandbox mismatch
+        // with the unsandboxed opener creates an isolated process and
+        // window.open() returns null (Dockview reports a blocked pop-up).
         preload: join(__dirname, '../preload/index.js'),
         sandbox: false,
         webSecurity: false
@@ -260,7 +270,12 @@ export function installWorkspacePopoutWindowHandler(mainWindow: BrowserWindow): 
   mainWindow.webContents.setWindowOpenHandler((details) => handleWorkspacePopoutWindowOpen(details))
 
   mainWindow.webContents.on('did-create-window', (child, details) => {
-    if (!isAllowlistedWorkspacePopoutUrl(details.url, getRendererOriginSync() ?? '')) return
+    const origin = getRendererOriginSync() ?? ''
+    const isBlank = details.url === 'about:blank' || details.url === ''
+    const allowlisted = isBlank
+      ? Boolean(parseWorkspacePopoutFrameName(details.frameName))
+      : isAllowlistedWorkspacePopoutUrl(details.url, origin)
+    if (!allowlisted) return
     registerCreatedPopoutWindow(child, details.frameName)
   })
 }
