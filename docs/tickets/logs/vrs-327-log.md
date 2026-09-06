@@ -214,11 +214,11 @@ caused by this ticket; not fixed here.
 
 Three independent reviewers ran against the branch diff. None had written the code.
 
-| Reviewer          | Scope                                                  | Verdict                                                        |
-| ----------------- | ------------------------------------------------------ | -------------------------------------------------------------- |
-| `security-review` | IPC surface, preload bridge, theme class injection     | **PASS** — no medium/high/critical                             |
-| `bugbot`          | Defect-first review of the branch diff                 | 1 medium finding, **already fixed** before the review returned |
-| `generalPurpose`  | UX, Consistency, Architecture, Edge cases, Performance | Pending                                                        |
+| Reviewer          | Scope                                                  | Verdict                                                          |
+| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------- |
+| `security-review` | IPC surface, preload bridge, theme class injection     | **PASS** — no medium/high/critical                               |
+| `bugbot`          | Defect-first review of the branch diff                 | 1 medium finding, **already fixed** before the review returned   |
+| `generalPurpose`  | UX, Consistency, Architecture, Edge cases, Performance | **CHANGES_REQUIRED** on 4 of 5 dimensions; 8 items, all actioned |
 
 ### bugbot — "Global maximize state mislabels groups" (medium)
 
@@ -256,3 +256,150 @@ than forwarded.
 
 Gates after the hardening: typecheck 0 errors, lint 0 warnings, `npm test` 416 suites /
 2776 passed, 0 failed.
+
+### generalPurpose — UX / Consistency / Architecture / Edge cases / Performance
+
+Verdicts: Performance **PASS**; UX, Consistency, Architecture, Edge cases
+**CHANGES_REQUIRED** (8 items, 4 behavioural). The reviewer re-ran the gates itself rather
+than taking the previous run on trust, and reviewed the working tree because HEAD had
+moved after the round-1 commits. All eight items were accepted; nothing was argued down.
+
+The most valuable finding was that a change this log had recorded as a shipped fix was
+inert, which is exactly the failure mode `agentic-review.md` §5 exists to catch.
+
+#### 1. `WORKSPACE_COLLAPSED_STRIP_PX` was inert — claim withdrawn
+
+Plan step 7 and defect item 3 claimed collapsed groups clipped the taller 44px spaced tab
+strip, fixed by replacing four `40px` literals with a shared 44px constant.
+
+Verified the reviewer's counter-claim two ways before acting:
+
+- Source: `resizeView` clamps to the view minimum
+  (`dockview-core/dist/package/main.cjs.js:1025`,
+  `size = clamp(size, item.minimumSize, …)`), and group `minimumHeight` prefers explicit
+  constraints then the active panel's (`:11241-11247`). `addOnce` passes
+  `minimumHeight: def.minHeightPx` for every panel
+  (`buildDefaultDockviewLayout.ts:43`), and `applyLiveTranscriptVisibility` sets
+  `minimumHeight: 120` two lines before requesting 44.
+- Runtime, at the 1024x768 minimum: the collapsed `live-transcript` group measures
+  **113.3px**, its tab strip 44px. Not 44, not 40.
+
+So the clip was unreachable, both literals were always inert, and the constant fixed
+nothing. Reverted `buildDefaultDockviewLayout.ts` to `main` outright, restored the `40`
+in `applyLiveTranscriptVisibility`, deleted the constant and its export, and removed the
+three tests that asserted it — including the one asserting `>= 44`, which only ever
+tested the constant's own value. Plan step 7 is struck through in the ticket with the
+measurement, and the acceptance criterion it introduced is replaced by criteria that are
+actually observable.
+
+Left alone deliberately: whether "collapsed" panels should collapse further than their
+120px minimum is a real question, but it is pre-existing behaviour and not this ticket's
+concern.
+
+#### 2. `isDark` was never reactive (top-priority behavioural item)
+
+`useTheme` read `matchMedia(...).matches` inline during render, and its system-scheme
+listener called `applyTheme()`, which only toggled classes on `documentElement` — no
+`setState`, so no re-render. Before this ticket `isDark` never reached Dockview, so the
+bug was latent; passing it to `DockviewWorkspace` made it visible, leaving the spaced
+theme on the previous scheme after an OS switch under **Theme: System**. That is a
+criterion this ticket added, so it was not met for the System case.
+
+`systemDark` is now a `useSyncExternalStore` subscription over the media query, and the
+class-toggling effect derives from the same `isDark` it returns, so the reported value and
+the document classes can no longer disagree. The hook also got shorter: the duplicated
+resolve-and-toggle branches collapsed into one `classList.toggle` pair.
+
+Pop-outs had the same gap for a different reason — an OS flip leaves the stored setting
+string unchanged, so no theme-sync IPC is sent and `resolveIsDark('system')` is never
+re-evaluated. The pop-out now watches its own media query.
+
+To make that testable, the theme logic moved out of the `popout_index.tsx` bootstrap into
+`popoutThemeController.ts`. The bootstrap is now 21 lines of wiring, which also settles
+the reviewer's smaller note about the never-disconnected `MutationObserver`: the
+controller owns a `dispose()`. The observer still runs for the window's lifetime by
+choice — disconnecting on first sight of the container would leave a re-created container
+unthemed, and the callback is one `getElementById` over direct body children.
+
+#### 3. Editor Focus desynced by the new header control
+
+Editor Focus is `editor-viewer` being maximized plus `editorFocusActiveRef`, which
+suppresses **all** layout persistence (`DockviewWorkspace.tsx:179,186`). The new header
+Restore button un-maximizes without going through `toggleEditorFocus`, so the flag
+survived: persistence stayed off, and the next toggle applied the pre-focus snapshot,
+discarding everything the operator had rearranged since. Technically reachable before via
+the tab context menu, but this ticket promoted it to a single always-visible click.
+
+`DockviewWorkspace` now reconciles on `containerApi.onDidMaximizedGroupChange`. Clearing
+the internal ref alone would have left `App`'s own `editorFocusActive` state stale and the
+Workspace menu still offering "Exit Editor Focus", so the reconciliation reports through a
+new `onEditorFocusChange` prop wired to `setEditorFocusActive`.
+
+#### 4. Maximize offered where Dockview cannot maximize
+
+The round-1 fix gated maximize on `location === 'grid'` inside the component, which left
+policy in two places and fixed only the newest of three surfaces: the tab context menu and
+the Workspace menu both still offered a maximize that silently no-ops for floating and
+popped-out groups.
+
+The gate now lives in one exported predicate, `canMaximizeWorkspacePanel(panelId,
+location)`, used by `resolveWorkspaceTabContextMenuItems`,
+`describeWorkspaceTabContextMenu`, `workspaceActivePanelActions`,
+`workspaceGroupHeaderActions`, and `maximizeWorkspacePanel`. `maximizeWorkspacePanel`
+needed care: the entry gate must not block **exit**, so restoring is handled before the
+location check.
+
+#### 5-8. Quality items
+
+- **Hit targets.** 22px was under the WCAG 2.5.8 24x24 minimum, and the ticket's claim of
+  parity with `versai-dockview-tab__hide` was wrong — that button sets only `width` and
+  stretches to full tab height in an `items-stretch` row. Fixed the claim and the size.
+- **One class instead of four comma-selector pairs.** `.versai-dockview-tab__hide` and
+  `.versai-dockview-group-action` were listed together in four rule blocks and had already
+  drifted (only one had a height). Now one `.versai-dockview-icon-button`, with the floor
+  expressed as `min-width` / `min-height: 24px` so the in-tab hide button still stretches
+  to tab height while the header buttons settle at exactly 24px — one class, both
+  behaviours, no modifier. Added the missing `flex-shrink: 0` to the buttons and their
+  container, so a long panel title can no longer squeeze them below the floor.
+- **`aria-pressed` dropped.** Combined with a name that changes between "Maximize Agenda"
+  and "Restore Agenda", it announced as "Restore Agenda, pressed". Kept the changing name.
+- **Redundant reduced-motion block deleted** — `dockview.css:511-517` already ships the
+  same rule with `!important`.
+- **VRS-195 annotated** with the `wrapHandler` payload fix.
+
+### Verification — iteration 2
+
+Gates: `npm run typecheck` 0 errors; `npm run lint` 0 warnings; `npm test`
+**417 suites / 2793 passed**, 1 failed.
+
+The one failure is `tests/unit/shared/lyricEvidenceMatcher.test.ts` asserting a p95
+latency budget of 15ms and measuring 17.7ms. It passes 15/15 in isolation, and this branch
+touches nothing it imports — a load-sensitive flake under full-suite parallelism, the same
+class as the `DisplayTemplateEditor` timeout noted in iteration 1.
+
+New tests (25 across 3 files), all confirmed non-vacuous by reverting the fix and watching
+them fail:
+
+| File                                       | Covers                                                                                                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useTheme.test.tsx` (4)                    | OS scheme change re-renders with a new `isDark`; document class follows; explicit theme ignores the OS; unmount stops listening. 2 of 4 fail without the fix.                 |
+| `popoutThemeController.test.ts` (6)        | Explicit themes; OS flip under `system`; explicit theme ignores the OS; container themed when appended later; stale copied class replaced; `dispose()` stops reaction.        |
+| `dockviewWorkspace.test.tsx` (+2)          | Clicking the real header Restore button ends Editor Focus and notifies; working snapshot returns the live layout again afterwards. Both fail without the fix.                 |
+| `workspacePanelActions.test.ts` (+5)       | The location gate itself, and that the tab context menu, Workspace menu, and `maximizeWorkspacePanel` all honour it — plus that restoring is never blocked by the entry gate. |
+| `versaiDockviewGroupActions.test.tsx` (+2) | Policy helper withholds maximize outside the grid; state is conveyed by name, not `aria-pressed`.                                                                             |
+
+Runtime evidence at the **1024x768** minimum window size — the density claim the reviewer
+correctly flagged as unverified, since the cited e2e test only asserts horizontal overflow:
+
+| Measure                                  | Result      |
+| ---------------------------------------- | ----------- |
+| Vertical overflow                        | **0px**     |
+| Horizontal overflow                      | **0px**     |
+| Groups shorter than their 44px tab strip | **0** of 6  |
+| Smallest group height                    | 113px       |
+| Icon buttons below 24x24                 | **0** of 16 |
+
+Screenshots captured in both schemes at that size (`test-results/vrs327-min-1024x768-{light,dark}.png`);
+each of the six groups shows its tab strip, its header actions, and readable content. The
+dark capture was taken by clicking the header theme control, which also demonstrates the
+live theme swap with no reload.

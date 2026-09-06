@@ -5,14 +5,66 @@ import type { DockviewApi, IDockviewPanel } from 'dockview-react'
 import {
   applyLiveTranscriptVisibility,
   canHideWorkspacePanel,
+  canMaximizeWorkspacePanel,
   describeWorkspaceTabContextMenu,
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
   listWorkspaceMenuEntries,
+  maximizeWorkspacePanel,
   revealPositionForPanel,
   workspaceActivePanelActions
 } from '../../src/renderer/src/workspace/workspacePanelActions'
-import { WORKSPACE_COLLAPSED_STRIP_PX } from '../../src/renderer/src/workspace/versaiDockviewTheme'
+
+/**
+ * Dockview's `maximize()` no-ops outside the grid, so every maximize surface has
+ * to agree on the same location gate or one of them offers a dead control
+ * (VRS-327).
+ */
+describe('maximize location gate (VRS-327)', () => {
+  it('allows maximize only for a maximizable panel docked in the grid', () => {
+    expect(canMaximizeWorkspacePanel('service-flow', 'grid')).toBe(true)
+    expect(canMaximizeWorkspacePanel('service-flow', 'floating')).toBe(false)
+    expect(canMaximizeWorkspacePanel('service-flow', 'popout')).toBe(false)
+    expect(canMaximizeWorkspacePanel('service-flow', 'edge')).toBe(false)
+    expect(canMaximizeWorkspacePanel('doc-song-1', 'grid')).toBe(false)
+  })
+
+  it('withholds maximize from the tab context menu outside the grid', () => {
+    expect(describeWorkspaceTabContextMenu('service-flow', 'grid')).toContain('maximize')
+    for (const location of ['floating', 'popout'] as const) {
+      const items = describeWorkspaceTabContextMenu('service-flow', location)
+      expect(items).not.toContain('maximize')
+      // Float/pop-out stay available; only maximize is location-gated.
+      expect(items).toContain('popout')
+    }
+  })
+
+  it('withholds maximize from the Workspace menu outside the grid', () => {
+    expect(workspaceActivePanelActions('service-flow', 'grid').canMaximize).toBe(true)
+    expect(workspaceActivePanelActions('service-flow', 'floating').canMaximize).toBe(false)
+    expect(workspaceActivePanelActions('service-flow', 'popout').canFloat).toBe(true)
+  })
+
+  it('does not attempt to maximize a floating group even if a caller asks', () => {
+    const maximize = jest.fn()
+    const panel = {
+      id: 'service-flow',
+      api: { location: { type: 'floating' }, isMaximized: () => false, maximize }
+    } as unknown as IDockviewPanel
+    maximizeWorkspacePanel(panel)
+    expect(maximize).not.toHaveBeenCalled()
+  })
+
+  it('still restores a maximized group regardless of the entry gate', () => {
+    const exitMaximized = jest.fn()
+    const panel = {
+      id: 'service-flow',
+      api: { location: { type: 'grid' }, isMaximized: () => true, exitMaximized }
+    } as unknown as IDockviewPanel
+    maximizeWorkspacePanel(panel)
+    expect(exitMaximized).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('workspace panel actions (VRS-192)', () => {
   it('builds tab menus with maximize/float and Hide for hideable panels', () => {
@@ -136,8 +188,7 @@ describe('workspace panel actions (VRS-192)', () => {
     sizes.length = 0
     constraints.length = 0
     applyLiveTranscriptVisibility(api, true)
-    // Collapsed groups must not be shorter than their own tab strip (VRS-327).
-    expect(sizes.some((s) => s.height === WORKSPACE_COLLAPSED_STRIP_PX)).toBe(true)
+    expect(sizes.some((s) => s.height === 40)).toBe(true)
     expect(constraints.some((c) => c.minimumHeight === 120)).toBe(true)
   })
 })

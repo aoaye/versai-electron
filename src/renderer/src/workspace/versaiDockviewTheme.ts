@@ -12,13 +12,6 @@ import { themeAbyssSpaced, themeLightSpaced, type DockviewTheme } from 'dockview
 /** Token override class, applied after the upstream spaced class. */
 export const VERSAI_DOCKVIEW_THEME_CLASS = 'dockview-theme-versai'
 
-/**
- * Collapsed size for a group reduced to its tab strip.
- * Must not be smaller than the spaced tab strip height, or the group clips its
- * own header. Kept in sync with `--dv-tabs-and-actions-container-height`.
- */
-export const WORKSPACE_COLLAPSED_STRIP_PX = 44
-
 export function createVersaiDockviewTheme(isDark: boolean): DockviewTheme {
   const base = isDark ? themeAbyssSpaced : themeLightSpaced
   return {

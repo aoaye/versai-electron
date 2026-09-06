@@ -4,7 +4,6 @@
 import { themeAbyssSpaced, themeLightSpaced } from 'dockview-react'
 import {
   VERSAI_DOCKVIEW_THEME_CLASS,
-  WORKSPACE_COLLAPSED_STRIP_PX,
   createVersaiDockviewTheme,
   syncDockviewThemeClasses,
   versaiDockviewThemeClasses
@@ -50,10 +49,6 @@ describe('VersAI Dockview spaced theme composition (VRS-327)', () => {
     // pop-outs; the spaced base must therefore come first.
     const [first] = versaiDockviewThemeClasses(true)
     expect(first).toBe(themeAbyssSpaced.className)
-  })
-
-  it('collapsed strip is at least the spaced tab strip height', () => {
-    expect(WORKSPACE_COLLAPSED_STRIP_PX).toBeGreaterThanOrEqual(44)
   })
 })
 

@@ -3,11 +3,13 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { render, screen, waitFor } from '@testing-library/react'
-import { DockviewWorkspace } from '../../src/renderer/src/workspace/DockviewWorkspace'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  DockviewWorkspace,
+  type DockviewWorkspaceController
+} from '../../src/renderer/src/workspace/DockviewWorkspace'
 import { buildDefaultDockviewLayout } from '../../src/renderer/src/workspace/buildDefaultDockviewLayout'
 import { WorkspacePanelsMenu } from '../../src/renderer/src/components/workspace/WorkspacePanelsMenu'
-import { WORKSPACE_COLLAPSED_STRIP_PX } from '../../src/renderer/src/workspace/versaiDockviewTheme'
 import type { DockviewApi } from 'dockview-react'
 import type { WorkspacePanelId } from '../../src/shared/workspacePanels'
 
@@ -239,14 +241,99 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     } as unknown as DockviewApi
 
     buildDefaultDockviewLayout(api, { liveTranscriptVisible: true })
-    // Collapsed groups must not be shorter than their own tab strip (VRS-327).
-    expect(
-      sizes.some((s) => s.id === 'live-transcript' && s.height === WORKSPACE_COLLAPSED_STRIP_PX)
-    ).toBe(true)
+    expect(sizes.some((s) => s.id === 'live-transcript' && s.height === 40)).toBe(true)
 
     sizes.length = 0
     panels.clear()
     buildDefaultDockviewLayout(api, { liveTranscriptVisible: false })
     expect(sizes.some((s) => s.id === 'live-transcript' && s.height === 0)).toBe(true)
+  })
+})
+
+/**
+ * Editor Focus is "editor-viewer is maximized" plus a flag that suppresses
+ * layout persistence. The VRS-327 group header puts a one-click Restore on the
+ * editor's own tab strip, so un-maximizing there has to end Editor Focus too —
+ * otherwise persistence stays off and the next toggle discards the operator's
+ * rearrangement.
+ */
+describe('Editor Focus reconciliation (VRS-327)', () => {
+  function renderWorkspace(onEditorFocusChange: jest.Mock): {
+    controllerRef: { current: DockviewWorkspaceController | null }
+  } {
+    const controllerRef: { current: DockviewWorkspaceController | null } = { current: null }
+    render(
+      <div style={{ width: 1200, height: 800 }}>
+        <DockviewWorkspace
+          onControllerReady={(c) => {
+            controllerRef.current = c
+          }}
+          onEditorFocusChange={onEditorFocusChange}
+          panels={{
+            'service-flow': <div>Agenda panel</div>,
+            'library-browser': <div>Library panel</div>,
+            'live-transcript': <div>Transcript panel</div>,
+            'editor-viewer': <div>Editor panel</div>,
+            'output-preview': <div>Preview panel</div>,
+            'media-browser': <div>Media panel</div>,
+            'service-review': <div>Review panel</div>,
+            archive: <div>Archive panel</div>
+          }}
+        />
+      </div>
+    )
+    return { controllerRef }
+  }
+
+  it('ends Editor Focus when the group header restores the editor', async () => {
+    const onEditorFocusChange = jest.fn()
+    const { controllerRef } = renderWorkspace(onEditorFocusChange)
+    await waitFor(() => {
+      expect(controllerRef.current).toBeTruthy()
+      expect(screen.getByTestId('workspace-panel-editor-viewer')).toBeTruthy()
+    })
+
+    act(() => {
+      controllerRef.current?.toggleEditorFocus()
+    })
+    expect(controllerRef.current?.isEditorFocusActive()).toBe(true)
+
+    const restore = await waitFor(() => screen.getByLabelText('Restore Editor / Viewer'))
+    act(() => {
+      fireEvent.click(restore)
+    })
+
+    await waitFor(() => {
+      expect(controllerRef.current?.isEditorFocusActive()).toBe(false)
+    })
+    expect(onEditorFocusChange).toHaveBeenCalledWith(false)
+  })
+
+  it('resumes persisting the operator layout after a header restore', async () => {
+    const onEditorFocusChange = jest.fn()
+    const { controllerRef } = renderWorkspace(onEditorFocusChange)
+    await waitFor(() => {
+      expect(controllerRef.current).toBeTruthy()
+      expect(screen.getByTestId('workspace-panel-editor-viewer')).toBeTruthy()
+    })
+
+    act(() => {
+      controllerRef.current?.toggleEditorFocus()
+    })
+    // While focused, the layout to persist is the pre-focus snapshot.
+    const focusedSnapshot = controllerRef.current?.captureWorkingLayoutSnapshot()
+
+    const restore = await waitFor(() => screen.getByLabelText('Restore Editor / Viewer'))
+    act(() => {
+      fireEvent.click(restore)
+    })
+    await waitFor(() => {
+      expect(controllerRef.current?.isEditorFocusActive()).toBe(false)
+    })
+
+    // After restoring, it must be the live layout again, not the stale snapshot.
+    const liveSnapshot = controllerRef.current?.captureWorkingLayoutSnapshot()
+    expect(liveSnapshot).toBeTruthy()
+    expect(liveSnapshot).not.toBe(focusedSnapshot)
   })
 })

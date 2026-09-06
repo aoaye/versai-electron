@@ -74,13 +74,20 @@
   pointer-events: none;
 }
 
-/* Shared chrome for tab-strip icon buttons (hide, maximize, pop-out). */
-.versai-dockview-tab__hide,
-.versai-dockview-group-action {
+/*
+ * One class for every tab-strip icon button (hide, maximize, pop-out).
+ * 24px is the WCAG 2.5.8 minimum target; expressed as minimums so the in-tab
+ * hide button still stretches to the full tab height while the group-header
+ * buttons settle at exactly 24px. `flex-shrink: 0` keeps a long panel title from
+ * squeezing either below that floor.
+ */
+.versai-dockview-icon-button {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  min-width: 24px;
+  min-height: 24px;
   border: none;
   border-radius: 4px;
   background: transparent;
@@ -88,28 +95,24 @@
   cursor: pointer;
 }
 
-.versai-dockview-tab__hide {
-  margin-right: 2px;
-}
-
-.versai-dockview-group-action {
-  height: 22px;
-}
-
-.versai-dockview-tab__hide:hover,
-.versai-dockview-group-action:hover {
+.versai-dockview-icon-button:hover {
   background: var(--dv-icon-hover-background-color);
   color: var(--text-primary, #e8eef7);
 }
 
-.versai-dockview-tab__hide:focus-visible,
-.versai-dockview-group-action:focus-visible {
+.versai-dockview-icon-button:focus-visible {
   outline: 2px solid var(--action-primary, #5c7cff);
   outline-offset: 1px;
 }
 
+/* Hide sits inside the tab, so it needs separation from the title. */
+.versai-dockview-tab__hide {
+  margin-right: 2px;
+}
+
 .versai-dockview-group-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 2px;
   padding-right: 4px;
@@ -124,10 +127,4 @@
 .dockview-theme-versai .dv-tabs-container .dv-tab:focus-visible {
   outline: 2px solid var(--action-primary, #5c7cff);
   outline-offset: -2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dockview-theme-versai .dv-tab {
-    transition: none;
-  }
 }

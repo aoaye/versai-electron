@@ -47,7 +47,7 @@ export function VersaiDockviewTab({
       {!hideClose && onHidePanel ? (
         <button
           type="button"
-          className="versai-dockview-tab__hide shrink-0"
+          className="versai-dockview-icon-button versai-dockview-tab__hide"
           title={isDocumentPanel ? `Close ${registryTitle}` : `Hide ${registryTitle}`}
           aria-label={isDocumentPanel ? `Close ${registryTitle}` : `Hide ${registryTitle}`}
           onPointerDown={(e) => e.stopPropagation()}

@@ -35,6 +35,7 @@ function makeProps(overrides: Overrides = {}): IDockviewHeaderActionsProps {
     ? {
         id: panelId,
         api: {
+          location: { type: locationType },
           isMaximized: () => groupMaximized,
           maximize,
           exitMaximized
@@ -88,6 +89,14 @@ describe('workspaceGroupHeaderActions policy (VRS-327)', () => {
       })
     }
   })
+
+  it('withholds maximize outside the grid, where Dockview cannot maximize', () => {
+    for (const location of ['floating', 'popout', 'edge'] as const) {
+      const actions = workspaceGroupHeaderActions('service-flow', location)
+      expect(actions.canMaximize).toBe(false)
+      expect(actions.canPopOut).toBe(true)
+    }
+  })
 })
 
 describe('VersaiDockviewGroupActions (VRS-327)', () => {
@@ -120,8 +129,18 @@ describe('VersaiDockviewGroupActions (VRS-327)', () => {
 
   it('shows a restore affordance while this group is maximized', () => {
     render(<VersaiDockviewGroupActions {...makeProps({ groupMaximized: true })} />)
-    const button = screen.getByLabelText('Restore Agenda')
-    expect(button.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByLabelText('Restore Agenda')).toBeTruthy()
+    expect(screen.queryByLabelText('Maximize Agenda')).toBeNull()
+  })
+
+  // A changing accessible name plus aria-pressed announces as
+  // "Restore Agenda, pressed", which contradicts itself.
+  it('conveys maximize state through the accessible name, not aria-pressed', () => {
+    const { unmount } = render(<VersaiDockviewGroupActions {...makeProps()} />)
+    expect(screen.getByLabelText('Maximize Agenda').hasAttribute('aria-pressed')).toBe(false)
+    unmount()
+    render(<VersaiDockviewGroupActions {...makeProps({ groupMaximized: true })} />)
+    expect(screen.getByLabelText('Restore Agenda').hasAttribute('aria-pressed')).toBe(false)
   })
 
   it('still offers maximize when a different group is the maximized one', () => {

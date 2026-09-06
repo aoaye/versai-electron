@@ -15,11 +15,28 @@ import {
   isWorkspacePanelId,
   type WorkspacePanelId
 } from '../../../shared/workspacePanels'
-import { WORKSPACE_COLLAPSED_STRIP_PX } from './versaiDockviewTheme'
 
 export type WorkspacePanelPresence = ReadonlySet<WorkspacePanelId>
 
 export type WorkspaceTabContextMenuItem = BuiltInContextMenuItem | ReactContextMenuItemConfig
+
+/** Where a panel's group currently lives, per Dockview's group location. */
+export type WorkspaceGroupLocation = 'grid' | 'floating' | 'popout' | 'edge'
+
+/**
+ * Dockview's `maximize()` returns early for any group not docked in the grid,
+ * so every surface that offers maximize has to gate on location as well as
+ * registry policy — otherwise floating and popped-out groups get a control that
+ * silently does nothing (VRS-327).
+ */
+export function canMaximizeWorkspacePanel(
+  panelId: string,
+  location: WorkspaceGroupLocation = 'grid'
+): boolean {
+  if (!isWorkspacePanelId(panelId)) return false
+  if (location !== 'grid') return false
+  return getWorkspacePanelDefinition(panelId).maximizable
+}
 
 /**
  * Resolve context-menu items with a live hide callback bound to the panel.
@@ -32,7 +49,9 @@ export function resolveWorkspaceTabContextMenuItems(
   if (!isWorkspacePanelId(panel.id)) return []
   const def = getWorkspacePanelDefinition(panel.id)
   const items: WorkspaceTabContextMenuItem[] = []
-  if (def.maximizable) items.push('maximize')
+  if (canMaximizeWorkspacePanel(panel.id, panel.api.location.type as WorkspaceGroupLocation)) {
+    items.push('maximize')
+  }
   if (def.floatable) items.push('float')
   if (def.popOutEligible) items.push('popout')
   if (def.closePolicy === 'hide') {
@@ -47,12 +66,13 @@ export function resolveWorkspaceTabContextMenuItems(
 
 /** Shape-only check for tests (no live panel). */
 export function describeWorkspaceTabContextMenu(
-  panelId: string
+  panelId: string,
+  location: WorkspaceGroupLocation = 'grid'
 ): Array<string | { label: string }> {
   if (!isWorkspacePanelId(panelId)) return []
   const def = getWorkspacePanelDefinition(panelId)
   const items: Array<string | { label: string }> = []
-  if (def.maximizable) items.push('maximize')
+  if (canMaximizeWorkspacePanel(panelId, location)) items.push('maximize')
   if (def.floatable) items.push('float')
   if (def.popOutEligible) items.push('popout')
   if (def.closePolicy === 'hide') {
@@ -167,7 +187,10 @@ export function listWorkspaceMenuEntries(presence: WorkspacePanelPresence): Arra
 }
 
 /** Enablement for Panels-menu actions tied to the Dockview active panel. */
-export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): {
+export function workspaceActivePanelActions(
+  activeId: WorkspacePanelId | null,
+  location: WorkspaceGroupLocation = 'grid'
+): {
   canMaximize: boolean
   canFloat: boolean
   canHide: boolean
@@ -178,7 +201,7 @@ export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): 
   }
   const def = getWorkspacePanelDefinition(activeId)
   return {
-    canMaximize: def.maximizable,
+    canMaximize: canMaximizeWorkspacePanel(activeId, location),
     canFloat: def.floatable,
     canHide: def.closePolicy === 'hide',
     title: def.title
@@ -189,7 +212,10 @@ export function workspaceActivePanelActions(activeId: WorkspacePanelId | null): 
  * Enablement for the group tab-strip header actions (VRS-327).
  * Document panels and unknown ids get no actions, matching the tab context menu.
  */
-export function workspaceGroupHeaderActions(activePanelId: string | undefined | null): {
+export function workspaceGroupHeaderActions(
+  activePanelId: string | undefined | null,
+  location: WorkspaceGroupLocation = 'grid'
+): {
   canMaximize: boolean
   canPopOut: boolean
   title: string | null
@@ -199,7 +225,7 @@ export function workspaceGroupHeaderActions(activePanelId: string | undefined | 
   }
   const def = getWorkspacePanelDefinition(activePanelId)
   return {
-    canMaximize: def.maximizable,
+    canMaximize: canMaximizeWorkspacePanel(activePanelId, location),
     canPopOut: def.popOutEligible,
     title: def.title
   }
@@ -223,18 +249,22 @@ export function applyLiveTranscriptVisibility(
     maximumHeight: Number.MAX_SAFE_INTEGER
   })
   if (def.defaultCollapsed) {
-    live.api.setSize({ height: WORKSPACE_COLLAPSED_STRIP_PX })
+    live.api.setSize({ height: 40 })
   }
 }
 
 export function maximizeWorkspacePanel(panel: IDockviewPanel): void {
-  if (!isWorkspacePanelId(panel.id)) return
-  if (!getWorkspacePanelDefinition(panel.id).maximizable) return
+  // Restoring is always allowed: a maximized group reports location 'grid'
+  // anyway, but exiting must never be blocked by the entry gate.
   if (panel.api.isMaximized()) {
+    if (!isWorkspacePanelId(panel.id)) return
     panel.api.exitMaximized()
-  } else {
-    panel.api.maximize()
+    return
   }
+  if (!canMaximizeWorkspacePanel(panel.id, panel.api.location.type as WorkspaceGroupLocation)) {
+    return
+  }
+  panel.api.maximize()
 }
 
 export function floatWorkspacePanel(api: DockviewApi, panel: IDockviewPanel): void {

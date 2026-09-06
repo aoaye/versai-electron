@@ -85,6 +85,8 @@ export interface DockviewWorkspaceProps {
   onControllerReady?: (controller: DockviewWorkspaceController | null) => void
   onPresenceChange?: (presentIds: WorkspacePanelId[]) => void
   onActivePanelChange?: (panelId: WorkspacePanelId | null) => void
+  /** Fires when Editor Focus ends outside `toggleEditorFocus` (VRS-327). */
+  onEditorFocusChange?: (active: boolean) => void
   /** When false, document panel close/hide is blocked (VRS-198). */
   onBeforeDocumentPanelRemove?: (panelId: string) => Promise<boolean>
 }
@@ -112,6 +114,7 @@ export function DockviewWorkspace({
   onControllerReady,
   onPresenceChange,
   onActivePanelChange,
+  onEditorFocusChange,
   onBeforeDocumentPanelRemove
 }: DockviewWorkspaceProps): React.JSX.Element {
   // Applied live via Dockview `updateOptions`; does not remount the dock.
@@ -439,12 +442,31 @@ export function DockviewWorkspace({
         requestAnimationFrame(() => {
           focusWorkspacePanelContent(panelId, hostRef.current)
         })
+      }),
+      // Editor Focus is nothing but "editor-viewer is maximized", and it
+      // suppresses layout persistence while active. Un-maximizing by any other
+      // route (group header control, tab context menu) must therefore end it,
+      // or persistence stays off and the next toggle discards the operator's
+      // rearrangement (VRS-327).
+      api.onDidMaximizedGroupChange(() => {
+        if (!editorFocusActiveRef.current) return
+        if (api.getPanel('editor-viewer')?.api.isMaximized()) return
+        clearEditorFocusState()
+        onEditorFocusChange?.(false)
+        schedulePersist(api)
       })
     ]
     return () => {
       for (const d of disposables) d.dispose()
     }
-  }, [apiEpoch, publishPresence, onActivePanelChange, schedulePersist])
+  }, [
+    apiEpoch,
+    publishPresence,
+    onActivePanelChange,
+    schedulePersist,
+    clearEditorFocusState,
+    onEditorFocusChange
+  ])
 
   useEffect(() => {
     const api = apiRef.current

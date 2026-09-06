@@ -71,3 +71,24 @@ Merged via squash PR [#139](https://github.com/aoaye/versai-electron/pull/139) o
 **Shipped:** Managed Dockview workspace pop-outs across monitors (loopback renderer origin in prod, allowlisted `setWindowOpenHandler`, pop-out registry separate from Audience/Stage/Stream, bounds persist/clamp/recovery, shutdown redock).
 
 **Gates:** typecheck, lint, test, CI — pass.
+
+## 2026-09-06 — Post-completion defect fixed under VRS-327
+
+Two of the three `workspacePopout:*` IPC handlers shipped here never received their
+payload. `wrapHandler` forwards only the invoke arguments and never the
+`IpcMainInvokeEvent`, but the handlers were declared `(_event, payload)`, so each read the
+payload out of the event slot and got `undefined` as the payload.
+
+Consequences, both silent:
+
+- `workspacePopout:broadcastTheme` always broadcast `undefined`, so **pop-out theme sync
+  never worked** from the day it shipped.
+- `workspacePopout:setPendingBounds` always stored `undefined`, so **persisted pop-out
+  bounds were never restored** on reopen; a pop-out fell back to default placement.
+
+Found and fixed while verifying the pop-out theme criterion in VRS-327 — see
+`docs/tickets/logs/vrs-327-log.md` (defect item 9). The three handlers now omit `_event`,
+and both payloads are validated at the main-process boundary (`normalizePopoutsMeta` for
+bounds, an allowlist for the theme string) with regression tests in
+`tests/unit/workspacePopoutHandlers.test.ts`. These were the only three handlers in
+`src/main` using that signature.

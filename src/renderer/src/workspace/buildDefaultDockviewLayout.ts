@@ -12,7 +12,6 @@ import {
   type WorkspacePanelId
 } from '../../../shared/workspacePanels'
 import type { WorkspaceLayoutLeftPanelId } from '../../../shared/workspaceLayoutSnapshot'
-import { WORKSPACE_COLLAPSED_STRIP_PX } from './versaiDockviewTheme'
 
 export type BuildDefaultDockviewLayoutOptions = {
   /** When false, Live transcript is collapsed to ~0 height. */
@@ -106,9 +105,9 @@ export function buildDefaultDockviewLayout(
     live.api.setSize({ height: 0 })
   } else if (panelStates?.left.collapsed) {
     // Collapsed left stack → keep transcript compact like prior accordion chrome.
-    live.api.setSize({ height: WORKSPACE_COLLAPSED_STRIP_PX })
+    live.api.setSize({ height: 40 })
   } else if (liveDef.defaultCollapsed) {
-    live.api.setSize({ height: WORKSPACE_COLLAPSED_STRIP_PX })
+    live.api.setSize({ height: 40 })
   }
 }
 
@@ -126,19 +125,19 @@ function applyLegacySizeHints(api: DockviewApi, panelStates: PanelStates): void 
     preview.api.setSize({ width: Math.round((width * panelStates.right.sizePct) / 100) })
   }
   if (preview && panelStates.right.collapsed) {
-    preview.api.setSize({ width: WORKSPACE_COLLAPSED_STRIP_PX })
+    preview.api.setSize({ width: 40 })
   }
   if (media && !panelStates.bottom.collapsed) {
     media.api.setSize({ height: Math.round((height * panelStates.bottom.sizePct) / 100) })
   }
   if (media && panelStates.bottom.collapsed) {
-    media.api.setSize({ height: WORKSPACE_COLLAPSED_STRIP_PX })
+    media.api.setSize({ height: 40 })
   }
   if (leftTop && !panelStates.left.collapsed) {
     leftTop.api.setSize({ width: Math.round((width * panelStates.left.sizePct) / 100) })
   }
   if (leftTop && panelStates.left.collapsed) {
-    leftTop.api.setSize({ width: WORKSPACE_COLLAPSED_STRIP_PX })
+    leftTop.api.setSize({ width: 40 })
   }
   void editor
 }

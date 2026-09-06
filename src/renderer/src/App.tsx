@@ -2205,6 +2205,7 @@ function App(): React.JSX.Element {
               onControllerReady={handleDockviewControllerReady}
               onPresenceChange={handleWorkspacePresenceChange}
               onActivePanelChange={handleWorkspaceActivePanelChange}
+              onEditorFocusChange={setEditorFocusActive}
               onBeforeDocumentPanelRemove={requestDocumentPanelRemoval}
               panels={{
                 'service-flow': (

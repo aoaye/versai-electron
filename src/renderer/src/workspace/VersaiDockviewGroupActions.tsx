@@ -55,13 +55,13 @@ export function VersaiDockviewGroupActions({
   const resolvedLocation = location?.type ?? locationType
   if (resolvedLocation === 'edge') return null
 
-  const policy = workspaceGroupHeaderActions(activePanel?.id)
+  // Registry policy *and* the location gate both come from the shared helper, so
+  // this header cannot drift from the tab context menu or the Workspace menu.
+  const { canMaximize, canPopOut, title } = workspaceGroupHeaderActions(
+    activePanel?.id,
+    resolvedLocation
+  )
   const isPopout = resolvedLocation === 'popout'
-  // Dockview only maximizes groups docked in the grid, so offering it on a
-  // floating or popped-out group would be a control that does nothing.
-  const canMaximize = policy.canMaximize && resolvedLocation === 'grid'
-  const canPopOut = policy.canPopOut
-  const title = policy.title
   if (!canMaximize && !canPopOut) return null
 
   const maximizeLabel = isMaximized ? `Restore ${title}` : `Maximize ${title}`
@@ -70,12 +70,13 @@ export function VersaiDockviewGroupActions({
   return (
     <div className="versai-dockview-group-actions" data-testid="dockview-group-actions">
       {canMaximize ? (
+        // The accessible name carries the state ("Maximize" / "Restore"), so no
+        // aria-pressed: the pair would announce as "Restore …, pressed".
         <button
           type="button"
-          className="versai-dockview-group-action"
+          className="versai-dockview-icon-button"
           title={maximizeLabel}
           aria-label={maximizeLabel}
-          aria-pressed={isMaximized}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
@@ -83,16 +84,16 @@ export function VersaiDockviewGroupActions({
           }}
         >
           {isMaximized ? (
-            <ArrowsIn size={12} weight="bold" aria-hidden />
+            <ArrowsIn size={14} weight="bold" aria-hidden />
           ) : (
-            <ArrowsOut size={12} weight="bold" aria-hidden />
+            <ArrowsOut size={14} weight="bold" aria-hidden />
           )}
         </button>
       ) : null}
       {canPopOut ? (
         <button
           type="button"
-          className="versai-dockview-group-action"
+          className="versai-dockview-icon-button"
           title={popoutLabel}
           aria-label={popoutLabel}
           onPointerDown={(e) => e.stopPropagation()}
@@ -101,7 +102,7 @@ export function VersaiDockviewGroupActions({
             onTogglePopout()
           }}
         >
-          <ArrowSquareOut size={12} weight="bold" aria-hidden />
+          <ArrowSquareOut size={14} weight="bold" aria-hidden />
         </button>
       ) : null}
     </div>
