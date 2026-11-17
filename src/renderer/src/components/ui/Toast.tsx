@@ -135,7 +135,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             )}
           </RadixToast>
         ))}
-        <ToastViewport className="fixed bottom-[60px] right-lg flex flex-col gap-sm z-50 max-w-sm w-full p-0 top-auto left-auto" />
+        <ToastViewport className="fixed bottom-14 sm:bottom-14 right-4 sm:right-4 top-auto left-auto flex flex-col gap-sm z-50 max-w-[calc(100vw-2rem)] sm:max-w-sm w-full p-0 pointer-events-none" />
       </RadixToastProvider>
     </ToastContext.Provider>
   )

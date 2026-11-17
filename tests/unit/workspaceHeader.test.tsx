@@ -120,4 +120,39 @@ describe('WorkspaceHeader', () => {
     expect(chip).not.toHaveTextContent('S')
     expect(chip).not.toHaveTextContent('Saved')
   })
+
+  it('renders styled interrupted-service actions inside fallback banner and omits them for non-interrupted notices', async () => {
+    const user = userEvent.setup()
+    const onEndService = jest.fn()
+    const onDiscardService = jest.fn()
+    const onOpenServiceReview = jest.fn()
+    const { rerender } = render(
+      <WorkspaceHeader
+        {...baseProps}
+        serviceRunStatus="INTERRUPTED"
+        serviceFallbackNotice="A previous service was interrupted."
+        serviceReviewAvailable
+        onEndService={onEndService}
+        onDiscardService={onDiscardService}
+        onOpenServiceReview={onOpenServiceReview}
+      />
+    )
+
+    await user.click(screen.getByTestId('banner-end-service'))
+    await user.click(screen.getByTestId('banner-discard-service'))
+    await user.click(screen.getByTestId('banner-open-service-review'))
+
+    expect(onEndService).toHaveBeenCalledTimes(1)
+    expect(onDiscardService).toHaveBeenCalledTimes(1)
+    expect(onOpenServiceReview).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <WorkspaceHeader
+        {...baseProps}
+        serviceRunStatus="IDLE"
+        serviceFallbackNotice="Service started automatically."
+      />
+    )
+    expect(screen.queryByTestId('banner-discard-service')).not.toBeInTheDocument()
+  })
 })
