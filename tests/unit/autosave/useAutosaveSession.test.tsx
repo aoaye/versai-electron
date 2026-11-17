@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { useAutosaveSession } from '../../../src/renderer/src/autosave/useAutosaveSession'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
+import { useUIStore } from '../../../src/renderer/src/stores/uiStore'
 
 describe('useAutosaveSession', () => {
   const autosave = jest.fn().mockResolvedValue({ success: true })
@@ -11,7 +12,14 @@ describe('useAutosaveSession', () => {
       project: { autosave }
     } as unknown as typeof window.api
     act(() => {
+      useUIStore.setState({ isReady: true })
       useServiceFlowStore.getState().setItems([], true)
+    })
+  })
+
+  afterEach(() => {
+    act(() => {
+      useUIStore.setState({ isReady: false })
     })
   })
 
