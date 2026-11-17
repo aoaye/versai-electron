@@ -70,7 +70,10 @@ export interface MediaState {
 
   previewBackgroundMedia: string
   liveBackgroundMedia: string
+  /** Preview playback state (MediaPreview master + OutputPreview preview mirror). */
   playback: MediaPlaybackState
+  /** Independent Live/Audience playback state (copied on goLive, unaffected by different previews). */
+  livePlayback: MediaPlaybackState
   setPreviewBackgroundMedia: (media: string) => void
   setLiveBackgroundMedia: (media: string) => void
   goLiveBackgroundMedia: () => void
@@ -97,6 +100,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
   previewBackgroundMedia: '',
   liveBackgroundMedia: '',
   playback: createDefaultPlayback(),
+  livePlayback: createDefaultPlayback(),
 
   setSelectedIds: (selectedIds) => set({ selectedIds }),
   clearSelection: () => set({ selectedIds: [] }),
@@ -493,11 +497,39 @@ export const useMediaStore = create<MediaState>((set, get) => ({
       }
     })
   },
-  setLiveBackgroundMedia: (liveBackgroundMedia) => set({ liveBackgroundMedia }),
+  setLiveBackgroundMedia: (liveBackgroundMedia) =>
+    set((state) => {
+      if (!liveBackgroundMedia) {
+        return {
+          liveBackgroundMedia: '',
+          livePlayback: {
+            ...state.livePlayback,
+            isPlaying: false
+          }
+        }
+      }
+      const norm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+      const item = [...state.mediaList, ...state.recentUploads].find(
+        (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+      )
+      const defaultLoop = item?.loop != null ? !!item.loop : item?.mediaType === 'background'
+      return {
+        liveBackgroundMedia,
+        livePlayback: {
+          ...createDefaultPlayback(),
+          isLooping: defaultLoop ?? true,
+          isMuted: item?.mediaType === 'background'
+        }
+      }
+    }),
   goLiveBackgroundMedia: () =>
     set((state) => ({
       liveBackgroundMedia: state.previewBackgroundMedia,
-      // Keep currentTime / mute / loop / playing — Live resumes mid-stream
+      // Promote preview playback -> livePlayback so Live resumes mid-stream
+      livePlayback: {
+        ...state.playback,
+        seekEpoch: state.livePlayback.seekEpoch + 1
+      },
       playback: {
         ...state.playback,
         seekEpoch: state.playback.seekEpoch + 1
@@ -505,18 +537,38 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     })),
 
   setPlayback: (partial) =>
-    set((state) => ({
-      playback: { ...state.playback, ...partial }
-    })),
+    set((state) => {
+      const nextPlayback = { ...state.playback, ...partial }
+      const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+      const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+      const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
+      return synced
+        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, ...partial } }
+        : { playback: nextPlayback }
+    }),
 
   seekPlayback: (time) =>
-    set((state) => ({
-      playback: {
+    set((state) => {
+      const nextTime = Math.max(0, time)
+      const nextPlayback = {
         ...state.playback,
-        currentTime: Math.max(0, time),
+        currentTime: nextTime,
         seekEpoch: state.playback.seekEpoch + 1
       }
-    })),
+      const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+      const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+      const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
+      return synced
+        ? {
+            playback: nextPlayback,
+            livePlayback: {
+              ...state.livePlayback,
+              currentTime: nextTime,
+              seekEpoch: state.livePlayback.seekEpoch + 1
+            }
+          }
+        : { playback: nextPlayback }
+    }),
 
   togglePlaybackPlaying: () =>
     set((state) => ({

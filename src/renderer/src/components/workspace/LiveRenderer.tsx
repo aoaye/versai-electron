@@ -4,6 +4,7 @@ import { AudiencePayload, ProjectSlide } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
 import { useMediaStore } from '../../stores/mediaStore'
@@ -40,6 +41,28 @@ function formatTime(seconds: number): string {
   const m = Math.floor(abs / 60)
   const s = Math.floor(abs % 60)
   return `${isNegative ? '+' : ''}${m}:${s.toString().padStart(2, '0')}`
+}
+
+function SlideVideoBackground({ bgPath }: { bgPath: string }): React.JSX.Element {
+  const videoRef = React.useRef<HTMLVideoElement | null>(null)
+  useEffect(() => {
+    const el = videoRef.current
+    return () => {
+      releaseMediaElement(el)
+    }
+  }, [bgPath])
+  return (
+    <video
+      key={bgPath}
+      ref={videoRef}
+      className="absolute inset-0 z-0 w-full h-full object-cover"
+      src={toLocalFileUrl(bgPath)}
+      autoPlay
+      loop
+      muted
+      playsInline
+    />
+  )
 }
 
 export function LiveRenderer({
@@ -123,19 +146,9 @@ export function LiveRenderer({
         slide.backgroundImage
       ) {
         const bgPath = slide.backgroundImage.replace(/\\/g, '/')
-        const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(bgPath)
+        const isVideo = classifyMediaPath(bgPath) === 'video'
         if (isVideo) {
-          return (
-            <video
-              key={bgPath}
-              className="absolute inset-0 z-0 w-full h-full object-cover"
-              src={toLocalFileUrl(bgPath)}
-              autoPlay
-              loop
-              muted
-              playsInline
-            />
-          )
+          return <SlideVideoBackground bgPath={bgPath} />
         }
         return (
           <div
@@ -177,9 +190,10 @@ export function LiveRenderer({
       }
 
       const normalizedPath = neatBg.replace(/\\/g, '/')
-      const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(normalizedPath)
-      const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
-      const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(normalizedPath)
+      const kind = classifyMediaPath(normalizedPath)
+      const isVideo = kind === 'video'
+      const isImage = kind === 'image'
+      const isAudio = kind === 'audio'
 
       if (isVideo) {
         return (

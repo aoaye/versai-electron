@@ -1,7 +1,7 @@
 ### CLN-06 — Split `mediaStore` into `previewPlayback` & `livePlayback` and unify `useMediaPlaybackFollower`
 
 **Epic:** Consolidation & Clean-up (Wave 2)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-07, CLN-08
 
