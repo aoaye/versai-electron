@@ -264,12 +264,14 @@ export async function endRun(
 
   clearServiceClock()
 
-  // Close open transcript session on endRun; SESSION_ONLY private-content purge runs
-  // after post-service understanding & diarization settle in serviceEvents:endRun.
+  // VRS-218: SESSION_ONLY deletes private transcript/analysis rows; factual events remain.
   try {
-    const { getSessionForRun, closeTranscriptSession } = await import('./transcriptRepository')
+    const { getSessionForRun, purgeTranscriptPrivateContent, closeTranscriptSession } =
+      await import('./transcriptRepository')
     const session = await getSessionForRun(runId)
-    if (session && session.status === 'OPEN') {
+    if (session?.retentionMode === 'SESSION_ONLY') {
+      await purgeTranscriptPrivateContent(runId)
+    } else if (session && session.status === 'OPEN') {
       await closeTranscriptSession(session.id)
     }
   } catch (err) {
