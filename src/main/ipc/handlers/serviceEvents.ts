@@ -206,10 +206,47 @@ export function registerServiceEventsHandlers(): void {
       await flushFactExtractions()
       scheduleNotesForRun(runId)
       await flushNotes()
+      // Finalize any active recording for this run before scheduling diarization.
+      try {
+        const { getRecordingStatus, stopRecording } =
+          await import('../../recording/recordingService')
+        const recStatus = getRecordingStatus()
+        if (recStatus.active && recStatus.serviceRunId === runId) {
+          await stopRecording()
+        }
+      } catch (err) {
+        console.warn('[recording] auto-stop on endRun failed', err)
+      }
       // VRS-276: post-service diarization runs AFTER notes and BEFORE the
       // SAVE_LOCAL prune so retention purges can also cascade diarization.
       scheduleDiarizationForRun(runId)
       await flushDiarization()
+      let retentionMode: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL' = 'OFF'
+      try {
+        const { getSessionForRun, purgeTranscriptPrivateContent } =
+          await import('../../../db/repositories/transcriptRepository')
+        const { parseTranscriptRetentionMode } = await import('../../../shared/serviceTranscript')
+        const { getAppSettings } = await import('../../store')
+        const session = await getSessionForRun(runId)
+        retentionMode =
+          session?.retentionMode ??
+          parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
+        if (retentionMode === 'SESSION_ONLY') {
+          await purgeTranscriptPrivateContent(runId)
+        }
+      } catch (err) {
+        console.warn('[transcript-persist] SESSION_ONLY purge after endRun failed', err)
+      }
+      try {
+        const { archiveService } = await import('../../../shared/serviceArchive/policy')
+        const { upsertArchivedService } =
+          await import('../../../db/repositories/serviceArchiveRepository')
+        const { enqueueArchiveIngest } = await import('../../serviceArchive/ipcFacade')
+        await upsertArchivedService(archiveService({ serviceRunId: runId, retentionMode }))
+        await enqueueArchiveIngest({ serviceRunId: runId, sourceKey: 'notes' })
+      } catch (err) {
+        console.warn('[service-archive] auto-archive on endRun failed', err)
+      }
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
