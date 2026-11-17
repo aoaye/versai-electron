@@ -24,14 +24,19 @@ function nowServiceMs(): number | null {
   return getServiceClockSnapshot().serviceMs
 }
 
+function nowTimerMs(): number {
+  return Date.now()
+}
+
 function buildSnapshot(): StageRuntimeSnapshot {
   const serviceMs = nowServiceMs()
+  const timerMs = nowTimerMs()
   return {
     countdown,
-    countdownDisplay: computeCountdownDisplay(countdown, serviceMs),
+    countdownDisplay: computeCountdownDisplay(countdown, timerMs),
     message,
     serviceMs,
-    updatedAtMs: Date.now()
+    updatedAtMs: timerMs
   }
 }
 
@@ -49,12 +54,12 @@ export function getStageRuntimeSnapshot(): StageRuntimeSnapshot {
 }
 
 export function applyStageRuntimeCountdown(command: StageCountdownCommand): StageRuntimeSnapshot {
-  countdown = applyStageCountdownCommand(countdown, command, nowServiceMs())
+  countdown = applyStageCountdownCommand(countdown, command, nowTimerMs())
   return publish()
 }
 
 export function applyStageRuntimeMessage(command: StageMessageCommand): StageRuntimeSnapshot {
-  message = applyStageMessageCommand(message, command, nowServiceMs())
+  message = applyStageMessageCommand(message, command, nowTimerMs())
   return publish()
 }
 

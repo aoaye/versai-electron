@@ -4,18 +4,11 @@ import { resolveOutputLogoSrc } from './utils/outputBranding'
 import { PanelErrorBoundary } from './components/ui'
 import { OutputModeOverlays } from './components/workspace/OutputModeOverlays'
 import { StageProfileCompositor } from './components/stage/StageProfileCompositor'
-import { createLegacyStageConfidenceProfile } from '../../shared/stageProfiles'
-import type { WidgetDataResult } from '../../shared/stageProfiles'
-
-function formatServiceElapsed(ms: number): string {
-  const totalSec = Math.floor(Math.max(0, ms) / 1000)
-  const h = Math.floor(totalSec / 3600)
-  const m = Math.floor((totalSec % 3600) / 60)
-  const s = totalSec % 60
-  return h > 0
-    ? `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-    : `${m}:${s.toString().padStart(2, '0')}`
-}
+import {
+  createLegacyStageConfidenceProfile,
+  selectServiceElapsed,
+  selectWallClock
+} from '../../shared/stageProfiles'
 
 export default function StageApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StagePayload | null>(null)
@@ -74,22 +67,21 @@ export default function StageApp(): React.JSX.Element {
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
   const profile = stageProfile ?? createLegacyStageConfidenceProfile()
 
+  const selectorCtx = {
+    liveSlideId: '',
+    liveSlides: [],
+    currentTime: time,
+    isTimerActive: false,
+    now: time,
+    serviceElapsedMs
+  }
   const liveWidgetData = { ...widgetData }
   for (const widget of profile.widgets) {
     if (widget.type === 'wall_clock') {
-      liveWidgetData[widget.id] = {
-        status: 'live',
-        value: time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      } satisfies WidgetDataResult
+      liveWidgetData[widget.id] = selectWallClock(selectorCtx)
     }
     if (widget.type === 'service_elapsed') {
-      liveWidgetData[widget.id] =
-        serviceElapsedMs == null
-          ? ({ status: 'empty' } satisfies WidgetDataResult)
-          : ({
-              status: 'live',
-              value: formatServiceElapsed(serviceElapsedMs)
-            } satisfies WidgetDataResult)
+      liveWidgetData[widget.id] = selectServiceElapsed(selectorCtx)
     }
   }
 
@@ -106,11 +98,6 @@ export default function StageApp(): React.JSX.Element {
       resetKey={`${activeLiveSlide?.id ?? ''}|${liveOutputText}|${isBlackout}|${isClear}|${isLogoOnly}|${countdownTimeLeft ?? ''}|${profile.id}|${profile.revision}`}
     >
       <div className="relative w-screen h-screen bg-black">
-        {/* Pre-176 chrome: gradient top band behind clock/countdown widgets */}
-        <div
-          className="pointer-events-none absolute top-0 left-0 right-0 h-32 z-10 bg-gradient-to-b from-black/80 to-transparent"
-          aria-hidden
-        />
         <StageProfileCompositor
           profile={profile}
           widgetData={liveWidgetData}

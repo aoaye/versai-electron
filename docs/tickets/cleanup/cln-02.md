@@ -1,7 +1,7 @@
 ### CLN-02 — Fix pre-service countdown timer & StageApp gradient
 
 **Epic:** Consolidation & Clean-up (Wave 1)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** None
 
