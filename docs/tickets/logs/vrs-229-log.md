@@ -9,21 +9,21 @@
 
 ### Blast radius
 
-| Module | Change |
-| --- | --- |
-| **New** `src/shared/leftPanelStack.ts` | ids, defaults, normalize, visible reorder |
-| `src/shared/types.ts` | `LeftPanelId`, `leftPanelCollapsed` |
-| `src/renderer/src/stores/settingsStore.ts` | hydrate + `setLeftPanelCollapsed`; three-id order |
-| `src/main/store.ts` | defaults |
-| `src/renderer/src/components/workspace/LeftPanelStack.tsx` | collapse chrome, third pane, filter hide |
-| `src/renderer/src/components/workspace/ServiceFlow.tsx` | `collapsed` / `collapseControl`; hide body |
-| `src/renderer/src/components/workspace/SongLibraryBrowser.tsx` | same |
-| `src/renderer/src/components/workspace/LiveTranscriptPanel.tsx` | drag handle, collapse, hide body; drop `border-t` |
-| `src/renderer/src/App.tsx` | third render prop; host transcript in the left stack |
-| `src/renderer/src/components/workspace/OutputPreviewColumn.tsx` | remove transcript sibling; keep diagnostics feed |
-| `src/renderer/src/components/settings/sections/AudioSection.tsx` | copy: left stack, not output column |
-| `src/shared/diagnostics.ts` + `PanelErrorBoundary.tsx` | `transcription` error area |
-| Tests | normalize helpers, stack collapse, preview host, hide-without-stop |
+| Module                                                           | Change                                                             |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **New** `src/shared/leftPanelStack.ts`                           | ids, defaults, normalize, visible reorder                          |
+| `src/shared/types.ts`                                            | `LeftPanelId`, `leftPanelCollapsed`                                |
+| `src/renderer/src/stores/settingsStore.ts`                       | hydrate + `setLeftPanelCollapsed`; three-id order                  |
+| `src/main/store.ts`                                              | defaults                                                           |
+| `src/renderer/src/components/workspace/LeftPanelStack.tsx`       | collapse chrome, third pane, filter hide                           |
+| `src/renderer/src/components/workspace/ServiceFlow.tsx`          | `collapsed` / `collapseControl`; hide body                         |
+| `src/renderer/src/components/workspace/SongLibraryBrowser.tsx`   | same                                                               |
+| `src/renderer/src/components/workspace/LiveTranscriptPanel.tsx`  | drag handle, collapse, hide body; drop `border-t`                  |
+| `src/renderer/src/App.tsx`                                       | third render prop; host transcript in the left stack               |
+| `src/renderer/src/components/workspace/OutputPreviewColumn.tsx`  | remove transcript sibling; keep diagnostics feed                   |
+| `src/renderer/src/components/settings/sections/AudioSection.tsx` | copy: left stack, not output column                                |
+| `src/shared/diagnostics.ts` + `PanelErrorBoundary.tsx`           | `transcription` error area                                         |
+| Tests                                                            | normalize helpers, stack collapse, preview host, hide-without-stop |
 
 Callers of `leftPanelOrder`: `LeftPanelStack`, `settingsStore.loadSettings` / `setLeftPanelOrder`,
 legacy `localPreferences`. Callers of `LiveTranscriptPanel`: `App.tsx` (new), tests; remove
