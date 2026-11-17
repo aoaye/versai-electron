@@ -62,6 +62,7 @@ export const OutputPreview: React.FC = () => {
     previewBackgroundMedia,
     liveBackgroundMedia,
     playback,
+    livePlayback,
     setPlayback,
     seekPlayback,
     togglePlaybackPlaying,
@@ -97,32 +98,6 @@ export const OutputPreview: React.FC = () => {
     void refreshPreviewFromSource().finally(() => setIsRefreshingPreview(false))
   }
 
-  const getLiveActiveMediaElement = React.useCallback(():
-    | HTMLVideoElement
-    | HTMLAudioElement
-    | null => {
-    if (!liveBackgroundMedia) return null
-    const norm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(norm)
-    const isAudio = /\.(mp3|wav|m4a|aac|flac)$/i.test(norm)
-    if (isVideo) return liveVideoRef.current
-    if (isAudio) return liveAudioRef.current
-    return null
-  }, [liveBackgroundMedia])
-
-  const getPreviewActiveMediaElement = React.useCallback(():
-    | HTMLVideoElement
-    | HTMLAudioElement
-    | null => {
-    if (!previewBackgroundMedia) return null
-    const norm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(norm)
-    const isAudio = /\.(mp3|wav|m4a|aac|flac)$/i.test(norm)
-    if (isVideo) return previewVideoRef.current
-    if (isAudio) return previewAudioRef.current
-    return null
-  }, [previewBackgroundMedia])
-
   // Release preview follower decoders on path clear/change / unmount (VRS-068)
   React.useEffect(() => {
     const video = previewVideoRef.current
@@ -132,82 +107,6 @@ export const OutputPreview: React.FC = () => {
       releaseMediaElement(audio)
     }
   }, [previewBackgroundMedia])
-
-  /** Keep a follower <video>/<audio> aligned with the shared playback clock */
-  const syncFollower = React.useCallback(
-    (
-      el: HTMLVideoElement | HTMLAudioElement | null,
-      options: { forceMuted: boolean; forceSeek: boolean }
-    ): void => {
-      if (!el) return
-
-      el.loop = playback.isLooping
-      el.muted = options.forceMuted ? true : playback.isMuted
-
-      if (options.forceSeek || !playback.isPlaying) {
-        if (Math.abs(el.currentTime - playback.currentTime) > 0.12) {
-          try {
-            el.currentTime = playback.currentTime
-          } catch {
-            /* ignore until seekable */
-          }
-        }
-      }
-
-      if (playback.isPlaying && el.paused) {
-        el.play().catch(() => {
-          /* preview is always muted so autoplay should succeed */
-        })
-      } else if (!playback.isPlaying && !el.paused) {
-        el.pause()
-      }
-    },
-    [playback.isPlaying, playback.isLooping, playback.isMuted, playback.currentTime]
-  )
-
-  // Preview output is a silent visual mirror of Media Preview controls
-  React.useEffect(() => {
-    syncFollower(getPreviewActiveMediaElement(), {
-      forceMuted: true,
-      forceSeek: true
-    })
-  }, [
-    syncFollower,
-    getPreviewActiveMediaElement,
-    previewBackgroundMedia,
-    playback.seekEpoch,
-    playback.isPlaying,
-    playback.isLooping
-  ])
-
-  // Live follows the shared clock only when preview and live are the same media.
-  // Otherwise live runs independently so previewing another clip does not hijack program.
-  React.useEffect(() => {
-    const previewNorm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const liveNorm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
-    const el = getLiveActiveMediaElement()
-
-    if (synced) {
-      syncFollower(el, { forceMuted: false, forceSeek: true })
-      return
-    }
-
-    if (!el) return
-    el.loop = true
-    if (el.paused) {
-      el.play().catch(() => {})
-    }
-  }, [
-    syncFollower,
-    getLiveActiveMediaElement,
-    liveBackgroundMedia,
-    previewBackgroundMedia,
-    playback.seekEpoch,
-    playback.isPlaying,
-    playback.isLooping,
-    playback.isMuted
-  ])
 
   const handleFollowerLoadedMetadata = (
     e: React.SyntheticEvent<HTMLVideoElement | HTMLAudioElement>,
@@ -458,7 +357,7 @@ export const OutputPreview: React.FC = () => {
                 translationDisplay: resolvedTranslationDisplay,
                 template: liveTemplate,
                 profile: audienceProfile,
-                playback
+                playback: livePlayback
               }}
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}

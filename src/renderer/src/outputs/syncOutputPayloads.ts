@@ -25,7 +25,7 @@ import { getStageChordContextCache } from './stageChordContextCache'
 /** Push current committed Live payloads to all output windows (incl. Stage routes). */
 export function syncOutputPayloads(): void {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
-  const { liveBackgroundMedia, playback } = useMediaStore.getState()
+  const { liveBackgroundMedia, livePlayback } = useMediaStore.getState()
   const { liveSlideId, liveSlides } = usePresentationStore.getState()
   const runtime = useStageRuntimeStore.getState()
   const isTimerActive = runtime.countdownDisplay.isActive
@@ -59,7 +59,7 @@ export function syncOutputPayloads(): void {
     isClear,
     liveOutputText,
     liveBackgroundMedia,
-    playback,
+    playback: livePlayback,
     liveSlideId,
     liveSlides,
     isTimerActive,

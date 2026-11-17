@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/preserve-manual-memoization */
 import React, { useRef, useEffect, useCallback } from 'react'
 import {
   Play,
@@ -12,6 +11,7 @@ import {
 } from '@phosphor-icons/react'
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { useMediaStore, useSettingsStore } from '../../stores'
@@ -61,9 +61,10 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const togglePlaybackLooping = useMediaStore((s) => s.togglePlaybackLooping)
 
   const normalizedPath = mediaPath.replace(/\\/g, '/')
-  const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(normalizedPath)
-  const isAudio = /\.(mp3|wav|ogg|m4a)$/i.test(normalizedPath)
-  const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(normalizedPath)
+  const kind = classifyMediaPath(normalizedPath)
+  const isVideo = kind === 'video'
+  const isAudio = kind === 'audio'
+  const isImage = kind === 'image'
 
   const sameMediaIsLive =
     !!liveBackgroundMedia &&
