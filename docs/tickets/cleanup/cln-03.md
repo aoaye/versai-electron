@@ -1,7 +1,7 @@
 ### CLN-03 — Fix `SESSION_ONLY` retention race, auto-stop recording & wire Local Service Archive
 
 **Epic:** Consolidation & Clean-up (Wave 1)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-14, CLN-15
 

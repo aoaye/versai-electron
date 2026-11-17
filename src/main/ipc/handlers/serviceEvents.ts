@@ -196,20 +196,55 @@ export function registerServiceEventsHandlers(): void {
       syncNdiAfterFreezeRelease()
       stopLyricTracking('service_ended')
       stopPhaseRecognition('service_ended', runId)
+      let retentionMode: 'OFF' | 'SESSION_ONLY' | 'SAVE_LOCAL' = 'OFF'
+      try {
+        const { getSessionForRun } = await import('../../../db/repositories/transcriptRepository')
+        const { parseTranscriptRetentionMode } = await import('../../../shared/serviceTranscript')
+        const { getAppSettings } = await import('../../store')
+        const session = await getSessionForRun(runId)
+        retentionMode =
+          session?.retentionMode ??
+          parseTranscriptRetentionMode(getAppSettings().transcriptRetentionMode)
+      } catch {
+        // Default OFF
+      }
+      // Finalize any active recording for this run before scheduling diarization.
+      try {
+        const { getRecordingStatus, stopRecording } =
+          await import('../../recording/recordingService')
+        const recStatus = getRecordingStatus()
+        if (recStatus.active && recStatus.serviceRunId === runId) {
+          await stopRecording()
+        }
+      } catch (err) {
+        console.warn('[recording] auto-stop on endRun failed', err)
+      }
       scheduleTimelineBuildForRun(runId)
       await flushTimelineBuilds()
       schedulePlanActualAlignmentForRun(runId)
       await flushPlanActualAlignments()
-      scheduleTopicDetectionForRun(runId)
-      await flushTopicDetections()
-      scheduleFactExtractionForRun(runId)
-      await flushFactExtractions()
-      scheduleNotesForRun(runId)
-      await flushNotes()
-      // VRS-276: post-service diarization runs AFTER notes and BEFORE the
-      // SAVE_LOCAL prune so retention purges can also cascade diarization.
-      scheduleDiarizationForRun(runId)
-      await flushDiarization()
+      if (retentionMode !== 'SESSION_ONLY') {
+        scheduleTopicDetectionForRun(runId)
+        await flushTopicDetections()
+        scheduleFactExtractionForRun(runId)
+        await flushFactExtractions()
+        scheduleNotesForRun(runId)
+        await flushNotes()
+        // VRS-276: post-service diarization runs AFTER notes and BEFORE the
+        // SAVE_LOCAL prune so retention purges can also cascade diarization.
+        scheduleDiarizationForRun(runId)
+        await flushDiarization()
+      }
+      try {
+        const { archiveService } = await import('../../../shared/serviceArchive/policy')
+        const { upsertArchivedService } =
+          await import('../../../db/repositories/serviceArchiveRepository')
+        const { enqueueArchiveIngest } = await import('../../serviceArchive/ipcFacade')
+        await upsertArchivedService(archiveService({ serviceRunId: runId, retentionMode }))
+        await enqueueArchiveIngest({ serviceRunId: runId, sourceKey: 'notes' })
+      } catch (err) {
+        console.warn('[service-archive] auto-archive on endRun failed', err)
+      }
       try {
         const { runTranscriptRetentionFromSettings } =
           await import('../../transcription/transcriptRetention')
