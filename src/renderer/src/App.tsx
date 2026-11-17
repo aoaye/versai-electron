@@ -1445,21 +1445,31 @@ function App(): React.JSX.Element {
     })
   }, [handleProjectOpenSuccess, toast])
 
-  const handleNewProjectNameChange = useCallback(
-    (name: string): void => {
-      setNewProjectName(name)
-      if (name.trim()) {
-        setNewProjectError('')
-        if (defaultLocation) {
-          const separator = defaultLocation.includes('\\') ? '\\' : '/'
-          setNewProjectPath(`${defaultLocation}${separator}${name}`)
-        }
-      } else if (defaultLocation) {
-        setNewProjectPath('')
+  useEffect(() => {
+    if (!isNewProjectModalOpen) return
+    let cancelled = false
+    void (async () => {
+      const configured = defaultLocation?.trim()
+      if (configured) {
+        if (!cancelled) setNewProjectPath((prev) => prev || configured)
+        return
       }
-    },
-    [defaultLocation]
-  )
+      const res = await window.api?.project?.getDefaultDirectory?.()
+      if (!cancelled && res?.success && res.data) {
+        setNewProjectPath((prev) => prev || res.data || '')
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isNewProjectModalOpen, defaultLocation])
+
+  const handleNewProjectNameChange = useCallback((name: string): void => {
+    setNewProjectName(name)
+    if (name.trim()) {
+      setNewProjectError('')
+    }
+  }, [])
 
   const handleBrowseProjectDirectory = useCallback((): void => {
     void (async () => {
