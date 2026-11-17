@@ -281,55 +281,12 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       title="Outputs & Displays"
       description="Assign physical displays and manage audience, stage, and stream capture windows. Stream capture supports OBS / chroma (transparent) backgrounds."
     >
-      <SettingsRow id="display-routing" visible={show('display-routing')}>
-        <label className="text-xs font-semibold text-text-secondary">Display Routing</label>
-        <p className="text-[10px] text-text-muted mb-2xs">
-          Assign physical displays to each output. Enable outputs from the Outputs panel — Go Live
-          never opens windows. Enabled windows reopen after the workspace is ready, not during cold
-          start.
-        </p>
-        {(
-          [
-            { id: 'audience' as const, label: 'Audience display' },
-            { id: 'stage' as const, label: 'Stage confidence' },
-            { id: 'stream' as const, label: 'Stream capture' }
-          ] as const
-        ).map((role) => (
-          <div
-            key={role.id}
-            className="flex items-center justify-between bg-background-field p-2xs rounded-md border border-border-subtle"
-          >
-            <span className="text-xs text-text-primary">{role.label}</span>
-            <Select
-              value={String(outputs?.[role.id]?.displayId || 0)}
-              onValueChange={(value) => {
-                const val = parseInt(value, 10)
-                const nextId = val === 0 ? undefined : val
-                applyDisplayAssignment(role.id, nextId, { reopenAllOnEnable: true })
-              }}
-            >
-              <SelectTrigger className="w-[220px] h-8 text-xs" aria-label={`${role.label} display`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="0">{unassignedLabel(role.id)}</SelectItem>
-                {screens.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
-                    {s.label} ({s.bounds.width}×{s.bounds.height}){s.isPrimary ? ' (Primary)' : ''}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ))}
-      </SettingsRow>
-
       <SettingsRow id="outputs-displays" visible={show('outputs-displays')}>
-        <span className="text-xs font-semibold text-text-secondary">Outputs & Displays</span>
+        <span className="text-xs font-semibold text-text-secondary">Display Routing</span>
         <p className="text-[10px] text-text-muted">
-          Same assignments as Display Routing above. Audience/Stage require a display before enable;
-          Stream can use an operator capture window (OBS / chroma green-screen friendly when
-          transparent).
+          Assign physical displays to each output and enable them from the Outputs panel.
+          Audience/Stage require a display before enable; Stream can use an operator capture window
+          (OBS / chroma green-screen friendly when transparent).
         </p>
         <div className="flex flex-col gap-sm mt-2xs bg-background-field border border-border-subtle rounded-md p-sm">
           {(
@@ -352,7 +309,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 }
                 onValueChange={(value) => {
                   const nextId = value === 'unassigned' ? undefined : Number(value)
-                  applyDisplayAssignment(outputType.id, nextId, { reopenAudienceOnEnable: true })
+                  applyDisplayAssignment(outputType.id, nextId, { reopenAllOnEnable: true })
                 }}
               >
                 <SelectTrigger

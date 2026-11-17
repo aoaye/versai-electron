@@ -207,9 +207,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
         <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
         <p className="text-[10px] text-text-muted">
-          Suggestions only is enabled. Auto-select and auto-display lyrics stay unavailable until
-          field calibration records PASS (VRS-169 / VRS-171). Scripture auto-select and auto-display
-          stay unavailable until VRS-216 records an approved PASS (VRS-217).
+          Suggestions only is active. Automatic slide selection and display for lyrics and scripture
+          remain locked until field calibration is approved.
         </p>
         <Select
           value={selectedAutomationLevel}

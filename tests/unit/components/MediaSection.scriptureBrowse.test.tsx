@@ -87,4 +87,20 @@ describe('MediaSection scripture browse controls', () => {
     expect(useScriptureStore.getState().bookVerses).toEqual([])
     expect(useScriptureStore.getState().pendingBrowseChapter).toBeNull()
   })
+
+  it('keeps JSON format schema collapsed by default and toggles on click', async () => {
+    render(
+      <ToastProvider>
+        <MediaSection matchingIds={null} />
+      </ToastProvider>
+    )
+    expect(screen.queryByText('JSON Format Schema:')).not.toBeInTheDocument()
+    const toggle = screen.getByTestId('toggle-json-format')
+    expect(toggle).toHaveTextContent('View JSON format')
+    await act(async () => {
+      fireEvent.click(toggle)
+    })
+    expect(screen.getByText('JSON Format Schema:')).toBeInTheDocument()
+    expect(toggle).toHaveTextContent('Hide JSON format')
+  })
 })

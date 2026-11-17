@@ -103,4 +103,9 @@ describe('AudioSection', () => {
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '50')
     expect(screen.getByTestId('live-audio-device-select')).toBeInTheDocument()
   })
+
+  it('does not expose internal VRS ticket IDs in Automation level copy', () => {
+    const { container } = render(<AudioSection matchingIds={null} />)
+    expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
+  })
 })

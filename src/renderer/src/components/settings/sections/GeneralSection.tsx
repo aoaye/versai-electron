@@ -1,6 +1,18 @@
 import React from 'react'
 import { Trash } from '@phosphor-icons/react'
-import { Button, Input, SegmentedControl, Switch, useToast } from '../../ui'
+import {
+  Button,
+  Input,
+  Label,
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  useToast
+} from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { ProjectData, ProjectMetadata } from '../../../../../shared/types'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
@@ -107,13 +119,25 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       </SettingsRow>
 
       <SettingsRow id="language" visible={show('language')}>
-        <Input
-          label="Application Language"
-          value={language}
-          onChange={(e) => updateSettings({ language: e.target.value })}
-          placeholder="e.g. en, es, fr"
-          className="!bg-background-field"
-        />
+        <Label className="text-xs font-semibold text-text-secondary">Application Language</Label>
+        <Select
+          value={language || 'en'}
+          onValueChange={(value) => void updateSettings({ language: value })}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs bg-background-field"
+            aria-label="Application Language"
+            data-testid="application-language-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="en">English (en)</SelectItem>
+            {language && language !== 'en' ? (
+              <SelectItem value={language}>{language}</SelectItem>
+            ) : null}
+          </SelectContent>
+        </Select>
       </SettingsRow>
 
       <SettingsRow id="performance" visible={show('performance')}>
