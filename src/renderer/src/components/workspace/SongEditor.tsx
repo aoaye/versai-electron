@@ -667,9 +667,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled={
-                  !structureProposal.canStructure || structureProposal.state.phase === 'running'
-                }
+                disabled
+                title="Requires local neural runtime (disabled in this build)"
                 isLoading={structureProposal.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void structureProposal.runStructure()}
@@ -681,9 +680,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled={
-                  !slideGroupingProposal.canCoach || slideGroupingProposal.state.phase === 'running'
-                }
+                disabled
+                title="Requires local neural runtime (disabled in this build)"
                 isLoading={slideGroupingProposal.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void slideGroupingProposal.runCoach()}
@@ -695,7 +693,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled={!anomalyReview.canScan || anomalyReview.state.phase === 'running'}
+                disabled
+                title="Requires local neural runtime (disabled in this build)"
                 isLoading={anomalyReview.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void anomalyReview.runScan()}
@@ -707,9 +706,8 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled={
-                  !taxonomySuggestion.canSuggest || taxonomySuggestion.state.phase === 'running'
-                }
+                disabled
+                title="Requires local neural runtime (disabled in this build)"
                 isLoading={taxonomySuggestion.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void taxonomySuggestion.runSuggest()}
