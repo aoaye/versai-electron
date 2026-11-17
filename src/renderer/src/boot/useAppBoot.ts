@@ -151,7 +151,6 @@ export function useAppBoot(opts: {
           .setFallbackNotice(
             'A previous service was interrupted. End or discard it before starting a new one.'
           )
-        toast('Interrupted service recovered — end or discard it from the header.', 'warning')
       }
 
       scheduleDeferredEnabledOutputs()

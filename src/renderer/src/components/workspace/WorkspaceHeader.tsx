@@ -750,19 +750,57 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div
           role="status"
           data-testid="service-fallback-notice"
-          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-[11px] text-action-warning flex items-center justify-between gap-md"
+          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-[11px] text-action-warning flex flex-wrap items-center justify-between gap-sm"
         >
           <span className="min-w-0 truncate font-semibold">{serviceFallbackNotice}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent"
-            onClick={() => onDismissServiceFallbackNotice?.()}
-            aria-label="Dismiss service fallback notice"
-          >
-            Dismiss
-          </Button>
+          <div className="flex items-center gap-xs shrink-0">
+            {serviceRunStatus === 'INTERRUPTED' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="h-6 px-sm rounded-pill text-[11px] font-semibold border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
+                  onClick={() => onEndService?.()}
+                  data-testid="banner-end-service"
+                >
+                  End Service
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="h-6 px-sm rounded-pill text-[11px] font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                  onClick={() => onDiscardService?.()}
+                  data-testid="banner-discard-service"
+                >
+                  Discard
+                </Button>
+                {serviceReviewAvailable ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-6 px-sm rounded-pill text-[11px] font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                    onClick={() => onOpenServiceReview?.()}
+                    data-testid="banner-open-service-review"
+                  >
+                    Review
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-xs text-[11px] text-action-warning hover:underline hover:bg-action-warning/10"
+              onClick={() => onDismissServiceFallbackNotice?.()}
+              aria-label="Dismiss service fallback notice"
+            >
+              Dismiss
+            </Button>
+          </div>
         </div>
       ) : null}
       {entitlementRunDeferredNotice ? (
@@ -933,25 +971,25 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                 <>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onClick={() => onEndService?.()}
                     aria-label="End Interrupted Service"
                     title="End Interrupted Service"
                     data-testid="end-service"
-                    className="text-[11px] font-semibold h-7 px-sm text-action-warning"
+                    className="text-[11px] font-semibold h-7 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
                   >
                     End Service
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     onClick={() => onDiscardService?.()}
                     aria-label="Discard Interrupted Service"
                     title="Discard Interrupted Service"
                     data-testid="discard-service"
-                    className="text-[11px] font-semibold h-7 px-sm text-text-secondary"
+                    className="text-[11px] font-semibold h-7 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
                   >
                     Discard
                   </Button>
