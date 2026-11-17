@@ -76,8 +76,12 @@ export function registerAppHandlers(): void {
       let dbBuffer: Buffer
       try {
         dbBuffer = await fs.readFile(dbPath)
-      } catch {
-        dbBuffer = Buffer.alloc(0)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        return {
+          success: false,
+          error: { message: `Failed to read database for backup: ${message}` }
+        }
       }
 
       const backupPayload = {
@@ -135,7 +139,22 @@ export function registerAppHandlers(): void {
 
         const dbPath = path.join(app.getPath('userData'), 'database.db')
         const dbBuffer = Buffer.from(backupPayload.database, 'base64')
-        await fs.writeFile(dbPath, dbBuffer)
+        const sqliteHeader = 'SQLite format 3\0'
+        if (
+          dbBuffer.length < sqliteHeader.length ||
+          dbBuffer.subarray(0, sqliteHeader.length).toString('utf8') !== sqliteHeader
+        ) {
+          initDatabase()
+          setArchiveMaintenanceBackupBusy(false)
+          return {
+            success: false,
+            error: { message: 'Backup database is empty or not a valid SQLite file' }
+          }
+        }
+
+        const tempDbPath = `${dbPath}.import-tmp`
+        await fs.writeFile(tempDbPath, dbBuffer)
+        await fs.rename(tempDbPath, dbPath)
 
         restoreAppSettings(backupPayload.settings)
         initDatabase()

@@ -3,6 +3,7 @@
  */
 
 import { useEffect, useRef } from 'react'
+import { useUIStore } from '../stores/uiStore'
 import type { AutosaveStatus, ProjectMetadata } from '../../../shared/types'
 import {
   useDocumentWorkspaceStore,
@@ -62,7 +63,7 @@ export function useAutosaveSession(opts: {
       },
       write: (snapshot) => window.api.project.autosave(snapshot),
       onStatus: (status) => onStatusRef.current(status),
-      isEnabled: () => true
+      isEnabled: () => useUIStore.getState().isReady
     })
     autosaveEngineRef.current = engine
 

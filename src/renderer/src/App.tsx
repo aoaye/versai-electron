@@ -246,8 +246,6 @@ function App(): React.JSX.Element {
   /** VRS-067: last-project open in flight — shell stays interactive */
   const [isOpeningProject, setIsOpeningProject] = useState(false)
 
-  useUnsavedChangesGuard(hasDirtyDocumentSessions)
-
   useEffect(() => {
     const promptDocumentClose = async (
       sessionId: DocumentSessionId,
@@ -297,6 +295,7 @@ function App(): React.JSX.Element {
 
   // Save State and Search States
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  useUnsavedChangesGuard(hasDirtyDocumentSessions || hasUnsavedChanges)
   const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>('idle')
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
@@ -1314,8 +1313,8 @@ function App(): React.JSX.Element {
     setSlidesForItem(
       newId,
       targetSlides.map((slide, index) => ({
-        id: `${newId}-${index + 1}`,
-        text: slide.text
+        ...slide,
+        id: `${newId}-${index + 1}`
       }))
     )
 
