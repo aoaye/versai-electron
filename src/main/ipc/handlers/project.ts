@@ -49,7 +49,44 @@ function sanitizeProjectFilename(name: string): string {
   return sanitized.length > 0 ? sanitized : 'Untitled Plan'
 }
 
+/**
+ * Resolves the default directory for newly created worship plans:
+ * uses the configured `defaultLocation` if non-empty, otherwise `<Documents>/VersAI`
+ * (falling back to `<userData>/VersAI` if the OS Documents path is unavailable).
+ */
+export function resolveDefaultProjectDirectory(
+  defaultLocation: string | undefined,
+  getDocumentsPath: () => string,
+  getFallbackPath?: () => string
+): string {
+  const configured = defaultLocation?.trim()
+  if (configured) return configured
+  try {
+    const docs = getDocumentsPath().trim()
+    if (docs) return path.join(docs, 'VersAI')
+  } catch {
+    // Fall back to userData below
+  }
+  try {
+    const fallback = getFallbackPath?.().trim()
+    if (fallback) return path.join(fallback, 'VersAI')
+  } catch {
+    // Ignore if unavailable
+  }
+  return ''
+}
+
 export function registerProjectHandlers(): void {
+  ipcMain.handle(
+    'project:getDefaultDirectory',
+    wrapHandler(async () => {
+      return resolveDefaultProjectDirectory(
+        getAppSettings().defaultLocation,
+        () => app.getPath('documents'),
+        () => app.getPath('userData')
+      )
+    })
+  )
   ipcMain.handle(
     'project:open',
     wrapHandler(

@@ -799,6 +799,7 @@ export interface VersaiRecordingApi {
 }
 
 export interface VersaiProjectApi {
+  getDefaultDirectory: () => Promise<IpcResponse<string>>
   create: (
     name: string,
     path: string,

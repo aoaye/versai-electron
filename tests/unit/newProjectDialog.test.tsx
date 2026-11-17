@@ -58,4 +58,22 @@ describe('NewProjectDialog', () => {
     render(<NewProjectDialog {...baseProps} error="Project name is required" />)
     expect(screen.getByText('Project name is required')).toBeInTheDocument()
   })
+
+  it('displays pre-populated default directory and allows creating without browsing', async () => {
+    const user = userEvent.setup()
+    const onCreate = jest.fn()
+    const defaultDir = 'C:/Users/Operator/Documents/VersAI'
+    render(
+      <NewProjectDialog
+        {...baseProps}
+        name="Sunday Service"
+        path={defaultDir}
+        onCreate={onCreate}
+      />
+    )
+    expect(screen.getByDisplayValue(defaultDir)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create Project' }))
+    expect(onCreate).toHaveBeenCalledTimes(1)
+    expect(baseProps.onBrowseDirectory).not.toHaveBeenCalled()
+  })
 })

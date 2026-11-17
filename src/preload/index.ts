@@ -332,6 +332,7 @@ const api: VersaiAPI = {
     pushFrame: (interleaved) => ipcRenderer.send('recording:push-frame', interleaved)
   },
   project: {
+    getDefaultDirectory: () => ipcRenderer.invoke('project:getDefaultDirectory'),
     create: (name, path, initialItems, initialSlidesData) =>
       ipcRenderer.invoke('project:create', name, path, initialItems, initialSlidesData),
     open: (path) => ipcRenderer.invoke('project:open', path),
