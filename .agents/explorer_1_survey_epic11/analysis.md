@@ -38,6 +38,7 @@ Requirements:
 #### 1.2 Database Schema & Types
 
 - **Database Table (`slides`)**: `src/db/schema.ts`, lines 64–70:
+
   ```typescript
   export const slides = sqliteTable('slides', {
     id: text('id').primaryKey(),
@@ -49,7 +50,9 @@ Requirements:
   ```
 
   - **Observation**: The `slides` SQLite table has NO `category` column.
+
 - **Shared Type (`SlideInfo`)**: `src/shared/types.ts`, lines 357–363:
+
   ```typescript
   export interface SlideInfo {
     id: string

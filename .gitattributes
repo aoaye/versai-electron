@@ -1,0 +1,19 @@
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.db binary
+*.sqlite binary
+*.node binary
+*.dll binary
+*.exe binary
+*.wasm binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.onnx binary
