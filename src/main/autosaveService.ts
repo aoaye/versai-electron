@@ -22,6 +22,11 @@ export type { AutosaveProbeResult } from '../shared/types'
  */
 export function resolveAutosaveDir(project: AutosaveSnapshot['project']): string {
   if (project?.path) {
+    if (project.path.toLowerCase().endsWith('.json')) {
+      const baseDir = path.dirname(project.path)
+      const slug = project.id || path.basename(project.path, '.json') || 'default'
+      return path.join(baseDir, '.versai-autosave', slug)
+    }
     return path.join(project.path, '.versai-autosave')
   }
   const key = project?.id || 'untitled'
@@ -154,7 +159,19 @@ export async function probeAutosaveRecovery(): Promise<AutosaveProbeResult> {
   }
 }
 
-/** Mark clean exit; leave autosave history files intact. */
+/** Mark clean exit and clear discarded documentRecovery drafts from active slots. */
 export async function discardAutosaveRecovery(): Promise<void> {
+  const index = await readCrashRecoveryIndex()
+  if (index.autosaveDir) {
+    for (const slot of ['current', 'previous'] as const) {
+      const slotPath = autosaveSlotPath(index.autosaveDir, slot)
+      const snapshot = await tryReadSnapshot(slotPath)
+      if (snapshot && snapshot.documentRecovery) {
+        const rest = { ...snapshot }
+        delete rest.documentRecovery
+        await fs.writeFile(slotPath, JSON.stringify(rest, null, 2), 'utf-8').catch(() => {})
+      }
+    }
+  }
   await markCleanExit()
 }

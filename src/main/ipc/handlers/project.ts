@@ -41,6 +41,14 @@ export function isValidProjectData(data: unknown): boolean {
   )
 }
 
+function sanitizeProjectFilename(name: string): string {
+  const sanitized = name
+    .replace(/[/\\:*?"<>|]/g, '_')
+    .replace(/\.+$/g, '')
+    .trim()
+  return sanitized.length > 0 ? sanitized : 'Untitled Plan'
+}
+
 export function registerProjectHandlers(): void {
   ipcMain.handle(
     'project:open',
@@ -73,11 +81,12 @@ export function registerProjectHandlers(): void {
           }
 
           if (validPlans.length === 0) {
-            const folderName = path.basename(targetPath)
+            const folderName = sanitizeProjectFilename(path.basename(targetPath))
+            filePath = path.join(targetPath, `${folderName}.json`)
             const metadata: ProjectMetadata = {
               id: `project-${Date.now()}`,
               name: folderName,
-              path: targetPath,
+              path: filePath,
               lastModified: Date.now()
             }
             const data: ProjectData = {
@@ -85,14 +94,13 @@ export function registerProjectHandlers(): void {
               items: [],
               slidesData: {}
             }
-            filePath = path.join(targetPath, `${folderName}.json`)
             await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
             return data
           }
 
           validPlans.sort((a, b) => b.mtimeMs - a.mtimeMs)
           const selectedPlan = validPlans[0]
-          selectedPlan.data.metadata.path = targetPath
+          selectedPlan.data.metadata.path = selectedPlan.filePath
           return selectedPlan.data
         }
 
@@ -103,7 +111,7 @@ export function registerProjectHandlers(): void {
           return { success: false, error: { message: 'Invalid VersAI plan file format' } }
         }
 
-        data.metadata.path = path.dirname(filePath)
+        data.metadata.path = filePath
         return data
       },
       z.tuple([pathSchema])
@@ -120,10 +128,12 @@ export function registerProjectHandlers(): void {
         initialSlidesData?: Record<string, ProjectSlide[]>
       ) => {
         await fs.mkdir(dirPath, { recursive: true })
+        const safeName = sanitizeProjectFilename(name)
+        const filePath = path.join(dirPath, `${safeName}.json`)
         const metadata: ProjectMetadata = {
           id: `project-${Date.now()}`,
           name,
-          path: dirPath,
+          path: filePath,
           lastModified: Date.now()
         }
         const data: ProjectData = {
@@ -131,7 +141,6 @@ export function registerProjectHandlers(): void {
           items: initialItems || [],
           slidesData: initialSlidesData || {}
         }
-        const filePath = path.join(dirPath, `${name}.json`)
         await fs.writeFile(filePath, JSON.stringify(data, null, 2), 'utf-8')
         return data
       },
@@ -167,17 +176,22 @@ export function registerProjectHandlers(): void {
           }
 
           savePath = result.filePath
-          const chosenDir = path.dirname(savePath)
           const chosenName = path.basename(savePath, '.json')
 
           activeMeta = {
             id: `project-${Date.now()}`,
             name: chosenName,
-            path: chosenDir,
+            path: savePath,
             lastModified: Date.now()
           }
         } else {
-          savePath = path.join(activeMeta.path, `${activeMeta.name}.json`)
+          savePath = activeMeta.path.toLowerCase().endsWith('.json')
+            ? activeMeta.path
+            : path.join(activeMeta.path, `${sanitizeProjectFilename(activeMeta.name)}.json`)
+          activeMeta = {
+            ...activeMeta,
+            path: savePath
+          }
         }
 
         const timestamp = Date.now()
@@ -191,7 +205,7 @@ export function registerProjectHandlers(): void {
           slidesData
         }
 
-        await fs.mkdir(updatedMetadata.path, { recursive: true })
+        await fs.mkdir(path.dirname(savePath), { recursive: true })
         await fs.writeFile(savePath, JSON.stringify(data, null, 2), 'utf-8')
         console.log(`Saved plan to ${savePath}`)
         return updatedMetadata
