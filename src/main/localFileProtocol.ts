@@ -87,6 +87,12 @@ export function resolveLocalFilePath(requestUrl: string): string {
   return fromLocalFileUrl(requestUrl)
 }
 
+export function isAllowedLocalMediaPath(filePath: string): boolean {
+  if (!filePath || !path.isAbsolute(filePath)) return false
+  const ext = path.extname(filePath).toLowerCase()
+  return Object.prototype.hasOwnProperty.call(MIME_TYPES, ext)
+}
+
 /**
  * Register the privileged local-file scheme. Must be called before app ready.
  */
@@ -96,7 +102,6 @@ export function registerLocalFileScheme(): void {
       scheme: 'local-file',
       privileges: {
         standard: true,
-        bypassCSP: true,
         secure: true,
         supportFetchAPI: true,
         corsEnabled: true,
@@ -115,6 +120,9 @@ export function registerLocalFileProtocolHandler(): void {
       const filePath = resolveLocalFilePath(request.url)
       if (!filePath) {
         return new Response('Bad Request', { status: 400 })
+      }
+      if (!isAllowedLocalMediaPath(filePath)) {
+        return new Response('Forbidden', { status: 403 })
       }
 
       let stat

@@ -108,7 +108,14 @@ app.whenReady().then(async () => {
   try {
     await ensureRendererOrigin()
   } catch (err) {
-    console.error('[renderer-origin] failed to start:', err)
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[renderer-origin] failed to start:', message)
+    writeLogSync('error', 'system', 'Renderer origin failed to start', { message })
+    if (!process.env['ELECTRON_RENDERER_URL']) {
+      dialog.showErrorBox('Renderer failed to start', message)
+      app.quit()
+      return
+    }
   }
 
   // IPC test
@@ -124,11 +131,15 @@ app.whenReady().then(async () => {
   getMidiControlService().applySettingsEnabled(
     normalizeMidiControlSettings(getAppSettings().midiControl).enabled
   )
-  void getMidiControlService().ensureLoaded()
+  void getMidiControlService()
+    .ensureLoaded()
+    .catch((err) => console.error('[midi-control] ensureLoaded failed:', err))
   getLightingControlService().applySettingsEnabled(
     normalizeLightingControlSettings(getAppSettings().lightingControl).enabled
   )
-  void getLightingControlService().ensureLoaded()
+  void getLightingControlService()
+    .ensureLoaded()
+    .catch((err) => console.error('[lighting-control] ensureLoaded failed:', err))
   getCueSchedulerService().applySettingsEnabled(
     normalizeTimecodeCuesSettings(getAppSettings().timecodeCues).enabled
   )
@@ -137,6 +148,7 @@ app.whenReady().then(async () => {
     .then(() => {
       getCueSchedulerService().startTick()
     })
+    .catch((err) => console.error('[timecode-cues] ensureLoaded failed:', err))
   createWindow()
 
   app.on('activate', function () {

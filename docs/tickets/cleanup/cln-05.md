@@ -1,7 +1,7 @@
 ### CLN-05 — Harden Electron window security & `local-file://` protocol
 
 **Epic:** Consolidation & Clean-up (Wave 1)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** None
 

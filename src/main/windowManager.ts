@@ -32,7 +32,7 @@ export function createSplashWindow(): BrowserWindow {
     show: false,
     center: true,
     webPreferences: {
-      sandbox: false
+      sandbox: true
     }
   })
 
@@ -71,8 +71,7 @@ export function createMainWindow(): BrowserWindow {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
-      webSecurity: false
+      sandbox: false
     }
   })
 
@@ -236,8 +235,7 @@ export function createAudienceWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
-      webSecurity: false
+      sandbox: false
     }
   })
 
@@ -308,8 +306,7 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
-      webSecurity: false
+      sandbox: false
     }
   })
 
@@ -419,8 +416,7 @@ export function createStreamWindow(
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
-      webSecurity: false
+      sandbox: false
     }
   })
 
