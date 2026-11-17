@@ -1,7 +1,7 @@
 ### CLN-04 — Unblock Semantic Scripture Search & gate stubbed AI UI
 
 **Epic:** Consolidation & Clean-up (Wave 1)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-13
 

@@ -21,7 +21,6 @@ import {
 } from '../../shared/retrieval/retrievalProfile'
 import type { SemanticOutcome, SemanticReadiness } from '../../shared/retrieval/semanticReadiness'
 import { readinessToOutcome } from '../../shared/retrieval/semanticReadiness'
-import { isSemanticEnrichmentAllowedForMlContention } from '../../shared/transcription/mlContentionGates'
 
 export interface RetrievalSearchOptions {
   query: string
@@ -197,9 +196,6 @@ async function semanticToSourceHits(
 }
 
 async function productionSemanticReadiness(): Promise<SemanticReadiness> {
-  if (!isSemanticEnrichmentAllowedForMlContention()) {
-    return 'unavailable'
-  }
   const service = await getIndexService()
   if (service.getActive()) return 'ready'
   return 'unavailable'
