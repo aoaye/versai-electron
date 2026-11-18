@@ -4,12 +4,21 @@
 import type { DockviewApi, IDockviewPanel } from 'dockview-react'
 import {
   applyLiveTranscriptVisibility,
+  canCollapseWorkspacePanel,
   canHideWorkspacePanel,
+  COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX,
   describeWorkspaceTabContextMenu,
+  flushPendingEditorFocusOnReady,
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
+  isWorkspacePanelCollapsed,
   listWorkspaceMenuEntries,
+  maximizeWorkspacePanel,
+  reconcileCollapsedWorkspacePanels,
+  requestEditorFocusOnProjectOpen,
   revealPositionForPanel,
+  setWorkspacePanelCollapsed,
+  toggleWorkspacePanelCollapsed,
   workspaceActivePanelActions
 } from '../../src/renderer/src/workspace/workspacePanelActions'
 
@@ -137,5 +146,288 @@ describe('workspace panel actions (VRS-192)', () => {
     applyLiveTranscriptVisibility(api, true)
     expect(sizes.some((s) => s.height === 40)).toBe(true)
     expect(constraints.some((c) => c.minimumHeight === 120)).toBe(true)
+  })
+
+  it('preserves user-expanded live transcript height when restoring layout', () => {
+    const sizes: Array<{ height?: number }> = []
+    const panelConstraints: Array<Record<string, number>> = []
+    const groupConstraints: Array<Record<string, number>> = []
+    const groupElement = document.createElement('div')
+    groupElement.setAttribute('data-collapsed', 'true')
+    const api = {
+      getPanel: (id: string) =>
+        id === 'live-transcript'
+          ? {
+              id,
+              group: {
+                element: groupElement,
+                api: {
+                  height: 220,
+                  setConstraints: (c: Record<string, number>) => groupConstraints.push(c)
+                }
+              },
+              api: {
+                height: 220,
+                setSize: (e: { height?: number }) => sizes.push(e),
+                setConstraints: (c: Record<string, number>) => panelConstraints.push(c)
+              }
+            }
+          : undefined
+    } as unknown as DockviewApi
+
+    applyLiveTranscriptVisibility(api, true, { collapseToDefault: false })
+    expect(sizes).toHaveLength(0)
+    expect(groupConstraints.some((c) => c.minimumHeight === 120)).toBe(true)
+    expect(panelConstraints.some((c) => c.minimumHeight === 120)).toBe(true)
+    expect(groupElement.getAttribute('data-collapsed')).toBe('false')
+  })
+
+  it('collapses and expands stacked panels via group constraints without closing them', () => {
+    expect(canCollapseWorkspacePanel('editor-viewer')).toBe(false)
+    expect(canCollapseWorkspacePanel('library-browser')).toBe(true)
+    expect(canCollapseWorkspacePanel('service-flow')).toBe(true)
+
+    const groupElement = document.createElement('div')
+    const panelConstraints: Array<Record<string, number>> = []
+    const groupConstraints: Array<Record<string, number>> = []
+    const sizes: Array<{ height?: number }> = []
+    const panelApi = {
+      height: 280,
+      location: { type: 'grid' },
+      setConstraints: (c: Record<string, number>) => panelConstraints.push(c),
+      setSize: (e: { height?: number }) => {
+        sizes.push(e)
+        if (typeof e.height === 'number') panelApi.height = e.height
+      },
+      setActive: (): void => undefined
+    }
+    const panel = {
+      id: 'library-browser',
+      group: {
+        element: groupElement,
+        panels: [{ id: 'library-browser' }],
+        api: {
+          height: 280,
+          setConstraints: (c: Record<string, number>) => groupConstraints.push(c)
+        }
+      },
+      api: panelApi
+    } as unknown as IDockviewPanel
+
+    const collapsed = toggleWorkspacePanelCollapsed(panel)
+    expect(collapsed).toBe(true)
+    expect(isWorkspacePanelCollapsed(panel)).toBe(true)
+    expect(groupElement.getAttribute('data-collapsed')).toBe('true')
+    expect(groupConstraints[0]).toEqual({
+      minimumHeight: COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX,
+      maximumHeight: COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX
+    })
+    expect(sizes[0]).toEqual({ height: COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX })
+
+    const expanded = toggleWorkspacePanelCollapsed(panel)
+    expect(expanded).toBe(false)
+    expect(isWorkspacePanelCollapsed(panel)).toBe(false)
+    expect(groupElement.getAttribute('data-collapsed')).toBe('false')
+    expect(groupConstraints[1]).toEqual({
+      minimumHeight: 160,
+      maximumHeight: Number.MAX_SAFE_INTEGER
+    })
+    expect(sizes[1]).toEqual({ height: 280 })
+  })
+
+  it('auto-expands a collapsed panel when focused or revealed', () => {
+    const groupElement = document.createElement('div')
+    groupElement.setAttribute('data-collapsed', 'true')
+    const setActive = jest.fn()
+    const sizes: Array<{ height?: number }> = []
+    const panel = {
+      id: 'service-flow',
+      group: {
+        element: groupElement,
+        panels: [{ id: 'service-flow' }],
+        api: { setConstraints: (): void => undefined }
+      },
+      api: {
+        height: 40,
+        location: { type: 'grid' },
+        setConstraints: (): void => undefined,
+        setSize: (e: { height?: number }) => sizes.push(e),
+        setActive
+      }
+    } as unknown as IDockviewPanel
+    const api = {
+      getPanel: (id: string) => (id === 'service-flow' ? panel : undefined)
+    } as unknown as DockviewApi
+
+    focusOrRevealWorkspacePanel(api, 'service-flow')
+    expect(groupElement.getAttribute('data-collapsed')).toBe('false')
+    expect(sizes.some((s) => (s.height ?? 0) >= 160)).toBe(true)
+    expect(setActive).toHaveBeenCalled()
+  })
+
+  it('refuses to collapse floating panels or groups containing editor-viewer', () => {
+    const floatingPanel = {
+      id: 'service-flow',
+      api: { height: 240, location: { type: 'floating' } }
+    } as unknown as IDockviewPanel
+    expect(setWorkspacePanelCollapsed(floatingPanel, true)).toBe(false)
+
+    const mergedWithEditor = {
+      id: 'service-flow',
+      group: { panels: [{ id: 'service-flow' }, { id: 'editor-viewer' }] },
+      api: { height: 240, location: { type: 'grid' } }
+    } as unknown as IDockviewPanel
+    expect(setWorkspacePanelCollapsed(mergedWithEditor, true)).toBe(false)
+    expect(canCollapseWorkspacePanel('output-preview')).toBe(false)
+  })
+
+  it('uses group height rather than panel content height so expand does not shrink by header height', () => {
+    const groupElement = document.createElement('div')
+    const sizes: Array<{ height?: number }> = []
+    const groupApi = { height: 280, setConstraints: (): void => undefined }
+    const panelApi = {
+      height: 250,
+      location: { type: 'grid' },
+      setConstraints: (): void => undefined,
+      setSize: (e: { height?: number }) => {
+        sizes.push(e)
+        if (typeof e.height === 'number') {
+          groupApi.height = e.height
+          panelApi.height = Math.max(0, e.height - 30)
+        }
+      }
+    }
+    const panel = {
+      id: 'library-browser',
+      group: { element: groupElement, panels: [{ id: 'library-browser' }], api: groupApi },
+      api: panelApi
+    } as unknown as IDockviewPanel
+
+    toggleWorkspacePanelCollapsed(panel)
+    toggleWorkspacePanelCollapsed(panel)
+    expect(sizes[1]).toEqual({ height: 280 })
+  })
+
+  it('reconcileCollapsedWorkspacePanels clears stale data-collapsed when height increases externally', () => {
+    const groupElement = document.createElement('div')
+    groupElement.setAttribute('data-collapsed', 'true')
+    const groupConstraints: Array<Record<string, number>> = []
+    const panel = {
+      id: 'service-flow',
+      group: {
+        element: groupElement,
+        panels: [{ id: 'service-flow' }],
+        api: {
+          height: 240,
+          setConstraints: (c: Record<string, number>) => groupConstraints.push(c)
+        }
+      },
+      api: {
+        height: 210,
+        location: { type: 'grid' },
+        setConstraints: (): void => undefined,
+        setSize: (): void => undefined
+      }
+    } as unknown as IDockviewPanel
+
+    reconcileCollapsedWorkspacePanels({ panels: [panel] } as unknown as DockviewApi)
+    expect(groupElement.getAttribute('data-collapsed')).toBe('false')
+    expect(groupConstraints.some((c) => c.minimumHeight === 160)).toBe(true)
+  })
+
+  it('maximizeWorkspacePanel expands a collapsed panel before maximizing it', () => {
+    const groupElement = document.createElement('div')
+    groupElement.setAttribute('data-collapsed', 'true')
+    const maximize = jest.fn()
+    const panel = {
+      id: 'library-browser',
+      group: {
+        element: groupElement,
+        panels: [{ id: 'library-browser' }],
+        api: { height: 40, setConstraints: (): void => undefined }
+      },
+      api: {
+        height: 10,
+        isMaximized: () => false,
+        maximize,
+        setConstraints: (): void => undefined,
+        setSize: (): void => undefined
+      }
+    } as unknown as IDockviewPanel
+
+    maximizeWorkspacePanel(panel)
+    expect(groupElement.getAttribute('data-collapsed')).toBe('false')
+    expect(maximize).toHaveBeenCalled()
+  })
+
+  it('accordion-expands an adjacent left-stack sibling instead of collapsing every panel in the column', () => {
+    const makePanel = (id: string, collapsed: boolean): IDockviewPanel => {
+      const el = document.createElement('div')
+      el.setAttribute('data-collapsed', collapsed ? 'true' : 'false')
+      const groupApi = {
+        height: collapsed ? 40 : 240,
+        setConstraints: (): void => undefined
+      }
+      const p: Record<string, unknown> = {
+        id,
+        group: { element: el, panels: [{ id }], api: groupApi },
+        api: {
+          height: collapsed ? 40 : 240,
+          location: { type: 'grid' },
+          setConstraints: (): void => undefined,
+          setSize: (e: { height?: number }) => {
+            if (typeof e.height === 'number') {
+              groupApi.height = e.height
+              ;(p.api as { height: number }).height = e.height
+            }
+          }
+        }
+      }
+      return p as unknown as IDockviewPanel
+    }
+
+    const serviceFlow = makePanel('service-flow', true)
+    const libraryBrowser = makePanel('library-browser', false)
+    const liveTranscript = makePanel('live-transcript', true)
+    const panels = new Map<string, IDockviewPanel>([
+      ['service-flow', serviceFlow],
+      ['library-browser', libraryBrowser],
+      ['live-transcript', liveTranscript]
+    ])
+    const api = {
+      getPanel: (id: string) => panels.get(id),
+      panels: [...panels.values()]
+    } as unknown as DockviewApi
+
+    const result = toggleWorkspacePanelCollapsed(libraryBrowser, api)
+    expect(result).toBe(true)
+    expect(isWorkspacePanelCollapsed(libraryBrowser)).toBe(true)
+    expect(isWorkspacePanelCollapsed(serviceFlow)).toBe(false)
+  })
+
+  it('focuses editor-viewer on project open immediately or defers until Dockview controller is ready', () => {
+    const focusOrReveal = jest.fn()
+    const onActiveChange = jest.fn()
+    const pendingRef = { current: false }
+
+    // Pre-mount project open during boot defers until controller mounts
+    requestEditorFocusOnProjectOpen(null, pendingRef, onActiveChange)
+    expect(pendingRef.current).toBe(true)
+    expect(onActiveChange).toHaveBeenCalledWith('editor-viewer')
+    expect(focusOrReveal).not.toHaveBeenCalled()
+
+    flushPendingEditorFocusOnReady(
+      { focusOrReveal, getActivePanelId: () => 'archive' },
+      pendingRef,
+      onActiveChange
+    )
+    expect(pendingRef.current).toBe(false)
+    expect(focusOrReveal).toHaveBeenCalledWith('editor-viewer')
+
+    // Post-mount project open focuses immediately
+    focusOrReveal.mockClear()
+    requestEditorFocusOnProjectOpen({ focusOrReveal }, pendingRef, onActiveChange)
+    expect(pendingRef.current).toBe(false)
+    expect(focusOrReveal).toHaveBeenCalledWith('editor-viewer')
   })
 })

@@ -9,9 +9,16 @@ import {
   type WorkspaceLayoutSnapshot
 } from '../../../shared/workspaceLayoutSnapshot'
 import { isWorkspaceLayoutBuiltinMarker } from '../../../shared/workspaceLayoutPresets'
+import { getWorkspacePanelDefinition, isWorkspacePanelId } from '../../../shared/workspacePanels'
 import { buildDefaultDockviewLayout } from './buildDefaultDockviewLayout'
 import { buildWorkflowLayout } from './buildWorkflowLayout'
-import { applyLiveTranscriptVisibility } from './workspacePanelActions'
+import {
+  applyLiveTranscriptVisibility,
+  COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX,
+  isWorkspacePanelCollapsed,
+  readPanelCollapseMeta,
+  restoreCollapsedWorkspacePanels
+} from './workspacePanelActions'
 
 export type ApplyWorkspaceLayoutResult = {
   ok: boolean
@@ -101,10 +108,13 @@ export function applyWorkspaceLayoutSnapshot(
 
   try {
     api.fromJSON(dockview as unknown as SerializedDockview)
-    applyLiveTranscriptVisibility(api, liveTranscriptVisible)
-    if (!api.getPanel('editor-viewer')) {
+    restoreCollapsedWorkspacePanels(api)
+    applyLiveTranscriptVisibility(api, liveTranscriptVisible, { collapseToDefault: false })
+    const editor = api.getPanel('editor-viewer')
+    if (!editor) {
       return fallback('missing-editor-after-restore')
     }
+    editor.api.setActive?.()
     return { ok: true, usedFallback: false }
   } catch (err) {
     return fallback(err instanceof Error ? err.message : 'fromJSON-failed')
@@ -112,5 +122,41 @@ export function applyWorkspaceLayoutSnapshot(
 }
 
 export function captureWorkspaceLayoutDockview(api: DockviewApi): Record<string, unknown> {
-  return api.toJSON() as unknown as Record<string, unknown>
+  const raw = api.toJSON() as unknown as Record<string, unknown>
+  const rawPanels =
+    raw && typeof raw === 'object' && raw.panels && typeof raw.panels === 'object'
+      ? (raw.panels as Record<string, Record<string, unknown>>)
+      : null
+
+  if (rawPanels) {
+    for (const panel of api.panels ?? []) {
+      const entry = rawPanels[panel.id]
+      if (!entry || typeof entry !== 'object') continue
+      const collapsed = isWorkspacePanelCollapsed(panel)
+      const meta = readPanelCollapseMeta(panel)
+      const prevParams =
+        entry.params && typeof entry.params === 'object'
+          ? (entry.params as Record<string, unknown>)
+          : {}
+      entry.params = {
+        ...prevParams,
+        versaiCollapsed: collapsed,
+        ...(typeof meta.expandedHeight === 'number'
+          ? { versaiExpandedHeight: meta.expandedHeight }
+          : {})
+      }
+
+      const groupHeight =
+        (panel as { group?: { api?: { height?: number } } }).group?.api?.height ?? panel.api?.height
+      if (collapsed && groupHeight !== 0) {
+        entry.minimumHeight = COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX
+        entry.maximumHeight = COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX
+      } else if (!collapsed && isWorkspacePanelId(panel.id)) {
+        entry.minimumHeight = getWorkspacePanelDefinition(panel.id).minHeightPx
+        delete entry.maximumHeight
+      }
+    }
+  }
+
+  return raw
 }

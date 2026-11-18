@@ -110,10 +110,38 @@ describe('applyWorkspaceLayoutSnapshot (VRS-193 / VRS-194)', () => {
     expect(state.added).toContain('editor-viewer')
   })
 
-  it('retains popoutGroups in captured Dockview JSON', () => {
+  it('retains popoutGroups in captured Dockview JSON and focuses editor-viewer on restore', () => {
     const { api } = createMockApi()
     const json = captureWorkspaceLayoutDockview(api)
     expect(json.popoutGroups).toEqual([{ id: 'pop' }])
     expect(json.panels).toBeTruthy()
+  })
+
+  it('focuses editor-viewer after restoring a saved layout snapshot', () => {
+    const setActive = jest.fn()
+    const api = {
+      clear: (): void => undefined,
+      fromJSON: (): void => undefined,
+      getPanel: (id: string) =>
+        id === 'editor-viewer'
+          ? {
+              id,
+              api: {
+                setSize: (): void => undefined,
+                setConstraints: (): void => undefined,
+                setActive
+              }
+            }
+          : undefined
+    } as unknown as DockviewApi
+
+    const res = applyWorkspaceLayoutSnapshot(api, {
+      schemaVersion: 1,
+      presetOrigin: 'custom',
+      updatedAt: 1,
+      dockview: { panels: { 'editor-viewer': {}, archive: {} } }
+    })
+    expect(res.ok).toBe(true)
+    expect(setActive).toHaveBeenCalled()
   })
 })

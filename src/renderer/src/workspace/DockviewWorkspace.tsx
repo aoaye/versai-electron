@@ -41,7 +41,9 @@ import {
   focusOrRevealWorkspacePanel,
   focusWorkspacePanelContent,
   maximizeWorkspacePanel,
-  resolveWorkspaceTabContextMenuItems
+  reconcileCollapsedWorkspacePanels,
+  resolveWorkspaceTabContextMenuItems,
+  toggleWorkspacePanelCollapsed
 } from './workspacePanelActions'
 import { diagLog } from '../diagnostics/log'
 import { resolveWorkspacePopoutUrl } from './resolveWorkspacePopoutUrl'
@@ -110,7 +112,23 @@ export function DockviewWorkspace({
   onActivePanelChange,
   onBeforeDocumentPanelRemove
 }: DockviewWorkspaceProps): React.JSX.Element {
-  const theme = useMemo(() => createVersaiDockviewTheme(), [])
+  const [colorScheme, setColorScheme] = useState<'dark' | 'light'>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('light')
+      ? 'light'
+      : 'dark'
+  )
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return
+    const root = document.documentElement
+    const observer = new MutationObserver(() => {
+      setColorScheme(root.classList.contains('light') ? 'light' : 'dark')
+    })
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+
+  const theme = useMemo(() => createVersaiDockviewTheme({ colorScheme }), [colorScheme])
   const liveVisibleRef = useRef(liveTranscriptVisible)
   useEffect(() => {
     liveVisibleRef.current = liveTranscriptVisible
@@ -211,6 +229,7 @@ export function DockviewWorkspace({
         // Successful fromJSON restore — mark applied so the prop effect does not re-apply.
         lastEmittedSnapshotRef.current = normalizeWorkspaceLayoutSnapshot(snapshot) ?? snapshot
       }
+      reconcileCollapsedWorkspacePanels(api)
       publishPresence(api)
       requestAnimationFrame(() => {
         suppressPersistRef.current = false
@@ -423,6 +442,7 @@ export function DockviewWorkspace({
         schedulePersist(api)
       }),
       api.onDidLayoutChange(() => {
+        reconcileCollapsedWorkspacePanels(api)
         schedulePersist(api)
       }),
       api.onDidActivePanelChange((ev) => {
@@ -444,7 +464,7 @@ export function DockviewWorkspace({
   useEffect(() => {
     const api = apiRef.current
     if (!api) return
-    applyLiveTranscriptVisibility(api, liveTranscriptVisible)
+    applyLiveTranscriptVisibility(api, liveTranscriptVisible, { collapseToDefault: false })
   }, [apiEpoch, liveTranscriptVisible])
 
   // Re-apply when settings/crash recovery pushes a snapshot we did not just emit (VRS-193).
@@ -532,13 +552,20 @@ export function DockviewWorkspace({
     (props: Parameters<typeof VersaiDockviewTab>[0]) => (
       <VersaiDockviewTab
         {...props}
+        onToggleCollapsePanel={(panelId) => {
+          const panel = apiRef.current?.getPanel(panelId)
+          if (!panel) return false
+          const next = toggleWorkspacePanelCollapsed(panel, apiRef.current ?? undefined)
+          if (apiRef.current) schedulePersist(apiRef.current)
+          return next
+        }}
         onHidePanel={(panelId) => {
           const panel = apiRef.current?.getPanel(panelId)
           if (panel) hidePanel(panel)
         }}
       />
     ),
-    [hidePanel]
+    [hidePanel, schedulePersist]
   )
 
   const getTabContextMenuItems = useCallback(

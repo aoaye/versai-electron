@@ -4,8 +4,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { render, screen, waitFor } from '@testing-library/react'
+import { createDockview } from 'dockview-core'
 import { DockviewWorkspace } from '../../src/renderer/src/workspace/DockviewWorkspace'
 import { buildDefaultDockviewLayout } from '../../src/renderer/src/workspace/buildDefaultDockviewLayout'
+import {
+  applyWorkspaceLayoutSnapshot,
+  captureWorkspaceLayoutDockview
+} from '../../src/renderer/src/workspace/applyWorkspaceLayout'
+import {
+  isWorkspacePanelCollapsibleNow,
+  toggleWorkspacePanelCollapsed
+} from '../../src/renderer/src/workspace/workspacePanelActions'
 import { WorkspacePanelsMenu } from '../../src/renderer/src/components/workspace/WorkspacePanelsMenu'
 import type { DockviewApi } from 'dockview-react'
 import type { WorkspacePanelId } from '../../src/shared/workspacePanels'
@@ -244,5 +253,168 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     panels.clear()
     buildDefaultDockviewLayout(api, { liveTranscriptVisible: false })
     expect(sizes.some((s) => s.id === 'live-transcript' && s.height === 0)).toBe(true)
+  })
+
+  it('balances default layout sizes for Library & Media Browser and focuses Editor / Viewer', () => {
+    const sizes: Array<{ id: string; width?: number; height?: number }> = []
+    const setActiveCalls: string[] = []
+    const groupConstraints: Array<{ id: string; c: Record<string, number> }> = []
+    const panels = new Map<string, unknown>()
+    const api = {
+      width: 1400,
+      height: 900,
+      getPanel: (id: string) => panels.get(id),
+      addPanel: (opts: { id: string }) => {
+        const panel = {
+          id: opts.id,
+          group: {
+            api: {
+              setConstraints: (c: Record<string, number>) =>
+                groupConstraints.push({ id: opts.id, c })
+            }
+          },
+          api: {
+            location: { type: 'grid' },
+            setSize: (e: { width?: number; height?: number }) => sizes.push({ id: opts.id, ...e }),
+            setConstraints: (): void => undefined,
+            setActive: () => setActiveCalls.push(opts.id)
+          }
+        }
+        panels.set(opts.id, panel)
+        return panel
+      }
+    } as unknown as DockviewApi
+
+    buildDefaultDockviewLayout(api)
+
+    expect(sizes.some((s) => s.id === 'library-browser' && (s.height ?? 0) >= 220)).toBe(true)
+    expect(sizes.some((s) => s.id === 'media-browser' && (s.height ?? 0) >= 168)).toBe(true)
+    expect(
+      groupConstraints.some(
+        (g) => g.id === 'live-transcript' && g.c.minimumHeight === 40 && g.c.maximumHeight === 40
+      )
+    ).toBe(true)
+    expect(setActiveCalls[setActiveCalls.length - 1]).toBe('editor-viewer')
+  })
+
+  it('defines spaced theme tokens, high-contrast drop-zone visuals, and collapsed rules in dockviewTheme.css', () => {
+    const css = fs.readFileSync(
+      path.join(__dirname, '../../src/renderer/src/workspace/dockviewTheme.css'),
+      'utf8'
+    )
+    expect(css).toContain('--dv-drag-over-background-color')
+    expect(css).toContain('--dv-drag-over-border-color')
+    expect(css).toContain('--dv-drag-over-border')
+    expect(css).toContain('.dv-drop-target-anchor')
+    expect(css).toContain('.dv-drop-target-selection')
+    expect(css).toContain(".dv-groupview[data-collapsed='true']")
+    expect(css).toContain('.light .dockview-theme-versai')
+  })
+
+  it('preserves collapsed stacked panels and expanded live-transcript across real dockview-core toJSON/fromJSON round-trip', () => {
+    const createRealApi = (): {
+      container: HTMLDivElement
+      api: ReturnType<typeof createDockview>
+    } => {
+      const container = document.createElement('div')
+      document.body.appendChild(container)
+      const api = createDockview(container, {
+        createComponent: () => ({
+          element: document.createElement('div'),
+          init: () => undefined
+        })
+      })
+      api.layout(1200, 800)
+      return { container, api }
+    }
+
+    const first = createRealApi()
+    const second = createRealApi()
+    try {
+      buildDefaultDockviewLayout(first.api as unknown as DockviewApi)
+      expect(first.api.activePanel?.id).toBe('editor-viewer')
+      expect(first.api.getPanel('library-browser')!.group.api.height).toBeGreaterThanOrEqual(220)
+      expect(first.api.getPanel('media-browser')!.group.api.height).toBeGreaterThanOrEqual(168)
+      expect(first.api.getPanel('live-transcript')!.group.api.height).toBe(40)
+
+      // Expand Live Transcript and collapse Agenda (service-flow)
+      toggleWorkspacePanelCollapsed(
+        first.api.getPanel('live-transcript')! as unknown as Parameters<
+          typeof toggleWorkspacePanelCollapsed
+        >[0],
+        first.api as unknown as DockviewApi
+      )
+      toggleWorkspacePanelCollapsed(
+        first.api.getPanel('service-flow')! as unknown as Parameters<
+          typeof toggleWorkspacePanelCollapsed
+        >[0],
+        first.api as unknown as DockviewApi
+      )
+      expect(first.api.getPanel('service-flow')!.group.api.height).toBe(40)
+      expect(first.api.getPanel('live-transcript')!.group.api.height).toBeGreaterThanOrEqual(120)
+
+      const captured = captureWorkspaceLayoutDockview(first.api as unknown as DockviewApi)
+      const res = applyWorkspaceLayoutSnapshot(second.api as unknown as DockviewApi, {
+        schemaVersion: 1,
+        presetOrigin: 'custom',
+        updatedAt: 1,
+        dockview: captured
+      })
+
+      expect(res.ok).toBe(true)
+      expect(res.usedFallback).toBe(false)
+      expect(second.api.activePanel?.id).toBe('editor-viewer')
+      expect(second.api.getPanel('service-flow')!.group.api.height).toBe(40)
+      expect(
+        second.api.getPanel('service-flow')!.group.element.getAttribute('data-collapsed')
+      ).toBe('true')
+      expect(second.api.getPanel('live-transcript')!.group.api.height).toBeGreaterThanOrEqual(120)
+      expect(
+        second.api.getPanel('live-transcript')!.group.element.getAttribute('data-collapsed')
+      ).toBe('false')
+    } finally {
+      first.api.dispose()
+      second.api.dispose()
+      first.container.remove()
+      second.container.remove()
+    }
+  })
+
+  it('refuses to collapse a panel moved into a standalone horizontal column', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const api = createDockview(container, {
+      createComponent: () => ({
+        element: document.createElement('div'),
+        init: () => undefined
+      })
+    })
+    try {
+      api.layout(1200, 800)
+      buildDefaultDockviewLayout(api as unknown as DockviewApi)
+      const media = api.getPanel('media-browser')!
+      const output = api.getPanel('output-preview')!
+      expect(
+        isWorkspacePanelCollapsibleNow(
+          media as unknown as Parameters<typeof isWorkspacePanelCollapsibleNow>[0]
+        )
+      ).toBe(true)
+
+      media.api.moveTo({ group: output.group, position: 'right' })
+      expect(
+        isWorkspacePanelCollapsibleNow(
+          media as unknown as Parameters<typeof isWorkspacePanelCollapsibleNow>[0]
+        )
+      ).toBe(false)
+      const collapsed = toggleWorkspacePanelCollapsed(
+        media as unknown as Parameters<typeof toggleWorkspacePanelCollapsed>[0],
+        api as unknown as DockviewApi
+      )
+      expect(collapsed).toBe(false)
+      expect(media.group.element.getAttribute('data-collapsed')).not.toBe('true')
+    } finally {
+      api.dispose()
+      container.remove()
+    }
   })
 })

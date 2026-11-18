@@ -75,6 +75,10 @@ import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
 import { ArchiveWorkspace } from './components/archive'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
+import {
+  flushPendingEditorFocusOnReady,
+  requestEditorFocusOnProjectOpen
+} from './workspace/workspacePanelActions'
 import { requestDocumentPanelRemoval } from './workspace/documentPanelBridge'
 import { useDocumentWorkspaceStore } from './stores/documentWorkspaceStore'
 import { openNewSongDocument, openSongDocumentFromLibrary } from './documents/songDocumentActions'
@@ -302,6 +306,7 @@ function App(): React.JSX.Element {
   const [isSearchFocused, setIsSearchFocused] = useState(false)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const dockviewControllerRef = useRef<DockviewWorkspaceController | null>(null)
+  const pendingFocusEditorRef = useRef(false)
   const [workspacePresentPanelIds, setWorkspacePresentPanelIds] = useState<WorkspacePanelId[]>([
     ...WORKSPACE_PANEL_IDS
   ])
@@ -313,7 +318,7 @@ function App(): React.JSX.Element {
   const handleDockviewControllerReady = useCallback(
     (controller: DockviewWorkspaceController | null) => {
       dockviewControllerRef.current = controller
-      setWorkspaceActivePanelId(controller?.getActivePanelId() ?? null)
+      flushPendingEditorFocusOnReady(controller, pendingFocusEditorRef, setWorkspaceActivePanelId)
       if (controller) {
         setOutputPreviewVisible(controller.isOutputPreviewVisible())
         setEditorFocusActive(controller.isEditorFocusActive())
@@ -1416,6 +1421,11 @@ function App(): React.JSX.Element {
       }
 
       setHasUnsavedChanges(false)
+      requestEditorFocusOnProjectOpen(
+        dockviewControllerRef.current,
+        pendingFocusEditorRef,
+        setWorkspaceActivePanelId
+      )
     },
     [
       addRecentProject,
