@@ -24,4 +24,32 @@ describe('GlobalSearchBar', () => {
       expect(inputRef.current).toHaveFocus()
     })
   })
+
+  it('uses compact placeholder and renders readable shortcut hint legend with results', async () => {
+    const user = userEvent.setup()
+    render(
+      <GlobalSearchBar
+        query="grace"
+        onQueryChange={jest.fn()}
+        onSearch={jest.fn().mockResolvedValue([
+          {
+            id: 'song-1',
+            type: 'song',
+            title: 'Amazing Grace',
+            subtitle: 'Hymn'
+          }
+        ])}
+        onSelectResult={jest.fn()}
+        debounceMs={0}
+      />
+    )
+
+    const input = screen.getByPlaceholderText('Search… (Ctrl+K) · song: media:')
+    expect(input).toBeInTheDocument()
+    await user.click(input)
+
+    const legend = await screen.findByText(/Enter preview/)
+    expect(legend.className).toContain('text-[10px]')
+    expect(legend.className).toContain('text-text-secondary')
+  })
 })

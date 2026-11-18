@@ -16,10 +16,18 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('startup')).toBe(true)
   })
 
-  it('matches OBS alias to outputs', () => {
+  it('matches OBS, routing, and monitor aliases to outputs-displays', () => {
     const result = resolveSettingsSearch('OBS')
     expect(result.section).toBe('outputs')
     expect(result.matchingIds?.has('outputs-displays')).toBe(true)
+
+    const routing = resolveSettingsSearch('routing')
+    expect(routing.section).toBe('outputs')
+    expect(routing.matchingIds?.has('outputs-displays')).toBe(true)
+
+    const monitor = resolveSettingsSearch('monitor')
+    expect(monitor.section).toBe('outputs')
+    expect(monitor.matchingIds?.has('outputs-displays')).toBe(true)
   })
 
   it('matches chroma / green screen aliases', () => {

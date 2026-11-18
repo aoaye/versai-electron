@@ -130,16 +130,17 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['font', 'typography', 'presentation font', 'default font', 'outfit', 'playfair']
   },
   {
-    id: 'display-routing',
-    section: 'outputs',
-    label: 'Display Routing',
-    keywords: ['monitor', 'screen', 'audience', 'stage', 'stream', 'display']
-  },
-  {
     id: 'outputs-displays',
     section: 'outputs',
-    label: 'Outputs & Displays',
+    label: 'Display Routing & Outputs',
     keywords: [
+      'routing',
+      'monitor',
+      'screen',
+      'audience',
+      'stage',
+      'stream',
+      'display',
       'OBS',
       'chroma',
       'green screen',

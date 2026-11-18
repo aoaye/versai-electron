@@ -39,7 +39,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   inputRef: externalRef,
   query,
   onQueryChange,
-  placeholder = 'Search… (Ctrl+F / Ctrl+K) · song: media: slide:',
+  placeholder = 'Search… (Ctrl+K) · song: media:',
   onSearch,
   onSelectResult,
   onResultAction,
@@ -238,7 +238,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
             </div>
           ))}
           {!loading && results.length > 0 && (
-            <div className="px-2xs pt-2xs mt-3xs border-t border-border-subtle text-[7px] text-text-muted font-mono leading-relaxed">
+            <div className="px-2xs pt-2xs mt-3xs border-t border-border-subtle text-[10px] text-text-secondary font-mono leading-relaxed">
               Enter preview · ⇧Enter live · ⌃Enter add · ⌥Enter edit
             </div>
           )}

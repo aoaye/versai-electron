@@ -28,6 +28,7 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
   const { installedBibles, installTranslation, uninstallTranslation } = useBibleStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
+  const [showJsonSchema, setShowJsonSchema] = useState(false)
   const [importReview, setImportReview] = useState<{
     isOpen: boolean
     reports: ImportCapabilityReport[]
@@ -257,48 +258,71 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         <SettingsRow id="song-library" visible={show('song-library')}>
           <span className="text-xs font-semibold text-text-secondary">Song Library Data</span>
           <div className="flex flex-col gap-2xs">
-            <p className="text-[10px] text-text-muted leading-relaxed">
-              Bulk import songs from multiple files (JSON, TXT, ChordPro, OpenLyrics/OpenSong XML)
-              or export your entire song library.
-            </p>
-            <p className="text-[9px] text-text-muted/80 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text">
-              <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
-              <br />
-              Single song or array of objects with fields:
-              <br />•{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                title
-              </code>{' '}
-              (required, string)
-              <br />•{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                lyrics
-              </code>{' '}
-              / <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">text</code>{' '}
-              /{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                content
-              </code>{' '}
-              (lyrics body, string)
-              <br />•{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                artist
-              </code>{' '}
-              /{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">author</code>{' '}
-              (string)
-              <br />•{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                composer
-              </code>{' '}
-              (string)
-              <br />•{' '}
-              <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">
-                tagNames
-              </code>{' '}
-              / <code className="text-[8px] bg-background-secondary px-1 py-0.5 rounded">tags</code>{' '}
-              (string array)
-            </p>
+            <div className="flex flex-wrap items-center gap-xs">
+              <p className="text-[10px] text-text-muted leading-relaxed">
+                Bulk import songs from multiple files (JSON, TXT, ChordPro, OpenLyrics/OpenSong XML)
+                or export your entire song library.
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 px-xs text-[10px] text-action-primary hover:underline"
+                aria-expanded={showJsonSchema}
+                aria-controls="song-json-format-schema"
+                data-testid="toggle-json-format"
+                onClick={() => setShowJsonSchema((v) => !v)}
+              >
+                {showJsonSchema ? 'Hide JSON format' : 'View JSON format'}
+              </Button>
+            </div>
+            {showJsonSchema ? (
+              <p
+                id="song-json-format-schema"
+                className="text-[10px] text-text-muted/90 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text"
+              >
+                <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
+                <br />
+                Single song or array of objects with fields:
+                <br />•{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  title
+                </code>{' '}
+                (required, string)
+                <br />•{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  lyrics
+                </code>{' '}
+                /{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">text</code>{' '}
+                /{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  content
+                </code>{' '}
+                (lyrics body, string)
+                <br />•{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  artist
+                </code>{' '}
+                /{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  author
+                </code>{' '}
+                (string)
+                <br />•{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  composer
+                </code>{' '}
+                (string)
+                <br />•{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                  tagNames
+                </code>{' '}
+                /{' '}
+                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">tags</code>{' '}
+                (string array)
+              </p>
+            ) : null}
           </div>
           <div className="flex gap-sm mt-2xs">
             <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
