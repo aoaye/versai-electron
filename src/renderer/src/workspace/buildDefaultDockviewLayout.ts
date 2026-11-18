@@ -12,6 +12,7 @@ import {
   type WorkspacePanelId
 } from '../../../shared/workspacePanels'
 import type { WorkspaceLayoutLeftPanelId } from '../../../shared/workspaceLayoutSnapshot'
+import { setPanelGroupConstraints, setWorkspacePanelCollapsed } from './workspacePanelActions'
 
 export type BuildDefaultDockviewLayoutOptions = {
   /** When false, Live transcript is collapsed to ~0 height. */
@@ -93,22 +94,51 @@ export function buildDefaultDockviewLayout(
     direction: 'below'
   })
 
-  const panelStates = options.panelStates
-  if (panelStates) {
-    applyLegacySizeHints(api, panelStates)
-  }
-
   const live = api.getPanel('live-transcript') ?? liveOrBottom
   const liveDef = getWorkspacePanelDefinition('live-transcript')
+  const panelStates = options.panelStates
+
   if (!liveTranscriptVisible) {
-    live.api.setConstraints({ minimumHeight: 0, maximumHeight: 0 })
+    setPanelGroupConstraints(live, { minimumHeight: 0, maximumHeight: 0 })
     live.api.setSize({ height: 0 })
-  } else if (panelStates?.left.collapsed) {
-    // Collapsed left stack → keep transcript compact like prior accordion chrome.
-    live.api.setSize({ height: 40 })
-  } else if (liveDef.defaultCollapsed) {
-    live.api.setSize({ height: 40 })
+  } else if (panelStates?.left.collapsed || liveDef.defaultCollapsed) {
+    // Collapse live-transcript via group constraints before sizing siblings so Library receives freed height.
+    setWorkspacePanelCollapsed(live, true)
   }
+
+  if (panelStates) {
+    applyLegacySizeHints(api, panelStates)
+  } else {
+    applyBalancedDefaultSizes(api, leftTop, leftMid)
+  }
+
+  api.getPanel('editor-viewer')?.api.setActive?.()
+}
+
+function applyBalancedDefaultSizes(
+  api: DockviewApi,
+  leftTopId: WorkspacePanelId,
+  leftMidId: WorkspacePanelId
+): void {
+  const width = api.width || 1200
+  const height = api.height || 800
+
+  const leftTop = api.getPanel(leftTopId)
+  const leftMid = api.getPanel(leftMidId)
+  const preview = api.getPanel('output-preview')
+  const media = api.getPanel('media-browser')
+
+  const leftWidth = Math.max(220, Math.min(340, Math.round(width * 0.23)))
+  const rightWidth = Math.max(240, Math.min(340, Math.round(width * 0.22)))
+  const mediaHeight = Math.max(168, Math.min(280, Math.round(height * 0.26)))
+  const leftTopHeight = Math.max(160, Math.min(260, Math.round(height * 0.28)))
+  const leftMidHeight = Math.max(220, Math.round(height * 0.48))
+
+  leftTop?.api.setSize({ width: leftWidth })
+  preview?.api.setSize({ width: rightWidth })
+  media?.api.setSize({ height: mediaHeight })
+  leftTop?.api.setSize({ height: leftTopHeight })
+  leftMid?.api.setSize({ height: leftMidHeight })
 }
 
 function applyLegacySizeHints(api: DockviewApi, panelStates: PanelStates): void {
