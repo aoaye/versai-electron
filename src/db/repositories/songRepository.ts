@@ -227,11 +227,23 @@ export async function createSong(
       id: songData.id,
       title: songData.title,
       artist: songData.artist,
-      lyrics: songData.lyrics
+      lyrics: songData.lyrics,
+      tags: tagNames
     })
   } catch (err) {
     console.warn('Failed to upsert song FTS row:', err)
   }
+}
+
+function getSongTagNamesSync(songId: string): string[] {
+  const db = getDb()
+  const rows = db
+    .select({ name: tags.name })
+    .from(songTags)
+    .innerJoin(tags, eq(songTags.tagId, tags.id))
+    .where(eq(songTags.songId, songId))
+    .all()
+  return rows.map((r) => r.name)
 }
 
 /**
@@ -346,7 +358,8 @@ export async function updateSong(
         id: full.id,
         title: full.title,
         artist: full.artist,
-        lyrics: full.lyrics
+        lyrics: full.lyrics,
+        tags: tagNames ?? getSongTagNamesSync(id)
       })
     }
   } catch (err) {
@@ -619,7 +632,8 @@ export async function saveContentVersion(input: SaveSongContentVersionInput): Pr
       id: input.songId,
       title: input.title,
       artist: input.artist ?? null,
-      lyrics: input.projectedLyrics
+      lyrics: input.projectedLyrics,
+      tags: input.tags ?? getSongTagNamesSync(input.songId)
     })
   } catch (err) {
     console.warn('Failed to upsert song FTS after saveContentVersion:', err)

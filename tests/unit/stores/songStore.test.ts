@@ -199,11 +199,11 @@ describe('songStore', () => {
       expect(filtered[0].title).toBe('Amazing Grace')
     })
 
-    it('merges tag-name matches from the full library when searching', () => {
+    it('returns FTS tag-name matches from searchResults when searching', () => {
       act(() => {
         useSongStore.setState({
           searchQuery: 'worship',
-          searchResults: []
+          searchResults: [mockSongs[1]]
         })
       })
       const filtered = useSongStore.getState().getFilteredSongs()

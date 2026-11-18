@@ -3,6 +3,7 @@
  */
 
 import { getSqlite } from './db'
+import { buildFtsMatchQuery } from './songFtsHelpers'
 
 const CREATE_FTS_SQL = `
 CREATE VIRTUAL TABLE IF NOT EXISTS archive_chunks_fts USING fts5(
@@ -127,13 +128,5 @@ export function searchArchiveChunksFts(
  * Returns `null` when the query normalizes to nothing.
  */
 export function buildArchiveFtsMatchQuery(text: string): string | null {
-  const trimmed = text.trim()
-  if (!trimmed) return null
-  const tokens = trimmed
-    .split(/\s+/)
-    .map((token) => token.replace(/[^\p{L}\p{N}_'-]/gu, '').trim())
-    .filter((t) => t.length > 0)
-  if (tokens.length === 0) return null
-  // Prefix-match every whole token — porter+unicode61 tokenizer will still stem.
-  return tokens.map((t) => `${t}*`).join(' AND ')
+  return buildFtsMatchQuery(text)
 }

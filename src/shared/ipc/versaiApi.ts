@@ -1246,7 +1246,12 @@ export interface VersaiMediaApi {
   ) => Promise<IpcResponse<MediaInfo>>
   checkMissing: () => Promise<IpcResponse<{ missingIds: string[] }>>
   relinkItem: (id: string, newPath: string) => Promise<IpcResponse<MediaInfo>>
-  autoRelinkFolder: (folderPath?: string) => Promise<IpcResponse<{ relinkedCount: number }>>
+  autoRelinkFolder: (folderPath?: string) => Promise<
+    IpcResponse<{
+      relinkedCount: number
+      relinkedItems?: Array<{ id: string; oldPath: string; newPath: string }>
+    }>
+  >
   onImportProgress: (
     callback: (data: {
       current: number

@@ -20,16 +20,48 @@ CREATE VIRTUAL TABLE IF NOT EXISTS songs_fts USING fts5(
   title,
   artist,
   lyrics,
+  tags,
   tokenize = 'porter unicode61'
 );
 `
 
-export function ensureSongsFtsTable(): void {
+function normalizeTagsText(tags?: string | readonly string[] | null): string {
+  if (!tags) return ''
+  if (typeof tags === 'string') return tags
+  return tags.join(' ')
+}
+
+let verifiedSqlite: unknown = null
+
+function songsFtsHasTagsColumn(): boolean {
   const sqlite = getSqlite()
+  if (verifiedSqlite === sqlite) return true
+  const cols = sqlite.prepare('PRAGMA table_info(songs_fts)').all() as Array<{ name: string }>
+  const hasTags = cols.some((c) => c.name === 'tags')
+  if (hasTags) verifiedSqlite = sqlite
+  return hasTags
+}
+
+export function ensureSongsFtsTable(): boolean {
+  const sqlite = getSqlite()
+  const existingCols = sqlite.prepare('PRAGMA table_info(songs_fts)').all() as Array<{
+    name: string
+  }>
+  let migrated = false
+  if (existingCols.length > 0 && !existingCols.some((c) => c.name === 'tags')) {
+    sqlite.exec('DROP TABLE IF EXISTS songs_fts')
+    verifiedSqlite = null
+    migrated = true
+  }
   sqlite.exec(CREATE_FTS_SQL)
+  if (songsFtsHasTagsColumn()) {
+    verifiedSqlite = sqlite
+  }
+  return migrated
 }
 
 export function deleteSongFromFts(songId: string): void {
+  ensureSongsFtsTable()
   const sqlite = getSqlite()
   sqlite.prepare('DELETE FROM songs_fts WHERE id = ?').run(songId)
 }
@@ -39,13 +71,18 @@ export function upsertSongFts(song: {
   title: string
   artist?: string | null
   lyrics?: string | null
+  tags?: string | readonly string[] | null
 }): void {
+  if (!songsFtsHasTagsColumn()) {
+    ensureSongsFtsReady()
+  }
   const sqlite = getSqlite()
+  const tagsText = normalizeTagsText(song.tags)
   const tx = sqlite.transaction(() => {
     sqlite.prepare('DELETE FROM songs_fts WHERE id = ?').run(song.id)
     sqlite
-      .prepare('INSERT INTO songs_fts (id, title, artist, lyrics) VALUES (?, ?, ?, ?)')
-      .run(song.id, song.title || '', song.artist || '', song.lyrics || '')
+      .prepare('INSERT INTO songs_fts (id, title, artist, lyrics, tags) VALUES (?, ?, ?, ?, ?)')
+      .run(song.id, song.title || '', song.artist || '', song.lyrics || '', tagsText)
   })
   tx()
 }
@@ -55,21 +92,34 @@ export function rebuildSongsFts(): { indexed: number } {
   const sqlite = getSqlite()
   ensureSongsFtsTable()
 
-  const rows = sqlite.prepare('SELECT id, title, artist, lyrics FROM songs').all() as Array<{
+  const rows = sqlite
+    .prepare(
+      `SELECT s.id AS id,
+              s.title AS title,
+              s.artist AS artist,
+              s.lyrics AS lyrics,
+              COALESCE(GROUP_CONCAT(t.name, ' '), '') AS tags
+       FROM songs s
+       LEFT JOIN song_tags st ON st.song_id = s.id
+       LEFT JOIN tags t ON t.id = st.tag_id
+       GROUP BY s.id`
+    )
+    .all() as Array<{
     id: string
     title: string
     artist: string | null
     lyrics: string | null
+    tags: string | null
   }>
 
   const insert = sqlite.prepare(
-    'INSERT INTO songs_fts (id, title, artist, lyrics) VALUES (?, ?, ?, ?)'
+    'INSERT INTO songs_fts (id, title, artist, lyrics, tags) VALUES (?, ?, ?, ?, ?)'
   )
 
   const rebuild = sqlite.transaction(() => {
     sqlite.exec('DELETE FROM songs_fts')
     for (const row of rows) {
-      insert.run(row.id, row.title || '', row.artist || '', row.lyrics || '')
+      insert.run(row.id, row.title || '', row.artist || '', row.lyrics || '', row.tags || '')
     }
   })
   rebuild()
@@ -82,7 +132,11 @@ export function rebuildSongsFts(): { indexed: number } {
  */
 export function ensureSongsFtsReady(): void {
   const sqlite = getSqlite()
-  ensureSongsFtsTable()
+  const migrated = ensureSongsFtsTable()
+  if (migrated || !songsFtsHasTagsColumn()) {
+    rebuildSongsFts()
+    return
+  }
 
   const ftsCount = (
     sqlite.prepare('SELECT COUNT(*) AS c FROM songs_fts').get() as { c: number } | undefined
@@ -100,6 +154,10 @@ export function ensureSongsFtsReady(): void {
 export function searchSongIdsViaFts(query: string, limit?: number): string[] {
   const match = buildFtsMatchQuery(query)
   if (!match) return []
+
+  if (!songsFtsHasTagsColumn()) {
+    ensureSongsFtsReady()
+  }
 
   const capped = clampSongSearchLimit(limit ?? SONG_SEARCH_DEFAULT_LIMIT)
   const sqlite = getSqlite()

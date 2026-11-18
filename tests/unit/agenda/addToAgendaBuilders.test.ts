@@ -71,10 +71,11 @@ describe('agenda builders', () => {
     expect(plan.select).toBe('always')
   })
 
-  it('buildMediaAgendaItem has empty slides and loops backgrounds', () => {
+  it('buildMediaAgendaItem has empty slides, loops backgrounds, and records libraryMediaId', () => {
     const plan = buildMediaAgendaItem({
       now: 400,
       media: {
+        id: 'media-lib-1',
         title: 'Loop',
         filePath: '/bg.mp4',
         mediaType: 'background',
@@ -83,9 +84,21 @@ describe('agenda builders', () => {
       }
     })
     expect(plan.item.id).toBe('media-400')
+    expect(plan.item.libraryMediaId).toBe('media-lib-1')
     expect(plan.slides).toEqual([])
     expect(plan.item.loop).toBe(true)
     expect(plan.insert).toBe('after-active')
+  })
+
+  it('buildDeckAgendaItem records librarySlideId when provided', () => {
+    const plan = buildDeckAgendaItem({
+      now: 450,
+      title: 'Welcome Deck',
+      content: JSON.stringify([{ id: 's1', text: 'Hi' }]),
+      librarySlideId: 'deck-lib-7'
+    })
+    expect(plan.item.librarySlideId).toBe('deck-lib-7')
+    expect(plan.slides).toHaveLength(1)
   })
 
   it('buildPickedMediaAgendaItem infers audio/image and appends', () => {

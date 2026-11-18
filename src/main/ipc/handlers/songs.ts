@@ -9,9 +9,9 @@ import {
   getMostUsedSongs,
   createSong,
   updateSong,
-  deleteSong,
-  searchSongs
+  deleteSong
 } from '../../../db/repositories/songRepository'
+import { getRetrievalEngine } from '../../retrieval/retrievalEngine'
 import { getSuggestedStarterSongIds } from '../../../db/repositories/usageRepository'
 import { wrapHandler } from '../wrapHandler'
 import { idSchema } from '../schemas'
@@ -25,7 +25,9 @@ export function registerSongHandlers(): void {
 
   ipcMain.handle(
     'songs:search',
-    wrapHandler(async (query: string, limit?: number) => searchSongs(query, limit))
+    wrapHandler(async (query: string, limit?: number) =>
+      getRetrievalEngine().searchSongs(query, limit)
+    )
   )
 
   ipcMain.handle(

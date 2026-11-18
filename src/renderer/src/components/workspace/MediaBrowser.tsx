@@ -29,6 +29,7 @@ import {
   Star
 } from '@phosphor-icons/react'
 import { useMediaStore, useSlideStore, usePresentationStore } from '../../stores'
+import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { parseAudioTopologyJson } from '../../../../shared/audioTopology'
 import { toLocalFileUrl } from '../../../../shared/utils'
@@ -37,11 +38,8 @@ import { Modal, Input, Button } from '../ui'
 import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
-import {
-  createStarterNativeDeckContent,
-  migrateNativeDeckDocument,
-  serializeNativeDeckEnvelope
-} from '../../../../shared/slideDocuments'
+import { createStarterNativeDeckContent } from '../../../../shared/slideDocuments'
+import { convertSlideDeckToNative } from '../../documents/slideDeckDocumentConvert'
 import { usePresentLive } from '../../live/usePresentLive'
 import { VirtualGrid, getVirtualGridLayout, type CellComponentProps } from '../ui'
 import { createThumbnailQueue } from '../../utils/thumbnailQueue'
@@ -464,10 +462,22 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   // VRS-066: do NOT storm reprocessMissingThumbnails on mount — on-demand below.
 
   const handleRelinkItem = async (id: string, newPath: string): Promise<void> => {
+    const beforeState = useMediaStore.getState()
+    const oldPath =
+      beforeState.mediaList.find((m) => m.id === id)?.filePath ??
+      beforeState.recentUploads.find((m) => m.id === id)?.filePath ??
+      beforeState.recentUsed.find((m) => m.id === id)?.filePath ??
+      beforeState.mostUsed.find((m) => m.id === id)?.filePath ??
+      beforeState.favoriteMedia.find((m) => m.id === id)?.filePath ??
+      useServiceFlowStore.getState().items.find((i) => i.libraryMediaId === id)?.filePath ??
+      null
     const res = await window.api.media.relinkItem(id, newPath)
     if (res.success) {
+      const { reconcileAgendaMediaRelink } = await import('../../agenda/reconcileAgendaWithLibrary')
+      reconcileAgendaMediaRelink([{ id, oldPath, newPath }])
       toast('Successfully relinked media file', 'success')
       await checkMissingFiles()
+      void fetchUsageLists()
       const { activeCategory: cat, fetchCategoryContents } = useMediaStore.getState()
       if (cat !== 'slides' && cat !== 'recent' && cat !== 'themes') {
         fetchCategoryContents()
@@ -481,12 +491,45 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleAutoRelinkFolder = async (): Promise<number> => {
+    const beforeState = useMediaStore.getState()
+    const { buildMediaSnapshotMap, reconcileAgendaMediaRelink } =
+      await import('../../agenda/reconcileAgendaWithLibrary')
+    const prevPaths = buildMediaSnapshotMap([
+      beforeState.mediaList,
+      beforeState.recentUploads,
+      beforeState.recentUsed,
+      beforeState.mostUsed,
+      beforeState.favoriteMedia
+    ])
     const res = await window.api.media.autoRelinkFolder()
     if (res.success && res.data) {
       await checkMissingFiles()
+      void fetchUsageLists()
       const { activeCategory: cat, fetchCategoryContents } = useMediaStore.getState()
       if (cat !== 'slides' && cat !== 'recent' && cat !== 'themes') {
-        fetchCategoryContents()
+        await fetchCategoryContents()
+      }
+      if (res.data.relinkedItems && res.data.relinkedItems.length > 0) {
+        reconcileAgendaMediaRelink(res.data.relinkedItems)
+      } else {
+        const afterState = useMediaStore.getState()
+        const nextPaths = buildMediaSnapshotMap([
+          afterState.mediaList,
+          afterState.recentUploads,
+          afterState.recentUsed,
+          afterState.mostUsed,
+          afterState.favoriteMedia
+        ])
+        const relinks: Array<{ id: string; oldPath: string | null; newPath: string }> = []
+        for (const [id, newPath] of nextPaths) {
+          const oldPath = prevPaths.get(id) ?? null
+          if (oldPath !== newPath) {
+            relinks.push({ id, oldPath, newPath })
+          }
+        }
+        if (relinks.length > 0) {
+          reconcileAgendaMediaRelink(relinks)
+        }
       }
       return res.data.relinkedCount
     }
@@ -776,56 +819,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
             `This slide deck will be converted into a native VersAI slide deck. Slide visuals are kept as backgrounds so you can edit text. Continue?`
           )
         ) {
-          try {
-            const parsed = JSON.parse(deck.content || '{}')
-            const sourceSlides = Array.isArray(parsed.slides)
-              ? parsed.slides
-              : Array.isArray(parsed)
-                ? parsed
-                : []
-            const nativeSlides = sourceSlides.map(
-              (s: {
-                text?: string
-                elements?: { text?: string }[]
-                backgroundImage?: string
-                imagePath?: string
-                backgroundType?: string
-                backgroundColor?: string
-                textColor?: string
-                [key: string]: unknown
-              }) => {
-                const { elements, ...rest } = s
-                const textFromElements = elements
-                  ? elements
-                      .map((e) => e.text || '')
-                      .filter(Boolean)
-                      .join('\n')
-                  : ''
-                const visualPath = s.backgroundImage || s.imagePath
-                return {
-                  ...rest,
-                  text: textFromElements || s.text || '',
-                  layout: 'text-only',
-                  backgroundType: visualPath ? 'image' : s.backgroundType || 'color',
-                  backgroundImage: visualPath,
-                  backgroundColor: s.backgroundColor || '#000000',
-                  imagePath: undefined,
-                  textColor: s.textColor || '#ffffff',
-                  elements: undefined
-                }
-              }
-            )
-            const payload = serializeNativeDeckEnvelope(
-              migrateNativeDeckDocument(nativeSlides),
-              parsed.loop !== undefined ? parsed.loop : true
-            )
-            await window.api.slides.update(deck.id, { content: payload })
-            toast(`Converted "${deck.title}" to a native editable deck`, 'success')
-            fetchSlides()
-          } catch (e) {
-            console.error(e)
-            toast('Failed to convert slide deck', 'danger')
-          }
+          await convertSlideDeckToNative(deck, { toast })
         }
         return
       }

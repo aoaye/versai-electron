@@ -76,7 +76,7 @@ export interface SongEditorProps {
       isFavorite: boolean
     },
     tags: string[],
-    options?: { songId: string; usedContentVersion: boolean }
+    options?: { songId: string; usedContentVersion: boolean; versionId?: string | null }
   ) => Promise<void>
   onCancel: () => void
   onDelete?: (id: string) => Promise<void>
@@ -252,7 +252,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
               isFavorite: doc.isFavorite
             },
             tags,
-            { songId, usedContentVersion: true }
+            { songId, usedContentVersion: true, versionId: res.data?.versionId ?? null }
           )
         } else {
           // Metadata-only: never pass lyrics/arrangement or updateSong rebuilds and wipes chords.

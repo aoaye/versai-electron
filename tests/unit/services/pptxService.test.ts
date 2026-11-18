@@ -279,6 +279,20 @@ describe('pptxParser / import — cases migrated from challenger1_m3', () => {
     expect(parsed.body).toContain('耶稣')
   })
 
+  it('decodes XML entities in a single pass without double-decoding &amp;lt;', () => {
+    const xml = `
+      <p:sp>
+        <p:txBody>
+          <a:p>
+            <a:r><a:t>&amp;lt;script&amp;gt; &amp;quot;quoted&amp;quot; &#38; &#99999999; &#xFFFFFFFF;</a:t></a:r>
+          </a:p>
+        </p:txBody>
+      </p:sp>
+    `
+    const parsed = parseSlideXml(xml)
+    expect(parsed.title).toBe('&lt;script&gt; &quot;quoted&quot; & &#99999999; &#xFFFFFFFF;')
+  })
+
   it('sorts slide10 after slide2 and before slide100', async () => {
     const slidesDir = path.join(tempDir, 'ppt', 'slides')
     await fs.mkdir(slidesDir, { recursive: true })

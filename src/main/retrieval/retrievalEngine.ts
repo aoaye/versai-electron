@@ -1,5 +1,9 @@
 import { getSqlite } from '../../db/db'
 import { getCanonicalVerse } from '../../db/repositories/canonRepository'
+import {
+  searchSongs as searchSongsRepo,
+  type SongWithTags
+} from '../../db/repositories/songRepository'
 import { parseScriptureReferenceQuery } from '../referenceParserService'
 import { getIndexService, getModelManager } from '../modelManagerDriver'
 import { l2Normalize, quantizeInt8 } from '../../shared/retrieval/quantize'
@@ -61,6 +65,7 @@ export interface RetrievalEngineDeps {
   getOrdinal: (canonicalVerseId: string) => number | null
   /** Optional preflight — when not ready, skip the semantic wait (VRS-316). */
   getSemanticReadiness?: () => SemanticReadiness | Promise<SemanticReadiness>
+  searchSongs?: (query: string, limit?: number) => Promise<SongWithTags[]>
 }
 
 type SemanticRaceResult =
@@ -203,6 +208,7 @@ async function productionSemanticReadiness(): Promise<SemanticReadiness> {
 
 export interface RetrievalEngine {
   search(options: RetrievalSearchOptions): Promise<RetrievalSearchResult>
+  searchSongs(query: string, limit?: number): Promise<SongWithTags[]>
 }
 
 export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngine {
@@ -301,6 +307,10 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         },
         ...(fusionDebug ? { fusionDebug } : {})
       }
+    },
+    async searchSongs(query: string, limit?: number): Promise<SongWithTags[]> {
+      const fn = deps.searchSongs ?? searchSongsRepo
+      return fn(query, limit)
     }
   }
 }
