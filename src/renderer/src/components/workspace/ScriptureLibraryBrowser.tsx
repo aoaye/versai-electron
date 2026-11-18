@@ -33,7 +33,18 @@ import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { TranslationPicker } from './TranslationPicker'
 import { formatTranslationLabel } from '../../../../shared/translationSelection'
 import { useElementWidth } from '../../hooks/useElementWidth'
-import { getScripturePickerDensity } from './scripturePickerDensity'
+import {
+  BOOK_HANDLE_WIDTH_PX,
+  BOOK_RAIL_DEFAULT_PX,
+  BOOK_RAIL_MAX_PX,
+  BOOK_RAIL_MIN_PX,
+  MIN_NUMERIC_RAIL_PX,
+  clampBookRailWidth,
+  formatBookRailLabel,
+  getAdaptiveChipColumns,
+  getBookLabelMode,
+  getScripturePickerDensity
+} from './scripturePickerDensity'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { RetrievalSensitivity } from '../../../../shared/retrieval/sensitivity'
 import type { SearchCorpusMode } from '../../../../shared/retrieval/searchCorpus'
@@ -160,6 +171,72 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   const lookupRailsRef = useRef<HTMLDivElement>(null)
   const lookupWidth = useElementWidth(lookupRailsRef, subTab)
   const pickerDensity = getScripturePickerDensity(lookupWidth)
+  const [bookRailWidth, setBookRailWidth] = useState<number>(BOOK_RAIL_DEFAULT_PX)
+  const effectiveBookWidth = clampBookRailWidth(bookRailWidth, lookupWidth)
+  const maxBookWidth =
+    lookupWidth > 0
+      ? Math.max(
+          BOOK_RAIL_MIN_PX,
+          Math.min(BOOK_RAIL_MAX_PX, lookupWidth - BOOK_HANDLE_WIDTH_PX - MIN_NUMERIC_RAIL_PX * 2)
+        )
+      : BOOK_RAIL_MAX_PX
+  const bookLabelMode = getBookLabelMode(effectiveBookWidth)
+  const numericChipColumns =
+    lookupWidth > 0
+      ? getAdaptiveChipColumns(
+          Math.floor((lookupWidth - effectiveBookWidth - BOOK_HANDLE_WIDTH_PX) / 2)
+        )
+      : (Math.min(3, pickerDensity.chipColumns) as 1 | 2 | 3)
+
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.()
+      dragCleanupRef.current = null
+    }
+  }, [])
+
+  const handleBookResizePointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
+    e.preventDefault()
+    dragCleanupRef.current?.()
+    const startX = e.clientX
+    const startWidth = effectiveBookWidth
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    } catch {
+      // Synthetic pointer events in jsdom may not support setPointerCapture
+    }
+    const onMove = (ev: PointerEvent): void => {
+      setBookRailWidth(clampBookRailWidth(startWidth + (ev.clientX - startX), lookupWidth))
+    }
+    const cleanup = (): void => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', cleanup)
+      window.removeEventListener('pointercancel', cleanup)
+      dragCleanupRef.current = null
+    }
+    dragCleanupRef.current = cleanup
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', cleanup)
+    window.addEventListener('pointercancel', cleanup)
+  }
+
+  const handleBookResizeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const step = e.shiftKey ? 16 : 8
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault()
+      setBookRailWidth(clampBookRailWidth(effectiveBookWidth - step, lookupWidth))
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault()
+      setBookRailWidth(clampBookRailWidth(effectiveBookWidth + step, lookupWidth))
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      setBookRailWidth(BOOK_RAIL_MIN_PX)
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      setBookRailWidth(maxBookWidth)
+    }
+  }
 
   // Context Menu State
   const [contextMenu, setContextMenu] = useState<{
@@ -546,7 +623,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   return (
     <div className="flex flex-col h-full bg-background-elevated select-none overflow-hidden text-xs">
       {/* Translation Selector Bar */}
-      <div className="p-xs border-b border-border-subtle bg-background-secondary/35 shrink-0">
+      <div className="px-xs py-[4px] border-b border-border-subtle bg-background-secondary/35 shrink-0">
         <TranslationPicker />
       </div>
 
@@ -569,7 +646,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               setRefInputFocused(false)
               setSubTab(tab.id)
             }}
-            className={`flex-1 py-xs h-auto min-h-0 flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all rounded-none ${
+            className={`flex-1 py-[4px] h-auto min-h-0 flex items-center justify-center gap-2xs font-semibold text-[10px] border-b-2 cursor-pointer transition-all rounded-none ${
               subTab === tab.id
                 ? 'border-action-primary text-text-primary bg-background-elevated'
                 : 'border-transparent text-text-muted hover:text-text-primary hover:bg-background-secondary/30'
@@ -610,25 +687,28 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
             <div
               ref={lookupRailsRef}
               data-testid="scripture-lookup-rails"
-              data-chip-columns={pickerDensity.chipColumns}
-              data-book-columns={pickerDensity.bookColumns}
+              data-chip-columns={numericChipColumns}
+              data-book-columns={effectiveBookWidth >= 170 ? 2 : 1}
+              data-book-label-mode={bookLabelMode}
               className="@container flex-1 flex overflow-hidden min-h-0 min-w-0"
             >
-              {/* Books Grid (Left) */}
+              {/* Books Grid (Left, Resizable) */}
               <div
                 data-testid="scripture-lookup-books"
-                className="flex-1 min-w-0 overflow-y-auto border-r border-border-subtle/50 p-2xs"
+                style={{ width: effectiveBookWidth }}
+                className="shrink-0 overflow-y-auto overflow-x-hidden p-2xs"
               >
                 <div
                   className="gap-[2px]"
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: `repeat(${pickerDensity.bookColumns}, minmax(0, 1fr))`
+                    gridTemplateColumns: `repeat(${effectiveBookWidth >= 170 ? 2 : 1}, minmax(0, 1fr))`
                   }}
                 >
                   {books.map((b) => {
                     const category = getBookCategory(b.bookNumber)
                     const isSelected = activeBook?.bookNumber === b.bookNumber
+                    const displayLabel = formatBookRailLabel(b, bookLabelMode)
                     return (
                       <Button
                         key={b.bookNumber}
@@ -636,34 +716,48 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         variant="ghost"
                         size="sm"
                         onClick={() => handleBookClick(b)}
-                        className={`${pickerDensity.bookLabelClass} leading-tight font-semibold px-[2px] py-[4px] h-auto min-h-0 rounded text-white text-center cursor-pointer transition-all border ${
-                          pickerDensity.truncateBooks ? 'truncate' : 'whitespace-normal'
-                        } ${
+                        aria-label={b.bookName}
+                        className={`${pickerDensity.bookLabelClass} min-w-0 w-full truncate leading-tight font-semibold px-[2px] py-[4px] h-auto min-h-0 rounded text-white text-center cursor-pointer transition-all border ${
                           isSelected
                             ? 'border-white ring-1 ring-white/50 scale-[0.97]'
                             : 'border-transparent opacity-85 hover:opacity-100 hover:scale-[1.03]'
                         } ${category.color}`}
                         title={b.bookName}
                       >
-                        {b.bookName}
+                        {displayLabel}
                       </Button>
                     )
                   })}
                 </div>
               </div>
 
+              {/* Resizable divider between Books and Chapters */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize Bible books column"
+                aria-valuemin={BOOK_RAIL_MIN_PX}
+                aria-valuemax={maxBookWidth}
+                aria-valuenow={effectiveBookWidth}
+                tabIndex={0}
+                data-testid="scripture-books-resize-handle"
+                onPointerDown={handleBookResizePointerDown}
+                onKeyDown={handleBookResizeKeyDown}
+                style={{ width: BOOK_HANDLE_WIDTH_PX }}
+                className="shrink-0 cursor-col-resize bg-border-subtle/50 hover:bg-action-primary/60 focus-visible:bg-action-primary focus-visible:outline-none transition-colors"
+              />
+
               {/* Chapters Grid (Middle) */}
               <div
                 data-testid="scripture-lookup-chapters"
-                style={{ width: pickerDensity.railWidthPx }}
-                className="shrink-0 border-r border-border-subtle/50 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start"
+                className="flex-1 min-w-0 border-r border-border-subtle/50 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start"
               >
                 {activeBook ? (
                   <div
                     className="gap-[2px]"
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: `repeat(${pickerDensity.chipColumns}, minmax(0, 1fr))`
+                      gridTemplateColumns: `repeat(${numericChipColumns}, minmax(0, 1fr))`
                     }}
                   >
                     {Array.from({ length: chaptersCount }, (_, i) => i + 1).map((ch) => {
@@ -675,7 +769,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           variant="ghost"
                           size="sm"
                           onClick={() => handleChapterClick(ch)}
-                          className={`${pickerDensity.chipLabelClass} font-bold py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} min-w-0 font-bold py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-action-primary text-white'
                               : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'
@@ -695,15 +789,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               <div
                 {...verseSelection.verseGridScope}
                 data-testid="scripture-lookup-verses"
-                style={{ width: pickerDensity.railWidthPx }}
-                className="shrink-0 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
+                className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden bg-background-elevated/40 p-2xs content-start focus:outline-none focus-visible:ring-1 focus-visible:ring-action-primary/50"
               >
                 {activeBook && activeChapter ? (
                   <div
                     className="gap-[2px]"
                     style={{
                       display: 'grid',
-                      gridTemplateColumns: `repeat(${pickerDensity.chipColumns}, minmax(0, 1fr))`
+                      gridTemplateColumns: `repeat(${numericChipColumns}, minmax(0, 1fr))`
                     }}
                   >
                     {Array.from({ length: versesCount }, (_, i) => i + 1).map((v) => {
@@ -717,7 +810,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           size="sm"
                           aria-pressed={isSelected}
                           onClick={(event) => verseSelection.onVerseClick(v, event)}
-                          className={`${pickerDensity.chipLabelClass} font-medium py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
+                          className={`${pickerDensity.chipLabelClass} min-w-0 font-medium py-[3px] h-auto min-h-0 rounded text-center transition-all cursor-pointer ${
                             isSelected
                               ? 'bg-action-accent text-white'
                               : 'text-text-muted hover:text-text-primary hover:bg-background-secondary/35'

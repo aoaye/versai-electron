@@ -75,3 +75,48 @@ export function scripturePickerExtraWidePx(): number {
 export function scripturePickerSingleChipMaxPx(): number {
   return SINGLE_CHIP_MAX_PX
 }
+
+export const BOOK_RAIL_MIN_PX = 56
+export const BOOK_RAIL_MAX_PX = 220
+export const BOOK_RAIL_DEFAULT_PX = 120
+export const BOOK_ABBREVIATE_MAX_PX = 104
+export const BOOK_HANDLE_WIDTH_PX = 6
+export const MIN_NUMERIC_RAIL_PX = 36
+
+/**
+ * Clamps the draggable Bible books rail width so chapter and verse rails
+ * always retain at least MIN_NUMERIC_RAIL_PX each.
+ */
+export function clampBookRailWidth(requestedWidthPx: number, containerWidthPx: number): number {
+  const safeReq = Number.isFinite(requestedWidthPx) ? requestedWidthPx : BOOK_RAIL_DEFAULT_PX
+  if (!Number.isFinite(containerWidthPx) || containerWidthPx <= 0) {
+    return Math.round(Math.min(BOOK_RAIL_MAX_PX, Math.max(BOOK_RAIL_MIN_PX, safeReq)))
+  }
+  const maxAllowed = Math.max(
+    BOOK_RAIL_MIN_PX,
+    Math.min(BOOK_RAIL_MAX_PX, containerWidthPx - BOOK_HANDLE_WIDTH_PX - MIN_NUMERIC_RAIL_PX * 2)
+  )
+  return Math.round(Math.min(maxAllowed, Math.max(BOOK_RAIL_MIN_PX, safeReq)))
+}
+
+export function getBookLabelMode(bookRailWidthPx: number): 'abbreviated' | 'full' {
+  return bookRailWidthPx <= BOOK_ABBREVIATE_MAX_PX ? 'abbreviated' : 'full'
+}
+
+export function formatBookRailLabel(
+  book: { bookName: string; bookAbbreviation?: string | null },
+  mode: 'abbreviated' | 'full'
+): string {
+  if (mode === 'full') return book.bookName
+  const abbr = book.bookAbbreviation?.trim()
+  return abbr || book.bookName.slice(0, 3)
+}
+
+/**
+ * Maps an individual numeric rail width (chapters or verses) to 1, 2, or 3 columns.
+ */
+export function getAdaptiveChipColumns(railWidthPx: number): 1 | 2 | 3 {
+  if (!Number.isFinite(railWidthPx) || railWidthPx < 60) return 1
+  if (railWidthPx < 104) return 2
+  return 3
+}
