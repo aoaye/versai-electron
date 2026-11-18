@@ -251,7 +251,7 @@ describe('DesignCanvas gestures', () => {
     mount([shape('a', { x: 10, y: 10, w: 20, h: 20 }, 1)], onCommit)
     await user.click(screen.getByLabelText('Zoom in'))
     await user.click(screen.getByLabelText('Zoom out'))
-    await user.click(screen.getByText('Fit'))
+    await user.click(screen.getByLabelText('Fit to canvas'))
     expect(onCommit).not.toHaveBeenCalled()
   })
 

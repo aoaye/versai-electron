@@ -1,4 +1,12 @@
 import { useMemo } from 'react'
+import {
+  AlignBottom,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignLeft,
+  AlignRight,
+  AlignTop
+} from '@phosphor-icons/react'
 import { transformsEqual } from '@shared/designCanvas'
 import type { DisplayTemplateRegion, TemplateEdges } from '@shared/displayTemplates'
 import type { Transform } from '@shared/slideDocuments'
@@ -124,44 +132,78 @@ export function RegionGeometryInspector({
       </div>
 
       <div className="grid grid-cols-2 gap-xs">
-        <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
-          H align
-          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact geometry inspector select */}
-          <select
+        <div className="flex flex-col gap-2xs">
+          <span className="text-[9px] uppercase text-text-muted">H align</span>
+          <div
             data-testid="region-h-align"
-            disabled={disabled || !onChangeAlign}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
-            value={region.horizontalAlign}
-            onChange={(event) =>
-              onChangeAlign?.({
-                horizontalAlign: event.target.value as DisplayTemplateRegion['horizontalAlign']
-              })
-            }
+            role="group"
+            aria-label="Horizontal alignment"
+            className="inline-flex rounded border border-border-subtle bg-background-elevated p-[2px] gap-[2px]"
           >
-            <option value="start">Start</option>
-            <option value="center">Center</option>
-            <option value="end">End</option>
-          </select>
-        </label>
-        <label className="flex flex-col gap-2xs text-[9px] uppercase text-text-muted">
-          V align
-          {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact geometry inspector select */}
-          <select
+            {(
+              [
+                ['start', 'Align start', <AlignLeft key="start" size={12} />],
+                ['center', 'Align center', <AlignCenterHorizontal key="center" size={12} />],
+                ['end', 'Align end', <AlignRight key="end" size={12} />]
+              ] as const
+            ).map(([val, label, icon]) => (
+              <Button
+                key={val}
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={disabled || !onChangeAlign}
+                aria-label={label}
+                aria-pressed={region.horizontalAlign === val}
+                title={label}
+                className={`h-6 flex-1 p-0 ${
+                  region.horizontalAlign === val
+                    ? 'bg-action-primary text-white hover:bg-action-primary'
+                    : 'text-text-muted'
+                }`}
+                onClick={() => onChangeAlign?.({ horizontalAlign: val })}
+              >
+                {icon}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-col gap-2xs">
+          <span className="text-[9px] uppercase text-text-muted">V align</span>
+          <div
             data-testid="region-v-align"
-            disabled={disabled || !onChangeAlign}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px] text-text-primary"
-            value={region.verticalAlign}
-            onChange={(event) =>
-              onChangeAlign?.({
-                verticalAlign: event.target.value as DisplayTemplateRegion['verticalAlign']
-              })
-            }
+            role="group"
+            aria-label="Vertical alignment"
+            className="inline-flex rounded border border-border-subtle bg-background-elevated p-[2px] gap-[2px]"
           >
-            <option value="start">Start</option>
-            <option value="center">Center</option>
-            <option value="end">End</option>
-          </select>
-        </label>
+            {(
+              [
+                ['start', 'Align top', <AlignTop key="start" size={12} />],
+                ['center', 'Align middle', <AlignCenterVertical key="center" size={12} />],
+                ['end', 'Align bottom', <AlignBottom key="end" size={12} />]
+              ] as const
+            ).map(([val, label, icon]) => (
+              <Button
+                key={val}
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={disabled || !onChangeAlign}
+                aria-label={label}
+                aria-pressed={region.verticalAlign === val}
+                title={label}
+                className={`h-6 flex-1 p-0 ${
+                  region.verticalAlign === val
+                    ? 'bg-action-primary text-white hover:bg-action-primary'
+                    : 'text-text-muted'
+                }`}
+                onClick={() => onChangeAlign?.({ verticalAlign: val })}
+              >
+                {icon}
+              </Button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <Button
