@@ -20,6 +20,57 @@ type UseAlignedScriptureSlidesArgs = BuildScriptureSlidesOptions & {
 /** Stable empty list so consumers' effects do not re-fire on every render. */
 const EMPTY_SLIDES: ProjectSlide[] = []
 
+export async function buildAlignedAndFittedScriptureSlides(args: {
+  verses: ScriptureVerseInfo[]
+  secondaryTranslationId?: string | null
+  layout: BuildScriptureSlidesOptions['layout']
+  translationLabel: string
+  rangeStart: number
+  rangeEnd: number
+  referenceLabel?: string
+  arrangement?: BuildScriptureSlidesOptions['arrangement']
+  secondaryTranslationLabel?: string
+  displayFit?: ScriptureDisplayFitContext
+}): Promise<ProjectSlide[]> {
+  const {
+    verses,
+    secondaryTranslationId,
+    layout,
+    translationLabel,
+    rangeStart,
+    rangeEnd,
+    referenceLabel,
+    arrangement,
+    secondaryTranslationLabel,
+    displayFit
+  } = args
+  if (secondaryTranslationId) {
+    const built = await buildAlignedScriptureSlides(verses, {
+      layout,
+      translationLabel,
+      rangeStart,
+      rangeEnd,
+      referenceLabel,
+      arrangement,
+      secondaryTranslationLabel,
+      secondaryTranslationId
+    })
+    return displayFit ? fitScriptureSlidesWithDisplayFit(built, { arrangement }, displayFit) : built
+  }
+  return buildScriptureSlidesWithDisplayFit(
+    verses,
+    {
+      layout,
+      translationLabel,
+      rangeStart,
+      rangeEnd,
+      referenceLabel,
+      arrangement
+    },
+    displayFit ?? {}
+  )
+}
+
 export function useAlignedScriptureSlides({
   enabled,
   verses,
@@ -113,35 +164,18 @@ export function useAlignedScriptureSlides({
     const generation = buildKey
 
     void (async () => {
-      let built: ProjectSlide[]
-      if (secondaryTranslationId) {
-        built = await buildAlignedScriptureSlides(verses, {
-          layout,
-          translationLabel,
-          rangeStart,
-          rangeEnd,
-          referenceLabel,
-          arrangement,
-          secondaryTranslationLabel,
-          secondaryTranslationId
-        })
-        if (displayFit) {
-          built = await fitScriptureSlidesWithDisplayFit(built, { arrangement }, displayFit)
-        }
-      } else {
-        built = await buildScriptureSlidesWithDisplayFit(
-          verses,
-          {
-            layout,
-            translationLabel,
-            rangeStart,
-            rangeEnd,
-            referenceLabel,
-            arrangement
-          },
-          displayFit ?? {}
-        )
-      }
+      const built = await buildAlignedAndFittedScriptureSlides({
+        verses,
+        secondaryTranslationId,
+        layout,
+        translationLabel,
+        rangeStart,
+        rangeEnd,
+        referenceLabel,
+        arrangement,
+        secondaryTranslationLabel,
+        displayFit
+      })
       if (!cancelled && generation === buildKey) {
         setSlides(built)
         setResolvedKey(buildKey)

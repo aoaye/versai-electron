@@ -117,7 +117,7 @@ describe('go-live sequences (current divergent behaviour)', () => {
     expect(usePresentationStore.getState().liveSlides).toEqual([])
   })
 
-  it('applyAgendaMediaLive promotes preview, sets liveId, and leaves live slides', () => {
+  it('applyAgendaMediaLive promotes preview, sets liveId, and clears stale live slides', () => {
     act(() => {
       usePresentationStore.setState({ liveSlides: slides, liveSlideId: 's1' })
       useOutputStore.setState({ liveOutputText: 'First' })
@@ -126,9 +126,9 @@ describe('go-live sequences (current divergent behaviour)', () => {
     expect(useMediaStore.getState().previewBackgroundMedia).toBe('/agenda-media.mp4')
     expect(useMediaStore.getState().liveBackgroundMedia).toBe('/agenda-media.mp4')
     expect(useServiceFlowStore.getState().liveId).toBe('media-item-1')
-    expect(usePresentationStore.getState().liveSlides).toEqual(slides)
-    expect(usePresentationStore.getState().liveSlideId).toBe('s1')
-    expect(useOutputStore.getState().liveOutputText).toBe('First')
+    expect(usePresentationStore.getState().liveSlides).toEqual([])
+    expect(usePresentationStore.getState().liveSlideId).toBe('')
+    expect(useOutputStore.getState().liveOutputText).toBe('')
   })
 
   it('canonical goLive uses preview activeSlideId (delegating callers)', () => {

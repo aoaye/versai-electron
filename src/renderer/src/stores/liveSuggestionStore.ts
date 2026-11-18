@@ -12,7 +12,7 @@ import type {
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
 import { verseBoundsFromList } from '../utils/scriptureSlides'
-import { buildScriptureSlidesWithDisplayFit } from '../utils/scriptureSlidesWithDisplayFit'
+import { buildAlignedAndFittedScriptureSlides } from '../hooks/useAlignedScriptureSlides'
 import { formatTranslationLabel } from '../../../shared/translationSelection'
 import { resolveSearchTranslationIds } from '../../../shared/retrieval/searchCorpus'
 import { useBibleStore } from './bibleStore'
@@ -305,30 +305,37 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }
 
     const settings = useSettingsStore.getState()
-    const activeTranslation = useBibleStore
-      .getState()
-      .installedBibles.find((b) => b.id === translationId)
+    const installedBibles = useBibleStore.getState().installedBibles
+    const activeTranslation = installedBibles.find((b) => b.id === translationId)
     const translationLabel = formatTranslationLabel(
       activeTranslation,
       settings.translationLabelFormat
     )
+    const secondaryTranslationId = settings.secondaryTranslationId || undefined
+    const secondaryTranslation = secondaryTranslationId
+      ? installedBibles.find((b) => b.id === secondaryTranslationId)
+      : undefined
+    const secondaryTranslationLabel = secondaryTranslation
+      ? formatTranslationLabel(secondaryTranslation, settings.translationLabelFormat)
+      : undefined
 
     const bounds = verseBoundsFromList(verses)
-    const slides = await buildScriptureSlidesWithDisplayFit(
+    const slides = await buildAlignedAndFittedScriptureSlides({
       verses,
-      {
-        layout: settings.scriptureVerseLayout,
-        translationLabel,
-        rangeStart: bounds.rangeStart,
-        rangeEnd: bounds.rangeEnd,
-        referenceLabel: card.referenceLabel
-      },
-      {
+      secondaryTranslationId,
+      layout: settings.scriptureVerseLayout,
+      translationLabel,
+      rangeStart: bounds.rangeStart,
+      rangeEnd: bounds.rangeEnd,
+      referenceLabel: card.referenceLabel,
+      arrangement: settings.scriptureDualArrangement,
+      secondaryTranslationLabel,
+      displayFit: {
         templates: settings.displayTemplates,
         assignments: settings.displayTemplateAssignments,
         defaultPresentationFont: settings.defaultPresentationFont
       }
-    )
+    })
 
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
     onPreview(`${card.referenceLabel} (${translationLabel})`, slides)

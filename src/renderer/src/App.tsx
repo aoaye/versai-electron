@@ -870,7 +870,6 @@ function App(): React.JSX.Element {
           Boolean(useMediaStore.getState().previewBackgroundMedia)
         )
         setLoop(true)
-        setPreviewBackgroundMedia('')
         toast('Sent item live instantly!', 'success')
       } else {
         setActiveLibraryTab('songs')
@@ -893,7 +892,6 @@ function App(): React.JSX.Element {
           Boolean(useMediaStore.getState().previewBackgroundMedia)
         )
         setLoop(item && item.type === 'presentation' && item.loop !== undefined ? item.loop : true)
-        setPreviewBackgroundMedia('')
         toast('Sent item live instantly!', 'success')
       }
     },
