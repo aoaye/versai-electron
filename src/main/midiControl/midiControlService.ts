@@ -27,7 +27,7 @@ import {
   type ProductionCommandRequest,
   type ProductionCommandResult
 } from '../../shared/productionControl'
-import { executeLocalControlCommand } from '../localControl/commandBridge'
+import { executeLocalControlCommandAsync } from '../localControl/commandBridge'
 import { getProductionStateSnapshot } from '../localControl/stateProvider'
 import { loadMidiControlProfile, saveMidiControlProfile } from './profileStore'
 
@@ -328,7 +328,7 @@ export class MidiControlService {
         issuedAtMs: nowMs,
         cancelTokenId: null
       }
-      const result = executeLocalControlCommand(request)
+      const result = await executeLocalControlCommandAsync(request)
       dispatched.push({ mappingId: mapping.mappingId, result })
 
       if (mapping.feedbackOut && mapping.feedbackEventId) {

@@ -359,20 +359,6 @@ export class CueSchedulerService {
   }
 
   private fireCue(cue: CueSequenceCue, nowMs: number): void {
-    const executor = this.commandExecutor
-    if (!executor) {
-      // Lazy bind to avoid circular import at module load.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const bridge = require('../localControl/commandBridge') as {
-        executeLocalControlCommand: CueCommandExecutor
-      }
-      this.commandExecutor = bridge.executeLocalControlCommand
-    }
-    const exec = this.commandExecutor
-    if (!exec) {
-      this.lastError = 'Cue command executor unavailable'
-      return
-    }
     const request: ProductionCommandRequest = {
       commandId: cue.commandId,
       params: { ...cue.params },
@@ -383,10 +369,26 @@ export class CueSchedulerService {
       issuedAtMs: nowMs,
       cancelTokenId: null
     }
-    const result = exec(request)
-    if (!result.ok) {
-      this.lastError = result.message
+    if (this.commandExecutor) {
+      const result = this.commandExecutor(request)
+      if (!result.ok) {
+        this.lastError = result.message
+      }
+      return
     }
+    // Lazy bind to avoid circular import at module load.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const bridge = require('../localControl/commandBridge') as {
+      executeLocalControlCommandAsync: (req: ProductionCommandRequest) => Promise<{
+        ok: boolean
+        message?: string
+      }>
+    }
+    void bridge.executeLocalControlCommandAsync(request).then((result) => {
+      if (!result.ok && result.message) {
+        this.lastError = result.message
+      }
+    })
   }
 
   private activeArmedSequence(): CueSequence | null {

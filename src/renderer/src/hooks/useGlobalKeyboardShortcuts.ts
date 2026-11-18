@@ -19,6 +19,19 @@ import {
 } from '../keyboard/scope'
 import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { routeDocumentCommand } from '../documents/commandRouter'
+import { operatorCommandBus, type OperatorCommandId } from '../commands/operatorCommandBus'
+
+function dispatchOrFallback(
+  commandId: OperatorCommandId,
+  fallback: () => void,
+  params?: Record<string, unknown>
+): void {
+  if (operatorCommandBus.hasHandler(commandId)) {
+    void operatorCommandBus.dispatch({ commandId, params, source: 'keyboard' })
+    return
+  }
+  fallback()
+}
 
 export interface GlobalKeyboardShortcutDeps {
   undo: () => void
@@ -193,7 +206,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
       return
     }
     e.preventDefault()
-    handleSavePlan()
+    dispatchOrFallback('app.save_project', handleSavePlan)
     return
   }
 
@@ -241,10 +254,10 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     } else {
       e.preventDefault()
       if (isClear) {
-        setOutputMode('live')
+        dispatchOrFallback('live.clear', () => setOutputMode('live'))
         toast('Resumed live output', 'info')
       } else {
-        setClear()
+        dispatchOrFallback('live.clear', setClear)
         toast('Cleared live output display', 'warning')
       }
     }
@@ -254,7 +267,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   if (matchShortcut(e, activeShortcuts.blackout)) {
     e.preventDefault()
     const nextActive = !isBlackout
-    setBlackout(nextActive)
+    dispatchOrFallback('live.blackout', () => setBlackout(nextActive), { active: nextActive })
     toast(nextActive ? 'Blackout Activated' : 'Blackout Deactivated', 'info')
     return
   }
@@ -262,7 +275,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   if (matchShortcut(e, activeShortcuts.logo)) {
     e.preventDefault()
     const nextActive = !isLogoOnly
-    setLogoOnly(nextActive)
+    dispatchOrFallback('live.logo', () => setLogoOnly(nextActive), { active: nextActive })
     toast(nextActive ? 'Logo Activated' : 'Logo Deactivated', 'info')
     return
   }
@@ -292,20 +305,20 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
 
   if (matchShortcut(e, activeShortcuts.goLive)) {
     e.preventDefault()
-    presentPreview()
+    dispatchOrFallback('live.take', presentPreview)
     toast('Went live with current preview slide!', 'success')
     return
   }
 
   if (matchShortcut(e, activeShortcuts.nextSlide)) {
     e.preventDefault()
-    nextSlide()
+    dispatchOrFallback('live.next', nextSlide)
     return
   }
 
   if (matchShortcut(e, activeShortcuts.prevSlide)) {
     e.preventDefault()
-    prevSlide()
+    dispatchOrFallback('live.previous', prevSlide)
     return
   }
 
@@ -313,14 +326,14 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
   if (isCmdOrCtrl && e.key.toLowerCase() === 'z') {
     e.preventDefault()
     if (e.shiftKey) {
-      redo()
+      dispatchOrFallback('app.redo', redo)
     } else {
-      undo()
+      dispatchOrFallback('app.undo', undo)
     }
     setHasUnsavedChanges(true)
   } else if (isCmdOrCtrl && e.key.toLowerCase() === 'y') {
     e.preventDefault()
-    redo()
+    dispatchOrFallback('app.redo', redo)
     setHasUnsavedChanges(true)
   }
 }

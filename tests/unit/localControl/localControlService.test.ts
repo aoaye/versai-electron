@@ -20,6 +20,8 @@ import {
   resetLocalControlServiceForTestsAsync
 } from '../../../src/main/localControl/localControlService'
 import { resetLocalControlIdempotencyForTests } from '../../../src/main/localControl/commandBridge'
+import { setSyncRendererCommandExecutor } from '../../../src/main/localControl/rendererCommandBridge'
+import { successFromDomainAction } from '../../../src/shared/productionControl/results'
 import {
   emptyProductionStateSnapshot,
   setProductionStateProvider
@@ -191,10 +193,21 @@ describe('LocalControlService', () => {
     await resetLocalControlServiceForTestsAsync()
     await resetLocalControlSecurityRuntimeForTests(null)
     resetLocalControlIdempotencyForTests()
+    setSyncRendererCommandExecutor((req) =>
+      successFromDomainAction({
+        commandId: req.commandId,
+        correlationId: req.correlationId,
+        idempotencyKey: req.idempotencyKey,
+        domainAction: 'clear',
+        detail: 'test_renderer_executed',
+        completedAtMs: Date.now()
+      })
+    )
     setProductionStateProvider(() => emptyProductionStateSnapshot(1_700_000_000_000))
   })
 
   afterEach(async () => {
+    setSyncRendererCommandExecutor(null)
     await resetLocalControlServiceForTestsAsync()
   })
 
@@ -508,6 +521,9 @@ describe('LocalControlService', () => {
       await hello(ws)
       ws.close()
       await new Promise<void>((resolve) => ws.once('close', () => resolve()))
+    }
+    for (let t = 0; t < 20 && service.getStatus().activeConnections > 0; t += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
 
     expect(service.getStatus().activeConnections).toBe(0)

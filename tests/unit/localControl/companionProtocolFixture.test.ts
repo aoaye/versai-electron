@@ -6,6 +6,8 @@ import {
   resetLocalControlServiceForTestsAsync
 } from '../../../src/main/localControl/localControlService'
 import { resetLocalControlIdempotencyForTests } from '../../../src/main/localControl/commandBridge'
+import { setSyncRendererCommandExecutor } from '../../../src/main/localControl/rendererCommandBridge'
+import { successFromDomainAction } from '../../../src/shared/productionControl/results'
 import {
   emptyProductionStateSnapshot,
   setProductionStateProvider
@@ -136,6 +138,16 @@ describe('Companion protocol fixtures (VRS-233)', () => {
     await resetLocalControlServiceForTestsAsync()
     await resetLocalControlSecurityRuntimeForTests(null)
     resetLocalControlIdempotencyForTests()
+    setSyncRendererCommandExecutor((req) =>
+      successFromDomainAction({
+        commandId: req.commandId,
+        correlationId: req.correlationId,
+        idempotencyKey: req.idempotencyKey,
+        domainAction: 'next',
+        detail: 'test_renderer_executed',
+        completedAtMs: Date.now()
+      })
+    )
     setProductionStateProvider(() => ({
       ...emptyProductionStateSnapshot(1_700_000_000_000),
       outputMode: 'logo',
@@ -146,6 +158,7 @@ describe('Companion protocol fixtures (VRS-233)', () => {
   })
 
   afterEach(async () => {
+    setSyncRendererCommandExecutor(null)
     await resetLocalControlServiceForTestsAsync()
   })
 

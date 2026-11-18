@@ -1,7 +1,7 @@
 ### CLN-11 — Introduce unified `OperatorCommandBus` & wire Local Control
 
 **Epic:** Consolidation & Clean-up (Wave 4)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-07
 **Blocks:** None
 
@@ -17,5 +17,5 @@ Keyboard shortcuts (`useGlobalKeyboardShortcuts`), native menu actions (`menu.ts
 
 ### Acceptance criteria
 
-- [ ] All control surfaces dispatch through `OperatorCommandBus`; `commandBridge.ts` no longer fakes success for unwired commands.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] All control surfaces dispatch through `OperatorCommandBus`; `commandBridge.ts` no longer fakes success for unwired commands.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.

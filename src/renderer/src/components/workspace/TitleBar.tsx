@@ -54,7 +54,11 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
   useEffect(() => {
     // Check initial window maximized state
-    window.api.window.isMaximized().then(setIsMaximized)
+    window.api.window.isMaximized().then((res) => {
+      if (res.success && typeof res.data === 'boolean') {
+        setIsMaximized(res.data)
+      }
+    })
 
     // Listen to changes from the main process
     const cleanup = window.api.window.onStateChange((state) => {

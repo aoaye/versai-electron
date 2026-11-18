@@ -13,6 +13,7 @@ import {
 import { productionFailure } from '../../shared/productionControl/results'
 import { getLightingControlService } from '../lightingControl/lightingControlService'
 import { getCueSchedulerService } from '../timecodeCues/cueSchedulerService'
+import { dispatchCommandToRenderer, getSyncRendererCommandExecutor } from './rendererCommandBridge'
 import { getProductionStateSnapshot } from './stateProvider'
 import { isCapabilityAllowedForLiveSession } from '../entitlements/capabilityGate'
 import { LIGHTING_INTEGRATION_CAPABILITY } from '../../shared/lightingControl'
@@ -133,15 +134,68 @@ export function executeLocalControlCommand(
     return result
   }
 
-  const result = successFromDomainAction({
+  const syncExecutor = getSyncRendererCommandExecutor()
+  if (syncExecutor) {
+    const result = syncExecutor(request)
+    rememberIdempotentResult(idempotency, request, result)
+    return result
+  }
+
+  return productionFailure({
     commandId: request.commandId,
     correlationId: request.correlationId,
     idempotencyKey: request.idempotencyKey,
-    domainAction: validated.definition.domainAction,
-    detail: 'accepted_not_wired',
+    kind: 'state',
+    code: 'command_not_wired',
+    message: `Command ${request.commandId} requires an active renderer command bus`,
     completedAtMs: Date.now()
   })
-  rememberIdempotentResult(idempotency, request, result)
+}
+
+export async function executeLocalControlCommandAsync(
+  request: ProductionCommandRequest,
+  options?: { mode?: 'live' | 'dry_run' }
+): Promise<ProductionCommandResult> {
+  const mode = options?.mode ?? 'live'
+  const snapshot = getEnrichedProductionStateSnapshot()
+
+  const validated = validateProductionCommandRequest({
+    registry,
+    request,
+    snapshot,
+    idempotency
+  })
+  if (!('definition' in validated)) {
+    return validated
+  }
+
+  if (mode === 'dry_run') {
+    return successFromDomainAction({
+      commandId: request.commandId,
+      correlationId: request.correlationId,
+      idempotencyKey: request.idempotencyKey,
+      domainAction: validated.definition.domainAction,
+      detail: 'dry_run_would_execute',
+      completedAtMs: Date.now()
+    })
+  }
+
+  if (request.commandId.startsWith('lighting.')) {
+    const result = getLightingControlService().executeValidated(request, validated.definition)
+    rememberIdempotentResult(idempotency, request, result)
+    return result
+  }
+
+  if (request.commandId.startsWith('cue.')) {
+    const result = getCueSchedulerService().executeValidated(request, validated.definition)
+    rememberIdempotentResult(idempotency, request, result)
+    return result
+  }
+
+  const result = await dispatchCommandToRenderer(request)
+  if (result.ok) {
+    rememberIdempotentResult(idempotency, request, result)
+  }
   return result
 }
 
