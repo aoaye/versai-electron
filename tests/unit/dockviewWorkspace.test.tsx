@@ -309,6 +309,9 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
     expect(css).toContain('.dv-drop-target-selection')
     expect(css).toContain(".dv-groupview[data-collapsed='true']")
     expect(css).toContain('.light .dockview-theme-versai')
+    expect(css).not.toContain('.versai-dockview-tab--active::after')
+    expect(css).toContain('flex-shrink: 1')
+    expect(css).toContain('text-overflow: ellipsis')
   })
 
   it('preserves collapsed stacked panels and expanded live-transcript across real dockview-core toJSON/fromJSON round-trip', () => {

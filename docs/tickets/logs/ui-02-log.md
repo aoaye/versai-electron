@@ -60,3 +60,8 @@
 2. **`workspacePanelActions.ts`, `VersaiDockviewTab.tsx`, `applyWorkspaceLayout.ts` & `DockviewWorkspace.tsx`:** Implemented per-panel stack collapse/expand controls via `group.api.setConstraints` + `data-collapsed`, dynamic `.dv-split-view-container.dv-vertical` verification, accordion sibling expansion, maximize/focus auto-expansion, `MutationObserver` light/dark sync, and full persistence of `versaiCollapsed` / `versaiExpandedHeight` across `toJSON()` -> `fromJSON()`.
 3. **`buildDefaultDockviewLayout.ts` & `App.tsx`:** Rebalanced default column/row sizes for `Library` and `Media Browser`, collapsed `Live transcript` cleanly via group constraints on initial build, and ensured `Editor / Viewer` receives focus on project open (including deferred focus during startup auto-open via `requestEditorFocusOnProjectOpen` / `flushPendingEditorFocusOnReady`).
 4. **Tests:** Expanded `workspacePanelActions.test.ts`, `versaiDockviewTab.test.tsx`, `dockviewWorkspace.test.tsx`, and `applyWorkspaceLayout.test.ts` with real `dockview-core` (`createDockview`) integration tests (8/8 workspace suites, 58/58 tests passing).
+
+## Follow-up Polish (User Feedback)
+
+- **Removed Active Tab Blue Underline (`dockviewTheme.css`):** Removed `.versai-dockview-tab--active::after` so active tabs rely cleanly on elevated background + primary text contrast against muted inactive tabs without a blue underline.
+- **Equal Tab Scaling in Narrow Side Panels (`dockviewTheme.css`):** Added `flex-shrink: 1; min-width: 56px; overflow: hidden;` on horizontal `.dv-tab` items and `min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;` on `.dv-default-tab-content` so multiple tabs in narrow side columns scale down together cleanly instead of clipping the outer tab.
