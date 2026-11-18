@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import React from 'react'
 import {
@@ -365,7 +365,8 @@ describe('DisplayTemplateEditor flows', () => {
     await userEvent.type(rename, 'Exported Dirty Name')
     await waitFor(() => expect(screen.getByTestId('template-dirty')).toBeTruthy())
 
-    fireEvent.click(screen.getByTestId('template-export'))
+    await userEvent.click(screen.getByTestId('template-actions-menu'))
+    await userEvent.click(screen.getByText('Export JSON…'))
     const box = screen.getByTestId('template-import-json') as HTMLTextAreaElement
     expect(box.value).toContain('Exported Dirty Name')
   })
@@ -393,12 +394,13 @@ describe('DisplayTemplateEditor flows', () => {
     await waitFor(() => expect(screen.getByTestId('missing-font-warning')).toBeTruthy())
 
     fireEvent.click(screen.getByTestId(`template-list-${empty.id}`))
+    await userEvent.click(screen.getByRole('tab', { name: 'Style & Typography' }))
     await waitFor(() =>
       expect(screen.getAllByTestId('empty-regions-warning').length).toBeGreaterThan(0)
     )
   })
 
-  it('renders assignment inheritance flags', () => {
+  it('renders assignment inheritance flags', async () => {
     const custom = createBlankDisplayTemplate('assign-ui')
     const { useSettingsStore } = jest.requireMock(
       '../../../src/renderer/src/stores/settingsStore'
@@ -411,6 +413,7 @@ describe('DisplayTemplateEditor flows', () => {
         <DisplayTemplateEditor isOpen onClose={jest.fn()} initialTemplateId={custom.id} />
       </KeyboardScopeProvider>
     )
+    await userEvent.click(screen.getByRole('tab', { name: 'Output Assignment' }))
     expect(screen.getByTestId('assignment-flag-audience-scripture').textContent).toMatch(
       /Inherited/i
     )
@@ -418,10 +421,12 @@ describe('DisplayTemplateEditor flows', () => {
 })
 
 describe('TemplatePreviewFixtures compositor', () => {
-  it('uses SlideStageContent region roles for fixture content', () => {
+  it('uses SlideStageContent region roles for fixture content with proportional containerType', () => {
     const template = cloneBuiltinDisplayTemplate(BUILTIN_TEMPLATE_IDS.scriptureFullscreen)!
     render(<TemplatePreviewFixtures template={template} fixture="scripture" />)
-    expect(screen.getByTestId('template-compositor-preview')).toBeTruthy()
+    const preview = screen.getByTestId('template-compositor-preview')
+    expect(preview).toBeTruthy()
+    expect(preview.style.containerType).toBe('inline-size')
     expect(document.querySelector('[data-region-role="body"]')).toBeTruthy()
     const body = template.regions.find((region) => region.role === 'body')!
     const expected = regionContentBox(body)
@@ -510,9 +515,11 @@ describe('VRS-159 aspect switcher + multi-output preview', () => {
     await user.click(screen.getByTestId('aspect-4:3'))
     const regionId = custom.regions[0]!.id
     fireEvent.click(screen.getByTestId(`layer-${regionId}`))
+    await user.click(screen.getByRole('tab', { name: 'Style & Typography' }))
     // Preferred size change creates sparse override on 4:3 variant
     const preferred = screen.getByTestId('region-preferred-size')
     fireEvent.change(preferred, { target: { value: '55' } })
+    await user.click(screen.getByRole('tab', { name: 'Canvas & Layout' }))
     await waitFor(() => {
       expect(screen.getByTestId('region-override-indicators')).toBeTruthy()
       expect(screen.getByTestId('override-badge-preferredSizePt')).toBeTruthy()
@@ -542,6 +549,7 @@ describe('VRS-159 aspect switcher + multi-output preview', () => {
       </KeyboardScopeProvider>
     )
 
+    await user.click(screen.getByRole('tab', { name: 'Output Assignment' }))
     expect(screen.getByTestId('multi-output-preview')).toBeTruthy()
     expect(screen.getByTestId('output-preview-audience')).toBeTruthy()
     expect(screen.getByTestId('output-preview-stage')).toBeTruthy()
@@ -589,6 +597,44 @@ describe('VRS-159 aspect switcher + multi-output preview', () => {
     expect(screen.getByTestId('output-page-count-stage').textContent).toMatch(/2/)
     expect(screen.getByTestId('output-page-count-stream').textContent).toMatch(/2/)
     expect(screen.queryAllByTestId('pre-service-warning-non_authority_overflow')).toHaveLength(1)
+  })
+
+  it('commits safe-area sliders, graphical alignment buttons, and syncs region selection across tabs', async () => {
+    const custom = createBlankDisplayTemplate('ui-07-graphical-controls')
+    const { useSettingsStore } = jest.requireMock(
+      '../../../src/renderer/src/stores/settingsStore'
+    ) as {
+      useSettingsStore: { getState: () => { displayTemplates: DisplayTemplate[] } }
+    }
+    useSettingsStore.getState().displayTemplates.push(custom)
+
+    render(
+      <KeyboardScopeProvider>
+        <DisplayTemplateEditor isOpen onClose={jest.fn()} initialTemplateId={custom.id} />
+      </KeyboardScopeProvider>
+    )
+
+    // Safe area slider commits changes
+    const topSafeSlider = screen.getByTestId('safe-area-top') as HTMLInputElement
+    fireEvent.change(topSafeSlider, { target: { value: '12' } })
+    expect(topSafeSlider.value).toBe('12')
+
+    // Select a region in Style & Typography tab and verify it syncs back to Canvas & Layout
+    await userEvent.click(screen.getByRole('tab', { name: 'Style & Typography' }))
+    const regionButtons = screen.getAllByRole('button', { name: custom.regions[0]!.role })
+    await userEvent.click(regionButtons[0]!)
+    await userEvent.click(screen.getByRole('tab', { name: 'Canvas & Layout' }))
+
+    // Graphical alignment buttons are enabled for the selected region and update aria-pressed
+    const hAlignGroup = screen.getByTestId('region-h-align')
+    const endAlignBtn = within(hAlignGroup).getByLabelText('Align end')
+    await userEvent.click(endAlignBtn)
+    expect(endAlignBtn.getAttribute('aria-pressed')).toBe('true')
+
+    const vAlignGroup = screen.getByTestId('region-v-align')
+    const bottomAlignBtn = within(vAlignGroup).getByLabelText('Align bottom')
+    await userEvent.click(bottomAlignBtn)
+    expect(bottomAlignBtn.getAttribute('aria-pressed')).toBe('true')
   })
 })
 

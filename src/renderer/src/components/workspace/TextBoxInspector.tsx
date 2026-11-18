@@ -77,49 +77,75 @@ export function TextBoxInspector({
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Opacity
+          <span className="flex items-center justify-between">
+            <span>Opacity</span>
+            <span className="tabular-nums text-text-muted">
+              {Math.round((typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1) * 100)}%
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0}
             max={1}
             step={0.05}
             disabled={disabled}
             value={typeof mixedBox.opacity === 'number' ? mixedBox.opacity : 1}
             onChange={(e) => patchBox({ opacity: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Padding
+          <span className="flex items-center justify-between">
+            <span>Padding</span>
+            <span className="tabular-nums text-text-muted">
+              {typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}px
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0}
+            max={64}
+            step={1}
             disabled={disabled}
             value={typeof mixedBox.padding === 'number' ? mixedBox.padding : 0}
             onChange={(e) => patchBox({ padding: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Radius
+          <span className="flex items-center justify-between">
+            <span>Radius</span>
+            <span className="tabular-nums text-text-muted">
+              {typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}px
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0}
+            max={48}
+            step={1}
             disabled={disabled}
             value={typeof mixedBox.borderRadius === 'number' ? mixedBox.borderRadius : 0}
             onChange={(e) => patchBox({ borderRadius: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Border
+          <span className="flex items-center justify-between">
+            <span>Border</span>
+            <span className="tabular-nums text-text-muted">
+              {typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}px
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0}
+            max={12}
+            step={1}
             disabled={disabled}
             value={typeof mixedBox.borderWidth === 'number' ? mixedBox.borderWidth : 0}
             onChange={(e) => patchBox({ borderWidth: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
@@ -140,27 +166,39 @@ export function TextBoxInspector({
       </label>
       <div className="grid grid-cols-2 gap-2xs">
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Line height
+          <span className="flex items-center justify-between">
+            <span>Line height</span>
+            <span className="tabular-nums text-text-muted">
+              {(typeof mixedText.lineHeight === 'number' ? mixedText.lineHeight : 1.2).toFixed(2)}
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0.8}
             max={3}
             step={0.05}
             disabled={disabled}
             value={typeof mixedText.lineHeight === 'number' ? mixedText.lineHeight : 1.2}
             onChange={(e) => patchText({ lineHeight: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
         <label className="flex flex-col gap-3xs text-[10px] text-text-secondary">
-          Paragraph spacing
+          <span className="flex items-center justify-between">
+            <span>Paragraph spacing</span>
+            <span className="tabular-nums text-text-muted">
+              {typeof mixedText.paragraphSpacing === 'number' ? mixedText.paragraphSpacing : 0}px
+            </span>
+          </span>
           <Input
-            type="number"
+            type="range"
             min={0}
+            max={48}
+            step={1}
             disabled={disabled}
             value={typeof mixedText.paragraphSpacing === 'number' ? mixedText.paragraphSpacing : 0}
             onChange={(e) => patchText({ paragraphSpacing: Number(e.target.value) })}
-            className="h-7 rounded border border-border bg-background-elevated px-1 text-[11px]"
+            className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
           />
         </label>
       </div>

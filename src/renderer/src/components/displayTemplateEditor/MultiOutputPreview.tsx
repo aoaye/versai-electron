@@ -119,11 +119,11 @@ export function MultiOutputPreview({
                 }
               )}
             </p>
-            <div className="overflow-hidden rounded border border-border bg-black">
+            <div className="flex items-center justify-center overflow-hidden rounded border border-border bg-black/90 p-1">
               <TemplatePreviewFixtures
                 template={result.resolution.template}
                 fixture={fixture}
-                className="!max-w-none"
+                className="w-full max-w-full"
               />
             </div>
             {validation.pageCounts ? (

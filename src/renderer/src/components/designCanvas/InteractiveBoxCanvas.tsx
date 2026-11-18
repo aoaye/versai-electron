@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlignBottom,
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  AlignLeft,
+  AlignRight,
+  AlignTop,
+  ArrowsOutSimple,
+  Columns,
+  Magnet,
+  Rows
+} from '@phosphor-icons/react'
+import {
   alignItems,
   createCanvasTransform,
   distributeItems,
@@ -420,67 +432,80 @@ export function InteractiveBoxCanvas<TItem extends InteractiveBoxItem>({
         >
           +
         </Button>
-        <Button type="button" size="sm" variant="ghost" className="h-6 text-[9px]" onClick={fit}>
-          Fit
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-6 w-6 p-0"
+          aria-label="Fit to canvas"
+          title="Fit to canvas"
+          onClick={fit}
+        >
+          <ArrowsOutSimple size={12} />
         </Button>
         {showSnapToggle ? (
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 text-[9px]"
+            className={`h-6 px-xs text-[10px] gap-1 ${snapEnabled ? 'bg-action-primary/15 text-action-primary' : ''}`}
             data-testid="toggle-snap"
             aria-pressed={snapEnabled}
+            title={snapEnabled ? 'Snap on' : 'Snap off'}
             onClick={() => setSnapEnabled(!snapEnabled)}
           >
-            Snap {snapEnabled ? 'on' : 'off'}
+            <Magnet size={12} weight={snapEnabled ? 'fill' : 'regular'} />
+            <span>Snap</span>
           </Button>
         ) : null}
         <div className="mx-xs h-4 w-px bg-border-subtle" />
         {(
           [
-            ['left', 'Align left'],
-            ['center', 'Align center'],
-            ['right', 'Align right'],
-            ['top', 'Align top'],
-            ['middle', 'Align middle'],
-            ['bottom', 'Align bottom']
+            ['left', 'Align left', <AlignLeft key="left" size={12} />],
+            ['center', 'Align center', <AlignCenterHorizontal key="center" size={12} />],
+            ['right', 'Align right', <AlignRight key="right" size={12} />],
+            ['top', 'Align top', <AlignTop key="top" size={12} />],
+            ['middle', 'Align middle', <AlignCenterVertical key="middle" size={12} />],
+            ['bottom', 'Align bottom', <AlignBottom key="bottom" size={12} />]
           ] as const
-        ).map(([mode, label]) => (
+        ).map(([mode, label, icon]) => (
           <Button
             key={mode}
             type="button"
             size="sm"
             variant="ghost"
-            className="h-6 text-[9px]"
+            className="h-6 w-6 p-0"
             disabled={readOnly || selection.selectedCount < 1}
             aria-label={label}
+            title={label}
             onClick={() => runAlign(mode)}
           >
-            {mode}
+            {icon}
           </Button>
         ))}
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className="h-6 text-[9px]"
+          className="h-6 w-6 p-0"
           disabled={readOnly || selection.selectedCount < 3}
           aria-label="Distribute horizontally"
+          title="Distribute horizontally"
           onClick={() => runDistribute('horizontal')}
         >
-          Dist H
+          <Columns size={12} />
         </Button>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className="h-6 text-[9px]"
+          className="h-6 w-6 p-0"
           disabled={readOnly || selection.selectedCount < 3}
           aria-label="Distribute vertically"
+          title="Distribute vertically"
           onClick={() => runDistribute('vertical')}
         >
-          Dist V
+          <Rows size={12} />
         </Button>
       </div>
 

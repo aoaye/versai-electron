@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
+import { CaretDown } from '@phosphor-icons/react'
 import {
   baseAspectTarget,
   ensureVariantForTarget,
@@ -19,7 +20,7 @@ import type { Transform } from '@shared/slideDocuments'
 import { stableUuid } from '../../../../shared/slideDocuments/stableIds'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
-import { Dialog } from '../ui'
+import { Dialog, Dropdown, Modal, Tabs } from '../ui'
 import { TextBoxInspector } from '../workspace/TextBoxInspector'
 import { isTextEntryTarget, useKeyboardScope, type KeyboardScopeHandlers } from '../../keyboard'
 import { useDisplayTemplateEditorHistory } from '../../hooks/useDisplayTemplateEditorHistory'
@@ -80,6 +81,9 @@ function DisplayTemplateEditorSession({
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
   const [replacementId, setReplacementId] = useState<string>('')
   const [previewAspect, setPreviewAspect] = useState<DisplayAspectTarget>({ family: '16:9' })
+  const [editorTab, setEditorTab] = useState<'canvas' | 'style' | 'outputs'>('canvas')
+  const [transferDialogOpen, setTransferDialogOpen] = useState(false)
+  const [transferMode, setTransferMode] = useState<'export' | 'import'>('import')
   const selectionRef = useRef<ReturnType<typeof useCanvasElementSelection> | null>(null)
   const gestureCancelRef = useRef<(() => void) | null>(null)
 
@@ -363,6 +367,7 @@ function DisplayTemplateEditorSession({
       footer={null}
       contentProps={{
         ...editorScope,
+        className: 'max-w-[92vw] w-[1240px]',
         'data-testid': 'display-template-editor',
         'data-capability-gate': 'none',
         onOpenAutoFocus: (event) => {
@@ -372,10 +377,61 @@ function DisplayTemplateEditorSession({
         }
       }}
     >
-      <div className="flex max-h-[80vh] flex-col gap-sm outline-none">
-        <div className="flex items-center justify-between gap-xs">
-          <span className="text-[9px] text-text-secondary">Core Free</span>
+      <div className="flex max-h-[82vh] flex-col gap-sm outline-none">
+        <div className="flex flex-wrap items-center justify-between gap-xs">
+          <div className="flex items-center gap-sm">
+            <span className="text-[9px] text-text-secondary">Core Free</span>
+            <div data-testid="display-template-editor-tabs">
+              <Tabs
+                variant="underline"
+                activeId={editorTab}
+                onChange={(id) => setEditorTab(id as 'canvas' | 'style' | 'outputs')}
+                items={[
+                  { id: 'canvas', label: 'Canvas & Layout' },
+                  { id: 'style', label: 'Style & Typography' },
+                  { id: 'outputs', label: 'Output Assignment' }
+                ]}
+              />
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2xs">
+            <Dropdown
+              align="right"
+              trigger={
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-[10px] gap-1"
+                  data-testid="template-actions-menu"
+                >
+                  <span>Import / Export</span>
+                  <CaretDown size={10} />
+                </Button>
+              }
+              items={[
+                {
+                  id: 'export-json',
+                  label: 'Export JSON…',
+                  onClick: () => {
+                    const json = history.isDirty
+                      ? exportDisplayTemplateJson(working)
+                      : (library.exportJson(working.id) ?? exportDisplayTemplateJson(working))
+                    setImportJson(json)
+                    setTransferMode('export')
+                    setTransferDialogOpen(true)
+                  }
+                },
+                {
+                  id: 'import-json',
+                  label: 'Import JSON…',
+                  onClick: () => {
+                    setTransferMode('import')
+                    setTransferDialogOpen(true)
+                  }
+                }
+              ]}
+            />
             <Button
               type="button"
               size="sm"
@@ -450,7 +506,13 @@ function DisplayTemplateEditorSession({
           </p>
         ) : null}
 
-        <div className="grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_240px] gap-sm overflow-hidden">
+        <div
+          className={
+            editorTab === 'canvas'
+              ? 'grid min-h-0 flex-1 grid-cols-[200px_minmax(0,1fr)_240px] gap-sm overflow-hidden'
+              : 'hidden'
+          }
+        >
           {/* Library */}
           <aside
             className="flex min-h-0 flex-col gap-2xs overflow-y-auto rounded border border-border-subtle p-2xs"
@@ -555,16 +617,22 @@ function DisplayTemplateEditorSession({
               </label>
               <div
                 data-testid="template-safe-area"
-                className="grid grid-cols-2 gap-3xs text-[9px] text-text-muted"
+                className="grid grid-cols-2 gap-xs text-[9px] text-text-muted"
               >
                 {(['top', 'right', 'bottom', 'left'] as const).map((edge) => (
                   <label key={edge} className="flex flex-col gap-3xs uppercase">
-                    Safe {edge}
+                    <span className="flex items-center justify-between">
+                      <span>Safe {edge}</span>
+                      <span className="tabular-nums text-text-secondary">
+                        {working.safeArea[edge]}%
+                      </span>
+                    </span>
                     <Input
-                      type="number"
+                      type="range"
                       min={0}
                       max={40}
-                      className="h-6 text-[10px]"
+                      step={1}
+                      className="h-5 w-full accent-action-primary cursor-pointer border-0 bg-transparent p-0 shadow-none"
                       data-testid={`safe-area-${edge}`}
                       disabled={readOnly}
                       value={working.safeArea[edge]}
@@ -582,54 +650,6 @@ function DisplayTemplateEditorSession({
                   </label>
                 ))}
               </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 text-[9px]"
-                data-testid="template-export"
-                data-capability-gate="none"
-                onClick={() => {
-                  // Prefer dirty working copy so export matches the canvas, not last-saved settings.
-                  const json = history.isDirty
-                    ? exportDisplayTemplateJson(working)
-                    : (library.exportJson(working.id) ?? exportDisplayTemplateJson(working))
-                  setImportJson(json)
-                  setMessage('Exported to the import box (copy to share)')
-                }}
-              >
-                Export JSON
-              </Button>
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact JSON transfer box */}
-              <textarea
-                data-testid="template-import-json"
-                className="h-16 w-full rounded border border-border bg-background-elevated p-1 text-[9px]"
-                value={importJson}
-                onChange={(event) => setImportJson(event.target.value)}
-                aria-label="Import JSON"
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 text-[9px]"
-                data-testid="template-import"
-                data-capability-gate="none"
-                onClick={() => {
-                  void library
-                    .importJson(importJson)
-                    .then((imported) => {
-                      setActiveId(imported.id)
-                      history.reset(imported)
-                      setMessage(`Imported “${imported.name}”`)
-                    })
-                    .catch((error: unknown) => {
-                      setMessage(error instanceof Error ? error.message : 'Import failed')
-                    })
-                }}
-              >
-                Import
-              </Button>
               {!working.isBuiltIn ? (
                 <Button
                   type="button"
@@ -690,44 +710,9 @@ function DisplayTemplateEditorSession({
               }}
               readOnly={readOnly}
             />
-            <div className="flex flex-wrap items-center gap-2xs">
-              <span className="text-[9px] uppercase text-text-muted">Preview fixture</span>
-              {(['scripture', 'song', 'caption', 'presentation'] as const).map((kind) => (
-                <Button
-                  key={kind}
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="h-6 text-[9px]"
-                  data-testid={`preview-fixture-${kind}`}
-                  aria-pressed={fixture === kind}
-                  onClick={() => setFixture(kind)}
-                >
-                  {kind}
-                </Button>
-              ))}
-            </div>
-            <TemplatePreviewFixtures template={viewTemplate} fixture={fixture} />
-            <MultiOutputPreview
-              template={working}
-              assignments={library.assignments}
-              fixture={fixture}
-              // Fixture preview has no paginated cue — hardcode 1. Live/preview
-              // surfaces pass cueSlides so MultiOutputPreview derives the count via
-              // authorityPageCountFromSlides.
-              authorityPageCount={1}
-              // Authoring canvases intentionally differ from the authority 16:9.
-              // Non-base outputs that cannot fit at minimum warn without inventing pages.
-              fitsAtMinimum={{ stage: false, stream: false }}
-              outputs={[
-                { outputId: 'audience', width: 1920, height: 1080 },
-                { outputId: 'stage', width: 1920, height: 1200 },
-                { outputId: 'stream', width: 1080, height: 1920 }
-              ]}
-            />
           </main>
 
-          {/* Inspectors */}
+          {/* Layout & Layer Inspectors */}
           <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
             {overrideKeys.length > 0 ? (
               <div
@@ -773,14 +758,6 @@ function DisplayTemplateEditorSession({
                 Region inherits all properties from base
               </p>
             ) : null}
-            <RegionFitInspector
-              region={primaryRegion}
-              disabled={readOnly}
-              onChange={(patch) => {
-                if (!primaryId) return
-                patchRegion(primaryId, patch)
-              }}
-            />
             <RegionVisibilityInspector
               region={primaryRegion}
               disabled={readOnly}
@@ -798,18 +775,6 @@ function DisplayTemplateEditorSession({
               }}
               onBringForward={primaryId ? () => reorderRelative(primaryId, 1) : undefined}
               onSendBackward={primaryId ? () => reorderRelative(primaryId, -1) : undefined}
-            />
-            <TextBoxInspector
-              boxStyle={primaryRegion?.boxStyle}
-              textStyle={primaryRegion?.textStyle}
-              disabled={readOnly || !primaryRegion}
-              onChange={(patch) => {
-                if (!primaryId) return
-                patchRegion(primaryId, {
-                  ...(patch.boxStyle ? { boxStyle: patch.boxStyle } : {}),
-                  ...(patch.textStyle ? { textStyle: patch.textStyle } : {})
-                })
-              }}
             />
             <SplitRulesInspector
               splitRules={working.splitRules}
@@ -882,43 +847,126 @@ function DisplayTemplateEditorSession({
             </div>
           </aside>
         </div>
-
-        <section className="flex flex-col gap-2xs border-t border-border-subtle pt-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2xs">
-            <h3 className="text-[10px] font-bold uppercase text-text-secondary">
-              Content × output assignment
-            </h3>
-            <label className="flex items-center gap-2xs text-[10px] text-text-secondary">
-              Pagination authority
-              {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact authority select */}
-              <select
-                data-testid="pagination-authority-select"
-                className="h-7 rounded border border-border bg-background-elevated px-1 text-[10px]"
-                value={resolvePaginationAuthority(library.assignments)}
-                onChange={(event) => {
-                  void library.setPaginationAuthorityOutput(
-                    event.target.value as 'audience' | 'stage' | 'stream'
-                  )
+        {editorTab === 'style' ? (
+          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_320px] gap-md overflow-hidden">
+            <div className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+              <div className="flex flex-wrap items-center gap-2xs">
+                <span className="text-[9px] uppercase text-text-muted">Preview fixture</span>
+                {(['scripture', 'song', 'caption', 'presentation'] as const).map((kind) => (
+                  <Button
+                    key={kind}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={`h-6 text-[9px] ${
+                      fixture === kind ? 'bg-action-primary/15 text-action-primary' : ''
+                    }`}
+                    data-testid={`preview-fixture-${kind}`}
+                    aria-pressed={fixture === kind}
+                    onClick={() => setFixture(kind)}
+                  >
+                    {kind}
+                  </Button>
+                ))}
+              </div>
+              <TemplatePreviewFixtures template={viewTemplate} fixture={fixture} />
+            </div>
+            <aside className="flex min-h-0 flex-col gap-sm overflow-y-auto">
+              <div className="flex flex-wrap items-center gap-2xs">
+                <span className="text-[9px] uppercase text-text-muted">Region</span>
+                {working.regions.map((region) => (
+                  <Button
+                    key={region.id}
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className={`h-6 text-[9px] ${
+                      primaryId === region.id ? 'bg-action-primary/15 text-action-primary' : ''
+                    }`}
+                    onClick={() => {
+                      selectionRef.current?.select(region.id)
+                      setSelectedIds([region.id])
+                      setPrimaryId(region.id)
+                    }}
+                  >
+                    {region.role}
+                  </Button>
+                ))}
+              </div>
+              <RegionFitInspector
+                region={primaryRegion}
+                disabled={readOnly}
+                onChange={(patch) => {
+                  if (!primaryId) return
+                  patchRegion(primaryId, patch)
                 }}
-                aria-label="Pagination authority output"
-              >
-                <option value="audience">Audience</option>
-                <option value="stage">Stage</option>
-                <option value="stream">Stream</option>
-              </select>
-            </label>
+              />
+              <TextBoxInspector
+                boxStyle={primaryRegion?.boxStyle}
+                textStyle={primaryRegion?.textStyle}
+                disabled={readOnly || !primaryRegion}
+                onChange={(patch) => {
+                  if (!primaryId) return
+                  patchRegion(primaryId, {
+                    ...(patch.boxStyle ? { boxStyle: patch.boxStyle } : {}),
+                    ...(patch.textStyle ? { textStyle: patch.textStyle } : {})
+                  })
+                }}
+              />
+            </aside>
           </div>
-          <AssignmentMatrix
-            templates={library.templates}
-            assignments={library.assignments}
-            onSetDefault={(contentType, templateId) => {
-              void library.setDefaultAssignment(contentType, templateId)
-            }}
-            onSetOverride={(contentType, outputId, templateId) => {
-              void library.setOutputOverride(contentType, outputId, templateId)
-            }}
-          />
-        </section>
+        ) : editorTab === 'outputs' ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-sm overflow-y-auto">
+            <MultiOutputPreview
+              template={working}
+              assignments={library.assignments}
+              fixture={fixture}
+              authorityPageCount={1}
+              fitsAtMinimum={{ stage: false, stream: false }}
+              outputs={[
+                { outputId: 'audience', width: 1920, height: 1080 },
+                { outputId: 'stage', width: 1920, height: 1200 },
+                { outputId: 'stream', width: 1080, height: 1920 }
+              ]}
+            />
+            <section className="flex flex-col gap-2xs border-t border-border-subtle pt-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2xs">
+                <h3 className="text-[10px] font-bold uppercase text-text-secondary">
+                  Content × output assignment
+                </h3>
+                <label className="flex items-center gap-2xs text-[10px] text-text-secondary">
+                  Pagination authority
+                  {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: compact authority select */}
+                  <select
+                    data-testid="pagination-authority-select"
+                    className="h-7 rounded border border-border bg-background-elevated px-1 text-[10px]"
+                    value={resolvePaginationAuthority(library.assignments)}
+                    onChange={(event) => {
+                      void library.setPaginationAuthorityOutput(
+                        event.target.value as 'audience' | 'stage' | 'stream'
+                      )
+                    }}
+                    aria-label="Pagination authority output"
+                  >
+                    <option value="audience">Audience</option>
+                    <option value="stage">Stage</option>
+                    <option value="stream">Stream</option>
+                  </select>
+                </label>
+              </div>
+              <AssignmentMatrix
+                templates={library.templates}
+                assignments={library.assignments}
+                onSetDefault={(contentType, templateId) => {
+                  void library.setDefaultAssignment(contentType, templateId)
+                }}
+                onSetOverride={(contentType, outputId, templateId) => {
+                  void library.setOutputOverride(contentType, outputId, templateId)
+                }}
+              />
+            </section>
+          </div>
+        ) : null}
 
         {deleteTargetId ? (
           <div
@@ -984,6 +1032,60 @@ function DisplayTemplateEditorSession({
           </div>
         ) : null}
       </div>
+
+      <Modal
+        isOpen={transferDialogOpen}
+        onClose={() => setTransferDialogOpen(false)}
+        title={transferMode === 'export' ? 'Export Template JSON' : 'Import Template JSON'}
+        size="md"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setTransferDialogOpen(false)}
+            >
+              Close
+            </Button>
+            {transferMode === 'import' ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                data-testid="template-import"
+                data-capability-gate="none"
+                onClick={() => {
+                  void library
+                    .importJson(importJson)
+                    .then((imported) => {
+                      setActiveId(imported.id)
+                      history.reset(imported)
+                      setMessage(`Imported “${imported.name}”`)
+                      setTransferDialogOpen(false)
+                    })
+                    .catch((error: unknown) => {
+                      setMessage(error instanceof Error ? error.message : 'Import failed')
+                    })
+                }}
+              >
+                Import
+              </Button>
+            ) : null}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-xs">
+          {/* eslint-disable-next-line no-restricted-syntax -- JSON transfer textarea */}
+          <textarea
+            data-testid="template-import-json"
+            className="h-48 w-full rounded border border-border bg-background-elevated p-xs font-mono text-[11px]"
+            value={importJson}
+            onChange={(event) => setImportJson(event.target.value)}
+            aria-label="Template JSON"
+          />
+        </div>
+      </Modal>
     </Dialog>
   )
 }

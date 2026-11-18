@@ -117,7 +117,8 @@ export function TemplatePreviewFixtures({
       <div
         className="relative w-full overflow-hidden rounded border border-border bg-black"
         style={{
-          aspectRatio: `${Math.max(1, template.referenceWidth)} / ${Math.max(1, template.referenceHeight)}`
+          aspectRatio: `${Math.max(1, template.referenceWidth)} / ${Math.max(1, template.referenceHeight)}`,
+          containerType: 'inline-size'
         }}
         data-testid="template-compositor-preview"
         data-aspect-family={
