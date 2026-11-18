@@ -107,11 +107,7 @@ export function syncOutputPayloads(): void {
 
   for (const route of routesToSync) {
     const payload = buildStagePayloadForRoute(snapshot, route, runtimeSlice)
-    if (route.id === PRIMARY_STAGE_ROUTE_ID) {
-      window.api.stage?.sendSyncPayload(payload)
-    } else {
-      window.api.stage?.sendRouteSyncPayload(route.id, payload)
-    }
+    window.api.stage?.sendRouteSyncPayload(route.id, payload)
   }
 }
 
@@ -121,10 +117,7 @@ export function syncOutputPayloads(): void {
  * Returns false when main denies the open (e.g. CAPABILITY_DENIED).
  */
 export async function openStageRouteAndSync(routeId: string, displayId: number): Promise<boolean> {
-  const res =
-    routeId === PRIMARY_STAGE_ROUTE_ID
-      ? await window.api.stage?.openWindow(displayId)
-      : await window.api.stage?.openRouteWindow(routeId, displayId)
+  const res = await window.api.stage?.openRouteWindow(routeId, displayId)
   if (res && res.success === false) {
     return false
   }

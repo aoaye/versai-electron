@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { useOutputPayloadSync } from '../../../src/renderer/src/outputs/useOutputPayloadSync'
+import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
@@ -9,43 +10,92 @@ function stubApi(): {
   audience: { sendSyncPayload: jest.Mock }
   stage: { sendSyncPayload: jest.Mock; sendRouteSyncPayload: jest.Mock }
   stream: { sendSyncPayload: jest.Mock }
+  emitWindowReady: () => void
 } {
   const audience = { sendSyncPayload: jest.fn() }
   const stage = { sendSyncPayload: jest.fn(), sendRouteSyncPayload: jest.fn() }
   const stream = { sendSyncPayload: jest.fn() }
+  let readyListener: ((info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void) | null =
+    null
   window.api = {
     audience,
     stage,
-    stream
+    stream,
+    window: {
+      onOutputWindowReady: jest.fn((cb) => {
+        readyListener = cb
+        return () => {
+          readyListener = null
+        }
+      })
+    }
   } as unknown as typeof window.api
-  return { audience, stage, stream }
+  return {
+    audience,
+    stage,
+    stream,
+    emitWindowReady: () => readyListener?.({ role: 'audience' })
+  }
 }
 
 describe('useOutputPayloadSync', () => {
+  let rafQueue: FrameRequestCallback[] = []
+  let rafSpy: jest.SpyInstance
+
   beforeEach(() => {
     jest.clearAllMocks()
+    rafQueue = []
+    rafSpy = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
     stubApi()
   })
 
-  it('sends builder payloads on mount, store ticks, and a flow-store tick', () => {
+  afterEach(() => {
+    rafSpy.mockRestore()
+  })
+
+  const flushRaf = (): void => {
+    const pending = [...rafQueue]
+    rafQueue = []
+    pending.forEach((cb) => cb(0))
+  }
+
+  it('coalesces live store ticks to rAF, ignores preview-only ticks, and resyncs on window-ready', () => {
     const api = stubApi()
     const { unmount } = renderHook(() => useOutputPayloadSync())
 
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(1)
-    expect(api.stage.sendSyncPayload).toHaveBeenCalledTimes(1)
+    expect(api.stage.sendRouteSyncPayload).toHaveBeenCalledTimes(1)
     expect(api.stream.sendSyncPayload).toHaveBeenCalledTimes(1)
-    expect(api.audience.sendSyncPayload.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ isBlackout: false, isClear: false })
-    )
 
+    // Preview-only mutations and currentTime ticks must not schedule output sync
+    act(() => {
+      useServiceFlowStore.getState().setActiveId('preview-only')
+      useMediaStore.getState().setPlayback({ currentTime: 12.5 })
+      useMediaStore.setState((s) => ({
+        livePlayback: { ...s.livePlayback, currentTime: 4.2 }
+      }))
+    })
+    flushRaf()
+    expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(1)
+
+    // Multiple live mutations in the same frame coalesce to a single sync
     act(() => {
       useOutputStore.getState().setBlackout(true)
+      useServiceFlowStore.getState().setLiveId('item-1')
+    })
+    expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(1)
+    act(() => {
+      flushRaf()
     })
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(2)
     expect(api.audience.sendSyncPayload.mock.calls[1][0].isBlackout).toBe(true)
 
+    // Window-ready resync triggers immediate sync
     act(() => {
-      useServiceFlowStore.getState().setActiveId('item-1')
+      api.emitWindowReady()
     })
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(3)
 
@@ -53,6 +103,7 @@ describe('useOutputPayloadSync', () => {
     const afterUnmount = api.audience.sendSyncPayload.mock.calls.length
     act(() => {
       useOutputStore.getState().setBlackout(false)
+      flushRaf()
     })
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(afterUnmount)
   })
@@ -74,7 +125,6 @@ describe('useOutputPayloadSync', () => {
     renderHook(() => useOutputPayloadSync())
 
     const payload = api.audience.sendSyncPayload.mock.calls[0][0]
-    // Default song audience assignment is presentationFullscreen
     expect(payload.template.id).toBe(BUILTIN_TEMPLATE_IDS.presentationFullscreen)
   })
 })

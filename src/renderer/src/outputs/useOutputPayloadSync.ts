@@ -15,14 +15,94 @@ import { syncOutputPayloads } from './syncOutputPayloads'
 
 export function useOutputPayloadSync(): void {
   useEffect(() => {
-    const unsubOutput = useOutputStore.subscribe(syncOutputPayloads)
-    const unsubMedia = useMediaStore.subscribe(syncOutputPayloads)
-    const unsubPres = usePresentationStore.subscribe(syncOutputPayloads)
-    const unsubSettings = useSettingsStore.subscribe(syncOutputPayloads)
-    const unsubFlow = useServiceFlowStore.subscribe(syncOutputPayloads)
-    const unsubRuntime = useStageRuntimeStore.subscribe(syncOutputPayloads)
-    const unsubChord = subscribeStageChordContextCache(syncOutputPayloads)
+    let rafId: number | null = null
+    let disposed = false
+
+    const scheduleSync = (): void => {
+      if (disposed || rafId !== null) return
+      if (typeof requestAnimationFrame === 'function') {
+        rafId = requestAnimationFrame(() => {
+          rafId = null
+          if (!disposed) {
+            syncOutputPayloads()
+          }
+        })
+      } else {
+        syncOutputPayloads()
+      }
+    }
+
+    const unsubOutput = useOutputStore.subscribe((state, prev) => {
+      if (
+        state.isBlackout !== prev.isBlackout ||
+        state.isLogoOnly !== prev.isLogoOnly ||
+        state.isClear !== prev.isClear ||
+        state.liveOutputText !== prev.liveOutputText
+      ) {
+        scheduleSync()
+      }
+    })
+
+    const unsubMedia = useMediaStore.subscribe((state, prev) => {
+      const lp = state.livePlayback
+      const prevLp = prev.livePlayback
+      const livePlaybackChanged =
+        lp.isPlaying !== prevLp.isPlaying ||
+        lp.isMuted !== prevLp.isMuted ||
+        lp.isLooping !== prevLp.isLooping ||
+        lp.seekEpoch !== prevLp.seekEpoch ||
+        lp.duration !== prevLp.duration
+      if (state.liveBackgroundMedia !== prev.liveBackgroundMedia || livePlaybackChanged) {
+        scheduleSync()
+      }
+    })
+
+    const unsubPres = usePresentationStore.subscribe((state, prev) => {
+      if (state.liveSlideId !== prev.liveSlideId || state.liveSlides !== prev.liveSlides) {
+        scheduleSync()
+      }
+    })
+
+    const unsubSettings = useSettingsStore.subscribe((state, prev) => {
+      if (
+        state.defaultTransition !== prev.defaultTransition ||
+        state.defaultTransitionDuration !== prev.defaultTransitionDuration ||
+        state.scriptureVerseLayout !== prev.scriptureVerseLayout ||
+        state.churchLogoPath !== prev.churchLogoPath ||
+        state.defaultPresentationFont !== prev.defaultPresentationFont ||
+        state.outputs !== prev.outputs ||
+        state.displayTemplates !== prev.displayTemplates ||
+        state.displayTemplateAssignments !== prev.displayTemplateAssignments ||
+        state.stageProfiles !== prev.stageProfiles ||
+        state.stageRoutes !== prev.stageRoutes ||
+        state.secondaryTranslationId !== prev.secondaryTranslationId
+      ) {
+        scheduleSync()
+      }
+    })
+
+    const unsubFlow = useServiceFlowStore.subscribe((state, prev) => {
+      if (state.liveId !== prev.liveId || state.items !== prev.items) {
+        scheduleSync()
+      }
+    })
+
+    const unsubRuntime = useStageRuntimeStore.subscribe((state, prev) => {
+      if (
+        state.countdownDisplay.isActive !== prev.countdownDisplay.isActive ||
+        state.countdownDisplay.secondsLeft !== prev.countdownDisplay.secondsLeft ||
+        state.message !== prev.message ||
+        state.serviceMs !== prev.serviceMs
+      ) {
+        scheduleSync()
+      }
+    })
+
+    const unsubChord = subscribeStageChordContextCache(scheduleSync)
     const unsubNdiWindow = window.api.ndi?.onStreamWindowReady?.(() => {
+      syncOutputPayloads()
+    })
+    const unsubOutputWindow = window.api.window?.onOutputWindowReady?.(() => {
       syncOutputPayloads()
     })
 
@@ -42,6 +122,10 @@ export function useOutputPayloadSync(): void {
     syncOutputPayloads()
 
     return () => {
+      disposed = true
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId)
+      }
       unsubOutput()
       unsubMedia()
       unsubPres()
@@ -51,6 +135,7 @@ export function useOutputPayloadSync(): void {
       unsubChord()
       unsubLyric?.()
       unsubNdiWindow?.()
+      unsubOutputWindow?.()
     }
   }, [])
 }

@@ -81,7 +81,7 @@ export const OutputConfigModal: React.FC<OutputConfigModalProps> = ({ profileId,
     // Stage (not audience) requires a display while enabled
     if (profileId === 'stage' && displayId === undefined && updatedProfile.enabled) {
       updatedProfile.enabled = false
-      await window.api.stage?.closeWindow()
+      await window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
     }
 
     await updateSettings({

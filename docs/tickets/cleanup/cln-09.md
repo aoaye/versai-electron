@@ -1,7 +1,7 @@
 ### CLN-09 — Consolidate output sync, window-ready resync, Stage IPC & NDI audio
 
 **Epic:** Consolidation & Clean-up (Wave 3)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-08
 **Blocks:** None
 
@@ -16,7 +16,7 @@
 
 - Coalesce `syncOutputPayloads` to `requestAnimationFrame` with live-only store selectors; only publish `stageRuntime:changed` on `clear_expired` when a message actually expired.
 - Resync payloads on output window `did-finish-load`.
-- Consolidate on route-aware Stage IPC; fix NDI `reconnectTimer` cleanup and `'program'` audio handling; remove duplicate display routing UI in `OutputsSection.tsx`.
+- Consolidate on route-aware Stage IPC; fix NDI `reconnectTimer` cleanup and `'program'` audio handling; note: `OutputsSection.tsx` already has a single `outputs-displays` Display Routing row on `main` (tested by `settingsSearch.test.ts`).
 
 ### Acceptance criteria
 

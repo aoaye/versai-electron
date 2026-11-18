@@ -121,6 +121,9 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   }
 
   const applyStageRouteUpdate = async (route: StageRoute, reopen?: boolean): Promise<void> => {
+    const nextRoutes = upsertStageRoute(stageRoutes, route)
+    const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
+    await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
     if (route.enabled && route.displayId !== undefined && reopen) {
       const opened = await openStageRouteAndSync(route.id, route.displayId)
       if (!opened) {
@@ -132,12 +135,8 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         return
       }
     } else if (!route.enabled) {
-      if (route.id === PRIMARY_STAGE_ROUTE_ID) void window.api.stage?.closeWindow()
-      else void window.api.stage?.closeRouteWindow(route.id)
+      void window.api.stage?.closeRouteWindow(route.id)
     }
-    const nextRoutes = upsertStageRoute(stageRoutes, route)
-    const nextOutputs = syncLegacyStageOutput(nextRoutes, currentOutputsMap(outputs))
-    await updateSettings({ stageRoutes: nextRoutes, outputs: nextOutputs })
   }
 
   const applyRouteDisplay = (routeId: string, nextId: number | undefined): void => {
@@ -165,8 +164,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       enabled: nextId === undefined ? false : route.enabled
     }
     if (nextId === undefined && route.enabled) {
-      if (route.id === PRIMARY_STAGE_ROUTE_ID) void window.api.stage?.closeWindow()
-      else void window.api.stage?.closeRouteWindow(route.id)
+      void window.api.stage?.closeRouteWindow(route.id)
     }
     recordStageOperatorAction(
       'stage-route',
@@ -236,7 +234,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       const primary = getStageRoute(stageRoutes, PRIMARY_STAGE_ROUTE_ID)
       if (primary) {
         if (nextId === undefined && primary.enabled) {
-          void window.api.stage?.closeWindow()
+          void window.api.stage?.closeRouteWindow(primary.id)
         }
         void applyStageRouteUpdate(
           {
@@ -251,7 +249,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     }
     if (roleId === 'stage' && nextId === undefined && updated.enabled) {
       updated.enabled = false
-      void window.api.stage?.closeWindow()
+      void window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
     }
     void updateSettings({
       outputs: {
@@ -635,7 +633,9 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="silence">Silence clock</SelectItem>
-                  <SelectItem value="program">Program (live capture)</SelectItem>
+                  <SelectItem value="program" disabled>
+                    Program (coming soon)
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </label>

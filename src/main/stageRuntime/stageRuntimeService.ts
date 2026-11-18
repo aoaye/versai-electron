@@ -59,13 +59,21 @@ export function applyStageRuntimeCountdown(command: StageCountdownCommand): Stag
 }
 
 export function applyStageRuntimeMessage(command: StageMessageCommand): StageRuntimeSnapshot {
+  const prev = message
   message = applyStageMessageCommand(message, command, nowTimerMs())
+  if (command.type === 'clear_expired' && message === prev) {
+    return buildSnapshot()
+  }
   return publish()
 }
 
 /** Tick expired messages without operator action. */
 export function pruneStageRuntime(): StageRuntimeSnapshot {
-  message = applyStageMessageCommand(message, { type: 'clear_expired' }, nowServiceMs())
+  const prev = message
+  message = applyStageMessageCommand(message, { type: 'clear_expired' }, nowTimerMs())
+  if (message !== prev) {
+    return publish()
+  }
   return buildSnapshot()
 }
 

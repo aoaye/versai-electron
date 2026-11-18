@@ -94,11 +94,7 @@ export function useDisplayHotplug(opts: {
             bindingStatus: 'disconnected'
           })
           changed = true
-          if (route.id === PRIMARY_STAGE_ROUTE_ID) {
-            void window.api.stage?.closeWindow()
-          } else {
-            void window.api.stage?.closeRouteWindow(route.id)
-          }
+          void window.api.stage?.closeRouteWindow(route.id)
           toast(
             `${route.name} display disconnected — binding retained. Reassign in Settings when ready.`,
             'warning'

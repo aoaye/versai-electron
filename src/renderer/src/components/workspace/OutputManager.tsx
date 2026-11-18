@@ -102,13 +102,13 @@ export const OutputManager: React.FC = () => {
           )
           return
         }
-        await window.api.audience.openWindow(profile.displayId)
         await updateSettings({
           outputs: {
             ...outputs,
             audience: { ...profile, enabled: true, displayId: profile.displayId }
           }
         })
+        await window.api.audience.openWindow(profile.displayId)
         return
       }
 
@@ -117,10 +117,23 @@ export const OutputManager: React.FC = () => {
         return
       }
 
+      await updateSettings({
+        outputs: {
+          ...outputs,
+          [role]: { ...profile, enabled }
+        }
+      })
+
       if (role === 'stage') {
         const opened = await openStageRouteAndSync(PRIMARY_STAGE_ROUTE_ID, profile.displayId)
         if (!opened) {
           toast('Stage window could not be opened — check entitlements or try again.', 'warning')
+          await updateSettings({
+            outputs: {
+              ...outputs,
+              stage: { ...profile, enabled: false }
+            }
+          })
           return
         }
       } else {
@@ -129,17 +142,16 @@ export const OutputManager: React.FC = () => {
         })
       }
     } else {
+      await updateSettings({
+        outputs: {
+          ...outputs,
+          [role]: { ...profile, enabled }
+        }
+      })
       if (role === 'audience') await window.api.audience.closeWindow()
-      else if (role === 'stage') await window.api.stage?.closeWindow()
+      else if (role === 'stage') await window.api.stage?.closeRouteWindow(PRIMARY_STAGE_ROUTE_ID)
       else await window.api.stream?.closeWindow()
     }
-
-    await updateSettings({
-      outputs: {
-        ...outputs,
-        [role]: { ...profile, enabled }
-      }
-    })
   }
 
   const renderProfileRow = (
