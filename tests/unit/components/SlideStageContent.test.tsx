@@ -3,6 +3,7 @@
  */
 import { render, screen } from '@testing-library/react'
 import { SlideStageContent } from '../../../src/renderer/src/components/workspace/SlideStageContent'
+import { regionFontSize } from '../../../src/renderer/src/utils/slideStageStyles'
 import {
   BUILTIN_TEMPLATE_IDS,
   SCRIPTURE_LOWER_THIRD,
@@ -86,7 +87,11 @@ describe('SlideStageContent', () => {
     )
     expect(container.textContent).toContain('Compact line')
     const body = container.querySelector('[data-region-role="body"]') as HTMLElement
-    expect(body.style.fontSize).toMatch(/px$/)
+    expect(body).toBeTruthy()
+    const bodyRegion = PRESENTATION_FULLSCREEN.regions.find((r) => r.role === 'body')!
+    expect(regionFontSize(bodyRegion, PRESENTATION_FULLSCREEN, true)).toBe(
+      regionFontSize(bodyRegion, PRESENTATION_FULLSCREEN, false)
+    )
   })
 
   it('changing body padding moves text; same relative geometry at two frame sizes', () => {
@@ -247,7 +252,7 @@ describe('SlideStageContent', () => {
     body.preferredSizePt = 48
     body.minSizePt = 12
 
-    // Compact uses px (jsdom drops cqw), still exercises regionFontSize × resolvedFontScale.
+    // Compact uses cqw parity (jsdom drops cqw), verify regionFontSize × resolvedFontScale directly.
     const compact = render(
       <SlideStageContent
         slide={{ id: 'fit-compact', text: 'Plain', resolvedFontScale: 0.75 }}
@@ -257,7 +262,11 @@ describe('SlideStageContent', () => {
       />
     )
     const compactBody = compact.container.querySelector('[data-region-role="body"]') as HTMLElement
-    expect(compactBody.style.fontSize).toBe(`${Math.max(6, 48 * 0.75 * 0.2)}px`)
+    expect(compactBody).toBeTruthy()
+    expect(regionFontSize(body, template, true, 0.75)).toBe(
+      regionFontSize(body, template, false, 0.75)
+    )
+    expect(regionFontSize(body, template, true, 0.75)).toMatch(/cqw$/)
 
     const scaled = render(
       <SlideStageContent
