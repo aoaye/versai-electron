@@ -1,0 +1,154 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SongLibraryBrowser } from '../../src/renderer/src/components/workspace/SongLibraryBrowser'
+import { useSongStore, useSettingsStore } from '../../src/renderer/src/stores'
+import { ToastProvider } from '../../src/renderer/src/components/ui/Toast'
+
+jest.mock('../../src/renderer/src/components/workspace/ScriptureLibraryBrowser', () => ({
+  ScriptureLibraryBrowser: () => <div data-testid="mock-scripture-browser" />
+}))
+
+jest.mock('../../src/renderer/src/components/ui/VirtualList', () => ({
+  VirtualList: ({
+    rowCount,
+    rowProps,
+    rowComponent: RowComponent
+  }: {
+    rowCount: number
+    rowProps: Record<string, unknown>
+    rowComponent: React.ComponentType<Record<string, unknown>>
+  }) => (
+    <div data-testid="mock-virtual-list">
+      {Array.from({ length: rowCount }, (_, index) => (
+        <RowComponent key={index} index={index} style={{}} {...rowProps} />
+      ))}
+    </div>
+  )
+}))
+
+describe('SongLibraryBrowser compact chrome (UI-05)', () => {
+  const baseProps = {
+    activeTab: 'songs' as const,
+    onTabChange: jest.fn(),
+    onSelectSong: jest.fn(),
+    onDoubleClickSong: jest.fn(),
+    onAddSelectedToFlow: jest.fn(),
+    onAddSongToFlow: jest.fn(),
+    onDeleteSong: jest.fn(),
+    onEditSong: jest.fn(),
+    onExportSong: jest.fn()
+  }
+
+  const sampleSongs = [
+    {
+      id: 'song-1',
+      title: 'Amazing Grace',
+      artist: 'John Newton',
+      lyrics: 'Amazing grace',
+      isFavorite: true,
+      tags: [{ id: 'tag-1', name: 'Hymn', color: '#3b82f6' }],
+      useCount: 5,
+      lastUsedAt: 100
+    },
+    {
+      id: 'song-2',
+      title: 'Way Maker',
+      artist: 'Sinach',
+      lyrics: 'You are here',
+      isFavorite: false,
+      tags: [],
+      useCount: 2,
+      lastUsedAt: 50
+    }
+  ]
+
+  beforeEach(() => {
+    ;(window as unknown as { api: unknown }).api = {
+      settings: {
+        update: jest.fn().mockResolvedValue({ success: true })
+      },
+      songs: {
+        getAll: jest.fn().mockResolvedValue({ success: true, data: sampleSongs }),
+        getTags: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getRecent: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getMostUsed: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        search: jest.fn().mockResolvedValue({ success: true, data: sampleSongs })
+      }
+    }
+    useSettingsStore.setState({
+      quickAccessCollapsed: { songs: true, slides: true, media: true }
+    })
+    useSongStore.setState({
+      songs: sampleSongs as never,
+      tags: [{ id: 'tag-1', name: 'Hymn', color: '#3b82f6' }] as never,
+      recentSongs: [],
+      mostUsedSongs: [],
+      loading: false,
+      searchLoading: false,
+      searchQuery: '',
+      selectedTagId: null,
+      favoritesOnly: false,
+      sortBy: 'title',
+      searchResultIds: null
+    })
+  })
+
+  it('renders a single compact toolbar and maximizes space for song rows', () => {
+    render(
+      <ToastProvider>
+        <SongLibraryBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    expect(screen.getByTestId('song-library-browser')).toBeInTheDocument()
+    const toolbar = screen.getByTestId('song-library-toolbar')
+    expect(toolbar).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Search songs...')).toBeInTheDocument()
+    expect(screen.getByTitle('Filter by favorites')).toBeInTheDocument()
+    expect(screen.getByTitle('Filter by tag')).toBeInTheDocument()
+    expect(screen.getByText('Amazing Grace')).toBeInTheDocument()
+    expect(screen.getByText('Way Maker')).toBeInTheDocument()
+  })
+
+  it('toggles Quick Access collapsed by default and expands/collapses on click', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <SongLibraryBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    const toggle = screen.getByTitle('Expand Quick Access')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(toggle)
+    expect(useSettingsStore.getState().quickAccessCollapsed.songs).toBe(false)
+  })
+
+  it('supports search clear, favorites toggle, sort dropdown, and active tag filter styling', async () => {
+    const user = userEvent.setup()
+    useSongStore.setState({ selectedTagId: 'tag-1' })
+
+    render(
+      <ToastProvider>
+        <SongLibraryBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    const tagBtn = screen.getByTitle('Filter by tag')
+    expect(tagBtn.className).toContain('text-action-primary')
+    expect(tagBtn).toHaveTextContent('Hymn')
+
+    const search = screen.getByPlaceholderText('Search songs...')
+    await user.type(search, 'Grace')
+    await user.click(screen.getByLabelText('Clear song search'))
+    expect(useSongStore.getState().searchQuery).toBe('')
+
+    await user.click(screen.getByTitle('Filter by favorites'))
+    expect(useSongStore.getState().favoritesOnly).toBe(true)
+
+    await user.click(screen.getByTitle('Sort: Title'))
+    await user.click(screen.getByText('Recently Used'))
+    expect(useSongStore.getState().sortBy).toBe('recent')
+  })
+})

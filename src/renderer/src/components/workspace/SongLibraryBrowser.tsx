@@ -413,8 +413,11 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       {!collapsed &&
         (activeTab === 'songs' ? (
           <>
-            <div className="p-xs border-b border-border-subtle bg-background-elevated flex flex-col gap-xs shrink-0">
-              <div className="relative flex items-center">
+            <div
+              data-testid="song-library-toolbar"
+              className="px-xs py-[5px] border-b border-border-subtle bg-background-elevated flex items-center gap-2xs shrink-0 min-w-0"
+            >
+              <div className="relative flex items-center flex-1 min-w-[72px]">
                 <MagnifyingGlass
                   size={12}
                   className="absolute left-xs text-text-muted pointer-events-none"
@@ -424,7 +427,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
                   placeholder="Search songs..."
-                  className="w-full h-auto text-xs bg-background border border-border-subtle rounded-md pl-xl pr-xl py-[5px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
+                  className="w-full h-auto text-[11px] bg-background border border-border-subtle rounded-md pl-[24px] pr-[22px] py-[3px] text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:border-action-primary transition-colors @[421px]:placeholder:opacity-100"
                 />
                 {searchQuery && (
                   <Button
@@ -432,6 +435,7 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                     variant="ghost"
                     size="sm"
                     onClick={() => setSearchQuery('')}
+                    aria-label="Clear song search"
                     className="absolute right-xs text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0 flex items-center justify-center"
                   >
                     <XCircle size={12} weight="fill" />
@@ -439,100 +443,102 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-xs justify-between">
-                <div className="flex items-center gap-2xs">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setFavoritesOnly(!favoritesOnly)}
-                    title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
-                    className={`p-xs h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center ${
-                      favoritesOnly
-                        ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
-                        : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                    }`}
-                  >
-                    <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
-                  </Button>
+              <div className="flex items-center gap-2xs shrink-0">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFavoritesOnly(!favoritesOnly)}
+                  aria-pressed={favoritesOnly}
+                  title={favoritesOnly ? 'Showing favorites only' : 'Filter by favorites'}
+                  className={`p-[5px] h-auto min-h-0 border rounded-md transition-all cursor-pointer flex items-center justify-center shrink-0 ${
+                    favoritesOnly
+                      ? 'bg-amber-400/10 border-amber-400/30 text-amber-400'
+                      : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                  }`}
+                >
+                  <Star size={11} weight={favoritesOnly ? 'fill' : 'bold'} />
+                </Button>
 
-                  <Dropdown
-                    align="left"
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        title="Filter by tag"
-                        className={`px-sm py-xs h-auto min-h-0 border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all ${
-                          selectedTagId
-                            ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
-                            : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
-                        }`}
-                      >
-                        <Tag size={10} weight={selectedTagId ? 'fill' : 'bold'} />
-                        <span className={PANE_DENSITY_CLASS.labelVisible}>
-                          {selectedTag ? selectedTag.name : 'Tags'}
-                        </span>
-                      </Button>
-                    }
-                    items={[
-                      {
-                        id: 'all-tags',
-                        label: 'All Tags',
-                        onClick: () => setSelectedTagId(null),
-                        icon: <Tag size={10} weight="bold" />
-                      },
-                      ...tagsList.map((tag) => ({
-                        id: tag.id,
-                        label: tag.name,
-                        onClick: () => setSelectedTagId(tag.id),
-                        icon: <Tag size={10} weight="bold" />
-                      }))
-                    ]}
-                  />
-                </div>
+                <Dropdown
+                  align="left"
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      title="Filter by tag"
+                      className={`px-xs py-[4px] h-auto min-h-0 max-w-[96px] border rounded-md text-[10px] font-semibold flex items-center gap-2xs cursor-pointer transition-all shrink-0 ${
+                        selectedTagId
+                          ? 'bg-action-primary/10 border-action-primary/30 text-action-primary'
+                          : 'bg-background border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong'
+                      }`}
+                    >
+                      <Tag
+                        size={10}
+                        weight={selectedTagId ? 'fill' : 'bold'}
+                        className="shrink-0"
+                      />
+                      <span className={`${PANE_DENSITY_CLASS.labelVisible} truncate`}>
+                        {selectedTag ? selectedTag.name : 'Tags'}
+                      </span>
+                    </Button>
+                  }
+                  items={[
+                    {
+                      id: 'all-tags',
+                      label: 'All Tags',
+                      onClick: () => setSelectedTagId(null),
+                      icon: <Tag size={10} weight="bold" />
+                    },
+                    ...tagsList.map((tag) => ({
+                      id: tag.id,
+                      label: tag.name,
+                      onClick: () => setSelectedTagId(tag.id),
+                      icon: <Tag size={10} weight="bold" />
+                    }))
+                  ]}
+                />
 
-                <div className="flex items-center gap-2xs">
-                  <Dropdown
-                    align="right"
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="px-sm py-xs h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all"
-                      >
-                        <ArrowsDownUp size={10} weight="bold" />
-                        <span className={PANE_DENSITY_CLASS.labelVisible}>
-                          {sortLabels[sortBy]}
-                        </span>
-                      </Button>
+                <Dropdown
+                  align="right"
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      title={sortLabels[sortBy]}
+                      className="px-xs py-[4px] h-auto min-h-0 border border-border-subtle bg-background text-[10px] font-semibold text-text-muted hover:text-text-primary hover:border-border-strong rounded-md flex items-center gap-2xs cursor-pointer transition-all shrink-0"
+                    >
+                      <ArrowsDownUp size={10} weight="bold" className="shrink-0" />
+                      <span className={`${PANE_DENSITY_CLASS.labelVisible} truncate`}>
+                        {sortLabels[sortBy]}
+                      </span>
+                    </Button>
+                  }
+                  items={[
+                    {
+                      id: 'sort-title',
+                      label: 'Alphabetical: Title',
+                      onClick: () => setSortBy('title')
+                    },
+                    {
+                      id: 'sort-artist',
+                      label: 'Alphabetical: Artist',
+                      onClick: () => setSortBy('artist')
+                    },
+                    {
+                      id: 'sort-recent',
+                      label: 'Recently Used',
+                      onClick: () => setSortBy('recent')
+                    },
+                    {
+                      id: 'sort-popular',
+                      label: 'Most Used',
+                      onClick: () => setSortBy('popular')
                     }
-                    items={[
-                      {
-                        id: 'sort-title',
-                        label: 'Alphabetical: Title',
-                        onClick: () => setSortBy('title')
-                      },
-                      {
-                        id: 'sort-artist',
-                        label: 'Alphabetical: Artist',
-                        onClick: () => setSortBy('artist')
-                      },
-                      {
-                        id: 'sort-recent',
-                        label: 'Recently Used',
-                        onClick: () => setSortBy('recent')
-                      },
-                      {
-                        id: 'sort-popular',
-                        label: 'Most Used',
-                        onClick: () => setSortBy('popular')
-                      }
-                    ]}
-                  />
-                </div>
+                  ]}
+                />
               </div>
             </div>
 
