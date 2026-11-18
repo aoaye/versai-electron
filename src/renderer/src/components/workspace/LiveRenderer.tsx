@@ -293,6 +293,7 @@ export function LiveRenderer({
 
   return (
     <div
+      style={{ containerType: 'size' }}
       className={`relative w-full h-full ${
         payload.profile?.backgroundMode === 'transparent' ? 'bg-transparent' : 'bg-black'
       } overflow-hidden flex items-center justify-center ${className}`}
@@ -318,11 +319,7 @@ export function LiveRenderer({
       <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
 
       {!isBlackout && isTimerActive && (
-        <div
-          className={`absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none ${
-            compact ? 'text-[7px] px-xs py-[2px]' : 'text-[2vw] px-[1vw] py-[0.5vw]'
-          }`}
-        >
+        <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none text-[2cqw] px-[1cqw] py-[0.5cqw]">
           {formatTime(countdownTimeLeft)}
         </div>
       )}

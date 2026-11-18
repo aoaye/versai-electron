@@ -1,8 +1,6 @@
 import React from 'react'
-import type { CSSProperties } from 'react'
 import {
   DisplayTemplate,
-  DisplayTemplateRegion,
   ProjectSlide,
   SlideElement,
   TranslationDisplayMode
@@ -10,14 +8,8 @@ import {
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
 import type { TextStyle } from '@shared/slideDocuments'
-import {
-  PRESENTATION_FULLSCREEN,
-  alignToJustify,
-  alignToTextAlign,
-  preferredSizeToCqw,
-  regionContentBox
-} from '../../../../shared/displayTemplates'
-import { renderSlideTextContent, textStyleToCss } from '../../utils/renderRichTextDocument'
+import { PRESENTATION_FULLSCREEN } from '../../../../shared/displayTemplates'
+import { renderSlideTextContent } from '../../utils/renderRichTextDocument'
 import { renderProjectedMedia } from '../../utils/renderNativeElements'
 import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
 import { getPresentationFontClass } from '../../utils/outputBranding'
@@ -105,72 +97,7 @@ function resolveRoleContent(
   return content
 }
 
-function regionBoxStyle(
-  region: DisplayTemplateRegion,
-  safeArea?: DisplayTemplate['safeArea']
-): CSSProperties {
-  const box = regionContentBox(region)
-  const safeLeft = safeArea?.left ?? 0
-  const safeTop = safeArea?.top ?? 0
-  const safeRight = 100 - (safeArea?.right ?? 0)
-  const safeBottom = 100 - (safeArea?.bottom ?? 0)
-  const clampedLeft = Math.max(safeLeft, box.left)
-  const clampedTop = Math.max(safeTop, box.top)
-  const clampedRight = Math.min(safeRight, box.left + box.width)
-  const clampedBottom = Math.min(safeBottom, box.top + box.height)
-  const style: CSSProperties = {
-    position: 'absolute',
-    left: `${clampedLeft}%`,
-    top: `${clampedTop}%`,
-    width: `${Math.max(0, clampedRight - clampedLeft)}%`,
-    height: `${Math.max(0, clampedBottom - clampedTop)}%`,
-    zIndex: region.zIndex,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: alignToJustify(region.horizontalAlign),
-    justifyContent: alignToJustify(region.verticalAlign),
-    textAlign: alignToTextAlign(region.horizontalAlign),
-    overflow: 'hidden',
-    boxSizing: 'border-box'
-  }
-  const bs = region.boxStyle
-  if (bs.backgroundColor) style.backgroundColor = bs.backgroundColor
-  if (bs.borderColor) style.borderColor = bs.borderColor
-  if (bs.borderWidth !== undefined) style.borderWidth = bs.borderWidth
-  if (bs.borderWidth) style.borderStyle = 'solid'
-  if (bs.borderRadius !== undefined) style.borderRadius = bs.borderRadius
-  if (bs.opacity !== undefined) style.opacity = bs.opacity
-  return style
-}
-
-function regionTextStyleCss(region: DisplayTemplateRegion, fallbackColor: string): CSSProperties {
-  const chrome = textStyleToCss(region.textStyle)
-  // Region boxStyle owns the region fill; highlight is applied on text content instead.
-  const rest = { ...chrome }
-  delete rest.backgroundColor
-  return {
-    ...rest,
-    color: region.textStyle.color ?? fallbackColor,
-    // Font size is set separately via preferredSize → cqw; do not let TextStyle.fontSize override.
-    fontSize: undefined
-  }
-}
-
-function regionFontSize(
-  region: DisplayTemplateRegion,
-  template: DisplayTemplate,
-  _compact: boolean,
-  resolvedFontScale?: number
-): string {
-  void _compact
-  // Consume precomputed auto-fit scale only (VRS-120). Never measure here.
-  const scale =
-    region.sizeMode === 'auto-fit' && typeof resolvedFontScale === 'number' && resolvedFontScale > 0
-      ? resolvedFontScale
-      : 1
-  const pt = region.preferredSizePt * scale
-  return `${preferredSizeToCqw(pt, template.referenceWidth)}cqw`
-}
+import { regionBoxStyle, regionFontSize, regionTextStyleCss } from '../../utils/slideStageStyles'
 
 /**
  * Single slide compositor used by Preview, Live, audience, stage, stream, and media overlay.
@@ -401,15 +328,16 @@ function renderLegacyLayout(
   text: string,
   richText: ProjectSlide['richText'],
   fontClass: string,
-  compact: boolean,
+  _compact: boolean,
   textColor: string,
   authoredTextAlign: ProjectSlide['textAlign'],
   renderText: (value: string, className: string, rt?: ProjectSlide['richText']) => React.ReactNode
 ): React.ReactNode {
-  const textSize = compact ? 'text-[10px]' : 'text-[5vw]'
-  const textSizeSm = compact ? 'text-[9px]' : 'text-[4vw]'
-  const pad = compact ? 'p-xs' : 'p-[5vw]'
-  const padSm = compact ? 'p-xs' : 'p-[4vw]'
+  void _compact
+  const textSize = 'text-[5cqw]'
+  const textSizeSm = 'text-[4cqw]'
+  const pad = 'p-[5cqw]'
+  const padSm = 'p-[4cqw]'
   void textColor
   void authoredTextAlign
 

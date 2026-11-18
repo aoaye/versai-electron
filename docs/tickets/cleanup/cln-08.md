@@ -22,3 +22,7 @@
 
 - [ ] Operator Preview/Live, Audience, Stream/NDI, and Stage render identical proportions, backgrounds, and `translationDisplay`.
 - [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+
+### Out of scope
+
+- `template.aspectPolicy` (`letterbox`/`crop`) output aspect mapping (deferred to `CLN-09` where `outputAspects` is populated in `syncOutputPayloads.ts`).
