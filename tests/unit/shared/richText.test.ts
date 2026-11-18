@@ -294,4 +294,33 @@ describe('VRS-156 rich text ops', () => {
     expect(projected[0]?.elements ?? []).toHaveLength(0)
     expect(projected[0]?.textAlign).toBe('right')
   })
+
+  it('measureAuthoredOverflowFromGeometry subtracts padding insets and clamps to >= 1', () => {
+    const doc = documentFromPlainText('Hello world this text needs space to fit cleanly')
+    const unpadded = measureAuthoredOverflowFromGeometry(
+      doc,
+      { fontSize: 24, lineHeight: 1.2 },
+      { overflow: 'shrink', padding: 0 },
+      180,
+      80
+    )
+    const padded = measureAuthoredOverflowFromGeometry(
+      doc,
+      { fontSize: 24, lineHeight: 1.2 },
+      { overflow: 'shrink', padding: { top: 30, right: 70, bottom: 30, left: 70 } },
+      180,
+      80
+    )
+    expect(padded.scale).toBeLessThan(unpadded.scale)
+
+    const clamped = measureAuthoredOverflowFromGeometry(
+      doc,
+      { fontSize: 24, lineHeight: 1.2 },
+      { overflow: 'shrink', padding: 500 },
+      100,
+      50
+    )
+    expect(Number.isFinite(clamped.scale)).toBe(true)
+    expect(clamped.scale).toBeGreaterThan(0)
+  })
 })

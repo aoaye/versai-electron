@@ -30,10 +30,19 @@ export interface AuthoredOverflowResult {
   resolvedFontSizePt: number | null
 }
 
-function resolvePaddingPx(padding: BoxStyle['padding']): number {
-  if (padding === undefined) return 0
-  if (typeof padding === 'number') return padding * 2
-  return padding.top + padding.bottom
+function resolvePaddingInsetsPx(padding: BoxStyle['padding']): {
+  horizontal: number
+  vertical: number
+} {
+  if (padding === undefined) return { horizontal: 0, vertical: 0 }
+  if (typeof padding === 'number') {
+    const twice = padding * 2
+    return { horizontal: twice, vertical: twice }
+  }
+  return {
+    horizontal: padding.left + padding.right,
+    vertical: padding.top + padding.bottom
+  }
 }
 
 /**
@@ -134,19 +143,21 @@ export function measureAuthoredOverflowFromGeometry(
 ): AuthoredOverflowResult {
   const fontSize = textStyle?.fontSize ?? 18
   const lineHeight = textStyle?.lineHeight ?? 1.2
-  void resolvePaddingPx(boxStyle?.padding)
+  const padding = resolvePaddingInsetsPx(boxStyle?.padding)
+  const innerWidthPx = Math.max(1, contentWidthPx - padding.horizontal)
+  const innerHeightPx = Math.max(1, contentHeightPx - padding.vertical)
   return resolveAuthoredTextOverflow({
     content,
     textStyle,
     boxStyle,
-    contentWidthPx,
-    contentHeightPx,
+    contentWidthPx: innerWidthPx,
+    contentHeightPx: innerHeightPx,
     measureHeightPx: (scale) =>
       estimateTextHeightPx({
         text: documentPlainText(content),
         fontSizePt: fontSize * scale,
         lineHeight,
-        contentWidthPx
+        contentWidthPx: innerWidthPx
       })
   })
 }

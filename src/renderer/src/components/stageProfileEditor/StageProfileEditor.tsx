@@ -28,6 +28,8 @@ import {
 } from '../ui'
 import { useStageProfiles } from '../../hooks/useStageProfiles'
 import { useCapabilityDecision } from '../../stores/entitlementStore'
+import { InteractiveBoxCanvas, type InteractiveBoxItem } from '../designCanvas/InteractiveBoxCanvas'
+import type { Transform } from '@shared/slideDocuments'
 
 export interface StageProfileEditorProps {
   isOpen: boolean
@@ -70,6 +72,7 @@ function StageProfileEditorSession({
   const [message, setMessage] = useState<string | null>(null)
   const [importJson, setImportJson] = useState('')
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null)
+  const [selectedWidgetIds, setSelectedWidgetIds] = useState<string[]>([])
 
   const seed = useMemo(() => {
     const id = activeId ?? api.profiles[0]?.id
@@ -87,6 +90,7 @@ function StageProfileEditorSession({
     setActiveId(id)
     setHistory(createStageProfileHistory(next))
     setSelectedWidgetId(null)
+    setSelectedWidgetIds([])
     setMessage(null)
   }
 
@@ -178,6 +182,7 @@ function StageProfileEditorSession({
     }
     apply({ type: 'upsertWidget', widget })
     setSelectedWidgetId(widget.id)
+    setSelectedWidgetIds([widget.id])
   }
 
   return (
@@ -301,50 +306,59 @@ function StageProfileEditorSession({
               Redo
             </Button>
           </div>
-          <div
-            className="relative w-full aspect-video bg-black rounded border border-border overflow-hidden"
-            data-testid="stage-profile-editor-canvas"
-          >
-            {/* Safe-area guide (Epic 26 semantics) */}
-            <div
-              className="pointer-events-none absolute border border-dashed border-white/25 z-[5]"
-              style={{
-                left: `${working.safeArea.left}%`,
-                top: `${working.safeArea.top}%`,
-                right: `${working.safeArea.right}%`,
-                bottom: `${working.safeArea.bottom}%`
-              }}
-              aria-hidden
-            />
-            {[...working.widgets]
-              .sort((a, b) => a.zIndex - b.zIndex)
-              .map((widget) => (
-                <Button
-                  key={widget.id}
-                  type="button"
-                  variant="ghost"
-                  className={`absolute border text-left p-1 text-[10px] overflow-hidden h-auto rounded-none ${
-                    widget.id === selectedWidgetId
-                      ? 'border-action-primary bg-white/10'
-                      : 'border-white/20 bg-white/5'
-                  }`}
-                  style={{
-                    left: `${widget.x}%`,
-                    top: `${widget.y}%`,
-                    width: `${widget.w}%`,
-                    height: `${widget.h}%`,
-                    zIndex: widget.zIndex
-                  }}
-                  onClick={() => setSelectedWidgetId(widget.id)}
-                  aria-label={`${stageWidgetLabel(widget.type)} widget`}
-                  aria-pressed={widget.id === selectedWidgetId}
-                >
-                  <span className="text-white/80 font-semibold">
-                    {stageWidgetLabel(widget.type)}
-                  </span>
-                </Button>
-              ))}
-          </div>
+          <InteractiveBoxCanvas
+            items={working.widgets.map((widget): InteractiveBoxItem & { widget: StageWidget } => ({
+              id: widget.id,
+              transform: { x: widget.x, y: widget.y, w: widget.w, h: widget.h, rotation: 0 },
+              zIndex: widget.zIndex,
+              locked: false,
+              widget
+            }))}
+            referenceWidth={1920}
+            referenceHeight={1080}
+            safeArea={working.safeArea}
+            allowRotation={false}
+            readOnly={readOnly}
+            stopKeyDownPropagation
+            canvasTestId="stage-profile-editor-canvas"
+            stageTestId="stage-profile-editor-stage"
+            zoomTestId="stage-canvas-zoom"
+            canvasAriaLabel="Stage profile layout canvas"
+            hostClassName="relative w-full aspect-video flex-1 overflow-hidden rounded border border-border bg-black touch-none select-none outline-none"
+            stageStyle={{ backgroundColor: '#000000' }}
+            externalSelectionIds={selectedWidgetIds}
+            onSelectionChange={(ids, primaryId) => {
+              setSelectedWidgetIds(ids)
+              setSelectedWidgetId(primaryId)
+            }}
+            onCommitTransforms={(transforms: ReadonlyMap<string, Transform>) => {
+              if (readOnly) return
+              for (const [widgetId, t] of transforms) {
+                apply({
+                  type: 'patchWidget',
+                  widgetId,
+                  fields: { x: t.x, y: t.y, w: t.w, h: t.h }
+                })
+              }
+            }}
+            getItemProps={({ widget }, { selected }) => ({
+              className: `border text-left p-1 overflow-hidden ${
+                selected ? 'border-action-primary bg-white/10' : 'border-white/20 bg-white/5'
+              }`,
+              'aria-label': `${stageWidgetLabel(widget.type)} widget`,
+              'aria-selected': selected,
+              'data-stage-widget-id': widget.id,
+              style: {
+                zIndex: widget.zIndex,
+                opacity: widget.visible ? 1 : 0.35
+              }
+            })}
+            renderItem={({ widget }) => (
+              <span className="text-white/80 font-semibold text-[10px] block truncate">
+                {stageWidgetLabel(widget.type)}
+              </span>
+            )}
+          />
           <p className="text-[10px] text-text-muted">
             Stage layouts do not change Audience templates or pagination. Musician chords require{' '}
             <code>{STAGE_MULTI_PROFILE_CAPABILITY}</code>.
@@ -387,6 +401,7 @@ function StageProfileEditorSession({
               onRemove={() => {
                 apply({ type: 'removeWidget', widgetId: selected.id })
                 setSelectedWidgetId(null)
+                setSelectedWidgetIds([])
               }}
             />
           ) : (

@@ -1,7 +1,7 @@
 ### CLN-10 — Unify text measurement & interactive box canvas
 
 **Epic:** Consolidation & Clean-up (Wave 3)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-08
 **Blocks:** None
 
@@ -16,5 +16,5 @@ Three incompatible text measurement/overflow engines exist (`authoredOverflow.ts
 
 ### Acceptance criteria
 
-- [ ] `DesignCanvas`, `DisplayRegionCanvas`, and `StageProfileEditor` share `<InteractiveBoxCanvas>`.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] `DesignCanvas`, `DisplayRegionCanvas`, and `StageProfileEditor` share `<InteractiveBoxCanvas>`.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.

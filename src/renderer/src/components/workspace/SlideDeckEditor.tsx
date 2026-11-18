@@ -30,7 +30,6 @@ import {
   X,
   Image,
   TextT,
-  FileImage,
   PaintBrush,
   Square
 } from '@phosphor-icons/react'
@@ -108,6 +107,8 @@ import { RichTextEditor } from './RichTextEditor'
 import { TextFormatToolbar } from './TextFormatToolbar'
 import { TextBoxInspector } from './TextBoxInspector'
 import { LayoutApplyDialog } from './LayoutApplyDialog'
+import { SlideStageContent } from './SlideStageContent'
+import { getPresentationFontClass } from '../../utils/outputBranding'
 import { DesignResourcesPanel } from './DesignResourcesPanel'
 import { ShapeMediaInspector } from './ShapeMediaInspector'
 import { LayersPanel } from './LayersPanel'
@@ -213,16 +214,8 @@ const SortableSlideCard: React.FC<SortableSlideCardProps> = ({
             : 'border-border-subtle bg-background/50 hover:bg-background hover:border-border'
         } ${isCursor && isSelected ? 'ring-2 ring-action-primary/50' : ''}`}
       >
-        <div className="flex-1 flex items-center justify-center p-2xs overflow-hidden">
-          {slide.layout === 'image-only' ? (
-            <div className="text-[10px] text-text-muted flex items-center gap-3xs">
-              <FileImage size={12} /> Image
-            </div>
-          ) : (
-            <span className="text-[7px] text-text-secondary font-semibold text-center line-clamp-3 select-none pointer-events-none break-all">
-              {slide.text}
-            </span>
-          )}
+        <div className="flex-1 w-full aspect-video relative overflow-hidden rounded-sm bg-black pointer-events-none">
+          <SlideStageContent slide={slide} fontClass={getPresentationFontClass('sans')} compact />
         </div>
         <div className="flex justify-between items-center text-[7px] text-text-muted font-mono pt-2xs border-t border-border-subtle/40">
           <span>Slide {index + 1}</span>
@@ -443,8 +436,14 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
     }, [history.document, primaryRichText])
     const overflowStatus = useMemo(() => {
       if (!primaryRichText) return null
-      const widthPx = Math.max(40, (primaryRichText.transform.w / 100) * 640)
-      const heightPx = Math.max(24, (primaryRichText.transform.h / 100) * 360)
+      const widthPx = Math.max(
+        40,
+        (primaryRichText.transform.w / 100) * history.document.referenceWidth
+      )
+      const heightPx = Math.max(
+        24,
+        (primaryRichText.transform.h / 100) * history.document.referenceHeight
+      )
       return measureAuthoredOverflowFromGeometry(
         primaryRichText.content,
         primaryResolvedStyles.textStyle ?? primaryRichText.textStyle,
@@ -452,7 +451,12 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
         widthPx,
         heightPx
       )
-    }, [primaryRichText, primaryResolvedStyles])
+    }, [
+      history.document.referenceHeight,
+      history.document.referenceWidth,
+      primaryRichText,
+      primaryResolvedStyles
+    ])
     const selectedCount = selection.selectedCount
 
     const commitElementTransforms = useCallback(

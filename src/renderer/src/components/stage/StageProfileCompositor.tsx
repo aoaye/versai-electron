@@ -10,6 +10,10 @@ import { SlideStageContent } from '../workspace/SlideStageContent'
 import type { ProjectSlide } from '../../../../shared/types'
 import type { DisplayTemplate } from '../../../../shared/displayTemplates'
 import { getSlideStageContentProps, shouldRenderSlideContent } from '../../utils/outputRenderGuards'
+import {
+  documentFromPlainText,
+  measureAuthoredOverflowFromGeometry
+} from '../../../../shared/slideDocuments'
 import { MusicianChordWidget } from './MusicianChordWidget'
 
 function backgroundCss(profile: StageProfile): string {
@@ -61,7 +65,7 @@ function resolveDisplayText(
 function textStyleCss(
   widget: StageWidget,
   muted: boolean,
-  opts?: { warning?: boolean }
+  opts: { warning?: boolean; profile: StageProfile; text: string }
 ): React.CSSProperties {
   const s = widget.textStyle
   const color = opts?.warning
@@ -69,13 +73,22 @@ function textStyleCss(
     : muted
       ? 'rgba(255,255,255,0.35)'
       : (s.color ?? '#ffffff')
-  const fontSize = s.fontSize
-    ? widget.overflow === 'shrink'
-      ? `min(${s.fontSize}px, 8vw)`
-      : `${s.fontSize}px`
-    : widget.overflow === 'shrink'
-      ? 'min(4vw, 48px)'
-      : undefined
+  let fontSize: string | undefined
+  if (widget.overflow === 'shrink') {
+    const baseFontSize = s.fontSize ?? 48
+    const boxWidthPx = Math.max(1, (widget.w / 100) * (opts.profile.referenceWidth || 1920))
+    const boxHeightPx = Math.max(1, (widget.h / 100) * (opts.profile.referenceHeight || 1080))
+    const { scale } = measureAuthoredOverflowFromGeometry(
+      documentFromPlainText(opts.text),
+      { ...s, fontSize: baseFontSize },
+      { ...widget.boxStyle, overflow: 'shrink' },
+      boxWidthPx,
+      boxHeightPx
+    )
+    fontSize = `${Math.max(8, Math.round(baseFontSize * scale * 100) / 100)}px`
+  } else {
+    fontSize = s.fontSize ? `${s.fontSize}px` : undefined
+  }
   return {
     color,
     fontSize,
@@ -183,7 +196,14 @@ export function StageProfileCompositor({
           if (!canRender) {
             return (
               <div key={widget.id} style={boxStyle} aria-label="Current slide">
-                <div style={textStyleCss(widget, true)}>{widget.emptyLabel ?? '—'}</div>
+                <div
+                  style={textStyleCss(widget, true, {
+                    profile,
+                    text: widget.emptyLabel ?? '—'
+                  })}
+                >
+                  {widget.emptyLabel ?? '—'}
+                </div>
               </div>
             )
           }
@@ -238,7 +258,15 @@ export function StageProfileCompositor({
             data-stage-widget={widget.type}
             data-widget-status={data?.status ?? 'empty'}
           >
-            <div style={textStyleCss(widget, resolved.muted, { warning })}>{resolved.text}</div>
+            <div
+              style={textStyleCss(widget, resolved.muted, {
+                warning,
+                profile,
+                text: resolved.text
+              })}
+            >
+              {resolved.text}
+            </div>
           </div>
         )
       })}
