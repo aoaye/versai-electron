@@ -1,7 +1,6 @@
 import { usePresentationStore } from '../stores/presentationStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
 import { useMediaStore } from '../stores/mediaStore'
-import { useServiceEventStore } from '../stores/serviceEventStore'
 import { syncLiveOutputText } from './liveOutputSync'
 import { recordLiveTransition } from './serviceEventInstrumentation'
 import type { ProjectSlide } from '../../../shared/types'
@@ -60,6 +59,8 @@ export function applyAgendaItemLive(
   }
   if (hasPreviewBackground) {
     useMediaStore.getState().goLiveBackgroundMedia()
+  } else if (useMediaStore.getState().liveBackgroundMedia) {
+    useMediaStore.getState().setLiveBackgroundMedia('')
   }
   usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
@@ -103,18 +104,21 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
  * Caller still sets library tab / preview chrome.
  */
 export function applyMediaHotTake(filePath: string): void {
+  const previousLiveId = useServiceFlowStore.getState().liveId
+  usePresentationStore.getState().setLiveSlides([])
+  usePresentationStore.getState().setLiveSlideId('')
+  syncLiveOutputText('')
+  useServiceFlowStore.getState().setLiveId('')
   useMediaStore.getState().setPreviewBackgroundMedia(filePath)
   useMediaStore.getState().goLiveBackgroundMedia()
-  const serviceEvents = useServiceEventStore.getState()
-  if (serviceEvents.openRun?.status === 'ACTIVE') {
-    serviceEvents.appendBatch([
-      {
-        eventType: 'OPERATOR_ACTION',
-        source: 'OPERATOR',
-        payload: { payloadVersion: 1, action: 'hot-take', detail: filePath }
-      }
-    ])
-  }
+  usePresentationStore.getState().recordLiveTake()
+  recordLiveTransition({
+    action: 'hot-take',
+    previousLiveId,
+    nextLiveId: '',
+    nextSlides: [],
+    nextSlideId: ''
+  })
 }
 
 /**
@@ -126,18 +130,22 @@ export function applyMediaBackgroundOnly(filePath: string): void {
 
 /**
  * App.tsx handleDoubleClickItem media branch: set preview, promote, mark the
- * agenda item live. Does not clear live slides.
+ * agenda item live, and clear stale foreground live slides.
  */
 export function applyAgendaMediaLive(filePath: string, itemId: string): void {
   const previousLiveId = useServiceFlowStore.getState().liveId
+  usePresentationStore.getState().setLiveSlides([])
+  usePresentationStore.getState().setLiveSlideId('')
+  syncLiveOutputText('')
   useMediaStore.getState().setPreviewBackgroundMedia(filePath)
   useMediaStore.getState().goLiveBackgroundMedia()
   useServiceFlowStore.getState().setLiveId(itemId)
+  usePresentationStore.getState().recordLiveTake()
   recordLiveTransition({
     action: 'hot-take',
     previousLiveId,
     nextLiveId: itemId,
-    nextSlides: usePresentationStore.getState().liveSlides,
-    nextSlideId: usePresentationStore.getState().liveSlideId
+    nextSlides: [],
+    nextSlideId: ''
   })
 }

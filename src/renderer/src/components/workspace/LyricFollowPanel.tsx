@@ -2,6 +2,7 @@ import React, { useCallback, useId, useState } from 'react'
 import { isAutomationEnabled } from '../../../../shared/liveSuggestions/automation'
 import { useLyricTrackingSession } from '../../hooks/useLyricTrackingSession'
 import { usePresentationStore } from '../../stores/presentationStore'
+import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 import { buildLyricFollowViewModel } from '../../live/lyricFollowViewModel'
@@ -36,6 +37,14 @@ export const LyricFollowPanel: React.FC = () => {
     (slideId: string) => {
       setActionError(null)
       const deckSlideId = resolveDeckSlideId(slideId)
+      const liveId = useServiceFlowStore.getState().liveId
+      const pres = usePresentationStore.getState()
+      if (liveId) {
+        pres.clearTransientPreviewSlides()
+        useServiceFlowStore.getState().setActiveId(liveId)
+      } else if (pres.liveSlides.length > 0) {
+        pres.setTransientPreviewSlides(pres.liveSlides)
+      }
       setActiveSlideId(deckSlideId)
       void window.api?.lyricTracking?.recordOperatorCue?.({ slideId: deckSlideId })
     },
