@@ -75,3 +75,28 @@ export function archiveServiceSecondary(summary: ArchivedServiceSummary): string
   parts.push(ARCHIVE_LIFECYCLE_LABEL[summary.lifecycleState])
   return parts.join(' · ')
 }
+
+export type ArchiveDatePreset = '7d' | 'month'
+
+function formatLocalIsoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/**
+ * Computes local-calendar YYYY-MM-DD bounds for Archive date filter presets.
+ */
+export function computeArchiveDatePresetRange(
+  preset: ArchiveDatePreset,
+  now: Date = new Date()
+): { dateFrom: string; dateTo: string } {
+  const to = formatLocalIsoDate(now)
+  if (preset === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1)
+    return { dateFrom: formatLocalIsoDate(start), dateTo: to }
+  }
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)
+  return { dateFrom: formatLocalIsoDate(start), dateTo: to }
+}
