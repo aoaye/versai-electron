@@ -7,6 +7,8 @@ import {
   executeLocalControlCommand,
   resetLocalControlIdempotencyForTests
 } from '../../../src/main/localControl/commandBridge'
+import { setSyncRendererCommandExecutor } from '../../../src/main/localControl/rendererCommandBridge'
+import { successFromDomainAction } from '../../../src/shared/productionControl/results'
 import {
   emptyProductionStateSnapshot,
   setProductionStateProvider
@@ -249,6 +251,16 @@ describe('CueSchedulerService (VRS-236)', () => {
     expect(fired).toHaveLength(0)
 
     // Manual local-control command still works while cues are suspended.
+    setSyncRendererCommandExecutor((req) =>
+      successFromDomainAction({
+        commandId: req.commandId,
+        correlationId: req.correlationId,
+        idempotencyKey: req.idempotencyKey,
+        domainAction: 'next',
+        detail: 'test_renderer_executed',
+        completedAtMs: Date.now()
+      })
+    )
     const manual = executeLocalControlCommand({
       commandId: 'live.next',
       params: {},
@@ -259,6 +271,7 @@ describe('CueSchedulerService (VRS-236)', () => {
       issuedAtMs: Date.now(),
       cancelTokenId: null
     })
+    setSyncRendererCommandExecutor(null)
     expect(manual.ok).toBe(true)
   })
 

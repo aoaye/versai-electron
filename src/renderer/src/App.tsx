@@ -21,6 +21,7 @@ import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
+import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
 import { useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
@@ -2026,6 +2027,47 @@ function App(): React.JSX.Element {
     onNewProject: () => setIsNewProjectModalOpen(true),
     onOpenProject: handleOpenPlan,
     onSaveProject: handleSavePlan
+  })
+
+  const agendaItemIds = useMemo(() => items.map((item) => item.id), [items])
+  const slideIdsByItem = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(slidesByItemId).map(([itemId, itemSlides]) => [
+          itemId,
+          itemSlides.map((s) => s.id)
+        ])
+      ),
+    [slidesByItemId]
+  )
+  const effectiveOutputMode = isBlackout
+    ? 'blackout'
+    : isLogoOnly
+      ? 'logo'
+      : isClear
+        ? 'clear'
+        : 'live'
+
+  useOperatorBusBridge({
+    presentPreview,
+    nextSlide,
+    prevSlide,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode,
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    undo,
+    redo,
+    liveItemId: liveId ?? null,
+    liveSlideId: liveSlideId || null,
+    previewItemId: activeServiceId ?? null,
+    previewSlideId: activeSlideId || null,
+    outputMode: effectiveOutputMode,
+    agendaItemIds,
+    slideIdsByItem
   })
 
   // Reconcile preview selection when agenda slides change (no slide copy between stores)

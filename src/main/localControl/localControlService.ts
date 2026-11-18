@@ -23,7 +23,7 @@ import { PRODUCTION_CONTROL_REGISTRY_VERSION } from '../../shared/productionCont
 import { deriveProductionFeedback, getProductionCommand } from '../../shared/productionControl'
 import { localControlSessionMay, resolveLocalControlAuthMode } from './auth'
 import {
-  executeLocalControlCommand,
+  executeLocalControlCommandAsync,
   executeLocalControlQuery,
   getEnrichedProductionStateSnapshot,
   getLocalControlRegistry
@@ -707,7 +707,7 @@ export class LocalControlService {
           return
         }
         const targetKind = (msg.target?.kind ?? 'none') as ProductionTargetKind
-        const result = executeLocalControlCommand({
+        const result = await executeLocalControlCommandAsync({
           commandId: msg.commandId,
           params: msg.params ?? {},
           target: {

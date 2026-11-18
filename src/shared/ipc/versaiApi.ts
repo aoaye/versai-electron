@@ -961,10 +961,10 @@ export interface VersaiWorkspacePopoutApi {
 }
 
 export interface VersaiWindowApi {
-  minimize: () => Promise<void>
-  maximize: () => Promise<void>
-  close: () => Promise<void>
-  isMaximized: () => Promise<boolean>
+  minimize: () => Promise<IpcResponse<void>>
+  maximize: () => Promise<IpcResponse<void>>
+  close: () => Promise<IpcResponse<void>>
+  isMaximized: () => Promise<IpcResponse<boolean>>
   onStateChange: (callback: (isMaximized: boolean) => void) => () => void
   onOutputWindowReady?: (
     callback: (info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void
@@ -1317,6 +1317,22 @@ export interface VersaiStructuredGenerationApi {
   ) => () => void
 }
 
+export interface VersaiOperatorBusApi {
+  syncState: (
+    patch: Partial<import('../productionControl').ProductionStateSnapshot>
+  ) => Promise<IpcResponse<void>>
+  onDispatch: (
+    callback: (payload: {
+      requestId: string
+      request: import('../productionControl').ProductionCommandRequest
+    }) => void
+  ) => () => void
+  sendResult: (
+    requestId: string,
+    result: import('../productionControl').ProductionCommandResult
+  ) => void
+}
+
 export interface VersaiAPI {
   stream: VersaiStreamApi
   fs: VersaiFsApi
@@ -1358,4 +1374,5 @@ export interface VersaiAPI {
   slides: VersaiSlidesApi
   media: VersaiMediaApi
   workspacePopout: VersaiWorkspacePopoutApi
+  operatorBus?: VersaiOperatorBusApi
 }

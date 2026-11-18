@@ -84,9 +84,9 @@ describe('MidiControlService learn + dispatch (VRS-234)', () => {
       nowMs: 10
     })
     expect(dispatch.dispatched).toHaveLength(1)
-    expect(dispatch.dispatched[0].result.ok).toBe(true)
-    if (dispatch.dispatched[0].result.ok) {
-      expect(dispatch.dispatched[0].result.detail).toBe('accepted_not_wired')
+    expect(dispatch.dispatched[0].result.ok).toBe(false)
+    if (!dispatch.dispatched[0].result.ok) {
+      expect(dispatch.dispatched[0].result.code).toBe('renderer_unavailable')
     }
   })
 

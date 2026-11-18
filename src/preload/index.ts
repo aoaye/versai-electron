@@ -725,6 +725,25 @@ const api: VersaiAPI = {
       ipcRenderer.on('media:importProgress', (_event, data) => callback(data))
       return () => ipcRenderer.removeAllListeners('media:importProgress')
     }
+  },
+  operatorBus: {
+    syncState: (patch) => ipcRenderer.invoke('operatorBus:syncState', patch),
+    onDispatch: (callback): (() => void) => {
+      const handler = (
+        _event: unknown,
+        payload: {
+          requestId: string
+          request: import('../shared/productionControl').ProductionCommandRequest
+        }
+      ): void => callback(payload)
+      ipcRenderer.on('operatorBus:dispatch', handler)
+      return () => {
+        ipcRenderer.removeListener('operatorBus:dispatch', handler)
+      }
+    },
+    sendResult: (requestId, result) => {
+      ipcRenderer.send('operatorBus:result', { requestId, result })
+    }
   }
 }
 

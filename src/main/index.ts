@@ -19,6 +19,16 @@ import { getRecordingStatus, stopRecording } from './recording/recordingService'
 import { getNdiOutputService } from './ndi/ndiOutputService'
 import { getLocalControlService } from './localControl/localControlService'
 import { initLocalControlSecurityRuntime } from './localControl/securityRuntime'
+import {
+  getSyncedProductionState,
+  setRendererWindowProvider
+} from './localControl/rendererCommandBridge'
+import {
+  emptyProductionStateSnapshot,
+  setProductionStateProvider
+} from './localControl/stateProvider'
+import { getActiveServiceRunId, nowServiceUs } from '../db/serviceClock'
+import { getMainWindow } from './windowManager'
 import { getMidiControlService } from './midiControl/midiControlService'
 import { getLightingControlService } from './lightingControl/lightingControlService'
 import { getCueSchedulerService } from './timecodeCues/cueSchedulerService'
@@ -125,6 +135,16 @@ app.whenReady().then(async () => {
   installMediaPermissionHandler()
   setupAppMenu()
   initLocalControlSecurityRuntime(path.join(app.getPath('userData'), 'local-control'))
+  setRendererWindowProvider(() => getMainWindow())
+  setProductionStateProvider(() => {
+    const synced = getSyncedProductionState()
+    return {
+      ...emptyProductionStateSnapshot(),
+      ...synced,
+      serviceRunId: synced.serviceRunId ?? getActiveServiceRunId(),
+      serviceTimeUs: nowServiceUs() ?? synced.serviceTimeUs ?? null
+    }
+  })
   getLocalControlService().applySettingsSync(
     normalizeLocalControlSettings(getAppSettings().localControl)
   )
