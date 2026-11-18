@@ -1,5 +1,6 @@
 import React from 'react'
-import { Button } from '../ui'
+import { DotsThree } from '@phosphor-icons/react'
+import { Button, Dropdown, type DropdownItem } from '../ui'
 import type { ArchiveIndexChrome } from '../../stores/archiveStore'
 import { ARCHIVE_ERASE_LIMITATION_MESSAGES } from '../../../../shared/serviceArchive'
 
@@ -68,6 +69,40 @@ export function ArchiveIndexStatus({
       : null
   const compact = chrome.maintenance?.compactResult ?? null
   const limitations = chrome.maintenance?.limitations ?? chrome.auditReport?.limitations ?? null
+  const maintenanceItems: DropdownItem[] = []
+  if (onReconcile) {
+    maintenanceItems.push({
+      id: 'reconcile',
+      label: 'Reconcile index',
+      onClick: onReconcile
+    })
+  }
+  if (onRunAudit) {
+    maintenanceItems.push({
+      id: 'audit',
+      label: chrome.auditRunning ? 'Auditing…' : 'Run integrity audit',
+      onClick: onRunAudit,
+      disabled: chrome.auditRunning
+    })
+  }
+  if (onRunRebuild) {
+    maintenanceItems.push({
+      id: 'rebuild',
+      label: chrome.maintenanceInFlight ? 'Rebuild running…' : 'Full archive rebuild',
+      onClick: onRunRebuild,
+      disabled: chrome.maintenanceInFlight,
+      separatorBefore: maintenanceItems.length > 0
+    })
+  }
+  if (onRunCompact) {
+    maintenanceItems.push({
+      id: 'compact',
+      label: 'Compact storage',
+      onClick: onRunCompact,
+      disabled: chrome.maintenanceInFlight
+    })
+  }
+
   return (
     <div
       className="flex flex-col gap-2xs border-t border-border-subtle px-2xs py-2xs text-[9px] text-text-muted"
@@ -85,61 +120,6 @@ export function ArchiveIndexStatus({
         <span>
           Jobs — running {running} · paused {paused} · failed {failed}
         </span>
-        {onReconcile ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onReconcile}
-            className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
-            aria-label="Reconcile archive index"
-            data-testid="archive-reconcile"
-          >
-            Reconcile
-          </Button>
-        ) : null}
-        {onRunAudit ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onRunAudit}
-            disabled={chrome.auditRunning}
-            className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
-            aria-label="Run archive integrity audit"
-            data-testid="archive-audit"
-          >
-            {chrome.auditRunning ? 'Auditing…' : 'Audit'}
-          </Button>
-        ) : null}
-        {onRunRebuild ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onRunRebuild}
-            disabled={chrome.maintenanceInFlight}
-            className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
-            aria-label="Full archive rebuild"
-            data-testid="archive-full-rebuild"
-          >
-            {chrome.maintenanceInFlight ? 'Running…' : 'Full rebuild'}
-          </Button>
-        ) : null}
-        {onRunCompact ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onRunCompact}
-            disabled={chrome.maintenanceInFlight}
-            className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
-            aria-label="Compact archive storage"
-            data-testid="archive-compact"
-          >
-            Compact
-          </Button>
-        ) : null}
         {cancelId && onCancelMaintenance ? (
           <Button
             type="button"
@@ -152,6 +132,27 @@ export function ArchiveIndexStatus({
           >
             Cancel
           </Button>
+        ) : null}
+        {maintenanceItems.length > 0 ? (
+          <div className="ml-auto">
+            <Dropdown
+              align="right"
+              items={maintenanceItems}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0 rounded-sm border border-border-subtle text-text-secondary hover:border-border-strong hover:bg-transparent"
+                  aria-label="Index maintenance actions"
+                  title="Index maintenance actions"
+                  data-testid="archive-maintenance-menu"
+                >
+                  <DotsThree size={14} weight="bold" />
+                </Button>
+              }
+            />
+          </div>
         ) : null}
       </div>
       {audit ? (

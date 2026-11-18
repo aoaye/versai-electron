@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PANE_DENSITY_CLASS } from '../workspace/paneDensity'
 import { useArchiveStore } from '../../stores/archiveStore'
 import { Button, useToast } from '../ui'
@@ -27,6 +27,7 @@ export interface ArchiveWorkspaceProps {
 export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const { toast } = useToast()
+  const [libraryDrawerOpen, setLibraryDrawerOpen] = useState(false)
 
   const services = useArchiveStore((s) => s.services)
   const servicesLoading = useArchiveStore((s) => s.servicesLoading)
@@ -218,6 +219,22 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
             type="button"
             variant="ghost"
             size="sm"
+            onClick={() => setLibraryDrawerOpen((v) => !v)}
+            className={`h-auto rounded-sm border px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide ${
+              libraryDrawerOpen
+                ? 'border-action-primary/50 bg-action-primary/10 text-action-primary'
+                : 'border-border-subtle text-text-secondary hover:border-border-strong hover:bg-transparent'
+            }`}
+            aria-expanded={libraryDrawerOpen}
+            aria-controls="archive-side-panels-drawer"
+            data-testid="archive-side-panels-toggle"
+          >
+            Saved & Collections
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => void refreshBrowse()}
             className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
             aria-label="Refresh archived services"
@@ -310,13 +327,16 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
         </section>
       </div>
 
-      <div
-        className="mt-2xs grid gap-2xs @[820px]:grid-cols-2"
-        data-testid="archive-workspace-side-panels"
-      >
-        <ArchiveSavedQueriesPanel />
-        <ArchiveCollectionsPanel selectedHit={selectedHit} />
-      </div>
+      {libraryDrawerOpen ? (
+        <div
+          id="archive-side-panels-drawer"
+          className="mt-2xs grid gap-2xs @[820px]:grid-cols-2 shrink-0"
+          data-testid="archive-workspace-side-panels"
+        >
+          <ArchiveSavedQueriesPanel />
+          <ArchiveCollectionsPanel selectedHit={selectedHit} />
+        </div>
+      ) : null}
 
       <ArchiveIndexStatus
         chrome={indexChrome}
