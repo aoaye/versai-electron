@@ -5,14 +5,12 @@ import {
   isNdiPlatformSupported,
   isNdiStartAllowed,
   normalizeNdiOutputSettings,
-  resamplePcm16kMonoToNdi48kStereo,
   resolveHonestNdiPhase,
   type NdiOutputSettings,
   type NdiRuntimeDiagnostics,
   type NdiRuntimeStatus,
   type NdiStatusPhase
 } from '../../shared/ndi'
-import { getVadPipeline } from '../audio/vadPipeline'
 import { createStreamWindow, getMainWindow, getStreamWindow } from '../windowManager'
 import { NdiSenderHost } from './ndiSenderHost'
 import { resolveNdiRuntimeDir, resolveNdiSenderBinary } from './paths'
@@ -62,8 +60,8 @@ export class NdiOutputService {
   private lastQueueDropped = 0
   private captureTimer: ReturnType<typeof setInterval> | null = null
   private silenceTimer: ReturnType<typeof setInterval> | null = null
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private captureInFlight = false
-  private unsubscribePcm: (() => void) | null = null
   private reconnectAttempts = 0
   private wantsRunning = false
   private hasCapability = false
@@ -174,7 +172,6 @@ export class NdiOutputService {
     this.wantsRunning = false
     this.reconnectAttempts = 0
     this.clearTimers()
-    this.unsubscribeAudio()
     this.videoQueue.clear()
     this.host?.stop()
     this.host = null
@@ -267,7 +264,12 @@ export class NdiOutputService {
       return
     }
     this.setPhase('reconnecting', `sender exited; reconnect ${this.reconnectAttempts}`)
-    setTimeout(() => {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
       if (!this.wantsRunning) return
       if (!this.spawnHost()) {
         this.setPhase('failed', this.diagnostics.lastError ?? 'reconnect failed')
@@ -377,36 +379,13 @@ export class NdiOutputService {
   }
 
   private startAudio(): void {
-    this.unsubscribeAudio()
     this.clearSilenceTimer()
-    if (this.settings.audioSource === 'program') {
-      this.unsubscribePcm = getVadPipeline().subscribePcm((pcm16) => {
-        this.pushProgramAudio(pcm16)
-      })
-      return
-    }
+    // Program loopback audio is not yet wired; send deterministic 48 kHz stereo silence frames.
     const samples = Math.floor(NDI_AUDIO_SAMPLE_RATE * 0.02)
     const silence = new Float32Array(samples * 2)
     this.silenceTimer = setInterval(() => {
       this.host?.sendAudio(silence, 2, NDI_AUDIO_SAMPLE_RATE)
     }, 20)
-  }
-
-  private pushProgramAudio(pcm16: Int16Array): void {
-    if (!this.host) return
-    const stereo = resamplePcm16kMonoToNdi48kStereo(pcm16)
-    const beforeBp = this.host.droppedDueToBackpressure
-    if (this.host.sendAudio(stereo, 2, NDI_AUDIO_SAMPLE_RATE)) {
-      this.diagnostics.audioChunksAccepted += 1
-    } else {
-      const bpDelta = this.host.droppedDueToBackpressure - beforeBp
-      if (bpDelta > 0) this.diagnostics.framesDropped += bpDelta
-    }
-  }
-
-  private unsubscribeAudio(): void {
-    this.unsubscribePcm?.()
-    this.unsubscribePcm = null
   }
 
   private maybeDegrade(detail: string): void {
@@ -431,6 +410,10 @@ export class NdiOutputService {
   private clearTimers(): void {
     this.clearCaptureTimer()
     this.clearSilenceTimer()
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
   }
 
   private clearCaptureTimer(): void {

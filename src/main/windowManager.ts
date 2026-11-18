@@ -183,6 +183,12 @@ let audienceWindow: BrowserWindow | null = null
 let audienceDisplayId: number | undefined
 let audienceFullscreen = false
 
+function notifyOutputWindowReady(role: 'audience' | 'stage' | 'stream', routeId?: string): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('outputs:window-ready', { role, routeId })
+  }
+}
+
 export function getAudienceWindow(): BrowserWindow | null {
   return audienceWindow
 }
@@ -247,6 +253,10 @@ export function createAudienceWindow(
   } else {
     audienceWindow.loadFile(join(__dirname, '../renderer/audience.html'))
   }
+
+  audienceWindow.webContents.on('did-finish-load', () => {
+    notifyOutputWindowReady('audience')
+  })
 
   audienceWindow.on('closed', () => {
     audienceWindow = null
@@ -320,6 +330,10 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
       query: { routeId }
     })
   }
+
+  stageWindow.webContents.on('did-finish-load', () => {
+    notifyOutputWindowReady('stage', routeId)
+  })
 
   stageWindow.on('closed', () => {
     stageWindows.delete(routeId)
@@ -425,6 +439,10 @@ export function createStreamWindow(
   } else {
     streamWindow.loadFile(join(__dirname, '../renderer/stream.html'))
   }
+
+  streamWindow.webContents.on('did-finish-load', () => {
+    notifyOutputWindowReady('stream')
+  })
 
   streamWindow.on('closed', () => {
     streamWindow = null

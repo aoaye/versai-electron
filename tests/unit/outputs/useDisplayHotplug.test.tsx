@@ -146,7 +146,7 @@ describe('useDisplayHotplug', () => {
       await Promise.resolve()
     })
 
-    expect(closeStage).toHaveBeenCalled()
+    expect(closeRouteWindow).toHaveBeenCalledWith('route:primary')
     expect(closeStream).toHaveBeenCalled()
     expect(toast).toHaveBeenCalledWith(
       'Stage display disconnected — binding retained. Reassign in Settings when ready.',

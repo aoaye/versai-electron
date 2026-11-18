@@ -966,6 +966,9 @@ export interface VersaiWindowApi {
   close: () => Promise<void>
   isMaximized: () => Promise<boolean>
   onStateChange: (callback: (isMaximized: boolean) => void) => () => void
+  onOutputWindowReady?: (
+    callback: (info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void
+  ) => () => void
 }
 
 export interface VersaiAudienceApi {

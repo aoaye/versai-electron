@@ -397,6 +397,16 @@ const api: VersaiAPI = {
       return () => {
         ipcRenderer.removeListener('window-state-changed', handler)
       }
+    },
+    onOutputWindowReady: (callback): (() => void) => {
+      const handler = (
+        _event: unknown,
+        info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }
+      ): void => callback(info)
+      ipcRenderer.on('outputs:window-ready', handler)
+      return () => {
+        ipcRenderer.removeListener('outputs:window-ready', handler)
+      }
     }
   },
   audience: {
