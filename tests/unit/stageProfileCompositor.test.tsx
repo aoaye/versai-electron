@@ -144,4 +144,33 @@ describe('StageProfileCompositor', () => {
     expect(screen.getByText(/Amazing grace/)).toBeTruthy()
     expect(screen.getByText(/suggestion/i)).toBeTruthy()
   })
+
+  it('shrinks widget fontSize using real widget box geometry when overflow is shrink', () => {
+    const profile = createLegacyStageConfidenceProfile()
+    const baseWidget = profile.widgets.find(
+      (w) => w.type !== 'current_slide' && w.type !== 'chords'
+    )!
+    const widget = {
+      ...baseWidget,
+      visible: true,
+      w: 20,
+      h: 10,
+      overflow: 'shrink' as const,
+      textStyle: { fontSize: 64, lineHeight: 1.2 }
+    }
+    const longText =
+      'Amazing grace how sweet the sound that saved a wretch like me I once was lost but now am found was blind but now I see'
+    render(
+      <StageProfileCompositor
+        profile={{ ...profile, widgets: [widget] }}
+        widgetData={{
+          [widget.id]: { status: 'live', value: longText }
+        }}
+      />
+    )
+    const textEl = screen.getByText(longText)
+    const px = Number.parseFloat(textEl.style.fontSize)
+    expect(Number.isFinite(px)).toBe(true)
+    expect(px).toBeLessThan(64)
+  })
 })

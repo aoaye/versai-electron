@@ -8,7 +8,7 @@ import {
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { measureAuthoredOverflowFromGeometry } from '@shared/slideDocuments'
 import type { TextStyle } from '@shared/slideDocuments'
-import { PRESENTATION_FULLSCREEN } from '../../../../shared/displayTemplates'
+import { PRESENTATION_FULLSCREEN, regionContentBox } from '../../../../shared/displayTemplates'
 import { renderSlideTextContent } from '../../utils/renderRichTextDocument'
 import { renderProjectedMedia } from '../../utils/renderNativeElements'
 import { resolveScriptureBlocks } from '../../utils/scriptureSlideDisplay'
@@ -136,35 +136,44 @@ export function SlideStageContent({
     className: string,
     rt = richText,
     baseTextStyle?: TextStyle,
-    regionHighlight?: string
-  ): React.ReactNode => (
-    <div
-      className={className}
-      style={{
-        color: baseTextStyle?.color ?? 'inherit',
-        ...(regionHighlight ? { backgroundColor: regionHighlight } : {}),
-        ...(authoredTextAlign ? { textAlign: authoredTextAlign } : {})
-      }}
-    >
-      {renderSlideTextContent(value, rt, {
-        // Template region chrome (outline/shadow/italic/underline) lives on the region wrapper.
-        // Highlight is applied here so it does not replace boxStyle.backgroundColor.
-        textStyle: baseTextStyle,
-        boxStyle: slide?.boxStyle,
-        withBox: Boolean(slide?.boxStyle),
-        fontScale:
-          rt && slide?.boxStyle?.overflow === 'shrink'
-            ? measureAuthoredOverflowFromGeometry(
-                rt,
-                baseTextStyle ?? slide?.textStyle,
-                slide?.boxStyle,
-                template.referenceWidth / 2,
-                template.referenceHeight / 2
-              ).scale
-            : generatedRichTextFontScale()
-      })}
-    </div>
-  )
+    regionHighlight?: string,
+    regionBox?: { width: number; height: number }
+  ): React.ReactNode => {
+    const contentWidthPx = regionBox
+      ? Math.max(1, (regionBox.width / 100) * template.referenceWidth)
+      : template.referenceWidth
+    const contentHeightPx = regionBox
+      ? Math.max(1, (regionBox.height / 100) * template.referenceHeight)
+      : template.referenceHeight
+    return (
+      <div
+        className={className}
+        style={{
+          color: baseTextStyle?.color ?? 'inherit',
+          ...(regionHighlight ? { backgroundColor: regionHighlight } : {}),
+          ...(authoredTextAlign ? { textAlign: authoredTextAlign } : {})
+        }}
+      >
+        {renderSlideTextContent(value, rt, {
+          // Template region chrome (outline/shadow/italic/underline) lives on the region wrapper.
+          // Highlight is applied here so it does not replace boxStyle.backgroundColor.
+          textStyle: baseTextStyle,
+          boxStyle: slide?.boxStyle,
+          withBox: Boolean(slide?.boxStyle),
+          fontScale:
+            rt && slide?.boxStyle?.overflow === 'shrink'
+              ? measureAuthoredOverflowFromGeometry(
+                  rt,
+                  baseTextStyle ?? slide?.textStyle,
+                  slide?.boxStyle,
+                  contentWidthPx,
+                  contentHeightPx
+                ).scale
+              : generatedRichTextFontScale()
+        })}
+      </div>
+    )
+  }
 
   // Element-based slides keep authored coordinates; template may still supply background only (caller).
   if (slide?.elements && slide.elements.length > 0) {
@@ -277,7 +286,8 @@ export function SlideStageContent({
                 'w-full max-w-full break-words whitespace-pre-line',
                 undefined,
                 undefined,
-                region.textStyle.highlight
+                region.textStyle.highlight,
+                regionContentBox(region)
               )}
             </div>
           )
@@ -314,7 +324,8 @@ export function SlideStageContent({
               'w-full max-w-full break-words whitespace-pre-line',
               region.role === 'body' ? richText : undefined,
               undefined,
-              region.textStyle.highlight
+              region.textStyle.highlight,
+              regionContentBox(region)
             )}
           </div>
         )
