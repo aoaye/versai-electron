@@ -151,7 +151,7 @@ export function SpeakerTurnList({
 
   return (
     <section
-      className="flex min-h-0 flex-1 flex-col border-b border-border-subtle"
+      className="flex min-h-[100px] flex-1 flex-col overflow-hidden border-b border-border-subtle"
       aria-label="Speaker turns"
       data-testid="speaker-turn-list"
     >
@@ -162,7 +162,7 @@ export function SpeakerTurnList({
           {turns.length !== items.length ? ` · ${turns.length - items.length} hidden` : ''}
         </p>
       </header>
-      <div className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {items.length === 0 ? (
           <p className="p-xs text-[10px] text-text-muted">No speaker turns.</p>
         ) : (

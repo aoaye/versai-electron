@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
 import {
+  CaretDown,
   DotsThree,
   Gear,
   Monitor,
@@ -944,99 +945,124 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           {/* Live-critical service controls stay on the primary bar */}
           {!overflowMenu && (
             <div className="flex items-center gap-2xs shrink-0">
-              {serviceRunStatus === 'ACTIVE' ? (
-                <>
-                  <span
-                    className="text-[10px] font-bold tabular-nums text-action-success"
-                    aria-live="polite"
-                    data-testid="service-elapsed"
-                  >
-                    {serviceElapsedLabel}
-                  </span>
+              <div
+                data-testid="service-lifecycle-group"
+                className="inline-flex items-center rounded-pill border border-border-subtle bg-background-elevated/80 p-[2px] gap-[2px]"
+              >
+                {serviceRunStatus === 'ACTIVE' ? (
+                  <>
+                    <span
+                      className="text-[10px] font-bold tabular-nums text-action-success px-xs"
+                      aria-live="polite"
+                      data-testid="service-elapsed"
+                    >
+                      {serviceElapsedLabel}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onEndService?.()}
+                      aria-label="End Service"
+                      title="End Service"
+                      aria-pressed={true}
+                      data-testid="end-service"
+                      className="text-[11px] font-semibold h-6 px-sm rounded-pill text-action-danger hover:text-action-danger hover:bg-action-danger/10"
+                    >
+                      End Service
+                    </Button>
+                  </>
+                ) : serviceRunStatus === 'INTERRUPTED' ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onEndService?.()}
+                      aria-label="End Interrupted Service"
+                      title="End Interrupted Service"
+                      data-testid="end-service"
+                      className="text-[11px] font-semibold h-6 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
+                    >
+                      End Service
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => onDiscardService?.()}
+                      aria-label="Discard Interrupted Service"
+                      title="Discard Interrupted Service"
+                      data-testid="discard-service"
+                      className="text-[11px] font-semibold h-6 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
+                    >
+                      Discard
+                    </Button>
+                  </>
+                ) : (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => onEndService?.()}
-                    aria-label="End Service"
-                    title="End Service"
-                    aria-pressed={true}
-                    data-testid="end-service"
-                    className="text-[11px] font-semibold h-7 px-sm text-action-danger hover:text-action-danger"
+                    onClick={() => onStartService?.()}
+                    aria-label="Start Service"
+                    title="Start Service"
+                    aria-pressed={false}
+                    data-testid="start-service"
+                    className="text-[11px] font-semibold h-6 px-sm rounded-pill text-text-primary hover:bg-background-secondary"
                   >
-                    End Service
+                    Start Service
                   </Button>
-                </>
-              ) : serviceRunStatus === 'INTERRUPTED' ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onEndService?.()}
-                    aria-label="End Interrupted Service"
-                    title="End Interrupted Service"
-                    data-testid="end-service"
-                    className="text-[11px] font-semibold h-7 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
-                  >
-                    End Service
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onDiscardService?.()}
-                    aria-label="Discard Interrupted Service"
-                    title="Discard Interrupted Service"
-                    data-testid="discard-service"
-                    className="text-[11px] font-semibold h-7 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
-                  >
-                    Discard
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onStartService?.()}
-                  aria-label="Start Service"
-                  title="Start Service"
-                  aria-pressed={false}
-                  data-testid="start-service"
-                  className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
-                >
-                  Start Service
-                </Button>
-              )}
-              {serviceReviewAvailable ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onOpenServiceReview?.()}
-                  aria-label="Open Service Review"
-                  title="Open Service Review"
-                  data-testid="open-service-review"
-                  className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
-                >
-                  Review
-                </Button>
-              ) : null}
-              {onOpenArchive ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onOpenArchive?.()}
-                  aria-label="Open Archive"
-                  title="Open Archive"
-                  data-testid="open-archive"
-                  className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
-                >
-                  Archive
-                </Button>
-              ) : null}
+                )}
+                {(onOpenProductionPreflight || serviceReviewAvailable || onOpenArchive) && (
+                  <Dropdown
+                    align="right"
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Service tools"
+                        title="Service tools (Preflight, Review, Archive)"
+                        data-testid="service-menu-trigger"
+                        className="text-[10px] font-semibold h-6 px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
+                      >
+                        <span>Service</span>
+                        <CaretDown size={10} />
+                      </Button>
+                    }
+                    items={[
+                      ...(onOpenProductionPreflight
+                        ? [
+                            {
+                              id: 'production-preflight',
+                              label: 'Production Preflight…',
+                              onClick: () => onOpenProductionPreflight()
+                            }
+                          ]
+                        : []),
+                      ...(serviceReviewAvailable && onOpenServiceReview
+                        ? [
+                            {
+                              id: 'open-service-review',
+                              label: 'Open Service Review',
+                              onClick: () => onOpenServiceReview()
+                            }
+                          ]
+                        : []),
+                      ...(onOpenArchive
+                        ? [
+                            {
+                              id: 'open-archive',
+                              label: 'Open Archive',
+                              onClick: () => onOpenArchive()
+                            }
+                          ]
+                        : [])
+                    ]}
+                  />
+                )}
+              </div>
               {recordingActive ? (
                 <span
                   className="inline-flex items-center gap-2xs text-[10px] font-bold text-status-recording"

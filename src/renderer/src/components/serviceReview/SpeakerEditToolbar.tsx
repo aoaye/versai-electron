@@ -53,7 +53,7 @@ export function SpeakerEditToolbar({
 
   return (
     <div
-      className="flex flex-col gap-xs rounded-sm border border-dashed border-border-subtle p-xs text-[10px] text-text-secondary"
+      className="flex flex-col gap-xs rounded-md border border-border-subtle bg-background-secondary/40 p-xs text-[10px] text-text-secondary"
       data-testid="speaker-edit-toolbar"
       aria-label="Speaker edit toolbar"
     >
@@ -65,12 +65,12 @@ export function SpeakerEditToolbar({
       </div>
       <div className="grid grid-cols-1 gap-xs md:grid-cols-2">
         {/* Split */}
-        <div className="flex flex-col gap-2xs rounded-sm border border-border-subtle p-2xs">
+        <div className="flex flex-col gap-2xs rounded-sm border border-border-subtle bg-background/60 p-2xs">
           <label
             className="text-[9px] uppercase tracking-wide text-text-muted"
             htmlFor="speaker-edit-split-ms"
           >
-            Split at offset (ms) into selected turn
+            Split at (ms)
           </label>
           <div className="flex items-center gap-2xs">
             <Input

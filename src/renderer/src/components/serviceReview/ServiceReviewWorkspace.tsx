@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useRef } from 'react'
-import { Button } from '../ui'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { CaretDown } from '@phosphor-icons/react'
+import { Button, Dropdown, Tabs, type DropdownItem } from '../ui'
 import { PANE_DENSITY_CLASS } from '../workspace/paneDensity'
 import { useServiceReviewStore, type ServiceReviewRunMeta } from '../../stores/serviceReviewStore'
 import { useSettingsStore } from '../../stores/settingsStore'
@@ -29,6 +30,7 @@ export function ServiceReviewWorkspace({
   onClose
 }: ServiceReviewWorkspaceProps): React.ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null)
+  const [activeSubTab, setActiveSubTab] = useState<'overview' | 'facts' | 'speakers'>('overview')
   const retentionMode = useSettingsStore((s) => s.transcriptRetentionMode)
 
   const selectedRunId = useServiceReviewStore((s) => s.selectedRunId)
@@ -193,81 +195,94 @@ export function ServiceReviewWorkspace({
               : ' · No transcript session'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2xs">
-          {(
-            [
-              ['timeline', 'Timeline'],
-              ['planAlignment', 'Plan'],
-              ['topics', 'Topics'],
-              ['facts', 'Facts'],
-              ['notes', 'Notes']
-            ] as const
-          ).map(([scope, label]) => (
+        <div className="flex flex-wrap items-center gap-xs">
+          <Dropdown
+            align="right"
+            trigger={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy || !selectedRunId}
+                className="h-6 px-xs text-[10px] gap-1"
+                data-testid="service-review-rerun-menu"
+              >
+                <span>Rerun</span>
+                <CaretDown size={10} />
+              </Button>
+            }
+            items={
+              [
+                ['timeline', 'Rerun Timeline'],
+                ['planAlignment', 'Rerun Plan Alignment'],
+                ['topics', 'Rerun Topics'],
+                ['facts', 'Rerun Facts'],
+                ['notes', 'Rerun Notes']
+              ].map(([scope, label]) => ({
+                id: scope,
+                label,
+                disabled: busy || !selectedRunId,
+                onClick: () => requestRerun(scope as AnalysisDomain)
+              })) satisfies DropdownItem[]
+            }
+          />
+          {busy ? (
             <Button
-              key={scope}
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="sm"
-              disabled={busy || !selectedRunId}
-              className="h-6 text-[9px]"
-              aria-label={`Rerun ${label} with stale impact preview`}
-              onClick={() => requestRerun(scope)}
+              className="h-6 px-xs text-[10px]"
+              aria-label="Cancel analysis progress"
+              data-testid="service-review-cancel"
+              onClick={() => void cancelBusy()}
             >
-              Rerun {label}
+              {cancelling ? 'Cancelling…' : 'Cancel'}
             </Button>
-          ))}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={!busy}
-            className="h-6 text-[9px]"
-            aria-label="Cancel analysis progress"
-            data-testid="service-review-cancel"
-            onClick={() => void cancelBusy()}
-          >
-            {cancelling ? 'Cancelling…' : 'Cancel'}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy || !selectedRunId}
-            className="h-6 text-[9px]"
-            aria-label="Export notes as Markdown"
-            onClick={() => void handleExportMd()}
-          >
-            Export MD
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy || !selectedRunId}
-            className="h-6 text-[9px]"
-            aria-label="Export notes as JSON"
-            onClick={() => void handleExportJson()}
-          >
-            Export JSON
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy || !selectedRunId}
-            className="h-6 text-[9px] text-action-danger"
-            aria-label="Delete transcript and derived data"
-            data-testid="service-review-delete"
-            onClick={() => void handleDelete()}
-          >
-            Delete…
-          </Button>
+          ) : null}
+          <Dropdown
+            align="right"
+            trigger={
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={busy || !selectedRunId}
+                className="h-6 px-xs text-[10px] gap-1"
+                data-testid="service-review-actions-menu"
+              >
+                <span>Export & More</span>
+                <CaretDown size={10} />
+              </Button>
+            }
+            items={[
+              {
+                id: 'export-md',
+                label: 'Export Markdown (.md)',
+                disabled: busy || !selectedRunId,
+                onClick: () => void handleExportMd()
+              },
+              {
+                id: 'export-json',
+                label: 'Export JSON (.json)',
+                disabled: busy || !selectedRunId,
+                onClick: () => void handleExportJson()
+              },
+              {
+                id: 'delete-run',
+                label: 'Delete transcript & data…',
+                variant: 'danger',
+                separatorBefore: true,
+                disabled: busy || !selectedRunId,
+                onClick: () => void handleDelete()
+              }
+            ]}
+          />
           {onClose ? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 text-[9px]"
+              className="h-6 px-xs text-[10px] border border-border-subtle"
               aria-label="Close Service Review"
               data-testid="service-review-close"
               onClick={onClose}
@@ -294,40 +309,70 @@ export function ServiceReviewWorkspace({
           Loading review data…
         </p>
       ) : (
-        <div className="flex min-h-0 flex-1 flex-col @[640px]:flex-row">
-          <div className="flex min-h-0 min-w-0 flex-[1.2] flex-col">
-            <ServiceReviewTimeline
-              timelineSegments={timelineSegments}
-              topicOccurrences={topicOccurrences}
-              alignmentPairs={alignmentPairs}
-              selectedId={selection?.id ?? null}
-              onSelect={selectClaim}
-            />
-            <ServiceReviewCandidates
-              factOccurrences={factOccurrences}
-              selectedId={selection?.id ?? null}
-              busy={busy}
-              onSelect={selectClaim}
-              onConfirm={(id) => void confirmFact(id)}
-              onDismiss={(id) => void dismissFact(id)}
+        <div className="flex min-h-0 flex-1 flex-col gap-xs pt-xs">
+          <div className="shrink-0" data-testid="service-review-tabs">
+            <Tabs
+              variant="pill"
+              activeId={activeSubTab}
+              onChange={(id) => setActiveSubTab(id as 'overview' | 'facts' | 'speakers')}
+              items={[
+                { id: 'overview', label: 'Overview & Notes' },
+                { id: 'facts', label: `Facts & Claims (${factOccurrences.length})` },
+                { id: 'speakers', label: `Speakers (${speakerTurns.length})` }
+              ]}
             />
           </div>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col @[900px]:flex-row">
-            <ServiceReviewEvidenceInspector
-              selection={selection}
-              transcriptSegments={transcriptSegments}
-              onClear={clearSelection}
-            />
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              <ServiceReviewNotes
-                noteCurrent={noteCurrent}
-                noteAccepted={noteAccepted}
-                selectedId={selection?.id ?? null}
-                busy={busy}
-                onSelect={selectClaim}
-                onAccept={() => void acceptNotes()}
-                onRequestNoteRegen={() => requestRerun('notes')}
-              />
+
+          {activeSubTab === 'overview' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-xs @[640px]:flex-row">
+              <div className="flex min-h-0 min-w-0 flex-[1.1] flex-col">
+                <ServiceReviewTimeline
+                  timelineSegments={timelineSegments}
+                  topicOccurrences={topicOccurrences}
+                  alignmentPairs={alignmentPairs}
+                  selectedId={selection?.id ?? null}
+                  onSelect={selectClaim}
+                />
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col @[900px]:flex-row">
+                <ServiceReviewNotes
+                  noteCurrent={noteCurrent}
+                  noteAccepted={noteAccepted}
+                  selectedId={selection?.id ?? null}
+                  busy={busy}
+                  onSelect={selectClaim}
+                  onAccept={() => void acceptNotes()}
+                  onRequestNoteRegen={() => requestRerun('notes')}
+                />
+                <ServiceReviewEvidenceInspector
+                  selection={selection}
+                  transcriptSegments={transcriptSegments}
+                  onClear={clearSelection}
+                />
+              </div>
+            </div>
+          ) : activeSubTab === 'facts' ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-xs @[640px]:flex-row">
+              <div className="flex min-h-0 min-w-0 flex-[1.1] flex-col">
+                <ServiceReviewCandidates
+                  factOccurrences={factOccurrences}
+                  selectedId={selection?.id ?? null}
+                  busy={busy}
+                  onSelect={selectClaim}
+                  onConfirm={(id) => void confirmFact(id)}
+                  onDismiss={(id) => void dismissFact(id)}
+                />
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <ServiceReviewEvidenceInspector
+                  selection={selection}
+                  transcriptSegments={transcriptSegments}
+                  onClear={clearSelection}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
               <ServiceReviewSpeakersPanel
                 diarizationRun={diarizationRun}
                 diarizationSummary={diarizationSummary}
@@ -363,7 +408,7 @@ export function ServiceReviewWorkspace({
                 }}
               />
             </div>
-          </div>
+          )}
         </div>
       )}
 
