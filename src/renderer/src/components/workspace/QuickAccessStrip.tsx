@@ -85,13 +85,13 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
   }
 
   return (
-    <div className="px-xs pb-xs mb-2xs flex flex-col gap-2xs border-b border-border-subtle shrink-0">
+    <div className="px-2xs pb-[3px] mb-0 flex flex-col gap-[3px] border-b border-border-subtle shrink-0">
       <Button
         type="button"
         variant="ghost"
         size="sm"
         onClick={toggle}
-        className="flex items-center gap-2xs w-full text-left px-2xs py-[3px] h-auto min-h-0 rounded-sm border-0 bg-transparent cursor-pointer hover:bg-background-secondary/60 transition-colors justify-start"
+        className="flex items-center gap-2xs w-full text-left px-2xs py-[2px] h-auto min-h-0 rounded-sm border-0 bg-transparent cursor-pointer hover:bg-background-secondary/60 transition-colors justify-start"
         aria-expanded={!collapsed}
         title={collapsed ? 'Expand Quick Access' : 'Collapse Quick Access'}
       >
@@ -108,7 +108,7 @@ export const QuickAccessStrip: React.FC<QuickAccessStripProps> = ({
         </span>
       </Button>
       {!collapsed && (
-        <div className="flex flex-col gap-xs">
+        <div className="flex flex-col gap-xs max-h-[96px] overflow-y-auto">
           <Row
             label="Pinned"
             icon={<PushPin size={10} weight="fill" />}
