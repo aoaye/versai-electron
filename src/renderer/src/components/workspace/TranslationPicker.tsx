@@ -1,6 +1,6 @@
 import React from 'react'
 import { ArrowsLeftRight } from '@phosphor-icons/react'
-import { Button } from '../ui'
+import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 
 export function TranslationPicker(): React.ReactElement | null {
@@ -19,8 +19,11 @@ export function TranslationPicker(): React.ReactElement | null {
   const showSecondary = installed.length > 1
 
   return (
-    <div className="flex flex-col gap-2xs shrink-0">
-      <div className="flex items-center gap-2xs overflow-x-auto pb-2xs">
+    <div
+      data-testid="translation-picker"
+      className="flex items-center gap-2xs overflow-x-auto shrink-0 min-w-0"
+    >
+      <div className="flex items-center gap-2xs shrink-0">
         {installed.map((bible) => {
           const isPrimary = bible.id === primaryTranslationId
           const isSecondary = bible.id === secondaryTranslationId
@@ -30,8 +33,9 @@ export function TranslationPicker(): React.ReactElement | null {
               type="button"
               variant={isPrimary ? 'primary' : 'secondary'}
               size="sm"
+              title={bible.name || bible.id}
               onClick={() => void setPrimary(bible.id)}
-              className={`h-7 min-w-0 px-sm text-[10px] font-bold shrink-0 ${
+              className={`h-6 min-w-0 px-xs text-[10px] font-bold shrink-0 ${
                 isSecondary ? 'ring-1 ring-accent/60' : ''
               }`}
             >
@@ -39,54 +43,45 @@ export function TranslationPicker(): React.ReactElement | null {
             </Button>
           )
         })}
-        {showSecondary && isDualActive ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => void swap()}
-            className="h-7 px-xs shrink-0"
-            aria-label="Swap primary and secondary translations"
-          >
-            <ArrowsLeftRight size={14} />
-          </Button>
-        ) : null}
       </div>
       {showSecondary ? (
-        <div className="flex items-center gap-2xs overflow-x-auto">
-          <span className="text-[9px] text-text-muted uppercase tracking-wide shrink-0">
-            Secondary
-          </span>
-          <Button
-            type="button"
-            variant={secondaryTranslationId ? 'secondary' : 'ghost'}
-            size="sm"
-            onClick={() => void setSecondary(null)}
-            className="h-6 px-xs text-[9px] shrink-0"
+        <div className="flex items-center gap-2xs ml-auto shrink-0">
+          <Select
+            value={secondaryTranslationId ?? '__none__'}
+            onValueChange={(value) => void setSecondary(value === '__none__' ? null : value)}
           >
-            None
-          </Button>
-          {installed
-            .filter((bible) => bible.id !== primaryTranslationId)
-            .map((bible) => (
-              <Button
-                key={`secondary-${bible.id}`}
-                type="button"
-                variant={secondaryTranslationId === bible.id ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => void setSecondary(bible.id)}
-                className="h-6 px-xs text-[9px] shrink-0"
-              >
-                {bible.id}
-              </Button>
-            ))}
+            <SelectTrigger
+              aria-label="Secondary translation"
+              data-testid="secondary-translation-select"
+              className="h-6 w-auto min-w-[76px] px-xs text-[10px] bg-background border-border-subtle"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__none__">2nd: None</SelectItem>
+              {installed
+                .filter((bible) => bible.id !== primaryTranslationId)
+                .map((bible) => (
+                  <SelectItem key={`secondary-${bible.id}`} value={bible.id}>
+                    2nd: {bible.id}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+          {isDualActive ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void swap()}
+              className="h-6 w-6 p-0 shrink-0"
+              aria-label="Swap primary and secondary translations"
+              title="Swap primary and secondary translations"
+            >
+              <ArrowsLeftRight size={12} />
+            </Button>
+          ) : null}
         </div>
-      ) : null}
-      {primaryTranslationId ? (
-        <span className="text-[10px] text-text-muted truncate">
-          {installed.find((bible) => bible.id === primaryTranslationId)?.name ||
-            primaryTranslationId}
-        </span>
       ) : null}
     </div>
   )

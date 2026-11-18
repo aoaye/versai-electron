@@ -1,5 +1,11 @@
 import { PANE_DENSITY_BREAKPOINTS } from '../../src/renderer/src/components/workspace/paneDensity'
 import {
+  BOOK_RAIL_MAX_PX,
+  BOOK_RAIL_MIN_PX,
+  clampBookRailWidth,
+  formatBookRailLabel,
+  getAdaptiveChipColumns,
+  getBookLabelMode,
   getScripturePickerDensity,
   SCRIPTURE_PICKER_LABEL_FLOOR,
   scripturePickerExtraWidePx
@@ -52,5 +58,34 @@ describe('getScripturePickerDensity', () => {
     expect(density.bookColumns).toBe(1)
     expect(density.railWidthPx * 2).toBeLessThanOrEqual(minPane - 40)
     expect(density.railWidthPx * 2 + 40).toBeLessThanOrEqual(minPane)
+  })
+})
+
+describe('UI-04 book rail and adaptive chip column helpers', () => {
+  it('clamps book rail width within bounds and preserves space for numeric rails', () => {
+    expect(clampBookRailWidth(10, 0)).toBe(BOOK_RAIL_MIN_PX)
+    expect(clampBookRailWidth(500, 0)).toBe(BOOK_RAIL_MAX_PX)
+    expect(clampBookRailWidth(180, 220)).toBe(220 - 6 - 36 * 2)
+    expect(clampBookRailWidth(180, 600)).toBe(180)
+  })
+
+  it('switches book labels between abbreviated and full and falls back cleanly', () => {
+    expect(getBookLabelMode(96)).toBe('abbreviated')
+    expect(getBookLabelMode(120)).toBe('full')
+    expect(
+      formatBookRailLabel({ bookName: 'Genesis', bookAbbreviation: 'Gen' }, 'abbreviated')
+    ).toBe('Gen')
+    expect(formatBookRailLabel({ bookName: 'Genesis', bookAbbreviation: '' }, 'abbreviated')).toBe(
+      'Gen'
+    )
+    expect(formatBookRailLabel({ bookName: 'Genesis', bookAbbreviation: 'Gen' }, 'full')).toBe(
+      'Genesis'
+    )
+  })
+
+  it('adapts numeric chip columns across 1, 2, and 3 columns', () => {
+    expect(getAdaptiveChipColumns(48)).toBe(1)
+    expect(getAdaptiveChipColumns(84)).toBe(2)
+    expect(getAdaptiveChipColumns(130)).toBe(3)
   })
 })
