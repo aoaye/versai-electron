@@ -42,7 +42,7 @@ export const SegmentedControl: React.FC<SegmentedControlProps> = ({
           disabled={item.disabled}
           aria-label={item.label}
           data-testid={item['data-testid']}
-          className="flex-1 h-auto min-w-0 py-2xs text-[10px] font-semibold rounded-pill data-[state=on]:bg-action-primary data-[state=on]:text-white"
+          className="flex-1 h-auto min-w-0 py-2xs text-2xs font-semibold rounded-pill data-[state=on]:bg-action-primary data-[state=on]:text-white"
         >
           {item.label}
         </ToggleGroupItem>

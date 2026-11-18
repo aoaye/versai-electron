@@ -15,7 +15,7 @@ import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
 import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
-import { Button, Dropdown, Input, SegmentedControl } from '../ui'
+import { Button, Dropdown, Input, Popover, SegmentedControl } from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
 import { WorkspaceLayoutsMenu } from './WorkspaceLayoutsMenu'
@@ -328,7 +328,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   ]
 
   const categoryButtonClass = (id: WorkspaceToolbarCategory): string =>
-    `px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto whitespace-nowrap ${
+    `px-sm py-[3px] text-2xs font-bold rounded-pill h-auto whitespace-nowrap ${
       toolbarCategory === id
         ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
         : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
@@ -337,7 +337,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   const slideControls = (
     <div className="flex items-center gap-xs min-w-0" data-testid="toolbar-context-slides">
       {!iconOnly && (
-        <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider shrink-0">
+        <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
           Transition:
         </span>
       )}
@@ -350,7 +350,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
       />
       <div className="h-4 w-[1px] bg-border-subtle mx-2xs shrink-0" />
       {!iconOnly && (
-        <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider shrink-0">
+        <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
           Duration:
         </span>
       )}
@@ -366,7 +366,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         title="Transition duration"
         aria-label="Transition duration"
       />
-      <span className="text-[10px] font-semibold text-text-secondary w-10 shrink-0">
+      <span className="text-2xs font-semibold text-text-secondary w-10 shrink-0">
         {defaultTransitionDuration}ms
       </span>
     </div>
@@ -383,7 +383,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick={onNewSong}
             title="New Song"
             aria-label="New Song"
-            className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
+            className={`px-sm py-[3px] text-2xs font-bold rounded-pill h-auto ${
               isNewSong && !isImportingSong
                 ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
                 : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
@@ -399,7 +399,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick={onImportSong}
             title="Import Song"
             aria-label="Import Song"
-            className={`px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto ${
+            className={`px-sm py-[3px] text-2xs font-bold rounded-pill h-auto ${
               isImportingSong
                 ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
                 : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
@@ -418,7 +418,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick={onOpenScriptureStyle}
             title="Style Settings"
             aria-label="Style Settings"
-            className="px-sm py-[3px] text-[10px] font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
+            className="px-sm py-[3px] text-2xs font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
           >
             <Sliders size={10} weight="bold" />
             {!iconOnly && 'Style Settings'}
@@ -440,7 +440,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           title="Stop Recording"
           aria-pressed={true}
           data-testid="stop-recording"
-          className="text-[11px] font-semibold h-7 px-sm text-status-recording hover:text-status-recording"
+          className="text-xs font-semibold h-7 px-sm text-status-recording hover:text-status-recording"
         >
           <span
             className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
@@ -458,7 +458,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           title="Start Recording"
           aria-pressed={false}
           data-testid="start-recording"
-          className="text-[11px] font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+          className="text-xs font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
         >
           Record
         </Button>
@@ -506,7 +506,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Output panel toggle remaps in VRS-194'
         }
         aria-label="Toggle Output Preview panel visibility"
-        className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+        className={`text-xs font-semibold h-7 flex items-center gap-xs ${
           isOutputVisible
             ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -527,7 +527,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Editor focus remaps in VRS-194'
         }
         aria-label="Toggle Editor Focus"
-        className={`text-[11px] font-semibold h-7 flex items-center gap-xs ${
+        className={`text-xs font-semibold h-7 flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -537,202 +537,195 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         {!iconOnly && <span>Editor Focus</span>}
       </Button>
 
-      <div className="relative">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
-          title="Worship Service Countdown Timer"
-          aria-label="Worship Service Countdown Timer"
-          className={`text-[11px] font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
-            isTimerActive
-              ? 'text-status-live bg-background-secondary font-bold'
-              : 'text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <Timer size={13} weight="bold" />
-          {!timerCollapsed && (
-            <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
-          )}
-        </Button>
-        {isTimerDropdownOpen && (
-          <div className="absolute top-[34px] right-0 bg-background-elevated border border-border rounded-md shadow-lg p-xs z-50 w-[180px] flex flex-col gap-2xs animate-fade-in">
-            <div className="text-[10px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-              Countdown Timer
-            </div>
+      <Popover
+        isOpen={isTimerDropdownOpen}
+        onClose={() => setIsTimerDropdownOpen(false)}
+        align="right"
+        aria-label="Countdown Timer"
+        contentClassName="w-[196px] flex flex-col gap-2xs"
+        trigger={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
+            title="Worship Service Countdown Timer"
+            aria-label="Worship Service Countdown Timer"
+            aria-expanded={isTimerDropdownOpen}
+            className={`text-xs font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
+              isTimerActive
+                ? 'text-status-live bg-background-secondary font-bold'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <Timer size={13} weight="bold" />
+            {!timerCollapsed && (
+              <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
+            )}
+          </Button>
+        }
+      >
+        <div className="text-2xs font-bold text-text-muted uppercase tracking-wider">
+          Countdown Timer
+        </div>
 
-            {timerPresets.map((seconds) => (
-              <div
-                key={seconds}
-                className="flex items-center justify-between hover:bg-background-secondary rounded-sm pr-xs text-[10px] h-6 group"
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    onStartTimer(seconds)
-                    setIsTimerDropdownOpen(false)
-                  }}
-                  className="text-left text-[10px] h-6 justify-start flex-1 hover:bg-transparent px-2xs"
-                >
-                  Start {getPresetLabel(seconds)} Timer
-                </Button>
-                {seconds !== 300 && seconds !== 600 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onRemoveTimerPreset(seconds)
-                    }}
-                    className="text-text-muted hover:text-status-recording h-auto p-[2px]"
-                    title="Remove preset"
-                    aria-label="Remove preset"
-                  >
-                    <Trash size={11} />
-                  </Button>
-                )}
-              </div>
-            ))}
-
-            <div className="h-[1px] bg-border-subtle my-[2px]" />
-            <div className="text-[9px] font-bold text-text-muted px-2xs py-[2px] uppercase tracking-wider">
-              Custom Duration
-            </div>
-            <div className="flex items-center gap-xs px-2xs py-[2px]">
-              <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                <Input
-                  type="number"
-                  min="0"
-                  max="599"
-                  value={customMin}
-                  onChange={(e) => setCustomMin(e.target.value)}
-                  className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
-                  placeholder="Min"
-                  aria-label="Custom timer minutes"
-                />
-                <span className="text-[9px] text-text-muted ml-[2px]">m</span>
-              </div>
-              <div className="flex items-center bg-background border border-border rounded px-xs py-[2px] w-[65px]">
-                <Input
-                  type="number"
-                  min="0"
-                  max="59"
-                  value={customSec}
-                  onChange={(e) => setCustomSec(e.target.value)}
-                  className="h-auto w-full bg-transparent text-[10px] text-text-primary text-center border-0 p-0 shadow-none focus-visible:ring-0"
-                  placeholder="Sec"
-                  aria-label="Custom timer seconds"
-                />
-                <span className="text-[9px] text-text-muted ml-[2px]">s</span>
-              </div>
-            </div>
-            <div className="flex gap-xs px-2xs py-[2px] mt-2xs">
+        {timerPresets.map((seconds) => (
+          <div
+            key={seconds}
+            className="flex items-center justify-between gap-2xs hover:bg-background-secondary rounded-sm group"
+          >
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                onStartTimer(seconds)
+                setIsTimerDropdownOpen(false)
+              }}
+              className="flex-1 justify-start hover:bg-transparent font-medium"
+            >
+              Start {getPresetLabel(seconds)} Timer
+            </Button>
+            {seconds !== 300 && seconds !== 600 && (
               <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  const m = parseInt(customMin) || 0
-                  const s = parseInt(customSec) || 0
-                  const totalSeconds = m * 60 + s
-                  if (totalSeconds > 0) {
-                    onStartTimer(totalSeconds)
-                    setIsTimerDropdownOpen(false)
-                  } else {
-                    onNotify('Please enter a duration greater than 0', 'danger')
-                  }
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRemoveTimerPreset(seconds)
                 }}
-                className="flex-1 text-[9px] h-5 py-0"
+                className="text-text-muted hover:text-status-recording px-1"
+                title="Remove preset"
+                aria-label="Remove preset"
               >
-                Start
+                <Trash size={11} />
               </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  const m = parseInt(customMin) || 0
-                  const s = parseInt(customSec) || 0
-                  const totalSeconds = m * 60 + s
-                  if (totalSeconds > 0) {
-                    onAddTimerPreset(totalSeconds)
-                    onNotify('Preset saved!', 'success')
-                  } else {
-                    onNotify('Please enter a duration greater than 0', 'danger')
-                  }
-                }}
-                className="flex-1 text-[9px] h-5 py-0"
-              >
-                Save
-              </Button>
-            </div>
-
-            <div className="h-[1px] bg-border-subtle my-[2px]" />
-            <div className="flex flex-wrap gap-2xs">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  onStopTimer()
-                  setIsTimerDropdownOpen(false)
-                }}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                Pause
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  onResumeTimer()
-                  setIsTimerDropdownOpen(false)
-                }}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                Resume
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onAddTimerSeconds(30)}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                +30s
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onSubtractTimerSeconds(30)}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                −30s
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  onResetTimer()
-                  setIsTimerDropdownOpen(false)
-                }}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                Reset
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  onClearTimer()
-                  setIsTimerDropdownOpen(false)
-                }}
-                className="flex-1 text-[10px] h-6 min-w-[40%]"
-              >
-                Clear
-              </Button>
-            </div>
+            )}
           </div>
-        )}
-      </div>
+        ))}
+
+        <div className="h-[1px] bg-border-subtle my-2xs" />
+        <div className="text-2xs font-bold text-text-muted uppercase tracking-wider">
+          Custom Duration
+        </div>
+        <div className="flex items-center gap-xs">
+          <div className="flex flex-1 items-center gap-2xs">
+            <Input
+              type="number"
+              min="0"
+              max="599"
+              inputSize="xs"
+              value={customMin}
+              onChange={(e) => setCustomMin(e.target.value)}
+              className="bg-background text-center"
+              placeholder="Min"
+              aria-label="Custom timer minutes"
+            />
+            <span className="text-2xs text-text-muted">m</span>
+          </div>
+          <div className="flex flex-1 items-center gap-2xs">
+            <Input
+              type="number"
+              min="0"
+              max="59"
+              inputSize="xs"
+              value={customSec}
+              onChange={(e) => setCustomSec(e.target.value)}
+              className="bg-background text-center"
+              placeholder="Sec"
+              aria-label="Custom timer seconds"
+            />
+            <span className="text-2xs text-text-muted">s</span>
+          </div>
+        </div>
+        <div className="flex gap-xs">
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              const m = parseInt(customMin) || 0
+              const s = parseInt(customSec) || 0
+              const totalSeconds = m * 60 + s
+              if (totalSeconds > 0) {
+                onStartTimer(totalSeconds)
+                setIsTimerDropdownOpen(false)
+              } else {
+                onNotify('Please enter a duration greater than 0', 'danger')
+              }
+            }}
+            className="flex-1"
+          >
+            Start
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              const m = parseInt(customMin) || 0
+              const s = parseInt(customSec) || 0
+              const totalSeconds = m * 60 + s
+              if (totalSeconds > 0) {
+                onAddTimerPreset(totalSeconds)
+                onNotify('Preset saved!', 'success')
+              } else {
+                onNotify('Please enter a duration greater than 0', 'danger')
+              }
+            }}
+            className="flex-1"
+          >
+            Save
+          </Button>
+        </div>
+
+        <div className="h-[1px] bg-border-subtle my-2xs" />
+        <div className="grid grid-cols-2 gap-2xs">
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              onStopTimer()
+              setIsTimerDropdownOpen(false)
+            }}
+          >
+            Pause
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              onResumeTimer()
+              setIsTimerDropdownOpen(false)
+            }}
+          >
+            Resume
+          </Button>
+          <Button variant="secondary" size="xs" onClick={() => onAddTimerSeconds(30)}>
+            +30s
+          </Button>
+          <Button variant="secondary" size="xs" onClick={() => onSubtractTimerSeconds(30)}>
+            −30s
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              onResetTimer()
+              setIsTimerDropdownOpen(false)
+            }}
+          >
+            Reset
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              onClearTimer()
+              setIsTimerDropdownOpen(false)
+            }}
+          >
+            Clear
+          </Button>
+        </div>
+      </Popover>
     </div>
   )
 
@@ -751,7 +744,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div
           role="status"
           data-testid="service-fallback-notice"
-          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-[11px] text-action-warning flex flex-wrap items-center justify-between gap-sm"
+          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-xs text-action-warning flex flex-wrap items-center justify-between gap-sm"
         >
           <span className="min-w-0 truncate font-semibold">{serviceFallbackNotice}</span>
           <div className="flex items-center gap-xs shrink-0">
@@ -761,7 +754,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="h-6 px-sm rounded-pill text-[11px] font-semibold border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
+                  className="h-6 px-sm rounded-pill text-xs font-semibold border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
                   onClick={() => onEndService?.()}
                   data-testid="banner-end-service"
                 >
@@ -771,7 +764,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  className="h-6 px-sm rounded-pill text-[11px] font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                  className="h-6 px-sm rounded-pill text-xs font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
                   onClick={() => onDiscardService?.()}
                   data-testid="banner-discard-service"
                 >
@@ -782,7 +775,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="h-6 px-sm rounded-pill text-[11px] font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                    className="h-6 px-sm rounded-pill text-xs font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
                     onClick={() => onOpenServiceReview?.()}
                     data-testid="banner-open-service-review"
                   >
@@ -795,7 +788,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 px-xs text-[11px] text-action-warning hover:underline hover:bg-action-warning/10"
+              className="h-6 px-xs text-xs text-action-warning hover:underline hover:bg-action-warning/10"
               onClick={() => onDismissServiceFallbackNotice?.()}
               aria-label="Dismiss service fallback notice"
             >
@@ -809,7 +802,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           role="status"
           aria-live="polite"
           data-testid="entitlement-run-deferred-notice"
-          className="px-md py-xs bg-background-elevated border-b border-border-subtle text-[11px] text-text-secondary flex items-center justify-between gap-md"
+          className="px-md py-xs bg-background-elevated border-b border-border-subtle text-xs text-text-secondary flex items-center justify-between gap-md"
         >
           <span className="min-w-0 truncate">{entitlementRunDeferredNotice}</span>
           <Button
@@ -829,7 +822,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           role="status"
           aria-live="polite"
           data-testid="recording-active-banner"
-          className="px-md py-xs bg-status-recording/15 border-b border-status-recording/40 text-[11px] text-status-recording flex items-center justify-between gap-md"
+          className="px-md py-xs bg-status-recording/15 border-b border-status-recording/40 text-xs text-status-recording flex items-center justify-between gap-md"
         >
           <span className="min-w-0 truncate font-bold tracking-wide uppercase flex items-center gap-2xs">
             <span className="h-2 w-2 rounded-full bg-status-recording animate-pulse" aria-hidden />
@@ -854,7 +847,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         data-testid="workspace-toolbar-secondary"
         className="relative z-50 h-8 border-b border-border-subtle bg-background-secondary/30 px-md flex items-center gap-xs select-none shrink-0 min-w-0"
       >
-        <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0 mr-2xs">
+        <span className="text-2xs font-bold uppercase tracking-wider text-text-muted shrink-0 mr-2xs">
           Tools
         </span>
         <div
@@ -897,7 +890,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div className="flex items-center gap-md min-w-0">
           {hasActiveProject ? (
             <span
-              className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border select-none shrink-0 transition-all duration-normal ${
+              className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-2xs font-bold border select-none shrink-0 transition-all duration-normal ${
                 autosaveStatus === 'saving'
                   ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
                   : hasUnsavedChanges || autosaveStatus === 'error'
@@ -920,7 +913,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               {!iconOnly ? saveStatus : null}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-[9px] font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
+            <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-2xs font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
               {iconOnly ? '—' : 'No Plan Loaded'}
             </span>
           )}
@@ -952,7 +945,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                 {serviceRunStatus === 'ACTIVE' ? (
                   <>
                     <span
-                      className="text-[10px] font-bold tabular-nums text-action-success px-xs"
+                      className="text-2xs font-bold tabular-nums text-action-success px-xs"
                       aria-live="polite"
                       data-testid="service-elapsed"
                     >
@@ -967,7 +960,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                       title="End Service"
                       aria-pressed={true}
                       data-testid="end-service"
-                      className="text-[11px] font-semibold h-6 px-sm rounded-pill text-action-danger hover:text-action-danger hover:bg-action-danger/10"
+                      className="text-xs font-semibold h-6 px-sm rounded-pill text-action-danger hover:text-action-danger hover:bg-action-danger/10"
                     >
                       End Service
                     </Button>
@@ -982,7 +975,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                       aria-label="End Interrupted Service"
                       title="End Interrupted Service"
                       data-testid="end-service"
-                      className="text-[11px] font-semibold h-6 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
+                      className="text-xs font-semibold h-6 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
                     >
                       End Service
                     </Button>
@@ -994,7 +987,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                       aria-label="Discard Interrupted Service"
                       title="Discard Interrupted Service"
                       data-testid="discard-service"
-                      className="text-[11px] font-semibold h-6 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
+                      className="text-xs font-semibold h-6 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
                     >
                       Discard
                     </Button>
@@ -1009,7 +1002,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                     title="Start Service"
                     aria-pressed={false}
                     data-testid="start-service"
-                    className="text-[11px] font-semibold h-6 px-sm rounded-pill text-text-primary hover:bg-background-secondary"
+                    className="text-xs font-semibold h-6 px-sm rounded-pill text-text-primary hover:bg-background-secondary"
                   >
                     Start Service
                   </Button>
@@ -1025,7 +1018,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                         aria-label="Service tools"
                         title="Service tools (Preflight, Review, Archive)"
                         data-testid="service-menu-trigger"
-                        className="text-[10px] font-semibold h-6 px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
+                        className="text-2xs font-semibold h-6 px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
                       >
                         <span>Service</span>
                         <CaretDown size={10} />
@@ -1065,7 +1058,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               </div>
               {recordingActive ? (
                 <span
-                  className="inline-flex items-center gap-2xs text-[10px] font-bold text-status-recording"
+                  className="inline-flex items-center gap-2xs text-2xs font-bold text-status-recording"
                   aria-live="polite"
                 >
                   <span
@@ -1080,7 +1073,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
 
           {overflowMenu && serviceRunStatus === 'ACTIVE' && (
             <span
-              className="text-[10px] font-bold tabular-nums text-action-success shrink-0"
+              className="text-2xs font-bold tabular-nums text-action-success shrink-0"
               aria-live="polite"
               data-testid="service-elapsed"
             >
@@ -1094,7 +1087,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             onClick={onOpenSettings}
             title="Settings"
             aria-label="Settings"
-            className="text-[11px] font-semibold h-7"
+            className="text-xs font-semibold h-7"
           >
             <Gear size={13} weight="bold" />
             {!iconOnly && <span>Settings</span>}

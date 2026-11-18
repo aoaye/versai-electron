@@ -188,7 +188,7 @@ export function ServiceReviewWorkspace({
               <span className="ml-2xs font-medium text-text-secondary">— {runMeta.title}</span>
             ) : null}
           </h2>
-          <p className="text-[9px] text-text-muted" data-testid="service-review-retention">
+          <p className="text-2xs text-text-muted" data-testid="service-review-retention">
             Retention: {retentionMode}
             {transcriptSession
               ? ` · Session ${transcriptSession.status} (${transcriptSession.retentionMode})`
@@ -202,9 +202,9 @@ export function ServiceReviewWorkspace({
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
+                size="xs"
                 disabled={busy || !selectedRunId}
-                className="h-6 px-xs text-[10px] gap-1"
+                className="gap-1"
                 data-testid="service-review-rerun-menu"
               >
                 <span>Rerun</span>
@@ -230,8 +230,7 @@ export function ServiceReviewWorkspace({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
-              className="h-6 px-xs text-[10px]"
+              size="xs"
               aria-label="Cancel analysis progress"
               data-testid="service-review-cancel"
               onClick={() => void cancelBusy()}
@@ -245,9 +244,9 @@ export function ServiceReviewWorkspace({
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
+                size="xs"
                 disabled={busy || !selectedRunId}
-                className="h-6 px-xs text-[10px] gap-1"
+                className="gap-1"
                 data-testid="service-review-actions-menu"
               >
                 <span>Export & More</span>
@@ -281,8 +280,8 @@ export function ServiceReviewWorkspace({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-6 px-xs text-[10px] border border-border-subtle"
+              size="xs"
+              className="border border-border-subtle"
               aria-label="Close Service Review"
               data-testid="service-review-close"
               onClick={onClose}
@@ -294,18 +293,18 @@ export function ServiceReviewWorkspace({
       </header>
 
       {lastError ? (
-        <p className="shrink-0 py-2xs text-[10px] text-action-danger" role="alert">
+        <p className="shrink-0 py-2xs text-2xs text-action-danger" role="alert">
           {lastError}
         </p>
       ) : null}
 
       {!runMeta && !loading ? (
-        <p className="p-md text-[11px] text-text-muted" data-testid="service-review-empty">
+        <p className="p-md text-xs text-text-muted" data-testid="service-review-empty">
           End or interrupt a service run, then open Service Review to inspect evidence and notes.
           Opening Review does not mutate Preview or Live.
         </p>
       ) : loading ? (
-        <p className="p-md text-[11px] text-text-muted" role="status">
+        <p className="p-md text-xs text-text-muted" role="status">
           Loading review data…
         </p>
       ) : (

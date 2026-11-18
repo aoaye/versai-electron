@@ -195,4 +195,18 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByTestId('service-elapsed')).toHaveTextContent('00:12:34')
     expect(screen.getByTestId('end-service')).toBeInTheDocument()
   })
+
+  it('opens and dismisses the countdown timer popover via Escape', async () => {
+    const user = userEvent.setup()
+    render(<WorkspaceHeader {...baseProps} />)
+
+    await user.click(screen.getByTestId('toolbar-category-view'))
+    await user.click(screen.getByRole('button', { name: 'Worship Service Countdown Timer' }))
+
+    expect(screen.getByRole('dialog', { name: 'Countdown Timer' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Custom timer minutes')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
+  })
 })

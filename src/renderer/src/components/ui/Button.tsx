@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'ai' | 'ghost' | 'danger'
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   isLoading?: boolean
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
@@ -19,6 +19,7 @@ const variantMap = {
 } as const
 
 const sizeMap = {
+  xs: 'xs',
   sm: 'sm',
   md: 'default',
   lg: 'lg'
