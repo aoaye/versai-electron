@@ -1,7 +1,7 @@
 ### CLN-08 — Make `LiveRenderer` + `cqw` sizing the single pixel-rendering core
 
 **Epic:** Consolidation & Clean-up (Wave 3)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-06
 **Blocks:** CLN-09, CLN-10
 
@@ -22,3 +22,7 @@
 
 - [ ] Operator Preview/Live, Audience, Stream/NDI, and Stage render identical proportions, backgrounds, and `translationDisplay`.
 - [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+
+### Out of scope
+
+- `template.aspectPolicy` (`letterbox`/`crop`) output aspect mapping (deferred to `CLN-09` where `outputAspects` is populated in `syncOutputPayloads.ts`).

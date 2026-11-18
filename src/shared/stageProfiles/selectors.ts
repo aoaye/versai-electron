@@ -26,16 +26,34 @@ export type StageSelectorContext = {
   countdownTimeLeft?: number
   /** Temporary operator message (runtime → VRS-177). */
   operatorMessage?: string | null
+  /** Per-output translation display preference. */
+  translationDisplay?: 'primary' | 'secondary' | 'both'
 }
 
-function slideText(slide: ProjectSlide | undefined): string {
+function slideText(
+  slide: ProjectSlide | undefined,
+  translationDisplay: 'primary' | 'secondary' | 'both' = 'primary'
+): string {
   if (!slide) return ''
+  if (isScriptureSlide(slide) && slide.scripture) {
+    const primary = slide.scripture.primary.text.trim()
+    const secondary = slide.scripture.secondary?.text.trim() ?? ''
+    if (translationDisplay === 'secondary' && secondary) return secondary
+    if (translationDisplay === 'both' && secondary) return `${primary}\n${secondary}`
+    if (primary) return primary
+  }
   if (slide.roleContent?.body?.trim()) return slide.roleContent.body.trim()
   return (slide.text ?? '').trim()
 }
 
-function scriptureReference(slide: ProjectSlide | undefined): string {
+function scriptureReference(
+  slide: ProjectSlide | undefined,
+  translationDisplay: 'primary' | 'secondary' | 'both' = 'primary'
+): string {
   if (!slide || !isScriptureSlide(slide)) return ''
+  if (translationDisplay === 'secondary' && slide.scripture?.secondary?.reference?.trim()) {
+    return slide.scripture.secondary.reference.trim()
+  }
   const fromRole = slide.roleContent?.reference?.trim()
   if (fromRole) return fromRole
   const primary = slide.scripture?.primary?.reference?.trim()
@@ -45,7 +63,7 @@ function scriptureReference(slide: ProjectSlide | undefined): string {
 
 export function selectCurrentSlide(ctx: StageSelectorContext): WidgetDataResult {
   const slide = ctx.liveSlides.find((s) => s.id === ctx.liveSlideId)
-  const text = slideText(slide)
+  const text = slideText(slide, ctx.translationDisplay)
   if (!slide) return { status: 'empty' }
   if (!text) return { status: 'empty' }
   return { status: 'live', value: text }
@@ -57,7 +75,7 @@ export function selectNextSlide(ctx: StageSelectorContext): WidgetDataResult {
   if (index < 0) return { status: 'missing', reason: 'Live slide not in deck' }
   const next = ctx.liveSlides[index + 1]
   if (!next) return { status: 'empty' }
-  const text = slideText(next)
+  const text = slideText(next, ctx.translationDisplay)
   if (!text) return { status: 'empty' }
   return { status: 'live', value: text }
 }
@@ -154,7 +172,7 @@ export function selectOperatorMessage(ctx: StageSelectorContext): WidgetDataResu
 
 export function selectScriptureReference(ctx: StageSelectorContext): WidgetDataResult {
   const slide = ctx.liveSlides.find((s) => s.id === ctx.liveSlideId)
-  const ref = scriptureReference(slide)
+  const ref = scriptureReference(slide, ctx.translationDisplay)
   if (!ref) return { status: 'empty' }
   return { status: 'live', value: ref }
 }

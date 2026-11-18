@@ -106,6 +106,7 @@ export default function StageApp(): React.JSX.Element {
           isLiveScripture={mediaOnly ? false : isLiveScripture}
           template={template}
           defaultPresentationFont={defaultPresentationFont}
+          translationDisplay={payload.translationDisplay}
           isBlackout={isBlackout}
           isLogoOnly={isLogoOnly}
           isClear={isClear || mediaOnly}

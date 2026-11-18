@@ -132,6 +132,25 @@ export function LiveRenderer({
     neatBg?: string,
     isScripture?: boolean
   ): React.ReactNode => {
+    const profileBgMode = payload.profile?.backgroundMode
+    if (profileBgMode === 'transparent') {
+      return null
+    }
+    if (profileBgMode === 'black') {
+      return <div className="absolute inset-0 z-0 bg-black" />
+    }
+    if (profileBgMode === 'chroma') {
+      return <div className="absolute inset-0 z-0 bg-[#00ff00]" />
+    }
+    if (profileBgMode === 'custom') {
+      return (
+        <div
+          className="absolute inset-0 z-0"
+          style={{ backgroundColor: payload.profile?.customBackgroundColor || '#000000' }}
+        />
+      )
+    }
+
     if (slide) {
       if (slide.backgroundType === 'color') {
         return (
@@ -274,7 +293,10 @@ export function LiveRenderer({
 
   return (
     <div
-      className={`relative w-full h-full bg-black overflow-hidden flex items-center justify-center ${className}`}
+      style={{ containerType: 'size' }}
+      className={`relative w-full h-full ${
+        payload.profile?.backgroundMode === 'transparent' ? 'bg-transparent' : 'bg-black'
+      } overflow-hidden flex items-center justify-center ${className}`}
     >
       {!isBlackout && renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture)}
 
@@ -297,11 +319,7 @@ export function LiveRenderer({
       <OutputModeOverlays isBlackout={isBlackout} isLogoOnly={isLogoOnly} logoSrc={logoSrc} />
 
       {!isBlackout && isTimerActive && (
-        <div
-          className={`absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none ${
-            compact ? 'text-[7px] px-xs py-[2px]' : 'text-[2vw] px-[1vw] py-[0.5vw]'
-          }`}
-        >
+        <div className="absolute top-xs right-xs z-20 bg-black/55 backdrop-blur-xs text-white font-mono font-bold rounded-md border border-white/10 select-none text-[2cqw] px-[1cqw] py-[0.5cqw]">
           {formatTime(countdownTimeLeft)}
         </div>
       )}
