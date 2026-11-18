@@ -105,14 +105,25 @@ function resolveRoleContent(
   return content
 }
 
-function regionBoxStyle(region: DisplayTemplateRegion): CSSProperties {
+function regionBoxStyle(
+  region: DisplayTemplateRegion,
+  safeArea?: DisplayTemplate['safeArea']
+): CSSProperties {
   const box = regionContentBox(region)
+  const safeLeft = safeArea?.left ?? 0
+  const safeTop = safeArea?.top ?? 0
+  const safeRight = 100 - (safeArea?.right ?? 0)
+  const safeBottom = 100 - (safeArea?.bottom ?? 0)
+  const clampedLeft = Math.max(safeLeft, box.left)
+  const clampedTop = Math.max(safeTop, box.top)
+  const clampedRight = Math.min(safeRight, box.left + box.width)
+  const clampedBottom = Math.min(safeBottom, box.top + box.height)
   const style: CSSProperties = {
     position: 'absolute',
-    left: `${box.left}%`,
-    top: `${box.top}%`,
-    width: `${box.width}%`,
-    height: `${box.height}%`,
+    left: `${clampedLeft}%`,
+    top: `${clampedTop}%`,
+    width: `${Math.max(0, clampedRight - clampedLeft)}%`,
+    height: `${Math.max(0, clampedBottom - clampedTop)}%`,
     zIndex: region.zIndex,
     display: 'flex',
     flexDirection: 'column',
@@ -148,16 +159,16 @@ function regionTextStyleCss(region: DisplayTemplateRegion, fallbackColor: string
 function regionFontSize(
   region: DisplayTemplateRegion,
   template: DisplayTemplate,
-  compact: boolean,
+  _compact: boolean,
   resolvedFontScale?: number
 ): string {
+  void _compact
   // Consume precomputed auto-fit scale only (VRS-120). Never measure here.
   const scale =
     region.sizeMode === 'auto-fit' && typeof resolvedFontScale === 'number' && resolvedFontScale > 0
       ? resolvedFontScale
       : 1
   const pt = region.preferredSizePt * scale
-  if (compact) return `${Math.max(6, pt * 0.2)}px`
   return `${preferredSizeToCqw(pt, template.referenceWidth)}cqw`
 }
 
@@ -286,7 +297,7 @@ export function SlideStageContent({
                 data-region-role="reference"
                 className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
                 style={{
-                  ...regionBoxStyle(region),
+                  ...regionBoxStyle(region, template.safeArea),
                   ...regionTextStyleCss(region, '#38bdf8'),
                   fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale),
                   letterSpacing: '0.05em',
@@ -304,7 +315,7 @@ export function SlideStageContent({
                 data-region-role="body"
                 className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
                 style={{
-                  ...regionBoxStyle(region),
+                  ...regionBoxStyle(region, template.safeArea),
                   ...regionTextStyleCss(region, '#ffffff'),
                   fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
                 }}
@@ -329,7 +340,7 @@ export function SlideStageContent({
               data-region-role={region.role}
               className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
               style={{
-                ...regionBoxStyle(region),
+                ...regionBoxStyle(region, template.safeArea),
                 ...regionTextStyleCss(region, '#ffffff'),
                 fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
               }}
@@ -366,7 +377,7 @@ export function SlideStageContent({
             data-region-role={region.role}
             className={fontClassForStyle(region.textStyle.fontFamily, fontClass)}
             style={{
-              ...regionBoxStyle(region),
+              ...regionBoxStyle(region, template.safeArea),
               ...regionTextStyleCss(region, textColor),
               fontSize: regionFontSize(region, template, compact, slide?.resolvedFontScale)
             }}
@@ -461,10 +472,11 @@ function renderLegacyLayout(
 function renderElements(
   elements: SlideElement[],
   fontClass: string,
-  compact: boolean,
+  _compact: boolean,
   playback: SlideStageContentProps['playback'],
   template: DisplayTemplate
-): React.ReactNode {
+): React.JSX.Element {
+  void _compact
   return (
     <div
       className="absolute inset-0 z-10 w-full h-full overflow-hidden"
@@ -523,9 +535,7 @@ function renderElements(
         }
         if (el.type === 'text' && (el.text || el.richText)) {
           const ptSize = el.fontSize || el.textStyle?.fontSize || 18
-          const fontSize = compact
-            ? Math.max(6, ptSize * 0.2)
-            : `${(ptSize / template.referenceWidth) * 100}cqw`
+          const fontSize = `${(ptSize / template.referenceWidth) * 100}cqw`
           const usesSlideFont = Boolean(el.fontFamily?.trim() || el.textStyle?.fontFamily?.trim())
           return (
             <div

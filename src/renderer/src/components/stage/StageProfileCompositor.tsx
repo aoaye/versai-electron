@@ -125,6 +125,7 @@ export interface StageProfileCompositorProps {
   isLiveScripture?: boolean
   template?: DisplayTemplate
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  translationDisplay?: 'primary' | 'secondary' | 'both'
   isBlackout?: boolean
   isLogoOnly?: boolean
   isClear?: boolean
@@ -144,6 +145,7 @@ export function StageProfileCompositor({
   isLiveScripture = false,
   template,
   defaultPresentationFont,
+  translationDisplay,
   isBlackout = false,
   isLogoOnly = false,
   isClear = false,
@@ -197,6 +199,7 @@ export function StageProfileCompositor({
                   activeLiveSlide,
                   liveOutputText,
                   isLiveScripture,
+                  translationDisplay,
                   template,
                   defaultPresentationFont,
                   playback

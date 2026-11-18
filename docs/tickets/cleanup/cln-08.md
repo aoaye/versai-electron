@@ -1,7 +1,7 @@
 ### CLN-08 — Make `LiveRenderer` + `cqw` sizing the single pixel-rendering core
 
 **Epic:** Consolidation & Clean-up (Wave 3)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-06
 **Blocks:** CLN-09, CLN-10
 

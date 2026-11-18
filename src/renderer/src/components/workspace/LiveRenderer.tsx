@@ -132,6 +132,25 @@ export function LiveRenderer({
     neatBg?: string,
     isScripture?: boolean
   ): React.ReactNode => {
+    const profileBgMode = payload.profile?.backgroundMode
+    if (profileBgMode === 'transparent') {
+      return null
+    }
+    if (profileBgMode === 'black') {
+      return <div className="absolute inset-0 z-0 bg-black" />
+    }
+    if (profileBgMode === 'chroma') {
+      return <div className="absolute inset-0 z-0 bg-[#00ff00]" />
+    }
+    if (profileBgMode === 'custom') {
+      return (
+        <div
+          className="absolute inset-0 z-0"
+          style={{ backgroundColor: payload.profile?.customBackgroundColor || '#000000' }}
+        />
+      )
+    }
+
     if (slide) {
       if (slide.backgroundType === 'color') {
         return (
@@ -274,7 +293,9 @@ export function LiveRenderer({
 
   return (
     <div
-      className={`relative w-full h-full bg-black overflow-hidden flex items-center justify-center ${className}`}
+      className={`relative w-full h-full ${
+        payload.profile?.backgroundMode === 'transparent' ? 'bg-transparent' : 'bg-black'
+      } overflow-hidden flex items-center justify-center ${className}`}
     >
       {!isBlackout && renderBackground(activeLiveSlide, liveBackgroundMedia, isLiveScripture)}
 
