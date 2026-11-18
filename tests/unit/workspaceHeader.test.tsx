@@ -155,4 +155,44 @@ describe('WorkspaceHeader', () => {
     )
     expect(screen.queryByTestId('banner-discard-service')).not.toBeInTheDocument()
   })
+
+  it('unifies Service tools (Preflight, Review, Archive) under Service menu and shows elapsed timer when active', async () => {
+    const user = userEvent.setup()
+    const onOpenProductionPreflight = jest.fn()
+    const onOpenServiceReview = jest.fn()
+    const onOpenArchive = jest.fn()
+    const { rerender } = render(
+      <WorkspaceHeader
+        {...baseProps}
+        serviceReviewAvailable
+        onOpenProductionPreflight={onOpenProductionPreflight}
+        onOpenServiceReview={onOpenServiceReview}
+        onOpenArchive={onOpenArchive}
+      />
+    )
+
+    expect(screen.getByTestId('service-lifecycle-group')).toBeInTheDocument()
+    await user.click(screen.getByTestId('service-menu-trigger'))
+    await user.click(screen.getByText('Production Preflight…'))
+    expect(onOpenProductionPreflight).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByTestId('service-menu-trigger'))
+    await user.click(screen.getByText('Open Service Review'))
+    expect(onOpenServiceReview).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByTestId('service-menu-trigger'))
+    await user.click(screen.getByText('Open Archive'))
+    expect(onOpenArchive).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <WorkspaceHeader
+        {...baseProps}
+        serviceRunStatus="ACTIVE"
+        serviceElapsedLabel="00:12:34"
+        onOpenProductionPreflight={onOpenProductionPreflight}
+      />
+    )
+    expect(screen.getByTestId('service-elapsed')).toHaveTextContent('00:12:34')
+    expect(screen.getByTestId('end-service')).toBeInTheDocument()
+  })
 })

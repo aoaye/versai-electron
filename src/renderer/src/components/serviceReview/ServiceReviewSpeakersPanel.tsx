@@ -208,7 +208,7 @@ export function ServiceReviewSpeakersPanel({
 
   return (
     <section
-      className="flex min-h-0 flex-1 flex-col border-t border-border-subtle"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border-subtle"
       aria-label="Speakers panel"
       data-testid="service-review-speakers-panel"
     >
