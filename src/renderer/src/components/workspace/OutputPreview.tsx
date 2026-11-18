@@ -18,6 +18,7 @@ import {
 import { Button } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
+import { computeOutputMonitorLayout } from './outputMonitorLayout'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
@@ -251,11 +252,56 @@ export const OutputPreview: React.FC = () => {
   const isPreviewAudio = /\.(mp3|wav|m4a|aac|flac)$/i.test(previewBackgroundNormalized)
   const isPreviewMediaActive = previewBackgroundMedia && (isPreviewVideo || isPreviewAudio)
 
+  const stageRef = React.useRef<HTMLDivElement | null>(null)
+  const [stageSize, setStageSize] = React.useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0
+  })
+
+  React.useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const update = (): void => {
+      const rect = el.getBoundingClientRect()
+      const w = Math.round(rect.width)
+      const h = Math.round(rect.height)
+      setStageSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      )
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const monitorLayout = computeOutputMonitorLayout({
+    width: stageSize.width,
+    height: stageSize.height,
+    hasExtraPreviewHeader: Boolean(
+      (showPreviewAlignmentChip && previewAlignmentStatus) || previewSourceIsStale
+    )
+  })
+  const isSideBySide = monitorLayout?.mode === 'side-by-side'
+  const monitorBoxStyle = monitorLayout
+    ? { width: monitorLayout.monitorWidth, height: monitorLayout.monitorHeight }
+    : undefined
+  const monitorBoxSizeClass = monitorLayout
+    ? 'transition-[width,height] duration-150 ease-out'
+    : 'w-full max-w-[260px] aspect-video'
+
   return (
     <div className="flex flex-col h-full bg-background select-none animate-fade-in">
-      <div className="flex-1 p-md flex flex-col items-center justify-start bg-background-secondary/40 gap-md overflow-y-auto min-h-0">
-        {/* Top: Preview Display */}
-        <div className="w-full flex flex-col items-center shrink-0">
+      <div
+        ref={stageRef}
+        data-testid="output-monitors-stage"
+        data-layout-mode={monitorLayout?.mode ?? 'stacked'}
+        className={`flex-1 p-sm flex ${isSideBySide ? 'flex-row items-center justify-center' : 'flex-col items-center justify-center'} bg-background-secondary/40 gap-sm overflow-y-auto min-h-0`}
+      >
+        {/* Top / Left: Preview Display */}
+        <div
+          className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
+        >
           <div className="w-full text-center mb-2xs flex flex-col items-center gap-2xs">
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Preview
@@ -280,7 +326,11 @@ export const OutputPreview: React.FC = () => {
               </div>
             ) : null}
           </div>
-          <div className="w-full max-w-[260px] aspect-video bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden">
+          <div
+            data-testid="preview-monitor-box"
+            style={monitorBoxStyle}
+            className={`${monitorBoxSizeClass} bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden`}
+          >
             {/* Same compositor as Live / Audience — only the cue bus differs */}
             <LiveRenderer
               payload={{
@@ -315,7 +365,7 @@ export const OutputPreview: React.FC = () => {
         </div>
 
         {/* Center: Transition Action */}
-        <div className="w-full flex justify-center shrink-0">
+        <div className={`${isSideBySide ? 'shrink-0' : 'w-full shrink-0'} flex justify-center`}>
           <Button
             variant="primary"
             size="sm"
@@ -327,8 +377,10 @@ export const OutputPreview: React.FC = () => {
           </Button>
         </div>
 
-        {/* Bottom: Live Display */}
-        <div className="w-full flex flex-col items-center shrink-0">
+        {/* Bottom / Right: Live Display */}
+        <div
+          className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
+        >
           <div className="w-full text-center mb-2xs flex items-center justify-center gap-2xs">
             <span className={`h-1.5 w-1.5 rounded-full ${liveDotClass}`} />
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
@@ -336,7 +388,9 @@ export const OutputPreview: React.FC = () => {
             </span>
           </div>
           <div
-            className={`w-full max-w-[260px] aspect-video bg-black border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
+            data-testid="live-monitor-box"
+            style={monitorBoxStyle}
+            className={`${monitorBoxSizeClass} bg-black border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden transition-all duration-fast ${liveRingClass}`}
           >
             <LiveRenderer
               payload={{
