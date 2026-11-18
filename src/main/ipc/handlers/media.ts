@@ -669,7 +669,7 @@ export function registerMediaHandlers(): void {
             title: 'Select Directory to Search for Missing Media'
           })
           if (result.canceled || result.filePaths.length === 0) {
-            return { relinkedCount: 0 }
+            return { relinkedCount: 0, relinkedItems: [] }
           }
           targetDir = result.filePaths[0]
         }
@@ -685,7 +685,7 @@ export function registerMediaHandlers(): void {
         }
 
         if (missingItems.length === 0) {
-          return { relinkedCount: 0 }
+          return { relinkedCount: 0, relinkedItems: [] }
         }
 
         const fileMap = new Map<string, string>()
@@ -708,6 +708,7 @@ export function registerMediaHandlers(): void {
         await scanDir(targetDir)
 
         let relinkedCount = 0
+        const relinkedItems: Array<{ id: string; oldPath: string; newPath: string }> = []
         const thumbnailDir = path.join(app.getPath('userData'), 'media', 'thumbnails')
         await fs.mkdir(thumbnailDir, { recursive: true })
 
@@ -737,11 +738,12 @@ export function registerMediaHandlers(): void {
               audioProbeError: topologyFields.audioProbeError,
               updatedAt: new Date()
             })
+            relinkedItems.push({ id: item.id, oldPath: item.filePath, newPath: matchedPath })
             relinkedCount++
           }
         }
 
-        return { relinkedCount }
+        return { relinkedCount, relinkedItems }
       },
       z.tuple([pathSchema.optional()])
     )

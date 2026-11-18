@@ -33,7 +33,7 @@ export function SongDocumentPanel({ panelId }: SongDocumentPanelProps): React.JS
     async (
       songData: Parameters<React.ComponentProps<typeof SongEditor>['onSave']>[0],
       tags: string[],
-      options?: { songId: string; usedContentVersion: boolean }
+      options?: { songId: string; usedContentVersion: boolean; versionId?: string | null }
     ): Promise<void> => {
       if (!sessionId) return
       await saveSongDocumentSession(sessionId, songData, tags, options, toast)

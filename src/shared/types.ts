@@ -78,6 +78,10 @@ export interface ProjectItem {
   songVersionId?: string | null
   /** Default at agenda prepare is pinned (VRS-172). */
   songVersionPolicy?: 'pinned' | 'follow_latest'
+  /** Library slide deck id when this agenda item was prepared from the slide library. */
+  librarySlideId?: string | null
+  /** Library media item id when this agenda item was prepared from the media library. */
+  libraryMediaId?: string | null
 }
 
 // --- Slides ---

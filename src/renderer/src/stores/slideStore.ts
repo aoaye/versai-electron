@@ -125,6 +125,17 @@ export const useSlideStore = create<SlideState>((set, get) => ({
       }
       const res = await window.api.slides.update(id, updateData)
       if (res.success) {
+        const { reconcileAgendaDeckUpdate } = await import('../agenda/reconcileAgendaWithLibrary')
+        reconcileAgendaDeckUpdate(
+          res.data ?? {
+            id,
+            title,
+            content,
+            category: category ?? 'General',
+            createdAt: new Date(),
+            updatedAt: new Date()
+          }
+        )
         await get().fetchSlides()
       }
     } catch (err) {

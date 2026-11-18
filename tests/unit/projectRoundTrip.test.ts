@@ -26,6 +26,8 @@ const scriptureItem: ProjectItem = {
   mediaType: 'image',
   loop: false,
   preload: 'auto',
+  librarySlideId: 'deck-lib-1',
+  libraryMediaId: 'media-lib-1',
   scriptureSelection: {
     translationId: 'KJV',
     segments: [{ bookNumber: 43, bookName: 'John', chapter: 3, start: 16, end: 16 }]

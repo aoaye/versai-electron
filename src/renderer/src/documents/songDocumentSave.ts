@@ -8,6 +8,7 @@ import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { useSongStore } from '../stores/songStore'
 import { adoptSongSession, getSongForSession, isSongSessionNew } from './songDocumentAdapter'
 import { updateDocumentPanelTitle } from '../workspace/documentPanelDock'
+import { reconcileAgendaSongUpdate } from '../agenda/reconcileAgendaWithLibrary'
 
 export interface SongDocumentSaveToast {
   (message: string, variant: 'success' | 'danger'): void
@@ -24,7 +25,7 @@ export async function saveSongDocumentSession(
     isFavorite: boolean
   },
   tags: string[],
-  options: { songId: string; usedContentVersion: boolean } | undefined,
+  options: { songId: string; usedContentVersion: boolean; versionId?: string | null } | undefined,
   toast: SongDocumentSaveToast
 ): Promise<boolean> {
   const store = useDocumentWorkspaceStore.getState()
@@ -52,12 +53,13 @@ export async function saveSongDocumentSession(
         name: t,
         createdAt: new Date()
       })),
-      latestVersionId: null
+      latestVersionId: options.versionId ?? existingSong?.latestVersionId ?? null
     }
     adoptSongSession(sessionId, saved)
     store.adoptSessionResource(sessionId, { kind: 'song', resourceId: saved.id }, saved.title)
     store.setSessionDirty(sessionId, false)
     updateDocumentPanelTitle(sessionId, saved.title)
+    await reconcileAgendaSongUpdate(saved, { respectPinnedPolicy: false })
     toast(
       wasNew ? `Created song "${songData.title}"` : `Updated song "${songData.title}"`,
       'success'
@@ -148,6 +150,7 @@ export async function saveSongDocumentSession(
   store.updateSessionTitle(sessionId, updatedSong.title)
   store.setSessionDirty(sessionId, false)
   updateDocumentPanelTitle(sessionId, updatedSong.title)
+  await reconcileAgendaSongUpdate(updatedSong, { respectPinnedPolicy: false })
   toast(`Updated song "${songData.title}"`, 'success')
   return true
 }

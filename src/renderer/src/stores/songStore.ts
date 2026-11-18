@@ -247,20 +247,6 @@ export const useSongStore = create<SongState>((set, get) => ({
       filtered = filtered.filter((s) => s.tags.some((t) => t.id === selectedTagId))
     }
 
-    // Client-side title/artist/tag refine for tag-name matches when not using FTS-only path...
-    // Tag names are not in FTS; if query looks like a tag, also include tag matches from full list.
-    if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase().trim()
-      const tagMatches = songs.filter(
-        (s) =>
-          s.tags.some((t) => t.name.toLowerCase().includes(query)) &&
-          !filtered.some((f) => f.id === s.id)
-      )
-      if (tagMatches.length > 0) {
-        filtered = [...filtered, ...tagMatches]
-      }
-    }
-
     if (sortBy === 'title') {
       filtered.sort((a, b) => a.title.localeCompare(b.title))
     } else if (sortBy === 'artist') {

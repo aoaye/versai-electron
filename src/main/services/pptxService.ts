@@ -180,6 +180,10 @@ function buildSlidesFromImagesAndText(
       transition: 'fade',
       transitionDuration: 500,
       textColor: '#ffffff',
+      roleContent: {
+        title: slideTitle,
+        body: textData?.body || ''
+      },
       ...({
         title: slideTitle,
         body: textData?.body || ''

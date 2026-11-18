@@ -1,7 +1,7 @@
 ### CLN-12 — Link Agenda items to Library resources & unify Search/PPTX
 
 **Epic:** Consolidation & Clean-up (Wave 4)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-01
 **Blocks:** None
 
@@ -17,6 +17,6 @@ Agenda items copy `slidesByItemId` or raw `filePath` strings without propagating
 
 ### Acceptance criteria
 
-- [ ] Editing a song/deck or relinking media in the library updates referencing agenda items.
-- [ ] Single OOXML PPTX parser and single generic document controller exist.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] Editing a song/deck or relinking media in the library updates referencing agenda items.
+- [x] Single OOXML PPTX parser and single generic document controller exist.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.

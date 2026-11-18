@@ -71,6 +71,7 @@ export function buildDeckAgendaItem(input: {
   now: number
   title: string
   content: string | null | undefined
+  librarySlideId?: string | null
 }): AgendaAddPlan {
   const itemId = `presentation-${input.now}`
   const parsed = parseSlideDeckContent(input.content, {
@@ -80,14 +81,17 @@ export function buildDeckAgendaItem(input: {
     id: itemId,
     title: input.title,
     type: 'presentation',
-    loop: parsed.loop
+    loop: parsed.loop,
+    librarySlideId: input.librarySlideId ?? null
   }
   return { item, slides: parsed.slides, insert: 'after-active', select: 'always' }
 }
 
 export function buildMediaAgendaItem(input: {
   now: number
-  media: Pick<MediaInfo, 'title' | 'filePath' | 'mediaType' | 'loop' | 'preload'>
+  media: Pick<MediaInfo, 'title' | 'filePath' | 'mediaType' | 'loop' | 'preload'> & {
+    id?: string | null
+  }
 }): AgendaAddPlan {
   const item: ProjectItem = {
     id: `media-${input.now}`,
@@ -96,7 +100,8 @@ export function buildMediaAgendaItem(input: {
     filePath: input.media.filePath,
     mediaType: input.media.mediaType,
     loop: input.media.loop !== null ? !!input.media.loop : input.media.mediaType === 'background',
-    preload: input.media.preload || 'auto'
+    preload: input.media.preload || 'auto',
+    libraryMediaId: input.media.id ?? null
   }
   return { item, slides: [], insert: 'after-active', select: 'always' }
 }

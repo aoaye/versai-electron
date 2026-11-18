@@ -2,46 +2,32 @@
  * Per-session Slide Deck Editor handles and close prompts (VRS-200).
  */
 
-import type {
-  DocumentCloseDecision,
-  DocumentCommandState,
-  DocumentSessionId
-} from '../../../shared/documentSession'
+import type { DocumentCloseDecision, DocumentSessionId } from '../../../shared/documentSession'
+import {
+  createDocumentController,
+  type DocumentClosePromptFn,
+  type DocumentEditorSessionHandle
+} from './createDocumentController'
 
-export interface SlideDeckEditorSessionHandle {
-  save: () => Promise<boolean>
-  undo: () => boolean
-  redo: () => boolean
-  isDirty: () => boolean
-  getCommandState: () => DocumentCommandState
-}
+export type SlideDeckEditorSessionHandle = DocumentEditorSessionHandle
 
-const handles = new Map<DocumentSessionId, SlideDeckEditorSessionHandle>()
-
-type ClosePromptFn = (
-  sessionId: DocumentSessionId,
-  title: string,
-  isDirty: boolean
-) => Promise<DocumentCloseDecision>
-
-let closePrompt: ClosePromptFn | null = null
+const controller = createDocumentController<SlideDeckEditorSessionHandle>()
 
 export function registerSlideDeckEditorHandle(
   sessionId: DocumentSessionId,
   handle: SlideDeckEditorSessionHandle | null
 ): void {
-  if (handle) handles.set(sessionId, handle)
-  else handles.delete(sessionId)
+  controller.registerHandle(sessionId, handle)
 }
 
 export function getSlideDeckEditorHandle(
   sessionId: DocumentSessionId
 ): SlideDeckEditorSessionHandle | null {
-  return handles.get(sessionId) ?? null
+  return controller.getHandle(sessionId)
 }
 
-export function registerSlideDeckClosePrompt(fn: ClosePromptFn | null): void {
-  closePrompt = fn
+export function registerSlideDeckClosePrompt(fn: DocumentClosePromptFn | null): void {
+  controller.registerClosePrompt(fn)
 }
 
 export async function promptSlideDeckDocumentClose(
@@ -49,13 +35,9 @@ export async function promptSlideDeckDocumentClose(
   title: string,
   isDirty: boolean
 ): Promise<DocumentCloseDecision> {
-  void sessionId
-  if (!isDirty) return 'discarded'
-  if (!closePrompt) return 'cancelled'
-  return closePrompt(sessionId, title, isDirty)
+  return controller.promptClose(sessionId, title, isDirty)
 }
 
 export function resetSlideDeckDocumentController(): void {
-  handles.clear()
-  closePrompt = null
+  controller.reset()
 }

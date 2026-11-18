@@ -124,7 +124,8 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
       const plan = buildDeckAgendaItem({
         now: Date.now(),
         title: deck.title,
-        content: deck.content
+        content: deck.content,
+        librarySlideId: deck.id
       })
       commitAgendaPlan(plan, captureCommitDeps())
       toast(`Added "${deck.title}" to Agenda`, 'success')

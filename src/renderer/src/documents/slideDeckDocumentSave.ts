@@ -12,6 +12,7 @@ import {
   refreshSlideDeckSession
 } from './slideDeckDocumentAdapter'
 import { updateDocumentPanelTitle } from '../workspace/documentPanelDock'
+import { reconcileAgendaDeckUpdate } from '../agenda/reconcileAgendaWithLibrary'
 
 export interface SlideDeckDocumentSaveToast {
   (message: string, variant: 'success' | 'danger'): void
@@ -77,6 +78,7 @@ export async function saveSlideDeckDocumentSession(
     store.updateSessionTitle(sessionId, deckTitle)
     store.setSessionDirty(sessionId, false)
     updateDocumentPanelTitle(sessionId, deckTitle)
+    reconcileAgendaDeckUpdate(updatedDeck)
     return true
   } catch (err) {
     console.error('Failed to save slide deck:', err)

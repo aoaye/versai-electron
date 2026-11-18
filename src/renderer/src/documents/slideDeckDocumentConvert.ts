@@ -12,6 +12,7 @@ import { useDocumentWorkspaceStore } from '../stores/documentWorkspaceStore'
 import { useSlideStore } from '../stores/slideStore'
 import { refreshSlideDeckSession } from './slideDeckDocumentAdapter'
 import { updateDocumentPanelTitle } from '../workspace/documentPanelDock'
+import { reconcileAgendaDeckUpdate } from '../agenda/reconcileAgendaWithLibrary'
 
 export interface SlideDeckConvertToast {
   (message: string, variant: 'success' | 'danger'): void
@@ -64,6 +65,12 @@ export async function convertSlideDeckToNative(
     await useSlideStore.getState().fetchSlides()
 
     const updatedRes = await window.api.slides.getById(deck.id)
+    const reconciledDeck =
+      updatedRes.success && updatedRes.data
+        ? updatedRes.data
+        : { ...deck, content: payload, updatedAt: new Date() }
+    reconcileAgendaDeckUpdate(reconciledDeck)
+
     if (updatedRes.success && updatedRes.data && options.sessionId) {
       refreshSlideDeckSession(options.sessionId, updatedRes.data)
       const store = useDocumentWorkspaceStore.getState()
