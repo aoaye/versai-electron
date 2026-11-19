@@ -15,7 +15,7 @@ export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
   <div className="flex flex-col gap-md">
     <div className="flex flex-col gap-2xs">
       <h3 className="text-sm font-bold text-text-primary">{title}</h3>
-      <p className="text-[11px] text-text-muted leading-relaxed">{description}</p>
+      <p className="text-xs text-text-muted leading-relaxed">{description}</p>
     </div>
     <div className="flex flex-col gap-md">{children}</div>
   </div>

@@ -110,7 +110,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                       setManualSection(section.id)
                       setSearchQuery('')
                     }}
-                    className={`w-full justify-start h-auto px-sm py-2xs text-[11px] font-semibold ${
+                    className={`w-full justify-start px-sm text-xs font-semibold ${
                       isActive ? '' : 'text-text-secondary hover:bg-background-tertiary/70'
                     }`}
                     data-testid={`settings-nav-${section.id}`}
@@ -130,7 +130,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
           {noMatches ? (
             <div className="flex flex-col items-center justify-center py-xl text-center gap-2xs">
               <p className="text-sm font-semibold text-text-primary">No settings matched</p>
-              <p className="text-[11px] text-text-muted">
+              <p className="text-xs text-text-muted">
                 Try another keyword - e.g. OBS, chroma, startup, shortcuts.
               </p>
             </div>

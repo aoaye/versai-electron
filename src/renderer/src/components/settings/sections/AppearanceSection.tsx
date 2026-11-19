@@ -43,7 +43,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
     >
       <SettingsRow id="operator-theme" visible={show('operator-theme')}>
         <label className="text-xs font-semibold text-text-secondary">Operator Theme</label>
-        <p className="text-[10px] text-text-muted mb-2xs">
+        <p className="text-2xs text-text-muted mb-2xs">
           Light, dark, or follow the system. The title-bar toggle stays available for quick
           switching.
         </p>
@@ -62,7 +62,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
 
       <SettingsRow id="church-logo" visible={show('church-logo')}>
         <label className="text-xs font-semibold text-text-secondary">Church Logo (Logo Mode)</label>
-        <p className="text-[10px] text-text-muted mb-2xs">
+        <p className="text-2xs text-text-muted mb-2xs">
           Shown on audience, stage, stream, and preview when Logo mode is active. VersAI logo is
           used until you upload one.
         </p>
@@ -93,11 +93,11 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
             </Button>
           </div>
           {hasCustomLogo ? (
-            <p className="text-[10px] text-text-muted font-mono truncate" title={churchLogoPath}>
+            <p className="text-2xs text-text-muted font-mono truncate" title={churchLogoPath}>
               {churchLogoPath}
             </p>
           ) : (
-            <p className="text-[10px] text-text-muted italic">Using VersAI default logo</p>
+            <p className="text-2xs text-text-muted italic">Using VersAI default logo</p>
           )}
         </div>
       </SettingsRow>
@@ -106,7 +106,7 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
         <label className="text-xs font-semibold text-text-secondary">
           Default Presentation Font
         </label>
-        <p className="text-[10px] text-text-muted mb-2xs">
+        <p className="text-2xs text-text-muted mb-2xs">
           Default for song and slide text on outputs when a slide does not override typography.
           Scripture style stays separate.
         </p>

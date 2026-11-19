@@ -209,7 +209,7 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-xs border-b border-border-subtle pb-2xs">
         <div className="min-w-0">
           <h2 className="truncate text-xs font-bold text-text-primary">Archive</h2>
-          <p className="text-[9px] text-text-muted">
+          <p className="text-2xs text-text-muted">
             Browse, search, and inspect retained services. Opening or searching Archive never
             changes Preview or Live.
           </p>
@@ -218,9 +218,9 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => setLibraryDrawerOpen((v) => !v)}
-            className={`h-auto rounded-sm border px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide ${
+            className={`border font-semibold ${
               libraryDrawerOpen
                 ? 'border-action-primary/50 bg-action-primary/10 text-action-primary'
                 : 'border-border-subtle text-text-secondary hover:border-border-strong hover:bg-transparent'
@@ -234,9 +234,9 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => void refreshBrowse()}
-            className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
+            className="border border-border-subtle font-semibold text-text-secondary hover:border-border-strong hover:bg-transparent"
             aria-label="Refresh archived services"
             data-testid="archive-refresh-browse"
           >
@@ -246,9 +246,9 @@ export function ArchiveWorkspace({ onClose }: ArchiveWorkspaceProps): React.Reac
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="xs"
               onClick={onClose}
-              className="h-auto rounded-sm border border-border-subtle px-2xs py-[1px] text-[9px] font-semibold uppercase tracking-wide text-text-secondary hover:border-border-strong hover:bg-transparent"
+              className="border border-border-subtle font-semibold text-text-secondary hover:border-border-strong hover:bg-transparent"
               aria-label="Close Archive workspace"
               data-testid="archive-workspace-close"
             >

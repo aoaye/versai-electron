@@ -78,7 +78,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
                     {item.label}
                   </span>
                   {item.description ? (
-                    <span className="text-[10px] font-normal leading-snug text-text-muted">
+                    <span className="text-2xs font-normal leading-snug text-text-muted">
                       {item.description}
                     </span>
                   ) : null}
