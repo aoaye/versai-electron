@@ -5,7 +5,7 @@ import {
   type ArchiveRetrievalCapabilityPolicy,
   type ArchiveRetrievalGateReportLike,
   type ArchiveRetrievalThresholds
-} from '../../../src/shared/serviceArchive'
+} from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates'
 
 const policyPath = join(
   __dirname,

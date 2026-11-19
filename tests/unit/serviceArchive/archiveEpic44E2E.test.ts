@@ -47,18 +47,17 @@ import {
 } from '../../../src/db/repositories/archiveCollectionsRepository'
 import { ensureArchiveChunksFtsTable } from '../../../src/db/archiveFts'
 import { eq } from 'drizzle-orm'
+import { archiveService, finalizeArchive } from '../../../src/shared/serviceArchive'
 import {
-  archiveService,
   evaluateArchiveEpic44Gates,
-  finalizeArchive,
   type Epic44VerificationReport
-} from '../../../src/shared/serviceArchive'
-import { evaluateArchiveRetrievalGates } from '../../../src/shared/serviceArchive/archiveRetrievalGates/evaluateGates'
+} from '../../../tests/harnesses/serviceArchive/archiveEpic44Gates'
+import { evaluateArchiveRetrievalGates } from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/evaluateGates'
 import type {
   ArchiveRetrievalCapabilityPolicy,
   ArchiveRetrievalGateReportLike,
   ArchiveRetrievalThresholds
-} from '../../../src/shared/serviceArchive/archiveRetrievalGates/types'
+} from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/types'
 import { hashArchiveText } from '../../../src/shared/serviceArchive/chunker'
 import type { ArchiveSourceDocument } from '../../../src/shared/serviceArchive/ingestTypes'
 import {

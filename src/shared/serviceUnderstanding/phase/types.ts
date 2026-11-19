@@ -1,8 +1,8 @@
 import { z } from 'zod'
-import { SERVICE_PHASES, type ServicePhaseLabel } from '../replay/types'
+import { SERVICE_PHASES, type ServicePhaseLabel } from '../types'
 
-/** Re-export closed phase set — single source of truth remains replay/types. */
-export { SERVICE_PHASES, NAMED_SERVICE_PHASES, type ServicePhaseLabel } from '../replay/types'
+/** Re-export closed phase set — single source of truth lives in `serviceUnderstanding/types`. */
+export { SERVICE_PHASES, NAMED_SERVICE_PHASES, type ServicePhaseLabel } from '../types'
 
 export const PHASE_RECOGNIZER_VERSION = 'phase-recognizer-v1' as const
 export const PHASE_RECOGNIZER_FEATURE_ID = 'service-understanding' as const

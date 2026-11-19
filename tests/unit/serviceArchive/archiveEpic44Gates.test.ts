@@ -20,17 +20,19 @@ import {
   EPIC44_ARCHIVE_CAPABILITY_RECORD,
   EPIC44_PACKAGED_OS_IDS,
   evaluateArchiveEpic44Gates,
-  type ArchiveRetrievalCapabilityPolicy,
-  type ArchiveRetrievalGateEvaluationResult,
-  type ArchiveRetrievalGateReportLike,
-  type ArchiveRetrievalThresholds,
   type Epic44CapabilityPolicy,
   type Epic44PackagedOsId,
   type Epic44PlatformRecord,
   type Epic44Thresholds,
   type Epic44VerificationReport
-} from '../../../src/shared/serviceArchive'
-import { evaluateArchiveRetrievalGates } from '../../../src/shared/serviceArchive/archiveRetrievalGates/evaluateGates'
+} from '../../../tests/harnesses/serviceArchive/archiveEpic44Gates'
+import type {
+  ArchiveRetrievalCapabilityPolicy,
+  ArchiveRetrievalGateEvaluationResult,
+  ArchiveRetrievalGateReportLike,
+  ArchiveRetrievalThresholds
+} from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates'
+import { evaluateArchiveRetrievalGates } from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/evaluateGates'
 import { platformRecordFromShape } from '../../../scripts/archive-retrieval-benchmark/src/epic44/aggregator'
 
 const epic44PolicyPath = join(

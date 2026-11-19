@@ -29,7 +29,7 @@ import {
   type TimelineOverrideKind
 } from '../../shared/serviceUnderstanding/timeline'
 export type { BuildTimelineResult } from '../../shared/serviceUnderstanding/timeline'
-import type { ServicePhaseLabel } from '../../shared/serviceUnderstanding/replay/types'
+import type { ServicePhaseLabel } from '../../shared/serviceUnderstanding/types'
 import { clockGapIntervalsFromMappings } from '../../shared/serviceClockMapping'
 import * as clockMappingRepository from './clockMappingRepository'
 import * as serviceEventRepository from './serviceEventRepository'

@@ -3,13 +3,13 @@ import {
   MUSICAL_SECTION_MAX_EVIDENCE_PER_POLL,
   MUSICAL_SECTION_STRATEGY,
   createSafeMusicalSectionEvidenceProvider,
-  evaluateMusicalSectionProviderGates,
   isMusicalSectionStrategySelected,
   noopMusicalSectionEvidenceProvider,
   sanitizeMusicalSectionEvidence,
   type MusicalSectionEvidence,
   type MusicalSectionEvidenceProvider
 } from '../../../src/shared/lyricTracking/evidence'
+import { evaluateMusicalSectionProviderGates } from '../../../tests/harnesses/lyricTracking/evidence/evaluateMusicalSectionProviderGates'
 import { createLexicalEvidenceMatcher } from '../../../src/shared/lyricTracking/evidence'
 import { createAdaptiveLyricTracker } from '../../../src/shared/lyricTracking/tracker/adaptiveLyricTracker'
 import { buildLyricsSlidesAndTracking } from '../../../src/shared/lyricTracking/buildLyricTrackingDocument'

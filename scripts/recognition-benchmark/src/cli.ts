@@ -7,12 +7,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evaluateRecognitionGates } from '../../../src/shared/speakerRecognition/recognitionGates/evaluateGates'
+import { evaluateRecognitionGates } from '../../../tests/harnesses/speakerRecognition/recognitionGates/evaluateGates'
 import type {
   SpeakerRecognitionCapabilityPolicy,
   SpeakerRecognitionGateReportLike,
   SpeakerRecognitionThresholds
-} from '../../../src/shared/speakerRecognition/recognitionGates/types'
+} from '../../../tests/harnesses/speakerRecognition/recognitionGates/types'
 import { SELECTED_SPEAKER_RECOGNITION_PROFILE } from '../../../src/shared/speakerRecognition/recognitionProfile'
 import { buildSyntheticCorpus, stableStringify } from './corpus'
 import { runRecognitionHarness } from './harness'

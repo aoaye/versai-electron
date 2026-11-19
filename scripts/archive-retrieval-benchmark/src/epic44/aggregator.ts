@@ -22,12 +22,12 @@ import type {
   Epic44PlatformRecord,
   Epic44PlatformRecordShape,
   Epic44VerificationReport
-} from '../../../../src/shared/serviceArchive/archiveEpic44Gates/types'
-import { EPIC44_PACKAGED_OS_IDS } from '../../../../src/shared/serviceArchive/archiveEpic44Gates/types'
+} from '../../../../tests/harnesses/serviceArchive/archiveEpic44Gates/types'
+import { EPIC44_PACKAGED_OS_IDS } from '../../../../tests/harnesses/serviceArchive/archiveEpic44Gates/types'
 import type {
   ArchiveRetrievalGateEvaluationResult,
   ArchiveRetrievalGateReportLike
-} from '../../../../src/shared/serviceArchive/archiveRetrievalGates/types'
+} from '../../../../tests/harnesses/serviceArchive/archiveRetrievalGates/types'
 
 export interface Epic44AggregatorOptions {
   retrieval: ArchiveRetrievalGateReportLike | null

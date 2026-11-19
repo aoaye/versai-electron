@@ -1,18 +1,20 @@
 import {
   cosineSimilarity01,
   createFixedVectorPhaseEmbeddingScorer,
-  createPhaseRecognizerV1,
   disabledPhaseEmbeddingScorer,
   scoreTranscriptSegment,
   scoreTranscriptWithEmbedding,
-  ServicePhaseRecognizerAdapter,
   normalizePhaseEmbeddingKey
 } from '../../../../src/shared/serviceUnderstanding/phase'
+import {
+  createPhaseRecognizerV1,
+  ServicePhaseRecognizerAdapter
+} from '../../../../tests/harnesses/serviceUnderstanding/phase/adapter'
 import {
   replayFixtureCase,
   buildSyntheticCorpus,
   stableStringify
-} from '../../../../src/shared/serviceUnderstanding/replay'
+} from '../../../../tests/harnesses/serviceUnderstanding/replay'
 
 function unit(x: number, y = 0): Float32Array {
   return new Float32Array([x, y])

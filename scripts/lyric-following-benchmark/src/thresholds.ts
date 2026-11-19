@@ -8,8 +8,8 @@ import {
   type LyricFollowingAggregate,
   type LyricFollowingReport,
   type LyricFollowingScenarioClass
-} from '../../../src/shared/lyricTracking/replay/types.ts'
-import { lyricFollowingReportSchema } from '../../../src/shared/lyricTracking/replay/report.ts'
+} from '../../../tests/harnesses/lyricTracking/replay/types.ts'
+import { lyricFollowingReportSchema } from '../../../tests/harnesses/lyricTracking/replay/report.ts'
 
 const minimumsSchema = z
   .object({

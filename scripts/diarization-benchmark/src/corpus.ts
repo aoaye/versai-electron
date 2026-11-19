@@ -16,7 +16,7 @@ import type {
   DiarizationMusicCondition,
   DiarizationNoiseCondition,
   DiarizationRoomCondition
-} from '../../../src/shared/speakerDiarization/diarizationGates/types'
+} from '../../../tests/harnesses/speakerDiarization/diarizationGates/types'
 
 export interface DiarizationGoldSegment {
   /** Start time in ms from session start. */

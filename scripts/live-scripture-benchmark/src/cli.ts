@@ -9,7 +9,7 @@ import {
   runLiveScriptureHarness,
   stableStringify,
   LiveScriptureFixtureValidationError
-} from '../../../src/shared/liveSuggestions/replay/index.ts'
+} from '../../../tests/harnesses/liveSuggestions/replay/index.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultOutDir = join(here, '../reports')

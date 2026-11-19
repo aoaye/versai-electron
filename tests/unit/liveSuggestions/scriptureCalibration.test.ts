@@ -12,7 +12,7 @@ import {
   buildSyntheticLiveScriptureCorpus,
   evaluateScriptureCalibration,
   runLiveScriptureHarness
-} from '../../../src/shared/liveSuggestions/replay'
+} from '../../../tests/harnesses/liveSuggestions/replay'
 
 const policyPath = join(
   __dirname,

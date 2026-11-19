@@ -2,10 +2,10 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evaluateLyricFieldCalibration } from '../../../src/shared/lyricTracking/automation/evaluateFieldCalibration.ts'
-import { evaluateLyricAutoSelectGates } from '../../../src/shared/lyricTracking/automation/evaluateLyricAutoSelectGates.ts'
-import { evaluateLyricAutoDisplayGates } from '../../../src/shared/lyricTracking/automation/evaluateLyricAutoDisplayGates.ts'
-import { LYRIC_WORSHIP_CONDITIONS } from '../../../src/shared/lyricTracking/replay/worshipConditions.ts'
+import { evaluateLyricFieldCalibration } from '../../../tests/harnesses/lyricTracking/automation/evaluateFieldCalibration.ts'
+import { evaluateLyricAutoSelectGates } from '../../../tests/harnesses/lyricTracking/automation/evaluateLyricAutoSelectGates.ts'
+import { evaluateLyricAutoDisplayGates } from '../../../tests/harnesses/lyricTracking/automation/evaluateLyricAutoDisplayGates.ts'
+import { LYRIC_WORSHIP_CONDITIONS } from '../../../tests/harnesses/lyricTracking/replay/worshipConditions.ts'
 import {
   LyricFieldManifestValidationError,
   validateLyricFieldCorpusManifest

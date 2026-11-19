@@ -5,7 +5,7 @@ import {
   evaluateCapabilityGates,
   loadDecisionManifest,
   loadThresholdsManifest
-} from '../../../src/shared/structuredGeneration/verification/evaluateCapabilityGates'
+} from '../../../tests/harnesses/structuredGeneration/verification/evaluateCapabilityGates'
 import { loadFixtures, runHarness } from '../../../scripts/structured-generation-spike/src/harness'
 import { parseMatrixEntry } from '../../../scripts/structured-generation-spike/src/schema'
 

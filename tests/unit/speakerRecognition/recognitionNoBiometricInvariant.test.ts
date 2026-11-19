@@ -18,9 +18,9 @@ const REPO_ROOT = path.resolve(__dirname, '../../..')
 
 const FILES_UNDER_REVIEW = [
   'src/shared/speakerRecognition/recognitionProfile.ts',
-  'src/shared/speakerRecognition/recognitionGates/types.ts',
-  'src/shared/speakerRecognition/recognitionGates/evaluateGates.ts',
-  'src/shared/speakerRecognition/recognitionGates/index.ts',
+  'tests/harnesses/speakerRecognition/recognitionGates/types.ts',
+  'tests/harnesses/speakerRecognition/recognitionGates/evaluateGates.ts',
+  'tests/harnesses/speakerRecognition/recognitionGates/index.ts',
   'src/shared/speakerRecognition/index.ts'
 ]
 

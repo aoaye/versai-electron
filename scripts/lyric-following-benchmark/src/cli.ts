@@ -6,12 +6,12 @@ import {
   runLyricFollowingHarness,
   stableStringify,
   type LyricFollowingTrackerId
-} from '../../../src/shared/lyricTracking/replay/harness.ts'
-import { buildSyntheticCorpus } from '../../../src/shared/lyricTracking/replay/fixtures/syntheticCorpus.ts'
+} from '../../../tests/harnesses/lyricTracking/replay/harness.ts'
+import { buildSyntheticCorpus } from '../../../tests/harnesses/lyricTracking/replay/fixtures/syntheticCorpus.ts'
 import {
   FixtureValidationError,
   parseFixtureBundle
-} from '../../../src/shared/lyricTracking/replay/validateFixture.ts'
+} from '../../../tests/harnesses/lyricTracking/replay/validateFixture.ts'
 import { evaluateThresholds, parseThresholds, type LyricFollowingThresholds } from './thresholds.ts'
 import { resolveOutputDirectory } from './outputPaths.ts'
 

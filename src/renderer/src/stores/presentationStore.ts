@@ -26,10 +26,6 @@ export interface PresentationState {
   liveSlideId: string
   previewSource: PresentationPreviewSource | null
   liveTakenFrom: PresentationLiveSnapshot | null
-  countdownDuration: number
-  countdownTimeLeft: number
-  isTimerActive: boolean
-  countdownIntervalId?: ReturnType<typeof setInterval> | null
   autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
   loop: boolean
   setTransientPreviewSlides: (slides: ProjectSlide[]) => void
@@ -46,9 +42,6 @@ export interface PresentationState {
   prevSlide: () => void
   nextPreviewSlide: () => void
   prevPreviewSlide: () => void
-  startTimer: (duration?: number) => void
-  stopTimer: () => void
-  resetTimer: () => void
   setupAutoAdvance: () => void
 }
 
@@ -59,10 +52,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   liveSlideId: '',
   previewSource: null,
   liveTakenFrom: null,
-  countdownDuration: 300,
-  countdownTimeLeft: 300,
-  isTimerActive: false,
-  countdownIntervalId: null,
   autoAdvanceTimeoutId: null,
   loop: true,
   setTransientPreviewSlides: (transientPreviewSlides) => {
@@ -194,42 +183,6 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (currentIndex > 0) {
       set({ activeSlideId: previewSlides[currentIndex - 1].id })
     }
-  },
-  startTimer: (duration) => {
-    const durationSecs = duration ?? get().countdownDuration
-    set({
-      countdownDuration: durationSecs,
-      countdownTimeLeft: durationSecs,
-      isTimerActive: true
-    })
-    const existingInterval = get().countdownIntervalId
-    if (existingInterval) clearInterval(existingInterval)
-
-    const interval = setInterval(() => {
-      const { countdownTimeLeft } = get()
-      if (countdownTimeLeft <= 1) {
-        clearInterval(interval)
-        set({ countdownTimeLeft: 0, isTimerActive: false, countdownIntervalId: null })
-      } else {
-        set({ countdownTimeLeft: countdownTimeLeft - 1 })
-      }
-    }, 1000)
-
-    set({ countdownIntervalId: interval })
-  },
-  stopTimer: () => {
-    const interval = get().countdownIntervalId
-    if (interval) clearInterval(interval)
-    set({ isTimerActive: false, countdownIntervalId: null })
-  },
-  resetTimer: () => {
-    const interval = get().countdownIntervalId
-    if (interval) clearInterval(interval)
-    set({
-      isTimerActive: false,
-      countdownTimeLeft: get().countdownDuration,
-      countdownIntervalId: null
-    })
   },
   setupAutoAdvance: () => {
     const { liveSlides, liveSlideId, autoAdvanceTimeoutId } = get()

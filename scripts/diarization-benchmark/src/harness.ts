@@ -10,7 +10,7 @@ import {
 import type {
   DiarizationAdapterReportRow,
   DiarizationGateReportLike
-} from '../../../src/shared/speakerDiarization/diarizationGates/types'
+} from '../../../tests/harnesses/speakerDiarization/diarizationGates/types'
 import {
   agglomerativeLocalStubAdapter,
   energyVadHeuristicAdapter,

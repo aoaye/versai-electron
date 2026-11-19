@@ -8,7 +8,7 @@
 import type {
   DiarizationAdapterReportRow,
   DiarizationBreakdownRow
-} from '../../../src/shared/speakerDiarization/diarizationGates/types'
+} from '../../../tests/harnesses/speakerDiarization/diarizationGates/types'
 import type { DiarizationGoldSegment, DiarizationSyntheticSession } from './corpus'
 import type { DiarizationPredictedSegment } from './adapters/types'
 import type { DiarizationAdapterRunResult } from './adapters/types'

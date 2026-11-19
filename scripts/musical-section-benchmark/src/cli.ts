@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evaluateMusicalSectionProviderGates } from '../../../src/shared/lyricTracking/evidence/evaluateMusicalSectionProviderGates.ts'
+import { evaluateMusicalSectionProviderGates } from '../../../tests/harnesses/lyricTracking/evidence/evaluateMusicalSectionProviderGates.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const gatesPath = join(here, '../provider-gates.v1.json')

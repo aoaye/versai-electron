@@ -5,7 +5,7 @@ import {
   type DiarizationCapabilityPolicy,
   type DiarizationGateReportLike,
   type DiarizationThresholds
-} from '../../../src/shared/speakerDiarization'
+} from '../../../tests/harnesses/speakerDiarization/diarizationGates'
 
 const policyPath = join(
   __dirname,

@@ -260,6 +260,13 @@
       "when": 1789600000000,
       "tag": "0036_speaker_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1789700000000,
+      "tag": "0037_drop_unused_services",
+      "breakpoints": true
     }
   ]
 }

@@ -12,7 +12,7 @@ import type {
   SpeakerRecognitionBreakdownDimensions,
   SpeakerRecognitionBreakdownRow,
   SpeakerRecognitionProfileId
-} from '../../../src/shared/speakerRecognition/recognitionGates/types'
+} from '../../../tests/harnesses/speakerRecognition/recognitionGates/types'
 import type { RecognitionSyntheticCorpus, RecognitionTrialSample } from './corpus'
 import type {
   RecognitionAdapter,

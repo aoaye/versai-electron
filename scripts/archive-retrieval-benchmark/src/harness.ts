@@ -9,7 +9,7 @@ import {
 import type {
   ArchiveRetrievalAdapterReportRow,
   ArchiveRetrievalGateReportLike
-} from '../../../src/shared/serviceArchive/archiveRetrievalGates/types'
+} from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/types'
 import {
   exactBoundedMatrixAdapter,
   ftsLexicalAdapter,

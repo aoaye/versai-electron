@@ -10,7 +10,7 @@ import {
   type ServiceUnderstandingCapabilityPolicy,
   type ServiceUnderstandingGateReportLike,
   type ServiceUnderstandingThresholds
-} from '../../../../src/shared/serviceUnderstanding/gates'
+} from '../../../../tests/harnesses/serviceUnderstanding/gates'
 import { liveProvisionalEnabled as topicsLive } from '../../../../src/main/serviceUnderstanding/topicDetectionHost'
 import { liveProvisionalEnabled as factsLive } from '../../../../src/main/serviceUnderstanding/serviceFactsHost'
 import { liveProvisionalEnabled as notesLive } from '../../../../src/main/serviceUnderstanding/serviceNotesHost'

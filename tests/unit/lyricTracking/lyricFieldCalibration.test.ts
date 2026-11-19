@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  evaluateLyricFieldCalibration,
-  evaluateLyricAutoSelectGates,
-  evaluateLyricAutoDisplayGates,
   isLyricCapabilityCalibratedPass,
   listApprovedLyricAutomationCapabilities,
   LYRIC_AUTOMATION_CALIBRATION,
-  lyricCapabilityCalibration,
-  validateLyricFieldCorpusManifest
+  lyricCapabilityCalibration
 } from '../../../src/shared/lyricTracking/automation'
-import { LYRIC_WORSHIP_CONDITIONS } from '../../../src/shared/lyricTracking/replay/worshipConditions'
+import { evaluateLyricFieldCalibration } from '../../../tests/harnesses/lyricTracking/automation/evaluateFieldCalibration'
+import { evaluateLyricAutoSelectGates } from '../../../tests/harnesses/lyricTracking/automation/evaluateLyricAutoSelectGates'
+import { evaluateLyricAutoDisplayGates } from '../../../tests/harnesses/lyricTracking/automation/evaluateLyricAutoDisplayGates'
+import { validateLyricFieldCorpusManifest } from '../../../tests/harnesses/lyricTracking/automation/validateCorpusManifest'
+import { LYRIC_WORSHIP_CONDITIONS } from '../../../tests/harnesses/lyricTracking/replay/worshipConditions'
 import { isAutomationEnabled } from '../../../src/shared/liveSuggestions/automation'
 
 const policyPath = join(

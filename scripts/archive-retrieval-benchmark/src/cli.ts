@@ -7,22 +7,22 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evaluateArchiveRetrievalGates } from '../../../src/shared/serviceArchive/archiveRetrievalGates/evaluateGates'
+import { evaluateArchiveRetrievalGates } from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/evaluateGates'
 import type {
   ArchiveRetrievalCapabilityPolicy,
   ArchiveRetrievalGateReportLike,
   ArchiveRetrievalThresholds
-} from '../../../src/shared/serviceArchive/archiveRetrievalGates/types'
+} from '../../../tests/harnesses/serviceArchive/archiveRetrievalGates/types'
 import { ARCHIVE_RETRIEVAL_SELECTED_PROFILE } from '../../../src/shared/serviceArchive/archiveRetrievalProfile'
-import { evaluateArchiveEpic44Gates } from '../../../src/shared/serviceArchive/archiveEpic44Gates/evaluateGates'
+import { evaluateArchiveEpic44Gates } from '../../../tests/harnesses/serviceArchive/archiveEpic44Gates/evaluateGates'
 import type {
   Epic44CapabilityPolicy,
   Epic44PackagedOsId,
   Epic44PlatformRecordShape,
   Epic44Thresholds,
   Epic44VerificationReport
-} from '../../../src/shared/serviceArchive/archiveEpic44Gates/types'
-import { EPIC44_PACKAGED_OS_IDS } from '../../../src/shared/serviceArchive/archiveEpic44Gates/types'
+} from '../../../tests/harnesses/serviceArchive/archiveEpic44Gates/types'
+import { EPIC44_PACKAGED_OS_IDS } from '../../../tests/harnesses/serviceArchive/archiveEpic44Gates/types'
 import { buildAllSyntheticCorpora, stableStringify } from './corpus'
 import { runArchiveRetrievalHarness } from './harness'
 import { buildEpic44VerificationReport, emptyPlatformRecordShape } from './epic44/aggregator'

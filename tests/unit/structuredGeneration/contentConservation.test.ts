@@ -5,7 +5,7 @@ import {
   buildEmptyStructureForConservationTest,
   buildSourceFromFixtureAtoms,
   lyricProposalConservesSource
-} from '../../../src/shared/structuredGeneration/verification/contentConservation'
+} from '../../../tests/harnesses/structuredGeneration/verification/contentConservation'
 import type { LyricFormattingProposal } from '../../../src/shared/structuredGeneration/tasks/lyricFormatting'
 import type { SlideGroupingProposal } from '../../../src/shared/structuredGeneration/tasks/slideGrouping'
 import { loadFixtures } from '../../../scripts/structured-generation-spike/src/harness'

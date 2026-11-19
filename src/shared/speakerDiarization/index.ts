@@ -17,27 +17,6 @@ export {
   type DiarizationSurface
 } from './diarizationProfile'
 export {
-  evaluateDiarizationGates,
-  type DiarizationAdapterReportRow,
-  type DiarizationBreakdownDimensions,
-  type DiarizationBreakdownRow,
-  type DiarizationCapabilityGateResult,
-  type DiarizationCapabilityPolicy,
-  type DiarizationCapabilityPolicyEntry,
-  type DiarizationChannelCondition,
-  type DiarizationEvidenceDesignation,
-  type DiarizationGateEvaluationResult,
-  type DiarizationGateReportLike,
-  type DiarizationLanguageCondition,
-  type DiarizationMusicCondition,
-  type DiarizationNoiseCondition,
-  type DiarizationProceduralGateEntry,
-  type DiarizationProceduralGateResult,
-  type DiarizationProfileThresholds,
-  type DiarizationRoomCondition,
-  type DiarizationThresholds
-} from './diarizationGates'
-export {
   DIARIZATION_RUN_STATUSES,
   DIARIZATION_TURN_SOURCES,
   DIARIZATION_UNKNOWN_CLUSTER_LABEL,

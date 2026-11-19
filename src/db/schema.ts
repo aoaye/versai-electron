@@ -48,30 +48,6 @@ export const songTags = sqliteTable(
   })
 )
 
-// 4. Services Table (Plans and Agendas)
-export const services = sqliteTable('services', {
-  id: text('id').primaryKey(),
-  title: text('title').notNull(),
-  description: text('description'),
-  serviceDate: integer('service_date', { mode: 'timestamp' }),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
-})
-
-// 5. Service Items Table (Entries within a service agenda)
-export const serviceItems = sqliteTable('service_items', {
-  id: text('id').primaryKey(),
-  serviceId: text('service_id')
-    .notNull()
-    .references(() => services.id, { onDelete: 'cascade' }),
-  position: integer('position').notNull(),
-  itemType: text('item_type').notNull(), // 'song' | 'slide' | 'media'
-  itemId: text('item_id'), // Referenced content item ID (nullable)
-  notes: text('notes'),
-  createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull()
-})
-
 // 6. Slides Table (Standalone presentation slides)
 export const slides = sqliteTable('slides', {
   id: text('id').primaryKey(),
