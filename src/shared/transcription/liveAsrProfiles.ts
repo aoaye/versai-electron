@@ -6,12 +6,17 @@ import type {
   TranscriptionPolicy
 } from '../transcription'
 
-export type LiveAsrHypothesisContract = 'cumulative-utterance' | 'sliding-window-merged'
+export type LiveAsrHypothesisContract =
+  | 'streaming-incremental'
+  | 'cumulative-utterance'
+  | 'sliding-window-merged'
 export type LiveAsrConsumerTier = 'unified' | 'display' | 'retrieval'
 
 export const LIVE_TRANSCRIPTION_PROFILE_WINDOW_MS = 2000
 export const LIVE_TRANSCRIPTION_PROFILE_HOP_MS = 1000
 
+const ZIPFORMER_EN_MODEL_ID = 'sherpa-onnx-streaming-zipformer-en-2023-06-26'
+const ZIPFORMER_EN_BACKEND_ID = 'zipformer-en-sherpa'
 const MOONSHINE_BASE_MODEL_ID = 'onnx-community/moonshine-base-ONNX'
 const MOONSHINE_BASE_BACKEND_ID = 'moonshine-base-transformers'
 const MOONSHINE_TINY_MODEL_ID = 'onnx-community/moonshine-tiny-ONNX'
@@ -38,11 +43,26 @@ export interface LiveAsrProfile {
   notes?: string
 }
 
-export const DEFAULT_LIVE_ASR_PROFILE_ID = 'moonshine-base-unified-2000-v1'
+export const DEFAULT_LIVE_ASR_PROFILE_ID = 'zipformer-en-streaming-v1'
 
 const PROFILES: LiveAsrProfile[] = [
   {
     id: DEFAULT_LIVE_ASR_PROFILE_ID,
+    backendId: ZIPFORMER_EN_BACKEND_ID,
+    modelId: ZIPFORMER_EN_MODEL_ID,
+    windowMs: 250,
+    hopMs: 160,
+    minWindowMs: 160,
+    policy: 'windowed',
+    hypothesisContract: 'streaming-incremental',
+    stabilizationPolicyId: 'streaming-direct',
+    consumerTier: 'unified',
+    retrievalDelayMs: 0,
+    hardwareTier: 'unspecified',
+    notes: 'Production default — sherpa-onnx streaming Zipformer EN int8 with Bible hotwords'
+  },
+  {
+    id: 'moonshine-base-unified-2000-v1',
     backendId: MOONSHINE_BASE_BACKEND_ID,
     modelId: MOONSHINE_BASE_MODEL_ID,
     windowMs: LIVE_TRANSCRIPTION_PROFILE_WINDOW_MS,
@@ -138,10 +158,10 @@ export function resolveLiveAsrProfile(profileId?: string): LiveAsrProfile {
 }
 
 export function liveAsrProfileForBackend(
-  backend: LiveTranscriptionBackendId = 'moonshine-base'
+  backend: LiveTranscriptionBackendId = 'zipformer-en'
 ): LiveAsrProfile {
-  if (backend === 'whisper-tiny-en') {
-    return resolveLiveAsrProfile('whisper-tiny-en-unified-2000-v1')
+  if (backend === 'moonshine-base') {
+    return resolveLiveAsrProfile('moonshine-base-unified-2000-v1')
   }
   return resolveLiveAsrProfile(DEFAULT_LIVE_ASR_PROFILE_ID)
 }

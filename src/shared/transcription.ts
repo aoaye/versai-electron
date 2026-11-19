@@ -28,17 +28,22 @@ export const MOONSHINE_TINY_MODEL_ID = 'onnx-community/moonshine-tiny-ONNX'
 /** @deprecated Prefer moonshine-base for live; kept for tests and migration. */
 export const MOONSHINE_TINY_BACKEND_ID = 'moonshine-tiny-transformers'
 
+export const ZIPFORMER_EN_MODEL_ID = 'sherpa-onnx-streaming-zipformer-en-2023-06-26'
+export const ZIPFORMER_EN_BACKEND_ID = 'zipformer-en-sherpa'
+
 export const MOONSHINE_BASE_MODEL_ID = 'onnx-community/moonshine-base-ONNX'
 export const MOONSHINE_BASE_BACKEND_ID = 'moonshine-base-transformers'
 
+/** @deprecated Kept for migration compatibility; removed from LIVE_TRANSCRIPTION_BACKENDS due to RTF >= 1. */
 export const WHISPER_TINY_EN_MODEL_ID = 'Xenova/whisper-tiny.en'
+/** @deprecated Kept for migration compatibility; removed from LIVE_TRANSCRIPTION_BACKENDS due to RTF >= 1. */
 export const WHISPER_TINY_EN_BACKEND_ID = 'whisper-tiny-en-transformers'
 
 /** Longer windows give the decoder more context than the original 500 ms live path. */
 export const LIVE_TRANSCRIPTION_WINDOW_MS = 2000
 export const LIVE_TRANSCRIPTION_HOP_MS = 1000
 
-export const LIVE_TRANSCRIPTION_BACKENDS = ['moonshine-base', 'whisper-tiny-en'] as const
+export const LIVE_TRANSCRIPTION_BACKENDS = ['zipformer-en', 'moonshine-base'] as const
 export type LiveTranscriptionBackendId = (typeof LIVE_TRANSCRIPTION_BACKENDS)[number]
 
 export type TranscriptionPolicy = 'windowed' | 'vad-gated-decode-once'
@@ -112,7 +117,7 @@ export function isLiveTranscriptionBackendId(value: unknown): value is LiveTrans
 }
 
 export function liveTranscriptionProfile(
-  backend: LiveTranscriptionBackendId = 'moonshine-base'
+  backend: LiveTranscriptionBackendId = 'zipformer-en'
 ): Pick<
   TranscriptionConfig,
   | 'modelId'
@@ -148,7 +153,7 @@ export function defaultTranscriptionConfig(
   partial?: Partial<TranscriptionConfig>
 ): TranscriptionConfig {
   const profile = liveAsrProfileForBackend(
-    partial?.backendId === WHISPER_TINY_EN_BACKEND_ID ? 'whisper-tiny-en' : 'moonshine-base'
+    partial?.backendId === MOONSHINE_BASE_BACKEND_ID ? 'moonshine-base' : 'zipformer-en'
   )
   const base = transcriptionConfigFromProfile(profile, partial)
   const windowMs = partial?.windowMs ?? base.windowMs

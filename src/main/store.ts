@@ -73,7 +73,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioVadEnabled: true,
           audioVadSensitivity: 0.35,
           liveTranscriptVisible: true,
-          liveTranscriptionBackend: 'moonshine-base',
+          liveTranscriptionBackend: 'zipformer-en',
           leftPanelOrder: ['service-flow', 'library-browser', 'live-transcript'],
           leftPanelCollapsed: {
             'service-flow': false,

@@ -41,6 +41,8 @@ extraResources:
     to: models/retrieval
   - from: resources/models/vad
     to: models/vad
+  - from: resources/models/asr
+    to: models/asr
 win:
   executableName: temp-scaffold
 nsis:

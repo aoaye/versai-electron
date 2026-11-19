@@ -119,6 +119,25 @@ describe('LocalAgreement-2', () => {
     expect(done.committedText.toLowerCase()).toContain('done')
     expect(done.provisionalTail).toBe('')
   })
+
+  it('commits streaming-direct partials immediately and switches policy cleanly', () => {
+    const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
+    const p1 = stabilizer.ingest(hypothesis('in the book of', 'partial'))
+    expect(p1?.display.committedText).toBe('')
+    expect(p1?.display.provisionalTail).toBe('in the book of')
+
+    const f1 = stabilizer.ingest(hypothesis('in the book of habakkuk', 'final'))
+    expect(f1?.display.committedText).toBe('In the book of habakkuk')
+    expect(f1?.display.provisionalTail).toBe('')
+    expect(f1?.revision).toEqual({
+      previousCommitted: '',
+      committedText: 'In the book of habakkuk'
+    })
+
+    const la2 = stabilizer.setPolicy('local-agreement-2')
+    expect(la2.policyId).toBe('local-agreement-2')
+    expect(la2.display.committedText).toBe('')
+  })
 })
 
 describe('AlignAtt stub', () => {

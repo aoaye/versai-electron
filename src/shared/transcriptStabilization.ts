@@ -1,6 +1,6 @@
 /** Stabilized transcript types (VRS-138). Display vs retrieval tiers; not verse search. */
 
-export type StabilizationPolicyId = 'local-agreement-2' | 'alignatt'
+export type StabilizationPolicyId = 'streaming-direct' | 'local-agreement-2' | 'alignatt'
 
 export interface DisplayTranscript {
   /** Stable prefix. */

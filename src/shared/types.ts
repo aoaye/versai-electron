@@ -443,10 +443,10 @@ export interface AppSettings {
    */
   liveTranscriptVisible?: boolean
   /**
-   * Live ASR backend for operator A/B testing. Default moonshine-base (2000 ms window).
-   * Whisper is slower on many machines — intended for real-world comparison only.
+   * Live ASR backend. Default zipformer-en (streaming sherpa-onnx int8 with Bible hotwords).
+   * Moonshine base (2 s windows) is available as a fallback.
    */
-  liveTranscriptionBackend?: 'moonshine-base' | 'whisper-tiny-en'
+  liveTranscriptionBackend?: 'zipformer-en' | 'moonshine-base'
   /**
    * Local/org policy: preflight defaults to “record this service” when true.
    * Does not start recording by itself. Default false (VRS-141).

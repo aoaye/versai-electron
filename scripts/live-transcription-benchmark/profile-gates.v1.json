@@ -8,6 +8,14 @@
     "sessions": 2
   },
   "profiles": {
+    "zipformer-en-streaming-v1": {
+      "maxWordErrorRate": 0.18,
+      "maxEntityErrorRate": 0.1,
+      "maxP95LatencyMs": 350,
+      "maxSustainedRtf": 0.35,
+      "maxPeakRssBytes": 1610612736,
+      "maxConcurrentRetrievalFrameDeltaMs": 16
+    },
     "moonshine-base-unified-2000-v1": {
       "maxWordErrorRate": 0.18,
       "maxEntityErrorRate": 0.12,

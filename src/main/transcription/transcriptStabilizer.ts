@@ -8,6 +8,7 @@ import {
 import { capitalizeEnglish } from './normalizeEnglish'
 import { createAlignAttStubPolicy } from './policies/alignAttStub'
 import { createLocalAgreement2Policy, type StabilizationPolicy } from './policies/localAgreement2'
+import { createStreamingDirectPolicy } from './policies/streamingDirect'
 import { SlidingWindowHypothesisNormalizer } from './slidingWindowMerger'
 
 export class TranscriptStabilizer {
@@ -34,6 +35,13 @@ export class TranscriptStabilizer {
     this.slidingWindowMerger.reset()
     this.snapshot = emptyStabilizedSnapshot(this.policy.id)
     return this.snapshot
+  }
+
+  setPolicy(policyId: StabilizationPolicyId): StabilizedTranscriptSnapshot {
+    if (this.policy.id !== policyId) {
+      this.policy = createPolicy(policyId, this.stripFillers)
+    }
+    return this.reset()
   }
 
   ingest(hypothesis: TranscriptionHypothesis): StabilizedTranscriptSnapshot | null {
@@ -69,6 +77,7 @@ export class TranscriptStabilizer {
 }
 
 function createPolicy(id: StabilizationPolicyId, stripFillers: boolean): StabilizationPolicy {
+  if (id === 'streaming-direct') return createStreamingDirectPolicy()
   if (id === 'alignatt') return createAlignAttStubPolicy()
   return createLocalAgreement2Policy({ stripFillers })
 }
