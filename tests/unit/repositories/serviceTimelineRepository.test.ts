@@ -1,5 +1,8 @@
 import { eq } from 'drizzle-orm'
 import { analysisRuns, serviceTimelineVersions } from '../../../src/db/schema'
+import * as clockMappingRepository from '../../../src/db/repositories/clockMappingRepository'
+import { audioSampleAdapter } from '../../../src/shared/serviceClockAdapters'
+import { closeAndOpenSegment } from '../../../src/shared/serviceClockMapping'
 import { append, endRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
 import {
   appendOverride,
@@ -153,5 +156,38 @@ describe('serviceTimelineRepository', () => {
       .all()
     expect(versions.filter((v) => v.status === 'CURRENT')).toHaveLength(1)
     expect(versions.filter((v) => v.status === 'SUPERSEDED')).toHaveLength(2)
+  })
+
+  it('materializes GAP / CLOCK_DISCONTINUITY segments from clock_mapping_segments', async () => {
+    const run = await seedEndedRunWithPhases()
+    const seg1 = await clockMappingRepository.appendSegment(
+      audioSampleAdapter({
+        serviceRunId: run.id,
+        sourceId: 'mic',
+        sampleAnchor: 0,
+        sampleRate: 48_000,
+        serviceUsAnchor: 1_000_000
+      })
+    )
+    const { closed, opened } = closeAndOpenSegment(seg1, {
+      closedAtServiceUs: 3_000_000,
+      next: {
+        sourceAnchor: 96_000,
+        serviceUsAnchor: 5_000_000,
+        discontinuityReason: 'SAMPLE_DROP'
+      }
+    })
+    await clockMappingRepository.closeSegment(
+      seg1.id,
+      closed.observationEndUs!,
+      closed.closedAt ?? undefined
+    )
+    await clockMappingRepository.appendSegment(opened)
+
+    const { timeline } = await buildAndPersistTimeline(run.id)
+    const gapSeg = timeline.segments.find((s) => s.kind === 'CLOCK_DISCONTINUITY')
+    expect(gapSeg).toBeDefined()
+    expect(gapSeg?.startServiceUs).toBe(3_000_000)
+    expect(gapSeg?.endServiceUs).toBe(5_000_000)
   })
 })

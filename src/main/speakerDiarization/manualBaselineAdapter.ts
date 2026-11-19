@@ -52,6 +52,7 @@ export const manualBaselineAdapter: DiarizationAdapter = {
     // Whole-recording fallback: no committed transcript → single unknown turn.
     if (input.transcriptSegments.length === 0) {
       const totalUs = totalDurationUs(input)
+      const originUs = input.recording.serviceTimeOriginUs ?? 0
       return {
         clusters: [cluster],
         turns: [
@@ -59,8 +60,8 @@ export const manualBaselineAdapter: DiarizationAdapter = {
             speakerClusterIndex: null,
             source: 'auto',
             transcriptSegmentIds: [],
-            startServiceUs: 0,
-            endServiceUs: totalUs,
+            startServiceUs: originUs,
+            endServiceUs: totalUs != null ? originUs + totalUs : null,
             overlap: false,
             gapAfterUs: null,
             confidence: null,

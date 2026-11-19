@@ -37,6 +37,7 @@ export interface DiarizationRecordingInput {
   readonly channelCount: number
   readonly sampleCount: number
   readonly finalizedAt: string
+  readonly serviceTimeOriginUs?: number
 }
 
 export interface DiarizationAdapterInput {

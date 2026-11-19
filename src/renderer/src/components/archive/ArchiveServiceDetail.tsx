@@ -347,6 +347,9 @@ export function ArchiveServiceDetail({
               suggestions={data.speakerBundle.suggestions}
               persons={data.speakerBundle.persons}
               playbackUri={data.speakerBundle.playbackUri}
+              recordingOriginUs={data.speakerBundle.recordingOriginUs ?? null}
+              recordingSampleRate={data.speakerBundle.recordingSampleRate ?? null}
+              clockMappingSegments={data.speakerBundle.clockMappingSegments}
               selection={null}
               busy={false}
               error={null}

@@ -1,14 +1,15 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
+import type { ClockMappingSegment } from '../../../../shared/serviceClockMapping'
+import { resolveAudioSeekSeconds } from '../../../../shared/serviceClockMapping'
 import type { SpeakerTurn } from '../../../../shared/speakerDiarization'
 import { Button } from '../ui'
 
 export interface SpeakerAudioStripProps {
   playbackUri: string | null
   selectedTurn: SpeakerTurn | null
-}
-
-function usToSeconds(us: number): number {
-  return us / 1_000_000
+  recordingOriginUs?: number | null
+  recordingSampleRate?: number | null
+  clockMappingSegments?: readonly ClockMappingSegment[]
 }
 
 /**
@@ -18,22 +19,45 @@ function usToSeconds(us: number): number {
  */
 export function SpeakerAudioStrip({
   playbackUri,
-  selectedTurn
+  selectedTurn,
+  recordingOriginUs,
+  recordingSampleRate,
+  clockMappingSegments
 }: SpeakerAudioStripProps): React.ReactElement {
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const lastSeekedTurnRef = useRef<string | null>(null)
+  const lastSeekedKeyRef = useRef<string | null>(null)
+  const pendingSeekSecondsRef = useRef<number | null>(null)
+
+  const seekKey =
+    selectedTurn && selectedTurn.startServiceUs != null
+      ? `${playbackUri ?? ''}:${selectedTurn.id}:${selectedTurn.startServiceUs}:${recordingOriginUs ?? 0}`
+      : null
+
+  const targetSeconds = resolveAudioSeekSeconds({
+    targetServiceUs: selectedTurn?.startServiceUs,
+    serviceTimeOriginUs: recordingOriginUs,
+    sampleRate: recordingSampleRate,
+    clockMappingSegments
+  })
+
+  const applySeek = useCallback((): void => {
+    if (!audioRef.current || targetSeconds == null) return
+    try {
+      audioRef.current.currentTime = targetSeconds
+      lastSeekedKeyRef.current = seekKey
+      pendingSeekSecondsRef.current = null
+    } catch {
+      // Wait for loadedmetadata when audio element is not yet ready.
+      pendingSeekSecondsRef.current = targetSeconds
+    }
+  }, [seekKey, targetSeconds])
 
   useEffect(() => {
-    if (!selectedTurn || !audioRef.current) return
-    if (selectedTurn.startServiceUs == null) return
-    if (lastSeekedTurnRef.current === selectedTurn.id) return
-    try {
-      audioRef.current.currentTime = usToSeconds(selectedTurn.startServiceUs)
-      lastSeekedTurnRef.current = selectedTurn.id
-    } catch {
-      // some browsers throw for a not-yet-loaded audio element
-    }
-  }, [selectedTurn])
+    if (!seekKey || targetSeconds == null || !audioRef.current) return
+    if (lastSeekedKeyRef.current === seekKey) return
+    pendingSeekSecondsRef.current = targetSeconds
+    applySeek()
+  }, [applySeek, seekKey, targetSeconds])
 
   if (!playbackUri) {
     return (
@@ -61,6 +85,16 @@ export function SpeakerAudioStrip({
         className="w-full"
         aria-label="Service playback"
         data-testid="speaker-audio-element"
+        onLoadedMetadata={() => {
+          if (pendingSeekSecondsRef.current == null || !audioRef.current) return
+          try {
+            audioRef.current.currentTime = pendingSeekSecondsRef.current
+            lastSeekedKeyRef.current = seekKey
+            pendingSeekSecondsRef.current = null
+          } catch {
+            // ignore
+          }
+        }}
       />
       {selectedTurn && selectedTurn.startServiceUs != null ? (
         <Button
@@ -70,12 +104,7 @@ export function SpeakerAudioStrip({
           className="h-5 shrink-0 px-2xs text-[9px]"
           aria-label="Seek to selected turn"
           data-testid="speaker-audio-seek"
-          onClick={() => {
-            if (!audioRef.current) return
-            if (selectedTurn.startServiceUs == null) return
-            audioRef.current.currentTime = usToSeconds(selectedTurn.startServiceUs)
-            lastSeekedTurnRef.current = selectedTurn.id
-          }}
+          onClick={applySeek}
         >
           Seek
         </Button>

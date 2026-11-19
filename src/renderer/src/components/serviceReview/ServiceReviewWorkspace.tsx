@@ -71,6 +71,9 @@ export function ServiceReviewWorkspace({
   const suggestions = useServiceReviewStore((s) => s.suggestions)
   const persons = useServiceReviewStore((s) => s.persons)
   const speakerPlaybackUri = useServiceReviewStore((s) => s.speakerPlaybackUri)
+  const speakerRecordingOriginUs = useServiceReviewStore((s) => s.speakerRecordingOriginUs)
+  const speakerRecordingSampleRate = useServiceReviewStore((s) => s.speakerRecordingSampleRate)
+  const speakerClockMappingSegments = useServiceReviewStore((s) => s.speakerClockMappingSegments)
   const speakerSelection = useServiceReviewStore((s) => s.speakerSelection)
   const speakerBusy = useServiceReviewStore((s) => s.speakerBusy)
   const speakerError = useServiceReviewStore((s) => s.speakerError)
@@ -382,6 +385,9 @@ export function ServiceReviewWorkspace({
                 suggestions={suggestions}
                 persons={persons}
                 playbackUri={speakerPlaybackUri}
+                recordingOriginUs={speakerRecordingOriginUs}
+                recordingSampleRate={speakerRecordingSampleRate}
+                clockMappingSegments={speakerClockMappingSegments}
                 selection={speakerSelection}
                 busy={speakerBusy}
                 error={speakerError}

@@ -103,4 +103,57 @@ describe('Service Review panel registration smoke (VRS-226)', () => {
     expect(useServiceReviewStore.getState().cancelling).toBe(true)
     expect(api.cancel).toHaveBeenCalledTimes(3)
   })
+
+  it('loadRun discards stale responses if selectedRunId changes mid-flight', async () => {
+    let resolveFirst: ((v: unknown) => void) | null = null
+    const timelineGetCurrent = jest.fn(
+      (runId: string) =>
+        new Promise((resolve) => {
+          if (runId === 'run-a') {
+            resolveFirst = resolve
+          } else {
+            resolve({ success: true, data: null })
+          }
+        })
+    )
+    const emptyList = jest.fn(async () => ({ success: true, data: [] }))
+    const nullGet = jest.fn(async () => ({ success: true, data: null }))
+    ;(window as unknown as { api: Record<string, unknown> }).api = {
+      serviceTimeline: {
+        getCurrent: timelineGetCurrent,
+        listConflicts: emptyList,
+        listOverrides: emptyList
+      },
+      servicePlanActual: {
+        getCurrent: nullGet,
+        listPairs: emptyList,
+        listConflicts: emptyList,
+        listOverrides: emptyList
+      },
+      serviceFacts: { list: emptyList, listConflicts: emptyList, listOverrides: emptyList },
+      serviceTopicDetection: {
+        getCurrent: nullGet,
+        listOccurrences: emptyList,
+        listConflicts: emptyList,
+        listOverrides: emptyList
+      },
+      serviceNotes: { getCurrent: nullGet, listSections: emptyList, listOverrides: emptyList },
+      serviceEvents: { list: emptyList },
+      speakerIdentity: {
+        loadReviewBundle: nullGet,
+        getPlaybackUri: async () => ({ success: true, data: { uri: null } })
+      }
+    }
+
+    useServiceReviewStore.setState({ selectedRunId: 'run-a', timeline: null })
+    const firstLoad = useServiceReviewStore.getState().loadRun('run-a')
+    // User switches to run-b before run-a resolves
+    useServiceReviewStore.setState({ selectedRunId: 'run-b' })
+    resolveFirst!({
+      success: true,
+      data: { id: 'tl-stale', serviceRunId: 'run-a', version: 1, status: 'CURRENT', segments: [] }
+    })
+    await firstLoad
+    expect(useServiceReviewStore.getState().timeline).toBeNull()
+  })
 })

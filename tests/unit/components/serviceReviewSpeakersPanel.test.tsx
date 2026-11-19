@@ -371,4 +371,56 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
       { suggestionId: 'sug-1', participantId: 'part-linked' }
     ])
   })
+
+  it('seeks SpeakerAudioStrip using recordingOriginUs and clamps negative offsets to 0', () => {
+    const turn = makeTurn({ id: 't-origin', startServiceUs: 15_000_000, endServiceUs: 20_000_000 })
+    const { rerender } = render(
+      <ServiceReviewSpeakersPanel
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[turn]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri="local-file:///recording.wav"
+        recordingOriginUs={10_000_000}
+        selection={{ kind: 'turn', id: 't-origin' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    const audio = screen.getByTestId('speaker-audio-element') as HTMLAudioElement
+    expect(audio.currentTime).toBeCloseTo(5.0, 4)
+
+    // Turn before recording origin clamps cleanly to 0
+    const earlyTurn = makeTurn({
+      id: 't-early',
+      startServiceUs: 4_000_000,
+      endServiceUs: 6_000_000
+    })
+    rerender(
+      <ServiceReviewSpeakersPanel
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'unknown')]}
+        turns={[earlyTurn]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri="local-file:///recording.wav"
+        recordingOriginUs={10_000_000}
+        selection={{ kind: 'turn', id: 't-early' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(audio.currentTime).toBe(0)
+  })
 })

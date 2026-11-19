@@ -1,3 +1,7 @@
+import {
+  materializeFactualOccurrences,
+  type FactualMaterializeEvent
+} from '../materializeFactualOccurrences'
 import { mergeFactPolicy, type FactExtractionPolicy } from './policy'
 import {
   FACTS_CONFIG_VERSION,
@@ -6,11 +10,6 @@ import {
   type FactSourceEvent,
   type FactTimelineSegment
 } from './types'
-
-/** Convert event startMs (ms) to service µs — mirrors timeline helper without importing Electron. */
-function serviceUsFromEventStartMs(startMs: number): number {
-  return Math.trunc(startMs * 1000)
-}
 
 function displayedKey(kind: string, resourceId: string, startServiceUs: number): string {
   return `${kind}:${resourceId}:${startServiceUs}`
@@ -102,43 +101,29 @@ export function materializeDisplayedOccurrences(
     })
   }
 
-  for (const segment of timelineSegments) {
-    for (const resource of segment.linkedResources) {
-      if (resource.kind !== 'scripture' && resource.kind !== 'song') continue
-      if (!resource.resourceId) continue
-      const kind = resource.kind === 'scripture' ? 'DISPLAYED_SCRIPTURE' : 'DISPLAYED_SONG'
-      const end =
-        resource.endServiceUs != null && resource.endServiceUs >= resource.startServiceUs
-          ? resource.endServiceUs
-          : resource.startServiceUs
-      upsert({
-        kind,
-        resourceId: resource.resourceId,
-        label: resource.title?.trim() || resource.resourceId,
-        startServiceUs: resource.startServiceUs,
-        endServiceUs: end,
-        eventIds: resource.evidenceEventIds ?? []
-      })
-    }
-  }
+  const materialized = materializeFactualOccurrences({
+    timelineSegments,
+    events: events.filter(
+      (e) => e.eventType === 'AGENDA_ITEM_DISPLAYED'
+    ) as unknown as FactualMaterializeEvent[],
+    pointDisplayDurationUs: 0,
+    includeAgendaSongs: true,
+    includeKinds: ['scripture', 'song']
+  })
 
-  for (const event of events) {
-    if (event.dataLevel !== 'FACTUAL') continue
-    if (event.eventType !== 'AGENDA_ITEM_DISPLAYED') continue
-    const itemType = event.payload.itemType
-    const itemId = event.payload.itemId
-    if (typeof itemId !== 'string' || !itemId) continue
-    if (itemType !== 'scripture' && itemType !== 'song') continue
-    const kind = itemType === 'scripture' ? 'DISPLAYED_SCRIPTURE' : 'DISPLAYED_SONG'
-    const startUs = serviceUsFromEventStartMs(event.startMs)
-    const title = typeof event.payload.title === 'string' ? event.payload.title : itemId
+  for (const item of materialized) {
+    const kind = item.kind === 'scripture' ? 'DISPLAYED_SCRIPTURE' : 'DISPLAYED_SONG'
+    const end =
+      item.endServiceUs != null && item.endServiceUs >= item.startServiceUs
+        ? item.endServiceUs
+        : item.startServiceUs
     upsert({
       kind,
-      resourceId: itemId,
-      label: title.trim() || itemId,
-      startServiceUs: startUs,
-      endServiceUs: startUs,
-      eventIds: [event.id]
+      resourceId: item.resourceId,
+      label: item.title?.trim() || item.resourceId,
+      startServiceUs: item.startServiceUs,
+      endServiceUs: end,
+      eventIds: item.evidenceEventIds
     })
   }
 
