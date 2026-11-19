@@ -135,7 +135,17 @@ export function setStoredWindowState(state: WindowState): void {
 }
 
 export function getAppSettings(): AppSettings {
-  const settings = getStore().get('appSettings')
+  let settings = getStore().get('appSettings')
+  // AI-03: persisted installs still hold the old moonshine/whisper default. Move them to the
+  // streaming Zipformer once; afterwards an explicit Moonshine choice is respected.
+  if (!settings.liveAsrDefaultMigrated) {
+    settings = {
+      ...settings,
+      liveTranscriptionBackend: 'zipformer-en',
+      liveAsrDefaultMigrated: true
+    }
+    getStore().set('appSettings', settings)
+  }
   const panelStates = normalizePanelStates(settings.panelStates)
   const resolved = resolveWorkspaceLayout(settings)
   if (resolved.invalidReason) {

@@ -1,4 +1,5 @@
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 
 export interface TransformersEnvLike {
   cacheDir?: string
@@ -36,6 +37,28 @@ export async function importHuggingfaceTransformers(): Promise<
   const moduleWithEnv = transformers as unknown as { env?: TransformersEnvLike }
   configureTransformersEnv(moduleWithEnv.env)
   return transformers
+}
+
+/**
+ * Delete a model's downloaded files from the userData Transformers cache so the next load
+ * re-downloads them. Returns true when a cache directory was removed. Never touches bundled
+ * (read-only) model directories.
+ */
+export function purgeTransformersModelCache(modelId: string): boolean {
+  const cacheDir = process.env.VERSAI_TRANSFORMERS_CACHE_DIR?.trim()
+  if (!cacheDir || !modelId.trim()) return false
+  const target = join(cacheDir, ...modelId.split('/').filter(Boolean))
+  if (!target.startsWith(cacheDir) || !existsSync(target)) return false
+  rmSync(target, { recursive: true, force: true })
+  return true
+}
+
+/** True for ONNX/protobuf load failures that indicate a truncated or corrupt cached file. */
+export function isCorruptModelLoadError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /Load model from .* failed|system error number|Protobuf parsing failed|invalid data|Unexpected end/i.test(
+    message
+  )
 }
 
 export function wrapTransformersLoadError(
