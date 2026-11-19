@@ -1,5 +1,7 @@
 import {
+  clockGapIntervalsFromMappings,
   closeAndOpenSegment,
+  resolveAudioSeekSeconds,
   serviceUsFromSource,
   sourceFromServiceUs,
   type ClockMappingSegment
@@ -170,5 +172,124 @@ describe('serviceClockMapping converters', () => {
     const result = serviceUsFromSource([seg], 'MEDIA_PTS', 'clip', 90_000)
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.serviceUs).toBe(1_000_000)
+  })
+})
+
+describe('CLN-14 clockGapIntervalsFromMappings & resolveAudioSeekSeconds', () => {
+  it('extracts gap intervals between consecutive AUDIO_SAMPLES segments and ignores non-audio gaps when audio exists', () => {
+    const first = asSegment(
+      audioSampleAdapter({
+        serviceRunId: 'r1',
+        sourceId: 'mic',
+        sampleAnchor: 0,
+        sampleRate: 48_000,
+        serviceUsAnchor: 1_000_000
+      })
+    )
+    const { closed, opened } = closeAndOpenSegment(first, {
+      closedAtServiceUs: 3_000_000,
+      next: {
+        sourceAnchor: 96_000,
+        serviceUsAnchor: 5_000_000,
+        discontinuityReason: 'SAMPLE_DROP'
+      }
+    })
+    const wall = asSegment(
+      wallClockAdapter({
+        serviceRunId: 'r1',
+        sourceId: 'host',
+        epochMsAnchor: 1000,
+        serviceUsAnchor: 0
+      }) as unknown as ReturnType<typeof audioSampleAdapter>,
+      { id: 'wall-1', observationEndUs: 2_000_000 }
+    )
+    const wall2 = asSegment(
+      wallClockAdapter({
+        serviceRunId: 'r1',
+        sourceId: 'host',
+        epochMsAnchor: 4000,
+        serviceUsAnchor: 2_500_000
+      }) as unknown as ReturnType<typeof audioSampleAdapter>,
+      { id: 'wall-2', observationEndUs: 6_000_000 }
+    )
+
+    const gaps = clockGapIntervalsFromMappings([
+      closed,
+      asSegment(opened, { id: 'seg-2' }),
+      wall,
+      wall2
+    ])
+    expect(gaps).toEqual([
+      {
+        startServiceUs: 3_000_000,
+        endServiceUs: 5_000_000,
+        kind: 'CLOCK_DISCONTINUITY',
+        reason: 'SAMPLE_DROP'
+      }
+    ])
+  })
+
+  it('resolves audio seek seconds via AUDIO_SAMPLES clock mapping across origin > 0 and discontinuities', () => {
+    const first = asSegment(
+      audioSampleAdapter({
+        serviceRunId: 'r1',
+        sourceId: 'mic',
+        sampleAnchor: 0,
+        sampleRate: 48_000,
+        serviceUsAnchor: 10_000_000 // recording started 10s into service
+      })
+    )
+    const { closed, opened } = closeAndOpenSegment(first, {
+      closedAtServiceUs: 15_000_000,
+      next: {
+        sourceAnchor: 240_000, // 5s into recording
+        serviceUsAnchor: 17_000_000, // 2s clock gap
+        discontinuityReason: 'SAMPLE_DROP'
+      }
+    })
+    const segments = [closed, asSegment(opened, { id: 'seg-2' })]
+
+    // Target at 18s service time -> 1s after seg-2 anchor (240_000 + 48_000 samples = 288_000 samples / 48_000 = 6.0s)
+    expect(
+      resolveAudioSeekSeconds({
+        targetServiceUs: 18_000_000,
+        serviceTimeOriginUs: 10_000_000,
+        sampleRate: 48_000,
+        clockMappingSegments: segments
+      })
+    ).toBeCloseTo(6.0, 4)
+
+    // Fallback without segments subtracts serviceTimeOriginUs and clamps at 0
+    expect(
+      resolveAudioSeekSeconds({
+        targetServiceUs: 12_500_000,
+        serviceTimeOriginUs: 10_000_000
+      })
+    ).toBeCloseTo(2.5, 6)
+
+    expect(
+      resolveAudioSeekSeconds({
+        targetServiceUs: 5_000_000,
+        serviceTimeOriginUs: 10_000_000
+      })
+    ).toBe(0)
+
+    // Negative / fractional targetServiceUs with AUDIO_SAMPLES mappings and NaN origin do not throw or return NaN
+    expect(
+      resolveAudioSeekSeconds({
+        targetServiceUs: -500.5,
+        serviceTimeOriginUs: Number.NaN,
+        sampleRate: 48_000,
+        clockMappingSegments: segments
+      })
+    ).toBe(0)
+    expect(
+      resolveAudioSeekSeconds({
+        targetServiceUs: 18_000_000.4,
+        serviceTimeOriginUs: 10_000_000,
+        sampleRate: 48_000,
+        clockMappingSegments: segments
+      })
+    ).toBeCloseTo(6.0, 4)
   })
 })

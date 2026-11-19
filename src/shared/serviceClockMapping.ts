@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TimelineClockGapInterval } from './serviceUnderstanding/timeline/types'
 
 /**
  * Integer service-relative microseconds.
@@ -365,4 +366,92 @@ export function closeAndOpenSegment(
     supersedesSegmentId: current.id
   }
   return { closed, opened }
+}
+
+/**
+ * Derive timeline clock gap / discontinuity intervals from persisted
+ * `clock_mapping_segments`. When `AUDIO_SAMPLES` segments exist, derive gaps
+ * from them so auxiliary LTC/MTC dropouts do not punch false gaps into
+ * continuous audio.
+ */
+export function clockGapIntervalsFromMappings(
+  segments: readonly ClockMappingSegment[]
+): TimelineClockGapInterval[] {
+  if (segments.length < 2) return []
+
+  const audioSegments = segments.filter((s) => s.sourceKind === 'AUDIO_SAMPLES')
+  const relevant = audioSegments.length > 0 ? audioSegments : segments
+
+  const bySource = new Map<string, ClockMappingSegment[]>()
+  for (const seg of relevant) {
+    const key = `${seg.sourceKind}:${seg.sourceId}`
+    const list = bySource.get(key)
+    if (list) list.push(seg)
+    else bySource.set(key, [seg])
+  }
+
+  const gaps: TimelineClockGapInterval[] = []
+  for (const group of bySource.values()) {
+    const sorted = [...group].sort((a, b) => a.observationStartUs - b.observationStartUs)
+    for (let i = 1; i < sorted.length; i += 1) {
+      const prev = sorted[i - 1]!
+      const next = sorted[i]!
+      if (prev.observationEndUs != null && next.observationStartUs > prev.observationEndUs) {
+        gaps.push({
+          startServiceUs: prev.observationEndUs,
+          endServiceUs: next.observationStartUs,
+          kind: next.discontinuityReason ? 'CLOCK_DISCONTINUITY' : 'GAP',
+          ...(next.discontinuityReason ? { reason: next.discontinuityReason } : {})
+        })
+      }
+    }
+  }
+
+  return gaps.sort((a, b) => a.startServiceUs - b.startServiceUs || a.endServiceUs - b.endServiceUs)
+}
+
+/**
+ * Convert a service-clock timestamp (µs) into recording-relative playback
+ * seconds. Prefers `AUDIO_SAMPLES` clock mapping segments (honoring offset and
+ * drift via `sourceFromServiceUs`), falling back to `serviceTimeOriginUs`
+ * subtraction. Always clamps to `>= 0`.
+ */
+export function resolveAudioSeekSeconds(params: {
+  targetServiceUs: number | null | undefined
+  serviceTimeOriginUs?: number | null
+  sampleRate?: number | null
+  clockMappingSegments?: readonly ClockMappingSegment[]
+}): number | null {
+  const { targetServiceUs, serviceTimeOriginUs, sampleRate, clockMappingSegments } = params
+  if (targetServiceUs == null || !Number.isFinite(targetServiceUs)) return null
+
+  const normalizedTargetUs = Math.max(0, Math.round(targetServiceUs))
+
+  if (
+    Number.isSafeInteger(normalizedTargetUs) &&
+    clockMappingSegments &&
+    clockMappingSegments.length > 0 &&
+    sampleRate &&
+    Number.isFinite(sampleRate) &&
+    sampleRate > 0
+  ) {
+    const audioSourceIds = new Set(
+      clockMappingSegments.filter((s) => s.sourceKind === 'AUDIO_SAMPLES').map((s) => s.sourceId)
+    )
+    for (const sourceId of audioSourceIds) {
+      const converted = sourceFromServiceUs(
+        clockMappingSegments,
+        'AUDIO_SAMPLES',
+        sourceId,
+        normalizedTargetUs
+      )
+      if (converted.ok) {
+        return Math.max(0, converted.source / sampleRate)
+      }
+    }
+  }
+
+  const origin =
+    serviceTimeOriginUs != null && Number.isFinite(serviceTimeOriginUs) ? serviceTimeOriginUs : 0
+  return Math.max(0, (targetServiceUs - origin) / 1_000_000)
 }

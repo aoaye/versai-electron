@@ -35,7 +35,10 @@ import * as serviceEventRepository from './serviceEventRepository'
 import * as serviceTimelineRepository from './serviceTimelineRepository'
 import * as transcriptRepository from './transcriptRepository'
 import type { ServiceEvent } from '../../shared/serviceEvents'
-import { serviceUsFromEventStartMs } from '../../shared/serviceUnderstanding/timeline'
+import {
+  materializeFactualOccurrences,
+  type FactualMaterializeSegment
+} from '../../shared/serviceUnderstanding/materializeFactualOccurrences'
 
 export interface BuildTopicsOptions {
   /** When true, start/complete an analysis_runs envelope (caller gates on retention). */
@@ -205,51 +208,31 @@ function scripturesFromTimelineLinkedResources(
       : never
     : never
 ): ScriptureTopicOccurrence[] {
-  const out: ScriptureTopicOccurrence[] = []
-  let index = 0
-  for (const segment of segments as Array<{
-    linkedResources: Array<{
-      kind: string
-      resourceId: string
-      title?: string
-      startServiceUs: number
-      endServiceUs: number | null
-    }>
-  }>) {
-    for (const resource of segment.linkedResources) {
-      if (resource.kind !== 'scripture') continue
-      index += 1
-      out.push({
-        id: `scripture-${index}-${resource.resourceId}-${resource.startServiceUs}`,
-        resourceId: resource.resourceId,
-        title: resource.title,
-        startServiceUs: resource.startServiceUs,
-        endServiceUs: resource.endServiceUs
-      })
-    }
-  }
-  return out
+  const materialized = materializeFactualOccurrences({
+    timelineSegments: segments as unknown as readonly FactualMaterializeSegment[],
+    includeKinds: ['scripture']
+  })
+  return materialized.map((resource, idx) => ({
+    id: `scripture-${idx + 1}-${resource.resourceId}-${resource.startServiceUs}`,
+    resourceId: resource.resourceId,
+    title: resource.title,
+    startServiceUs: resource.startServiceUs,
+    endServiceUs: resource.endServiceUs
+  }))
 }
 
 function scripturesFromEvents(events: readonly ServiceEvent[]): ScriptureTopicOccurrence[] {
-  const out: ScriptureTopicOccurrence[] = []
-  let index = 0
-  for (const event of events) {
-    if (event.dataLevel !== 'FACTUAL') continue
-    if (event.eventType !== 'AGENDA_ITEM_DISPLAYED') continue
-    const payload = event.payload as { itemId?: string; itemType?: string; title?: string }
-    if (payload.itemType !== 'scripture' || !payload.itemId) continue
-    const startUs = serviceUsFromEventStartMs(event.startMs)
-    index += 1
-    out.push({
-      id: `scripture-ev-${index}-${payload.itemId}-${startUs}`,
-      resourceId: payload.itemId,
-      title: payload.title,
-      startServiceUs: startUs,
-      endServiceUs: startUs
-    })
-  }
-  return out
+  const materialized = materializeFactualOccurrences({
+    events: events.filter((e) => e.eventType === 'AGENDA_ITEM_DISPLAYED'),
+    includeKinds: ['scripture']
+  })
+  return materialized.map((occ, idx) => ({
+    id: `scripture-ev-${idx + 1}-${occ.resourceId}-${occ.startServiceUs}`,
+    resourceId: occ.resourceId,
+    title: occ.title,
+    startServiceUs: occ.startServiceUs,
+    endServiceUs: occ.endServiceUs
+  }))
 }
 
 async function loadEventsForRun(serviceRunId: string): Promise<ServiceEvent[]> {

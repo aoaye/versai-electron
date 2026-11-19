@@ -34,12 +34,14 @@ import {
   updatePerson
 } from '../../../db/repositories/speakerIdentityRepository'
 import {
+  findFinalizedRecordingForRun,
   getCurrentDiarizationRun,
   getDiarizationSummary,
   getRecordingPlaybackUri,
   listDiarizationClusters,
   listDiarizationTurns
 } from '../../speakerDiarization/speakerDiarizationHost'
+import * as clockMappingRepository from '../../../db/repositories/clockMappingRepository'
 import type { VersaiSpeakerReviewBundle } from '../../../shared/ipc/versaiApi'
 
 const REVIEW_BUNDLE_PERSON_LIMIT = 500
@@ -199,6 +201,8 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
   const allPersons = await listPersons({ includeTombstoned: true })
   const persons = allPersons.slice(0, REVIEW_BUNDLE_PERSON_LIMIT)
   const playbackUri = getRecordingPlaybackUri(serviceRunId)
+  const recording = findFinalizedRecordingForRun(serviceRunId)
+  const clockMappingSegments = await clockMappingRepository.listByRun(serviceRunId)
   return {
     diarizationRun,
     diarizationSummary,
@@ -208,7 +212,10 @@ async function loadReviewBundle(serviceRunId: string): Promise<VersaiSpeakerRevi
     assignments,
     suggestions,
     persons,
-    playbackUri
+    playbackUri,
+    recordingOriginUs: recording?.serviceTimeOriginUs ?? null,
+    recordingSampleRate: recording?.sampleRate ?? null,
+    clockMappingSegments
   }
 }
 

@@ -30,6 +30,8 @@ import {
 } from '../../shared/serviceUnderstanding/timeline'
 export type { BuildTimelineResult } from '../../shared/serviceUnderstanding/timeline'
 import type { ServicePhaseLabel } from '../../shared/serviceUnderstanding/replay/types'
+import { clockGapIntervalsFromMappings } from '../../shared/serviceClockMapping'
+import * as clockMappingRepository from './clockMappingRepository'
 import * as serviceEventRepository from './serviceEventRepository'
 import * as transcriptRepository from './transcriptRepository'
 
@@ -301,17 +303,20 @@ function persistTimelineVersion(input: {
   }
 }
 
-function buildSegmentsFromRun(
+async function buildSegmentsFromRun(
   run: ServiceRun,
   events: readonly ServiceEvent[],
   analysisRunId: string | null
-): ServiceTimelineSegment[] {
+): Promise<ServiceTimelineSegment[]> {
   const { endServiceUs, interrupted } = inferBuildContext(run, events)
   const normalized = events.map(normalizeTimelineSourceEvent)
+  const mappings = await clockMappingRepository.listByRun(run.id)
+  const clockGapIntervals = clockGapIntervalsFromMappings(mappings)
   const segments = buildServiceTimelineSegments({
     events: normalized,
     endServiceUs,
-    interrupted
+    interrupted,
+    clockGapIntervals
   })
   return segments.map((s) => ({ ...s, analysisRunId }))
 }
@@ -351,7 +356,7 @@ export async function buildAndPersistTimeline(
   }
 
   try {
-    const baseSegments = buildSegmentsFromRun(mapRun(run), events, analysisRunId)
+    const baseSegments = await buildSegmentsFromRun(mapRun(run), events, analysisRunId)
     const version = nextVersionNumber(serviceRunId)
     const timeline = persistTimelineVersion({
       serviceRunId,
@@ -540,7 +545,7 @@ export async function regenerateTimeline(
   }
 
   try {
-    const baseSegments = buildSegmentsFromRun(mapRun(run), events, analysisRunId)
+    const baseSegments = await buildSegmentsFromRun(mapRun(run), events, analysisRunId)
     const overrides = listOverridesForRun(serviceRunId)
     const persistedById = loadPersistedSegmentsById(serviceRunId)
     const remapped = remapOverrideTargets(overrides, persistedById, baseSegments)

@@ -35,7 +35,8 @@ import type {
   SuggestionRejectReason
 } from '../../../shared/speakerIdentity'
 
-const BOUNDED_PAGE = 200
+import { loadServiceReviewRunData } from './loadServiceReviewRunData'
+import type { ClockMappingSegment } from '../../../shared/serviceClockMapping'
 
 export type ReviewSelectionSource =
   | 'timeline'
@@ -118,6 +119,9 @@ export interface ServiceReviewState {
   suggestions: SpeakerSuggestion[]
   persons: Person[]
   speakerPlaybackUri: string | null
+  speakerRecordingOriginUs: number | null
+  speakerRecordingSampleRate: number | null
+  speakerClockMappingSegments: ClockMappingSegment[]
   speakerSelection: SpeakerSelection | null
   speakerUndoStack: SpeakerUndoEntry[]
   speakerBusy: boolean
@@ -204,28 +208,6 @@ function hasManualLocked(sections: NoteSection[] | undefined): boolean {
   return sections.some((s) => s.blocks.some((b) => b.kind === 'manual_locked'))
 }
 
-async function listAllBounded<T>(
-  fetchPage: (afterSequence?: number) => Promise<T[]>,
-  getCursor: (item: T, loadedCount: number) => number | undefined
-): Promise<T[]> {
-  const out: T[] = []
-  let after: number | undefined
-  for (let guard = 0; guard < 50; guard += 1) {
-    const page = await fetchPage(after)
-    if (page.length === 0) break
-    out.push(...page)
-    if (page.length < BOUNDED_PAGE) break
-    const cursor = getCursor(page[page.length - 1]!, out.length)
-    if (cursor === undefined) break
-    after = cursor
-  }
-  return out
-}
-
-function sequenceCursor<T extends { sequence?: number }>(item: T, loadedCount: number): number {
-  return typeof item.sequence === 'number' ? item.sequence : loadedCount
-}
-
 export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   selectedRunId: null,
   lastReviewableRun: null,
@@ -254,6 +236,9 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
   suggestions: [],
   persons: [],
   speakerPlaybackUri: null,
+  speakerRecordingOriginUs: null,
+  speakerRecordingSampleRate: null,
+  speakerClockMappingSegments: [],
   speakerSelection: null,
   speakerUndoStack: [],
   speakerBusy: false,
@@ -296,6 +281,9 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       suggestions: [],
       persons: [],
       speakerPlaybackUri: null,
+      speakerRecordingOriginUs: null,
+      speakerRecordingSampleRate: null,
+      speakerClockMappingSegments: [],
       speakerSelection: null,
       speakerUndoStack: [],
       speakerError: null,
@@ -337,102 +325,26 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       speakerError: null
     })
     try {
-      const timelineApi = window.api?.serviceTimeline
-      const alignmentApi = window.api?.servicePlanAlignment
-      const topicApi = window.api?.serviceTopicDetection
-      const factsApi = window.api?.serviceFacts
-      const notesApi = window.api?.serviceNotes
-      const transcriptApi = window.api?.serviceTranscript
-
-      const [timelineRes, noteCurrentRes, noteAcceptedRes, transcriptSessionRes] =
-        await Promise.all([
-          timelineApi?.getCurrent(runId),
-          notesApi?.getCurrent(runId),
-          notesApi?.getAccepted(runId),
-          transcriptApi?.getSessionForRun(runId)
-        ])
-
-      let timelineSegments: ServiceTimelineSegment[] = []
-      if (timelineRes?.success && timelineRes.data) {
-        timelineSegments = await listAllBounded(
-          async (afterSequence) => {
-            const res = await timelineApi!.listSegments(timelineRes.data!.id, {
-              afterSequence,
-              limit: BOUNDED_PAGE
-            })
-            return res.success && res.data ? res.data : []
-          },
-          (_item, loadedCount) => loadedCount
-        )
-      }
-
-      let alignmentPairs: AlignmentPair[] = []
-      const alignmentRes = await alignmentApi?.getCurrent(runId)
-      if (alignmentRes?.success && alignmentRes.data) {
-        alignmentPairs = await listAllBounded(async (afterSequence) => {
-          const res = await alignmentApi!.listPairs(alignmentRes.data!.id, {
-            afterSequence,
-            limit: BOUNDED_PAGE
-          })
-          return res.success && res.data ? res.data : []
-        }, sequenceCursor)
-      }
-
-      let topicOccurrences: TopicOccurrence[] = []
-      const topicRes = await topicApi?.getCurrent(runId)
-      if (topicRes?.success && topicRes.data) {
-        topicOccurrences = await listAllBounded(async (afterSequence) => {
-          const res = await topicApi!.listOccurrences(topicRes.data!.id, {
-            afterSequence,
-            limit: BOUNDED_PAGE
-          })
-          return res.success && res.data ? res.data : []
-        }, sequenceCursor)
-      }
-
-      let factOccurrences: FactOccurrence[] = []
-      const factsRes = await factsApi?.getCurrent(runId)
-      if (factsRes?.success && factsRes.data) {
-        factOccurrences = await listAllBounded(async (afterSequence) => {
-          const res = await factsApi!.listOccurrences(factsRes.data!.id, {
-            afterSequence,
-            limit: BOUNDED_PAGE
-          })
-          return res.success && res.data ? res.data : []
-        }, sequenceCursor)
-      }
-
-      const transcriptSession =
-        transcriptSessionRes?.success && transcriptSessionRes.data
-          ? transcriptSessionRes.data
-          : null
-      let transcriptSegments: TranscriptSegment[] = []
-      if (transcriptSession) {
-        transcriptSegments = await listAllBounded(async (afterSequence) => {
-          const res = await transcriptApi!.listSegments(transcriptSession.id, {
-            afterSequence,
-            limit: BOUNDED_PAGE
-          })
-          return res.success && res.data ? res.data : []
-        }, sequenceCursor)
-      }
+      const data = await loadServiceReviewRunData(runId)
+      if (get().selectedRunId !== runId) return
 
       set({
         loading: false,
-        timelineSegments,
-        alignmentPairs,
-        topicOccurrences,
-        factOccurrences,
-        noteCurrent: noteCurrentRes?.success ? (noteCurrentRes.data ?? null) : null,
-        noteAccepted: noteAcceptedRes?.success ? (noteAcceptedRes.data ?? null) : null,
-        transcriptSession,
-        transcriptSegments,
+        timelineSegments: data.timelineSegments,
+        alignmentPairs: data.alignmentPairs,
+        topicOccurrences: data.topicOccurrences,
+        factOccurrences: data.factOccurrences,
+        noteCurrent: data.noteCurrent,
+        noteAccepted: data.noteAccepted,
+        transcriptSession: data.transcriptSession,
+        transcriptSegments: data.transcriptSegments,
         lastError: null
       })
 
       // Speaker layer (VRS-278) — additive load; never overrides Review data on failure.
       await get().loadSpeakerLayer(runId)
     } catch (err) {
+      if (get().selectedRunId !== runId) return
       set({
         loading: false,
         lastError: err instanceof Error ? err.message : 'Failed to load service review'
@@ -623,6 +535,9 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
           suggestions: [],
           persons: [],
           speakerPlaybackUri: null,
+          speakerRecordingOriginUs: null,
+          speakerRecordingSampleRate: null,
+          speakerClockMappingSegments: [],
           speakerSelection: null,
           speakerUndoStack: [],
           speakerError: null
@@ -640,6 +555,9 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
         suggestions: bundle.suggestions,
         persons: bundle.persons,
         speakerPlaybackUri: bundle.playbackUri,
+        speakerRecordingOriginUs: bundle.recordingOriginUs ?? null,
+        speakerRecordingSampleRate: bundle.recordingSampleRate ?? null,
+        speakerClockMappingSegments: bundle.clockMappingSegments ?? [],
         speakerUndoStack: [],
         speakerSelection: null,
         speakerError: null

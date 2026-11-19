@@ -47,6 +47,7 @@ import {
   resetDiarizationHostForTests,
   scheduleDiarizationForRun
 } from '../../../src/main/speakerDiarization/speakerDiarizationHost'
+import { manualBaselineAdapter } from '../../../src/main/speakerDiarization/manualBaselineAdapter'
 import { listReviewerTurnsForCurrentRun } from '../../../src/db/repositories/diarizationRepository'
 import { speakerTurns } from '../../../src/db/schema'
 
@@ -332,5 +333,24 @@ describe('speakerDiarizationHost (VRS-276)', () => {
     await flushDiarization()
     const current = await getCurrentDiarizationRun(runId)
     expect(current?.status).toBe('COMPLETE')
+  })
+
+  it('manualBaselineAdapter offsets whole-recording fallback by serviceTimeOriginUs', async () => {
+    const res = await manualBaselineAdapter.run({
+      serviceRunId: 'r-origin',
+      recording: {
+        id: 'rec-1',
+        audioPath: 'unused.wav',
+        sampleRate: 48_000,
+        channels: 1,
+        sampleCount: 48_000 * 12,
+        serviceTimeOriginUs: 25_000_000
+      },
+      transcriptSegments: []
+    })
+    expect(res.unavailableReason).toBeUndefined()
+    expect(res.turns).toHaveLength(1)
+    expect(res.turns[0]?.startServiceUs).toBe(25_000_000)
+    expect(res.turns[0]?.endServiceUs).toBe(37_000_000)
   })
 })

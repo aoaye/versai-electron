@@ -484,8 +484,6 @@ export interface VersaiSpeakerDiarizationApi {
   getPlaybackUri: (serviceRunId: string) => Promise<IpcResponse<{ uri: string | null }>>
 }
 
-// -------------------- Reviewed identity (VRS-278) --------------------
-
 export interface VersaiSpeakerReviewBundle {
   diarizationRun: DiarizationRun | null
   diarizationSummary: DiarizationRunSummary | null
@@ -496,6 +494,9 @@ export interface VersaiSpeakerReviewBundle {
   suggestions: SpeakerSuggestion[]
   persons: Person[]
   playbackUri: string | null
+  recordingOriginUs?: number | null
+  recordingSampleRate?: number | null
+  clockMappingSegments?: ClockMappingSegment[]
 }
 
 export interface VersaiCreatePersonInput {

@@ -31,11 +31,10 @@ import {
   type PlanActualAlignmentSummary,
   type PlanActualAlignmentVersion,
   type PlanSnapshot,
-  type PlanSnapshotItem,
-  type PlanSnapshotItemKind
+  type PlanSnapshotItem
 } from '../../shared/serviceUnderstanding/planActual'
 import type { ServiceEvent } from '../../shared/serviceEvents'
-import { serviceUsFromEventStartMs } from '../../shared/serviceUnderstanding/timeline'
+import { materializeFactualOccurrences } from '../../shared/serviceUnderstanding/materializeFactualOccurrences'
 import * as serviceEventRepository from './serviceEventRepository'
 import * as serviceTimelineRepository from './serviceTimelineRepository'
 import * as transcriptRepository from './transcriptRepository'
@@ -214,90 +213,13 @@ async function loadEventsForRun(serviceRunId: string): Promise<ServiceEvent[]> {
  * Derive actual occurrences from FACTUAL resource events when no timeline exists.
  */
 function occurrencesFromEvents(events: readonly ServiceEvent[]): ActualOccurrence[] {
-  type OpenOcc = {
-    kind: PlanSnapshotItemKind
-    resourceId: string
-    title?: string
-    startServiceUs: number
-    endServiceUs: number | null
-    evidenceEventIds: string[]
-  }
-  const openByKey = new Map<string, OpenOcc>()
-  const closed: OpenOcc[] = []
-
-  const closeKey = (key: string, endUs: number, eventId: string): void => {
-    const open = openByKey.get(key)
-    if (!open) return
-    open.endServiceUs = endUs
-    open.evidenceEventIds.push(eventId)
-    closed.push(open)
-    openByKey.delete(key)
-  }
-
-  for (const event of events) {
-    if (event.dataLevel !== 'FACTUAL') continue
-    const startUs = serviceUsFromEventStartMs(event.startMs)
-
-    if (event.eventType === 'SONG_STARTED') {
-      const payload = event.payload as { itemId?: string; title?: string }
-      const resourceId = payload.itemId
-      if (!resourceId) continue
-      const key = `song:${resourceId}`
-      openByKey.set(key, {
-        kind: 'song',
-        resourceId,
-        title: payload.title,
-        startServiceUs: startUs,
-        endServiceUs: null,
-        evidenceEventIds: [event.id]
-      })
-    } else if (event.eventType === 'SONG_ENDED') {
-      const payload = event.payload as { itemId?: string }
-      const resourceId = payload.itemId
-      if (!resourceId) continue
-      closeKey(`song:${resourceId}`, startUs, event.id)
-    } else if (event.eventType === 'AGENDA_ITEM_DISPLAYED') {
-      const payload = event.payload as {
-        itemId?: string
-        itemType?: string
-        title?: string
-      }
-      if (!payload.itemId) continue
-      // Skip song agenda — SONG_* owns song occurrences
-      if (payload.itemType === 'song') continue
-      const kind = (payload.itemType as PlanSnapshotItemKind) || 'other'
-      closed.push({
-        kind: kind === 'song' ? 'other' : kind,
-        resourceId: payload.itemId,
-        title: payload.title,
-        startServiceUs: startUs,
-        endServiceUs: startUs,
-        evidenceEventIds: [event.id]
-      })
-    } else if (event.eventType === 'SLIDE_DISPLAYED') {
-      const payload = event.payload as { slideId?: string; title?: string }
-      if (!payload.slideId) continue
-      closed.push({
-        kind: 'slide',
-        resourceId: payload.slideId,
-        title: payload.title,
-        startServiceUs: startUs,
-        endServiceUs: startUs,
-        evidenceEventIds: [event.id]
-      })
-    }
-  }
-
-  for (const open of openByKey.values()) {
-    closed.push(open)
-  }
-
-  const sorted = closed.sort((a, b) => {
-    if (a.startServiceUs !== b.startServiceUs) return a.startServiceUs - b.startServiceUs
-    return a.resourceId.localeCompare(b.resourceId)
+  const materialized = materializeFactualOccurrences({
+    events,
+    pointDisplayDurationUs: 0,
+    emitOrphanSongEnded: false
   })
 
-  return sorted.map((occ, index) => {
+  return materialized.map((occ, index) => {
     const durationServiceUs =
       occ.endServiceUs != null && occ.endServiceUs >= occ.startServiceUs
         ? occ.endServiceUs - occ.startServiceUs

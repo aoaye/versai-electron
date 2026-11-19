@@ -69,6 +69,9 @@ export interface ServiceReviewSpeakersPanelProps {
   suggestions: SpeakerSuggestion[]
   persons: Person[]
   playbackUri: string | null
+  recordingOriginUs?: number | null
+  recordingSampleRate?: number | null
+  clockMappingSegments?: import('../../../../shared/serviceClockMapping').ClockMappingSegment[]
   selection: { kind: 'turn' | 'cluster'; id: string } | null
   busy: boolean
   error: string | null
@@ -95,6 +98,9 @@ export function ServiceReviewSpeakersPanel({
   suggestions,
   persons,
   playbackUri,
+  recordingOriginUs,
+  recordingSampleRate,
+  clockMappingSegments,
   selection,
   busy,
   error,
@@ -406,7 +412,13 @@ export function ServiceReviewSpeakersPanel({
       ) : null}
 
       <div className="shrink-0 px-xs py-2xs">
-        <SpeakerAudioStrip playbackUri={playbackUri} selectedTurn={selectedTurn} />
+        <SpeakerAudioStrip
+          playbackUri={playbackUri}
+          selectedTurn={selectedTurn}
+          recordingOriginUs={recordingOriginUs}
+          recordingSampleRate={recordingSampleRate}
+          clockMappingSegments={clockMappingSegments}
+        />
       </div>
 
       {editable && actions ? (

@@ -1,7 +1,7 @@
 ### CLN-14 — Unify `ServiceTimeUs` / `clock_mapping_segments` & Archive/Review loaders
 
 **Epic:** Consolidation & Clean-up (Wave 5)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-03
 **Blocks:** None
 
@@ -16,5 +16,5 @@
 
 ### Acceptance criteria
 
-- [ ] Speaker audio seek lands on the exact spoken phrase even when recording started after `t = 0`.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] Speaker audio seek lands on the exact spoken phrase even when recording started after `t = 0`.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.

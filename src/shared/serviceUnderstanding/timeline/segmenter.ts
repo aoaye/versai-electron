@@ -1,5 +1,9 @@
 import { assertServiceClockMs, type ServiceEvent } from '../../serviceEvents'
 import { assertServiceTimeUs } from '../../serviceClockMapping'
+import {
+  materializeFactualOccurrences,
+  type FactualMaterializeEvent
+} from '../materializeFactualOccurrences'
 import { mergeServiceTimelinePolicy, type ServiceTimelinePolicy } from './policy'
 import { resolveServicePhaseTipSequence } from './tipResolution'
 import {
@@ -7,7 +11,6 @@ import {
   type ServiceTimelineSegment,
   type TimelineClockGapInterval,
   type TimelineLinkedResource,
-  type TimelineLinkedResourceKind,
   type TimelineSourceEvent
 } from './types'
 
@@ -91,94 +94,12 @@ function overlaps(
 }
 
 function collectFactualResources(events: readonly TimelineSourceEvent[]): TimelineLinkedResource[] {
-  const resources: TimelineLinkedResource[] = []
-  const openSongs = new Map<string, TimelineLinkedResource>()
-
-  for (const event of events) {
-    if (event.dataLevel !== 'FACTUAL') continue
-
-    if (event.eventType === 'SONG_STARTED') {
-      const payload = event.payload as { itemId: string; title?: string }
-      const resource: TimelineLinkedResource = {
-        kind: 'song',
-        resourceId: payload.itemId,
-        title: payload.title,
-        startServiceUs: event.startServiceUs,
-        endServiceUs: null,
-        evidenceEventIds: [event.id]
-      }
-      openSongs.set(payload.itemId, resource)
-      resources.push(resource)
-      continue
-    }
-
-    if (event.eventType === 'SONG_ENDED') {
-      const payload = event.payload as { itemId: string; title?: string }
-      const open = openSongs.get(payload.itemId)
-      if (open) {
-        open.endServiceUs = event.startServiceUs
-        open.evidenceEventIds = [...open.evidenceEventIds, event.id]
-        if (payload.title && !open.title) open.title = payload.title
-        openSongs.delete(payload.itemId)
-      } else {
-        resources.push({
-          kind: 'song',
-          resourceId: payload.itemId,
-          title: payload.title,
-          startServiceUs: event.startServiceUs,
-          endServiceUs: event.startServiceUs,
-          evidenceEventIds: [event.id]
-        })
-      }
-      continue
-    }
-
-    if (event.eventType === 'AGENDA_ITEM_DISPLAYED') {
-      const payload = event.payload as {
-        itemId: string
-        itemType: string
-        title?: string
-      }
-      const kindMap: Record<string, TimelineLinkedResourceKind | undefined> = {
-        // Songs are owned by SONG_STARTED/ENDED — skip agenda song to avoid duplicates.
-        scripture: 'scripture',
-        presentation: 'presentation'
-      }
-      const kind = kindMap[payload.itemType]
-      if (!kind) continue
-      // Instant display cues are point intervals — not open-ended (would nest under
-      // every later phase). Songs use SONG_STARTED/ENDED for duration.
-      const endUs = event.endServiceUs ?? event.startServiceUs + POINT_DISPLAY_DURATION_US
-      resources.push({
-        kind,
-        resourceId: payload.itemId,
-        title: payload.title,
-        startServiceUs: event.startServiceUs,
-        endServiceUs: endUs,
-        evidenceEventIds: [event.id]
-      })
-      continue
-    }
-
-    if (event.eventType === 'SLIDE_DISPLAYED') {
-      const payload = event.payload as {
-        slideId: string
-        itemId?: string
-        textPreview?: string
-      }
-      const endUs = event.endServiceUs ?? event.startServiceUs + POINT_DISPLAY_DURATION_US
-      resources.push({
-        kind: 'slide',
-        resourceId: payload.slideId,
-        title: payload.textPreview,
-        startServiceUs: event.startServiceUs,
-        endServiceUs: endUs,
-        evidenceEventIds: [event.id]
-      })
-    }
-  }
-
-  return resources
+  return materializeFactualOccurrences({
+    events: events as unknown as FactualMaterializeEvent[],
+    pointDisplayDurationUs: POINT_DISPLAY_DURATION_US,
+    emitOrphanSongEnded: true,
+    includeKinds: ['song', 'scripture', 'presentation', 'slide']
+  }) as TimelineLinkedResource[]
 }
 
 function sortGaps(gaps: readonly TimelineClockGapInterval[]): TimelineClockGapInterval[] {

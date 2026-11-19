@@ -303,7 +303,8 @@ async function runDiarizationOnce(
         sampleRate: recording.sampleRate,
         channelCount: recording.channelCount,
         sampleCount: recording.sampleCount,
-        finalizedAt: recording.finalizedAt ?? new Date().toISOString()
+        finalizedAt: recording.finalizedAt ?? new Date().toISOString(),
+        serviceTimeOriginUs: recording.serviceTimeOriginUs
       },
       transcriptSegments: toAdapterSegments(segments),
       signal: controller.signal,
