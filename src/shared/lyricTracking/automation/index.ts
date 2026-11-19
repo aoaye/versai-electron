@@ -1,7 +1,3 @@
 export * from './capabilityRecord'
-export * from './evaluateFieldCalibration'
-export * from './evaluateLyricAutoSelectGates'
-export * from './evaluateLyricAutoDisplayGates'
-export * from './validateCorpusManifest'
 export * from './lyricAutomationPolicy'
 export * from './lyricAutomationExecutor'

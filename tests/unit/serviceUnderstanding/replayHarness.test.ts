@@ -19,7 +19,7 @@ import {
   validateLocalConsentedFixture,
   type ServiceUnderstandingFixtureBundle,
   type ServiceUnderstandingPrediction
-} from '../../../src/shared/serviceUnderstanding/replay'
+} from '../../../tests/harnesses/serviceUnderstanding/replay'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

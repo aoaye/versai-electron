@@ -7,12 +7,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { evaluateDiarizationGates } from '../../../src/shared/speakerDiarization/diarizationGates/evaluateGates'
+import { evaluateDiarizationGates } from '../../../tests/harnesses/speakerDiarization/diarizationGates/evaluateGates'
 import type {
   DiarizationCapabilityPolicy,
   DiarizationGateReportLike,
   DiarizationThresholds
-} from '../../../src/shared/speakerDiarization/diarizationGates/types'
+} from '../../../tests/harnesses/speakerDiarization/diarizationGates/types'
 import { SELECTED_DIARIZATION_PROFILE } from '../../../src/shared/speakerDiarization/diarizationProfile'
 import { buildSyntheticCorpus, stableStringify } from './corpus'
 import { runDiarizationHarness } from './harness'

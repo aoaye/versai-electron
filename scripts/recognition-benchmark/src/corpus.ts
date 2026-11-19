@@ -22,7 +22,7 @@ import type {
   SpeakerRecognitionNoiseCondition,
   SpeakerRecognitionRoomCondition,
   SpeakerRecognitionSessionAgeCondition
-} from '../../../src/shared/speakerRecognition/recognitionGates/types'
+} from '../../../tests/harnesses/speakerRecognition/recognitionGates/types'
 
 /** Pseudo-embedding dimensionality for the synthetic corpus. */
 export const CORPUS_EMBEDDING_DIM = 32

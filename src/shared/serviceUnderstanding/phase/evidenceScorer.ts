@@ -1,11 +1,11 @@
-import type {
-  ReplayPlanItem,
-  ReplayPlanSnapshot,
-  ReplayServiceEvent,
-  ReplayTranscriptSegment,
-  ServicePhaseLabel
-} from '../replay/types'
-import { NAMED_SERVICE_PHASES } from '../replay/types'
+import {
+  NAMED_SERVICE_PHASES,
+  type ReplayPlanItem,
+  type ReplayPlanSnapshot,
+  type ReplayServiceEvent,
+  type ReplayTranscriptSegment,
+  type ServicePhaseLabel
+} from '../types'
 import type { PhaseEmbeddingScorer } from './embeddingScorer'
 import { disabledPhaseEmbeddingScorer } from './embeddingScorer'
 import type { ServicePhasePolicy } from './policy'

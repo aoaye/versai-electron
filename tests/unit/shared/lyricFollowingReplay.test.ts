@@ -28,7 +28,7 @@ import {
   type LyricFollowingFixtureBundle,
   type LyricFollowingTracker,
   type TrackerPrediction
-} from '../../../src/shared/lyricTracking/replay'
+} from '../../../tests/harnesses/lyricTracking/replay'
 
 const root = join(__dirname, '../../..')
 

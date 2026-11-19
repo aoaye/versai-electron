@@ -7,7 +7,7 @@ import {
   scoreEditSimilarity,
   scoreOrderedTokenOverlap
 } from '../../../src/shared/lyricTracking/evidence'
-import { runLyricFollowingHarness } from '../../../src/shared/lyricTracking/replay'
+import { runLyricFollowingHarness } from '../../../tests/harnesses/lyricTracking/replay'
 
 const LYRICS = `[verse]
 Amazing grace how sweet the sound

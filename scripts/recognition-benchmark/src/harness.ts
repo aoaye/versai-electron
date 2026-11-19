@@ -24,7 +24,7 @@ import {
 import type {
   SpeakerRecognitionAdapterReportRow,
   SpeakerRecognitionGateReportLike
-} from '../../../src/shared/speakerRecognition/recognitionGates/types'
+} from '../../../tests/harnesses/speakerRecognition/recognitionGates/types'
 import {
   enrollmentAggStubAdapter,
   hashEmbeddingStubAdapter,

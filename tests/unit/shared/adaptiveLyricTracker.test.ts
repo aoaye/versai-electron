@@ -4,7 +4,7 @@ import {
   createAdaptiveLyricTracker,
   DEFAULT_LYRIC_TRACKER_POLICY
 } from '../../../src/shared/lyricTracking/tracker'
-import { runLyricFollowingHarness } from '../../../src/shared/lyricTracking/replay'
+import { runLyricFollowingHarness } from '../../../tests/harnesses/lyricTracking/replay'
 
 const LYRICS = `[verse]
 Amazing grace how sweet the sound

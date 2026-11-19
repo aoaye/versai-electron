@@ -1,4 +1,4 @@
-import type { ServicePhaseLabel } from '../replay/types'
+import type { ServicePhaseLabel } from '../types'
 import { mergePhaseCandidates } from './evidenceScorer'
 import { mergeServicePhasePolicy, type ServicePhasePolicy } from './policy'
 import {

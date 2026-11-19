@@ -1,5 +1,5 @@
 import type { ServicePhaseChangedPayload } from '../../serviceEvents'
-import type { ServicePhaseLabel } from '../replay/types'
+import type { ServicePhaseLabel } from '../types'
 import type { ServiceTimelinePolicy } from './policy'
 import { mergeServiceTimelinePolicy } from './policy'
 import type { TimelineSourceEvent } from './types'

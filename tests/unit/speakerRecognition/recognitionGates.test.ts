@@ -5,7 +5,7 @@ import {
   type SpeakerRecognitionCapabilityPolicy,
   type SpeakerRecognitionGateReportLike,
   type SpeakerRecognitionThresholds
-} from '../../../src/shared/speakerRecognition'
+} from '../../../tests/harnesses/speakerRecognition/recognitionGates'
 
 const policyPath = join(
   __dirname,

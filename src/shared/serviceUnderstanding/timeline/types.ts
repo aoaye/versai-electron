@@ -5,10 +5,10 @@ import type {
   ServiceEventSource,
   ServiceEventType
 } from '../../serviceEvents'
-import { SERVICE_PHASES, type ServicePhaseLabel } from '../replay/types'
+import { SERVICE_PHASES, type ServicePhaseLabel } from '../types'
 
-/** Re-export closed phase set — single source of truth remains replay/types. */
-export { SERVICE_PHASES, NAMED_SERVICE_PHASES, type ServicePhaseLabel } from '../replay/types'
+/** Re-export closed phase set — single source of truth lives in `serviceUnderstanding/types`. */
+export { SERVICE_PHASES, NAMED_SERVICE_PHASES, type ServicePhaseLabel } from '../types'
 
 /**
  * Replay-friendly event shape for the segmenter.

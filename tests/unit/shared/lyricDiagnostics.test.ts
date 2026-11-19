@@ -5,7 +5,7 @@ import {
 } from '../../../src/shared/lyricTracking/diagnostics'
 import { createLyricTrackingCoordinator } from '../../../src/shared/lyricTracking/coordinator'
 import { evaluateThresholds } from '../../../scripts/lyric-following-benchmark/src/thresholds'
-import { buildSyntheticCorpus } from '../../../src/shared/lyricTracking/replay/fixtures/syntheticCorpus'
+import { buildSyntheticCorpus } from '../../../tests/harnesses/lyricTracking/replay/fixtures/syntheticCorpus'
 import {
   LYRIC_FOLLOWING_METRICS_VERSION,
   LYRIC_FOLLOWING_REPORT_VERSION,
@@ -17,7 +17,7 @@ import {
   parseLyricFollowingReport,
   runLyricFollowingHarness,
   scoreCase
-} from '../../../src/shared/lyricTracking/replay'
+} from '../../../tests/harnesses/lyricTracking/replay'
 
 describe('lyric diagnostics (VRS-169)', () => {
   it('redacts transcript text by default and includes raw when consented', () => {

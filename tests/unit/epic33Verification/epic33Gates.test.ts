@@ -43,7 +43,7 @@ import {
   type Epic33SixHourRecord,
   type Epic33Thresholds,
   type Epic33VerificationReport
-} from '../../../src/shared/epic33Verification'
+} from '../../../tests/harnesses/epic33Verification'
 
 const epic33PolicyPath = join(
   __dirname,

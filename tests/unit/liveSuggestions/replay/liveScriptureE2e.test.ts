@@ -5,7 +5,7 @@ import {
   parseLiveScriptureFixtureBundle,
   replayLiveScriptureCase,
   runLiveScriptureHarness
-} from '../../../../src/shared/liveSuggestions/replay'
+} from '../../../../tests/harnesses/liveSuggestions/replay'
 
 const gatesPath = join(
   __dirname,

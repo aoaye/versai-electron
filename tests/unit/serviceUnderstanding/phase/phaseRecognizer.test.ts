@@ -1,5 +1,4 @@
 import {
-  createPhaseRecognizerV1,
   createServicePhaseRecognizer,
   matchPhaseFromText,
   mergePhaseCandidates,
@@ -7,9 +6,12 @@ import {
   scoreManualAnchor,
   scoreTranscriptSegment,
   servicePhaseInterpretationSchema,
-  ServicePhaseRecognizerAdapter,
   type PhaseEvidenceSignal
 } from '../../../../src/shared/serviceUnderstanding/phase'
+import {
+  createPhaseRecognizerV1,
+  ServicePhaseRecognizerAdapter
+} from '../../../../tests/harnesses/serviceUnderstanding/phase/adapter'
 import {
   createHeuristicBaselineRecognizer,
   replayFixtureCase,
@@ -17,7 +19,7 @@ import {
   stableStringify,
   buildSyntheticCorpus,
   type ReplayServiceEvent
-} from '../../../../src/shared/serviceUnderstanding/replay'
+} from '../../../../tests/harnesses/serviceUnderstanding/replay'
 
 function lifecycleEvent(
   serviceUs: number,

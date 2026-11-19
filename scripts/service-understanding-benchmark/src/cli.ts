@@ -6,19 +6,19 @@ import {
   runServiceUnderstandingHarness,
   stableStringify,
   type ServiceUnderstandingRecognizerId
-} from '../../../src/shared/serviceUnderstanding/replay/harness.ts'
-import { buildSyntheticCorpus } from '../../../src/shared/serviceUnderstanding/replay/fixtures/syntheticCorpus.ts'
-import { isCiFixturePath } from '../../../src/shared/serviceUnderstanding/replay/localCorpus.ts'
+} from '../../../tests/harnesses/serviceUnderstanding/replay/harness.ts'
+import { buildSyntheticCorpus } from '../../../tests/harnesses/serviceUnderstanding/replay/fixtures/syntheticCorpus.ts'
+import { isCiFixturePath } from '../../../tests/harnesses/serviceUnderstanding/replay/localCorpus.ts'
 import {
   FixtureValidationError,
   parseFixtureBundle
-} from '../../../src/shared/serviceUnderstanding/replay/validateFixture.ts'
-import { evaluateServiceUnderstandingGates } from '../../../src/shared/serviceUnderstanding/gates/evaluateGates.ts'
+} from '../../../tests/harnesses/serviceUnderstanding/replay/validateFixture.ts'
+import { evaluateServiceUnderstandingGates } from '../../../tests/harnesses/serviceUnderstanding/gates/evaluateGates.ts'
 import type {
   ServiceUnderstandingCapabilityPolicy,
   ServiceUnderstandingGateReportLike,
   ServiceUnderstandingThresholds
-} from '../../../src/shared/serviceUnderstanding/gates/types.ts'
+} from '../../../tests/harnesses/serviceUnderstanding/gates/types.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const defaultFixturePath = join(here, '../fixtures/synthetic-corpus.v1.json')

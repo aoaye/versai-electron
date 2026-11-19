@@ -18,24 +18,3 @@ export {
   type SpeakerRecognitionSelectedProfile,
   type SpeakerRecognitionSurface
 } from './recognitionProfile'
-export {
-  evaluateRecognitionGates,
-  type SpeakerRecognitionAdapterReportRow,
-  type SpeakerRecognitionBreakdownDimensions,
-  type SpeakerRecognitionBreakdownRow,
-  type SpeakerRecognitionCapabilityGateResult,
-  type SpeakerRecognitionCapabilityPolicy,
-  type SpeakerRecognitionCapabilityPolicyEntry,
-  type SpeakerRecognitionEvidenceDesignation,
-  type SpeakerRecognitionGateEvaluationResult,
-  type SpeakerRecognitionGateReportLike,
-  type SpeakerRecognitionLanguageCondition,
-  type SpeakerRecognitionMicCondition,
-  type SpeakerRecognitionNoiseCondition,
-  type SpeakerRecognitionProceduralGateEntry,
-  type SpeakerRecognitionProceduralGateResult,
-  type SpeakerRecognitionProfileThresholds,
-  type SpeakerRecognitionRoomCondition,
-  type SpeakerRecognitionSessionAgeCondition,
-  type SpeakerRecognitionThresholds
-} from './recognitionGates'

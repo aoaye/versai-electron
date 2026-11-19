@@ -14,11 +14,11 @@ import {
   type ServicePhaseRecognizerApplyResult,
   type ServicePhaseSnapshot
 } from '../../shared/serviceUnderstanding/phase'
-import type {
-  FactualServiceEventType,
-  ReplayServiceEvent
-} from '../../shared/serviceUnderstanding/replay/types'
-import { FACTUAL_SERVICE_EVENT_TYPES } from '../../shared/serviceUnderstanding/replay/types'
+import {
+  FACTUAL_SERVICE_EVENT_TYPES,
+  type FactualServiceEventType,
+  type ReplayServiceEvent
+} from '../../shared/serviceUnderstanding/types'
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
 import * as transcriptRepository from '../../db/repositories/transcriptRepository'
 import { nowServiceUs } from '../../db/serviceClock'

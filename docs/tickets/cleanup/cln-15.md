@@ -1,7 +1,7 @@
 ### CLN-15 — Prune dead code & move verification harnesses out of `src/shared/`
 
 **Epic:** Consolidation & Clean-up (Wave 5)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-03
 **Blocks:** None
 
@@ -18,5 +18,5 @@
 
 ### Acceptance criteria
 
-- [ ] Production `src/shared/` contains no test-only replay/gate harnesses.
-- [ ] `npm run typecheck`, `npm run lint`, and `npm test` pass.
+- [x] Production `src/shared/` contains no test-only replay/gate harnesses.
+- [x] `npm run typecheck`, `npm run lint`, and `npm test` pass.

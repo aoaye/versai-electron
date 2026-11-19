@@ -8,7 +8,7 @@ import {
   TIMELINE_TASK_ID,
   type TimelineSourceEvent
 } from '../../../../src/shared/serviceUnderstanding/timeline'
-import { stableStringify } from '../../../../src/shared/serviceUnderstanding/replay'
+import { stableStringify } from '../../../../tests/harnesses/serviceUnderstanding/replay'
 import type { ServicePhaseChangedPayload } from '../../../../src/shared/serviceEvents'
 
 function phasePayload(
