@@ -202,7 +202,9 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     translationDisplay: resolvedDisplay(snapshot, profile),
     template: resolvedTemplate(snapshot, 'audience'),
     profile,
-    muteProgramAudio: snapshot.muteAudienceProgramAudio,
+    ...(snapshot.muteAudienceProgramAudio !== undefined
+      ? { muteProgramAudio: snapshot.muteAudienceProgramAudio }
+      : {}),
     playback: snapshot.playback
   }
 }
@@ -307,7 +309,9 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     translationDisplay: resolvedDisplay(snapshot, profile),
     template: resolvedTemplate(snapshot, 'stream'),
     profile,
-    muteProgramAudio: snapshot.muteStreamProgramAudio,
+    ...(snapshot.muteStreamProgramAudio !== undefined
+      ? { muteProgramAudio: snapshot.muteStreamProgramAudio }
+      : {}),
     playback: snapshot.playback
   }
 }

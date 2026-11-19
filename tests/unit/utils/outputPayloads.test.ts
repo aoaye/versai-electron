@@ -88,6 +88,13 @@ describe('output payload builders', () => {
     expect(payload).not.toHaveProperty('currentTime')
   })
 
+  it('forwards muteProgramAudio when provided on snapshot', () => {
+    const audienceMuted = buildAudiencePayload({ ...snapshot, muteAudienceProgramAudio: true })
+    const streamUnmuted = buildStreamPayload({ ...snapshot, muteStreamProgramAudio: false })
+    expect(audienceMuted.muteProgramAudio).toBe(true)
+    expect(streamUnmuted.muteProgramAudio).toBe(false)
+  })
+
   it('stage and stream receive the same template as audience when no override is set', () => {
     const assignments = defaultDisplayTemplateAssignments()
     // Force identical scripture assignment with no per-output override
