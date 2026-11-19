@@ -4,6 +4,7 @@ import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { BUILTIN_TEMPLATE_IDS } from '../../../src/shared/displayTemplates'
 
 function stubApi(): {
@@ -15,8 +16,9 @@ function stubApi(): {
   const audience = { sendSyncPayload: jest.fn() }
   const stage = { sendSyncPayload: jest.fn(), sendRouteSyncPayload: jest.fn() }
   const stream = { sendSyncPayload: jest.fn() }
-  let readyListener: ((info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void) | null =
-    null
+  let readyListener:
+    | ((info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void)
+    | null = null
   window.api = {
     audience,
     stage,
@@ -126,5 +128,55 @@ describe('useOutputPayloadSync', () => {
 
     const payload = api.audience.sendSyncPayload.mock.calls[0][0]
     expect(payload.template.id).toBe(BUILTIN_TEMPLATE_IDS.presentationFullscreen)
+  })
+
+  it('re-syncs Audience muteProgramAudio when audioRouting is toggled in settingsStore', () => {
+    const api = stubApi()
+    const rafQueue: FrameRequestCallback[] = []
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      rafQueue.push(cb)
+      return rafQueue.length
+    })
+    act(() => {
+      useOutputStore.setState({
+        openOutputWindows: { audience: true, stage: false, stream: false }
+      })
+      useSettingsStore.setState({
+        audioRouting: {
+          activeProfileId: 'p1',
+          profiles: [
+            {
+              id: 'p1',
+              name: 'Default',
+              enabled: false,
+              channels: []
+            }
+          ]
+        } as unknown as ReturnType<typeof useSettingsStore.getState>['audioRouting']
+      })
+    })
+
+    renderHook(() => useOutputPayloadSync())
+    expect(api.audience.sendSyncPayload.mock.calls[0][0].muteProgramAudio).toBe(false)
+
+    act(() => {
+      useSettingsStore.setState({
+        audioRouting: {
+          activeProfileId: 'p1',
+          profiles: [
+            {
+              id: 'p1',
+              name: 'Default',
+              enabled: true,
+              channels: []
+            }
+          ]
+        } as unknown as ReturnType<typeof useSettingsStore.getState>['audioRouting']
+      })
+      while (rafQueue.length > 0) rafQueue.shift()?.(0)
+    })
+
+    expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(2)
+    expect(api.audience.sendSyncPayload.mock.calls[1][0].muteProgramAudio).toBe(true)
   })
 })

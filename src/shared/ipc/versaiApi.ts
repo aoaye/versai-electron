@@ -970,6 +970,12 @@ export interface VersaiWindowApi {
   onOutputWindowReady?: (
     callback: (info: { role: 'audience' | 'stage' | 'stream'; routeId?: string }) => void
   ) => () => void
+  getOpenOutputWindows?: () => Promise<
+    IpcResponse<{ audience: boolean; stage: boolean; stream: boolean }>
+  >
+  onOutputWindowsChanged?: (
+    callback: (state: { audience: boolean; stage: boolean; stream: boolean }) => void
+  ) => () => void
 }
 
 export interface VersaiAudienceApi {

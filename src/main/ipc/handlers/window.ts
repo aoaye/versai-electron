@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { getMainWindow } from '../../windowManager'
+import { getMainWindow, getOpenOutputWindows } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
 
 export function registerWindowHandlers(): void {
@@ -39,5 +39,10 @@ export function registerWindowHandlers(): void {
       const win = getMainWindow()
       return win ? win.isMaximized() : false
     })
+  )
+
+  ipcMain.handle(
+    'window:getOpenOutputWindows',
+    wrapHandler(async () => getOpenOutputWindows())
   )
 }

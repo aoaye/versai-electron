@@ -36,6 +36,7 @@ import {
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 import { useStageRuntimeStore } from '../../stores/stageRuntimeStore'
+import { resolveProgramAudioMuteFlags } from '../../outputs/audioOwner'
 
 const formatTime = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)
@@ -65,10 +66,11 @@ export const OutputPreview: React.FC = () => {
     playback,
     livePlayback,
     setPlayback,
-    seekPlayback,
-    togglePlaybackPlaying,
-    togglePlaybackMuted,
-    togglePlaybackLooping
+    setLivePlayback,
+    seekLivePlayback,
+    toggleLivePlaybackPlaying,
+    toggleLivePlaybackMuted,
+    toggleLivePlaybackLooping
   } = useMediaStore()
 
   const liveVideoRef = React.useRef<HTMLVideoElement>(null)
@@ -114,20 +116,28 @@ export const OutputPreview: React.FC = () => {
     role: 'preview' | 'live'
   ): void => {
     const el = e.currentTarget
-    const previewNorm = previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const liveNorm = liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-    const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
 
-    if (role === 'live' && !synced) {
-      // Independent program media — do not bind to the preview clock
-      el.loop = true
-      el.muted = playback.isMuted
-      el.play().catch(() => {})
+    if (role === 'live') {
+      el.loop = livePlayback.isLooping
+      el.muted = Boolean(muteLiveMonitor || livePlayback.isMuted)
+      try {
+        el.currentTime = livePlayback.currentTime
+      } catch {
+        /* ignore */
+      }
+      if (el.duration && !Number.isNaN(el.duration)) {
+        setLivePlayback({ duration: el.duration })
+      }
+      if (livePlayback.isPlaying) {
+        el.play().catch(console.error)
+      } else {
+        el.pause()
+      }
       return
     }
 
     el.loop = playback.isLooping
-    el.muted = role === 'preview' ? true : playback.isMuted
+    el.muted = true
 
     // Resume from shared clock instead of restarting at 0
     try {
@@ -149,22 +159,22 @@ export const OutputPreview: React.FC = () => {
 
   const handleLivePlayPause = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    togglePlaybackPlaying()
+    toggleLivePlaybackPlaying()
   }
 
   const handleLiveMuteToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    togglePlaybackMuted()
+    toggleLivePlaybackMuted()
   }
 
   const handleLiveLoopToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
-    togglePlaybackLooping()
+    toggleLivePlaybackLooping()
   }
 
   const handleLiveSeek = (e: React.ChangeEvent<HTMLInputElement>): void => {
     const val = parseFloat(e.target.value)
-    seekPlayback(val)
+    seekLivePlayback(val)
   }
 
   const {
@@ -176,8 +186,18 @@ export const OutputPreview: React.FC = () => {
     outputs,
     displayTemplates,
     displayTemplateAssignments,
-    secondaryTranslationId
+    secondaryTranslationId,
+    audioRouting
   } = useSettingsStore()
+  const openOutputWindows = useOutputStore((s) => s.openOutputWindows)
+  const activeRoutingProfile = audioRouting?.profiles.find(
+    (p) => p.id === audioRouting.activeProfileId
+  )
+  const { muteLiveMonitor } = resolveProgramAudioMuteFlags({
+    openOutputWindows,
+    audioRoutingEnabled: Boolean(activeRoutingProfile?.enabled),
+    streamBackgroundMode: outputs?.stream?.backgroundMode
+  })
 
   const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
   const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
@@ -416,6 +436,7 @@ export const OutputPreview: React.FC = () => {
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}
               compact
+              muteProgramAudio={muteLiveMonitor}
               onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'live')}
             />
 
@@ -434,9 +455,9 @@ export const OutputPreview: React.FC = () => {
                   size="sm"
                   onClick={handleLivePlayPause}
                   className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
-                  aria-label={playback.isPlaying ? 'Pause' : 'Play'}
+                  aria-label={livePlayback.isPlaying ? 'Pause' : 'Play'}
                 >
-                  {playback.isPlaying ? (
+                  {livePlayback.isPlaying ? (
                     <Pause size={10} weight="fill" />
                   ) : (
                     <Play size={10} weight="fill" />
@@ -447,18 +468,18 @@ export const OutputPreview: React.FC = () => {
                 <input
                   type="range"
                   min={0}
-                  max={playback.duration || 100}
-                  value={playback.currentTime}
+                  max={livePlayback.duration || 100}
+                  value={livePlayback.currentTime}
                   onChange={handleLiveSeek}
                   className="flex-1 h-[3px] rounded-lg appearance-none cursor-pointer bg-white/20 accent-action-primary focus:outline-none"
                   style={{
-                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.2) ${playback.duration ? (playback.currentTime / playback.duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
+                    background: `linear-gradient(to right, var(--color-action-primary, #6366f1) 0%, var(--color-action-primary, #6366f1) ${livePlayback.duration ? (livePlayback.currentTime / livePlayback.duration) * 100 : 0}%, rgba(255,255,255,0.2) ${livePlayback.duration ? (livePlayback.currentTime / livePlayback.duration) * 100 : 0}%, rgba(255,255,255,0.2) 100%)`
                   }}
                 />
 
                 <span className="text-[7px] font-mono text-white/70 select-none">
-                  {formatTime(Math.round(playback.currentTime))}/
-                  {formatTime(Math.round(playback.duration))}
+                  {formatTime(Math.round(livePlayback.currentTime))}/
+                  {formatTime(Math.round(livePlayback.duration))}
                 </span>
 
                 <Button
@@ -467,9 +488,9 @@ export const OutputPreview: React.FC = () => {
                   size="sm"
                   onClick={handleLiveMuteToggle}
                   className="h-auto p-0 text-white hover:text-action-primary hover:bg-transparent"
-                  aria-label={playback.isMuted ? 'Unmute' : 'Mute'}
+                  aria-label={livePlayback.isMuted ? 'Unmute' : 'Mute'}
                 >
-                  {playback.isMuted ? (
+                  {livePlayback.isMuted ? (
                     <SpeakerSimpleSlash size={10} weight="bold" />
                   ) : (
                     <SpeakerSimpleHigh size={10} weight="bold" />
@@ -482,9 +503,11 @@ export const OutputPreview: React.FC = () => {
                   size="sm"
                   onClick={handleLiveLoopToggle}
                   className={`h-auto p-0 hover:bg-transparent ${
-                    playback.isLooping ? 'text-action-primary' : 'text-white/40 hover:text-white'
+                    livePlayback.isLooping
+                      ? 'text-action-primary'
+                      : 'text-white/40 hover:text-white'
                   }`}
-                  aria-label={playback.isLooping ? 'Disable loop' : 'Enable loop'}
+                  aria-label={livePlayback.isLooping ? 'Disable loop' : 'Enable loop'}
                 >
                   <Repeat size={10} weight="bold" />
                 </Button>

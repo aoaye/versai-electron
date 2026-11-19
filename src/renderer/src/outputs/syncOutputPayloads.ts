@@ -21,10 +21,12 @@ import {
 } from '../stores'
 import { useStageRuntimeStore } from '../stores/stageRuntimeStore'
 import { getStageChordContextCache } from './stageChordContextCache'
+import { resolveProgramAudioMuteFlags } from './audioOwner'
 
 /** Push current committed Live payloads to all output windows (incl. Stage routes). */
 export function syncOutputPayloads(): void {
-  const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore.getState()
+  const { isBlackout, isLogoOnly, isClear, liveOutputText, openOutputWindows } =
+    useOutputStore.getState()
   const { liveBackgroundMedia, livePlayback } = useMediaStore.getState()
   const { liveSlideId, liveSlides } = usePresentationStore.getState()
   const runtime = useStageRuntimeStore.getState()
@@ -41,8 +43,17 @@ export function syncOutputPayloads(): void {
     displayTemplateAssignments,
     stageProfiles,
     stageRoutes,
-    secondaryTranslationId
+    secondaryTranslationId,
+    audioRouting
   } = useSettingsStore.getState()
+  const activeRoutingProfile = audioRouting?.profiles.find(
+    (p) => p.id === audioRouting.activeProfileId
+  )
+  const audioFlags = resolveProgramAudioMuteFlags({
+    openOutputWindows,
+    audioRoutingEnabled: Boolean(activeRoutingProfile?.enabled),
+    streamBackgroundMode: outputs?.stream?.backgroundMode
+  })
   const { liveId, items } = useServiceFlowStore.getState()
   const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
   const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
@@ -87,7 +98,9 @@ export function syncOutputPayloads(): void {
     lyricTracking: chordCtx.lyricTracking,
     songStructure: chordCtx.songStructure,
     suggestedSlideId: chordCtx.suggestedSlideId,
-    itemDisplayKey: chordCtx.itemDisplayKey
+    itemDisplayKey: chordCtx.itemDisplayKey,
+    muteAudienceProgramAudio: audioFlags.muteAudience,
+    muteStreamProgramAudio: audioFlags.muteStream
   }
 
   const runtimeSlice = {

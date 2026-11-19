@@ -43,6 +43,7 @@ export default function StreamApp(): React.JSX.Element {
             payload.profile.backgroundMode === 'theme' ? payload.liveBackgroundMedia : ''
         }}
         liveVideoRef={videoRef}
+        muteProgramAudio={Boolean(payload.muteProgramAudio)}
       />
     </div>
   )

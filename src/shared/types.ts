@@ -504,6 +504,12 @@ export interface AppSettings {
   timeCodeDiagnosticsEnabled?: boolean
 }
 
+export interface OpenOutputWindowsState {
+  audience: boolean
+  stage: boolean
+  stream: boolean
+}
+
 export interface AudiencePayload {
   isBlackout: boolean
   isLogoOnly: boolean
@@ -524,6 +530,8 @@ export interface AudiencePayload {
   /** Resolved display template for this output + live content (VRS-118). */
   template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
+  /** True when another window/engine (operator routing or Audience) owns program audio. */
+  muteProgramAudio?: boolean
   playback?: {
     isPlaying: boolean
     currentTime: number
@@ -623,6 +631,8 @@ export interface StreamPayload {
   /** Resolved display template for this output + live content (VRS-118). */
   template: import('./displayTemplates/types').DisplayTemplate
   profile: OutputProfile
+  /** True when another window/engine (operator routing or Audience) owns program audio. */
+  muteProgramAudio?: boolean
   playback?: {
     isPlaying: boolean
     currentTime: number

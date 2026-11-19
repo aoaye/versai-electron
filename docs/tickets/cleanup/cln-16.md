@@ -1,7 +1,7 @@
 ### CLN-16 — Fix Live/Preview Media Playback Sync & Single-Owner Audio Routing
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** In review
 **Blocked by:** None
 **Blocks:** None
 
@@ -37,10 +37,10 @@ Hands-on testing of live video playback revealed two related bugs across `mediaS
 
 ## Acceptance criteria
 
-- [ ] Clicking Mute, Play/Pause, or Loop while a clip is Live updates `livePlayback` and immediately applies to the open Audience window.
-- [ ] With an Audience window open, playing a live video produces exactly one audio stream (zero duplicate/echo audio).
-- [ ] With no Audience/Stream window open (single-screen laptop testing), unmuted live video plays locally through the workspace Live Monitor and responds to Mute/Unmute.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted playback/output unit tests pass.
+- [x] Clicking Mute, Play/Pause, or Loop while a clip is Live updates `livePlayback` and immediately applies to the open Audience window.
+- [x] With an Audience window open, playing a live video produces exactly one audio stream (zero duplicate/echo audio).
+- [x] With no Audience/Stream window open (single-screen laptop testing), unmuted live video plays locally through the workspace Live Monitor and responds to Mute/Unmute.
+- [x] `npm run typecheck`, `npm run lint`, and targeted playback/output unit tests pass.
 
 ## Out of scope
 

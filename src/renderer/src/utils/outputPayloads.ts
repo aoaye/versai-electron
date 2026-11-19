@@ -81,6 +81,8 @@ export interface OutputSnapshot {
   slideNotes?: string | null
   serviceElapsedMs?: number | null
   operatorMessage?: string | null
+  muteAudienceProgramAudio?: boolean
+  muteStreamProgramAudio?: boolean
 }
 
 function activeSlide(snapshot: OutputSnapshot): ProjectSlide | undefined {
@@ -200,6 +202,7 @@ export function buildAudiencePayload(snapshot: OutputSnapshot): AudiencePayload 
     translationDisplay: resolvedDisplay(snapshot, profile),
     template: resolvedTemplate(snapshot, 'audience'),
     profile,
+    muteProgramAudio: snapshot.muteAudienceProgramAudio,
     playback: snapshot.playback
   }
 }
@@ -304,6 +307,7 @@ export function buildStreamPayload(snapshot: OutputSnapshot): StreamPayload {
     translationDisplay: resolvedDisplay(snapshot, profile),
     template: resolvedTemplate(snapshot, 'stream'),
     profile,
+    muteProgramAudio: snapshot.muteStreamProgramAudio,
     playback: snapshot.playback
   }
 }

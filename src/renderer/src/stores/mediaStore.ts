@@ -82,6 +82,19 @@ export interface MediaState {
   togglePlaybackPlaying: () => void
   togglePlaybackMuted: () => void
   togglePlaybackLooping: () => void
+  setLivePlayback: (partial: Partial<MediaPlaybackState>) => void
+  seekLivePlayback: (time: number) => void
+  toggleLivePlaybackPlaying: () => void
+  toggleLivePlaybackMuted: () => void
+  toggleLivePlaybackLooping: () => void
+}
+
+function isPreviewSyncedWithLive(
+  state: Pick<MediaState, 'previewBackgroundMedia' | 'liveBackgroundMedia'>
+): boolean {
+  const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+  const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
+  return !!previewNorm && !!liveNorm && previewNorm === liveNorm
 }
 
 export const useMediaStore = create<MediaState>((set, get) => ({
@@ -539,10 +552,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
   setPlayback: (partial) =>
     set((state) => {
       const nextPlayback = { ...state.playback, ...partial }
-      const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
-      return synced
+      return isPreviewSyncedWithLive(state)
         ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, ...partial } }
         : { playback: nextPlayback }
     }),
@@ -555,10 +565,7 @@ export const useMediaStore = create<MediaState>((set, get) => ({
         currentTime: nextTime,
         seekEpoch: state.playback.seekEpoch + 1
       }
-      const previewNorm = state.previewBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const liveNorm = state.liveBackgroundMedia.replace(/\\/g, '/').toLowerCase()
-      const synced = !!previewNorm && !!liveNorm && previewNorm === liveNorm
-      return synced
+      return isPreviewSyncedWithLive(state)
         ? {
             playback: nextPlayback,
             livePlayback: {
@@ -571,17 +578,84 @@ export const useMediaStore = create<MediaState>((set, get) => ({
     }),
 
   togglePlaybackPlaying: () =>
-    set((state) => ({
-      playback: { ...state.playback, isPlaying: !state.playback.isPlaying }
-    })),
+    set((state) => {
+      const isPlaying = !state.playback.isPlaying
+      const nextPlayback = { ...state.playback, isPlaying }
+      return isPreviewSyncedWithLive(state)
+        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isPlaying } }
+        : { playback: nextPlayback }
+    }),
 
   togglePlaybackMuted: () =>
-    set((state) => ({
-      playback: { ...state.playback, isMuted: !state.playback.isMuted }
-    })),
+    set((state) => {
+      const isMuted = !state.playback.isMuted
+      const nextPlayback = { ...state.playback, isMuted }
+      return isPreviewSyncedWithLive(state)
+        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isMuted } }
+        : { playback: nextPlayback }
+    }),
 
   togglePlaybackLooping: () =>
-    set((state) => ({
-      playback: { ...state.playback, isLooping: !state.playback.isLooping }
-    }))
+    set((state) => {
+      const isLooping = !state.playback.isLooping
+      const nextPlayback = { ...state.playback, isLooping }
+      return isPreviewSyncedWithLive(state)
+        ? { playback: nextPlayback, livePlayback: { ...state.livePlayback, isLooping } }
+        : { playback: nextPlayback }
+    }),
+
+  setLivePlayback: (partial) =>
+    set((state) => {
+      const nextLive = { ...state.livePlayback, ...partial }
+      return isPreviewSyncedWithLive(state)
+        ? { livePlayback: nextLive, playback: { ...state.playback, ...partial } }
+        : { livePlayback: nextLive }
+    }),
+
+  seekLivePlayback: (time) =>
+    set((state) => {
+      const nextTime = Math.max(0, time)
+      const nextLive = {
+        ...state.livePlayback,
+        currentTime: nextTime,
+        seekEpoch: state.livePlayback.seekEpoch + 1
+      }
+      return isPreviewSyncedWithLive(state)
+        ? {
+            livePlayback: nextLive,
+            playback: {
+              ...state.playback,
+              currentTime: nextTime,
+              seekEpoch: state.playback.seekEpoch + 1
+            }
+          }
+        : { livePlayback: nextLive }
+    }),
+
+  toggleLivePlaybackPlaying: () =>
+    set((state) => {
+      const isPlaying = !state.livePlayback.isPlaying
+      const nextLive = { ...state.livePlayback, isPlaying }
+      return isPreviewSyncedWithLive(state)
+        ? { livePlayback: nextLive, playback: { ...state.playback, isPlaying } }
+        : { livePlayback: nextLive }
+    }),
+
+  toggleLivePlaybackMuted: () =>
+    set((state) => {
+      const isMuted = !state.livePlayback.isMuted
+      const nextLive = { ...state.livePlayback, isMuted }
+      return isPreviewSyncedWithLive(state)
+        ? { livePlayback: nextLive, playback: { ...state.playback, isMuted } }
+        : { livePlayback: nextLive }
+    }),
+
+  toggleLivePlaybackLooping: () =>
+    set((state) => {
+      const isLooping = !state.livePlayback.isLooping
+      const nextLive = { ...state.livePlayback, isLooping }
+      return isPreviewSyncedWithLive(state)
+        ? { livePlayback: nextLive, playback: { ...state.playback, isLooping } }
+        : { livePlayback: nextLive }
+    })
 }))

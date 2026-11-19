@@ -2,9 +2,16 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { OutputPreview } from '../../../src/renderer/src/components/workspace/OutputPreview'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
+import { useMediaStore, createDefaultPlayback } from '../../../src/renderer/src/stores/mediaStore'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 
 jest.mock('../../../src/renderer/src/components/workspace/LiveRenderer', () => ({
-  LiveRenderer: () => <div data-testid="mock-live-renderer" />
+  LiveRenderer: (props: { muteProgramAudio?: boolean }) => (
+    <div
+      data-testid="mock-live-renderer"
+      data-mute-program-audio={String(Boolean(props.muteProgramAudio))}
+    />
+  )
 }))
 
 jest.mock('../../../src/renderer/src/components/workspace/OutputManager', () => ({
@@ -103,5 +110,41 @@ describe('OutputPreview responsive monitor layout', () => {
     // Go Live button remains interactive
     await user.click(screen.getByRole('button', { name: 'Go Live' }))
     expect(screen.getAllByTestId('mock-live-renderer')).toHaveLength(2)
+  })
+
+  it('mutes Live Monitor when Audience window is open, unmutes when closed, and toggles livePlayback mute', async () => {
+    const user = userEvent.setup()
+    useMediaStore.setState({
+      previewBackgroundMedia: 'C:/Media/preview.mp4',
+      liveBackgroundMedia: 'C:/Media/live.mp4',
+      playback: createDefaultPlayback(),
+      livePlayback: { ...createDefaultPlayback(), isMuted: true }
+    })
+    useOutputStore.setState({
+      openOutputWindows: { audience: false, stage: false, stream: false }
+    })
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    const renderers = screen.getAllByTestId('mock-live-renderer')
+    expect(renderers[1]).toHaveAttribute('data-mute-program-audio', 'false')
+
+    act(() => {
+      useOutputStore.setState({
+        openOutputWindows: { audience: true, stage: false, stream: false }
+      })
+    })
+    expect(screen.getAllByTestId('mock-live-renderer')[1]).toHaveAttribute(
+      'data-mute-program-audio',
+      'true'
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Unmute' }))
+    expect(useMediaStore.getState().livePlayback.isMuted).toBe(false)
+    expect(useMediaStore.getState().playback.isMuted).toBe(true)
   })
 })
