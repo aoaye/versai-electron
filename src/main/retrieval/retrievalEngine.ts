@@ -153,7 +153,9 @@ export function mapSemanticHitsToVerses(
   }>
 
   const mapped: Array<{ canonicalTextId: string; canonicalVerseId: string; chunkId: string }> = []
+  const matchedIds = new Set<string>()
   for (const row of rows) {
+    matchedIds.add(row.canonicalTextId)
     mapped.push({
       canonicalTextId: row.canonicalTextId,
       canonicalVerseId: row.startVerseId,
@@ -164,6 +166,23 @@ export function mapSemanticHitsToVerses(
         canonicalTextId: row.canonicalTextId,
         canonicalVerseId: row.endVerseId,
         chunkId: row.chunkId
+      })
+    }
+  }
+
+  // Fallback for precomputed VRSI matrices keyed directly by canonical_verses.id
+  // (used when WEB has not been imported into chunks yet).
+  const unmatched = textIds.filter((id) => !matchedIds.has(id))
+  if (unmatched.length > 0) {
+    const fallbackPlaceholders = unmatched.map(() => '?').join(', ')
+    const canonicalRows = sqlite
+      .prepare(`SELECT id FROM canonical_verses WHERE id IN (${fallbackPlaceholders})`)
+      .all(...unmatched) as Array<{ id: string }>
+    for (const row of canonicalRows) {
+      mapped.push({
+        canonicalTextId: row.id,
+        canonicalVerseId: row.id,
+        chunkId: row.id
       })
     }
   }

@@ -34,6 +34,7 @@
     "verify:structured-generation": "npm run spike:structured-generation -- --runtime fake --gate",
     "spike:ndi": "npm --prefix scripts/ndi-benchmark run spike --",
     "benchmark:retrieval": "npm --prefix scripts/retrieval-benchmark run benchmark --",
+    "prebake:retrieval": "node scripts/prebake-retrieval.mjs",
     "benchmark:lyric-following": "npm --prefix scripts/lyric-following-benchmark run benchmark --",
     "benchmark:service-understanding": "npm --prefix scripts/service-understanding-benchmark run benchmark --",
     "benchmark:service-understanding:gates": "npm --prefix scripts/service-understanding-benchmark run benchmark:gates --",

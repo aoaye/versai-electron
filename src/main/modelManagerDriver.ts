@@ -4,6 +4,12 @@ import type { ModelTier } from '../shared/retrieval/types'
 import { defaultArtifactsDir, IndexService } from './retrieval/indexActivation'
 import { ensureIndexForModel } from './retrieval/indexBuildDriver'
 import {
+  DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID,
+  ensureBundledArtifactInstalled,
+  resolveBundledRetrievalDir
+} from './retrieval/bundledArtifacts'
+import { getManifestByTier } from './retrieval/modelManifest'
+import {
   ModelManager,
   type ModelInstallProgressEvent,
   type ModelManagerSnapshot
@@ -31,7 +37,7 @@ export async function getModelManager(): Promise<ModelManager> {
       // Search activation requires index readiness (VRS-128).
       allowEngineOnlyActivate: false,
       initialState: {
-        desiredTier: getAppSettings().desiredEmbeddingTier ?? 'fast'
+        desiredTier: getAppSettings().desiredEmbeddingTier ?? 'balanced'
       }
     })
   }
@@ -101,6 +107,28 @@ export async function setDesiredEmbeddingTier(tier: ModelTier): Promise<ModelMan
   await manager.setDesiredTierAndPersist(tier)
   updateAppSettings({ desiredEmbeddingTier: tier })
   return manager.list()
+}
+
+/**
+ * Auto-activate the bundled retrieval model on startup when no vector index is
+ * active yet and a precomputed artifact is present on disk. Never triggers
+ * network downloads or fails startup if the bundled artifact is absent.
+ */
+export async function autoActivateBundledRetrievalModel(): Promise<boolean> {
+  const service = await getIndexService()
+  const manager = await getModelManager()
+  if (service.getActive() && manager.list().activeModelId) {
+    return true
+  }
+  const modelId =
+    getManifestByTier(manager.list().desiredTier)?.id ?? DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+  const bundledDir = resolveBundledRetrievalDir(app.getAppPath())
+  const available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+  if (!available) {
+    return false
+  }
+  await activateRetrievalModel(modelId)
+  return true
 }
 
 /** Test-only reset. */

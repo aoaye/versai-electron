@@ -83,12 +83,15 @@ export const RETRIEVAL_MODEL_MANIFESTS: readonly ModelManifest[] = [
     queryPrefix: 'bge-query',
     crossLingual: false,
     vectorArtifacts: [
-      webInt8Artifact(
-        'balanced-bge-small-en',
-        384,
-        provisionalArtifactSha256('balanced-bge-small-en', 384),
-        'https://artifacts.versai.local/retrieval/balanced-bge-small-en-web-384-int8.bin'
-      )
+      {
+        ...webInt8Artifact(
+          'balanced-bge-small-en',
+          384,
+          'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e',
+          'https://artifacts.versai.local/retrieval/balanced-bge-small-en-web-384-int8.bin'
+        ),
+        rawByteCount: 11943232
+      }
     ]
   },
   {

@@ -10,7 +10,7 @@ import type {
   ModelTier,
   VectorArtifactDescriptor
 } from '../../shared/retrieval/types'
-import { indexKeysEqual, serializeIndexKey } from '../../shared/retrieval/types'
+import { indexKeyFileStem, indexKeysEqual, serializeIndexKey } from '../../shared/retrieval/types'
 import { installRawArtifact, writeAndInstallRawArtifact } from './artifactInstall'
 import type { EmbeddingEngine } from './embeddingEngine'
 import { getManifestByTier, getModelManifest, RETRIEVAL_MODEL_MANIFESTS } from './modelManifest'
@@ -419,7 +419,7 @@ export class ModelManager {
   }
 
   private artifactPath(indexKey: IndexKey): string {
-    return join(this.rootDir, 'artifacts', `${serializeIndexKey(indexKey)}.bin`)
+    return join(this.rootDir, 'artifacts', `${indexKeyFileStem(indexKey)}.bin`)
   }
 
   private statusFor(manifest: ModelManifest): ModelStatusEntry {

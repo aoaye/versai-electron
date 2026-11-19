@@ -86,7 +86,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           transcriptRetentionMode: 'OFF',
           transcriptRetentionDays: 30,
           transcriptRetentionMaxMb: 100,
-          desiredEmbeddingTier: 'fast',
+          desiredEmbeddingTier: 'balanced',
           automationLevel: 'suggestions_only',
           liveSuggestionDiagnosticsEnabled: false,
           lyricTrackingDiagnosticsEnabled: false,

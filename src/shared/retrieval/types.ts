@@ -99,6 +99,11 @@ export function serializeIndexKey(key: IndexKey): string {
   ].join('|')
 }
 
+/** Filesystem-safe stem for `.bin` artifact files across Windows, macOS, and Linux. */
+export function indexKeyFileStem(key: IndexKey): string {
+  return serializeIndexKey(key).replace(/[^a-zA-Z0-9._-]+/g, '_')
+}
+
 export function indexKeysEqual(a: IndexKey, b: IndexKey): boolean {
   return serializeIndexKey(a) === serializeIndexKey(b)
 }

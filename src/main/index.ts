@@ -16,6 +16,8 @@ import { releaseRunCapabilityFreeze } from './entitlements/runCapabilityFreeze'
 import { startDeferredDbMaintenance } from './dbMaintenanceDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
+import { autoActivateBundledRetrievalModel } from './modelManagerDriver'
+import { resolveBundledRetrievalDir } from './retrieval/bundledArtifacts'
 import { disposeEmbeddingHost } from './retrieval/embeddingHost'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { ensureRendererOrigin, stopRendererOrigin } from './rendererOrigin'
@@ -75,6 +77,11 @@ function createWindow(): void {
       startDeferredDbMaintenance()
       startVerseTextDerivation()
       startChunkGeneration()
+      void autoActivateBundledRetrievalModel().catch((error) => {
+        console.warn(
+          `[retrieval] Auto-activation skipped: ${error instanceof Error ? error.message : String(error)}`
+        )
+      })
     })
   }
 }
@@ -92,6 +99,16 @@ function formatDatabaseInitFailure(message: string): string {
 app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
+
+  process.env.VERSAI_TRANSFORMERS_CACHE_DIR = path.join(
+    app.getPath('userData'),
+    'models',
+    'transformers'
+  )
+  const bundledRetrievalDir = resolveBundledRetrievalDir(app.getAppPath())
+  if (bundledRetrievalDir) {
+    process.env.VERSAI_BUNDLED_RETRIEVAL_DIR = bundledRetrievalDir
+  }
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
