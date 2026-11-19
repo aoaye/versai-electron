@@ -2,6 +2,7 @@ import { ipcMain } from 'electron'
 import type { AppSettings } from '../../../shared/types'
 import { getAppSettings, updateAppSettings } from '../../store'
 import { applyVadSettings } from '../../audio/vadPipeline'
+import { syncAudioCaptureEnabledFromSettings } from './audio'
 import { wrapHandler } from '../wrapHandler'
 import { getLocalControlService } from '../../localControl/localControlService'
 import { mergeLocalControlSettings } from '../../../shared/localControl'
@@ -140,6 +141,7 @@ export function registerSettingsHandlers(): void {
         }
       }
       updateAppSettings(patch)
+      syncAudioCaptureEnabledFromSettings()
       maybeApplyVadSettings(patch)
       maybeApplyLocalControl(patch)
       maybeApplyMidiControl(patch)

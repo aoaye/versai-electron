@@ -8,6 +8,7 @@ import { createAdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
 import type { AdaptiveLyricTracker } from '../tracker/adaptiveLyricTracker'
 import type { LyricTrackerPolicy } from '../tracker/policy'
 import type { LyricTrackingDocument } from '../types'
+import type { VadEvent } from '../../audioVad'
 import type { StabilizedTranscriptSnapshot } from '../../transcriptStabilization'
 import type {
   OperatorActionPayload,
@@ -40,6 +41,8 @@ export interface LyricTrackingCoordinatorOptions {
   policy?: Partial<LyricTrackerPolicy>
   maxFactualQueue?: number
   nowMs?: () => number
+  /** Minimum sustained VAD silence before entering INSTRUMENTAL (ms). Defaults to 2000 ms. */
+  instrumentalSilenceDelayMs?: number
   /** Async persistence; failures must not throw into Live path. */
   persistInterpreted?: (event: InterpretedLyricTrackerEvent) => void | Promise<void>
   onSnapshot?: (snapshot: LyricTrackingSessionSnapshot) => void
@@ -64,7 +67,9 @@ export class LyricTrackingCoordinator {
   private readonly nowMs: () => number
   private readonly persistInterpreted?: LyricTrackingCoordinatorOptions['persistInterpreted']
   private readonly onSnapshot?: LyricTrackingCoordinatorOptions['onSnapshot']
+  private readonly instrumentalSilenceDelayMs: number
   private readonly factualQueue: BoundedQueue<FactualWork>
+  private readonly vadQueue: BoundedQueue<VadEvent>
   private readonly provisionalSlot = new CoalesceSlot<StabilizedTranscriptSnapshot>()
   private readonly committedQueue: BoundedQueue<StabilizedTranscriptSnapshot>
 
@@ -85,14 +90,18 @@ export class LyricTrackingCoordinator {
   private lastEvidenceTraceId: string | null = null
   /** Last document reference included in a published snapshot (ASR thrift). */
   private lastEmittedDocument: LyricTrackingDocument | null | undefined = undefined
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null
+  private pendingSilenceActive = false
 
   constructor(options?: LyricTrackingCoordinatorOptions) {
     this.matcher = options?.matcher ?? createLexicalEvidenceMatcher()
     this.tracker = options?.tracker ?? createAdaptiveLyricTracker(options?.policy)
     this.nowMs = options?.nowMs ?? (() => Date.now())
+    this.instrumentalSilenceDelayMs = options?.instrumentalSilenceDelayMs ?? 2000
     this.persistInterpreted = options?.persistInterpreted
     this.onSnapshot = options?.onSnapshot
     this.factualQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
+    this.vadQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
     this.committedQueue = new BoundedQueue({ maxSize: options?.maxFactualQueue ?? 64 })
   }
 
@@ -102,6 +111,7 @@ export class LyricTrackingCoordinator {
 
   queueStats(): {
     factual: number
+    vad: number
     committed: number
     provisionalPending: boolean
     dropped: number
@@ -109,9 +119,13 @@ export class LyricTrackingCoordinator {
   } {
     return {
       factual: this.factualQueue.size(),
+      vad: this.vadQueue.size(),
       committed: this.committedQueue.size(),
       provisionalPending: this.provisionalSlot.hasValue(),
-      dropped: this.factualQueue.droppedCount() + this.committedQueue.droppedCount(),
+      dropped:
+        this.factualQueue.droppedCount() +
+        this.vadQueue.droppedCount() +
+        this.committedQueue.droppedCount(),
       provisionalOverwrites: this.provisionalSlot.overwriteCount()
     }
   }
@@ -312,6 +326,15 @@ export class LyricTrackingCoordinator {
     this.drain()
   }
 
+  ingestVadEvent(event: VadEvent): void {
+    if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+    if (!this.document || !this.context) return
+    if (event.reason === 'disabled' || event.reason === 'reset') return
+
+    this.vadQueue.push(event)
+    this.drain()
+  }
+
   stop(reason = 'stopped'): LyricTrackingSessionSnapshot {
     return this.unbindLiveSong(reason)
   }
@@ -333,6 +356,7 @@ export class LyricTrackingCoordinator {
       return this.publish()
     }
 
+    this.clearPendingSilence()
     const tMs = this.advanceMs(this.logicalMs + 1)
     const result = this.tracker.apply({
       type: 'manual_anchor',
@@ -413,6 +437,10 @@ export class LyricTrackingCoordinator {
         this.handleFactual(work)
       }
 
+      for (const vadEvent of this.vadQueue.drain()) {
+        this.applyVadEvent(vadEvent)
+      }
+
       for (const committed of this.committedQueue.drain()) {
         this.applyTranscript(committed)
       }
@@ -423,6 +451,84 @@ export class LyricTrackingCoordinator {
       }
     } finally {
       this.draining = false
+    }
+  }
+
+  private applyVadEvent(event: VadEvent): void {
+    if (!this.document || !this.context) return
+    if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+
+    const trackerSnap = this.tracker.getSnapshot()
+    if (event.type === 'speechEnd') {
+      if (trackerSnap.mode !== 'TRACKING' && trackerSnap.mode !== 'AD_LIB') return
+      if (this.instrumentalSilenceDelayMs <= 0) {
+        this.clearPendingSilence()
+        this.applyVadTransition('silence_start', 'vad:speechEnd')
+        return
+      }
+      if (!this.pendingSilenceActive) {
+        this.pendingSilenceActive = true
+        const timer = setTimeout(() => {
+          this.silenceTimer = null
+          this.commitPendingSilenceIfReady()
+        }, this.instrumentalSilenceDelayMs)
+        if (typeof (timer as { unref?: () => void }).unref === 'function') {
+          ;(timer as { unref: () => void }).unref()
+        }
+        this.silenceTimer = timer
+      }
+      return
+    }
+
+    if (event.type === 'speechStart') {
+      this.clearPendingSilence()
+      if (trackerSnap.mode === 'INSTRUMENTAL') {
+        this.applyVadTransition('silence_end', 'vad:speechStart')
+      }
+    }
+  }
+
+  private commitPendingSilenceIfReady(): void {
+    if (!this.pendingSilenceActive) return
+    this.pendingSilenceActive = false
+    if (!this.document || !this.context) return
+    if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+    const mode = this.tracker.getSnapshot().mode
+    if (mode !== 'TRACKING' && mode !== 'AD_LIB') return
+    this.applyVadTransition('silence_start', 'vad:speechEnd')
+  }
+
+  private applyVadTransition(commandType: 'silence_start' | 'silence_end', sourceId: string): void {
+    const wallDelta = Math.max(0, this.nowMs() - this.bindWallMs)
+    const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
+    const result = this.tracker.apply({ type: commandType, tMs })
+    this.recordTrace({
+      parentTraceId: this.lastEvidenceTraceId,
+      tMs,
+      transcriptCommittedPreview: null,
+      transcriptProvisionalPreview: null,
+      transcriptHasRevision: false,
+      evidence: null,
+      mode: result.snapshot.mode,
+      transitionReason: result.snapshot.transitionReason,
+      confidence: result.snapshot.confidence,
+      slideId: result.snapshot.slideId,
+      lineId: result.snapshot.lineId,
+      occurrenceId: result.snapshot.occurrenceId,
+      suggestedSlideId: null,
+      displayedSlideId: null,
+      operatorAction: null,
+      latency: { matchMs: null, trackerMs: null, totalMs: null }
+    })
+    this.publish()
+    this.queueInterpreted('LYRIC_TRACKER_STATE_CHANGED', result.snapshot.confidence, [sourceId])
+  }
+
+  private clearPendingSilence(): void {
+    this.pendingSilenceActive = false
+    if (this.silenceTimer !== null) {
+      clearTimeout(this.silenceTimer)
+      this.silenceTimer = null
     }
   }
 
@@ -495,6 +601,7 @@ export class LyricTrackingCoordinator {
   private applyTranscript(snapshot: StabilizedTranscriptSnapshot): void {
     if (!this.document || !this.context) return
     if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
+    this.clearPendingSilence()
 
     const started = this.nowMs()
     const wallDelta = Math.max(0, this.nowMs() - this.bindWallMs)
@@ -580,7 +687,9 @@ export class LyricTrackingCoordinator {
   }
 
   private clearQueuedWork(): void {
+    this.clearPendingSilence()
     this.factualQueue.drain()
+    this.vadQueue.drain()
     this.committedQueue.drain()
     this.provisionalSlot.take()
   }

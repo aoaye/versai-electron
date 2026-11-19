@@ -187,6 +187,9 @@ async function semanticToSourceHits(
   const vector = embedded.vectors[0]
   if (!vector) return []
   const record = service.getActiveRecord()
+  if (record && embedded.modelId !== record.indexKey.modelId) {
+    return null
+  }
   const dimension = record?.indexKey.dimension ?? vector.length
   const int8 = quantizeInt8(l2Normalize(maybeTruncate(vector, dimension)))
   const hits = service.search(int8, k)

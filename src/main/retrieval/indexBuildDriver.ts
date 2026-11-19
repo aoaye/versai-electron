@@ -12,7 +12,11 @@ import { findEmbeddingIndexByKey } from './indexStore'
 import type { ModelManager } from './modelManager'
 import { getModelManifest } from './modelManifest'
 import { InMemoryVectorIndex } from './vectorIndex'
-import { scheduleMl } from '../transcription/mlSerialize'
+import { EMBEDDING_BATCH_SIZE } from './transformersEmbeddingEngine'
+import { scheduleEmbeddingBatchWithRetry } from './batchSchedule'
+import { MlJobCancelledError } from '../transcription/mlSerialize'
+
+export const EMBEDDING_INDEX_BATCH_SIZE = EMBEDDING_BATCH_SIZE
 
 /**
  * Stable v1 row order: FULL_VERSE WEB chunks ordered by min(canonical verse ordinal),
@@ -83,6 +87,7 @@ export async function ensureIndexForModel(options: {
   indexService: IndexService
   /** When true, allow engine load for indexing even if search-active is gated. */
   loadEngineForIndexing?: () => Promise<void>
+  signal?: AbortSignal
 }): Promise<void> {
   const { modelId, modelManager, indexService } = options
   const indexKey = indexKeyForModel(modelId)
@@ -122,14 +127,42 @@ export async function ensureIndexForModel(options: {
     throw new Error(`No embedding engine available to build index for ${modelId}`)
   }
 
+  const startEpoch = modelManager.getEngineEpoch()
   const texts = loadCanonicalTexts(canonicalTextIds)
-  const vectors = await scheduleMl({ class: 'embedding' }, () => engine.embed(texts, 'passage'))
-  if (vectors.length !== canonicalTextIds.length) {
-    throw new Error('EmbeddingEngine returned a different row count than canonical texts')
+  const builder = new InMemoryVectorIndex(indexKey)
+
+  for (let start = 0; start < canonicalTextIds.length; start += EMBEDDING_INDEX_BATCH_SIZE) {
+    if (options.signal?.aborted) {
+      throw new MlJobCancelledError('abort_signal')
+    }
+    if (modelManager.getEngineEpoch() !== startEpoch) {
+      throw new Error('Embedding model changed during index build')
+    }
+
+    const batchIds = canonicalTextIds.slice(start, start + EMBEDDING_INDEX_BATCH_SIZE)
+    const batchTexts = texts.slice(start, start + EMBEDDING_INDEX_BATCH_SIZE)
+    const batchVectors = await scheduleEmbeddingBatchWithRetry(
+      () => engine.embed(batchTexts, 'passage'),
+      { signal: options.signal }
+    )
+
+    if (options.signal?.aborted) {
+      throw new MlJobCancelledError('abort_signal')
+    }
+    if (modelManager.getEngineEpoch() !== startEpoch) {
+      throw new Error('Embedding model changed during index build')
+    }
+    if (batchVectors.length !== batchIds.length) {
+      throw new Error('EmbeddingEngine returned a different row count than canonical texts')
+    }
+
+    builder.upsert(batchIds, batchVectors)
+
+    if (start + EMBEDDING_INDEX_BATCH_SIZE < canonicalTextIds.length) {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+    }
   }
 
-  const builder = new InMemoryVectorIndex(indexKey)
-  builder.upsert(canonicalTextIds, vectors)
   await indexService.sealAndInstall({ index: builder, activate: true })
 }
 

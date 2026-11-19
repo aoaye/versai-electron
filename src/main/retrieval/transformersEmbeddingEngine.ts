@@ -31,6 +31,8 @@ interface FeatureExtractionPipeline {
   ): Promise<FeatureExtractionOutput>
 }
 
+export const EMBEDDING_BATCH_SIZE = 32
+
 export interface CreateTransformersEngineOptions {
   /** Override native dimension detection (Gemma 768, others 384). */
   nativeDimension?: number
@@ -72,14 +74,20 @@ export async function createTransformersEmbeddingEngine(
     appliesPrefixes: false,
     async embed(texts: readonly string[], role: EmbeddingRole): Promise<Float32Array[]> {
       void role
-      const batchSize = 32
       const vectors: Float32Array[] = []
-      for (let start = 0; start < texts.length; start += batchSize) {
-        const batch = texts.slice(start, start + batchSize)
+      for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
+        const batch = texts.slice(start, start + EMBEDDING_BATCH_SIZE)
         const output = await extractor([...batch], { pooling: 'mean', normalize: true })
         vectors.push(...vectorsFromOutput(output, batch.length))
+        if (start + EMBEDDING_BATCH_SIZE < texts.length) {
+          await new Promise<void>((resolve) => setImmediate(resolve))
+        }
       }
       return vectors
+    },
+    async dispose(): Promise<void> {
+      const disposable = extractor as unknown as { dispose?: () => Promise<void> | void }
+      await disposable.dispose?.()
     }
   }
 }

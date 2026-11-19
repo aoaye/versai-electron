@@ -1,0 +1,45 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { unwrapUtilityMessage } from './utilityEntryPort'
+
+export { unwrapUtilityMessage }
+
+export interface UtilityChild<THostToUtility = unknown> {
+  postMessage: (message: THostToUtility) => void
+  on: (event: 'message' | 'exit' | 'error', listener: (arg: unknown) => void) => void
+  kill: () => void
+}
+
+export type ForkFn<THostToUtility = unknown> = (modulePath: string) => UtilityChild<THostToUtility>
+
+export function resolveUtilityModulePath(fromDir: string, fileName: string): string {
+  const bundled = join(fromDir, fileName)
+  return bundled.replace(/([/\\])app\.asar([/\\])/, '$1app.asar.unpacked$2')
+}
+
+export function getElectronUtilityFork<THostToUtility = unknown>(
+  modulePath?: string
+): ForkFn<THostToUtility> | undefined {
+  let forkFn: ((targetPath: string) => UtilityChild<THostToUtility>) | undefined
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const electron = require('electron') as {
+      utilityProcess?: { fork: (targetPath: string) => UtilityChild<THostToUtility> }
+    }
+    if (typeof electron?.utilityProcess?.fork === 'function') {
+      forkFn = (targetPath: string) => electron.utilityProcess!.fork(targetPath)
+    }
+  } catch {
+    // Jest / Node CLI fallback
+  }
+
+  if (!forkFn) {
+    return undefined
+  }
+
+  if (modulePath && !existsSync(modulePath)) {
+    throw new Error(`Utility process entry missing: ${modulePath}`)
+  }
+
+  return forkFn
+}

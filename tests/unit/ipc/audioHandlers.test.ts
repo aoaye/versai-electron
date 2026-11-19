@@ -5,7 +5,13 @@ import {
   resetAudioCaptureGateway
 } from '../../../src/main/audio/audioCaptureGateway'
 import { resetVadPipeline } from '../../../src/main/audio/vadPipeline'
-import { registerAudioHandlers } from '../../../src/main/ipc/handlers/audio'
+import {
+  registerAudioHandlers,
+  setAudioCaptureEnabledForPipeline,
+  syncAudioCaptureEnabledFromSettings
+} from '../../../src/main/ipc/handlers/audio'
+
+let mockAudioCaptureEnabled: boolean | undefined = undefined
 
 jest.mock('electron', () => ({
   ipcMain: {
@@ -23,6 +29,7 @@ jest.mock('../../../src/main/windowManager', () => ({
 
 jest.mock('../../../src/main/store', () => ({
   getAppSettings: () => ({
+    audioCaptureEnabled: mockAudioCaptureEnabled,
     audioVadEnabled: true,
     audioVadSensitivity: 0.5
   })
@@ -55,6 +62,7 @@ function silence(ms: number): Int16Array {
 describe('audio IPC handlers', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    mockAudioCaptureEnabled = undefined
     resetAudioCaptureGateway()
     resetVadPipeline()
     registerAudioHandlers()
@@ -165,5 +173,25 @@ describe('audio IPC handlers', () => {
       success: false,
       error: { message: 'Unauthorized' }
     })
+  })
+
+  it('ignores audio:push-frame when audioCaptureEnabled is false and updates via syncAudioCaptureEnabledFromSettings', () => {
+    const onFrame = registeredOn('audio:push-frame')
+    const operator = { sender: { id: 1 } }
+    getAudioCaptureGateway().setConsumerPaused(true)
+
+    setAudioCaptureEnabledForPipeline(false)
+    onFrame(operator, new Int16Array([1, 2, 3, 4]))
+    expect(getAudioCaptureGateway().getStats().queueLength).toBe(0)
+
+    mockAudioCaptureEnabled = true
+    syncAudioCaptureEnabledFromSettings()
+    onFrame(operator, new Int16Array([1, 2, 3, 4]))
+    expect(getAudioCaptureGateway().getStats().queueLength).toBe(4)
+
+    mockAudioCaptureEnabled = false
+    syncAudioCaptureEnabledFromSettings()
+    onFrame(operator, new Int16Array([5, 6, 7, 8]))
+    expect(getAudioCaptureGateway().getStats().queueLength).toBe(4)
   })
 })

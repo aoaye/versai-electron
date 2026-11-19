@@ -417,6 +417,120 @@ O lord of my heart`
     expect(snap.itemId).toBe('song-abc-1')
     expect(snap.lastError).toBe('transcription_stopped')
   })
+
+  it('transitions TRACKING -> INSTRUMENTAL after sustained VAD silence and INSTRUMENTAL -> REACQUIRING on speechStart', () => {
+    jest.useFakeTimers()
+    try {
+      let clock = 1000
+      const persisted: string[] = []
+      const coordinator = createLyricTrackingCoordinator({
+        nowMs: () => clock,
+        instrumentalSilenceDelayMs: 2000,
+        persistInterpreted: (evt) => {
+          persisted.push(`${evt.eventType}:${evt.mode}`)
+        }
+      })
+      const { document } = buildLyricsSlidesAndTracking({
+        lyrics: LYRICS,
+        idPrefix: 'song-abc-1',
+        songId: 'abc',
+        songUpdatedAt: '2026-01-01T00:00:00.000Z'
+      })
+      const targetSlide = document.slides[0]!.slideId
+
+      // IDLE must ignore speechEnd
+      coordinator.bindLiveSong({
+        serviceRunId: 'run-1',
+        itemId: 'song-abc-1',
+        songId: 'abc',
+        lyrics: LYRICS,
+        songUpdatedAt: '2026-01-01T00:00:00.000Z'
+      })
+      coordinator.ingestVadEvent({
+        type: 'speechEnd',
+        audioTimeMs: 500,
+        wallTimeMs: 1500,
+        backend: 'energy'
+      })
+      jest.advanceTimersByTime(2500)
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('IDLE')
+
+      // Anchor into TRACKING
+      coordinator.manualAnchor({ slideId: targetSlide })
+
+      // SpeechStart while already TRACKING must not wipe slideId or drop into REACQUIRING
+      clock = 1100
+      coordinator.ingestVadEvent({
+        type: 'speechStart',
+        audioTimeMs: 999_999,
+        wallTimeMs: 2_000,
+        backend: 'energy',
+        reason: 'vad'
+      })
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+      expect(coordinator.getSnapshot().tracker?.slideId).toBe(targetSlide)
+
+      // Synthetic disabled/reset speechEnd edges must be ignored
+      clock = 1150
+      coordinator.ingestVadEvent({
+        type: 'speechEnd',
+        audioTimeMs: 500,
+        wallTimeMs: 2_100,
+        backend: 'energy',
+        reason: 'disabled'
+      })
+      jest.advanceTimersByTime(2500)
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+
+      // Brief 250ms pause cancelled by speechStart must NOT enter INSTRUMENTAL
+      clock = 1200
+      coordinator.ingestVadEvent({
+        type: 'speechEnd',
+        audioTimeMs: 1000,
+        wallTimeMs: 2_150,
+        backend: 'energy'
+      })
+      jest.advanceTimersByTime(300)
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+      coordinator.ingestVadEvent({
+        type: 'speechStart',
+        audioTimeMs: 1300,
+        wallTimeMs: 2_450,
+        backend: 'energy'
+      })
+      jest.advanceTimersByTime(2500)
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('TRACKING')
+
+      // Sustained VAD silence (>= 2000ms) moves TRACKING -> INSTRUMENTAL using coordinator monotonic clock
+      clock = 2000
+      coordinator.ingestVadEvent({
+        type: 'speechEnd',
+        audioTimeMs: 999_999,
+        wallTimeMs: 3_000,
+        backend: 'energy'
+      })
+      clock = 4000
+      jest.advanceTimersByTime(2000)
+      const instrumentalSnap = coordinator.getSnapshot()
+      expect(instrumentalSnap.tracker?.mode).toBe('INSTRUMENTAL')
+      expect(instrumentalSnap.tracker?.tMs).toBeLessThan(10_000)
+
+      // Subsequent speechStart moves INSTRUMENTAL -> REACQUIRING
+      clock = 4100
+      coordinator.ingestVadEvent({
+        type: 'speechStart',
+        audioTimeMs: 0,
+        wallTimeMs: 5_100,
+        backend: 'energy'
+      })
+      expect(coordinator.getSnapshot().tracker?.mode).toBe('REACQUIRING')
+      expect(persisted).toContain('LYRIC_TRACKER_STATE_CHANGED:INSTRUMENTAL')
+      expect(persisted).toContain('LYRIC_TRACKER_STATE_CHANGED:REACQUIRING')
+      expect(coordinator.queueStats()).toHaveProperty('vad', 0)
+    } finally {
+      jest.useRealTimers()
+    }
+  })
 })
 
 describe('parseLibrarySongIdFromAgendaItemId', () => {

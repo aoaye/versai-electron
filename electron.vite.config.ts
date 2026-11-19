@@ -31,7 +31,8 @@ export default defineConfig({
           structuredGenerationUtility: resolve(
             __dirname,
             'src/main/structuredGeneration/utilityEntry.ts'
-          )
+          ),
+          embeddingUtility: resolve(__dirname, 'src/main/retrieval/utilityEntry.ts')
         },
         // Keep WASM / CJS toolkit outside the main bundle.
         // Transformers + ONNX must stay external: bundling breaks

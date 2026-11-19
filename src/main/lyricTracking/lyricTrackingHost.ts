@@ -6,10 +6,14 @@ import {
 } from '../../shared/lyricTracking/coordinator'
 import type { ServiceEvent } from '../../shared/serviceEvents'
 import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabilization'
+import type { VadEvent } from '../../shared/audioVad'
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
+import { getVadPipeline, type VadPipeline } from '../audio/vadPipeline'
 import { getMainWindow } from '../windowManager'
 
 let coordinator: LyricTrackingCoordinator | null = null
+let boundVad: VadPipeline | null = null
+let unsubVad: (() => void) | null = null
 
 function broadcastSnapshot(snapshot: LyricTrackingSessionSnapshot): void {
   const main = getMainWindow()
@@ -49,7 +53,17 @@ export function getLyricTrackingCoordinator(): LyricTrackingCoordinator {
       onSnapshot: broadcastSnapshot
     })
   }
+  installVadLyricTrackingBridge()
   return coordinator
+}
+
+export function installVadLyricTrackingBridge(vad: VadPipeline = getVadPipeline()): void {
+  if (boundVad === vad) return
+  unsubVad?.()
+  boundVad = vad
+  unsubVad = vad.subscribeEvents((event) => {
+    feedLyricTrackingVadEvent(event)
+  })
 }
 
 export function feedLyricTrackingFactual(events: readonly ServiceEvent[]): void {
@@ -63,10 +77,20 @@ export function feedLyricTrackingTranscript(snapshot: StabilizedTranscriptSnapsh
   getLyricTrackingCoordinator().ingestTranscript(snapshot)
 }
 
+export function feedLyricTrackingVadEvent(event: VadEvent): void {
+  if (!coordinator) return
+  coordinator.ingestVadEvent(event)
+}
+
 export function stopLyricTracking(reason = 'stopped'): void {
   getLyricTrackingCoordinator().stop(reason)
 }
 
 export function setLyricTrackingCoordinatorForTests(next: LyricTrackingCoordinator | null): void {
+  if (next === null) {
+    unsubVad?.()
+    unsubVad = null
+    boundVad = null
+  }
   coordinator = next
 }

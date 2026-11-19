@@ -13,6 +13,7 @@ export interface EmbeddingEngine {
    */
   readonly appliesPrefixes?: boolean
   embed(texts: readonly string[], role: EmbeddingRole): Promise<Float32Array[]>
+  dispose?: () => Promise<void> | void
 }
 
 export interface HashEmbeddingEngineOptions {

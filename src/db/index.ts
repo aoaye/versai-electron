@@ -1,3 +1,7 @@
 export * from './db'
 export * from './schema'
 export * from './repositories'
+export { migrateSongsCanonicalBatch } from './migrateSongsCanonical'
+export { ensureSongsFtsReady } from './songFts'
+export { ensureScriptureFtsReady } from './scriptureFts'
+export { ensureArchiveChunksFtsReady } from './archiveFts'

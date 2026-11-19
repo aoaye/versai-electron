@@ -27,6 +27,7 @@ asarUnpack:
   - node_modules/sharp/**/*
   - out/main/transcriptionUtility.js
   - out/main/structuredGenerationUtility.js
+  - out/main/embeddingUtility.js
   - out/main/chunks/**
 extraResources:
   - from: src/db/migrations

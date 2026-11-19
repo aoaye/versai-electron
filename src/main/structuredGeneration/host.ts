@@ -1,4 +1,9 @@
-import { join, sep } from 'node:path'
+import {
+  resolveUtilityModulePath,
+  unwrapUtilityMessage,
+  type ForkFn as SharedForkFn,
+  type UtilityChild as SharedUtilityChild
+} from '../ml/utilityProcessHost'
 import { StructuredGenerationError } from '../../shared/structuredGeneration/errors'
 import type { StructuredTaskId } from '../../shared/structuredGeneration/types'
 import type { StructuredPrompt } from '../../shared/structuredGeneration/types'
@@ -10,13 +15,9 @@ import type {
   UtilityToHost
 } from './utilityProtocol'
 
-export type StructuredGenerationUtilityChild = {
-  postMessage: (message: HostToUtility) => void
-  on: (event: 'message' | 'exit', listener: (arg: unknown) => void) => void
-  kill: () => void
-}
+export type StructuredGenerationUtilityChild = SharedUtilityChild<HostToUtility>
 
-export type StructuredGenerationForkFn = (modulePath: string) => StructuredGenerationUtilityChild
+export type StructuredGenerationForkFn = SharedForkFn<HostToUtility>
 
 export interface StructuredGenerationHostOptions {
   inProcess?: boolean
@@ -202,7 +203,7 @@ export class StructuredGenerationHost {
 
       const handler = (arg: unknown): void => {
         if (this.child !== child) return
-        const data = (arg as { data?: UtilityToHost })?.data ?? (arg as UtilityToHost)
+        const data = unwrapUtilityMessage<UtilityToHost | undefined>(arg)
         this.handleUtilityMessage(data, {
           onReady: () => {
             if (settled) return
@@ -300,12 +301,5 @@ export class StructuredGenerationHost {
 }
 
 export function resolveStructuredGenerationUtilityPath(hostDir: string): string {
-  const normalized = hostDir.split(sep).join('/')
-  if (normalized.includes('app.asar/')) {
-    return join(hostDir, '..', 'structuredGenerationUtility.js').replace(
-      /app\.asar\//,
-      'app.asar.unpacked/'
-    )
-  }
-  return join(hostDir, '..', 'structuredGenerationUtility.js')
+  return resolveUtilityModulePath(hostDir, 'structuredGenerationUtility.js')
 }

@@ -8,6 +8,7 @@ import {
 } from '../../../shared/lyricTracking/coordinator'
 import {
   getLyricTrackingCoordinator,
+  installVadLyricTrackingBridge,
   stopLyricTracking
 } from '../../lyricTracking/lyricTrackingHost'
 
@@ -25,6 +26,8 @@ const unbindSchema = z.tuple([z.string().optional()])
 const manualAnchorSchema = z.tuple([lyricManualAnchorSchema])
 
 export function registerLyricTrackingHandlers(): void {
+  installVadLyricTrackingBridge()
+
   ipcMain.handle('lyricTracking:getSnapshot', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => getLyricTrackingCoordinator().getSnapshot())(event)

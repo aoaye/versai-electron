@@ -135,6 +135,7 @@ export function useLiveAudioCapture(): void {
 
   useEffect(() => {
     let cancelled = false
+    audioCaptureService.setLiveCaptureEnabled?.(Boolean(audioCaptureEnabled))
     if (
       shouldSkipRedundantCaptureStart({
         enabled: audioCaptureEnabled,

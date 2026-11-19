@@ -43,17 +43,31 @@ const idleStatus = (): ServiceRecordingStatus => ({
   startedAt: null
 })
 
-async function ensureCaptureForRecording(deviceId: string): Promise<void> {
-  if (audioCaptureService.isRunning) return
-  const processing = useSettingsStore.getState().audioProcessingEnabled !== false
+async function ensureCaptureForRecording(
+  deviceId: string
+): Promise<{ startedHere: boolean; fallbackToDefault: boolean }> {
+  const settings = useSettingsStore.getState()
+  const liveCaptureEnabled = Boolean(settings.audioCaptureEnabled)
+  let pendingFallback = false
+  if (audioCaptureService.isOpening) {
+    const pending = await audioCaptureService.waitForPendingStart?.().catch(() => null)
+    pendingFallback = Boolean(pending?.fallbackToDefault)
+  }
+  if (audioCaptureService.isRunning) {
+    audioCaptureService.setLiveCaptureEnabled?.(liveCaptureEnabled)
+    return { startedHere: false, fallbackToDefault: pendingFallback }
+  }
+  const processing = settings.audioProcessingEnabled !== false
   const resolved = !deviceId || deviceId === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? undefined : deviceId
   const result = await audioCaptureService.start({
     deviceId: resolved,
-    processingEnabled: processing
+    processingEnabled: processing,
+    liveCaptureEnabled
   })
   if (!result.started) {
     throw new Error('Could not start audio capture for recording.')
   }
+  return { startedHere: true, fallbackToDefault: result.fallbackToDefault }
 }
 
 export const useServiceRecordingStore = create<ServiceRecordingState>((set, get) => ({
@@ -91,6 +105,9 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
         // ignore
       }
       audioCaptureService.setRecordingEnabled(false)
+      if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+        audioCaptureService.stop()
+      }
       set({
         active: false,
         status: idleStatus(),
@@ -121,17 +138,31 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
 
       const settings = useSettingsStore.getState()
       const deviceId = settings.audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
-
-      let topology = useAudioTopologyStore.getState().deviceTopology
       const inspectId =
         !deviceId || deviceId === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? undefined : deviceId
-      if (!topology) {
-        topology = await audioCaptureService.inspectDeviceTopology(inspectId)
-        useAudioTopologyStore.getState().setDeviceTopology(deviceId, topology)
-      }
 
-      // Open capture first; enable the tee only after the main writer is ready.
-      await ensureCaptureForRecording(deviceId)
+      // Open capture first (or reuse active stream) so getUserMedia is never called twice.
+      // Enable the tee only after the main writer is ready.
+      const captureStart = await ensureCaptureForRecording(deviceId)
+
+      const topologyDeviceId = captureStart.fallbackToDefault
+        ? SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+        : deviceId
+      const topologyState = useAudioTopologyStore.getState()
+      let topology =
+        topologyState.deviceTopology &&
+        topologyState.deviceId === topologyDeviceId &&
+        !captureStart.fallbackToDefault
+          ? topologyState.deviceTopology
+          : null
+      if (!topology) {
+        topology =
+          audioCaptureService.getActiveTopology?.() ??
+          (await audioCaptureService.inspectDeviceTopology(
+            captureStart.fallbackToDefault ? undefined : inspectId
+          ))
+        useAudioTopologyStore.getState().setDeviceTopology(topologyDeviceId, topology)
+      }
 
       const sampleRate =
         audioCaptureService.nativeSampleRate > 0
@@ -210,6 +241,9 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
           // best-effort rollback so the next start is not blocked
         }
       }
+      if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+        audioCaptureService.stop()
+      }
       const message = error instanceof Error ? error.message : String(error)
       set({ lastError: message, active: false, status: idleStatus(), preflightOpen: false })
       return false
@@ -233,6 +267,9 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       if (!res.success || !res.data) {
         throw new Error(res.error?.message || 'Failed to stop recording.')
       }
+      if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+        audioCaptureService.stop()
+      }
       set({
         active: false,
         status: idleStatus(),
@@ -252,6 +289,13 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
       })
       // Keep tee aligned with main: on if still writing, off if finalized.
       audioCaptureService.setRecordingEnabled(stillActive)
+      if (
+        !stillActive &&
+        !useSettingsStore.getState().audioCaptureEnabled &&
+        audioCaptureService.isRunning
+      ) {
+        audioCaptureService.stop()
+      }
       return null
     }
   },
