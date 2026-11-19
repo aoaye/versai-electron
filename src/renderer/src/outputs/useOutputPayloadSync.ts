@@ -37,7 +37,8 @@ export function useOutputPayloadSync(): void {
         state.isBlackout !== prev.isBlackout ||
         state.isLogoOnly !== prev.isLogoOnly ||
         state.isClear !== prev.isClear ||
-        state.liveOutputText !== prev.liveOutputText
+        state.liveOutputText !== prev.liveOutputText ||
+        state.openOutputWindows !== prev.openOutputWindows
       ) {
         scheduleSync()
       }
@@ -75,7 +76,8 @@ export function useOutputPayloadSync(): void {
         state.displayTemplateAssignments !== prev.displayTemplateAssignments ||
         state.stageProfiles !== prev.stageProfiles ||
         state.stageRoutes !== prev.stageRoutes ||
-        state.secondaryTranslationId !== prev.secondaryTranslationId
+        state.secondaryTranslationId !== prev.secondaryTranslationId ||
+        state.audioRouting !== prev.audioRouting
       ) {
         scheduleSync()
       }
@@ -104,6 +106,14 @@ export function useOutputPayloadSync(): void {
     })
     const unsubOutputWindow = window.api.window?.onOutputWindowReady?.(() => {
       syncOutputPayloads()
+    })
+    const unsubOpenWindows = window.api.window?.onOutputWindowsChanged?.((windows) => {
+      useOutputStore.getState().setOpenOutputWindows(windows)
+    })
+    void window.api.window?.getOpenOutputWindows?.().then((res) => {
+      if (res.success && res.data) {
+        useOutputStore.getState().setOpenOutputWindows(res.data)
+      }
     })
 
     const lyricApi = window.api?.lyricTracking
@@ -136,6 +146,7 @@ export function useOutputPayloadSync(): void {
       unsubLyric?.()
       unsubNdiWindow?.()
       unsubOutputWindow?.()
+      unsubOpenWindows?.()
     }
   }, [])
 }

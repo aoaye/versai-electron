@@ -112,8 +112,8 @@ export function LiveRenderer({
     activeLiveTransition === 'dissolve' || activeLiveTransition === 'fade' ? 'sync' : 'wait'
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
 
-  useMediaPlaybackFollower(liveVideoRef ?? { current: null }, playback)
-  useMediaPlaybackFollower(liveAudioRef ?? { current: null }, playback)
+  useMediaPlaybackFollower(liveVideoRef ?? { current: null }, playback, { muteProgramAudio })
+  useMediaPlaybackFollower(liveAudioRef ?? { current: null }, playback, { muteProgramAudio })
   useAudioRoutingMediaAttach(liveVideoRef, liveBackgroundMedia)
   useAudioRoutingMediaAttach(liveAudioRef, liveBackgroundMedia)
 

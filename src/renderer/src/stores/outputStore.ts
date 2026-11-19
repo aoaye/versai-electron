@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { OutputMode } from '../../../shared/types'
+import type { OpenOutputWindowsState, OutputMode } from '../../../shared/types'
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
 
 export interface OutputState {
@@ -11,6 +11,7 @@ export interface OutputState {
   isClear: boolean
   liveOutputText: string
   isNdiConnected: boolean
+  openOutputWindows: OpenOutputWindowsState
 
   // Setters — each updates outputMode + all derived booleans atomically
   setOutputMode: (mode: OutputMode) => void
@@ -19,6 +20,7 @@ export interface OutputState {
   setClear: () => void
   setLiveOutputText: (text: string) => void
   setNdiConnected: (connected: boolean) => void
+  setOpenOutputWindows: (windows: OpenOutputWindowsState) => void
 }
 
 export const useOutputStore = create<OutputState>((set, get) => ({
@@ -28,6 +30,7 @@ export const useOutputStore = create<OutputState>((set, get) => ({
   isClear: false,
   liveOutputText: '',
   isNdiConnected: false,
+  openOutputWindows: { audience: false, stage: false, stream: false },
 
   // Canonical setter — syncs all derived booleans
   setOutputMode: (mode) => {
@@ -122,5 +125,6 @@ export const useOutputStore = create<OutputState>((set, get) => ({
     }
   },
 
-  setNdiConnected: (isNdiConnected) => set({ isNdiConnected })
+  setNdiConnected: (isNdiConnected) => set({ isNdiConnected }),
+  setOpenOutputWindows: (openOutputWindows) => set({ openOutputWindows })
 }))

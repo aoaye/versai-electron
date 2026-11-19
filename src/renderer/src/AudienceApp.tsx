@@ -38,7 +38,7 @@ export default function AudienceApp(): React.JSX.Element {
           payload={payload}
           liveVideoRef={liveVideoRef}
           liveAudioRef={liveAudioRef}
-          muteProgramAudio
+          muteProgramAudio={Boolean(payload.muteProgramAudio)}
           className="w-full h-full"
         />
       </PanelErrorBoundary>

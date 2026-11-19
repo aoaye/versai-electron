@@ -187,6 +187,21 @@ function notifyOutputWindowReady(role: 'audience' | 'stage' | 'stream', routeId?
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('outputs:window-ready', { role, routeId })
   }
+  notifyOutputWindowsChanged()
+}
+
+export function getOpenOutputWindows(): { audience: boolean; stage: boolean; stream: boolean } {
+  return {
+    audience: Boolean(audienceWindow && !audienceWindow.isDestroyed()),
+    stage: listOpenStageRouteIds().length > 0,
+    stream: Boolean(streamWindow && !streamWindow.isDestroyed())
+  }
+}
+
+function notifyOutputWindowsChanged(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('outputs:windows-changed', getOpenOutputWindows())
+  }
 }
 
 export function getAudienceWindow(): BrowserWindow | null {
@@ -262,6 +277,7 @@ export function createAudienceWindow(
     audienceWindow = null
     audienceDisplayId = undefined
     audienceFullscreen = false
+    notifyOutputWindowsChanged()
   })
 
   return audienceWindow
@@ -338,6 +354,7 @@ export function createStageRouteWindow(routeId: string, displayId?: number): Bro
   stageWindow.on('closed', () => {
     stageWindows.delete(routeId)
     stageRouteDisplays.delete(routeId)
+    notifyOutputWindowsChanged()
   })
 
   return stageWindow
@@ -447,6 +464,7 @@ export function createStreamWindow(
   streamWindow.on('closed', () => {
     streamWindow = null
     streamDisplayId = undefined
+    notifyOutputWindowsChanged()
   })
 
   return streamWindow
