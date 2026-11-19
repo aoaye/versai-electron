@@ -26,7 +26,7 @@ export class VadPipeline {
   configure(config: Partial<VadConfig>): void {
     const next = defaultVadConfig({ ...this.config, ...config })
     if (this.config.enabled && !next.enabled) {
-      this.endOpenSpeech()
+      this.endOpenSpeech('disabled')
       this.detector.reset()
     }
     this.config = next
@@ -43,7 +43,7 @@ export class VadPipeline {
 
   /** End any open speech, zero the audio clock, and clear hangover for a new capture session. */
   resetSession(): void {
-    this.endOpenSpeech()
+    this.endOpenSpeech('reset')
     this.detector.reset()
     this.audioTimeMs = 0
     this.recentEvents.length = 0
@@ -92,13 +92,14 @@ export class VadPipeline {
     }
   }
 
-  private endOpenSpeech(): void {
+  private endOpenSpeech(reason: 'disabled' | 'reset' = 'reset'): void {
     if (!this.detector.getInSpeech()) return
     this.emitEvent({
       type: 'speechEnd',
       audioTimeMs: this.audioTimeMs,
       wallTimeMs: Date.now(),
-      backend: 'energy'
+      backend: 'energy',
+      reason
     })
   }
 

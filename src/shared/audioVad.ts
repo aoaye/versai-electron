@@ -13,6 +13,8 @@ export interface VadEvent {
   /** Wall clock epoch ms — diagnostics only. */
   wallTimeMs: number
   backend: VadBackendId
+  /** Optional origin tag; synthetic shutdown edges ('disabled' | 'reset') do not trigger musical silence transitions. */
+  reason?: 'vad' | 'disabled' | 'reset'
 }
 
 export interface VadConfig {

@@ -1,4 +1,10 @@
-import { join, sep } from 'node:path'
+import {
+  getElectronUtilityFork,
+  resolveUtilityModulePath,
+  unwrapUtilityMessage,
+  type ForkFn as SharedForkFn,
+  type UtilityChild as SharedUtilityChild
+} from '../ml/utilityProcessHost'
 import { pcm16ToFloat32 } from '../../shared/audioPcm'
 import {
   MOONSHINE_BASE_BACKEND_ID,
@@ -27,13 +33,9 @@ import type {
 } from '../../shared/transcriptionContext'
 import { TranscriptionContextStack } from './transcriptionContextStack'
 
-export type UtilityChild = {
-  postMessage: (message: HostToUtility) => void
-  on: (event: 'message' | 'exit', listener: (arg: unknown) => void) => void
-  kill: () => void
-}
+export type UtilityChild = SharedUtilityChild<HostToUtility>
 
-export type ForkFn = (modulePath: string) => UtilityChild
+export type ForkFn = SharedForkFn<HostToUtility>
 
 export interface TranscriptionHostOptions {
   inProcess?: boolean
@@ -228,7 +230,7 @@ export class TranscriptionHost {
       }
       child.on('message', (arg: unknown) => {
         if (this.child !== child) return
-        const data = (arg as { data?: UtilityToHost })?.data ?? (arg as UtilityToHost)
+        const data = unwrapUtilityMessage<UtilityToHost | undefined>(arg)
         this.handleUtilityMessage(data, handshake)
       })
       child.on('exit', () => {
@@ -368,8 +370,7 @@ function ensureTransformersAsrBackendsRegistered(): void {
 }
 
 export function resolveTranscriptionUtilityPath(fromDir: string): string {
-  const bundled = join(fromDir, 'transcriptionUtility.js')
-  return bundled.replace(`${sep}app.asar${sep}`, `${sep}app.asar.unpacked${sep}`)
+  return resolveUtilityModulePath(fromDir, 'transcriptionUtility.js')
 }
 
 let host: TranscriptionHost | null = null
@@ -383,12 +384,11 @@ export function getTranscriptionHost(): TranscriptionHost {
 
 function createDefaultHost(): TranscriptionHost {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const electron = require('electron') as { utilityProcess?: { fork: ForkFn } }
-    if (electron.utilityProcess?.fork) {
+    const fork = getElectronUtilityFork<HostToUtility>()
+    if (fork) {
       return new TranscriptionHost({
         inProcess: false,
-        fork: (modulePath) => electron.utilityProcess!.fork(modulePath)
+        fork
       })
     }
   } catch {

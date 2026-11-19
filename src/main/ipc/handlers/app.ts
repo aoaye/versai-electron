@@ -4,6 +4,7 @@ import path from 'path'
 import type { UpdateStatus } from '../../../shared/types'
 import { checkForUpdates, downloadUpdate, installUpdate } from '../../updateManager'
 import { getAppSettings, restoreAppSettings } from '../../store'
+import { syncAudioCaptureEnabledFromSettings } from './audio'
 import { closeDatabase, initDatabase } from '../../../db'
 import { wrapHandler } from '../wrapHandler'
 import { validateSafeExternalUrl } from '../../../shared/entitlements'
@@ -157,6 +158,7 @@ export function registerAppHandlers(): void {
         await fs.rename(tempDbPath, dbPath)
 
         restoreAppSettings(backupPayload.settings)
+        syncAudioCaptureEnabledFromSettings()
         initDatabase()
         setArchiveMaintenanceBackupBusy(false)
 

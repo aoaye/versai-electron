@@ -1,17 +1,11 @@
 import { parentPort } from 'node:worker_threads'
+import { getUtilityParentPort, unwrapUtilityMessage } from '../ml/utilityEntryPort'
 import { createStructuredGenerationRuntime } from './runtime/createRuntime'
 import { getStructuredGenerationModelManifest } from './modelManifest'
 import type { HostToUtility, UtilityToHost } from './utilityProtocol'
 import type { StructuredGenerationRuntimeAdapter } from './runtime/types'
 
-interface ParentPort {
-  postMessage: (message: UtilityToHost) => void
-  on: (event: 'message', listener: (event: { data: HostToUtility }) => void) => void
-}
-
-const port: ParentPort | null =
-  (process as NodeJS.Process & { parentPort?: ParentPort }).parentPort ??
-  (parentPort as ParentPort | null)
+const port = getUtilityParentPort<HostToUtility, UtilityToHost>(parentPort)
 
 function send(message: UtilityToHost): void {
   port?.postMessage(message)
@@ -39,10 +33,7 @@ async function withHostMlLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 port?.on('message', (event) => {
-  const payload =
-    event && typeof event === 'object' && 'data' in event
-      ? (event.data as HostToUtility)
-      : (event as unknown as HostToUtility)
+  const payload = unwrapUtilityMessage<HostToUtility>(event)
   void handle(payload)
 })
 

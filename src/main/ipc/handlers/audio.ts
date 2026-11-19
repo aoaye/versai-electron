@@ -6,9 +6,20 @@ import { wrapHandler } from '../wrapHandler'
 import { pausedSchema } from '../schemas'
 import { getAudioCaptureGateway } from '../../audio/audioCaptureGateway'
 import { applyVadSettings, getVadPipeline } from '../../audio/vadPipeline'
+import { installVadLyricTrackingBridge } from '../../lyricTracking/lyricTrackingHost'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
 import { getAppSettings } from '../../store'
+
+let audioCaptureEnabled = true
+
+export function setAudioCaptureEnabledForPipeline(enabled: boolean): void {
+  audioCaptureEnabled = enabled
+}
+
+export function syncAudioCaptureEnabledFromSettings(): void {
+  setAudioCaptureEnabledForPipeline(getAppSettings().audioCaptureEnabled !== false)
+}
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -41,18 +52,20 @@ function parsePcm16Frame(raw: unknown): Int16Array | null {
 
 function installAudioPipeline(): void {
   const settings = getAppSettings()
+  syncAudioCaptureEnabledFromSettings()
   applyVadSettings({
     audioVadEnabled: settings.audioVadEnabled,
     audioVadSensitivity: settings.audioVadSensitivity
   })
   getAudioCaptureGateway().ensureVadConsumer()
+  installVadLyricTrackingBridge()
 }
 
 export function registerAudioHandlers(): void {
   installAudioPipeline()
 
   ipcMain.on('audio:push-frame', (event, payload: unknown) => {
-    if (!isOperatorSender(event)) return
+    if (!isOperatorSender(event) || !audioCaptureEnabled) return
     const frame = parsePcm16Frame(payload)
     if (!frame) return
     getAudioCaptureGateway().pushFrame(frame)

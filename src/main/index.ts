@@ -1,15 +1,22 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import path from 'node:path'
 import { electronApp, optimizer } from '@electron-toolkit/utils'
-import { createMainWindow, createSplashWindow } from './windowManager'
+import {
+  createMainWindow,
+  createSplashWindow,
+  getMainWindow,
+  getSplashWindow
+} from './windowManager'
 import { registerIpcHandlers } from './ipc/registerIpcHandlers'
 import { installMediaPermissionHandler } from './audio/mediaPermissions'
 import { setupAppMenu } from './menu'
 import { initAutoUpdater } from './updateManager'
 import { initDatabase, isDatabaseInitialized, markInterruptedOnStartup } from '../db'
 import { releaseRunCapabilityFreeze } from './entitlements/runCapabilityFreeze'
+import { startDeferredDbMaintenance } from './dbMaintenanceDriver'
 import { startVerseTextDerivation } from './verseTextDerivationDriver'
 import { startChunkGeneration } from './chunkGenerationDriver'
+import { disposeEmbeddingHost } from './retrieval/embeddingHost'
 import { registerLocalFileScheme, registerLocalFileProtocolHandler } from './localFileProtocol'
 import { ensureRendererOrigin, stopRendererOrigin } from './rendererOrigin'
 import { closeAllWorkspacePopouts } from './workspacePopoutWindows'
@@ -28,7 +35,6 @@ import {
   setProductionStateProvider
 } from './localControl/stateProvider'
 import { getActiveServiceRunId, nowServiceUs } from '../db/serviceClock'
-import { getMainWindow } from './windowManager'
 import { getMidiControlService } from './midiControl/midiControlService'
 import { getLightingControlService } from './lightingControl/lightingControlService'
 import { getCueSchedulerService } from './timecodeCues/cueSchedulerService'
@@ -43,23 +49,34 @@ registerLocalFileScheme()
 app.commandLine.appendSwitch('enable-transparent-visuals')
 app.commandLine.appendSwitch('disable-gpu')
 
-function createWindow(): void {
-  const splash = createSplashWindow()
-  const main = createMainWindow()
+let rendererReadyListenerRegistered = false
 
-  ipcMain.on('renderer-ready', () => {
-    if (splash && !splash.isDestroyed()) {
-      splash.close()
-    }
-    if (main && !main.isDestroyed()) {
-      main.show()
-    }
-    if (!isDatabaseInitialized()) {
-      return
-    }
-    startVerseTextDerivation()
-    startChunkGeneration()
-  })
+function createWindow(): void {
+  const existingSplash = getSplashWindow()
+  if (!existingSplash || existingSplash.isDestroyed()) {
+    createSplashWindow()
+  }
+  createMainWindow()
+
+  if (!rendererReadyListenerRegistered) {
+    rendererReadyListenerRegistered = true
+    ipcMain.on('renderer-ready', () => {
+      const splash = getSplashWindow()
+      if (splash && !splash.isDestroyed()) {
+        splash.close()
+      }
+      const main = getMainWindow()
+      if (main && !main.isDestroyed()) {
+        main.show()
+      }
+      if (!isDatabaseInitialized()) {
+        return
+      }
+      startDeferredDbMaintenance()
+      startVerseTextDerivation()
+      startChunkGeneration()
+    })
+  }
 }
 
 function formatDatabaseInitFailure(message: string): string {
@@ -73,9 +90,37 @@ function formatDatabaseInitFailure(message: string): string {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(async () => {
-  // Initialize SQLite database and run migrations
+  // Set app user model id for windows
+  electronApp.setAppUserModelId('com.electron')
+
+  // Default open or close DevTools by F12 in development
+  // and ignore CommandOrControl + R in production.
+  app.on('browser-window-created', (_, window) => {
+    optimizer.watchWindowShortcuts(window)
+  })
+
+  // Serve local media with Windows-safe path resolution + HTTP Range support
+  registerLocalFileProtocolHandler()
+
+  // Show splash window immediately before synchronous database migrations/seeding.
+  const splash = createSplashWindow()
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const done = (): void => {
+      if (settled) return
+      settled = true
+      resolve()
+    }
+    const timer = setTimeout(done, 250)
+    splash.once('ready-to-show', () => {
+      clearTimeout(timer)
+      done()
+    })
+  })
+
+  // Initialize SQLite database and run core migrations (defer non-critical FTS/backfills until renderer-ready)
   try {
-    initDatabase()
+    initDatabase({ deferMaintenance: true })
     markInterruptedOnStartup()
     // INTERRUPTED runs must not keep a fabricated ACTIVE freeze across restart (VRS-188).
     releaseRunCapabilityFreeze()
@@ -100,20 +145,12 @@ app.whenReady().then(async () => {
     const message = error instanceof Error ? error.message : String(error)
     console.error('[database] init failed:', message)
     writeLogSync('error', 'database', 'Database init failed', { message })
+    const activeSplash = getSplashWindow()
+    if (activeSplash && !activeSplash.isDestroyed()) {
+      activeSplash.close()
+    }
     dialog.showErrorBox('Database failed to start', formatDatabaseInitFailure(message))
   }
-
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
-
-  // Default open or close DevTools by F12 in development
-  // and ignore CommandOrControl + R in production.
-  app.on('browser-window-created', (_, window) => {
-    optimizer.watchWindowShortcuts(window)
-  })
-
-  // Serve local media with Windows-safe path resolution + HTTP Range support
-  registerLocalFileProtocolHandler()
 
   try {
     await ensureRendererOrigin()
@@ -207,6 +244,7 @@ app.on('before-quit', () => {
   } catch {
     // Best-effort NDI teardown.
   }
+  void disposeEmbeddingHost().catch(() => {})
   try {
     if (getRecordingStatus().active) {
       stopRecording()

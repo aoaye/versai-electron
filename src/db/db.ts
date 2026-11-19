@@ -96,63 +96,37 @@ function seedDatabaseIfEmpty(db: BetterSQLite3Database<typeof schema>): void {
   }
 }
 
-export function initDatabase(): BetterSQLite3Database<typeof schema> {
-  if (dbInstance) return dbInstance
+export interface InitDatabaseOptions {
+  /**
+   * When true, defer non-critical canonical cleanup/backfill and FTS parity checks
+   * until after the renderer is interactive.
+   */
+  deferMaintenance?: boolean
+}
 
-  const dbPath = path.join(app.getPath('userData'), 'database.db')
-
-  // Open the SQLite database
-  sqliteInstance = new Database(dbPath, sqliteDatabaseOptions({ packaged: app.isPackaged }))
-
-  // Enable foreign keys
-  sqliteInstance.pragma('foreign_keys = ON')
-
-  // Initialize Drizzle ORM
-  dbInstance = drizzle(sqliteInstance, { schema })
-
-  // Run programmatic migrations
-  const migrationsFolder = app.isPackaged
-    ? path.join(process.resourcesPath, 'migrations')
-    : path.join(__dirname, '../../src/db/migrations')
-
-  migrate(dbInstance, { migrationsFolder })
-
-  // Seed canonical scripture reference data (VRS-107)
+export function runCanonicalBibleVersesCleanupWithLogging(): void {
   try {
-    seedCanonicalScripture(dbInstance)
-  } catch (err) {
-    console.warn('Failed to seed canonical scripture data:', err)
-  }
-
-  try {
-    seedVerseAlignments(dbInstance)
-  } catch (err) {
-    console.warn('Failed to seed verse alignment data:', err)
-  }
-
-  try {
-    seedBookAliases(dbInstance)
-  } catch (err) {
-    console.warn('Failed to seed book alias data:', err)
-  }
-
-  const canonicalCleanup = finalizeCanonicalBibleVersesCleanup()
-  if (canonicalCleanup.blockers?.length) {
-    const details = canonicalCleanup.blockers
-      .map(
-        (blocker) =>
-          `${blocker.kind}: ${blocker.translationId} ${blocker.bookNumber}:${blocker.chapter}:${blocker.verse} (${blocker.bibleVerseId})`
+    const canonicalCleanup = finalizeCanonicalBibleVersesCleanup()
+    if (canonicalCleanup.blockers?.length) {
+      const details = canonicalCleanup.blockers
+        .map(
+          (blocker) =>
+            `${blocker.kind}: ${blocker.translationId} ${blocker.bookNumber}:${blocker.chapter}:${blocker.verse} (${blocker.bibleVerseId})`
+        )
+        .join('\n')
+      console.error(
+        `[canonical-cleanup] refused destructive rebuild; leaving legacy book columns in place.\n${details}`
       )
-      .join('\n')
-    console.error(
-      `[canonical-cleanup] refused destructive rebuild; leaving legacy book columns in place.\n${details}`
-    )
-  } else if (canonicalCleanup.applied) {
-    console.log('[canonical-cleanup] removed bible_verses book_name / book_abbreviation columns')
+    } else if (canonicalCleanup.applied) {
+      console.log('[canonical-cleanup] removed bible_verses book_name / book_abbreviation columns')
+    }
+  } catch (err) {
+    console.warn('Failed to finalize canonical bible verses cleanup:', err)
   }
+}
 
-  // Seed default data if database is empty
-  seedDatabaseIfEmpty(dbInstance)
+export function runDeferredDatabaseMaintenanceSync(): void {
+  runCanonicalBibleVersesCleanupWithLogging()
 
   try {
     ensureSongsCanonicalMigrated()
@@ -177,6 +151,66 @@ export function initDatabase(): BetterSQLite3Database<typeof schema> {
     ensureArchiveChunksFtsReady()
   } catch (err) {
     console.warn('Failed to initialize archive_chunks_fts:', err)
+  }
+}
+
+export function initDatabase(options?: InitDatabaseOptions): BetterSQLite3Database<typeof schema> {
+  if (dbInstance) return dbInstance
+
+  const dbPath = path.join(app.getPath('userData'), 'database.db')
+  const sqlite = new Database(dbPath, sqliteDatabaseOptions({ packaged: app.isPackaged }))
+
+  try {
+    // Enable foreign keys
+    sqlite.pragma('foreign_keys = ON')
+
+    // Initialize Drizzle ORM
+    const db = drizzle(sqlite, { schema })
+
+    // Run programmatic migrations before publishing dbInstance
+    const migrationsFolder = app.isPackaged
+      ? path.join(process.resourcesPath, 'migrations')
+      : path.join(__dirname, '../../src/db/migrations')
+
+    migrate(db, { migrationsFolder })
+
+    sqliteInstance = sqlite
+    dbInstance = db
+  } catch (error) {
+    sqliteInstance = null
+    dbInstance = null
+    try {
+      sqlite.close()
+    } catch {
+      // ignore close failure on failed init
+    }
+    throw error
+  }
+
+  // Seed canonical scripture reference data (VRS-107)
+  try {
+    seedCanonicalScripture(dbInstance)
+  } catch (err) {
+    console.warn('Failed to seed canonical scripture data:', err)
+  }
+
+  try {
+    seedVerseAlignments(dbInstance)
+  } catch (err) {
+    console.warn('Failed to seed verse alignment data:', err)
+  }
+
+  try {
+    seedBookAliases(dbInstance)
+  } catch (err) {
+    console.warn('Failed to seed book alias data:', err)
+  }
+
+  // Seed default data if database is empty
+  seedDatabaseIfEmpty(dbInstance)
+
+  if (options?.deferMaintenance !== true) {
+    runDeferredDatabaseMaintenanceSync()
   }
 
   return dbInstance

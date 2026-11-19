@@ -15,6 +15,8 @@ import { INPUT_DEVICE_DISCONNECTED_MESSAGE } from './missingInputDevice'
 export interface AudioCaptureStartOptions {
   deviceId?: string
   processingEnabled: boolean
+  /** When false, opens capture (e.g. for recording/LTC) without pushing ASR/VAD frames. Defaults to true. */
+  liveCaptureEnabled?: boolean
 }
 
 export interface AudioCaptureStartResult {
@@ -120,7 +122,7 @@ function inspectConstraints(deviceId?: string): MediaStreamConstraints {
   return { audio }
 }
 
-function readChannelCount(track: MediaStreamTrack): number {
+function tryReadChannelCount(track: MediaStreamTrack): number | null {
   const settings = track.getSettings?.() ?? {}
   const caps = track.getCapabilities?.() as
     | { channelCount?: { max?: number; min?: number } }
@@ -133,7 +135,11 @@ function readChannelCount(track: MediaStreamTrack): number {
     typeof caps?.channelCount?.max === 'number' && caps.channelCount.max > 0
       ? caps.channelCount.max
       : null
-  const count = fromSettings ?? fromCaps
+  return fromSettings ?? fromCaps
+}
+
+function readChannelCount(track: MediaStreamTrack): number {
+  const count = tryReadChannelCount(track)
   if (count == null) {
     throw new Error(
       'This input device did not report a channel count. Topology inspection cannot invent mono.'
@@ -147,6 +153,48 @@ function readSampleRate(track: MediaStreamTrack): number | null {
   return typeof settings.sampleRate === 'number' && settings.sampleRate > 0
     ? settings.sampleRate
     : null
+}
+
+function buildTopologyFromValues(
+  channelCount: number,
+  track: MediaStreamTrack,
+  deviceId?: string,
+  fallbackSampleRate?: number | null
+): AudioTopology {
+  const sampleRate =
+    readSampleRate(track) ??
+    (typeof fallbackSampleRate === 'number' && fallbackSampleRate > 0 ? fallbackSampleRate : null)
+  const idPrefix = `device:${deviceId || track.getSettings?.().deviceId || 'default'}`
+  return createAudioTopology({
+    channelCount,
+    provenance: 'CAPTURE_DEVICE',
+    idPrefix,
+    layout: channelCount === 1 ? 'mono' : channelCount === 2 ? 'stereo' : null,
+    sampleRate,
+    sampleFormat: 'f32',
+    warning:
+      channelCount > 2
+        ? 'Device channel layout is not standardized — channels are numbered for this session.'
+        : null
+  })
+}
+
+function buildTopologyFromTrack(
+  track: MediaStreamTrack,
+  deviceId?: string,
+  fallbackSampleRate?: number | null
+): AudioTopology {
+  return buildTopologyFromValues(readChannelCount(track), track, deviceId, fallbackSampleRate)
+}
+
+function tryBuildTopologyFromTrack(
+  track: MediaStreamTrack,
+  deviceId?: string,
+  fallbackSampleRate?: number | null
+): AudioTopology | null {
+  const channelCount = tryReadChannelCount(track)
+  if (channelCount == null) return null
+  return buildTopologyFromValues(channelCount, track, deviceId, fallbackSampleRate)
 }
 
 export class AudioCaptureService {
@@ -166,6 +214,9 @@ export class AudioCaptureService {
   private ltcChannelIndex = -1
   private recordingEnabled = false
   private recordingChannelCount = 1
+  private liveCaptureEnabled = true
+  private activeTopology: AudioTopology | null = null
+  private pendingStart: Promise<AudioCaptureStartResult> | null = null
 
   get isRunning(): boolean {
     return this.running
@@ -173,6 +224,11 @@ export class AudioCaptureService {
 
   get isOpening(): boolean {
     return this.opening
+  }
+
+  async waitForPendingStart(): Promise<AudioCaptureStartResult | null> {
+    if (!this.pendingStart) return null
+    return this.pendingStart
   }
 
   get currentGeneration(): number {
@@ -191,6 +247,24 @@ export class AudioCaptureService {
 
   get isRecordingTeeEnabled(): boolean {
     return this.recordingEnabled
+  }
+
+  get isLiveCaptureEnabled(): boolean {
+    return this.liveCaptureEnabled
+  }
+
+  getActiveTopology(): AudioTopology | null {
+    return this.running ? this.activeTopology : null
+  }
+
+  /** Enable/disable pushing 16 kHz mono frames to main ASR & VAD without stopping the stream. */
+  setLiveCaptureEnabled(enabled: boolean): void {
+    const wasEnabled = this.liveCaptureEnabled
+    this.liveCaptureEnabled = enabled
+    if (wasEnabled && !enabled) {
+      this.nativeBuffer = new Float32Array(0)
+      void window.api?.audio?.resetVadSession?.()
+    }
   }
 
   /**
@@ -276,21 +350,7 @@ export class AudioCaptureService {
       if (!track) {
         throw new Error('No audio track was returned by the selected input device.')
       }
-      const channelCount = readChannelCount(track)
-      const sampleRate = readSampleRate(track)
-      const idPrefix = `device:${deviceId || track.getSettings?.().deviceId || 'default'}`
-      return createAudioTopology({
-        channelCount,
-        provenance: 'CAPTURE_DEVICE',
-        idPrefix,
-        layout: channelCount === 1 ? 'mono' : channelCount === 2 ? 'stereo' : null,
-        sampleRate,
-        sampleFormat: 'f32',
-        warning:
-          channelCount > 2
-            ? 'Device channel layout is not standardized — channels are numbered for this session.'
-            : null
-      })
+      return buildTopologyFromTrack(track, deviceId)
     } finally {
       for (const track of stream.getTracks()) {
         track.stop()
@@ -301,18 +361,22 @@ export class AudioCaptureService {
   async start(options: AudioCaptureStartOptions): Promise<AudioCaptureStartResult> {
     const generation = ++this.startGeneration
     this.opening = true
+    this.liveCaptureEnabled = options.liveCaptureEnabled !== false
     if (this.recordingEnabled && this.running) {
       void window.api?.recording?.recordDiscontinuity?.('capture_restart')
     }
     this.teardown()
 
-    try {
-      return await this.startSession(generation, options)
-    } finally {
+    const run = this.startSession(generation, options).finally(() => {
+      if (this.pendingStart === run) {
+        this.pendingStart = null
+      }
       if (generation === this.startGeneration) {
         this.opening = false
       }
-    }
+    })
+    this.pendingStart = run
+    return run
   }
 
   private async startSession(
@@ -362,7 +426,7 @@ export class AudioCaptureService {
         if (typeof event.data?.channelCount === 'number' && event.data.channelCount > 0) {
           this.recordingChannelCount = event.data.channelCount
         }
-        if (event.data?.samples) {
+        if (this.liveCaptureEnabled && event.data?.samples) {
           this.ingestNative(event.data.samples)
         }
         if (this.recordingEnabled && event.data?.interleaved) {
@@ -419,7 +483,15 @@ export class AudioCaptureService {
       this.nativeBuffer = new Float32Array(0)
       const track = opened.stream.getAudioTracks?.()[0] ?? opened.stream.getTracks()[0]
       if (track) {
-        this.recordingChannelCount = readChannelCount(track)
+        const channelCount = tryReadChannelCount(track)
+        if (channelCount != null) {
+          this.recordingChannelCount = channelCount
+        }
+        this.activeTopology = tryBuildTopologyFromTrack(
+          track,
+          opened.fallbackToDefault ? undefined : options.deviceId,
+          this.sampleRate
+        )
       }
       this.running = true
       this.bindTrackEnded(opened.stream)
@@ -481,6 +553,7 @@ export class AudioCaptureService {
   private teardown(): void {
     this.running = false
     this.recordingChannelCount = 1
+    this.activeTopology = null
     this.nativeBuffer = new Float32Array(0)
     void window.api?.audio?.resetVadSession?.()
 

@@ -9,7 +9,7 @@ test('Main window persists state and splash works', async () => {
   const splashWindow = windows.find((w) => w.url().includes('splash.html'))
   expect(splashWindow).toBeDefined()
 
-  const mainWindow = windows.find((w) => w.url().includes('index.html'))
+  const mainWindow = await waitForMainWindow(electronApp)
   expect(mainWindow).toBeDefined()
 
   await expect

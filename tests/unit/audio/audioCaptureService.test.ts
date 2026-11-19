@@ -386,4 +386,85 @@ describe('AudioCaptureService', () => {
     expect(window.api.recording.stop).not.toHaveBeenCalled()
     expect(audioCaptureService.isRecordingTeeEnabled).toBe(true)
   })
+
+  it('gates audio:push-frame on liveCaptureEnabled while still streaming recording frames and deriving active topology', async () => {
+    await audioCaptureService.start({ processingEnabled: true, liveCaptureEnabled: false })
+    audioCaptureService.setRecordingEnabled(true)
+    expect(audioCaptureService.getActiveTopology()?.channelCount).toBe(1)
+
+    const native = new Float32Array(Math.round(48_000 * 0.02)).fill(0.4)
+    const interleaved = new Float32Array(native)
+    portHandler?.({ data: { rms: 0.4, samples: native, interleaved } } as MessageEvent)
+    expect(pushFrame).not.toHaveBeenCalled()
+    expect(window.api.recording.pushFrame).toHaveBeenCalledTimes(1)
+
+    audioCaptureService.setLiveCaptureEnabled(true)
+    portHandler?.({ data: { rms: 0.4, samples: native, interleaved } } as MessageEvent)
+    expect(pushFrame).toHaveBeenCalledTimes(1)
+
+    resetVadSession.mockClear()
+    audioCaptureService.setLiveCaptureEnabled(false)
+    expect(resetVadSession).toHaveBeenCalledTimes(1)
+
+    audioCaptureService.setRecordingEnabled(false)
+    audioCaptureService.stop()
+    expect(audioCaptureService.getActiveTopology()).toBeNull()
+  })
+
+  it('starts capture when track omits channelCount and drops missing deviceId on fallbackToDefault', async () => {
+    const getUserMedia = navigator.mediaDevices.getUserMedia as jest.Mock
+    getUserMedia
+      .mockRejectedValueOnce(
+        Object.assign(new Error('gone'), { name: 'OverconstrainedError', constraint: 'deviceId' })
+      )
+      .mockResolvedValueOnce({
+        getTracks: () => [
+          mockTrack({
+            getSettings: () => ({ sampleRate: 48_000, deviceId: 'default-mic' }),
+            getCapabilities: () => ({})
+          })
+        ],
+        getAudioTracks: () => [
+          mockTrack({
+            getSettings: () => ({ sampleRate: 48_000, deviceId: 'default-mic' }),
+            getCapabilities: () => ({})
+          })
+        ]
+      })
+
+    const result = await audioCaptureService.start({
+      deviceId: 'missing-mic',
+      processingEnabled: true
+    })
+    expect(result.started).toBe(true)
+    expect(result.fallbackToDefault).toBe(true)
+    expect(audioCaptureService.isRunning).toBe(true)
+    expect(audioCaptureService.getActiveTopology()).toBeNull()
+
+    // Also verify fallbackToDefault with reported channelCount uses default-mic, not missing-mic
+    audioCaptureService.stop()
+    getUserMedia
+      .mockRejectedValueOnce(
+        Object.assign(new Error('gone'), { name: 'OverconstrainedError', constraint: 'deviceId' })
+      )
+      .mockResolvedValueOnce({
+        getTracks: () => [
+          mockTrack({
+            getSettings: () => ({ channelCount: 1, sampleRate: 48_000, deviceId: 'default-mic' })
+          })
+        ],
+        getAudioTracks: () => [
+          mockTrack({
+            getSettings: () => ({ channelCount: 1, sampleRate: 48_000, deviceId: 'default-mic' })
+          })
+        ]
+      })
+
+    const result2 = await audioCaptureService.start({
+      deviceId: 'missing-mic',
+      processingEnabled: true
+    })
+    expect(result2.fallbackToDefault).toBe(true)
+    expect(audioCaptureService.getActiveTopology()?.channels[0]?.id).toMatch(/^device:default-mic:/)
+  })
 })

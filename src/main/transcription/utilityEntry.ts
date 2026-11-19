@@ -1,17 +1,11 @@
 import { parentPort } from 'node:worker_threads'
+import { getUtilityParentPort, unwrapUtilityMessage } from '../ml/utilityEntryPort'
 import { DecodeScheduler } from './decodeScheduler'
 import { MoonshineTransformersEngine } from './moonshineTransformersEngine'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import type { HostToUtility, UtilityToHost } from './utilityProtocol'
 
-interface ParentPort {
-  postMessage: (message: UtilityToHost) => void
-  on: (event: 'message', listener: (event: { data: HostToUtility }) => void) => void
-}
-
-const port: ParentPort | null =
-  (process as NodeJS.Process & { parentPort?: ParentPort }).parentPort ??
-  (parentPort as ParentPort | null)
+const port = getUtilityParentPort<HostToUtility, UtilityToHost>(parentPort)
 
 function send(message: UtilityToHost): void {
   port?.postMessage(message)
@@ -54,10 +48,7 @@ scheduler.onHypothesis((hypothesis) => {
 })
 
 port?.on('message', (event) => {
-  const payload =
-    event && typeof event === 'object' && 'data' in event
-      ? (event as { data: HostToUtility }).data
-      : (event as HostToUtility)
+  const payload = unwrapUtilityMessage<HostToUtility>(event)
   void handle(payload)
 })
 

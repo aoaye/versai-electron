@@ -1,7 +1,7 @@
 ### CLN-13 — Move heavy startup/ML work off main thread & fix audio/VAD seams
 
 **Epic:** Consolidation & Clean-up (Wave 4)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-04
 **Blocks:** None
 
@@ -20,5 +20,5 @@
 
 ### Acceptance criteria
 
-- [ ] Embedding build does not block main or starve live ASR.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] Embedding build does not block main or starve live ASR.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.

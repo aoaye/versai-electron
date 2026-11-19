@@ -15,8 +15,10 @@ import { installRawArtifact, writeAndInstallRawArtifact } from './artifactInstal
 import type { EmbeddingEngine } from './embeddingEngine'
 import { getManifestByTier, getModelManifest, RETRIEVAL_MODEL_MANIFESTS } from './modelManifest'
 import { createPrefixedEmbeddingEngine } from './prefixedEmbeddingEngine'
-import { createTransformersEmbeddingEngine } from './transformersEmbeddingEngine'
-import { scheduleMl } from '../transcription/mlSerialize'
+import { EMBEDDING_BATCH_SIZE } from './transformersEmbeddingEngine'
+import { getEmbeddingHost } from './embeddingHost'
+import { scheduleEmbeddingBatchWithRetry } from './batchSchedule'
+import { MlJobCancelledError, scheduleMl } from '../transcription/mlSerialize'
 
 export interface ModelInstallProgressEvent {
   modelId: string
@@ -156,10 +158,30 @@ export class ModelManager {
     if (!engine || !modelId) {
       throw new Error('No active embedding engine')
     }
-    const vectors = await scheduleMl(
-      { class: 'embedding', supersedeKey: options?.supersedeKey, signal: options?.signal },
-      () => engine.embed(texts, role)
-    )
+    if (texts.length <= EMBEDDING_BATCH_SIZE) {
+      const vectors = await scheduleMl(
+        { class: 'embedding', supersedeKey: options?.supersedeKey, signal: options?.signal },
+        () => engine.embed(texts, role)
+      )
+      return { vectors, modelId, epoch }
+    }
+
+    const vectors: Float32Array[] = []
+    for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
+      const batch = texts.slice(start, start + EMBEDDING_BATCH_SIZE)
+      const batchVectors = await scheduleEmbeddingBatchWithRetry(() => engine.embed(batch, role), {
+        signal: options?.signal,
+        beforeAttempt: () => {
+          if (this.engineEpoch !== epoch) {
+            throw new MlJobCancelledError('engine_switched')
+          }
+        }
+      })
+      vectors.push(...batchVectors)
+      if (start + EMBEDDING_BATCH_SIZE < texts.length) {
+        await new Promise<void>((resolve) => setImmediate(resolve))
+      }
+    }
     return { vectors, modelId, epoch }
   }
 
@@ -320,14 +342,29 @@ export class ModelManager {
       )
     }
 
+    let previousHfModelId: string | null = null
     await this.withSwitchLock(async () => {
-      const nextEngine = await this.createEngine(manifest)
+      const previousManifest = this.state.activeModelId
+        ? getModelManifest(this.state.activeModelId)
+        : undefined
+      const nextEngine = await scheduleMl({ class: 'model-lifecycle' }, () =>
+        this.createEngine(manifest)
+      )
       this.engine = createPrefixedEmbeddingEngine(manifest, nextEngine)
       this.state.activeModelId = modelId
       this.state.desiredTier = manifest.tier
       this.engineEpoch += 1
       await this.persistState()
+      if (previousManifest && previousManifest.hfModelId !== manifest.hfModelId) {
+        previousHfModelId = previousManifest.hfModelId
+      }
     })
+
+    if (previousHfModelId) {
+      void getEmbeddingHost()
+        .unloadModel(previousHfModelId)
+        .catch(() => {})
+    }
 
     return this.statusFor(manifest)
   }
@@ -437,7 +474,7 @@ export class ModelManager {
   private async loadEngine(modelId: string): Promise<void> {
     const manifest = getModelManifest(modelId)
     if (!manifest) return
-    const base = await this.createEngine(manifest)
+    const base = await scheduleMl({ class: 'model-lifecycle' }, () => this.createEngine(manifest))
     this.engine = createPrefixedEmbeddingEngine(manifest, base)
   }
 
@@ -494,7 +531,7 @@ async function defaultHttpDownload(
 async function defaultEngineFactory(manifest: ModelManifest): Promise<EmbeddingEngine> {
   // Fail closed: never silently substitute HashEmbeddingEngine for a neural tier.
   // Tests inject createEngine explicitly when they need the hash backend.
-  return createTransformersEmbeddingEngine(manifest.hfModelId, {
+  return getEmbeddingHost().createEngine(manifest.hfModelId, {
     nativeDimension: manifest.nativeDimension,
     crossLingual: manifest.crossLingual
   })
