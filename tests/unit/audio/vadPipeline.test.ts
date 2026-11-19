@@ -7,12 +7,14 @@ jest.mock('../../../src/db/repositories/serviceEventRepository', () => ({
 }))
 
 import { AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
+import { EnergyVad } from '../../../src/shared/energyVad'
 import { AudioCaptureGateway } from '../../../src/main/audio/audioCaptureGateway'
 import {
   VadPipeline,
   applyVadSettings,
   getVadPipeline,
-  resetVadPipeline
+  resetVadPipeline,
+  setVadPipelineForTests
 } from '../../../src/main/audio/vadPipeline'
 import {
   getLyricTrackingCoordinator,
@@ -39,7 +41,7 @@ describe('VadPipeline', () => {
   })
 
   it('records speech edges and exposes them on the diagnostics snapshot', () => {
-    const pipeline = new VadPipeline()
+    const pipeline = new VadPipeline({ detector: new EnergyVad() })
     pipeline.configure({
       enabled: true,
       sensitivity: 0.5,
@@ -66,7 +68,7 @@ describe('VadPipeline', () => {
   })
 
   it('keeps the event ring bounded', () => {
-    const pipeline = new VadPipeline()
+    const pipeline = new VadPipeline({ detector: new EnergyVad() })
     pipeline.configure({
       enabled: true,
       sensitivity: 0.5,
@@ -90,7 +92,7 @@ describe('VadPipeline', () => {
   })
 
   it('clears inSpeech when VAD is disabled mid-speech', () => {
-    const pipeline = new VadPipeline()
+    const pipeline = new VadPipeline({ detector: new EnergyVad() })
     pipeline.configure({
       enabled: true,
       sensitivity: 0.5,
@@ -108,7 +110,7 @@ describe('VadPipeline', () => {
   })
 
   it('resets the audio clock for a new capture session', () => {
-    const pipeline = new VadPipeline()
+    const pipeline = new VadPipeline({ detector: new EnergyVad() })
     pipeline.configure({ enabled: true, sensitivity: 0.5, minSpeechMs: 80, hopMs: 20 })
     pipeline.consumeFrame(tone(200))
     expect(pipeline.getSnapshot().audioTimeMs).toBeGreaterThan(0)
@@ -120,6 +122,7 @@ describe('VadPipeline', () => {
   })
 
   it('receives frames from the gateway when the VAD consumer is installed', () => {
+    setVadPipelineForTests(new VadPipeline({ detector: new EnergyVad() }))
     const gateway = new AudioCaptureGateway(AUDIO_SAMPLE_RATE)
     gateway.ensureVadConsumer()
     applyVadSettings({ audioVadEnabled: true, audioVadSensitivity: 0.5 })
@@ -145,7 +148,7 @@ describe('VadPipeline', () => {
   it('forwards live VAD silence and speech edges to bound LyricTrackingCoordinator while ignoring disabled transitions', () => {
     jest.useFakeTimers()
     try {
-      const vad = getVadPipeline()
+      const vad = new VadPipeline({ detector: new EnergyVad() })
       vad.configure({
         enabled: true,
         sensitivity: 0.5,
@@ -184,5 +187,37 @@ describe('VadPipeline', () => {
       jest.useRealTimers()
       setLyricTrackingCoordinatorForTests(null)
     }
+  })
+
+  it('gates silence frames from pcmListeners and flushes 300ms pre-roll on speechStart', () => {
+    const pipeline = new VadPipeline({ detector: new EnergyVad(), preRollMs: 300 })
+    pipeline.configure({
+      enabled: true,
+      sensitivity: 0.5,
+      minSpeechMs: 80,
+      minSilenceMs: 100,
+      hopMs: 20
+    })
+
+    const received: Int16Array[] = []
+    pipeline.subscribePcm((pcm) => received.push(pcm))
+
+    // Pure silence must NOT be forwarded to ASR
+    pipeline.consumeFrame(silence(400))
+    expect(received.length).toBe(0)
+
+    // Speech onset flushes 300 ms pre-roll (4800 samples) + the speech frame
+    const speechFrame = tone(120)
+    pipeline.consumeFrame(speechFrame)
+    const totalSamples = received.reduce((sum, buf) => sum + buf.length, 0)
+    expect(totalSamples).toBe(Math.round(0.3 * AUDIO_SAMPLE_RATE) + speechFrame.length)
+
+    // When VAD is disabled, all frames pass through directly
+    received.length = 0
+    pipeline.configure({ enabled: false })
+    const rawSilence = silence(100)
+    pipeline.consumeFrame(rawSilence)
+    expect(received).toHaveLength(1)
+    expect(received[0]).toBe(rawSilence)
   })
 })

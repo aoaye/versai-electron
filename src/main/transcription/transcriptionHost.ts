@@ -81,6 +81,7 @@ export class TranscriptionHost {
   private config = defaultTranscriptionConfig()
   private error: string | null = null
   private child: UtilityChild | null = null
+  private audioPort: { postMessage: (msg: HostToUtility) => void; close?: () => void } | null = null
   private engine: TranscriptionEngine | null = null
   private unpcm: (() => void) | null = null
   private unevents: (() => void) | null = null
@@ -321,18 +322,53 @@ export class TranscriptionHost {
 
   private attachCapture(): void {
     const vad = getVadPipeline()
+    this.setupAudioPort()
     this.unpcm = vad.subscribePcm((pcm16) => {
       const float = pcm16ToFloat32(pcm16)
       this.engine?.pushAudio(float)
-      if (this.child) {
-        this.child.postMessage({ type: 'pcm', samples: float.slice().buffer })
+      const msg: HostToUtility = { type: 'pcm', samples: float.slice().buffer }
+      if (this.audioPort) {
+        this.audioPort.postMessage(msg)
+      } else if (this.child) {
+        this.child.postMessage(msg)
       }
     })
     this.unevents = vad.subscribeEvents((event) => {
       if (event.type !== 'speechEnd') return
       this.engine?.notifySpeechEnd?.()
-      this.child?.postMessage({ type: 'speech-end' })
+      if (this.audioPort) {
+        this.audioPort.postMessage({ type: 'speech-end' })
+      } else {
+        this.child?.postMessage({ type: 'speech-end' })
+      }
     })
+  }
+
+  private setupAudioPort(): void {
+    this.audioPort?.close?.()
+    this.audioPort = null
+    if (!this.child) return
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const electron = require('electron') as {
+        MessageChannelMain?: new () => {
+          port1: {
+            postMessage: (msg: HostToUtility) => void
+            start?: () => void
+            close?: () => void
+          }
+          port2: unknown
+        }
+      }
+      if (typeof electron?.MessageChannelMain === 'function') {
+        const channel = new electron.MessageChannelMain()
+        this.child.postMessage({ type: 'audio-port' }, [channel.port2])
+        channel.port1.start?.()
+        this.audioPort = channel.port1
+      }
+    } catch {
+      // Non-Electron test environment falls back to child.postMessage
+    }
   }
 
   private async detach(): Promise<void> {
@@ -340,6 +376,8 @@ export class TranscriptionHost {
     this.unevents?.()
     this.unpcm = null
     this.unevents = null
+    this.audioPort?.close?.()
+    this.audioPort = null
     this.mlLockDepth = 0
     const release = this.mlLockRelease
     this.mlLockRelease = null

@@ -5,7 +5,7 @@ import { unwrapUtilityMessage } from './utilityEntryPort'
 export { unwrapUtilityMessage }
 
 export interface UtilityChild<THostToUtility = unknown> {
-  postMessage: (message: THostToUtility) => void
+  postMessage: (message: THostToUtility, transfer?: unknown[]) => void
   on: (event: 'message' | 'exit' | 'error', listener: (arg: unknown) => void) => void
   kill: () => void
 }

@@ -47,8 +47,28 @@ scheduler.onHypothesis((hypothesis) => {
   send({ type: 'hypothesis', hypothesis })
 })
 
+let audioPort: { close?: () => void } | null = null
+
 port?.on('message', (event) => {
+  const raw = event as {
+    ports?: Array<{
+      on?: (ev: string, fn: (e: unknown) => void) => void
+      start?: () => void
+      close?: () => void
+    }>
+  }
   const payload = unwrapUtilityMessage<HostToUtility>(event)
+  if (payload?.type === 'audio-port' && Array.isArray(raw?.ports) && raw.ports[0]) {
+    audioPort?.close?.()
+    const transferred = raw.ports[0]
+    audioPort = transferred
+    transferred.on?.('message', (portEvent) => {
+      const msg = unwrapUtilityMessage<HostToUtility>(portEvent)
+      void handle(msg)
+    })
+    transferred.start?.()
+    return
+  }
   void handle(payload)
 })
 

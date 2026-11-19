@@ -63,6 +63,7 @@ describe('TranscriptionHost', () => {
     host.onHypothesis((h) => texts.push(h.text))
     await host.start(defaultTranscriptionConfig({ windowMs: 200 }))
     expect(host.getStatus().phase).toBe('running')
+    getVadPipeline().configure({ enabled: false })
     getVadPipeline().consumeFrame(pcmTone(300))
     expect(texts).toContain('fixture')
     await host.stop()

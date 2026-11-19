@@ -1,10 +1,15 @@
 import { ipcMain } from 'electron'
 import { AUDIO_MAX_FRAME_SAMPLES, AUDIO_SAMPLE_RATE } from '../../../src/shared/audioCapture'
+import { EnergyVad } from '../../../src/shared/energyVad'
 import {
   getAudioCaptureGateway,
   resetAudioCaptureGateway
 } from '../../../src/main/audio/audioCaptureGateway'
-import { resetVadPipeline } from '../../../src/main/audio/vadPipeline'
+import {
+  resetVadPipeline,
+  setVadPipelineForTests,
+  VadPipeline
+} from '../../../src/main/audio/vadPipeline'
 import {
   registerAudioHandlers,
   setAudioCaptureEnabledForPipeline,
@@ -102,6 +107,11 @@ describe('audio IPC handlers', () => {
   })
 
   it('exposes VAD events on the diagnostics snapshot hook', async () => {
+    const testVad = new VadPipeline({ detector: new EnergyVad() })
+    testVad.configure({ enabled: true, sensitivity: 0.5, minSpeechMs: 80, minSilenceMs: 100 })
+    setVadPipelineForTests(testVad)
+    getAudioCaptureGateway().setConsumer(testVad.consumeFrame)
+
     const onFrame = registeredOn('audio:push-frame')
     const snapshot = registeredHandle('audio:get-vad-snapshot')
     const operator = { sender: { id: 1 } }

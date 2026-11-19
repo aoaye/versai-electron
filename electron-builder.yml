@@ -24,6 +24,7 @@ asarUnpack:
   - node_modules/@huggingface/transformers/**/*
   - node_modules/onnxruntime-node/**/*
   - node_modules/onnxruntime-web/**/*
+  - node_modules/sherpa-onnx-*/**/*
   - node_modules/sharp/**/*
   - out/main/transcriptionUtility.js
   - out/main/structuredGenerationUtility.js
@@ -38,6 +39,8 @@ extraResources:
     to: scripts/export_pptx.ps1
   - from: resources/models/retrieval
     to: models/retrieval
+  - from: resources/models/vad
+    to: models/vad
 win:
   executableName: temp-scaffold
 nsis:
