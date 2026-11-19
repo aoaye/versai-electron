@@ -36,6 +36,8 @@ extraResources:
     to: db-data
   - from: src/main/scripts/export_pptx.ps1
     to: scripts/export_pptx.ps1
+  - from: resources/models/retrieval
+    to: models/retrieval
 win:
   executableName: temp-scaffold
 nsis:

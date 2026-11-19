@@ -66,6 +66,21 @@ export function listFullVerseCanonicalTextIds(pivotId: string = DESIGNATED_PIVOT
     .map(([id]) => id)
 }
 
+/**
+ * All 31,102 canonical verse IDs in ordinal order (`GEN.1.1` .. `REV.22.21`).
+ * Used when importing a precomputed 31,102-row WEB VRSI matrix before a WEB
+ * translation pack has been locally imported into `retrieval_chunks`.
+ */
+export function listCanonicalVerseIdsInOrdinalOrder(): string[] {
+  const db = getDb()
+  return db
+    .select({ id: schema.canonicalVerses.id })
+    .from(schema.canonicalVerses)
+    .orderBy(schema.canonicalVerses.ordinal)
+    .all()
+    .map((row) => row.id)
+}
+
 export function indexKeyForModel(modelId: string): IndexKey {
   const manifest = getModelManifest(modelId)
   if (!manifest) {
@@ -98,27 +113,31 @@ export async function ensureIndexForModel(options: {
     return
   }
 
-  const canonicalTextIds = listFullVerseCanonicalTextIds()
-  if (canonicalTextIds.length === 0) {
-    throw new Error('No FULL_VERSE WEB chunks available to build or map an embedding index')
-  }
-
+  const chunkTextIds = listFullVerseCanonicalTextIds()
   const precomputedPath = modelManager.getInstalledArtifactPath(indexKey)
   if (precomputedPath) {
-    try {
-      await indexService.importArtifact({
-        indexKey,
-        filePath: precomputedPath,
-        canonicalTextIds,
-        activate: true
-      })
-      return
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.warn(
-        `[retrieval] Precomputed artifact for ${modelId} failed validation (${message}); building locally`
-      )
+    const importIds = chunkTextIds.length > 0 ? chunkTextIds : listCanonicalVerseIdsInOrdinalOrder()
+    if (importIds.length > 0) {
+      try {
+        await indexService.importArtifact({
+          indexKey,
+          filePath: precomputedPath,
+          canonicalTextIds: importIds,
+          activate: true
+        })
+        return
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        console.warn(
+          `[retrieval] Precomputed artifact for ${modelId} failed validation (${message}); building locally`
+        )
+      }
     }
+  }
+
+  const canonicalTextIds = chunkTextIds
+  if (canonicalTextIds.length === 0) {
+    throw new Error('No FULL_VERSE WEB chunks available to build or map an embedding index')
   }
 
   await options.loadEngineForIndexing?.()

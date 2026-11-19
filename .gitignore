@@ -59,3 +59,7 @@ Thumbs.db
 native/better-sqlite3/*.node
 
 *.tsbuildinfo
+
+# AI-01 pre-bake temporary download caches
+.cache/
+resources/models/retrieval/.cache/

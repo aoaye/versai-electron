@@ -1,7 +1,11 @@
 import { readFile, unlink } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
 import type { IndexKey } from '../../shared/retrieval/types'
-import { DESIGNATED_PIVOT_ID, serializeIndexKey } from '../../shared/retrieval/types'
+import {
+  DESIGNATED_PIVOT_ID,
+  indexKeyFileStem,
+  serializeIndexKey
+} from '../../shared/retrieval/types'
 import { sha256Buffer, writeAndInstallRawArtifact } from './artifactInstall'
 import {
   activateEmbeddingIndexRow,
@@ -51,7 +55,7 @@ export class IndexService {
   }
 
   artifactPathFor(indexKey: IndexKey): string {
-    return join(this.artifactsDir, `${serializeIndexKey(indexKey)}.bin`)
+    return join(this.artifactsDir, `${indexKeyFileStem(indexKey)}.bin`)
   }
 
   /**
