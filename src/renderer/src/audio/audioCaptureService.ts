@@ -200,6 +200,7 @@ function tryBuildTopologyFromTrack(
 export class AudioCaptureService {
   private context: AudioContext | null = null
   private source: MediaStreamAudioSourceNode | null = null
+  private lowpassFilter: BiquadFilterNode | null = null
   private worklet: AudioWorkletNode | null = null
   private silentGain: GainNode | null = null
   private stream: MediaStream | null = null
@@ -458,7 +459,17 @@ export class AudioCaptureService {
       const source = context.createMediaStreamSource(opened.stream)
       const silentGain = context.createGain()
       silentGain.gain.value = 0
-      source.connect(worklet)
+      let lowpassFilter: BiquadFilterNode | null = null
+      if (options.processingEnabled && typeof context.createBiquadFilter === 'function') {
+        lowpassFilter = context.createBiquadFilter()
+        lowpassFilter.type = 'lowpass'
+        lowpassFilter.frequency.value = 7200
+        lowpassFilter.Q.value = 0.7071
+        source.connect(lowpassFilter)
+        lowpassFilter.connect(worklet)
+      } else {
+        source.connect(worklet)
+      }
       worklet.connect(silentGain)
       silentGain.connect(context.destination)
       if (context.state === 'suspended') {
@@ -468,6 +479,7 @@ export class AudioCaptureService {
         worklet.port.onmessage = null
         worklet.disconnect()
         silentGain.disconnect()
+        lowpassFilter?.disconnect()
         source.disconnect()
         this.stopTracks(opened.stream)
         await context.close()
@@ -478,6 +490,7 @@ export class AudioCaptureService {
       this.context = context
       this.worklet = worklet
       this.silentGain = silentGain
+      this.lowpassFilter = lowpassFilter
       this.source = source
       this.sampleRate = context.sampleRate
       this.nativeBuffer = new Float32Array(0)
@@ -561,6 +574,10 @@ export class AudioCaptureService {
       this.worklet.port.onmessage = null
       this.worklet.disconnect()
       this.worklet = null
+    }
+    if (this.lowpassFilter) {
+      this.lowpassFilter.disconnect()
+      this.lowpassFilter = null
     }
     if (this.silentGain) {
       this.silentGain.disconnect()

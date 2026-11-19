@@ -467,4 +467,45 @@ describe('AudioCaptureService', () => {
     expect(result2.fallbackToDefault).toBe(true)
     expect(audioCaptureService.getActiveTopology()?.channels[0]?.id).toMatch(/^device:default-mic:/)
   })
+
+  it('inserts a 7200 Hz lowpass BiquadFilterNode when processingEnabled is true and bypasses when false', async () => {
+    const biquadConnect = jest.fn()
+    const biquadDisconnect = jest.fn()
+    const biquadNodes: Array<{
+      type: string
+      frequency: { value: number }
+      Q: { value: number }
+    }> = []
+
+    const BaseContext = global.AudioContext as unknown as new () => Record<string, unknown>
+    class ContextWithBiquad extends BaseContext {
+      createBiquadFilter = jest.fn(() => {
+        const node = {
+          type: 'allpass',
+          frequency: { value: 0 },
+          Q: { value: 0 },
+          connect: biquadConnect,
+          disconnect: biquadDisconnect
+        }
+        biquadNodes.push(node)
+        return node
+      })
+    }
+    global.AudioContext = ContextWithBiquad as unknown as typeof AudioContext
+
+    await audioCaptureService.start({ processingEnabled: true })
+    expect(biquadNodes).toHaveLength(1)
+    expect(biquadNodes[0]).toMatchObject({
+      type: 'lowpass',
+      frequency: { value: 7200 },
+      Q: { value: 0.7071 }
+    })
+    expect(biquadConnect).toHaveBeenCalled()
+
+    audioCaptureService.stop()
+    expect(biquadDisconnect).toHaveBeenCalled()
+
+    await audioCaptureService.start({ processingEnabled: false })
+    expect(biquadNodes).toHaveLength(1)
+  })
 })

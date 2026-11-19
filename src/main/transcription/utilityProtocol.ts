@@ -11,6 +11,7 @@ export type UtilityToHost =
 
 export type HostToUtility =
   | { type: 'start'; config: TranscriptionConfig }
+  | { type: 'audio-port' }
   | { type: 'pcm'; samples: ArrayBuffer }
   | { type: 'speech-end' }
   | { type: 'reset' }

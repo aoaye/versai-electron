@@ -2,7 +2,7 @@ import { AUDIO_SAMPLE_RATE } from './audioCapture'
 
 /** Live VAD shared types and defaults (VRS-136). Timing evidence only — not decode policy. */
 
-export type VadBackendId = 'energy'
+export type VadBackendId = 'silero' | 'energy'
 
 export type VadEventType = 'speechStart' | 'speechEnd'
 
@@ -49,6 +49,7 @@ export interface VoiceActivityDetector {
 export const VAD_DEFAULT_HOP_MS = 20
 export const VAD_DEFAULT_MIN_SPEECH_MS = 120
 export const VAD_DEFAULT_MIN_SILENCE_MS = 250
+export const VAD_DEFAULT_PREROLL_MS = 300
 /** Conservative sanctuary default — fewer false starts in ambient noise. */
 export const VAD_DEFAULT_SENSITIVITY = 0.35
 export const VAD_EVENT_RING_CAPACITY = 64
@@ -68,6 +69,15 @@ export function rmsThresholdFromSensitivity(sensitivity: number): number {
   return 0.08 - s * 0.072
 }
 
+/**
+ * Map sensitivity [0..1] to Silero VAD speech probability threshold.
+ * 0 → 0.50 (strict), 0.35 (default) → 0.29 (preserves soft sentence starts), 1 → 0.15 (sensitive).
+ */
+export function sileroThresholdFromSensitivity(sensitivity: number): number {
+  const s = clampVadSensitivity(sensitivity)
+  return Number((0.5 - s * 0.35).toFixed(3))
+}
+
 export function hopSamples(hopMs: number = VAD_DEFAULT_HOP_MS): number {
   return Math.max(1, Math.round((hopMs / 1000) * AUDIO_SAMPLE_RATE))
 }
@@ -75,7 +85,7 @@ export function hopSamples(hopMs: number = VAD_DEFAULT_HOP_MS): number {
 export function defaultVadConfig(partial?: Partial<VadConfig>): VadConfig {
   return {
     enabled: partial?.enabled !== false,
-    backend: 'energy',
+    backend: partial?.backend ?? 'silero',
     sensitivity: clampVadSensitivity(partial?.sensitivity ?? VAD_DEFAULT_SENSITIVITY),
     hopMs: partial?.hopMs ?? VAD_DEFAULT_HOP_MS,
     minSpeechMs: partial?.minSpeechMs ?? VAD_DEFAULT_MIN_SPEECH_MS,
