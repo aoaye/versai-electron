@@ -17,7 +17,8 @@ import { OnlinePunctuationService } from './onlinePunctuation'
 import {
   MAX_SECOND_PASS_SAMPLES,
   MIN_SECOND_PASS_SAMPLES,
-  WhisperSecondPassFinalizer
+  WhisperSecondPassFinalizer,
+  reconcileDualPassText
 } from './whisperSecondPassFinalizer'
 
 interface SherpaOnlineStream {
@@ -335,7 +336,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       maxActivePaths: 4,
       enableEndpoint: 1,
       rule1MinTrailingSilence: 2.4,
-      rule2MinTrailingSilence: 0.8,
+      rule2MinTrailingSilence: 0.55,
       rule3MinUtteranceLength: 20,
       hotwordsScore: 1.3
     }
@@ -395,8 +396,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     if (this.secondPassFinalizer?.isAvailable() && segmentAudio.length >= MIN_SECOND_PASS_SAMPLES) {
       const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
       const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
-      if (secondPassText) {
-        this.emit('final', secondPassText, false)
+      const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist)
+      if (reconciled.text) {
+        this.emit('final', reconciled.text, !reconciled.fromSecondPass)
         return
       }
     }

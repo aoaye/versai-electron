@@ -66,3 +66,9 @@
 - **Tests:**
   - Added `tests/unit/transcription/whisperSecondPassFinalizer.test.ts` (model path resolution, unavailable fallback, short-audio guard, decode error recovery, real `jfk.wav` `< 0.5` RTF accuracy check).
   - Updated `tests/unit/transcription/sherpaZipformerEngine.test.ts` (mocked second-pass override + Pass 1 fallback, plus dual-pass `jfk.wav` verification).
+
+### Post-Review Polish (in `versai-electron-ai` worktree)
+- **Pass 1 / Pass 2 Bible-Book Reconciliation:** Added `reconcileDualPassText` (`src/main/transcription/whisperSecondPassFinalizer.ts`) and wired it into `SherpaZipformerEngine.finalizeSegment` so if Pass 1 hotworded Zipformer recognized a protected Bible book or context term (`>= 4` chars) that Pass 2 Whisper dropped or garbled, Pass 1 + `OnlinePunctuationService` is preserved instead of overwritten.
+- **Non-Speech Tag Stripping & Latency Tuning:** Stripped Whisper bracketed/parenthesized non-speech tags (`(laughs)`, `(buzzer)`, `[MUSIC]`), capped `MAX_SECOND_PASS_SAMPLES` at `15 s`, scaled `numThreads` to `Math.min(4, Math.max(2, Math.floor(cpus().length / 2)))`, and lowered `rule2MinTrailingSilence` from `0.8` to `0.55`.
+- **Follow-up Ticket:** Created `docs/tickets/ai-cleanup/ai-15.md` for spoken scripture format normalization, phonetic book aliases, and near-miss *"Did you mean...?"* suggestions.
+- **Re-verified:** `npm run typecheck`, `npm run lint`, and `npx jest tests/unit/transcription/ --no-coverage` (15 passed, 1 skipped of 16 suites; 87 passed, 1 skipped of 88 tests).

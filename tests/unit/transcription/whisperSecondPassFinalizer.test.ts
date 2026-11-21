@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import {
   MIN_SECOND_PASS_SAMPLES,
   WhisperSecondPassFinalizer,
+  reconcileDualPassText,
   resolveWhisperSecondPassModelDir
 } from '../../../src/main/transcription/whisperSecondPassFinalizer'
 
@@ -50,6 +51,41 @@ describe('WhisperSecondPassFinalizer', () => {
 
     expect(finalizer.transcribe(new Float32Array(MIN_SECOND_PASS_SAMPLES))).toBe('')
     expect(fakeRecognizer.decode).toHaveBeenCalledTimes(1)
+  })
+
+  it('strips non-speech bracketed tags and reconciles Pass 1 protected Bible books', () => {
+    const dir = resolveWhisperSecondPassModelDir(process.cwd())!
+    const fakeStream = { acceptWaveform: jest.fn() }
+    const fakeRecognizer = {
+      createStream: jest.fn(() => fakeStream),
+      decode: jest.fn(),
+      getResult: jest.fn(() => ({ text: '(laughs) [MUSIC] Genesis 15 verse 21. (buzzer)' }))
+    }
+    const finalizer = new WhisperSecondPassFinalizer(dir, {
+      OfflineRecognizer: jest.fn(() => fakeRecognizer)
+    })
+    expect(finalizer.transcribe(new Float32Array(MIN_SECOND_PASS_SAMPLES))).toBe(
+      'Genesis 15 verse 21.'
+    )
+
+    const protectedTerms = new Set(['habakkuk', 'thessalonians', 'romans'])
+    // Pass 2 dropped "habakkuk" -> preserve Pass 1
+    expect(
+      reconcileDualPassText(
+        'open to habakkuk chapter 3',
+        'open to file from book 3.',
+        protectedTerms
+      )
+    ).toEqual({ text: 'open to habakkuk chapter 3', fromSecondPass: false })
+
+    // Pass 2 kept "habakkuk" -> keep punctuated Pass 2
+    expect(
+      reconcileDualPassText(
+        'open to habakkuk chapter three',
+        'Open to Habakkuk chapter 3.',
+        protectedTerms
+      )
+    ).toEqual({ text: 'Open to Habakkuk chapter 3.', fromSecondPass: true })
   })
 
   it('transcribes jfk.wav accurately faster than real time when fixture and model are present', () => {

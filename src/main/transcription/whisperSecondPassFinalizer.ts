@@ -1,10 +1,14 @@
 import { existsSync } from 'node:fs'
+import { cpus } from 'node:os'
 import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
 
 export const WHISPER_SECOND_PASS_MODEL_DIR = 'sherpa-onnx-whisper-tiny.en'
 export const MIN_SECOND_PASS_SAMPLES = 4000
-export const MAX_SECOND_PASS_SAMPLES = AUDIO_SAMPLE_RATE * 30
+export const MAX_SECOND_PASS_SAMPLES = AUDIO_SAMPLE_RATE * 15
+
+const NON_SPEECH_TAG_RE = /\([^)]*\)|\[[^\]]*\]/g
+const GENERIC_ALLOWLIST_WORDS = new Set(['first', 'second', 'third', 'of', 'the', 'song', 'book'])
 
 interface SherpaOfflineStream {
   acceptWaveform(obj: { sampleRate: number; samples: Float32Array }): void
@@ -109,7 +113,7 @@ export class WhisperSecondPassFinalizer {
             tailPaddings: -1
           },
           tokens: files.tokens,
-          numThreads: 2,
+          numThreads: Math.min(4, Math.max(2, Math.floor(cpus().length / 2))),
           provider: 'cpu',
           debug: 0
         }
@@ -135,11 +139,46 @@ export class WhisperSecondPassFinalizer {
       stream.acceptWaveform({ sampleRate, samples })
       this.recognizer.decode(stream)
       const result = this.recognizer.getResult(stream)
-      return (result.text ?? '').trim()
+      const cleaned = (result.text ?? '')
+        .replace(NON_SPEECH_TAG_RE, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      return cleaned
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.warn(`[transcription] Second-pass decode failed (${message})`)
       return ''
     }
   }
+}
+
+/**
+ * Reconciles Pass 1 (hotword-biased Zipformer) and Pass 2 (unbiased Whisper).
+ * If Pass 1 recognized a protected Bible book or context term (>= 4 chars) that
+ * Pass 2 dropped or phonetically garbled, keep Pass 1 so Whisper never erases
+ * hotword-boosted domain vocabulary.
+ */
+export function reconcileDualPassText(
+  pass1Text: string,
+  secondPassText: string,
+  protectedTerms: ReadonlySet<string>
+): { text: string; fromSecondPass: boolean } {
+  const trimmedSecond = secondPassText.trim()
+  const trimmedFirst = pass1Text.trim()
+  if (!trimmedSecond) {
+    return { text: trimmedFirst, fromSecondPass: false }
+  }
+  if (!trimmedFirst || protectedTerms.size === 0) {
+    return { text: trimmedSecond, fromSecondPass: true }
+  }
+
+  const firstTokens = trimmedFirst.toLowerCase().match(/[a-z0-9'-]+/g) ?? []
+  const secondTokenSet = new Set(trimmedSecond.toLowerCase().match(/[a-z0-9'-]+/g) ?? [])
+  for (const token of firstTokens) {
+    if (token.length < 4 || GENERIC_ALLOWLIST_WORDS.has(token)) continue
+    if (protectedTerms.has(token) && !secondTokenSet.has(token)) {
+      return { text: trimmedFirst, fromSecondPass: false }
+    }
+  }
+  return { text: trimmedSecond, fromSecondPass: true }
 }

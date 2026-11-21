@@ -191,6 +191,15 @@ describe('SherpaZipformerEngine', () => {
     expect(last?.kind).toBe('final')
     expect(last?.text.toLowerCase()).toMatch(/^in the beginning[.,!?]?$/)
 
+    // Preserves Pass 1 when Pass 2 drops a hotworded Bible book
+    ;(fakeSecondPass.transcribe as jest.Mock).mockReturnValueOnce('Open to file from book 3.')
+    endpoint = true
+    resultText = 'OPEN TO HABAKKUK 3'
+    engine.pushAudio(new Float32Array(4800))
+    const preserved = emitted[emitted.length - 1]
+    expect(preserved?.kind).toBe('final')
+    expect(preserved?.text.toLowerCase()).toContain('habakkuk')
+
     await engine.stop()
   })
 })
