@@ -24,6 +24,7 @@ export interface PresentationState {
   activeSlideId: string
   liveSlides: ProjectSlide[]
   liveSlideId: string
+  previewLockedToLive: boolean
   previewSource: PresentationPreviewSource | null
   liveTakenFrom: PresentationLiveSnapshot | null
   autoAdvanceTimeoutId?: ReturnType<typeof setTimeout> | null
@@ -31,6 +32,7 @@ export interface PresentationState {
   setTransientPreviewSlides: (slides: ProjectSlide[]) => void
   clearTransientPreviewSlides: () => void
   setActiveSlideId: (id: string) => void
+  lockPreviewToSlide: (id: string) => void
   setLiveSlides: (slides: ProjectSlide[]) => void
   setLiveSlideId: (id: string) => void
   setLoop: (loop: boolean) => void
@@ -50,6 +52,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
   activeSlideId: '',
   liveSlides: [],
   liveSlideId: '',
+  previewLockedToLive: true,
   previewSource: null,
   liveTakenFrom: null,
   autoAdvanceTimeoutId: null,
@@ -65,8 +68,12 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     set({ transientPreviewSlides: [] })
   },
   setActiveSlideId: (activeSlideId) => {
-    if (get().activeSlideId === activeSlideId) return
-    set({ activeSlideId })
+    const state = get()
+    if (state.activeSlideId === activeSlideId && !state.previewLockedToLive) return
+    set({ activeSlideId, previewLockedToLive: false })
+  },
+  lockPreviewToSlide: (activeSlideId) => {
+    set({ activeSlideId, previewLockedToLive: true })
   },
   setLiveSlides: (liveSlides) => {
     set({ liveSlides })
@@ -97,7 +104,8 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const activeServiceId = useServiceFlowStore.getState().activeId
     set({
       liveSlides: previewSlides,
-      liveSlideId: activeSlideId
+      liveSlideId: activeSlideId,
+      previewLockedToLive: true
     })
     syncLiveOutputText(activePreviewText)
     if (activeServiceId) {
@@ -123,48 +131,56 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
-    if (currentIndex !== -1) {
-      if (currentIndex === liveSlides.length - 1 && !loop) {
-        const { autoAdvanceTimeoutId } = get()
-        if (autoAdvanceTimeoutId) {
-          clearTimeout(autoAdvanceTimeoutId)
-          set({ autoAdvanceTimeoutId: null })
-        }
-        return
+    if (currentIndex === -1) return
+    if (currentIndex === liveSlides.length - 1 && !loop) {
+      const { autoAdvanceTimeoutId } = get()
+      if (autoAdvanceTimeoutId) {
+        clearTimeout(autoAdvanceTimeoutId)
+        set({ autoAdvanceTimeoutId: null })
       }
-      const timer = startPerfTimer()
-      const nextIndex = (currentIndex + 1) % liveSlides.length
-      const nextSlide = liveSlides[nextIndex]
-      set({ liveSlideId: nextSlide.id })
-      syncLiveOutputText(nextSlide.text)
-      get().setupAutoAdvance()
-      logPerfMs('slide_transition_ms', timer.end(), { action: 'nextSlide', slideId: nextSlide.id })
-      recordLiveSlideChange({
-        action: 'next',
-        liveId: useServiceFlowStore.getState().liveId,
-        slide: nextSlide
-      })
+      return
     }
+    const timer = startPerfTimer()
+    const nextIndex = (currentIndex + 1) % liveSlides.length
+    const nextSlide = liveSlides[nextIndex]
+    const previewHasTarget = resolvePreviewSlides(get()).some((s) => s.id === nextSlide.id)
+    set(
+      previewHasTarget
+        ? { liveSlideId: nextSlide.id, activeSlideId: nextSlide.id, previewLockedToLive: true }
+        : { liveSlideId: nextSlide.id }
+    )
+    syncLiveOutputText(nextSlide.text)
+    get().setupAutoAdvance()
+    logPerfMs('slide_transition_ms', timer.end(), { action: 'nextSlide', slideId: nextSlide.id })
+    recordLiveSlideChange({
+      action: 'next',
+      liveId: useServiceFlowStore.getState().liveId,
+      slide: nextSlide
+    })
   },
   prevSlide: () => {
     const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
-    if (currentIndex !== -1) {
-      if (currentIndex === 0 && !loop) {
-        return
-      }
-      const prevIndex = (currentIndex - 1 + liveSlides.length) % liveSlides.length
-      const prevSlide = liveSlides[prevIndex]
-      set({ liveSlideId: prevSlide.id })
-      syncLiveOutputText(prevSlide.text)
-      get().setupAutoAdvance()
-      recordLiveSlideChange({
-        action: 'previous',
-        liveId: useServiceFlowStore.getState().liveId,
-        slide: prevSlide
-      })
+    if (currentIndex === -1) return
+    if (currentIndex === 0 && !loop) {
+      return
     }
+    const prevIndex = (currentIndex - 1 + liveSlides.length) % liveSlides.length
+    const prevSlide = liveSlides[prevIndex]
+    const previewHasTarget = resolvePreviewSlides(get()).some((s) => s.id === prevSlide.id)
+    set(
+      previewHasTarget
+        ? { liveSlideId: prevSlide.id, activeSlideId: prevSlide.id, previewLockedToLive: true }
+        : { liveSlideId: prevSlide.id }
+    )
+    syncLiveOutputText(prevSlide.text)
+    get().setupAutoAdvance()
+    recordLiveSlideChange({
+      action: 'previous',
+      liveId: useServiceFlowStore.getState().liveId,
+      slide: prevSlide
+    })
   },
   nextPreviewSlide: () => {
     const previewSlides = resolvePreviewSlides(get())
@@ -172,7 +188,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (previewSlides.length === 0) return
     const currentIndex = previewSlides.findIndex((slide) => slide.id === activeSlideId)
     if (currentIndex !== -1 && currentIndex < previewSlides.length - 1) {
-      set({ activeSlideId: previewSlides[currentIndex + 1].id })
+      set({ activeSlideId: previewSlides[currentIndex + 1].id, previewLockedToLive: false })
     }
   },
   prevPreviewSlide: () => {
@@ -181,7 +197,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     if (previewSlides.length === 0) return
     const currentIndex = previewSlides.findIndex((slide) => slide.id === activeSlideId)
     if (currentIndex > 0) {
-      set({ activeSlideId: previewSlides[currentIndex - 1].id })
+      set({ activeSlideId: previewSlides[currentIndex - 1].id, previewLockedToLive: false })
     }
   },
   setupAutoAdvance: () => {

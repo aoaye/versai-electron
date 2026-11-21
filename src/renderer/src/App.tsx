@@ -2374,6 +2374,9 @@ function App(): React.JSX.Element {
                       <ScriptureViewer
                         key={`${primaryTranslationId ?? ''}-${activeBook?.bookNumber ?? ''}`}
                         onPreviewScripture={handlePreviewScripture}
+                        onDoubleClickVerse={(slides, slideId) =>
+                          presentClickedSlide(slides, slideId, activeServiceId)
+                        }
                         onAddScriptureToFlow={handleAddScriptureToFlow}
                         projectId={activeProject?.id}
                       />

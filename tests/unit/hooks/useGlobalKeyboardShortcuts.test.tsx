@@ -1,5 +1,6 @@
 import { handleGlobalKeyDown } from '../../../src/renderer/src/hooks/useGlobalKeyboardShortcuts'
 import type { GlobalKeyboardShortcutDeps } from '../../../src/renderer/src/hooks/useGlobalKeyboardShortcuts'
+import { resolveKeyboardScope } from '../../../src/renderer/src/keyboard/scope'
 import { DEFAULT_SHORTCUTS } from '../../../src/shared/keyboardShortcuts'
 
 function key(init: KeyboardEventInit): KeyboardEvent {
@@ -273,5 +274,22 @@ describe('handleGlobalKeyDown', () => {
     })
     handleGlobalKeyDown(key({ key: '4', ctrlKey: true, altKey: true }), d)
     expect(onFocusWorkspacePanel).toHaveBeenCalledWith('editor-viewer')
+  })
+
+  it('dispatches ArrowDown/ArrowUp as nextSlide/prevSlide and ignores select/dialog targets (CLN-18)', () => {
+    const d = deps()
+    handleGlobalKeyDown(key({ key: 'ArrowDown' }), d)
+    expect(d.nextSlide).toHaveBeenCalledTimes(1)
+    handleGlobalKeyDown(key({ key: 'ArrowUp' }), d)
+    expect(d.prevSlide).toHaveBeenCalledTimes(1)
+
+    const select = document.createElement('select')
+    expect(resolveKeyboardScope(select)).toBe('text-entry')
+
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    const btn = document.createElement('button')
+    dialog.appendChild(btn)
+    expect(resolveKeyboardScope(btn)).toBe('text-entry')
   })
 })

@@ -1,7 +1,7 @@
 ### CLN-18 — Unify Slide & Scripture Navigation Engine
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-21
 
@@ -37,10 +37,10 @@ Song/slide-deck viewing (`SlideEditor`) and scripture viewing (`ScriptureViewer`
 
 ## Acceptance criteria
 
-- [ ] Single-clicking a slide or scripture verse loads it into Preview without changing Live.
-- [ ] Double-clicking a slide or scripture verse takes it Live immediately.
-- [ ] Arrow keys step through both slides and scripture verses consistently, and keep Preview synchronized with Live during arrow-key navigation until a user manually clicks another item in Preview.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
+- [x] Single-clicking a slide or scripture verse loads it into Preview without changing Live.
+- [x] Double-clicking a slide or scripture verse takes it Live immediately.
+- [x] Arrow keys step through both slides and scripture verses consistently, and keep Preview synchronized with Live during arrow-key navigation until a user manually clicks another item in Preview.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
 
 ## Out of scope
 
