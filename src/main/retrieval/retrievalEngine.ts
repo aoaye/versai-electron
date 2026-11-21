@@ -4,7 +4,10 @@ import {
   searchSongs as searchSongsRepo,
   type SongWithTags
 } from '../../db/repositories/songRepository'
-import { parseScriptureReferenceQuery } from '../referenceParserService'
+import {
+  parseEmbeddedScriptureReferences,
+  parseScriptureReferenceQuery
+} from '../referenceParserService'
 import { getIndexService, getModelManager } from '../modelManagerDriver'
 import { l2Normalize, quantizeInt8 } from '../../shared/retrieval/quantize'
 import { maybeTruncate } from './embeddingEngine'
@@ -50,6 +53,7 @@ export interface RetrievalSearchOptions {
 export interface RetrievalEngineDeps {
   profileFor: (surface: RetrievalSurface) => RetrievalProfile
   parse: typeof parseScriptureReferenceQuery
+  parseEmbedded?: typeof parseEmbeddedScriptureReferences
   lexicalSearch: (query: string, translationIds: readonly string[], limit: number) => SourceHit[]
   /**
    * Semantic search attempt.
@@ -233,6 +237,71 @@ export interface RetrievalEngine {
   searchSongs(query: string, limit?: number): Promise<SongWithTags[]>
 }
 
+function resolveReferenceCanonicalIds(
+  rawIds: readonly string[],
+  getOrdinal: (canonicalVerseId: string) => number | null
+): string[] {
+  const valid: string[] = []
+  const seen = new Set<string>()
+  const pushValid = (id: string): void => {
+    if (!seen.has(id) && getOrdinal(id) != null) {
+      seen.add(id)
+      valid.push(id)
+    }
+  }
+
+  for (const id of rawIds) {
+    if (getOrdinal(id) != null) {
+      pushValid(id)
+      continue
+    }
+    const parts = id.split('.')
+    if (parts.length !== 3) continue
+    const [bookId, chStr, vStr] = parts
+    const chapter = Number(chStr)
+    const verse = Number(vStr)
+    if (!bookId || !Number.isInteger(chapter) || !Number.isInteger(verse) || chapter < 1) {
+      continue
+    }
+    const canonLoaded = getOrdinal(`${bookId}.1.1`) != null
+    if (!canonLoaded) {
+      // Stubbed/minimal getOrdinal (e.g. unit tests without canon data): keep raw id.
+      if (!seen.has(id)) {
+        seen.add(id)
+        valid.push(id)
+      }
+      continue
+    }
+    const chapterStartId = `${bookId}.${chapter}.1`
+    if (getOrdinal(chapterStartId) == null) {
+      // Single-chapter books (e.g. Philemon, Jude): "Philemon 3" -> PHM.1.3
+      if (chapter > 1 && getOrdinal(`${bookId}.2.1`) == null) {
+        pushValid(`${bookId}.1.${chapter}`)
+      }
+      continue
+    }
+    // Near-miss recovery: probe last valid verse in chapter (within 5 verses) or chapter:1,
+    // and next chapter with the same or modulo-10 verse (e.g. Genesis 15:22 -> 15:21 / 16:2).
+    let foundNearInChapter = false
+    for (let v = verse - 1; v >= Math.max(1, verse - 5); v -= 1) {
+      const candidate = `${bookId}.${chapter}.${v}`
+      if (getOrdinal(candidate) != null) {
+        pushValid(candidate)
+        foundNearInChapter = true
+        break
+      }
+    }
+    if (!foundNearInChapter) {
+      pushValid(`${bookId}.${chapter}.1`)
+    }
+    pushValid(`${bookId}.${chapter + 1}.${verse}`)
+    if (verse > 10) {
+      pushValid(`${bookId}.${chapter + 1}.${verse % 10 || 10}`)
+    }
+  }
+  return valid
+}
+
 export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngine {
   return {
     async search(options: RetrievalSearchOptions): Promise<RetrievalSearchResult> {
@@ -264,10 +333,14 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       }
 
       const parsed = deps.parse(query, options.languageTag, 'auto')
+      let rawRefIds = parsed.ok ? parsed.value.canonicalIds : []
+      if (rawRefIds.length === 0 && deps.parseEmbedded) {
+        const embedded = deps.parseEmbedded(query, options.languageTag)
+        rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
+      }
+      const validRefIds = resolveReferenceCanonicalIds(rawRefIds, deps.getOrdinal)
       const referenceHits =
-        parsed.ok && parsed.value.canonicalIds.length > 0
-          ? sourceHitsFromCanonicalIds('reference', parsed.value.canonicalIds)
-          : []
+        validRefIds.length > 0 ? sourceHitsFromCanonicalIds('reference', validRefIds) : []
 
       const lexicalHits = deps.lexicalSearch(query, translationIds, profile.lexicalLimit)
 
@@ -341,6 +414,7 @@ function productionDeps(): RetrievalEngineDeps {
   return {
     profileFor: profileForSurface,
     parse: parseScriptureReferenceQuery,
+    parseEmbedded: parseEmbeddedScriptureReferences,
     lexicalSearch: lexicalToSourceHits,
     semanticSearch: semanticToSourceHits,
     getOrdinal: (id) => getCanonicalVerse(id)?.ordinal ?? null,
