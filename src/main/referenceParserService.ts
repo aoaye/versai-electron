@@ -1,8 +1,10 @@
 import { resolveAliasLanguageTag } from '../shared/bookAliasNormalization'
 import {
+  parseEmbeddedSpokenReferences,
   parseReferenceQuery,
   parseSpokenReference,
   parseTypedReference,
+  type ParsedReference,
   type ReferenceParseResult
 } from '../shared/referenceParser'
 import type { BookResolver } from '../shared/scriptureReference'
@@ -32,4 +34,12 @@ export function parseScriptureReferenceQuery(
   if (mode === 'typed') return parseTypedReference(input, resolveBook)
   if (mode === 'spoken') return parseSpokenReference(input, resolveBook)
   return parseReferenceQuery(input, resolveBook)
+}
+
+export function parseEmbeddedScriptureReferences(
+  input: string,
+  languageTag?: string | null
+): ParsedReference[] {
+  const tag = resolveAliasLanguageTag(languageTag)
+  return parseEmbeddedSpokenReferences(input, aliasResolver(tag))
 }

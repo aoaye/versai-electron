@@ -29,11 +29,33 @@ function leadingWhitespace(input: string): number {
   return input.length - input.trimStart().length
 }
 
-function canonicalIdsFor(segments: VerseSegment[], bookId: string | undefined): string[] {
+const PHONETIC_BOOK_ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bthe\s+salonians?\b/gi, 'Thessalonians'],
+  [/\bthessalonian\b/gi, 'Thessalonians'],
+  [
+    /\bfile\s+from\s+book(?=\s+(?:chapter\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen))/gi,
+    'Habakkuk'
+  ],
+  [
+    /\bromance(?=\s+(?:chapter\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen))/gi,
+    'Romans'
+  ]
+]
+
+function canonicalIdsFor(
+  segments: VerseSegment[],
+  bookId: string | undefined,
+  includeChapterStart = false
+): string[] {
   if (!bookId) return []
   const ids: string[] = []
   for (const segment of segments) {
-    if (segment.start == null) continue
+    if (segment.start == null) {
+      if (includeChapterStart && segment.chapter >= 1) {
+        ids.push(formatCanonicalVerseId(bookId, segment.chapter, 1))
+      }
+      continue
+    }
     const end = segment.end ?? segment.start
     for (let verse = segment.start; verse <= end; verse += 1) {
       ids.push(formatCanonicalVerseId(bookId, segment.chapter, verse))
@@ -43,12 +65,16 @@ function canonicalIdsFor(segments: VerseSegment[], bookId: string | undefined): 
   return ids
 }
 
-function ok(segments: VerseSegment[], bookId: string | undefined): ReferenceParseResult {
+function ok(
+  segments: VerseSegment[],
+  bookId: string | undefined,
+  includeChapterStart = false
+): ReferenceParseResult {
   return {
     ok: true,
     value: {
       segments,
-      canonicalIds: canonicalIdsFor(segments, bookId),
+      canonicalIds: canonicalIdsFor(segments, bookId, includeChapterStart),
       bookId: bookId ?? null
     }
   }
@@ -155,10 +181,11 @@ function extractSpokenBook(
   bookWordCount: number
 } | null {
   const original = trimmed.split(/\s+/).filter(Boolean)
-  const candidates = [
-    { sequence: original, source: original },
-    { sequence: rewriteLeadingBookOrdinal(original), source: original }
-  ]
+  const rewritten = rewriteLeadingBookOrdinal(original)
+  const candidates = [{ sequence: original, source: original }]
+  if (rewritten[0] !== original[0]) {
+    candidates.push({ sequence: rewritten, source: original })
+  }
   for (const { sequence, source } of candidates) {
     let match: {
       book: { bookNumber: number; bookName: string; bookId?: string }
@@ -166,7 +193,8 @@ function extractSpokenBook(
       rest: string
       bookWordCount: number
     } | null = null
-    for (let n = 1; n <= sequence.length; n += 1) {
+    const maxBookWords = Math.min(sequence.length, 5)
+    for (let n = 1; n <= maxBookWords; n += 1) {
       const lookup = sequence.slice(0, n).join(' ')
       const book = resolveBook(lookup)
       if (!book) continue
@@ -184,7 +212,7 @@ function extractSpokenBook(
   return null
 }
 
-function tokensToNumberPart(tokens: SpokenToken[]): string | null {
+function tokensToNumberPart(tokens: SpokenToken[], allowTrailingOther = false): string | null {
   const out: string[] = []
   let seenChapter = false
   let emittedColon = false
@@ -192,7 +220,10 @@ function tokensToNumberPart(tokens: SpokenToken[]): string | null {
   const lastOut = (): string | undefined => out[out.length - 1]
 
   for (const token of tokens) {
-    if (token.kind === 'other') return null
+    if (token.kind === 'other') {
+      if (allowTrailingOther) break
+      return null
+    }
     if (token.kind === 'chapter' || token.kind === 'from') continue
     if (token.kind === 'verse') {
       if (!seenChapter) return null
@@ -286,6 +317,53 @@ export function parseSpokenReference(
     )
   }
   return ok(parsed, extracted.book.bookId)
+}
+
+/**
+ * Scans a full spoken utterance (with arbitrary leading/trailing prose and phonetic
+ * ASR aliases) for embedded scripture references, including chapter-only mentions.
+ */
+export function parseEmbeddedSpokenReferences(
+  input: string,
+  resolveBook: BookResolver
+): ParsedReference[] {
+  let normalized = input.trim()
+  if (!normalized) return []
+  for (const [pattern, replacement] of PHONETIC_BOOK_ALIASES) {
+    normalized = normalized.replace(pattern, replacement)
+  }
+
+  const words = normalized.split(/\s+/).filter(Boolean)
+  const results: ParsedReference[] = []
+  const seen = new Set<string>()
+
+  for (let startIdx = 0; startIdx < words.length; startIdx += 1) {
+    const candidate = words.slice(startIdx).join(' ')
+    const extracted = extractSpokenBook(candidate, resolveBook)
+    if (!extracted) continue
+
+    const spec = tokensToNumberPart(tokenizeSpokenReference(extracted.rest), true)
+    if (!spec) continue
+
+    const typed = `${extracted.book.bookName} ${spec}`
+    const parsed = parseReference(typed, () => extracted.book)
+    if (!parsed) continue
+
+    const ids = canonicalIdsFor(parsed, extracted.book.bookId, true)
+    if (ids.length === 0) continue
+
+    const key = ids.join(',')
+    if (!seen.has(key)) {
+      seen.add(key)
+      results.push({
+        segments: parsed,
+        canonicalIds: ids,
+        bookId: extracted.book.bookId ?? null
+      })
+    }
+  }
+
+  return results
 }
 
 /** Try typed grammar first, then spoken English. Prefer spoken `malformed` over a false typed `unknown_book`. */
