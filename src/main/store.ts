@@ -74,6 +74,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           audioVadSensitivity: 0.35,
           liveTranscriptVisible: true,
           liveTranscriptionBackend: 'zipformer-en',
+          liveAsrDefaultMigrated: true,
           leftPanelOrder: ['service-flow', 'library-browser', 'live-transcript'],
           leftPanelCollapsed: {
             'service-flow': false,
@@ -138,7 +139,11 @@ export function getAppSettings(): AppSettings {
   let settings = getStore().get('appSettings')
   // AI-03: persisted installs still hold the old moonshine/whisper default. Move them to the
   // streaming Zipformer once; afterwards an explicit Moonshine choice is respected.
-  if (!settings.liveAsrDefaultMigrated) {
+  const legacyBackend = settings.liveTranscriptionBackend as string | undefined
+  if (
+    !settings.liveAsrDefaultMigrated &&
+    (legacyBackend === 'moonshine-base' || legacyBackend === 'whisper-tiny-en')
+  ) {
     settings = {
       ...settings,
       liveTranscriptionBackend: 'zipformer-en',
