@@ -46,12 +46,12 @@
   --action-primary-active: #b3bdff;
   --action-accent: #8a7cff;
   --action-accent-hover: #a096ff;
-  --action-success: #43f0cf;
-  --action-warning: #ffb454;
-  --action-danger: #f87171;
-  /* Save / autosave chip — true green & amber (action-success is brand teal). */
-  --save-success: #22c55e;
-  --save-warning: #f59e0b;
+  --action-success: #66bb6a;
+  --action-warning: #ffb300;
+  --action-danger: #ef5350;
+  /* Save / autosave chip — adaptive green & amber aligned with #2e7d32 / #f57f17. */
+  --save-success: #66bb6a;
+  --save-warning: #ffb300;
 
   /* shadcn/ui semantic tokens — mapped to VersAI palette */
   --foreground: var(--text-primary);
@@ -67,7 +67,7 @@
   --muted-foreground: var(--text-muted);
   --accent: var(--background-tertiary);
   --accent-foreground: var(--text-primary);
-  --destructive: var(--action-danger);
+  --destructive: #c62828;
   --destructive-foreground: #ffffff;
   --input: var(--border-subtle);
   --ring: var(--action-primary);
@@ -77,15 +77,15 @@
   --banner-info-bg: rgba(92, 124, 255, 0.12);
   --banner-info-border: rgba(92, 124, 255, 0.3);
   --banner-info-fg: #b3bdff;
-  --banner-warning-bg: rgba(255, 180, 84, 0.12);
-  --banner-warning-border: rgba(255, 180, 84, 0.3);
-  --banner-warning-fg: #ffd299;
-  --banner-danger-bg: rgba(248, 113, 113, 0.14);
-  --banner-danger-border: rgba(248, 113, 113, 0.35);
-  --banner-danger-fg: #fecaca;
-  --banner-success-bg: rgba(34, 197, 94, 0.12);
-  --banner-success-border: rgba(34, 197, 94, 0.3);
-  --banner-success-fg: #bbf7d0;
+  --banner-warning-bg: rgba(245, 127, 23, 0.16);
+  --banner-warning-border: rgba(255, 179, 0, 0.35);
+  --banner-warning-fg: #ffe082;
+  --banner-danger-bg: rgba(198, 40, 40, 0.18);
+  --banner-danger-border: rgba(239, 83, 80, 0.38);
+  --banner-danger-fg: #ef9a9a;
+  --banner-success-bg: rgba(46, 125, 50, 0.16);
+  --banner-success-border: rgba(102, 187, 106, 0.35);
+  --banner-success-fg: #a5d6a7;
 }
 
 .light {
@@ -112,11 +112,11 @@
   --action-primary-active: #00369e;
   --action-accent: #6950ff;
   --action-accent-hover: #4800fd;
-  --action-success: #3fe4c5;
-  --action-warning: #ffb454;
-  --action-danger: #dc2626;
-  --save-success: #16a34a;
-  --save-warning: #d97706;
+  --action-success: #2e7d32;
+  --action-warning: #f57f17;
+  --action-danger: #c62828;
+  --save-success: #2e7d32;
+  --save-warning: #f57f17;
 
   --foreground: var(--text-primary);
   --card: var(--background-elevated);
@@ -131,7 +131,7 @@
   --muted-foreground: var(--text-muted);
   --accent: var(--background-tertiary);
   --accent-foreground: var(--text-primary);
-  --destructive: var(--action-danger);
+  --destructive: #c62828;
   --destructive-foreground: #ffffff;
   --input: var(--border-subtle);
   --ring: var(--action-primary);
@@ -140,15 +140,15 @@
   --banner-info-bg: #eff6ff;
   --banner-info-border: rgba(0, 91, 252, 0.25);
   --banner-info-fg: #1e40af;
-  --banner-warning-bg: #fffbeb;
-  --banner-warning-border: rgba(217, 119, 6, 0.35);
-  --banner-warning-fg: #92400e;
-  --banner-danger-bg: #fef2f2;
-  --banner-danger-border: rgba(220, 38, 38, 0.3);
-  --banner-danger-fg: #991b1b;
-  --banner-success-bg: #f0fdf4;
-  --banner-success-border: rgba(22, 163, 74, 0.3);
-  --banner-success-fg: #166534;
+  --banner-warning-bg: #fff8e1;
+  --banner-warning-border: rgba(245, 127, 23, 0.4);
+  --banner-warning-fg: #8a4d00;
+  --banner-danger-bg: #ffebee;
+  --banner-danger-border: rgba(198, 40, 40, 0.35);
+  --banner-danger-fg: #c62828;
+  --banner-success-bg: #e8f5e9;
+  --banner-success-border: rgba(46, 125, 50, 0.35);
+  --banner-success-fg: #2e7d32;
 }
 .bg-contextual-tabs {
   background-color: color-mix(in srgb, var(--action-accent) 12%, transparent);
