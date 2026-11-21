@@ -56,9 +56,10 @@ describe('WorkspaceHeader', () => {
     mockedWidth.mockReturnValue(1920)
   })
 
-  it('shows secondary categories and slide controls by default', () => {
+  it('renders a consolidated 2-bar header with inline mode switcher and slide controls by default', () => {
     render(<WorkspaceHeader {...baseProps} />)
-    expect(screen.getByTestId('workspace-toolbar-secondary')).toBeInTheDocument()
+    expect(screen.queryByTestId('workspace-toolbar-secondary')).not.toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-category-slides')).toBeInTheDocument()
     expect(screen.getByTestId('toolbar-context-slides')).toBeInTheDocument()
     expect(screen.getByLabelText('Transition duration')).toBeInTheDocument()
     expect(screen.getByPlaceholderText(/Search/)).toBeInTheDocument()
@@ -103,20 +104,27 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
   })
 
-  it('keeps theme as a segmented control instead of flat overflow rows', async () => {
+  it('keeps theme as an icon-only segmented control with accessible labels and tooltips', async () => {
     const user = userEvent.setup()
+    const onThemeChange = jest.fn()
     mockedWidth.mockReturnValue(1024)
-    render(<WorkspaceHeader {...baseProps} />)
+    render(<WorkspaceHeader {...baseProps} onThemeChange={onThemeChange} />)
     expect(screen.getByLabelText('Theme')).toBeInTheDocument()
+    const lightRadio = screen.getByRole('radio', { name: 'Light' })
+    expect(lightRadio).toHaveAttribute('title', 'Light theme')
+    expect(lightRadio).not.toHaveTextContent('Light')
+    await user.click(lightRadio)
+    expect(onThemeChange).toHaveBeenCalledWith('light')
     await user.click(screen.getByLabelText('More header actions'))
     expect(screen.queryByText('Theme: Dark')).not.toBeInTheDocument()
   })
 
-  it('shows only the save dot when the header is icon-only', () => {
+  it('shows only a circular save dot when the header is icon-only', () => {
     mockedWidth.mockReturnValue(1280)
     render(<WorkspaceHeader {...baseProps} />)
     const chip = screen.getByTestId('workspace-save-indicator')
     expect(chip).toHaveAttribute('aria-label', 'Saved')
+    expect(chip.className).toContain('rounded-full')
     expect(chip).not.toHaveTextContent('S')
     expect(chip).not.toHaveTextContent('Saved')
   })

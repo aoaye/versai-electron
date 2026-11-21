@@ -4,8 +4,10 @@ import {
   DotsThree,
   Gear,
   Monitor,
+  Moon,
   Plus,
   Sliders,
+  Sun,
   TextT,
   Timer,
   Trash,
@@ -15,7 +17,15 @@ import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
 import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
-import { Button, Dropdown, Input, Popover, SegmentedControl } from '../ui'
+import {
+  Button,
+  Dropdown,
+  Input,
+  Popover,
+  SegmentedControl,
+  ToolbarGroup,
+  ToolbarGroupDivider
+} from '../ui'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
 import { WorkspaceLayoutsMenu } from './WorkspaceLayoutsMenu'
@@ -42,23 +52,28 @@ const getPresetLabel = (seconds: number): string => {
 }
 
 const TRANSITION_ITEMS = [
-  { id: 'cut', label: 'cut' },
-  { id: 'fade', label: 'fade' },
-  { id: 'dissolve', label: 'dissolve' }
+  { id: 'cut', label: 'Cut' },
+  { id: 'fade', label: 'Fade' },
+  { id: 'dissolve', label: 'Dissolve' }
 ]
 
 const THEME_ITEMS = [
-  { id: 'dark', label: 'dark' },
-  { id: 'light', label: 'light' },
-  { id: 'system', label: 'system' }
+  { id: 'dark', label: 'Dark', icon: <Moon size={12} weight="bold" />, title: 'Dark theme' },
+  { id: 'light', label: 'Light', icon: <Sun size={12} weight="bold" />, title: 'Light theme' },
+  {
+    id: 'system',
+    label: 'System',
+    icon: <Monitor size={12} weight="bold" />,
+    title: 'System theme'
+  }
 ]
 
 export type WorkspaceToolbarCategory = 'slides' | 'style' | 'ai' | 'view'
 
 const TOOLBAR_CATEGORIES: { id: WorkspaceToolbarCategory; label: string }[] = [
-  { id: 'slides', label: 'Slide controls' },
+  { id: 'slides', label: 'Slides' },
   { id: 'style', label: 'Style' },
-  { id: 'ai', label: 'AI tools' },
+  { id: 'ai', label: 'AI' },
   { id: 'view', label: 'View' }
 ]
 
@@ -327,31 +342,25 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
     }
   ]
 
-  const categoryButtonClass = (id: WorkspaceToolbarCategory): string =>
-    `px-sm py-[3px] text-2xs font-bold rounded-pill h-auto whitespace-nowrap ${
-      toolbarCategory === id
-        ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
-        : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
-    }`
-
   const slideControls = (
-    <div className="flex items-center gap-xs min-w-0" data-testid="toolbar-context-slides">
+    <ToolbarGroup data-testid="toolbar-context-slides" className="gap-xs px-xs">
       {!iconOnly && (
         <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
-          Transition:
+          Transition
         </span>
       )}
       <SegmentedControl
         aria-label="Transition"
+        size="xs"
         items={TRANSITION_ITEMS}
         value={defaultTransition}
         onChange={(value) => onTransitionChange(value as 'cut' | 'fade' | 'dissolve')}
-        className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs shrink-0 capitalize"
+        className="border-0 bg-transparent p-0"
       />
-      <div className="h-4 w-[1px] bg-border-subtle mx-2xs shrink-0" />
+      <ToolbarGroupDivider />
       {!iconOnly && (
         <span className="text-2xs font-bold text-text-muted uppercase tracking-wider shrink-0">
-          Duration:
+          Duration
         </span>
       )}
       {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
@@ -362,85 +371,85 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         step="50"
         value={defaultTransitionDuration}
         onChange={(e) => onDurationChange(parseInt(e.target.value))}
-        className="w-20 accent-action-primary cursor-pointer animate-fade-in"
+        className="w-16 accent-action-primary cursor-pointer animate-fade-in"
         title="Transition duration"
         aria-label="Transition duration"
       />
-      <span className="text-2xs font-semibold text-text-secondary w-10 shrink-0">
+      <span className="text-2xs font-semibold text-text-secondary w-9 shrink-0 tabular-nums">
         {defaultTransitionDuration}ms
       </span>
-    </div>
+    </ToolbarGroup>
   )
 
   const styleControls = (
     <div className="flex items-center min-w-0" data-testid="toolbar-context-style">
       {activeLibraryTab === 'songs' ? (
-        <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
+        <ToolbarGroup divided>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onNewSong}
             title="New Song"
             aria-label="New Song"
-            className={`px-sm py-[3px] text-2xs font-bold rounded-pill h-auto ${
+            className={`rounded-pill ${
               isNewSong && !isImportingSong
-                ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
-                : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
+                ? 'bg-action-primary text-white hover:bg-action-primary hover:text-white'
+                : 'text-text-secondary hover:text-text-primary'
             }`}
           >
-            <Plus size={10} weight="bold" />
+            <Plus size={11} weight="bold" />
             {!iconOnly && 'New Song'}
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onImportSong}
             title="Import Song"
             aria-label="Import Song"
-            className={`px-sm py-[3px] text-2xs font-bold rounded-pill h-auto ${
+            className={`rounded-pill ${
               isImportingSong
-                ? 'bg-action-accent text-white shadow-xs hover:bg-action-accent hover:text-white'
-                : 'text-text-secondary hover:bg-action-accent/15 hover:text-text-primary'
+                ? 'bg-action-primary text-white hover:bg-action-primary hover:text-white'
+                : 'text-text-secondary hover:text-text-primary'
             }`}
           >
-            <UploadSimple size={10} weight="bold" />
+            <UploadSimple size={11} weight="bold" />
             {!iconOnly && 'Import Song'}
           </Button>
-        </div>
+        </ToolbarGroup>
       ) : (
-        <div className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none">
+        <ToolbarGroup>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onOpenScriptureStyle}
             title="Style Settings"
             aria-label="Style Settings"
-            className="px-sm py-[3px] text-2xs font-bold rounded-pill h-auto text-text-secondary hover:bg-action-accent/15 hover:text-text-primary"
+            className="rounded-pill text-text-secondary hover:text-text-primary"
           >
-            <Sliders size={10} weight="bold" />
+            <Sliders size={11} weight="bold" />
             {!iconOnly && 'Style Settings'}
           </Button>
-        </div>
+        </ToolbarGroup>
       )}
     </div>
   )
 
   const aiControls = (
-    <div className="flex items-center gap-2xs shrink-0" data-testid="toolbar-context-ai">
+    <ToolbarGroup data-testid="toolbar-context-ai">
       {recordingActive ? (
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={() => onStopRecording?.()}
           aria-label="Stop Recording"
           title="Stop Recording"
           aria-pressed={true}
           data-testid="stop-recording"
-          className="text-xs font-semibold h-7 px-sm text-status-recording hover:text-status-recording"
+          className="rounded-pill text-status-recording hover:text-status-recording"
         >
           <span
             className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
@@ -452,22 +461,22 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={() => onOpenRecordingPreflight?.()}
           aria-label="Start Recording"
           title="Start Recording"
           aria-pressed={false}
           data-testid="start-recording"
-          className="text-xs font-semibold h-7 px-sm text-text-secondary hover:text-text-primary"
+          className="rounded-pill text-text-secondary hover:text-text-primary"
         >
           Record
         </Button>
       )}
-    </div>
+    </ToolbarGroup>
   )
 
   const viewControls = (
-    <div className="flex items-center gap-xs min-w-0" data-testid="toolbar-context-view">
+    <ToolbarGroup divided data-testid="toolbar-context-view">
       {onApplyBuiltinWorkflowPreset && onSaveWorkflowPreset ? (
         <WorkspaceLayoutsMenu
           activePresetId={activeWorkflowPresetId}
@@ -726,7 +735,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           </Button>
         </div>
       </Popover>
-    </div>
+    </ToolbarGroup>
   )
 
   const contextualMiddle =
@@ -842,55 +851,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         </div>
       ) : null}
 
-      {/* Secondary toolbar: category selector (TitleBar above is File/Edit/View) */}
-      <div
-        data-testid="workspace-toolbar-secondary"
-        className="relative z-50 h-8 border-b border-border-subtle bg-background-secondary/30 px-md flex items-center gap-xs select-none shrink-0 min-w-0"
-      >
-        <span className="text-2xs font-bold uppercase tracking-wider text-text-muted shrink-0 mr-2xs">
-          Tools
-        </span>
-        <div
-          className="flex items-center bg-contextual-tabs border p-3xs rounded-pill gap-4xs shrink-0 select-none overflow-x-auto"
-          role="tablist"
-          aria-label="Toolbar categories"
-        >
-          {TOOLBAR_CATEGORIES.map((category) => (
-            <Button
-              key={category.id}
-              type="button"
-              variant="ghost"
-              size="sm"
-              role="tab"
-              aria-selected={toolbarCategory === category.id}
-              data-testid={`toolbar-category-${category.id}`}
-              onClick={() => setToolbarCategory(category.id)}
-              className={categoryButtonClass(category.id)}
-            >
-              {iconOnly
-                ? category.id === 'slides'
-                  ? 'Slides'
-                  : category.id === 'style'
-                    ? 'Style'
-                    : category.id === 'ai'
-                      ? 'AI'
-                      : 'View'
-                : category.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {/* Primary toolbar: save + search | contextual | service + settings + theme */}
+      {/* Primary toolbar: save + search | inline mode + contextual | service + settings + theme */}
       <header
         ref={headerRef}
         data-testid="workspace-header"
-        className="relative z-50 h-12 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
+        className="relative z-50 h-11 border-b border-border-subtle bg-background-secondary/50 px-md flex items-center justify-between gap-xs select-none shrink-0 min-w-0 backdrop-blur-md"
       >
-        <div className="flex items-center gap-md min-w-0">
+        <div className="flex items-center gap-sm min-w-0">
           {hasActiveProject ? (
             <span
-              className={`inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-2xs font-bold border select-none shrink-0 transition-all duration-normal ${
+              className={`inline-flex items-center justify-center border select-none shrink-0 transition-all duration-normal ${
+                iconOnly
+                  ? 'h-5 w-5 p-0 rounded-full'
+                  : 'gap-2xs px-xs py-[2px] rounded-pill text-2xs font-bold'
+              } ${
                 autosaveStatus === 'saving'
                   ? 'bg-action-primary/10 text-action-primary border-action-primary/20'
                   : hasUnsavedChanges || autosaveStatus === 'error'
@@ -913,7 +887,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
               {!iconOnly ? saveStatus : null}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-2xs px-sm py-[2px] rounded-pill text-2xs font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
+            <span className="inline-flex items-center gap-2xs px-xs py-[2px] rounded-pill text-2xs font-bold border border-border-subtle bg-background-secondary text-text-muted select-none shrink-0">
               {iconOnly ? '—' : 'No Plan Loaded'}
             </span>
           )}
@@ -930,7 +904,20 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-center flex-1 min-w-0 px-xs">
+        <div className="flex items-center justify-center flex-1 min-w-0 px-xs gap-xs overflow-x-auto">
+          <SegmentedControl
+            aria-label="Toolbar categories"
+            size="xs"
+            value={toolbarCategory}
+            onChange={(value) => setToolbarCategory(value as WorkspaceToolbarCategory)}
+            items={TOOLBAR_CATEGORIES.map((category) => ({
+              id: category.id,
+              label: category.label,
+              'data-testid': `toolbar-category-${category.id}`
+            }))}
+            className="shrink-0"
+          />
+          <ToolbarGroupDivider />
           {contextualMiddle}
         </div>
 
@@ -1096,10 +1083,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
           <SegmentedControl
             aria-label="Theme"
+            size="xs"
+            iconOnly
             items={THEME_ITEMS}
             value={theme}
             onChange={(value) => onThemeChange(value as 'dark' | 'light' | 'system')}
-            className="bg-background border border-border-subtle p-3xs rounded-pill gap-4xs max-w-[150px] shrink-0 capitalize"
+            className="shrink-0"
           />
 
           {overflowMenu ? (

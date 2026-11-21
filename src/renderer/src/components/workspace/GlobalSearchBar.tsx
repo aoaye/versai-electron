@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { MagnifyingGlass, X, Spinner } from '@phosphor-icons/react'
-import { Button, Input } from '../ui'
+import { MagnifyingGlass, Spinner } from '@phosphor-icons/react'
+import { Button, FLOATING_SURFACE_CLASSES, SearchInput } from '../ui'
 import {
   GlobalSearchResult,
   GlobalSearchResultType,
@@ -39,7 +39,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   inputRef: externalRef,
   query,
   onQueryChange,
-  placeholder = 'Search… (Ctrl+K) · song: media:',
+  placeholder = 'Search songs, scriptures, media',
   onSearch,
   onSelectResult,
   onResultAction,
@@ -141,7 +141,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
     }
   }
 
-  const showPopover = focused && (loading || !!error || trimmed.length > 0)
+  const showPopover = focused
   const showCollapsedTrigger = collapsed && !focused && !trimmed
 
   return (
@@ -150,56 +150,62 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           title="Search (Ctrl+F / Ctrl+K)"
           aria-label="Search"
           onClick={() => {
             setFocusedState(true)
             requestAnimationFrame(() => inputRef.current?.focus())
           }}
-          className="h-7 w-7 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
+          className="h-6 w-6 p-0 flex items-center justify-center rounded-md text-text-secondary hover:text-text-primary hover:bg-background-secondary cursor-pointer border-0 bg-transparent"
         >
           <MagnifyingGlass size={13} weight="bold" />
         </Button>
       ) : null}
       <div className={showCollapsedTrigger ? 'sr-only' : 'relative w-full'}>
-        <span className="absolute left-xs top-1/2 -translate-y-1/2 text-text-muted">
-          <MagnifyingGlass size={11} weight="bold" />
-        </span>
-        <Input
+        <SearchInput
           ref={inputRef}
-          type="text"
+          inputSize="xs"
+          shortcut="Ctrl+K"
           placeholder={placeholder}
           value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
+          onChange={onQueryChange}
+          onClear={() => setAsyncResults([])}
           onFocus={() => setFocusedState(true)}
           onBlur={() => {
             setTimeout(() => setFocusedState(false), 180)
           }}
           onKeyDown={handleKeyDown}
-          className="w-full h-auto bg-background-elevated border border-border-subtle rounded-md pl-[22px] pr-sm py-xs text-[10px] text-text-primary placeholder-text-muted focus:outline-none focus:border-action-primary focus:ring-1 focus:ring-action-primary/30 transition-all font-sans"
           aria-autocomplete="list"
           aria-expanded={showPopover}
         />
-        {query && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onQueryChange('')
-              setAsyncResults([])
-              inputRef.current?.focus()
-            }}
-            className="absolute right-xs top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary bg-transparent border-0 cursor-pointer p-0 h-auto min-h-0"
-          >
-            <X size={10} weight="bold" />
-          </Button>
-        )}
       </div>
 
       {showPopover && (
-        <div className="absolute top-[34px] left-0 right-0 bg-background-elevated border border-border rounded-md shadow-lg p-2xs z-50 max-h-[300px] overflow-y-auto flex flex-col gap-3xs">
+        <div
+          className={`absolute top-[30px] left-0 right-0 ${FLOATING_SURFACE_CLASSES} p-2xs z-50 max-h-[300px] overflow-y-auto flex flex-col gap-3xs`}
+        >
+          {!trimmed && !loading && !error && (
+            <div className="flex flex-wrap items-center gap-2xs px-2xs py-xs text-2xs text-text-muted">
+              <span className="font-medium text-text-secondary">Filters:</span>
+              {(['song:', 'media:', 'slide:', 'agenda:'] as const).map((prefix) => (
+                <Button
+                  key={prefix}
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onMouseDown={(e) => {
+                    e.preventDefault()
+                    onQueryChange(`${prefix} `)
+                    inputRef.current?.focus()
+                  }}
+                  className="h-5 px-1.5 rounded border border-border-subtle bg-background-secondary/70 font-mono text-2xs text-text-secondary hover:text-text-primary"
+                >
+                  {prefix}
+                </Button>
+              ))}
+            </div>
+          )}
           {loading && (
             <div className="flex items-center gap-xs px-2xs py-xs text-[9px] text-text-muted">
               <Spinner size={12} className="animate-spin" />
