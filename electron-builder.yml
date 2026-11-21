@@ -43,6 +43,8 @@ extraResources:
     to: models/vad
   - from: resources/models/asr
     to: models/asr
+  - from: resources/models/punctuation
+    to: models/punctuation
 win:
   executableName: temp-scaffold
 nsis:
