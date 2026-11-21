@@ -50,4 +50,16 @@ describe('Button', () => {
     const button = screen.getByRole('button', { name: 'Delete' })
     expect(button.className).toMatch(/destructive|bg-destructive/)
   })
+
+  it('supports warning variant and icon size without heavy drop shadows', () => {
+    render(
+      <Button variant="warning" size="icon" aria-label="Warn">
+        !
+      </Button>
+    )
+    const button = screen.getByRole('button', { name: 'Warn' })
+    expect(button.className).toContain('bg-banner-warning-bg')
+    expect(button.className).toContain('h-9')
+    expect(button.className).toContain('w-9')
+  })
 })

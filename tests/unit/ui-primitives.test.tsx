@@ -139,3 +139,60 @@ describe('SegmentedControl', () => {
     expect(screen.getByTestId('col-2')).toBeDisabled()
   })
 })
+
+import {
+  Badge,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../../src/renderer/src/components/ui'
+
+describe('UI-22 extended primitives (SegmentedControl, Select, Badge)', () => {
+  it('supports iconOnly mode and content-fit sizing on SegmentedControl', () => {
+    render(
+      <SegmentedControl
+        aria-label="Theme"
+        iconOnly
+        items={[
+          { id: 'light', label: 'Light', icon: <span data-testid="sun-icon">S</span> },
+          { id: 'dark', label: 'Dark', icon: <span data-testid="moon-icon">M</span> }
+        ]}
+        value="light"
+        onChange={() => {}}
+      />
+    )
+    const lightBtn = screen.getByRole('radio', { name: 'Light' })
+    expect(screen.getByTestId('sun-icon')).toBeInTheDocument()
+    expect(lightBtn).not.toHaveTextContent('Light')
+    expect(lightBtn.className).not.toContain('flex-1')
+  })
+
+  it('renders SelectTrigger size variants without shadow-sm', () => {
+    render(
+      <Select value="en" onValueChange={() => {}}>
+        <SelectTrigger size="sm" aria-label="Language">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="en">English</SelectItem>
+        </SelectContent>
+      </Select>
+    )
+    const trigger = screen.getByRole('combobox', { name: 'Language' })
+    expect(trigger.className).toContain('h-7')
+    expect(trigger.className).not.toContain('shadow-sm')
+  })
+
+  it('renders semantic Badge variants and sizes', () => {
+    render(
+      <Badge variant="warning" size="xs" data-testid="warn-badge">
+        Pending
+      </Badge>
+    )
+    const badge = screen.getByTestId('warn-badge')
+    expect(badge.className).toContain('bg-banner-warning-bg')
+    expect(badge.className).toContain('text-2xs')
+  })
+})

@@ -3,8 +3,8 @@ import { Button as ShadcnButton } from './shadcn/button'
 import { cn } from '@/lib/utils'
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'ai' | 'ghost' | 'danger'
-  size?: 'xs' | 'sm' | 'md' | 'lg'
+  variant?: 'primary' | 'secondary' | 'ai' | 'ghost' | 'danger' | 'warning'
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'icon'
   isLoading?: boolean
   leftIcon?: React.ReactNode
   rightIcon?: React.ReactNode
@@ -15,14 +15,16 @@ const variantMap = {
   secondary: 'secondary',
   ai: 'default',
   ghost: 'ghost',
-  danger: 'destructive'
+  danger: 'destructive',
+  warning: 'warning'
 } as const
 
 const sizeMap = {
   xs: 'xs',
   sm: 'sm',
   md: 'default',
-  lg: 'lg'
+  lg: 'lg',
+  icon: 'icon'
 } as const
 
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
