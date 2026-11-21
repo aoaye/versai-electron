@@ -45,6 +45,7 @@ export class AudioRoutingEngine {
   private latencyMs: number | null = null
   private readonly listeners = new Set<AudioRoutingEngineListener>()
   private devicechangeHandler: (() => void) | null = null
+  private ctxErrorHandler: (() => void) | null = null
   /** Bumped when graph is torn down so React can remount media elements. */
   private mediaGeneration = 0
 
@@ -98,6 +99,17 @@ export class AudioRoutingEngine {
       }
       const ctx = new AudioContext(ctxOptions) as SinkCapableContext
       this.ctx = ctx
+      const onContextError = (): void => {
+        if (this.ctx !== ctx) return
+        console.warn('[audioRoutingEngine] AudioContext reported a device/renderer error')
+        this.stopTestTone()
+        void this.teardownGraph()
+        this.mediaGeneration += 1
+        this.mediaLinks.clear()
+        this.setPhase('failed', 'Audio output device encountered an error')
+      }
+      this.ctxErrorHandler = onContextError
+      ctx.addEventListener?.('error', onContextError)
       if (typeof ctx.setSinkId !== 'function') {
         await ctx.close()
         this.ctx = null
@@ -328,6 +340,10 @@ export class AudioRoutingEngine {
   private async teardownGraph(): Promise<void> {
     this.stopMeters()
     try {
+      if (this.ctx && this.ctxErrorHandler) {
+        this.ctx.removeEventListener?.('error', this.ctxErrorHandler)
+      }
+      this.ctxErrorHandler = null
       this.merger?.disconnect()
       for (const g of this.hwGains) g.disconnect()
       for (const g of this.busGains.values()) g.disconnect()

@@ -65,3 +65,6 @@
    - Implemented `handlePlainArrow` to step multi-slide Live decks or Live scripture verses while keeping Preview synchronized and never hijacking unrelated non-scripture Live items.
 4. **Tests:**
    - Updated `tests/unit/stores/presentationStore.test.ts` and `tests/unit/hooks/useGlobalKeyboardShortcuts.test.tsx`; added `tests/unit/components/ScriptureViewer.navigation.test.tsx` and `tests/unit/components/SlideEditor.navigation.test.tsx`.
+5. **Post-PR follow-up (`AudioContext` error handlers, requested on `cln-18`):**
+   - Attached `AudioContext` `error` event listeners (with listener removal on teardown/catch) in `src/renderer/src/audio/audioRoutingEngine.ts` (sets `phase: 'failed'` and tears down graph) and `src/renderer/src/audio/audioCaptureService.ts` (finalizes recording if active, tears down capture, and emits error).
+   - Re-verified `npm run typecheck`, `npm run lint` (0 errors), and `tests/unit/audio/audioCaptureService.test.ts` (17/17 passed).
