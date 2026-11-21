@@ -37,6 +37,12 @@ function fileBaseName(filePath: string): string {
  * PPTX/PDF/txt agenda import. Returns a plan for `commitAgendaPlan`; does not
  * write stores. Failure toasts are emitted here; success toasts are the caller's.
  */
+let importItemCounter = 0
+function nextDocSuffix(): string {
+  importItemCounter += 1
+  return `${Date.now()}-${importItemCounter}`
+}
+
 export async function importDocumentToAgenda(
   filePath: string,
   toasts: ImportDocumentToasts
@@ -107,7 +113,7 @@ export async function importDocumentToAgenda(
     }
 
     const { describePptxVisualSource } = await import('@shared/pptxImportLabels')
-    const newItemId = `agenda-${importType}-${Date.now()}`
+    const newItemId = `agenda-${importType}-${nextDocSuffix()}`
     const item: ProjectItem = {
       id: newItemId,
       title,
@@ -146,7 +152,7 @@ export async function importDocumentToAgenda(
         })
         return { ok: false }
       }
-      const newItemId = `agenda-pdf-${Date.now()}`
+      const newItemId = `agenda-pdf-${nextDocSuffix()}`
       const item: ProjectItem = {
         id: newItemId,
         title: materialize.data.title || baseName,
@@ -181,7 +187,7 @@ export async function importDocumentToAgenda(
   }
 
   const contentStr = readRes.data as string
-  const newItemId = `doc-${Date.now()}`
+  const newItemId = `doc-${nextDocSuffix()}`
   const parsedDoc = parseImportedDocumentToSlides(contentStr, ext, newItemId, baseName)
   const settings = useSettingsStore.getState()
   const stampedSlides = parsedDoc.slides.map((slide) => ({

@@ -820,6 +820,7 @@ function App(): React.JSX.Element {
     addSong,
     addDeck: handleAddSlideDeckToFlow,
     addMedia: handleAddMediaToFlow,
+    addDroppedFiles,
     addFromToolbar
   } = useAddToAgenda({
     markDirty: () => setHasUnsavedChanges(true),
@@ -2288,6 +2289,13 @@ function App(): React.JSX.Element {
                       canUndo={canUndo()}
                       canRedo={canRedo()}
                       onAddItem={addFromToolbar}
+                      onDropFiles={addDroppedFiles}
+                      onDropUnresolved={() =>
+                        toast(
+                          'Could not resolve dropped file paths. Try Add Media File… or Add Presentation / Document… instead.',
+                          'warning'
+                        )
+                      }
                       onRemoveItem={handleRemoveItem}
                       onReorder={setItems}
                       onDuplicateItem={handleDuplicateItem}
