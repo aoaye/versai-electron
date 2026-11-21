@@ -199,6 +199,7 @@ function tryBuildTopologyFromTrack(
 
 export class AudioCaptureService {
   private context: AudioContext | null = null
+  private contextErrorHandler: (() => void) | null = null
   private source: MediaStreamAudioSourceNode | null = null
   private lowpassFilter: BiquadFilterNode | null = null
   private worklet: AudioWorkletNode | null = null
@@ -402,6 +403,17 @@ export class AudioCaptureService {
     }
 
     const context = new AudioContext()
+    const onContextError = (): void => {
+      if (generation !== this.startGeneration) return
+      console.warn('[audioCaptureService] AudioContext reported a device/renderer error')
+      this.startGeneration += 1
+      this.opening = false
+      this.finalizeRecordingSessionIfActive('audiocontext_error')
+      this.teardown()
+      this.emitError('Audio capture device encountered an error.')
+    }
+    this.contextErrorHandler = onContextError
+    context.addEventListener?.('error', onContextError)
     try {
       await context.audioWorklet.addModule(workletUrl)
       if (generation !== this.startGeneration) {
@@ -510,6 +522,10 @@ export class AudioCaptureService {
       this.bindTrackEnded(opened.stream)
       return { generation, started: true, fallbackToDefault: opened.fallbackToDefault }
     } catch (error) {
+      context.removeEventListener?.('error', onContextError)
+      if (this.contextErrorHandler === onContextError) {
+        this.contextErrorHandler = null
+      }
       this.stopTracks(opened.stream)
       void context.close()
       if (generation !== this.startGeneration) {
@@ -588,6 +604,10 @@ export class AudioCaptureService {
       this.source = null
     }
     if (this.context) {
+      if (this.contextErrorHandler) {
+        this.context.removeEventListener?.('error', this.contextErrorHandler)
+        this.contextErrorHandler = null
+      }
       void this.context.close()
       this.context = null
     }

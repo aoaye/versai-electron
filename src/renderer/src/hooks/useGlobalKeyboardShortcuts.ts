@@ -310,13 +310,13 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
-  if (matchShortcut(e, activeShortcuts.nextSlide)) {
+  if (matchShortcut(e, activeShortcuts.nextSlide) || matchShortcut(e, 'ArrowDown')) {
     e.preventDefault()
     dispatchOrFallback('live.next', nextSlide)
     return
   }
 
-  if (matchShortcut(e, activeShortcuts.prevSlide)) {
+  if (matchShortcut(e, activeShortcuts.prevSlide) || matchShortcut(e, 'ArrowUp')) {
     e.preventDefault()
     dispatchOrFallback('live.previous', prevSlide)
     return

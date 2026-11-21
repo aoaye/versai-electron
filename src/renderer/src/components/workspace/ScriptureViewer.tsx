@@ -21,10 +21,15 @@ import { useElementWidth } from '../../hooks/useElementWidth'
 import { splitIntoViewerColumns } from '../../utils/scriptureViewerLayout'
 import { VirtualList, type RowComponentProps } from '../ui/VirtualList'
 import type { ScriptureBrowseRow } from '../../utils/scriptureBrowseRows'
+import { browseSequenceOriginIndex } from '../../utils/scriptureBrowseRows'
+import { nextVerseFromArrow, type VerseArrowKey } from '../../utils/scriptureViewerLayout'
+import { applyDoubleClickSlideLive } from '../../live/goLiveSequences'
+import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import type { ProjectSlide, ScriptureVerseInfo } from '../../../../shared/types'
 
 interface ScriptureViewerProps {
   onPreviewScripture?: (title: string, slides: ProjectSlide[]) => void
+  onDoubleClickVerse?: (slides: ProjectSlide[], slideId: string) => void
   onAddScriptureToFlow?: (title: string, slides: ProjectSlide[]) => void
   projectId?: string
 }
@@ -65,6 +70,7 @@ function ScriptureBrowseListRow({
 
 export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   onPreviewScripture,
+  onDoubleClickVerse,
   onAddScriptureToFlow,
   projectId
 }) => {
@@ -84,6 +90,9 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     defaultPresentationFont
   } = useSettingsStore()
   const verseGridRef = useRef<HTMLDivElement>(null)
+  const pendingGoLiveRef = useRef<{ bookNumber: number; chapter: number; verse: number } | null>(
+    null
+  )
   const hasPassage = useScriptureStore((s) => Boolean(s.activeBook && s.activeChapter))
   const listWidth = useElementWidth(verseGridRef, hasPassage)
   const browse = useScriptureBrowse(listWidth)
@@ -144,11 +153,151 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     selectionReference
   ])
 
+  const takeScriptureLive = useCallback(
+    (slides: ProjectSlide[], slideId: string): void => {
+      if (slides.length === 0 || !slideId) return
+      if (onDoubleClickVerse) {
+        onDoubleClickVerse(slides, slideId)
+      } else {
+        applyDoubleClickSlideLive(slides, slideId, useServiceFlowStore.getState().activeId)
+      }
+    },
+    [onDoubleClickVerse]
+  )
+
+  const resolveSlideIdForVerse = useCallback(
+    (
+      slides: ProjectSlide[],
+      v: { translationId: string; bookNumber: number; chapter: number; verse: number },
+      selected: typeof loadedVerses
+    ): string => {
+      if (scriptureVerseLayout === 'continuous' && selected.length > 0) {
+        const bounds = verseBoundsFromList(selected)
+        const baseId = continuousScriptureSlideId({
+          translationId: v.translationId,
+          bookNumber: v.bookNumber,
+          chapter: v.chapter,
+          rangeStart: bounds.rangeStart,
+          rangeEnd: bounds.rangeEnd,
+          verseKey: selectionHasGaps(selected) ? verseRunKey(selected) : undefined
+        })
+        return resolvePaginatedSlideId(baseId, slides)
+      }
+      return resolvePaginatedSlideId(
+        perVerseScriptureSlideId({
+          translationId: v.translationId,
+          bookNumber: v.bookNumber,
+          chapter: v.chapter,
+          verse: v.verse
+        }),
+        slides
+      )
+    },
+    [scriptureVerseLayout]
+  )
+
+  const handlePlainArrow = useCallback(
+    (key: VerseArrowKey): boolean => {
+      const pres = usePresentationStore.getState()
+      const direction: 'next' | 'prev' =
+        key === 'ArrowDown' || key === 'ArrowRight' ? 'next' : 'prev'
+
+      // Multi-slide live deck: step through liveSlides and keep Preview locked to Live.
+      if (pres.liveSlides.length > 1 && pres.liveSlides.some((s) => s.id === pres.liveSlideId)) {
+        if (direction === 'next') pres.nextSlide()
+        else pres.prevSlide()
+        const updatedSlideId = usePresentationStore.getState().liveSlideId.replace(/-p\d+$/, '')
+        const scrState = useScriptureStore.getState()
+        const versePool = scrState.bookVerses.length > 0 ? scrState.bookVerses : chapterVerses
+        const matched = versePool.find((v) => perVerseScriptureSlideId(v) === updatedSlideId)
+        if (matched) {
+          scrState.moveSelectionFocus(matched.chapter, matched.verse)
+          if (browse.isContinuous) {
+            browse.scrollToVerse(matched.chapter, matched.verse)
+          }
+        }
+        return true
+      }
+
+      if (!activeBook || !activeChapter) return true
+      const scrState = useScriptureStore.getState()
+      const liveSlide = pres.liveSlides.find((s) => s.id === pres.liveSlideId)
+      const isLiveScripture = Boolean(
+        liveSlide &&
+        (liveSlide.generatedContentType === 'scripture' || liveSlide.id.startsWith('scripture-'))
+      )
+      const liveBaseId = isLiveScripture ? pres.liveSlideId.replace(/-p\d+$/, '') : ''
+      const versePool = scrState.bookVerses.length > 0 ? scrState.bookVerses : chapterVerses
+      const liveMatchedVerse = liveBaseId
+        ? versePool.find((v) => perVerseScriptureSlideId(v) === liveBaseId)
+        : undefined
+      const originFocus = liveMatchedVerse
+        ? { chapter: liveMatchedVerse.chapter, verse: liveMatchedVerse.verse }
+        : scrState.selectionFocus
+      let target: { chapter: number; verse: number } | null = null
+
+      if (browse.browseSequence && browse.browseSequence.length > 0) {
+        const delta = direction === 'next' ? 1 : -1
+        const originIndex = browseSequenceOriginIndex(
+          browse.browseSequence,
+          originFocus,
+          activeChapter,
+          delta > 0
+        )
+        target = browse.browseSequence[originIndex + delta] ?? null
+      } else {
+        const count = scrState.versesCount
+        if (count < 1) return true
+        const origin = originFocus?.verse ?? (direction === 'next' ? 0 : count + 1)
+        const effectiveKey: VerseArrowKey =
+          browse.effectiveColumns === 1
+            ? key === 'ArrowRight'
+              ? 'ArrowDown'
+              : key === 'ArrowLeft'
+                ? 'ArrowUp'
+                : key
+            : key
+        const nextVerse = nextVerseFromArrow({
+          origin,
+          verseCount: count,
+          key: effectiveKey,
+          layout: browse.effectiveColumns
+        })
+        if (nextVerse != null) {
+          target = { chapter: activeChapter, verse: nextVerse }
+        }
+      }
+
+      if (!target) return true
+
+      scrState.applyVersePointer(
+        activeBook.bookNumber,
+        activeBook.bookName,
+        target.chapter,
+        target.verse,
+        { shift: false, ctrl: false }
+      )
+      if (browse.isContinuous) {
+        browse.scrollToVerse(target.chapter, target.verse)
+      }
+      if (isLiveScripture) {
+        pendingGoLiveRef.current = {
+          bookNumber: activeBook.bookNumber,
+          chapter: target.chapter,
+          verse: target.verse
+        }
+      }
+      return true
+    },
+    [activeBook, activeChapter, browse, chapterVerses]
+  )
+
   const verseSelection = useVerseSelection({
     onEnterPreview,
     columnCount: browse.effectiveColumns,
     browseSequence: browse.browseSequence,
-    onFocusMoved: browse.isContinuous ? browse.scrollToVerse : undefined
+    onFocusMoved: browse.isContinuous ? browse.scrollToVerse : undefined,
+    onPlainArrow: handlePlainArrow
   })
 
   useEffect(() => {
@@ -159,7 +308,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   useEffect(() => {
     if (browse.isContinuous) return
-    verseGridRef.current?.scrollTo(0, 0)
+    verseGridRef.current?.scrollTo?.(0, 0)
   }, [activeChapter, browse.isContinuous])
 
   const referenceTitle = verseSelection.formattedReference
@@ -215,6 +364,22 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     selection.segments,
     addRecentScripture
   ])
+
+  useEffect(() => {
+    if (isAligning || currentSlides.length === 0) return
+    const pending = pendingGoLiveRef.current
+    if (!pending) return
+    const matchedVerse = loadedVerses.find(
+      (v) =>
+        v.bookNumber === pending.bookNumber &&
+        v.chapter === pending.chapter &&
+        v.verse === pending.verse
+    )
+    if (!matchedVerse) return
+    pendingGoLiveRef.current = null
+    const targetId = resolveSlideIdForVerse(currentSlides, matchedVerse, loadedVerses)
+    takeScriptureLive(currentSlides, targetId)
+  }, [currentSlides, isAligning, loadedVerses, resolveSlideIdForVerse, takeScriptureLive])
 
   const columns = useMemo(
     () => splitIntoViewerColumns(chapterVerses, browse.effectiveColumns),
@@ -280,6 +445,26 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     setActiveSlideId(resolvePaginatedSlideId(perVerseScriptureSlideId(v), currentSlides))
   }
 
+  const handleVerseDoubleClick = (v: ScriptureVerseInfo, event: React.MouseEvent): void => {
+    const alreadyLoaded = loadedVerses.some(
+      (lv) => lv.bookNumber === v.bookNumber && lv.chapter === v.chapter && lv.verse === v.verse
+    )
+    if (!alreadyLoaded) {
+      verseSelection.onVerseClick(v.verse, event, v.chapter)
+    }
+    verseGridRef.current?.focus()
+    if (!isAligning && alreadyLoaded && currentSlides.length > 0) {
+      const targetId = resolveSlideIdForVerse(currentSlides, v, loadedVerses)
+      takeScriptureLive(currentSlides, targetId)
+      return
+    }
+    pendingGoLiveRef.current = {
+      bookNumber: v.bookNumber,
+      chapter: v.chapter,
+      verse: v.verse
+    }
+  }
+
   const triggerAddToFlow = (): void => {
     if (isAligning || currentSlides.length === 0 || !onAddScriptureToFlow) return
     onAddScriptureToFlow(`${referenceTitle} (${translationLabel})`, currentSlides)
@@ -327,6 +512,7 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         tabIndex={-1}
         aria-pressed={isRangeSelected}
         onClick={(e) => handleVerseClick(v, e)}
+        onDoubleClick={(e) => handleVerseDoubleClick(v, e)}
         className={`p-xs rounded text-[11px] leading-relaxed cursor-pointer transition-all border ${
           isActive
             ? 'bg-action-primary/20 border-action-primary text-text-primary font-semibold shadow-xs'

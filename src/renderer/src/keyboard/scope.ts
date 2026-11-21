@@ -34,8 +34,9 @@ export function isKeyboardScopeId(value: string | null): value is KeyboardScopeI
 
 export function isTextEntryTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
+  if (target.closest('[role="dialog"], [aria-modal="true"]') !== null) return true
   if (target.isContentEditable || target.getAttribute('contenteditable') === 'true') return true
-  if (target.tagName === 'TEXTAREA') return true
+  if (target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return true
   if (target.tagName === 'INPUT') {
     const type = (target as HTMLInputElement).type || 'text'
     return !NON_TEXT_INPUT_TYPES.has(type.toLowerCase())

@@ -234,21 +234,32 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
     expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
   })
 
-  it('advances live independently of preview', () => {
+  it('keeps preview synchronized with live on nextSlide/prevSlide and decouples on manual click (CLN-18)', () => {
     act(() => {
       usePresentationStore.setState({
         transientPreviewSlides: mockSlides,
         activeSlideId: 'slide-1',
         liveSlides: mockSlides,
         liveSlideId: 'slide-1',
+        previewLockedToLive: true,
         loop: true
       })
     })
+    // Manual single-click decouples Preview from Live without changing Live
+    act(() => {
+      usePresentationStore.getState().setActiveSlideId('slide-3')
+    })
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-3')
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+    expect(usePresentationStore.getState().previewLockedToLive).toBe(false)
+
+    // Arrow-key step advances Live and re-locks Preview to the stepped Live slide
     act(() => {
       usePresentationStore.getState().nextSlide()
     })
     expect(usePresentationStore.getState().liveSlideId).toBe('slide-2')
-    expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
+    expect(usePresentationStore.getState().previewLockedToLive).toBe(true)
   })
 
   it('handles an empty deck without throwing', () => {

@@ -20,6 +20,7 @@ export function applyDoubleClickSlideLive(
   const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slideId)
+  usePresentationStore.getState().lockPreviewToSlide(slideId)
   syncLiveOutputText(targetSlide.text)
   if (activeServiceId) {
     useServiceFlowStore.getState().setLiveId(activeServiceId)
@@ -52,6 +53,7 @@ export function applyAgendaItemLive(
   useServiceFlowStore.getState().setLiveId(itemId)
   if (firstSlide) {
     usePresentationStore.getState().setLiveSlideId(firstSlide.id)
+    usePresentationStore.getState().lockPreviewToSlide(firstSlide.id)
     syncLiveOutputText(firstSlide.text)
   } else {
     usePresentationStore.getState().setLiveSlideId('')
@@ -80,6 +82,7 @@ export function applyGeneratedSlidesLive(slides: ProjectSlide[]): void {
   const previousLiveId = useServiceFlowStore.getState().liveId
   usePresentationStore.getState().setLiveSlides(slides)
   usePresentationStore.getState().setLiveSlideId(slides[0].id)
+  usePresentationStore.getState().lockPreviewToSlide(slides[0].id)
   syncLiveOutputText(slides[0].text)
 
   const activeServiceId = useServiceFlowStore.getState().activeId

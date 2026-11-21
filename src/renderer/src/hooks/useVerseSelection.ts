@@ -17,6 +17,8 @@ export function useVerseSelection(options?: {
   /** Whole-book reading order for continuous browse. Omit for chapter-scoped grids. */
   browseSequence?: ReadonlyArray<{ chapter: number; verse: number }>
   onFocusMoved?: (chapter: number, verse: number) => void
+  /** Optional handler for unmodified arrow keys; returning true consumes the key without moving picker focus. */
+  onPlainArrow?: (key: VerseArrowKey) => boolean
 }): {
   formattedReference: string
   isSelected: (verse: number, chapter?: number) => boolean
@@ -34,6 +36,7 @@ export function useVerseSelection(options?: {
   const columnCount = options?.columnCount
   const browseSequence = options?.browseSequence
   const onFocusMoved = options?.onFocusMoved
+  const onPlainArrow = options?.onPlainArrow
   const activeBook = useScriptureStore((s) => s.activeBook)
   const activeChapter = useScriptureStore((s) => s.activeChapter)
   const versesCount = useScriptureStore((s) => s.versesCount)
@@ -153,8 +156,10 @@ export function useVerseSelection(options?: {
   )
 
   const handlers = useMemo<KeyboardScopeHandlers>(() => {
-    const arrow = (key: VerseArrowKey, shift: boolean, ctrl: boolean) => (): boolean =>
-      moveFocus(key, shift, ctrl)
+    const arrow = (key: VerseArrowKey, shift: boolean, ctrl: boolean) => (): boolean => {
+      if (!shift && !ctrl && onPlainArrow && onPlainArrow(key)) return true
+      return moveFocus(key, shift, ctrl)
+    }
     return {
       ArrowLeft: arrow('ArrowLeft', false, false),
       ArrowRight: arrow('ArrowRight', false, false),
@@ -196,6 +201,7 @@ export function useVerseSelection(options?: {
     clearSelection,
     moveFocus,
     onEnterPreview,
+    onPlainArrow,
     selectionFocus
   ])
 
