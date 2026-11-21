@@ -1,0 +1,110 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  TitleBar,
+  TITLE_BAR_MENU_TRIGGER_CLASS
+} from '../../src/renderer/src/components/workspace/TitleBar'
+import { Button } from '../../src/renderer/src/components/ui'
+
+jest.mock('../../src/renderer/src/hooks/useTheme', () => ({
+  useTheme: () => ({ isDark: true })
+}))
+
+describe('TitleBar (UI-12)', () => {
+  const baseProps = {
+    projectName: 'Sunday',
+    onNewPlan: jest.fn(),
+    onOpenPlan: jest.fn(),
+    onSavePlan: jest.fn(),
+    onUndo: jest.fn(),
+    onRedo: jest.fn(),
+    canUndo: true,
+    canRedo: false,
+    onOpenSettings: jest.fn()
+  }
+
+  let minimizeMock: jest.Mock
+  let maximizeMock: jest.Mock
+  let closeMock: jest.Mock
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    minimizeMock = jest.fn().mockResolvedValue({ success: true })
+    maximizeMock = jest.fn().mockResolvedValue({ success: true })
+    closeMock = jest.fn().mockResolvedValue({ success: true })
+    ;(window as unknown as { api: unknown }).api = {
+      window: {
+        isMaximized: jest.fn().mockResolvedValue({ success: true, data: false }),
+        onStateChange: jest.fn().mockReturnValue(() => {}),
+        minimize: minimizeMock,
+        maximize: maximizeMock,
+        close: closeMock
+      }
+    }
+  })
+
+  it('standardizes typography to text-xs across menu triggers and active plan title', async () => {
+    render(
+      <TitleBar
+        {...baseProps}
+        workspaceMenu={
+          <Button type="button" variant="ghost" size="xs" className={TITLE_BAR_MENU_TRIGGER_CLASS}>
+            Workspace
+          </Button>
+        }
+      />
+    )
+
+    await waitFor(() => {
+      expect(window.api.window.isMaximized).toHaveBeenCalledTimes(1)
+    })
+
+    for (const label of ['File', 'Edit', 'Workspace', 'Help']) {
+      const btn = screen.getByRole('button', { name: label })
+      expect(btn.className).toContain('text-xs')
+      expect(btn.className).toContain('hover:bg-accent')
+      expect(btn.className).not.toContain('hover:bg-background-secondary')
+      expect(btn.className).not.toContain('text-[11px]')
+    }
+
+    const title = screen.getByText('VersAI - Sunday')
+    expect(title.className).toContain('text-xs')
+    expect(title.className).not.toContain('text-[10px]')
+  })
+
+  it('gives quick actions uniform hit-targets and visible hover states on all window controls', async () => {
+    const user = userEvent.setup()
+    render(<TitleBar {...baseProps} />)
+
+    await waitFor(() => {
+      expect(window.api.window.isMaximized).toHaveBeenCalledTimes(1)
+    })
+
+    for (const label of ['New Plan', 'Open Plan', 'Save Plan', 'Undo', 'Redo']) {
+      const btn = screen.getByRole('button', { name: label })
+      expect(btn.className).toContain('h-6')
+      expect(btn.className).toContain('w-6')
+      expect(btn.className).toContain('hover:bg-accent')
+    }
+
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+
+    const minBtn = screen.getByRole('button', { name: 'Minimize' })
+    const maxBtn = screen.getByRole('button', { name: 'Maximize' })
+    const closeBtn = screen.getByRole('button', { name: 'Close' })
+
+    expect(minBtn.className).toContain('hover:bg-accent')
+    expect(maxBtn.className).toContain('hover:bg-accent')
+    expect(closeBtn.className).toContain('hover:bg-[#e81123]')
+
+    await user.click(screen.getByRole('button', { name: 'New Plan' }))
+    expect(baseProps.onNewPlan).toHaveBeenCalledTimes(1)
+
+    await user.click(minBtn)
+    await user.click(maxBtn)
+    await user.click(closeBtn)
+    expect(minimizeMock).toHaveBeenCalledTimes(1)
+    expect(maximizeMock).toHaveBeenCalledTimes(1)
+    expect(closeMock).toHaveBeenCalledTimes(1)
+  })
+})

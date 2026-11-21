@@ -33,8 +33,14 @@ interface TitleBarProps {
   onCheckUpdates?: () => void
 }
 
-const menuTriggerClassName =
-  'px-2xs py-[4px] h-auto rounded-sm text-[11px] font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary transition-colors cursor-default'
+export const TITLE_BAR_MENU_TRIGGER_CLASS =
+  'h-6 px-xs rounded-sm text-xs font-medium text-text-secondary hover:bg-accent hover:text-text-primary transition-colors cursor-default'
+
+const TITLE_BAR_ACTION_BUTTON_CLASS =
+  'h-6 w-6 p-0 rounded-sm text-text-secondary hover:bg-accent hover:text-text-primary [&_svg]:size-3.5 transition-colors'
+
+const TITLE_BAR_WINDOW_CONTROL_CLASS =
+  'w-10 h-full rounded-none p-0 text-text-secondary [&_svg]:size-3.5 transition-colors'
 
 export const TitleBar: React.FC<TitleBarProps> = ({
   projectName,
@@ -175,7 +181,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
     >
       {/* Left: Logo & Dropdown Menu & Quick Action Buttons */}
       <div
-        className="flex items-center gap-xs h-full min-w-0"
+        className="flex items-center gap-xs h-full shrink-0"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
         {/* Logo Badge — icon + text wordmark, theme-aware */}
@@ -195,12 +201,17 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         </div>
 
         {/* Menu Items */}
-        <div className="flex items-center text-[11px] font-medium text-text-secondary h-full relative gap-2xs">
+        <div className="flex items-center h-full relative gap-3xs">
           <Dropdown
             align="left"
             contentClassName="w-[160px] z-[110]"
             trigger={
-              <Button type="button" variant="ghost" size="sm" className={menuTriggerClassName}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className={TITLE_BAR_MENU_TRIGGER_CLASS}
+              >
                 File
               </Button>
             }
@@ -210,7 +221,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             align="left"
             contentClassName="w-[160px] z-[110]"
             trigger={
-              <Button type="button" variant="ghost" size="sm" className={menuTriggerClassName}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className={TITLE_BAR_MENU_TRIGGER_CLASS}
+              >
                 Edit
               </Button>
             }
@@ -221,7 +237,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             align="left"
             contentClassName="w-[170px] z-[110]"
             trigger={
-              <Button type="button" variant="ghost" size="sm" className={menuTriggerClassName}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className={TITLE_BAR_MENU_TRIGGER_CLASS}
+              >
                 Help
               </Button>
             }
@@ -229,78 +250,74 @@ export const TitleBar: React.FC<TitleBarProps> = ({
           />
         </div>
 
-        <div className="h-4 w-[1px] bg-border-subtle mx-xs" />
+        <div className="h-3.5 w-[1px] bg-border-subtle mx-xs shrink-0" />
 
         {/* Quick Action Icon Buttons */}
         <div className="flex items-center gap-3xs">
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onNewPlan}
-            className="p-[4px] h-auto text-text-secondary hover:text-text-primary"
+            className={TITLE_BAR_ACTION_BUTTON_CLASS}
             title="New Plan (Ctrl+N)"
             aria-label="New Plan"
           >
-            <FilePlus size={13} />
+            <FilePlus size={14} />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onOpenPlan}
-            className="p-[4px] h-auto text-text-secondary hover:text-text-primary"
+            className={TITLE_BAR_ACTION_BUTTON_CLASS}
             title="Open Plan (Ctrl+O)"
             aria-label="Open Plan"
           >
-            <FolderOpen size={13} />
+            <FolderOpen size={14} />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onSavePlan}
-            className="p-[4px] h-auto text-text-secondary hover:text-text-primary"
+            className={TITLE_BAR_ACTION_BUTTON_CLASS}
             title="Save Plan (Ctrl+S)"
             aria-label="Save Plan"
           >
-            <FloppyDisk size={13} />
+            <FloppyDisk size={14} />
           </Button>
-          <div className="h-3 w-[1px] bg-border-subtle/50 mx-[2px]" />
+          <div className="h-3.5 w-[1px] bg-border-subtle/60 mx-3xs shrink-0" />
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onUndo}
             disabled={!canUndo}
-            className={`p-[4px] h-auto text-text-secondary ${
-              canUndo ? 'hover:text-text-primary' : 'opacity-35'
-            }`}
+            className={`${TITLE_BAR_ACTION_BUTTON_CLASS} ${!canUndo ? 'opacity-35' : ''}`}
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
           >
-            <ArrowUUpLeft size={13} />
+            <ArrowUUpLeft size={14} />
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={onRedo}
             disabled={!canRedo}
-            className={`p-[4px] h-auto text-text-secondary ${
-              canRedo ? 'hover:text-text-primary' : 'opacity-35'
-            }`}
+            className={`${TITLE_BAR_ACTION_BUTTON_CLASS} ${!canRedo ? 'opacity-35' : ''}`}
             title="Redo (Ctrl+Y)"
             aria-label="Redo"
           >
-            <ArrowUUpRight size={13} />
+            <ArrowUUpRight size={14} />
           </Button>
         </div>
       </div>
 
       {/* Center: Draggable Title Area */}
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-center h-full">
-        <span className="text-[10px] font-semibold text-text-muted select-none truncate max-w-[30%]">
+      <div className="flex-1 min-w-0 flex items-center justify-center px-sm h-full">
+        <span className="text-xs font-medium text-text-muted select-none truncate">
           {projectName ? `VersAI - ${projectName}` : 'VersAI'}
         </span>
       </div>
@@ -313,37 +330,37 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={handleMinimize}
-          className="w-10 h-full rounded-none p-0 text-text-secondary hover:text-text-primary hover:bg-background-secondary"
+          className={`${TITLE_BAR_WINDOW_CONTROL_CLASS} hover:text-text-primary hover:bg-accent`}
           title="Minimize"
           aria-label="Minimize"
         >
-          <Minus size={13} weight="bold" />
+          <Minus size={14} weight="bold" />
         </Button>
 
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={handleMaximize}
-          className="w-10 h-full rounded-none p-0 text-text-secondary hover:text-text-primary hover:bg-background-secondary"
+          className={`${TITLE_BAR_WINDOW_CONTROL_CLASS} hover:text-text-primary hover:bg-accent`}
           title={isMaximized ? 'Restore' : 'Maximize'}
           aria-label={isMaximized ? 'Restore' : 'Maximize'}
         >
-          {isMaximized ? <Copy size={12} weight="bold" /> : <Square size={11} weight="bold" />}
+          {isMaximized ? <Copy size={13} weight="bold" /> : <Square size={12} weight="bold" />}
         </Button>
 
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={handleClose}
-          className="w-10 h-full rounded-none p-0 text-text-secondary hover:text-white hover:bg-[#e81123]"
+          className={`${TITLE_BAR_WINDOW_CONTROL_CLASS} hover:text-white hover:bg-[#e81123]`}
           title="Close"
           aria-label="Close"
         >
-          <X size={13} weight="bold" />
+          <X size={14} weight="bold" />
         </Button>
       </div>
     </header>
