@@ -14,6 +14,11 @@ import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { buildHotwordsContent, hashHotwordsContent, writeHotwordsFile } from './hotwords'
 import { cleanDisplayTranscriptWords } from './nonWordGuard'
 import { OnlinePunctuationService } from './onlinePunctuation'
+import {
+  MAX_SECOND_PASS_SAMPLES,
+  MIN_SECOND_PASS_SAMPLES,
+  WhisperSecondPassFinalizer
+} from './whisperSecondPassFinalizer'
 
 interface SherpaOnlineStream {
   acceptWaveform(obj: { sampleRate: number; samples: Float32Array }): void
@@ -39,6 +44,7 @@ export interface SherpaZipformerEngineOptions {
   hotwordsDir?: string
   bookNames?: readonly string[]
   punctuation?: OnlinePunctuationService
+  secondPass?: WhisperSecondPassFinalizer
 }
 
 const DEFAULT_BOOK_NAMES = [
@@ -181,6 +187,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private hotwordsPath = ''
   private allowlist: Set<string> = new Set()
   private punctuationService: OnlinePunctuationService | null = null
+  private secondPassFinalizer: WhisperSecondPassFinalizer | null = null
+  private segmentChunks: Float32Array[] = []
+  private segmentSampleCount = 0
   private audioTimeMs = 0
   private segmentStartMs = 0
   private lastPartial = ''
@@ -201,7 +210,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
     this.modelDir = resolvedDir
     this.punctuationService = this.options.punctuation ?? new OnlinePunctuationService()
+    this.secondPassFinalizer = this.options.secondPass ?? new WhisperSecondPassFinalizer()
     this.allowlist = this.buildAllowlist()
+    this.clearSegmentBuffer()
     this.audioTimeMs = 0
     this.segmentStartMs = 0
     this.lastPartial = ''
@@ -216,6 +227,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       sampleRate: this.config.sampleRate || AUDIO_SAMPLE_RATE,
       samples: pcm
     })
+    this.appendSegmentAudio(pcm)
     this.audioTimeMs += (pcm.length / (this.config.sampleRate || AUDIO_SAMPLE_RATE)) * 1000
 
     while (this.recognizer.isReady(this.stream)) {
@@ -226,9 +238,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     const text = formatTranscriptCase(result.text ?? '')
 
     if (this.recognizer.isEndpoint(this.stream)) {
-      if (text) {
-        this.emit('final', text)
-      }
+      this.finalizeSegment(text)
       this.recognizer.reset(this.stream)
       this.lastPartial = ''
       this.segmentStartMs = this.audioTimeMs
@@ -247,15 +257,14 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.recognizer.decode(this.stream)
     }
     const text = formatTranscriptCase(this.recognizer.getResult(this.stream).text ?? '')
-    if (text) {
-      this.emit('final', text)
-    }
+    this.finalizeSegment(text)
     this.recognizer.reset(this.stream)
     this.lastPartial = ''
     this.segmentStartMs = this.audioTimeMs
   }
 
   resetBuffer(): void {
+    this.clearSegmentBuffer()
     if (!this.recognizer || !this.stream) return
     this.recognizer.reset(this.stream)
     this.lastPartial = ''
@@ -287,6 +296,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.stream = null
     this.recognizer = null
     this.lastPartial = ''
+    this.clearSegmentBuffer()
   }
 
   private rebuildRecognizer(context: TranscriptionContext | undefined): void {
@@ -354,11 +364,52 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     return allowlist
   }
 
-  private emit(kind: 'partial' | 'final', text: string): void {
+  private clearSegmentBuffer(): void {
+    this.segmentChunks = []
+    this.segmentSampleCount = 0
+  }
+
+  private appendSegmentAudio(pcm: Float32Array): void {
+    if (!this.secondPassFinalizer?.isAvailable()) return
+    const remaining = MAX_SECOND_PASS_SAMPLES - this.segmentSampleCount
+    if (remaining <= 0) return
+    const slice = pcm.length > remaining ? pcm.subarray(0, remaining) : pcm
+    this.segmentChunks.push(slice.slice())
+    this.segmentSampleCount += slice.length
+  }
+
+  private takeSegmentAudio(): Float32Array {
+    if (this.segmentSampleCount === 0) return new Float32Array(0)
+    const combined = new Float32Array(this.segmentSampleCount)
+    let offset = 0
+    for (const chunk of this.segmentChunks) {
+      combined.set(chunk, offset)
+      offset += chunk.length
+    }
+    this.clearSegmentBuffer()
+    return combined
+  }
+
+  private finalizeSegment(pass1Text: string): void {
+    const segmentAudio = this.takeSegmentAudio()
+    if (this.secondPassFinalizer?.isAvailable() && segmentAudio.length >= MIN_SECOND_PASS_SAMPLES) {
+      const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
+      const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
+      if (secondPassText) {
+        this.emit('final', secondPassText, false)
+        return
+      }
+    }
+    if (pass1Text) {
+      this.emit('final', pass1Text, true)
+    }
+  }
+
+  private emit(kind: 'partial' | 'final', text: string, applyPunctuation = true): void {
     let outputText = text
     if (kind === 'final') {
       outputText = cleanDisplayTranscriptWords(outputText, this.allowlist)
-      if (this.punctuationService) {
+      if (applyPunctuation && this.punctuationService) {
         outputText = this.punctuationService.punctuate(outputText)
       }
     }

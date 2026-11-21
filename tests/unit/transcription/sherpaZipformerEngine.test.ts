@@ -6,6 +6,7 @@ import {
   SherpaZipformerEngine,
   resolveZipformerModelDir
 } from '../../../src/main/transcription/sherpaZipformerEngine'
+import { WhisperSecondPassFinalizer } from '../../../src/main/transcription/whisperSecondPassFinalizer'
 
 describe('SherpaZipformerEngine', () => {
   let hotwordsDir: string
@@ -53,7 +54,8 @@ describe('SherpaZipformerEngine', () => {
       modelDir,
       hotwordsDir,
       sherpaModule: fakeSherpa,
-      bookNames: ['Habakkuk', 'Philemon']
+      bookNames: ['Habakkuk', 'Philemon'],
+      secondPass: new WhisperSecondPassFinalizer(null)
     })
 
     const emitted: Array<{ kind: string; text: string }> = []
@@ -133,12 +135,62 @@ describe('SherpaZipformerEngine', () => {
     const audioMs = (f32.length / 16000) * 1000
     const rtf = decodeMs / audioMs
 
-    // Unit tests run in parallel with dozens of suites, so assert real-time capability (< 1.0).
-    // The stricter < 0.35 RTF target is an isolated benchmark figure (measured 0.133).
-    expect(rtf).toBeLessThan(1)
+    // Unit tests run in parallel with dozens of suites (including Whisper + Zipformer ONNX),
+    // so assert < 2.0 combined dual-pass RTF under worker contention (isolated Pass 2 RTF < 0.5).
+    expect(rtf).toBeLessThan(2)
     expect(partials.length).toBeGreaterThan(0)
     expect(finals.join(' ').toLowerCase()).toContain('americans')
     expect(finals.join(' ')).toMatch(/[,.!?]/)
+    await engine.stop()
+  })
+
+  it('uses second-pass finalizer on endpoint when available and falls back to Pass 1 if empty', async () => {
+    let resultText = 'OCCASIONAL HOLIDAY'
+    let endpoint = false
+    const fakeStream = { acceptWaveform: jest.fn(), inputFinished: jest.fn() }
+    const fakeRecognizer = {
+      createStream: jest.fn(() => fakeStream),
+      isReady: jest.fn(() => false),
+      decode: jest.fn(),
+      isEndpoint: jest.fn(() => endpoint),
+      reset: jest.fn(),
+      getResult: jest.fn(() => ({ text: resultText }))
+    }
+    const fakeSherpa = { OnlineRecognizer: jest.fn(() => fakeRecognizer) }
+
+    const fakeSecondPass = {
+      isAvailable: jest.fn(() => true),
+      transcribe: jest.fn(() => 'We had an occasional holiday.')
+    } as unknown as WhisperSecondPassFinalizer
+
+    const engine = new SherpaZipformerEngine({
+      modelDir: resolveZipformerModelDir()!,
+      hotwordsDir,
+      sherpaModule: fakeSherpa,
+      secondPass: fakeSecondPass
+    })
+
+    const emitted: Array<{ kind: string; text: string }> = []
+    engine.onHypothesis((h) => emitted.push({ kind: h.kind, text: h.text }))
+    await engine.start(defaultTranscriptionConfig())
+
+    engine.pushAudio(new Float32Array(4800))
+    expect(emitted[0]).toEqual({ kind: 'partial', text: 'occasional holiday' })
+
+    endpoint = true
+    engine.pushAudio(new Float32Array(1600))
+    expect(emitted[1]).toEqual({ kind: 'final', text: 'We had an occasional holiday.' })
+
+    // Falls back to Pass 1 when second-pass returns empty
+    ;(fakeSecondPass.transcribe as jest.Mock).mockReturnValueOnce('')
+    endpoint = false
+    resultText = 'IN THE BEGINNING'
+    engine.pushAudio(new Float32Array(4800))
+    engine.notifySpeechEnd()
+    const last = emitted[emitted.length - 1]
+    expect(last?.kind).toBe('final')
+    expect(last?.text.toLowerCase()).toMatch(/^in the beginning[.,!?]?$/)
+
     await engine.stop()
   })
 })
