@@ -69,7 +69,7 @@ import {
 } from './components/workspace/neatConfigs'
 import { GlobalSearchResult, runGlobalSearch, buildUsageSignals } from './search/globalSearch'
 import { SearchResultAction } from './search/insertServiceItem'
-import { TitleBar } from './components/workspace/TitleBar'
+import { TitleBar, TITLE_BAR_MENU_TRIGGER_CLASS } from './components/workspace/TitleBar'
 import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
@@ -2130,7 +2130,7 @@ function App(): React.JSX.Element {
               onSaveWorkflowPreset={handleSaveWorkflowPreset}
               onToggleOutputPreview={handleToggleOutput}
               shortcuts={shortcuts}
-              menuTriggerClassName="px-2xs py-[4px] h-auto rounded-sm text-[11px] font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary transition-colors cursor-default"
+              menuTriggerClassName={TITLE_BAR_MENU_TRIGGER_CLASS}
             />
           }
           onOpenSettings={() => setIsSettingsModalOpen(true)}
