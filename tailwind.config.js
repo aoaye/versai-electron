@@ -119,6 +119,20 @@ module.exports = {
           success: 'var(--save-success)',
           warning: 'var(--save-warning)'
         },
+        banner: {
+          'info-bg': 'var(--banner-info-bg)',
+          'info-border': 'var(--banner-info-border)',
+          'info-fg': 'var(--banner-info-fg)',
+          'warning-bg': 'var(--banner-warning-bg)',
+          'warning-border': 'var(--banner-warning-border)',
+          'warning-fg': 'var(--banner-warning-fg)',
+          'danger-bg': 'var(--banner-danger-bg)',
+          'danger-border': 'var(--banner-danger-border)',
+          'danger-fg': 'var(--banner-danger-fg)',
+          'success-bg': 'var(--banner-success-bg)',
+          'success-border': 'var(--banner-success-border)',
+          'success-fg': 'var(--banner-success-fg)'
+        },
         status: {
           live: '#F43F5E',
           recording: '#EF4444',

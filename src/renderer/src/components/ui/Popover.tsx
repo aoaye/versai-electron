@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { FLOATING_SURFACE_CLASSES } from './floatingSurface'
 
 export interface PopoverProps {
   isOpen: boolean
@@ -55,7 +56,8 @@ export const Popover: React.FC<PopoverProps> = ({
           role="dialog"
           aria-label={ariaLabel}
           className={cn(
-            'absolute top-full mt-xs z-50 rounded-md border border-border bg-background-elevated p-sm shadow-lg',
+            'absolute top-full mt-xs z-50 p-sm',
+            FLOATING_SURFACE_CLASSES,
             align === 'right' ? 'right-0' : 'left-0',
             contentClassName
           )}

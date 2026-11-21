@@ -54,7 +54,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align={align === 'right' ? 'end' : 'start'}
-          className={cn('w-48 bg-background-elevated border-border-subtle', contentClassName)}
+          className={cn('w-48', contentClassName)}
         >
           {items.map((item) => (
             <React.Fragment key={item.id}>
