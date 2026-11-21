@@ -107,5 +107,9 @@ describe('AudioSection', () => {
   it('does not expose internal VRS ticket IDs in Automation level copy', () => {
     const { container } = render(<AudioSection matchingIds={null} />)
     expect(container.textContent).not.toMatch(/\bVRS-\d+\b/i)
+    expect(screen.getByTestId('live-transcription-backend-select')).toHaveTextContent(
+      'Streaming Zipformer (fast)'
+    )
+    expect(screen.queryByText(/Whisper tiny\.en/i)).not.toBeInTheDocument()
   })
 })

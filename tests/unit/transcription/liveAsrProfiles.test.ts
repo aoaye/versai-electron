@@ -15,11 +15,16 @@ const gatesPath = join(
 )
 
 describe('liveAsrProfiles (VRS-314)', () => {
-  it('resolves the production default profile for moonshine-base', () => {
-    const profile = liveAsrProfileForBackend('moonshine-base')
+  it('resolves the production default profile for zipformer-en and fallback moonshine-base', () => {
+    const profile = liveAsrProfileForBackend('zipformer-en')
     expect(profile.id).toBe(DEFAULT_LIVE_ASR_PROFILE_ID)
-    expect(profile.windowMs).toBe(2000)
-    expect(profile.hypothesisContract).toBe('sliding-window-merged')
+    expect(profile.windowMs).toBe(250)
+    expect(profile.hypothesisContract).toBe('streaming-incremental')
+
+    const moonshine = liveAsrProfileForBackend('moonshine-base')
+    expect(moonshine.id).toBe('moonshine-base-unified-2000-v1')
+    expect(moonshine.windowMs).toBe(2000)
+    expect(moonshine.hypothesisContract).toBe('sliding-window-merged')
   })
 
   it('maps profiles into transcription config with provenance fields', () => {
@@ -34,8 +39,8 @@ describe('liveAsrProfiles (VRS-314)', () => {
   it('keeps defaultTranscriptionConfig aligned with the default profile', () => {
     const config = defaultTranscriptionConfig()
     expect(config.profileId).toBe(DEFAULT_LIVE_ASR_PROFILE_ID)
-    expect(config.windowMs).toBe(2000)
-    expect(config.hypothesisContract).toBe('sliding-window-merged')
+    expect(config.windowMs).toBe(250)
+    expect(config.hypothesisContract).toBe('streaming-incremental')
   })
 
   it('lists factorial benchmark profiles', () => {

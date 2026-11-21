@@ -31,7 +31,14 @@ const configSchema = z
     minWindowMs: z.number().optional(),
     policy: z.enum(['windowed', 'vad-gated-decode-once']).optional(),
     modelId: z.string().optional(),
-    backendId: z.string().optional()
+    backendId: z.string().optional(),
+    profileId: z.string().optional(),
+    hypothesisContract: z
+      .enum(['streaming-incremental', 'cumulative-utterance', 'sliding-window-merged'])
+      .optional(),
+    stabilizationPolicyId: z.enum(['streaming-direct', 'local-agreement-2', 'alignatt']).optional(),
+    consumerTier: z.enum(['unified', 'display', 'retrieval']).optional(),
+    retrievalDelayMs: z.number().optional()
   })
   .optional()
 
@@ -95,9 +102,14 @@ export function registerTranscriptionHandlers(): void {
   ipcMain.handle('transcription:start', async (event: IpcMainInvokeEvent, raw?: unknown) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
-      await getTranscriptionHost().start(parseConfig(raw))
-      broadcastStabilized(getTranscriptStabilizer().reset())
-      return getTranscriptionHost().getStatus()
+      const parsed = parseConfig(raw)
+      await getTranscriptionHost().start(parsed)
+      const status = getTranscriptionHost().getStatus()
+      const policyId =
+        parsed?.stabilizationPolicyId ??
+        (status.backendId === 'zipformer-en-sherpa' ? 'streaming-direct' : 'local-agreement-2')
+      broadcastStabilized(getTranscriptStabilizer().setPolicy(policyId))
+      return status
     })(event)
   })
 

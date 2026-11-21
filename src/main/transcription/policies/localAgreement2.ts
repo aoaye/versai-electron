@@ -1,4 +1,5 @@
 import type { HypothesisKind } from '../../../shared/transcription'
+import type { StabilizationPolicyId } from '../../../shared/transcriptStabilization'
 import {
   longestCommonWordPrefix,
   normalizeEnglish,
@@ -13,7 +14,7 @@ export interface PolicyResult {
 }
 
 export interface StabilizationPolicy {
-  readonly id: 'local-agreement-2' | 'alignatt'
+  readonly id: StabilizationPolicyId
   ingest(text: string, kind: HypothesisKind): PolicyResult
   reset(): void
 }

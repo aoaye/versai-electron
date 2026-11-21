@@ -125,7 +125,7 @@ export interface SettingsState {
   audioVadEnabled: boolean
   audioVadSensitivity: number
   liveTranscriptVisible: boolean
-  liveTranscriptionBackend: 'moonshine-base' | 'whisper-tiny-en'
+  liveTranscriptionBackend: 'zipformer-en' | 'moonshine-base'
   recordingEnabledDefault: boolean
   recordingRetentionDays: number
   recordingMaxGb: number
@@ -271,7 +271,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   audioVadEnabled: true,
   audioVadSensitivity: 0.35,
   liveTranscriptVisible: true,
-  liveTranscriptionBackend: 'moonshine-base',
+  liveTranscriptionBackend: 'zipformer-en',
   recordingEnabledDefault: false,
   recordingRetentionDays: 30,
   recordingMaxGb: 10,
@@ -522,9 +522,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 0.35,
         liveTranscriptVisible: res.data.liveTranscriptVisible !== false,
         liveTranscriptionBackend:
-          res.data.liveTranscriptionBackend === 'whisper-tiny-en'
-            ? 'whisper-tiny-en'
-            : 'moonshine-base',
+          res.data.liveTranscriptionBackend === 'moonshine-base'
+            ? 'moonshine-base'
+            : 'zipformer-en',
         recordingEnabledDefault: res.data.recordingEnabledDefault === true,
         recordingRetentionDays:
           typeof res.data.recordingRetentionDays === 'number'

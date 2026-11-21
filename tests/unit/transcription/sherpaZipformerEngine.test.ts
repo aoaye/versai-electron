@@ -1,0 +1,141 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { defaultTranscriptionConfig } from '../../../src/shared/transcription'
+import {
+  SherpaZipformerEngine,
+  resolveZipformerModelDir
+} from '../../../src/main/transcription/sherpaZipformerEngine'
+
+describe('SherpaZipformerEngine', () => {
+  let hotwordsDir: string
+
+  beforeEach(() => {
+    hotwordsDir = mkdtempSync(join(tmpdir(), 'versai-zipformer-hw-'))
+  })
+
+  afterEach(() => {
+    rmSync(hotwordsDir, { recursive: true, force: true })
+  })
+
+  it('resolves bundled Zipformer model directory in resources/models/asr', () => {
+    const dir = resolveZipformerModelDir()
+    expect(dir).not.toBeNull()
+    expect(existsSync(join(dir!, 'tokens.txt'))).toBe(true)
+  })
+
+  it('streams partials, commits on endpoint/speechEnd, and rebuilds on hotword context change', async () => {
+    const recognizerConfigs: Array<Record<string, unknown>> = []
+    let resultText = ''
+    let endpoint = false
+
+    const fakeStream = {
+      acceptWaveform: jest.fn(),
+      inputFinished: jest.fn()
+    }
+    const fakeRecognizer = {
+      createStream: jest.fn(() => fakeStream),
+      isReady: jest.fn(() => false),
+      decode: jest.fn(),
+      isEndpoint: jest.fn(() => endpoint),
+      reset: jest.fn(),
+      getResult: jest.fn(() => ({ text: resultText }))
+    }
+    const fakeSherpa = {
+      OnlineRecognizer: jest.fn((cfg: Record<string, unknown>) => {
+        recognizerConfigs.push(cfg)
+        return fakeRecognizer
+      })
+    }
+
+    const modelDir = resolveZipformerModelDir()!
+    const engine = new SherpaZipformerEngine({
+      modelDir,
+      hotwordsDir,
+      sherpaModule: fakeSherpa,
+      bookNames: ['Habakkuk', 'Philemon']
+    })
+
+    const emitted: Array<{ kind: string; text: string }> = []
+    engine.onHypothesis((h) => emitted.push({ kind: h.kind, text: h.text }))
+
+    await engine.start(defaultTranscriptionConfig())
+    expect(recognizerConfigs).toHaveLength(1)
+    expect(recognizerConfigs[0]?.decodingMethod).toBe('modified_beam_search')
+    expect(typeof recognizerConfigs[0]?.hotwordsFile).toBe('string')
+
+    resultText = 'IN THE BOOK OF'
+    engine.pushAudio(new Float32Array(1600))
+    expect(emitted).toEqual([{ kind: 'partial', text: 'in the book of' }])
+
+    // Duplicate partial is suppressed
+    engine.pushAudio(new Float32Array(1600))
+    expect(emitted).toHaveLength(1)
+
+    // Endpoint promotes final and resets stream
+    resultText = 'IN THE BOOK OF HABAKKUK'
+    endpoint = true
+    engine.pushAudio(new Float32Array(1600))
+    expect(emitted[1]).toEqual({ kind: 'final', text: 'in the book of habakkuk' })
+    expect(fakeRecognizer.reset).toHaveBeenCalledWith(fakeStream)
+
+    // Same hotwords context skips recognizer rebuild; new context triggers rebuild
+    await engine.updateContext({ vocabulary: [] })
+    expect(recognizerConfigs).toHaveLength(1)
+    await engine.updateContext({ vocabulary: ['Melchizedek'] })
+    expect(recognizerConfigs).toHaveLength(2)
+
+    // notifySpeechEnd flushes pending partial as final
+    endpoint = false
+    resultText = 'GOD IS GOOD'
+    engine.notifySpeechEnd()
+    expect(emitted[2]).toEqual({ kind: 'final', text: 'god is good' })
+
+    await engine.stop()
+  })
+
+  it('decodes real jfk.wav faster than real time when fixture is present', async () => {
+    const wavPath = join(
+      process.cwd(),
+      'scripts',
+      'transcribe-spike',
+      'fixtures',
+      'speech',
+      'jfk.wav'
+    )
+    const modelDir = resolveZipformerModelDir()
+    if (!existsSync(wavPath) || !modelDir) return
+
+    const wav = readFileSync(wavPath)
+    const pcm16 = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.byteLength - 44) / 2)
+    const f32 = Float32Array.from(pcm16, (v) => v / 32768)
+
+    const engine = new SherpaZipformerEngine({ modelDir, hotwordsDir })
+    const finals: string[] = []
+    const partials: string[] = []
+    engine.onHypothesis((h) => {
+      if (h.kind === 'final') finals.push(h.text)
+      else partials.push(h.text)
+    })
+
+    await engine.start(defaultTranscriptionConfig())
+    await engine.updateContext({ vocabulary: ['Americans'] })
+
+    const t0 = performance.now()
+    const chunk = 1600
+    for (let i = 0; i < f32.length; i += chunk) {
+      engine.pushAudio(f32.subarray(i, i + chunk))
+    }
+    engine.notifySpeechEnd()
+    const decodeMs = performance.now() - t0
+    const audioMs = (f32.length / 16000) * 1000
+    const rtf = decodeMs / audioMs
+
+    // Unit tests run in parallel with dozens of suites, so assert real-time capability (< 1.0).
+    // The stricter < 0.35 RTF target is an isolated benchmark figure (measured 0.133).
+    expect(rtf).toBeLessThan(1)
+    expect(partials.length).toBeGreaterThan(0)
+    expect(finals.join(' ')).toContain('americans')
+    await engine.stop()
+  })
+})

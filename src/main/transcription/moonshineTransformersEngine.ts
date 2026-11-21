@@ -8,6 +8,8 @@ import {
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import {
   importHuggingfaceTransformers,
+  isCorruptModelLoadError,
+  purgeTransformersModelCache,
   wrapTransformersLoadError
 } from '../ml/huggingfaceTransformers'
 import { scheduleMl } from './mlSerialize'
@@ -40,7 +42,17 @@ export const createTransformersAsr: CreateAsrFn = async (config) => {
     throw wrapTransformersLoadError('Transcription', error)
   }
 
-  const asr = await pipeline('automatic-speech-recognition', config.modelId)
+  let asr
+  try {
+    asr = await pipeline('automatic-speech-recognition', config.modelId)
+  } catch (error: unknown) {
+    // A truncated/corrupt cached download (e.g. Windows "system error number 13") would fail
+    // forever; purge the userData cache copy once and re-download.
+    if (!isCorruptModelLoadError(error) || !purgeTransformersModelCache(config.modelId)) {
+      throw error
+    }
+    asr = await pipeline('automatic-speech-recognition', config.modelId)
+  }
   return async (pcm, sampleRate) => {
     const result = await scheduleMl({ class: 'asr' }, async () =>
       asr(pcm, { sampling_rate: sampleRate })

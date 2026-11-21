@@ -178,15 +178,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           Live transcription backend
         </Label>
         <p className="text-[10px] text-text-muted">
-          Moonshine base (default, 2 s windows) for everyday use. Whisper tiny.en is slower and
-          intended for side-by-side quality checks; changing backend restarts capture ASR.
+          Streaming Zipformer (default, low-latency with Bible hotwords) for everyday use. Moonshine
+          base (2 s windows) is available as a fallback; changing backend restarts capture ASR.
         </p>
         <Select
-          value={liveTranscriptionBackend ?? 'moonshine-base'}
+          value={liveTranscriptionBackend === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'}
           onValueChange={(value) => {
             void updateSettings({
               liveTranscriptionBackend:
-                value === 'whisper-tiny-en' ? 'whisper-tiny-en' : 'moonshine-base'
+                value === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'
             })
           }}
         >
@@ -198,8 +198,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="moonshine-base">Moonshine base</SelectItem>
-            <SelectItem value="whisper-tiny-en">Whisper tiny.en (test)</SelectItem>
+            <SelectItem value="zipformer-en">Streaming Zipformer (fast)</SelectItem>
+            <SelectItem value="moonshine-base">Moonshine base (fallback)</SelectItem>
           </SelectContent>
         </Select>
       </SettingsRow>

@@ -10,7 +10,7 @@ export type UtilityToHost =
   | { type: 'ml-lock'; held: boolean }
 
 export type HostToUtility =
-  | { type: 'start'; config: TranscriptionConfig }
+  | { type: 'start'; config: TranscriptionConfig; context?: TranscriptionContext }
   | { type: 'audio-port' }
   | { type: 'pcm'; samples: ArrayBuffer }
   | { type: 'speech-end' }

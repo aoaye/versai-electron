@@ -1,8 +1,10 @@
 import { parentPort } from 'node:worker_threads'
+import { ZIPFORMER_EN_BACKEND_ID, type TranscriptionEngine } from '../../shared/transcription'
+import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { getUtilityParentPort, unwrapUtilityMessage } from '../ml/utilityEntryPort'
 import { DecodeScheduler } from './decodeScheduler'
 import { MoonshineTransformersEngine } from './moonshineTransformersEngine'
-import type { TranscriptionContext } from '../../shared/transcriptionContext'
+import { SherpaZipformerEngine } from './sherpaZipformerEngine'
 import type { HostToUtility, UtilityToHost } from './utilityProtocol'
 
 const port = getUtilityParentPort<HostToUtility, UtilityToHost>(parentPort)
@@ -29,23 +31,39 @@ async function withHostMlLock<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-const inner = new MoonshineTransformersEngine()
-const decoder = {
-  id: inner.id,
-  capabilities: inner.capabilities,
-  decodeWindow: (pcm: Float32Array) => withHostMlLock(() => inner.decodeWindow(pcm)),
-  stop: () => inner.stop(),
-  updateContext: (context: TranscriptionContext) => inner.updateContext(context)
-}
-const scheduler = new DecodeScheduler(decoder, (error) => {
-  send({
-    type: 'decode-error',
-    message: error instanceof Error ? error.message : String(error)
+function createMoonshineWithScheduler(): TranscriptionEngine {
+  const inner = new MoonshineTransformersEngine()
+  const decoder = {
+    id: inner.id,
+    capabilities: inner.capabilities,
+    decodeWindow: (pcm: Float32Array) => withHostMlLock(() => inner.decodeWindow(pcm)),
+    stop: () => inner.stop(),
+    updateContext: (context: TranscriptionContext) => inner.updateContext(context)
+  }
+  const scheduler = new DecodeScheduler(decoder, (error) => {
+    send({
+      type: 'decode-error',
+      message: error instanceof Error ? error.message : String(error)
+    })
   })
-})
-scheduler.onHypothesis((hypothesis) => {
-  send({ type: 'hypothesis', hypothesis })
-})
+  return {
+    id: inner.id,
+    capabilities: inner.capabilities,
+    async start(config) {
+      await inner.start(config)
+      await scheduler.start(config)
+    },
+    pushAudio: (pcm) => scheduler.pushAudio(pcm),
+    notifySpeechEnd: () => scheduler.notifySpeechEnd(),
+    resetBuffer: () => scheduler.resetBuffer(),
+    updateContext: (context) => scheduler.updateContext(context),
+    onHypothesis: (cb) => scheduler.onHypothesis(cb),
+    stop: () => scheduler.stop()
+  }
+}
+
+let activeEngine: TranscriptionEngine | null = null
+let unsubHypothesis: (() => void) | null = null
 
 let audioPort: { close?: () => void } | null = null
 
@@ -75,37 +93,54 @@ port?.on('message', (event) => {
 async function handle(message: HostToUtility): Promise<void> {
   try {
     if (message.type === 'start') {
-      await withHostMlLock(() => inner.start(message.config))
-      await scheduler.start(message.config)
+      unsubHypothesis?.()
+      unsubHypothesis = null
+      await activeEngine?.stop()
+      activeEngine =
+        message.config.backendId === ZIPFORMER_EN_BACKEND_ID
+          ? new SherpaZipformerEngine()
+          : createMoonshineWithScheduler()
+      unsubHypothesis = activeEngine.onHypothesis((hypothesis) => {
+        send({ type: 'hypothesis', hypothesis })
+      })
+      if (message.context) {
+        await activeEngine.updateContext?.(message.context)
+      }
+      // Load ASR model outside scheduleMl so cold-start downloads/init never freeze other ML jobs.
+      await activeEngine.start(message.config)
       send({ type: 'ready' })
       return
     }
-    if (message.type === 'ml-lock-ack') {
-      ackResolve?.()
-      ackResolve = null
-      return
-    }
     if (message.type === 'pcm') {
-      scheduler.pushAudio(new Float32Array(message.samples))
+      activeEngine?.pushAudio(new Float32Array(message.samples))
       return
     }
     if (message.type === 'speech-end') {
-      scheduler.notifySpeechEnd()
+      activeEngine?.notifySpeechEnd?.()
       return
     }
     if (message.type === 'reset') {
-      scheduler.resetBuffer()
+      activeEngine?.resetBuffer?.()
       return
     }
     if (message.type === 'update-context') {
-      await scheduler.updateContext(message.context)
+      await activeEngine?.updateContext?.(message.context)
+      return
+    }
+    if (message.type === 'ml-lock-ack') {
+      const resolve = ackResolve
+      ackResolve = null
+      resolve?.()
       return
     }
     if (message.type === 'stop') {
-      await scheduler.stop()
+      unsubHypothesis?.()
+      unsubHypothesis = null
+      await activeEngine?.stop()
+      activeEngine = null
       send({ type: 'stopped' })
     }
-  } catch (error: unknown) {
+  } catch (error) {
     send({
       type: 'error',
       message: error instanceof Error ? error.message : String(error)

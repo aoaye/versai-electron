@@ -10,6 +10,7 @@ import {
   MOONSHINE_BASE_BACKEND_ID,
   MOONSHINE_TINY_BACKEND_ID,
   WHISPER_TINY_EN_BACKEND_ID,
+  ZIPFORMER_EN_BACKEND_ID,
   type TranscriptionConfig,
   type TranscriptionEngine,
   type TranscriptionHypothesis,
@@ -17,6 +18,7 @@ import {
   type TranscriptionStatus,
   defaultTranscriptionConfig
 } from '../../shared/transcription'
+import { SherpaZipformerEngine } from './sherpaZipformerEngine'
 import { getVadPipeline } from '../audio/vadPipeline'
 import {
   createTranscriptionBackend,
@@ -135,7 +137,7 @@ export class TranscriptionHost {
 
     this.config = defaultTranscriptionConfig({
       ...partial,
-      backendId: partial?.backendId ?? MOONSHINE_BASE_BACKEND_ID
+      backendId: partial?.backendId ?? ZIPFORMER_EN_BACKEND_ID
     })
     this.error = null
     this.phase = 'loading'
@@ -153,7 +155,6 @@ export class TranscriptionHost {
       }
       this.attachCapture()
       this.phase = 'running'
-      await this.forwardContext(this.contextStack.getContext())
     } catch (error: unknown) {
       if (generation !== this.startGeneration) return
       this.phase = 'error'
@@ -191,7 +192,12 @@ export class TranscriptionHost {
 
   private async startInProcess(): Promise<void> {
     const engine =
-      this.options.createEngine?.() ?? createTranscriptionBackend(this.config.backendId)
+      this.options.createEngine?.() ??
+      (!hasTranscriptionBackend(this.config.backendId) &&
+      this.config.backendId === ZIPFORMER_EN_BACKEND_ID
+        ? new SherpaZipformerEngine()
+        : createTranscriptionBackend(this.config.backendId))
+    await engine.updateContext?.(this.contextStack.getContext())
     await engine.start(this.config)
     this.engine = engine
     engine.onHypothesis((h) => this.emitHypothesis(h))
@@ -249,7 +255,11 @@ export class TranscriptionHost {
           void this.detach()
         }
       })
-      child.postMessage({ type: 'start', config: this.config })
+      child.postMessage({
+        type: 'start',
+        config: this.config,
+        context: this.contextStack.getContext()
+      })
     })
   }
 

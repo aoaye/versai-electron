@@ -22,7 +22,7 @@ export function useLiveTranscription(): void {
     let cancelled = false
     const backend = isLiveTranscriptionBackendId(liveTranscriptionBackend)
       ? liveTranscriptionBackend
-      : 'moonshine-base'
+      : 'zipformer-en'
     const profile = liveTranscriptionProfile(backend)
     void window.api.transcription.start(profile).then((result) => {
       if (cancelled) return
