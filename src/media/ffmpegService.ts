@@ -17,8 +17,10 @@ import { createAudioTopology, type AudioTopology } from '../shared/audioTopology
 
 const cjsRequire =
   typeof require !== 'undefined' ? require : createRequire((0, eval)('import.meta.url'))
-const ffmpegPath: string = cjsRequire('ffmpeg-static') as string
-const ffprobePath: string = (cjsRequire('ffprobe-static') as { path: string }).path
+const rawFfmpegPath = cjsRequire('ffmpeg-static') as unknown
+const rawFfprobePath = cjsRequire('ffprobe-static') as { path?: unknown } | null | undefined
+const ffmpegPath: string = typeof rawFfmpegPath === 'string' ? rawFfmpegPath : ''
+const ffprobePath: string = typeof rawFfprobePath?.path === 'string' ? rawFfprobePath.path : ''
 
 /** Resolved static binary paths (for diagnostics / status checks). */
 export function getFfmpegBinaryPaths(): { ffmpeg: string; ffprobe: string } {
@@ -26,6 +28,80 @@ export function getFfmpegBinaryPaths(): { ffmpeg: string; ffprobe: string } {
 }
 
 const execFileAsync = promisify(execFile)
+
+// Session-scoped FFmpeg availability cache (CLN-17):
+// undefined = not yet resolved, string = usable binary/command, null = unavailable.
+let resolvedFfmpegPath: string | null | undefined
+let ffmpegUnavailableWarned = false
+let pendingFfmpegResolution: Promise<string | null> | null = null
+
+function isEnoentError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as NodeJS.ErrnoException).code === 'ENOENT'
+}
+
+function normalizeUnpackedAsarPath(binPath: string | null | undefined): string | null {
+  if (!binPath || !binPath.trim()) return null
+  return binPath.replace(/([/\\])app\.asar([/\\])/, '$1app.asar.unpacked$2')
+}
+
+function warnFfmpegUnavailableOnce(detail?: string): void {
+  if (ffmpegUnavailableWarned) return
+  ffmpegUnavailableWarned = true
+  const suffix = detail ? ` (${detail})` : ''
+  console.warn(
+    `[ffmpegService] FFmpeg binary unavailable; skipping video thumbnail generation for this session${suffix}`
+  )
+}
+
+/**
+ * Resolve a usable FFmpeg binary path once per session.
+ * Prefers `ffmpeg-static` (normalized for `app.asar.unpacked`), falling back to
+ * system `ffmpeg` on PATH. Caches unavailability (`null`) and warns once.
+ */
+export async function resolveFfmpegPath(): Promise<string | null> {
+  if (resolvedFfmpegPath !== undefined) return resolvedFfmpegPath
+  if (pendingFfmpegResolution) return pendingFfmpegResolution
+
+  pendingFfmpegResolution = (async () => {
+    const staticCandidate = normalizeUnpackedAsarPath(ffmpegPath)
+    if (staticCandidate) {
+      try {
+        await fs.access(staticCandidate)
+        resolvedFfmpegPath = staticCandidate
+        return staticCandidate
+      } catch {
+        // Static binary missing/quarantined — try system PATH fallback below.
+      }
+    }
+
+    try {
+      await execFileAsync('ffmpeg', ['-version'], { timeout: 5000, windowsHide: true })
+      resolvedFfmpegPath = 'ffmpeg'
+      return 'ffmpeg'
+    } catch (err) {
+      resolvedFfmpegPath = null
+      const detail = err instanceof Error ? err.message : String(err)
+      warnFfmpegUnavailableOnce(detail)
+      return null
+    } finally {
+      pendingFfmpegResolution = null
+    }
+  })()
+
+  return pendingFfmpegResolution
+}
+
+/** Returns `false` once FFmpeg has been determined unavailable in this session. */
+export function isFfmpegAvailable(): boolean {
+  return resolvedFfmpegPath !== null
+}
+
+/** Reset cached FFmpeg availability state (for unit tests). */
+export function resetFfmpegAvailabilityForTests(): void {
+  resolvedFfmpegPath = undefined
+  ffmpegUnavailableWarned = false
+  pendingFfmpegResolution = null
+}
 
 export interface MediaMetadata {
   duration: number | null // seconds (float), null for images
@@ -259,9 +335,12 @@ export async function generateThumbnail(
   outputPath: string,
   seekSeconds = 1
 ): Promise<string | null> {
-  const tryGenerate = async (seek: number): Promise<string | null> => {
+  const ffmpegBin = await resolveFfmpegPath()
+  if (!ffmpegBin) return null
+
+  const tryGenerate = async (seek: number): Promise<{ path: string | null; enoent: boolean }> => {
     try {
-      await execFileAsync(ffmpegPath, [
+      await execFileAsync(ffmpegBin, [
         '-i',
         videoPath,
         '-ss',
@@ -275,27 +354,32 @@ export async function generateThumbnail(
       // Validate the file was actually written with content
       const stat = await fs.stat(outputPath)
       if (stat.size > 0) {
-        return outputPath
+        return { path: outputPath, enoent: false }
       }
       console.warn(`[ffmpegService] Thumbnail written but empty: "${outputPath}"`)
-      return null
+      return { path: null, enoent: false }
     } catch (err) {
+      if (isEnoentError(err)) {
+        resolvedFfmpegPath = null
+        warnFfmpegUnavailableOnce(err instanceof Error ? err.message : String(err))
+        return { path: null, enoent: true }
+      }
       const msg = err instanceof Error ? err.message : String(err)
       console.warn(
         `[ffmpegService] Thumbnail generation failed at ${seek}s for "${videoPath}": ${msg}`
       )
-      return null
+      return { path: null, enoent: false }
     }
   }
 
-  let result = await tryGenerate(seekSeconds)
-  if (!result && seekSeconds > 0) {
+  let attempt = await tryGenerate(seekSeconds)
+  if (!attempt.path && !attempt.enoent && seekSeconds > 0) {
     console.warn(`[ffmpegService] Retrying thumbnail at 0s for "${videoPath}"`)
-    result = await tryGenerate(0)
+    attempt = await tryGenerate(0)
   }
 
   // Soft-fail: callers (import pipeline) should continue without a thumbnail
-  return result
+  return attempt.path
 }
 
 export interface ProcessResult {
