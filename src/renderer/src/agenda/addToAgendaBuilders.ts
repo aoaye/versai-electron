@@ -160,6 +160,8 @@ export function buildBlankAgendaItem(input: {
   }
 }
 
+let pickedMediaCounter = 0
+
 export function buildPickedMediaAgendaItem(input: {
   now: number
   filePath: string
@@ -175,8 +177,9 @@ export function buildPickedMediaAgendaItem(input: {
     mediaType = 'image'
   }
 
+  pickedMediaCounter += 1
   const item: ProjectItem = {
-    id: `media-${input.now}`,
+    id: `media-${input.now}-${pickedMediaCounter}`,
     title: baseName,
     type: 'media',
     filePath: input.filePath,

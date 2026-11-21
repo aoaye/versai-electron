@@ -1,7 +1,7 @@
 ### CLN-19 — Unify Agenda & Media Browser File Ingestion (Multi-Select & External Drag-and-Drop)
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-21
 
@@ -36,10 +36,10 @@ Adding files to the Agenda (`ServiceFlow.tsx`) and adding files to the Media Bro
 
 ## Acceptance criteria
 
-- [ ] Selecting multiple media files or multiple presentation/document files in the Agenda picker adds all selected files to the Agenda in order.
-- [ ] Dragging one or more supported media or presentation files from the OS file manager onto the Agenda imports them and appends them to the Agenda without breaking internal `dnd-kit` reordering.
-- [ ] Unsupported dropped files show a clear non-blocking error toast rather than failing silently.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
+- [x] Selecting multiple media files or multiple presentation/document files in the Agenda picker adds all selected files to the Agenda in order.
+- [x] Dragging one or more supported media or presentation files from the OS file manager onto the Agenda imports them and appends them to the Agenda without breaking internal `dnd-kit` reordering.
+- [x] Unsupported dropped files show a clear non-blocking error toast rather than failing silently.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
 
 ## Out of scope
 

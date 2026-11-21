@@ -22,6 +22,11 @@ import { commitAgendaPlan, type CommitAgendaPlanDeps } from './commitAgendaPlan'
 import { importDocumentToAgenda } from './importDocumentToAgenda'
 import { lyricsToSlidesWithDisplayFit } from '../utils/lyricsSlidesWithDisplayFit'
 import { fitGeneratedPlainTextSlidesWithDisplayFit } from '../utils/generatedPlainTextSlidesWithDisplayFit'
+import {
+  AGENDA_DOCUMENT_FILTERS,
+  AGENDA_MEDIA_FILTERS,
+  classifyAgendaFile
+} from '../utils/fileIngestion'
 
 export type AgendaToolbarType =
   | 'song'
@@ -59,6 +64,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
   addBlank: (type: 'song' | 'scripture' | 'presentation' | 'other') => Promise<void>
   addPickedMedia: (filePath: string, commitDeps: CommitAgendaPlanDeps) => void
   addImportedDocument: (filePath: string, commitDeps: CommitAgendaPlanDeps) => Promise<void>
+  addDroppedFiles: (filePaths: string[]) => Promise<void>
   addFromToolbar: (type: AgendaToolbarType) => void
 } {
   const { toast, updateToast } = useToast()
@@ -194,44 +200,49 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
     [toast, updateToast]
   )
 
+  const addDroppedFiles = useCallback(
+    async (filePaths: string[]): Promise<void> => {
+      const unsupportedNames: string[] = []
+      for (const filePath of filePaths) {
+        const kind = classifyAgendaFile(filePath)
+        if (kind === 'media') {
+          addPickedMedia(filePath, captureCommitDeps())
+        } else if (kind === 'document') {
+          await addImportedDocument(filePath, captureCommitDeps())
+        } else {
+          const name = filePath.replace(/\\/g, '/').split('/').pop() || filePath
+          unsupportedNames.push(name)
+        }
+      }
+      if (unsupportedNames.length > 0) {
+        toast(
+          `Unsupported file type for Agenda: ${unsupportedNames.join(', ')}. Drop supported media, presentation, or document files.`,
+          'danger'
+        )
+      }
+    },
+    [addImportedDocument, addPickedMedia, captureCommitDeps, toast]
+  )
+
   const addFromToolbar = useCallback(
     (type: AgendaToolbarType): void => {
-      const commitDeps = captureCommitDeps()
       if (type === 'media-file') {
-        window.api.fs
-          .selectFile([
-            {
-              name: 'Media Files',
-              extensions: ['mp4', 'webm', 'mov', 'png', 'jpg', 'jpeg', 'mp3', 'wav', 'ogg', 'm4a']
-            }
-          ])
-          .then((res) => {
-            if (!res.success || !res.data) return
-            addPickedMedia(res.data, commitDeps)
-          })
+        void (async () => {
+          const res = await window.api.fs.selectFiles(AGENDA_MEDIA_FILTERS)
+          if (!res.success || !res.data || res.data.length === 0) return
+          for (const filePath of res.data) {
+            addPickedMedia(filePath, captureCommitDeps())
+          }
+        })()
         return
       }
       if (type === 'document-file') {
         void (async () => {
-          const res = await window.api.fs.selectFile([
-            {
-              name: 'Presentations & documents',
-              extensions: [
-                'pptx',
-                'ppsx',
-                'ppt',
-                'pdf',
-                'odp',
-                'txt',
-                'json',
-                'chordpro',
-                'cho',
-                'pro'
-              ]
-            }
-          ])
-          if (!res.success || !res.data) return
-          await addImportedDocument(res.data, commitDeps)
+          const res = await window.api.fs.selectFiles(AGENDA_DOCUMENT_FILTERS)
+          if (!res.success || !res.data || res.data.length === 0) return
+          for (const filePath of res.data) {
+            await addImportedDocument(filePath, captureCommitDeps())
+          }
         })()
         return
       }
@@ -248,6 +259,7 @@ export function useAddToAgenda(deps: UseAddToAgendaDeps): {
     addBlank,
     addPickedMedia,
     addImportedDocument,
+    addDroppedFiles,
     addFromToolbar
   }
 }

@@ -34,10 +34,12 @@ import {
   FileText,
   Trash,
   Video,
-  Spinner
+  Spinner,
+  UploadSimple
 } from '@phosphor-icons/react'
 import { Button, Dropdown, DropdownItem, Input } from '../ui'
 import type { ProjectItem } from '../../../../shared/types'
+import { extractDroppedFilePaths, isExternalFileDrag } from '../../utils/fileIngestion'
 import { PANE_DENSITY_CLASS } from './paneDensity'
 
 export interface ServiceFlowProps {
@@ -54,6 +56,8 @@ export interface ServiceFlowProps {
   onAddItem?: (
     action: 'song' | 'scripture' | 'presentation' | 'other' | 'media-file' | 'document-file'
   ) => void
+  onDropFiles?: (filePaths: string[]) => void | Promise<void>
+  onDropUnresolved?: () => void
   onRemoveItem?: (id: string) => void
   onDuplicateItem?: (id: string) => void
   onRenameItem?: (id: string, newTitle: string) => void
@@ -387,6 +391,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
   canUndo,
   canRedo,
   onAddItem,
+  onDropFiles,
+  onDropUnresolved,
   onRemoveItem,
   onDuplicateItem,
   onRenameItem,
@@ -412,6 +418,8 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
     })
   )
 
+  const [isDraggingOver, setIsDraggingOver] = useState(false)
+
   const handleDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event
     if (over && active.id !== over.id) {
@@ -422,11 +430,56 @@ export const ServiceFlow: React.FC<ServiceFlowProps> = ({
     }
   }
 
+  const handleExternalDragOver = (e: React.DragEvent): void => {
+    if (!onDropFiles || !isExternalFileDrag(e.dataTransfer)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDraggingOver) setIsDraggingOver(true)
+  }
+
+  const handleExternalDragLeave = (e: React.DragEvent): void => {
+    if (!isDraggingOver) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+      setIsDraggingOver(false)
+    }
+  }
+
+  const handleExternalDrop = (e: React.DragEvent): void => {
+    if (!onDropFiles || !isExternalFileDrag(e.dataTransfer)) return
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingOver(false)
+    const { hasFiles, filePaths, unresolvedCount } = extractDroppedFilePaths(e.dataTransfer)
+    if (!hasFiles) return
+    if (filePaths.length > 0) {
+      void onDropFiles(filePaths)
+    } else if (unresolvedCount > 0) {
+      onDropUnresolved?.()
+    }
+  }
+
   return (
     <div
       data-testid="service-flow"
-      className="@container flex h-full min-h-0 w-full flex-col bg-background-elevated select-none"
+      onDragOver={handleExternalDragOver}
+      onDragLeave={handleExternalDragLeave}
+      onDrop={handleExternalDrop}
+      className="@container relative flex h-full min-h-0 w-full flex-col bg-background-elevated select-none"
     >
+      {isDraggingOver && (
+        <div
+          data-testid="service-flow-drop-overlay"
+          className="absolute inset-0 z-40 bg-action-primary/20 backdrop-blur-xs border-2 border-dashed border-action-primary rounded-lg flex flex-col items-center justify-center text-action-primary pointer-events-none"
+        >
+          <UploadSimple size={36} weight="bold" />
+          <span className="text-xs font-bold mt-xs">Drop Files to Add to Agenda</span>
+          <span className="text-[10px] text-text-secondary mt-0.5">
+            Media, presentations, PDFs, or lyrics
+          </span>
+        </div>
+      )}
       {/* Toolbar — actions only; panel title lives on Dockview tab (VRS-196) */}
       <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-end shrink-0">
         <div className="flex items-center gap-xs">

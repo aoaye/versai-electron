@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { extractDroppedFilePaths, isExternalFileDrag } from '../../utils/fileIngestion'
 import {
   Plus,
   Play,
@@ -1052,12 +1053,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleDragOver = (e: React.DragEvent): void => {
+    if (!isExternalFileDrag(e.dataTransfer)) return
     e.preventDefault()
     e.stopPropagation()
     if (!isDraggingOver) setIsDraggingOver(true)
   }
 
   const handleDragLeave = (e: React.DragEvent): void => {
+    if (!isDraggingOver) return
     e.preventDefault()
     e.stopPropagation()
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -1066,18 +1069,16 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   }
 
   const handleDrop = async (e: React.DragEvent): Promise<void> => {
+    if (!isExternalFileDrag(e.dataTransfer)) return
     e.preventDefault()
     e.stopPropagation()
     setIsDraggingOver(false)
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const filePaths = Array.from(e.dataTransfer.files)
-        .map((f: File) => window.api.fs.getPathForFile(f))
-        .filter(Boolean) as string[]
-      if (filePaths.length > 0) {
-        await importFromPaths(filePaths, { toast, updateToast })
-      } else {
-        toast('Could not resolve dropped file paths. Try Import File instead.', 'warning')
-      }
+    const { hasFiles, filePaths } = extractDroppedFilePaths(e.dataTransfer)
+    if (!hasFiles) return
+    if (filePaths.length > 0) {
+      await importFromPaths(filePaths, { toast, updateToast })
+    } else {
+      toast('Could not resolve dropped file paths. Try Import File instead.', 'warning')
     }
   }
 
