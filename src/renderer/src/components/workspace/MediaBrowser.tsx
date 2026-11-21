@@ -385,12 +385,14 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   // VRS-066: capped concurrent on-demand thumbnail generation for visible rows
   const thumbRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const ensureThumbnailQueueRef = useRef<ReturnType<typeof createThumbnailQueue> | null>(null)
+  const attemptedThumbIdsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     const queue = createThumbnailQueue({
       concurrency: 2,
       maxQueueDepth: 64,
       process: async (id: string) => {
+        attemptedThumbIdsRef.current.add(id)
         await reprocessMetadata(id)
         if (thumbRefreshTimer.current) clearTimeout(thumbRefreshTimer.current)
         thumbRefreshTimer.current = setTimeout(() => {
@@ -411,6 +413,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
   const deleteMediaAndClearQueue = useCallback(
     async (id: string) => {
+      attemptedThumbIdsRef.current.delete(id)
       ensureThumbnailQueueRef.current?.cancel(id)
       await deleteItem(id)
     },
@@ -1030,7 +1033,9 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         )
       }
       // On-demand thumb generation when a visible row lacks a thumbnail (capped queue)
-      queueMicrotask(() => ensureThumbnailQueueRef.current?.enqueue(item.id))
+      if (!attemptedThumbIdsRef.current.has(item.id)) {
+        queueMicrotask(() => ensureThumbnailQueueRef.current?.enqueue(item.id))
+      }
       return <Video size={20} className="text-action-primary" />
     }
     if (item.mediaType === 'image') {

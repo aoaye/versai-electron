@@ -1,7 +1,7 @@
 ### CLN-17 — Fail-Fast FFmpeg Missing-Binary Guard (`ENOENT`)
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** None
 
@@ -29,9 +29,9 @@ When `node_modules/ffmpeg-static/ffmpeg.exe` is absent (for example, if postinst
 
 ## Acceptance criteria
 
-- [ ] When `ffmpeg` spawn fails with `ENOENT`, thumbnail generation does not retry at `0s` and logs a single clear warning instead of repeating per refresh.
-- [ ] When `ffmpeg` is present, normal midpoint + `0s` fallback thumbnail generation works unchanged.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
+- [x] When `ffmpeg` spawn fails with `ENOENT`, thumbnail generation does not retry at `0s` and logs a single clear warning instead of repeating per refresh.
+- [x] When `ffmpeg` is present, normal midpoint + `0s` fallback thumbnail generation works unchanged.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit tests pass.
 
 ## Out of scope
 
