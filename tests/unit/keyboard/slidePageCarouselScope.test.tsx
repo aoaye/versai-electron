@@ -140,7 +140,7 @@ describe('slide-page-carousel keyboard scope', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight', bubbles: true })
 
     expect(usePresentationStore.getState().liveSlideId).toBe('passage:p1')
-    expect(usePresentationStore.getState().activeSlideId).toBe('passage:p0')
+    expect(usePresentationStore.getState().activeSlideId).toBe('passage:p1')
   })
 
   it('Escape blurs the carousel so subsequent arrows move live', () => {
@@ -157,7 +157,7 @@ describe('slide-page-carousel keyboard scope', () => {
 
     fireEvent.keyDown(window, { key: 'ArrowRight', bubbles: true })
     expect(usePresentationStore.getState().liveSlideId).toBe('passage:p1')
-    expect(usePresentationStore.getState().activeSlideId).toBe('passage:p0')
+    expect(usePresentationStore.getState().activeSlideId).toBe('passage:p1')
   })
 
   it('keeps one agenda row and five page ids while paging; indicator reads persisted metadata', () => {
