@@ -12,6 +12,8 @@ import {
 } from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { buildHotwordsContent, hashHotwordsContent, writeHotwordsFile } from './hotwords'
+import { cleanDisplayTranscriptWords } from './nonWordGuard'
+import { OnlinePunctuationService } from './onlinePunctuation'
 
 interface SherpaOnlineStream {
   acceptWaveform(obj: { sampleRate: number; samples: Float32Array }): void
@@ -36,6 +38,7 @@ export interface SherpaZipformerEngineOptions {
   sherpaModule?: SherpaOnnxAsrModule
   hotwordsDir?: string
   bookNames?: readonly string[]
+  punctuation?: OnlinePunctuationService
 }
 
 const DEFAULT_BOOK_NAMES = [
@@ -176,6 +179,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private activeContext: TranscriptionContext | undefined
   private hotwordsHash = ''
   private hotwordsPath = ''
+  private allowlist: Set<string> = new Set()
+  private punctuationService: OnlinePunctuationService | null = null
   private audioTimeMs = 0
   private segmentStartMs = 0
   private lastPartial = ''
@@ -195,6 +200,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       )
     }
     this.modelDir = resolvedDir
+    this.punctuationService = this.options.punctuation ?? new OnlinePunctuationService()
+    this.allowlist = this.buildAllowlist()
     this.audioTimeMs = 0
     this.segmentStartMs = 0
     this.lastPartial = ''
@@ -257,6 +264,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
   async updateContext(context: TranscriptionContext): Promise<void> {
     this.activeContext = context
+    this.allowlist = this.buildAllowlist()
     if (!this.running || !this.modelDir) return
     const content = buildHotwordsContent(context, this.options.bookNames ?? DEFAULT_BOOK_NAMES)
     const nextHash = hashHotwordsContent(content)
@@ -319,7 +327,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       rule1MinTrailingSilence: 2.4,
       rule2MinTrailingSilence: 0.8,
       rule3MinUtteranceLength: 20,
-      hotwordsScore: 2.0
+      hotwordsScore: 1.3
     }
     if (bpeVocab && this.hotwordsPath) {
       recognizerConfig.hotwordsFile = this.hotwordsPath
@@ -330,9 +338,33 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.lastPartial = ''
   }
 
+  private buildAllowlist(): Set<string> {
+    const allowlist = new Set<string>()
+    const sources = [
+      ...(this.options.bookNames ?? DEFAULT_BOOK_NAMES),
+      ...(this.activeContext?.vocabulary ?? []),
+      ...(this.activeContext?.phrases ?? [])
+    ]
+    for (const entry of sources) {
+      for (const part of entry.toLowerCase().split(/\s+/)) {
+        const cleaned = part.replace(/[^a-z0-9'-]/g, '')
+        if (cleaned) allowlist.add(cleaned)
+      }
+    }
+    return allowlist
+  }
+
   private emit(kind: 'partial' | 'final', text: string): void {
+    let outputText = text
+    if (kind === 'final') {
+      outputText = cleanDisplayTranscriptWords(outputText, this.allowlist)
+      if (this.punctuationService) {
+        outputText = this.punctuationService.punctuate(outputText)
+      }
+    }
+
     const hypothesis: TranscriptionHypothesis = {
-      text,
+      text: outputText,
       kind,
       audioTimeMs: Math.round(this.audioTimeMs),
       wallTimeMs: Date.now(),

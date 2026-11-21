@@ -25,10 +25,10 @@ describe('hotwords builder', () => {
       ['Habakkuk', 'Philemon']
     )
 
-    expect(content).toContain('HABAKKUK :3.0')
-    expect(content).toContain('PHILEMON :3.0')
-    expect(content).toContain('MARANATHA :2.5')
-    expect(content).toContain('FIRST JOHN :2.5')
+    expect(content).toContain('HABAKKUK :1.8')
+    expect(content).toContain('PHILEMON :1.8')
+    expect(content).toContain('MARANATHA :1.8')
+    expect(content).toContain('FIRST JOHN :1.8')
     expect(hashHotwordsContent(content)).toMatch(/^[a-f0-9]{64}$/)
   })
 

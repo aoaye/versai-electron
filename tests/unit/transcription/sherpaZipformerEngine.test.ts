@@ -76,7 +76,8 @@ describe('SherpaZipformerEngine', () => {
     resultText = 'IN THE BOOK OF HABAKKUK'
     endpoint = true
     engine.pushAudio(new Float32Array(1600))
-    expect(emitted[1]).toEqual({ kind: 'final', text: 'in the book of habakkuk' })
+    expect(emitted[1]?.kind).toBe('final')
+    expect(emitted[1]?.text.toLowerCase()).toBe('in the book of habakkuk')
     expect(fakeRecognizer.reset).toHaveBeenCalledWith(fakeStream)
 
     // Same hotwords context skips recognizer rebuild; new context triggers rebuild
@@ -89,7 +90,8 @@ describe('SherpaZipformerEngine', () => {
     endpoint = false
     resultText = 'GOD IS GOOD'
     engine.notifySpeechEnd()
-    expect(emitted[2]).toEqual({ kind: 'final', text: 'god is good' })
+    expect(emitted[2]?.kind).toBe('final')
+    expect(emitted[2]?.text.toLowerCase()).toMatch(/^god is good\.?$/)
 
     await engine.stop()
   })
@@ -135,7 +137,8 @@ describe('SherpaZipformerEngine', () => {
     // The stricter < 0.35 RTF target is an isolated benchmark figure (measured 0.133).
     expect(rtf).toBeLessThan(1)
     expect(partials.length).toBeGreaterThan(0)
-    expect(finals.join(' ')).toContain('americans')
+    expect(finals.join(' ').toLowerCase()).toContain('americans')
+    expect(finals.join(' ')).toMatch(/[,.!?]/)
     await engine.stop()
   })
 })

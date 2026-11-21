@@ -10,8 +10,8 @@ const NUMBER_PREFIX_WORDS: Record<string, string> = {
   '3': 'THIRD'
 }
 
-const DEFAULT_BOOK_SCORE = 3.0
-const DEFAULT_CONTEXT_SCORE = 2.5
+const DEFAULT_BOOK_SCORE = 1.8
+const DEFAULT_CONTEXT_SCORE = 1.8
 
 export function normalizeHotwordPhrase(raw: string): string {
   const cleaned = raw
