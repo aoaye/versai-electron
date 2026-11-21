@@ -135,11 +135,11 @@ module.exports = {
         },
         status: {
           live: '#F43F5E',
-          recording: '#EF4444',
-          streaming: '#10B981',
-          connected: '#22C55E',
+          recording: '#c62828',
+          streaming: '#2e7d32',
+          connected: '#2e7d32',
           disconnected: '#9CA3AF',
-          warning: '#FFB454'
+          warning: '#f57f17'
         }
       },
       spacing: {
