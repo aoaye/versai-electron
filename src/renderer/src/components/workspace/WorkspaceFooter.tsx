@@ -39,9 +39,9 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
 }) => {
   const ndiOn = ndiPhase === 'live' || ndiPhase === 'degraded' || ndiPhase === 'starting'
   return (
-    <footer className="h-10 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
+    <footer className="h-7 border-t border-border-subtle bg-background-secondary/30 px-md flex items-center justify-between gap-md select-none shrink-0 min-w-0">
       {/* Left: Output status */}
-      <div className="flex items-center gap-sm text-[10px] font-semibold text-text-secondary shrink-0">
+      <div className="flex items-center gap-sm text-2xs font-semibold text-text-secondary shrink-0">
         {(
           [
             { id: 'audience' as const, label: 'Audience' },
@@ -70,7 +70,7 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
       </div>
 
       {/* Center: Key Reference Guide */}
-      <div className="text-[10px] text-text-muted font-medium min-w-0 truncate text-center">
+      <div className="text-2xs text-text-muted font-medium min-w-0 truncate text-center">
         {(() => {
           const s = mergeWithDefaults(shortcuts)
           return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
@@ -82,11 +82,11 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={() => onToggleClear()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
+          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
             isClear
-              ? 'bg-status-warning text-white border-transparent shadow-xs hover:bg-status-warning hover:text-white'
+              ? 'bg-status-warning text-white border-transparent hover:bg-status-warning hover:text-white'
               : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >
@@ -95,11 +95,11 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={() => onToggleLogo()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
+          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
             isLogoOnly
-              ? 'bg-action-accent text-white border-transparent shadow-xs hover:bg-action-accent hover:text-white'
+              ? 'bg-action-accent text-white border-transparent hover:bg-action-accent hover:text-white'
               : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >
@@ -108,11 +108,11 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           onClick={() => onToggleBlackout()}
-          className={`px-sm py-[2px] text-[10px] font-bold rounded-pill h-auto border ${
+          className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
             isBlackout
-              ? 'bg-status-recording text-white border-transparent shadow-xs hover:bg-status-recording hover:text-white'
+              ? 'bg-status-recording text-white border-transparent hover:bg-status-recording hover:text-white'
               : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
           }`}
         >

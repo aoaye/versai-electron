@@ -44,12 +44,29 @@ describe('GlobalSearchBar', () => {
       />
     )
 
-    const input = screen.getByPlaceholderText('Search… (Ctrl+K) · song: media:')
+    const input = screen.getByPlaceholderText('Search songs, scriptures, media')
     expect(input).toBeInTheDocument()
+    expect(screen.getByText('Ctrl+K')).toBeInTheDocument()
     await user.click(input)
 
     const legend = await screen.findByText(/Enter preview/)
     expect(legend.className).toContain('text-[10px]')
     expect(legend.className).toContain('text-text-secondary')
+  })
+
+  it('shows filter prefix hints in the dropdown when focused with an empty query', async () => {
+    const user = userEvent.setup()
+    render(
+      <GlobalSearchBar
+        query=""
+        onQueryChange={jest.fn()}
+        onSearch={jest.fn().mockResolvedValue([])}
+        onSelectResult={jest.fn()}
+      />
+    )
+
+    await user.click(screen.getByPlaceholderText('Search songs, scriptures, media'))
+    expect(screen.getByRole('button', { name: 'song:' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'media:' })).toBeInTheDocument()
   })
 })
