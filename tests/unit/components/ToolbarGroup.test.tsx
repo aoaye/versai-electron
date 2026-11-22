@@ -15,6 +15,9 @@ describe('ToolbarGroup (UI-22)', () => {
     )
 
     expect(screen.getByRole('group', { name: 'Style actions' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Style actions' }).className).toContain(
+      '[&>button]:rounded-pill'
+    )
     expect(screen.getByRole('button', { name: 'New Song' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Import Song' })).toBeInTheDocument()
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)

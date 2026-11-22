@@ -104,7 +104,7 @@ export function WorkspacePanelsMenu({
           title="Workspace panels"
           aria-label="Workspace panels"
           data-testid="workspace-panels-menu"
-          className="font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
+          className="rounded-pill font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
         >
           <SquaresFour size={13} weight="bold" />
           {!iconOnly && <span>Panels</span>}

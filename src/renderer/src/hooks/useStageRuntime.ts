@@ -38,6 +38,8 @@ export function useStageRuntime(): void {
 export function useStageTimerControls(): {
   isTimerActive: boolean
   countdownTimeLeft: number
+  countdownDurationSec: number
+  countdownState: 'idle' | 'running' | 'paused' | 'expired'
   startTimer: (durationSecs?: number) => void
   stopTimer: () => void
   resumeTimer: () => void
@@ -46,11 +48,14 @@ export function useStageTimerControls(): {
   resetTimer: () => void
   clearTimer: () => void
 } {
+  const countdown = useStageRuntimeStore((s) => s.countdown)
   const countdownDisplay = useStageRuntimeStore((s) => s.countdownDisplay)
 
   return {
     isTimerActive: countdownDisplay.isActive,
     countdownTimeLeft: countdownDisplay.secondsLeft,
+    countdownDurationSec: countdown.durationSec,
+    countdownState: countdownDisplay.state,
     startTimer: (durationSecs) => {
       void window.api.stageRuntime?.applyCountdown({
         type: 'start',

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   DotsThree,
   Gear,
@@ -8,8 +9,6 @@ import {
   Sliders,
   Sun,
   TextT,
-  Timer,
-  Trash,
   UploadSimple
 } from '@phosphor-icons/react'
 import type { AutosaveStatus } from '../../../../shared/types'
@@ -20,13 +19,12 @@ import {
   Banner,
   Button,
   Dropdown,
-  Input,
-  Popover,
   SegmentedControl,
   SplitButton,
   ToolbarGroup,
   ToolbarGroupDivider
 } from '../ui'
+import { CountdownTimerPopover } from './CountdownTimerPopover'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
 import { WorkspaceLayoutsMenu } from './WorkspaceLayoutsMenu'
@@ -36,21 +34,6 @@ import type {
   WorkspaceUserPreset
 } from '../../../../shared/workspaceLayoutPresets'
 import { useElementWidth } from '../../hooks/useElementWidth'
-
-const formatTime = (seconds: number): string => {
-  const isNegative = seconds < 0
-  const abs = Math.abs(seconds)
-  const mins = Math.floor(abs / 60)
-  const secs = abs % 60
-  return `${isNegative ? '+' : ''}${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
-
-const getPresetLabel = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  if (secs === 0) return `${mins} Min`
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
 
 const TRANSITION_ITEMS = [
   { id: 'cut', label: 'Cut' },
@@ -122,6 +105,8 @@ export interface WorkspaceHeaderProps {
   onDeleteWorkflowPreset?: (id: string) => void
   isTimerActive: boolean
   countdownTimeLeft: number
+  countdownDurationSec?: number
+  countdownState?: 'idle' | 'running' | 'paused' | 'expired'
   timerPresets: number[]
   onStartTimer: (seconds: number) => void
   onStopTimer: () => void
@@ -203,6 +188,8 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   onDeleteWorkflowPreset,
   isTimerActive,
   countdownTimeLeft,
+  countdownDurationSec,
+  countdownState,
   timerPresets,
   onStartTimer,
   onStopTimer,
@@ -240,9 +227,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   const { iconOnly, timerCollapsed, searchCollapsed, overflowMenu } = density
 
   const [toolbarCategory, setToolbarCategory] = useState<WorkspaceToolbarCategory>('slides')
-  const [isTimerDropdownOpen, setIsTimerDropdownOpen] = useState(false)
-  const [customMin, setCustomMin] = useState('5')
-  const [customSec, setCustomSec] = useState('0')
+  const prefersReducedMotion = useReducedMotion()
 
   const saveStatus =
     autosaveStatus === 'saving'
@@ -488,7 +473,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Output panel toggle remaps in VRS-194'
         }
         aria-label="Toggle Output Preview panel visibility"
-        className={`font-semibold flex items-center gap-xs ${
+        className={`rounded-pill font-semibold flex items-center gap-xs ${
           isOutputVisible
             ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -509,7 +494,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Editor focus remaps in VRS-194'
         }
         aria-label="Toggle Editor Focus"
-        className={`font-semibold flex items-center gap-xs ${
+        className={`rounded-pill font-semibold flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -519,195 +504,24 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         {!iconOnly && <span>Editor Focus</span>}
       </Button>
 
-      <Popover
-        isOpen={isTimerDropdownOpen}
-        onClose={() => setIsTimerDropdownOpen(false)}
-        align="right"
-        aria-label="Countdown Timer"
-        contentClassName="w-[196px] flex flex-col gap-2xs"
-        trigger={
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
-            title="Worship Service Countdown Timer"
-            aria-label="Worship Service Countdown Timer"
-            aria-expanded={isTimerDropdownOpen}
-            className={`font-semibold flex items-center gap-xs transition-all duration-fast ${
-              isTimerActive
-                ? 'text-status-live bg-background-secondary font-bold'
-                : 'text-text-secondary hover:text-text-primary'
-            }`}
-          >
-            <Timer size={13} weight="bold" />
-            {!timerCollapsed && (
-              <span>{isTimerActive ? formatTime(countdownTimeLeft) : 'Timer'}</span>
-            )}
-          </Button>
-        }
-      >
-        <div className="text-2xs font-bold text-text-muted uppercase tracking-wider">
-          Countdown Timer
-        </div>
-
-        {timerPresets.map((seconds) => (
-          <div
-            key={seconds}
-            className="flex items-center justify-between gap-2xs hover:bg-background-secondary rounded-sm group"
-          >
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                onStartTimer(seconds)
-                setIsTimerDropdownOpen(false)
-              }}
-              className="flex-1 justify-start hover:bg-transparent font-medium"
-            >
-              Start {getPresetLabel(seconds)} Timer
-            </Button>
-            {seconds !== 300 && seconds !== 600 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onRemoveTimerPreset(seconds)
-                }}
-                className="text-text-muted hover:text-status-recording px-1"
-                title="Remove preset"
-                aria-label="Remove preset"
-              >
-                <Trash size={11} />
-              </Button>
-            )}
-          </div>
-        ))}
-
-        <div className="h-[1px] bg-border-subtle my-2xs" />
-        <div className="text-2xs font-bold text-text-muted uppercase tracking-wider">
-          Custom Duration
-        </div>
-        <div className="flex items-center gap-xs">
-          <div className="flex flex-1 items-center gap-2xs">
-            <Input
-              type="number"
-              min="0"
-              max="599"
-              inputSize="xs"
-              value={customMin}
-              onChange={(e) => setCustomMin(e.target.value)}
-              className="bg-background text-center"
-              placeholder="Min"
-              aria-label="Custom timer minutes"
-            />
-            <span className="text-2xs text-text-muted">m</span>
-          </div>
-          <div className="flex flex-1 items-center gap-2xs">
-            <Input
-              type="number"
-              min="0"
-              max="59"
-              inputSize="xs"
-              value={customSec}
-              onChange={(e) => setCustomSec(e.target.value)}
-              className="bg-background text-center"
-              placeholder="Sec"
-              aria-label="Custom timer seconds"
-            />
-            <span className="text-2xs text-text-muted">s</span>
-          </div>
-        </div>
-        <div className="flex gap-xs">
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              const m = parseInt(customMin) || 0
-              const s = parseInt(customSec) || 0
-              const totalSeconds = m * 60 + s
-              if (totalSeconds > 0) {
-                onStartTimer(totalSeconds)
-                setIsTimerDropdownOpen(false)
-              } else {
-                onNotify('Please enter a duration greater than 0', 'danger')
-              }
-            }}
-            className="flex-1"
-          >
-            Start
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              const m = parseInt(customMin) || 0
-              const s = parseInt(customSec) || 0
-              const totalSeconds = m * 60 + s
-              if (totalSeconds > 0) {
-                onAddTimerPreset(totalSeconds)
-                onNotify('Preset saved!', 'success')
-              } else {
-                onNotify('Please enter a duration greater than 0', 'danger')
-              }
-            }}
-            className="flex-1"
-          >
-            Save
-          </Button>
-        </div>
-
-        <div className="h-[1px] bg-border-subtle my-2xs" />
-        <div className="grid grid-cols-2 gap-2xs">
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              onStopTimer()
-              setIsTimerDropdownOpen(false)
-            }}
-          >
-            Pause
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              onResumeTimer()
-              setIsTimerDropdownOpen(false)
-            }}
-          >
-            Resume
-          </Button>
-          <Button variant="secondary" size="xs" onClick={() => onAddTimerSeconds(30)}>
-            +30s
-          </Button>
-          <Button variant="secondary" size="xs" onClick={() => onSubtractTimerSeconds(30)}>
-            −30s
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              onResetTimer()
-              setIsTimerDropdownOpen(false)
-            }}
-          >
-            Reset
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            onClick={() => {
-              onClearTimer()
-              setIsTimerDropdownOpen(false)
-            }}
-          >
-            Clear
-          </Button>
-        </div>
-      </Popover>
+      <CountdownTimerPopover
+        isTimerActive={isTimerActive}
+        countdownTimeLeft={countdownTimeLeft}
+        countdownDurationSec={countdownDurationSec}
+        countdownState={countdownState}
+        timerPresets={timerPresets}
+        collapsed={timerCollapsed}
+        onStartTimer={onStartTimer}
+        onStopTimer={onStopTimer}
+        onResumeTimer={onResumeTimer}
+        onAddTimerSeconds={onAddTimerSeconds}
+        onSubtractTimerSeconds={onSubtractTimerSeconds}
+        onResetTimer={onResetTimer}
+        onClearTimer={onClearTimer}
+        onRemoveTimerPreset={onRemoveTimerPreset}
+        onAddTimerPreset={onAddTimerPreset}
+        onNotify={onNotify}
+      />
     </ToolbarGroup>
   )
 
@@ -830,21 +644,47 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           />
         </div>
 
-        <div className="flex items-center justify-center flex-1 min-w-0 px-xs gap-xs overflow-x-auto">
-          <SegmentedControl
-            aria-label="Toolbar categories"
-            size="xs"
-            value={toolbarCategory}
-            onChange={(value) => setToolbarCategory(value as WorkspaceToolbarCategory)}
-            items={TOOLBAR_CATEGORIES.map((category) => ({
-              id: category.id,
-              label: category.label,
-              'data-testid': `toolbar-category-${category.id}`
-            }))}
-            className="shrink-0"
-          />
-          <ToolbarGroupDivider />
-          {contextualMiddle}
+        <div className="flex items-center justify-center flex-1 min-w-0 px-xs gap-xs overflow-visible">
+          <motion.div
+            layout={prefersReducedMotion ? false : 'position'}
+            transition={
+              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.2, 0, 0, 1] }
+            }
+            className="inline-flex items-center gap-xs shrink-0"
+          >
+            <SegmentedControl
+              aria-label="Toolbar categories"
+              size="xs"
+              value={toolbarCategory}
+              onChange={(value) => setToolbarCategory(value as WorkspaceToolbarCategory)}
+              items={TOOLBAR_CATEGORIES.map((category) => ({
+                id: category.id,
+                label: category.label,
+                'data-testid': `toolbar-category-${category.id}`
+              }))}
+              className="shrink-0"
+            />
+            <ToolbarGroupDivider />
+          </motion.div>
+          <motion.div
+            layout={prefersReducedMotion ? false : 'position'}
+            transition={
+              prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.2, 0, 0, 1] }
+            }
+            className="inline-flex items-center overflow-visible"
+          >
+            <motion.div
+              key={toolbarCategory}
+              initial={prefersReducedMotion ? false : { opacity: 0, x: 6, scale: 0.98 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              transition={
+                prefersReducedMotion ? { duration: 0 } : { duration: 0.16, ease: [0.2, 0, 0, 1] }
+              }
+              className="inline-flex items-center overflow-visible"
+            >
+              {contextualMiddle}
+            </motion.div>
+          </motion.div>
         </div>
 
         <div className="flex items-center gap-xs shrink-0 min-w-0">

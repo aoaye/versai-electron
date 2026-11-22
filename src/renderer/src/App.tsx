@@ -385,6 +385,8 @@ function App(): React.JSX.Element {
   const {
     isTimerActive,
     countdownTimeLeft,
+    countdownDurationSec,
+    countdownState,
     startTimer,
     stopTimer,
     resumeTimer,
@@ -2179,6 +2181,8 @@ function App(): React.JSX.Element {
           onResetWorkspaceLayout={handleResetWorkspaceLayout}
           isTimerActive={isTimerActive}
           countdownTimeLeft={countdownTimeLeft}
+          countdownDurationSec={countdownDurationSec}
+          countdownState={countdownState}
           timerPresets={timerPresets}
           onStartTimer={startTimer}
           onStopTimer={stopTimer}

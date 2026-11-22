@@ -40,4 +40,31 @@ describe('SplitButton (UI-22)', () => {
     expect(screen.getByRole('button', { name: 'Start Service' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Service options' })).toBeDisabled()
   })
+
+  it('aligns outer pill, left/right end-caps, and full-height divider flush (UI-16)', () => {
+    const { container } = render(
+      <SplitButton
+        label="End Service"
+        variant="danger"
+        size="xs"
+        onClick={() => {}}
+        menuAriaLabel="Service options"
+        items={[{ id: 'a', label: 'Option A', onClick: () => {} }]}
+      />
+    )
+
+    const outer = container.firstElementChild as HTMLElement
+    const primaryBtn = screen.getByRole('button', { name: 'End Service' })
+    const menuBtn = screen.getByRole('button', { name: 'Service options' })
+    const divider = container.querySelector('[aria-hidden="true"]') as HTMLElement
+
+    expect(outer.className).toContain('items-stretch')
+    expect(outer.className).toContain('rounded-pill')
+    expect(outer.className).toContain('h-6')
+    expect(primaryBtn.className).toContain('rounded-l-pill')
+    expect(primaryBtn.className).toContain('h-full')
+    expect(menuBtn.className).toContain('rounded-r-pill')
+    expect(menuBtn.className).toContain('h-full')
+    expect(divider.className).toContain('self-stretch')
+  })
 })

@@ -113,7 +113,7 @@ export function WorkspaceLayoutsMenu({
           title="Workspace layouts"
           aria-label="Workspace layouts"
           data-testid="workspace-layouts-menu"
-          className="font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
+          className="rounded-pill font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
         >
           <Layout size={13} weight="bold" />
           {!iconOnly && <span>Layouts</span>}
