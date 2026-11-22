@@ -1,6 +1,23 @@
 import { create } from 'zustand'
-import type { OpenOutputWindowsState, OutputMode } from '../../../shared/types'
+import type { DisplayContentType } from '../../../shared/displayTemplates'
+import type { StageSelectorContext } from '../../../shared/stageProfiles'
+import type { OpenOutputWindowsState, OutputMode, ProjectSlide } from '../../../shared/types'
 import { recordOutputModeChange } from '../live/serviceEventInstrumentation'
+
+export interface FrozenOutputSnapshot {
+  liveSlides: ProjectSlide[]
+  liveSlideId: string
+  liveOutputText: string
+  liveBackgroundMedia: string
+  liveId: string
+  liveContentType?: DisplayContentType
+  itemNotes: string | null
+  slideNotes: string | null
+  lyricTracking: StageSelectorContext['lyricTracking']
+  songStructure: StageSelectorContext['songStructure']
+  suggestedSlideId: StageSelectorContext['suggestedSlideId']
+  itemDisplayKey: StageSelectorContext['itemDisplayKey']
+}
 
 export interface OutputState {
   // Single canonical mode
@@ -9,6 +26,8 @@ export interface OutputState {
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
+  isFrozen: boolean
+  frozenSnapshot: FrozenOutputSnapshot | null
   liveOutputText: string
   isNdiConnected: boolean
   openOutputWindows: OpenOutputWindowsState
@@ -18,6 +37,7 @@ export interface OutputState {
   setBlackout: (active: boolean) => void
   setLogoOnly: (active: boolean) => void
   setClear: () => void
+  setFrozen: (active: boolean, snapshot?: FrozenOutputSnapshot | null) => void
   setLiveOutputText: (text: string) => void
   setNdiConnected: (connected: boolean) => void
   setOpenOutputWindows: (windows: OpenOutputWindowsState) => void
@@ -28,6 +48,8 @@ export const useOutputStore = create<OutputState>((set, get) => ({
   isBlackout: false,
   isLogoOnly: false,
   isClear: false,
+  isFrozen: false,
+  frozenSnapshot: null,
   liveOutputText: '',
   isNdiConnected: false,
   openOutputWindows: { audience: false, stage: false, stream: false },
@@ -104,6 +126,13 @@ export const useOutputStore = create<OutputState>((set, get) => ({
         previousMode
       })
     }
+  },
+
+  setFrozen: (active, snapshot) => {
+    set({
+      isFrozen: active,
+      frozenSnapshot: active ? (snapshot ?? get().frozenSnapshot) : null
+    })
   },
 
   setLiveOutputText: (liveOutputText) => {

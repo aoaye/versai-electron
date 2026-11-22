@@ -1,7 +1,7 @@
 ### CLN-22 — Add Output `Freeze` Control & On-Air Snapshot Hold
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** CLN-23
 
@@ -40,11 +40,11 @@ The live output toolbar currently supports `Clear`, `Blackout`, and `Logo`, but 
 
 ## Acceptance criteria
 
-- [ ] Activating `Freeze` holds Audience, Stage, and Stream outputs on the current on-air snapshot while allowing the operator to browse or edit in the workspace without affecting live output.
-- [ ] `Blackout` and `Logo` still take effect immediately even while `Freeze` is active.
-- [ ] Auto-advance and live automation do not overwrite a frozen output.
-- [ ] Unfreezing supports both applying edits/current selection (`Unfreeze & Go Live`) and returning safely to the original on-air item (`Return to On-Air`) when browsed elsewhere.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
+- [x] Activating `Freeze` holds Audience, Stage, and Stream outputs on the current on-air snapshot while allowing the operator to browse or edit in the workspace without affecting live output.
+- [x] `Blackout` and `Logo` still take effect immediately even while `Freeze` is active.
+- [x] Auto-advance and live automation do not overwrite a frozen output.
+- [x] Unfreezing supports both applying edits/current selection (`Unfreeze & Go Live`) and returning safely to the original on-air item (`Return to On-Air`) when browsed elsewhere.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
 
 ## Out of scope
 

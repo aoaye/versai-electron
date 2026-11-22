@@ -281,6 +281,7 @@ export interface KeyboardShortcuts {
   jumpSlide8: string
   jumpSlide9: string
   goLive: string
+  freeze: string
   blackout: string
   logo: string
   clear: string

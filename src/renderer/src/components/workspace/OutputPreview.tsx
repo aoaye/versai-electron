@@ -37,13 +37,19 @@ import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 import { useStageRuntimeStore } from '../../stores/stageRuntimeStore'
 import { resolveProgramAudioMuteFlags } from '../../outputs/audioOwner'
+import {
+  hasNavigatedAwayFromFrozen,
+  unfreezeAndGoLive,
+  unfreezeReturnToOnAir
+} from '../../outputs/freezeOutput'
 import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { formatDurationSeconds } from '../../../../shared/timeFormat'
 
 const formatTime = (seconds: number): string => formatDurationSeconds(seconds, { padMinutes: true })
 
 export const OutputPreview: React.FC = () => {
-  const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
+  const { isBlackout, isLogoOnly, isClear, isFrozen, frozenSnapshot, liveOutputText } =
+    useOutputStore()
   const { transientPreviewSlides, activeSlideId, liveSlides, liveSlideId, previewSource } =
     usePresentationStore()
   const countdownDisplay = useStageRuntimeStore((s) => s.countdownDisplay)
@@ -197,8 +203,23 @@ export const OutputPreview: React.FC = () => {
     streamBackgroundMode: outputs?.stream?.backgroundMode
   })
 
+  const holdFrozen = isFrozen && frozenSnapshot !== null
+  const effectiveLiveSlides = holdFrozen ? frozenSnapshot.liveSlides : liveSlides
+  const effectiveLiveSlideId = holdFrozen ? frozenSnapshot.liveSlideId : liveSlideId
+  const effectiveLiveOutputText = holdFrozen ? frozenSnapshot.liveOutputText : liveOutputText
+  const effectiveLiveBackgroundMedia = holdFrozen
+    ? frozenSnapshot.liveBackgroundMedia
+    : liveBackgroundMedia
+  const navigatedAwayWhileFrozen =
+    isFrozen &&
+    hasNavigatedAwayFromFrozen({
+      frozenSnapshot,
+      activeServiceId: activeId,
+      activeSlideId
+    })
+
   const activePreviewSlide = slides.find((slide) => slide.id === activeSlideId)
-  const activeLiveSlide = liveSlides.find((slide) => slide.id === liveSlideId)
+  const activeLiveSlide = effectiveLiveSlides.find((slide) => slide.id === effectiveLiveSlideId)
   const activePreviewText = activePreviewSlide?.text || ''
 
   const isPreviewScripture = isScriptureSlide(activePreviewSlide)
@@ -212,7 +233,9 @@ export const OutputPreview: React.FC = () => {
       ? 'border-action-accent/40 ring-1 ring-action-accent/20'
       : isClear
         ? 'border-status-warning/40 ring-1 ring-status-warning/20'
-        : 'border-status-live/40 ring-1 ring-status-live/20'
+        : isFrozen
+          ? 'border-sky-400/60 ring-1 ring-sky-400/30'
+          : 'border-status-live/40 ring-1 ring-status-live/20'
 
   const liveDotClass = isBlackout
     ? 'bg-status-recording'
@@ -220,9 +243,15 @@ export const OutputPreview: React.FC = () => {
       ? 'bg-action-accent'
       : isClear
         ? 'bg-status-warning'
-        : 'bg-status-live animate-pulse'
+        : isFrozen
+          ? 'bg-sky-400'
+          : 'bg-status-live animate-pulse'
 
   const handleGoLive = (): void => {
+    if (isFrozen) {
+      unfreezeAndGoLive()
+      return
+    }
     presentPreview()
   }
 
@@ -241,10 +270,15 @@ export const OutputPreview: React.FC = () => {
     itemType: previewItem?.type,
     slide: activePreviewSlide
   })
-  const liveContentType: DisplayContentType = resolveContentTypeForCue({
-    itemType: liveItem?.type,
-    slide: activeLiveSlide
-  })
+  const liveContentType: DisplayContentType = holdFrozen
+    ? (frozenSnapshot.liveContentType ??
+      resolveContentTypeForCue({
+        slide: activeLiveSlide
+      }))
+    : resolveContentTypeForCue({
+        itemType: liveItem?.type,
+        slide: activeLiveSlide
+      })
   const previewTemplate = resolveDisplayTemplate({
     templates: displayTemplates,
     assignments: displayTemplateAssignments,
@@ -260,10 +294,11 @@ export const OutputPreview: React.FC = () => {
     contentType: liveContentType
   })
 
-  const liveMediaKind = classifyMediaPath(liveBackgroundMedia)
+  const liveMediaKind = classifyMediaPath(effectiveLiveBackgroundMedia)
   const isLiveVideo = liveMediaKind === 'video'
   const isLiveAudio = liveMediaKind === 'audio'
-  const isLiveMediaActive = !isBlackout && liveBackgroundMedia && (isLiveVideo || isLiveAudio)
+  const isLiveMediaActive =
+    !isBlackout && effectiveLiveBackgroundMedia && (isLiveVideo || isLiveAudio)
 
   const previewMediaKind = classifyMediaPath(previewBackgroundMedia)
   const isPreviewVideo = previewMediaKind === 'video'
@@ -404,6 +439,14 @@ export const OutputPreview: React.FC = () => {
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               Live
             </span>
+            {isFrozen && (
+              <span
+                data-testid="live-frozen-badge"
+                className="px-1.5 py-[1px] rounded bg-sky-500/20 border border-sky-400/50 text-[9px] font-bold uppercase tracking-wider text-sky-300"
+              >
+                FROZEN
+              </span>
+            )}
           </div>
           <div
             data-testid="live-monitor-box"
@@ -416,9 +459,9 @@ export const OutputPreview: React.FC = () => {
                 isLogoOnly,
                 isClear,
                 activeLiveSlide,
-                liveOutputText,
+                liveOutputText: effectiveLiveOutputText,
                 isLiveScripture,
-                liveBackgroundMedia,
+                liveBackgroundMedia: effectiveLiveBackgroundMedia,
                 isTimerActive,
                 countdownTimeLeft,
                 defaultTransition,
@@ -443,6 +486,12 @@ export const OutputPreview: React.FC = () => {
               <span className="absolute z-40 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
                 Output Cleared
               </span>
+            )}
+
+            {isFrozen && !isBlackout && !isLogoOnly && !isClear && (
+              <div className="absolute top-1.5 right-1.5 z-40 px-1.5 py-[1px] rounded bg-sky-500/85 text-[9px] font-bold uppercase tracking-wider text-white pointer-events-none shadow-xs">
+                Frozen
+              </div>
             )}
 
             {isLiveMediaActive && (
@@ -517,6 +566,31 @@ export const OutputPreview: React.FC = () => {
               LIVE
             </div>
           </div>
+          {navigatedAwayWhileFrozen && (
+            <div
+              data-testid="frozen-unfreeze-actions"
+              className="mt-1.5 flex items-center justify-center gap-xs flex-wrap"
+            >
+              <Button
+                type="button"
+                variant="primary"
+                size="xs"
+                onClick={() => unfreezeAndGoLive()}
+                className="h-6 px-xs text-[10px] font-semibold"
+              >
+                Unfreeze &amp; Go Live
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => unfreezeReturnToOnAir()}
+                className="h-6 px-xs text-[10px] font-semibold border border-border text-text-secondary hover:text-text-primary"
+              >
+                Return to On-Air
+              </Button>
+            </div>
+          )}
         </div>
       </div>
       <OutputManager />

@@ -37,6 +37,8 @@ export function useOutputPayloadSync(): void {
         state.isBlackout !== prev.isBlackout ||
         state.isLogoOnly !== prev.isLogoOnly ||
         state.isClear !== prev.isClear ||
+        state.isFrozen !== prev.isFrozen ||
+        state.frozenSnapshot !== prev.frozenSnapshot ||
         state.liveOutputText !== prev.liveOutputText ||
         state.openOutputWindows !== prev.openOutputWindows
       ) {

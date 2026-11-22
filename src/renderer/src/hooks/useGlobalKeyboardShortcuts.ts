@@ -45,6 +45,7 @@ export interface GlobalKeyboardShortcutDeps {
   setLogoOnly: (active: boolean) => void
   setClear: () => void
   setOutputMode: (mode: OutputMode) => void
+  toggleFreeze?: () => void
   shortcuts: KeyboardShortcuts | undefined
   isSearchFocused: boolean
   searchQuery: string
@@ -165,6 +166,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     setLogoOnly,
     setClear,
     setOutputMode,
+    toggleFreeze,
     shortcuts,
     isSearchFocused,
     searchQuery,
@@ -280,6 +282,12 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     return
   }
 
+  if (toggleFreeze && matchShortcut(e, activeShortcuts.freeze)) {
+    e.preventDefault()
+    dispatchOrFallback('live.freeze', toggleFreeze)
+    return
+  }
+
   if (matchShortcut(e, activeShortcuts.previewNextSlide)) {
     e.preventDefault()
     nextPreviewSlide()
@@ -358,6 +366,7 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
     setLogoOnly,
     setClear,
     setOutputMode,
+    toggleFreeze,
     shortcuts,
     isSearchFocused,
     searchQuery,
@@ -395,6 +404,7 @@ export function useGlobalKeyboardShortcuts(deps: GlobalKeyboardShortcutDeps): vo
     setLogoOnly,
     setClear,
     setOutputMode,
+    toggleFreeze,
     shortcuts,
     isSearchFocused,
     searchQuery,

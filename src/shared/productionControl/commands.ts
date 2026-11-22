@@ -131,6 +131,20 @@ export function buildV1ProductionCommands(): ProductionCommandDefinition[] {
       emitsFacts: ['OPERATOR_ACTION', 'OUTPUT_MODE_CHANGED']
     },
     {
+      id: 'live.freeze',
+      kind: 'command',
+      title: 'Freeze',
+      description: 'Hold on-air output snapshot',
+      params: [],
+      targetKinds: ['none', 'output'],
+      capabilityKey: 'core.live.freeze',
+      liveSafetyClass: 'live_mutating',
+      idempotency: 'optional',
+      repeatable: true,
+      domainAction: 'freeze',
+      emitsFacts: ['OPERATOR_ACTION', 'OUTPUT_MODE_CHANGED']
+    },
+    {
       id: 'agenda.select_item',
       kind: 'command',
       title: 'Select agenda item',

@@ -49,4 +49,43 @@ describe('WorkspaceFooter', () => {
     expect(onToggleLogo).toHaveBeenCalledTimes(1)
     expect(onToggleBlackout).toHaveBeenCalledTimes(1)
   })
+
+  it('renders Freeze/Frozen toggle when onToggleFreeze is provided (CLN-22)', async () => {
+    const user = userEvent.setup()
+    const onToggleFreeze = jest.fn()
+    const { rerender } = render(
+      <WorkspaceFooter
+        outputs={outputs}
+        shortcuts={undefined}
+        isClear={false}
+        isLogoOnly={false}
+        isBlackout={false}
+        isFrozen={false}
+        onToggleClear={jest.fn()}
+        onToggleLogo={jest.fn()}
+        onToggleBlackout={jest.fn()}
+        onToggleFreeze={onToggleFreeze}
+      />
+    )
+    const freezeBtn = screen.getByRole('button', { name: 'Freeze' })
+    expect(freezeBtn).toHaveAttribute('aria-pressed', 'false')
+    await user.click(freezeBtn)
+    expect(onToggleFreeze).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <WorkspaceFooter
+        outputs={outputs}
+        shortcuts={undefined}
+        isClear={false}
+        isLogoOnly={false}
+        isBlackout={false}
+        isFrozen={true}
+        onToggleClear={jest.fn()}
+        onToggleLogo={jest.fn()}
+        onToggleBlackout={jest.fn()}
+        onToggleFreeze={onToggleFreeze}
+      />
+    )
+    expect(screen.getByRole('button', { name: 'Frozen' })).toHaveAttribute('aria-pressed', 'true')
+  })
 })

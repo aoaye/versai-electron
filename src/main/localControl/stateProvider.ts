@@ -21,6 +21,7 @@ export function emptyProductionStateSnapshot(atMs = Date.now()): ProductionState
       'core.live.clear': true,
       'core.live.blackout': true,
       'core.live.logo': true,
+      'core.live.freeze': true,
       'core.live.manual_navigation': true
     },
     automationAvailable: true,

@@ -1,0 +1,142 @@
+import { resolveContentTypeForCue } from '../../../shared/displayTemplates'
+import {
+  useMediaStore,
+  useOutputStore,
+  usePresentationStore,
+  useServiceFlowStore,
+  type FrozenOutputSnapshot
+} from '../stores'
+import { getStageChordContextCache } from './stageChordContextCache'
+
+/**
+ * Capture a snapshot of the current on-air slide, text, background, and stage context.
+ */
+export function captureFrozenOutputSnapshot(): FrozenOutputSnapshot {
+  const { liveOutputText } = useOutputStore.getState()
+  const { liveBackgroundMedia } = useMediaStore.getState()
+  const { liveSlideId, liveSlides } = usePresentationStore.getState()
+  const { liveId, items } = useServiceFlowStore.getState()
+  const liveItem = liveId ? items.find((item) => item.id === liveId) : undefined
+  const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
+  const chordCtx = getStageChordContextCache()
+
+  return {
+    liveSlides,
+    liveSlideId,
+    liveOutputText,
+    liveBackgroundMedia,
+    liveId,
+    liveContentType: resolveContentTypeForCue({
+      itemType: liveItem?.type,
+      slide: liveSlide
+    }),
+    itemNotes: liveItem?.notes ?? null,
+    slideNotes: liveSlide?.notes ?? null,
+    lyricTracking: chordCtx.lyricTracking,
+    songStructure: chordCtx.songStructure,
+    suggestedSlideId: chordCtx.suggestedSlideId,
+    itemDisplayKey: chordCtx.itemDisplayKey
+  }
+}
+
+/**
+ * True when the operator has navigated Preview to a different agenda item or slide
+ * than the one currently held in `frozenSnapshot`.
+ */
+export function hasNavigatedAwayFromFrozen(params?: {
+  frozenSnapshot?: FrozenOutputSnapshot | null
+  activeServiceId?: string | null
+  activeSlideId?: string
+}): boolean {
+  const frozenSnapshot = params?.frozenSnapshot ?? useOutputStore.getState().frozenSnapshot
+  if (!frozenSnapshot) return false
+  const activeServiceId =
+    params?.activeServiceId !== undefined
+      ? (params.activeServiceId ?? '')
+      : (useServiceFlowStore.getState().activeId ?? '')
+  const activeSlideId =
+    params?.activeSlideId !== undefined
+      ? params.activeSlideId
+      : usePresentationStore.getState().activeSlideId
+  return activeServiceId !== frozenSnapshot.liveId || activeSlideId !== frozenSnapshot.liveSlideId
+}
+
+export interface ToggleFreezeResult {
+  ok: boolean
+  isFrozen: boolean
+  reason?: 'clear_active' | 'nothing_live'
+}
+
+/**
+ * Toggle output Freeze ON (capturing the current on-air snapshot) or OFF.
+ * When unfreezing:
+ * - If still on the frozen slide/item, pushes any edits made in the workspace live.
+ * - If navigated elsewhere, safely returns to the original on-air item without flashing browsed items.
+ */
+export function toggleOutputFreeze(): ToggleFreezeResult {
+  const output = useOutputStore.getState()
+  if (output.isFrozen) {
+    if (hasNavigatedAwayFromFrozen()) {
+      unfreezeReturnToOnAir()
+    } else {
+      unfreezeAndGoLive()
+    }
+    return { ok: true, isFrozen: false }
+  }
+
+  if (output.isClear) {
+    return { ok: false, isFrozen: false, reason: 'clear_active' }
+  }
+
+  const { liveSlideId, liveSlides } = usePresentationStore.getState()
+  const { liveBackgroundMedia } = useMediaStore.getState()
+  const hasLiveContent =
+    Boolean(liveSlideId) ||
+    liveSlides.length > 0 ||
+    Boolean(output.liveOutputText) ||
+    Boolean(liveBackgroundMedia)
+
+  if (!hasLiveContent) {
+    return { ok: false, isFrozen: false, reason: 'nothing_live' }
+  }
+
+  const snapshot = captureFrozenOutputSnapshot()
+  output.setFrozen(true, snapshot)
+  return { ok: true, isFrozen: true }
+}
+
+/**
+ * Unfreeze and immediately push the operator's current Preview/edited slide live.
+ */
+export function unfreezeAndGoLive(): void {
+  useOutputStore.getState().setFrozen(false, null)
+  usePresentationStore.getState().goLive()
+}
+
+/**
+ * Unfreeze and restore the workspace selection & live state back to the original on-air snapshot
+ * so browsed slides/items are never flashed to Audience/Stage/Stream.
+ */
+export function unfreezeReturnToOnAir(): void {
+  const snapshot = useOutputStore.getState().frozenSnapshot
+  useOutputStore.getState().setFrozen(false, null)
+  if (!snapshot) return
+
+  const flowStore = useServiceFlowStore.getState()
+  flowStore.setLiveId(snapshot.liveId)
+  flowStore.setActiveId(snapshot.liveId)
+
+  usePresentationStore.setState({
+    liveSlides: snapshot.liveSlides,
+    liveSlideId: snapshot.liveSlideId,
+    activeSlideId: snapshot.liveSlideId,
+    transientPreviewSlides: snapshot.liveId ? [] : snapshot.liveSlides,
+    previewLockedToLive: true
+  })
+
+  if (!useOutputStore.getState().isClear) {
+    useOutputStore.getState().setLiveOutputText(snapshot.liveOutputText)
+  }
+  useMediaStore.setState({ liveBackgroundMedia: snapshot.liveBackgroundMedia })
+  usePresentationStore.getState().setupAutoAdvance()
+}

@@ -14,6 +14,7 @@ export const CORE_FREE_CAPABILITY_KEYS = [
   'core.live.clear',
   'core.live.blackout',
   'core.live.logo',
+  'core.live.freeze',
   'core.live.manual_navigation'
 ] as const satisfies readonly CapabilityKey[]
 
@@ -34,6 +35,7 @@ export function buildCoreFreeDefinitions(): CapabilityDefinition[] {
     'core.live.clear': 'Emergency Clear output mode',
     'core.live.blackout': 'Emergency Blackout output mode',
     'core.live.logo': 'Emergency Logo output mode',
+    'core.live.freeze': 'Freeze on-air output snapshot',
     'core.live.manual_navigation': 'Manual Live slide navigation'
   }
   return CORE_FREE_CAPABILITY_KEYS.map((key) => ({
