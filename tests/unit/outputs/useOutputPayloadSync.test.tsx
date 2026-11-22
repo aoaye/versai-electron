@@ -179,4 +179,75 @@ describe('useOutputPayloadSync', () => {
     expect(api.audience.sendSyncPayload).toHaveBeenCalledTimes(2)
     expect(api.audience.sendSyncPayload.mock.calls[1][0].muteProgramAudio).toBe(true)
   })
+
+  it('holds Audience, Stage, and Stream on frozenSnapshot while keeping Blackout and livePlayback live (CLN-22)', () => {
+    const api = stubApi()
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: [{ id: 's1', text: 'On-Air Verse' }],
+        liveSlideId: 's1'
+      })
+      useOutputStore.setState({
+        isBlackout: false,
+        isLogoOnly: false,
+        isClear: false,
+        isFrozen: true,
+        frozenSnapshot: {
+          liveSlides: [{ id: 's1', text: 'On-Air Verse' }],
+          liveSlideId: 's1',
+          liveOutputText: 'On-Air Verse',
+          liveBackgroundMedia: 'on-air.mp4',
+          liveId: '',
+          itemNotes: null,
+          slideNotes: null,
+          lyricTracking: null,
+          songStructure: null,
+          suggestedSlideId: null,
+          itemDisplayKey: null
+        },
+        liveOutputText: 'On-Air Verse'
+      })
+    })
+
+    renderHook(() => useOutputPayloadSync())
+    expect(api.audience.sendSyncPayload.mock.calls[0][0].liveOutputText).toBe('On-Air Verse')
+    expect(api.audience.sendSyncPayload.mock.calls[0][0].activeLiveSlide?.id).toBe('s1')
+
+    // Mutate underlying presentation/media stores while frozen
+    act(() => {
+      usePresentationStore.setState({
+        liveSlides: [{ id: 's2', text: 'Edited Draft' }],
+        liveSlideId: 's2'
+      })
+      useMediaStore.setState({
+        liveBackgroundMedia: 'other.mp4',
+        livePlayback: {
+          ...useMediaStore.getState().livePlayback,
+          isPlaying: true
+        }
+      })
+      flushRaf()
+    })
+
+    const frozenCall = api.audience.sendSyncPayload.mock.calls.at(-1)?.[0]
+    expect(frozenCall.liveOutputText).toBe('On-Air Verse')
+    expect(frozenCall.activeLiveSlide?.id).toBe('s1')
+    expect(frozenCall.liveBackgroundMedia).toBe('on-air.mp4')
+    expect(frozenCall.playback?.isPlaying).toBe(true)
+
+    // Blackout still overrides immediately while frozen, and turning it off restores frozen content
+    act(() => {
+      useOutputStore.getState().setBlackout(true)
+      flushRaf()
+    })
+    expect(api.audience.sendSyncPayload.mock.calls.at(-1)?.[0].isBlackout).toBe(true)
+
+    act(() => {
+      useOutputStore.getState().setBlackout(false)
+      flushRaf()
+    })
+    const restoredCall = api.audience.sendSyncPayload.mock.calls.at(-1)?.[0]
+    expect(restoredCall.isBlackout).toBe(false)
+    expect(restoredCall.liveOutputText).toBe('On-Air Verse')
+  })
 })

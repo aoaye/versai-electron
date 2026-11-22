@@ -11,6 +11,7 @@ import {
 } from '../../shared/songModel'
 import { usePresentLive } from './live/usePresentLive'
 import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
+import { toggleOutputFreeze } from './outputs/freezeOutput'
 import { formatElapsedMs } from '../../shared/timeFormat'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
@@ -402,8 +403,30 @@ function App(): React.JSX.Element {
   const removeTimerPreset = useSettingsStore((s) => s.removeTimerPreset)
   const liveTranscriptVisible = useSettingsStore((s) => s.liveTranscriptVisible !== false)
   const settingsHydrated = useSettingsStore((s) => s.settingsHydrated)
-  const { isBlackout, isLogoOnly, isClear, setBlackout, setLogoOnly, setClear, setOutputMode } =
-    useOutputStore()
+  const {
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    isFrozen,
+    setBlackout,
+    setLogoOnly,
+    setClear,
+    setOutputMode
+  } = useOutputStore()
+
+  const handleToggleFreeze = useCallback(() => {
+    const res = toggleOutputFreeze()
+    if (!res.ok) {
+      toast(
+        res.reason === 'clear_active'
+          ? 'Clear is active — resume output before freezing'
+          : 'Nothing is currently live to freeze',
+        'info'
+      )
+      return
+    }
+    toast(res.isFrozen ? 'Output Frozen' : 'Output Unfrozen', 'info')
+  }, [toast])
   const { previewBackgroundMedia, setPreviewBackgroundMedia } = useMediaStore()
   const {
     recentProjects,
@@ -1988,6 +2011,7 @@ function App(): React.JSX.Element {
     setLogoOnly,
     setClear,
     setOutputMode,
+    toggleFreeze: handleToggleFreeze,
     shortcuts,
     isSearchFocused,
     searchQuery,
@@ -2059,6 +2083,7 @@ function App(): React.JSX.Element {
     setLogoOnly,
     setClear,
     setOutputMode,
+    toggleFreeze: handleToggleFreeze,
     isBlackout,
     isLogoOnly,
     isClear,
@@ -2520,6 +2545,7 @@ function App(): React.JSX.Element {
           isClear={isClear}
           isLogoOnly={isLogoOnly}
           isBlackout={isBlackout}
+          isFrozen={isFrozen}
           onToggleClear={() => {
             if (isClear) {
               setOutputMode('live')
@@ -2529,6 +2555,7 @@ function App(): React.JSX.Element {
           }}
           onToggleLogo={() => setLogoOnly(!isLogoOnly)}
           onToggleBlackout={() => setBlackout(!isBlackout)}
+          onToggleFreeze={handleToggleFreeze}
         />
       </div>
 

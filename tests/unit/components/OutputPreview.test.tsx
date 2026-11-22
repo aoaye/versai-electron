@@ -4,6 +4,8 @@ import { OutputPreview } from '../../../src/renderer/src/components/workspace/Ou
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { useMediaStore, createDefaultPlayback } from '../../../src/renderer/src/stores/mediaStore'
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
+import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
+import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 
 jest.mock('../../../src/renderer/src/components/workspace/LiveRenderer', () => ({
   LiveRenderer: (props: { muteProgramAudio?: boolean }) => (
@@ -146,5 +148,60 @@ describe('OutputPreview responsive monitor layout', () => {
     await user.click(screen.getByRole('button', { name: 'Unmute' }))
     expect(useMediaStore.getState().livePlayback.isMuted).toBe(false)
     expect(useMediaStore.getState().playback.isMuted).toBe(true)
+  })
+
+  it('shows FROZEN badge and Unfreeze & Go Live / Return to On-Air actions when navigated away (CLN-22)', async () => {
+    const user = userEvent.setup()
+    useServiceFlowStore.setState({
+      items: [
+        { id: 'i1', title: 'Song 1', type: 'song' },
+        { id: 'i2', title: 'Song 2', type: 'song' }
+      ],
+      slidesByItemId: {
+        i1: [{ id: 's1', text: 'Song 1 Slide' }],
+        i2: [{ id: 's2', text: 'Song 2 Slide' }]
+      },
+      activeId: 'i2',
+      liveId: 'i1'
+    })
+    usePresentationStore.setState({
+      activeSlideId: 's2',
+      liveSlides: [{ id: 's1', text: 'Song 1 Slide' }],
+      liveSlideId: 's1'
+    })
+    useOutputStore.setState({
+      isBlackout: false,
+      isLogoOnly: false,
+      isClear: false,
+      isFrozen: true,
+      frozenSnapshot: {
+        liveSlides: [{ id: 's1', text: 'Song 1 Slide' }],
+        liveSlideId: 's1',
+        liveOutputText: 'Song 1 Slide',
+        liveBackgroundMedia: '',
+        liveId: 'i1',
+        itemNotes: null,
+        slideNotes: null,
+        lyricTracking: null,
+        songStructure: null,
+        suggestedSlideId: null,
+        itemDisplayKey: null
+      },
+      liveOutputText: 'Song 1 Slide'
+    })
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    expect(screen.getByTestId('live-frozen-badge')).toHaveTextContent('FROZEN')
+    expect(screen.getByTestId('frozen-unfreeze-actions')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /Return to On-Air/i }))
+    expect(useOutputStore.getState().isFrozen).toBe(false)
+    expect(useServiceFlowStore.getState().activeId).toBe('i1')
+    expect(usePresentationStore.getState().activeSlideId).toBe('s1')
   })
 })

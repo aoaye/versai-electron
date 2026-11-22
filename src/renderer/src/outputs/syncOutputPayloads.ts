@@ -25,8 +25,15 @@ import { resolveProgramAudioMuteFlags } from './audioOwner'
 
 /** Push current committed Live payloads to all output windows (incl. Stage routes). */
 export function syncOutputPayloads(): void {
-  const { isBlackout, isLogoOnly, isClear, liveOutputText, openOutputWindows } =
-    useOutputStore.getState()
+  const {
+    isBlackout,
+    isLogoOnly,
+    isClear,
+    isFrozen,
+    frozenSnapshot,
+    liveOutputText,
+    openOutputWindows
+  } = useOutputStore.getState()
   const { liveBackgroundMedia, livePlayback } = useMediaStore.getState()
   const { liveSlideId, liveSlides } = usePresentationStore.getState()
   const runtime = useStageRuntimeStore.getState()
@@ -59,6 +66,20 @@ export function syncOutputPayloads(): void {
   const liveSlide = liveSlides.find((slide) => slide.id === liveSlideId) ?? liveSlides[0]
   const chordCtx = getStageChordContextCache()
 
+  const holdFrozen = isFrozen && frozenSnapshot !== null
+  const effectiveLiveSlides = holdFrozen ? frozenSnapshot.liveSlides : liveSlides
+  const effectiveLiveSlideId = holdFrozen ? frozenSnapshot.liveSlideId : liveSlideId
+  const effectiveLiveOutputText = holdFrozen ? frozenSnapshot.liveOutputText : liveOutputText
+  const effectiveLiveBackgroundMedia = holdFrozen
+    ? frozenSnapshot.liveBackgroundMedia
+    : liveBackgroundMedia
+  const effectiveLiveContentType = holdFrozen
+    ? frozenSnapshot.liveContentType
+    : resolveContentTypeForCue({
+        itemType: liveItem?.type,
+        slide: liveSlide
+      })
+
   const profileLibrary = normaliseStageProfileLibrary(stageProfiles)
   const routeLibrary = stageRoutes
     ? normaliseStageRouteLibrary(stageRoutes, profileLibrary.activeProfileId)
@@ -68,11 +89,11 @@ export function syncOutputPayloads(): void {
     isBlackout,
     isLogoOnly,
     isClear,
-    liveOutputText,
-    liveBackgroundMedia,
+    liveOutputText: effectiveLiveOutputText,
+    liveBackgroundMedia: effectiveLiveBackgroundMedia,
     playback: livePlayback,
-    liveSlideId,
-    liveSlides,
+    liveSlideId: effectiveLiveSlideId,
+    liveSlides: effectiveLiveSlides,
     isTimerActive,
     countdownTimeLeft,
     defaultTransition,
@@ -87,18 +108,15 @@ export function syncOutputPayloads(): void {
     stageRoutes: routeLibrary,
     secondaryTranslationId,
     currentTime: new Date(),
-    liveContentType: resolveContentTypeForCue({
-      itemType: liveItem?.type,
-      slide: liveSlide
-    }),
-    itemNotes: liveItem?.notes ?? null,
-    slideNotes: liveSlide?.notes ?? null,
+    liveContentType: effectiveLiveContentType,
+    itemNotes: holdFrozen ? frozenSnapshot.itemNotes : (liveItem?.notes ?? null),
+    slideNotes: holdFrozen ? frozenSnapshot.slideNotes : (liveSlide?.notes ?? null),
     serviceElapsedMs: runtime.serviceMs,
     operatorMessage: null, // per-route targeting applied in buildStagePayloadForRoute
-    lyricTracking: chordCtx.lyricTracking,
-    songStructure: chordCtx.songStructure,
-    suggestedSlideId: chordCtx.suggestedSlideId,
-    itemDisplayKey: chordCtx.itemDisplayKey,
+    lyricTracking: holdFrozen ? frozenSnapshot.lyricTracking : chordCtx.lyricTracking,
+    songStructure: holdFrozen ? frozenSnapshot.songStructure : chordCtx.songStructure,
+    suggestedSlideId: holdFrozen ? frozenSnapshot.suggestedSlideId : chordCtx.suggestedSlideId,
+    itemDisplayKey: holdFrozen ? frozenSnapshot.itemDisplayKey : chordCtx.itemDisplayKey,
     muteAudienceProgramAudio: audioFlags.muteAudience,
     muteStreamProgramAudio: audioFlags.muteStream
   }

@@ -37,6 +37,7 @@ export type OperatorActionKind =
   | 'blackout'
   | 'clear'
   | 'logo'
+  | 'freeze'
   | 'output-mode'
   | 'start-service'
   | 'end-service'
@@ -120,6 +121,7 @@ export const operatorActionPayloadSchema = z.object({
     'blackout',
     'clear',
     'logo',
+    'freeze',
     'output-mode',
     'start-service',
     'end-service',

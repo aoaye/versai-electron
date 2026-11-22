@@ -11,9 +11,11 @@ export interface WorkspaceFooterProps {
   isClear: boolean
   isLogoOnly: boolean
   isBlackout: boolean
+  isFrozen?: boolean
   onToggleClear: () => void
   onToggleLogo: () => void
   onToggleBlackout: () => void
+  onToggleFreeze?: () => void
 }
 
 function ndiFooterLabel(phase: NdiStatusPhase | null | undefined): string {
@@ -33,9 +35,11 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
   isClear,
   isLogoOnly,
   isBlackout,
+  isFrozen = false,
   onToggleClear,
   onToggleLogo,
-  onToggleBlackout
+  onToggleBlackout,
+  onToggleFreeze
 }) => {
   const ndiOn = ndiPhase === 'live' || ndiPhase === 'degraded' || ndiPhase === 'starting'
   return (
@@ -73,12 +77,28 @@ export const WorkspaceFooter: React.FC<WorkspaceFooterProps> = ({
       <div className="text-2xs text-text-muted font-medium min-w-0 truncate text-center">
         {(() => {
           const s = mergeWithDefaults(shortcuts)
-          return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
+          return `Undo: Ctrl+Z | Redo: Ctrl+Y | Go Live: ${s.goLive} | Freeze: ${s.freeze} | Blackout: ${s.blackout} | Logo: ${s.logo} | Clear: ${s.clear}`
         })()}
       </div>
 
       {/* Right: Quick Output Mode Toggles (exclusive group) */}
       <div className="flex gap-xs shrink-0">
+        {onToggleFreeze && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            aria-pressed={isFrozen}
+            onClick={() => onToggleFreeze()}
+            className={`h-5 px-xs text-2xs font-bold rounded-pill border ${
+              isFrozen
+                ? 'bg-sky-500 text-white border-transparent hover:bg-sky-500 hover:text-white'
+                : 'border-border text-text-secondary hover:text-text-primary hover:bg-background-secondary'
+            }`}
+          >
+            {isFrozen ? 'Frozen' : 'Freeze'}
+          </Button>
+        )}
         <Button
           type="button"
           variant="ghost"

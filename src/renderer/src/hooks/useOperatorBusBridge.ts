@@ -11,6 +11,7 @@ export interface OperatorBusBridgeDeps {
   setLogoOnly: (active: boolean) => void
   setClear: () => void
   setOutputMode: (mode: OutputMode) => void
+  toggleFreeze?: () => void
   isBlackout: boolean
   isLogoOnly: boolean
   isClear: boolean
@@ -56,6 +57,9 @@ export function useOperatorBusBridge(deps: OperatorBusBridgeDeps): void {
         const nextActive =
           typeof cmd.params?.active === 'boolean' ? cmd.params.active : !depsRef.current.isLogoOnly
         depsRef.current.setLogoOnly(nextActive)
+      },
+      'live.freeze': () => {
+        depsRef.current.toggleFreeze?.()
       },
       'app.undo': () => depsRef.current.undo(),
       'app.redo': () => depsRef.current.redo()

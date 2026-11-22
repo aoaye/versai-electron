@@ -128,6 +128,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     })
   },
   nextSlide: () => {
+    if (useOutputStore.getState().isFrozen) return
     const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
@@ -159,6 +160,7 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
     })
   },
   prevSlide: () => {
+    if (useOutputStore.getState().isFrozen) return
     const { liveSlides, liveSlideId, loop } = get()
     if (liveSlides.length === 0) return
     const currentIndex = liveSlides.findIndex((slide) => slide.id === liveSlideId)
@@ -209,8 +211,10 @@ export const usePresentationStore = create<PresentationState>((set, get) => ({
 
     if (liveSlides.length <= 1) return
 
+    const { outputMode, isFrozen } = useOutputStore.getState()
+    if (isFrozen) return
+
     const activeSlide = liveSlides.find((s) => s.id === liveSlideId)
-    const outputMode = useOutputStore.getState().outputMode
 
     if (activeSlide && activeSlide.duration && activeSlide.duration > 0 && outputMode === 'live') {
       const timeout = setTimeout(() => {

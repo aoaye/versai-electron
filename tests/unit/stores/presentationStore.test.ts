@@ -301,4 +301,33 @@ describe('presentationStore — Slide Presentation & Auto-Advance', () => {
     expect(usePresentationStore.getState().liveSlideId).toBe('only')
     expect(usePresentationStore.getState().activeSlideId).toBe('only')
   })
+
+  it('suppresses auto-advance and live nextSlide/prevSlide while output is frozen (CLN-22)', () => {
+    act(() => {
+      usePresentationStore.getState().goLive()
+    })
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).not.toBeNull()
+
+    act(() => {
+      useOutputStore.getState().setFrozen(true, {
+        liveSlides: mockSlides,
+        liveSlideId: 'slide-1',
+        liveOutputText: 'First Slide Text',
+        liveBackgroundMedia: '',
+        liveId: ''
+      } as unknown as ReturnType<typeof useOutputStore.getState>['frozenSnapshot'])
+    })
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).toBeNull()
+
+    act(() => {
+      usePresentationStore.getState().nextSlide()
+      usePresentationStore.getState().prevSlide()
+    })
+    expect(usePresentationStore.getState().liveSlideId).toBe('slide-1')
+
+    act(() => {
+      useOutputStore.getState().setFrozen(false, null)
+    })
+    expect(usePresentationStore.getState().autoAdvanceTimeoutId).not.toBeNull()
+  })
 })
