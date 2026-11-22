@@ -47,7 +47,9 @@ async function handle(message: HostToUtility): Promise<void> {
     if (message.type === 'load') {
       const manifest = getStructuredGenerationModelManifest(message.modelId)
       if (!manifest) throw new Error(`Unknown model ${message.modelId}`)
-      runtimeAdapter = createStructuredGenerationRuntime(manifest)
+      runtimeAdapter = createStructuredGenerationRuntime(manifest, {
+        modelPath: message.modelPath
+      })
       await withHostMlLock(async () => {
         await runtimeAdapter.load()
         await runtimeAdapter.warm()

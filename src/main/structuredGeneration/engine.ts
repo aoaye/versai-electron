@@ -122,7 +122,12 @@ export class LocalStructuredGenerationEngineImpl implements LocalStructuredGener
         runId,
         options.priority,
         async () => {
-          await this.host.ensureLoaded(activeModelId, runtime.id, runtime)
+          await this.host.ensureLoaded(
+            activeModelId,
+            runtime.id,
+            runtime,
+            this.modelManager.getModelPath(activeModelId)
+          )
           const prompt = task.buildPrompt(parsedInput as never)
           return this.host.generate({
             runId,

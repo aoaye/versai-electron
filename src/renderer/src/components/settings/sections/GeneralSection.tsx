@@ -1,6 +1,7 @@
 import React from 'react'
 import { Trash } from '@phosphor-icons/react'
 import {
+  Badge,
   Button,
   Input,
   Label,
@@ -15,6 +16,7 @@ import {
 } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { ProjectData, ProjectMetadata } from '../../../../../shared/types'
+import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
@@ -45,6 +47,70 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   } = useSettingsStore()
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
+
+  const [slmSnapshot, setSlmSnapshot] = React.useState<StructuredGenerationModelSnapshot | null>(
+    null
+  )
+  const [slmBusyModelId, setSlmBusyModelId] = React.useState<string | null>(null)
+  const [slmProgress, setSlmProgress] = React.useState<{
+    modelId: string
+    phase: string
+    progress: number
+  } | null>(null)
+
+  const refreshSlmModels = React.useCallback(async () => {
+    const res = await window.api?.structuredGeneration?.listModels?.()
+    if (res?.success && res.data) {
+      setSlmSnapshot(res.data)
+    }
+  }, [])
+
+  React.useEffect(() => {
+    let cancelled = false
+    const load = async (): Promise<void> => {
+      const res = await window.api?.structuredGeneration?.listModels?.()
+      if (!cancelled && res?.success && res.data) {
+        setSlmSnapshot(res.data)
+      }
+    }
+    void load()
+    const unsub = window.api?.structuredGeneration?.onInstallProgress?.((evt) => {
+      setSlmProgress({ modelId: evt.modelId, phase: evt.phase, progress: evt.progress })
+      if (evt.phase === 'installed' || evt.phase === 'active' || evt.phase === 'error') {
+        void load()
+      }
+    })
+    return () => {
+      cancelled = true
+      unsub?.()
+    }
+  }, [])
+
+  const handleInstallOrActivateSlm = async (modelId: string, installed: boolean): Promise<void> => {
+    setSlmBusyModelId(modelId)
+    try {
+      const res = installed
+        ? await window.api?.structuredGeneration?.activateModel?.(modelId)
+        : await window.api?.structuredGeneration?.installModel?.(modelId)
+      if (!res?.success) {
+        toast(res?.error?.message ?? 'Could not update Local AI Assistant model.', 'danger')
+        return
+      }
+      if (!installed) {
+        const activateRes = await window.api?.structuredGeneration?.activateModel?.(modelId)
+        if (!activateRes?.success) {
+          toast(activateRes?.error?.message ?? 'Model installed but activation failed.', 'danger')
+        } else {
+          toast(`Activated ${modelId} for Song Editor AI tools`, 'success')
+        }
+      } else {
+        toast(`Activated ${modelId}`, 'success')
+      }
+      await refreshSlmModels()
+    } finally {
+      setSlmBusyModelId(null)
+    }
+  }
 
   return (
     <SettingsSectionChrome
@@ -262,6 +328,77 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         ) : (
           <p className="text-xs text-text-muted italic">No custom templates saved.</p>
         )}
+      </SettingsRow>
+
+      <SettingsRow id="local-ai-assistant" visible={show('local-ai-assistant')}>
+        <div className="flex items-center justify-between gap-sm">
+          <div>
+            <span className="text-xs font-semibold text-text-secondary">Local AI Assistant</span>
+            <p className="text-[10px] text-text-muted">
+              Optional offline Qwen3 GGUF model for Song Editor lyric structuring, slide grouping,
+              anomaly checks, and theme suggestions.
+            </p>
+          </div>
+          {slmSnapshot?.activeModelId ? (
+            <Badge variant="neutral" className="text-[10px]">
+              {slmSnapshot.activeModelId}
+            </Badge>
+          ) : null}
+        </div>
+        <div
+          className="flex flex-col gap-2xs border border-border-subtle rounded-md bg-background-field p-2xs"
+          data-testid="settings-local-ai-assistant"
+        >
+          {(slmSnapshot?.models ?? [])
+            .filter((entry) => entry.runtime === 'llama-cpp-gguf')
+            .map((entry) => {
+              const isWorking = slmBusyModelId === entry.modelId
+              const progressPct =
+                slmProgress?.modelId === entry.modelId && slmProgress.phase === 'downloading'
+                  ? ` (${Math.round(slmProgress.progress * 100)}%)`
+                  : ''
+              return (
+                <div
+                  key={entry.modelId}
+                  className="flex items-center justify-between gap-sm p-2xs rounded-sm hover:bg-background-secondary/60"
+                >
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-xs font-semibold text-text-primary">{entry.modelId}</span>
+                    <span className="text-[10px] text-text-muted">
+                      {entry.modelId === 'qwen3-1.7b'
+                        ? 'Balanced (~1.2 GB) — enables all 4 Song Editor AI tools'
+                        : 'Compact (~450 MB) — anomaly checks & theme suggestions'}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-xs shrink-0">
+                    {entry.isActive ? (
+                      <Badge variant="success" className="text-[10px]">
+                        Active
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={slmBusyModelId !== null}
+                        isLoading={isWorking}
+                        onClick={() =>
+                          void handleInstallOrActivateSlm(entry.modelId, entry.installed)
+                        }
+                      >
+                        {entry.installed ? 'Activate' : `Download${progressPct}`}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          {!slmSnapshot ? (
+            <p className="text-xs text-text-muted italic p-2xs">
+              Checking available local models...
+            </p>
+          ) : null}
+        </div>
       </SettingsRow>
     </SettingsSectionChrome>
   )

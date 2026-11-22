@@ -10,6 +10,8 @@ export interface StructuredGenerationModelManifest {
   licence: string
   downloadBytesApprox: number
   approvedTasks: StructuredTaskId[]
+  filename?: string
+  downloadUrl?: string
   packageSha256?: string
   packageBytes?: number
 }
@@ -38,7 +40,10 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     licence: candidateById.get(decisionManifest.minimumTier.modelId)?.licence ?? '',
     downloadBytesApprox:
       candidateById.get(decisionManifest.minimumTier.modelId)?.downloadBytesApprox ?? 0,
-    approvedTasks: tasksForModel(decisionManifest.minimumTier.modelId)
+    approvedTasks: tasksForModel(decisionManifest.minimumTier.modelId),
+    filename: 'Qwen3-0.6B-Q4_K_M.gguf',
+    downloadUrl:
+      'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true'
   },
   {
     id: decisionManifest.balancedTier.modelId,
@@ -48,7 +53,10 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     licence: candidateById.get(decisionManifest.balancedTier.modelId)?.licence ?? '',
     downloadBytesApprox:
       candidateById.get(decisionManifest.balancedTier.modelId)?.downloadBytesApprox ?? 0,
-    approvedTasks: tasksForModel(decisionManifest.balancedTier.modelId)
+    approvedTasks: tasksForModel(decisionManifest.balancedTier.modelId),
+    filename: 'Qwen3-1.7B-Q4_K_M.gguf',
+    downloadUrl:
+      'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true'
   },
   {
     id: 'deterministic-parser',

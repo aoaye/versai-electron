@@ -56,7 +56,8 @@ export class StructuredGenerationHost {
   async ensureLoaded(
     modelId: string,
     runtimeId: string,
-    runtime: StructuredGenerationRuntimeAdapter
+    runtime: StructuredGenerationRuntimeAdapter,
+    modelPath?: string
   ): Promise<void> {
     if (this.loadedModelId === modelId && this.phase === 'ready') return
     await this.unload()
@@ -72,7 +73,7 @@ export class StructuredGenerationHost {
       this.phase = 'ready'
       return
     }
-    await this.startUtility(modelId, runtimeId)
+    await this.startUtility(modelId, runtimeId, modelPath)
   }
 
   async generate(options: {
@@ -182,7 +183,11 @@ export class StructuredGenerationHost {
     })
   }
 
-  private async startUtility(modelId: string, runtimeId: string): Promise<void> {
+  private async startUtility(
+    modelId: string,
+    runtimeId: string,
+    modelPath?: string
+  ): Promise<void> {
     const fork = this.options.fork
     if (!fork) throw new Error('Structured-generation utility fork is not available')
     const modulePath =
@@ -230,7 +235,7 @@ export class StructuredGenerationHost {
           this.pending.delete(runId)
         }
       })
-      child.postMessage({ type: 'load', modelId, runtime: runtimeId })
+      child.postMessage({ type: 'load', modelId, runtime: runtimeId, modelPath })
     })
   }
 

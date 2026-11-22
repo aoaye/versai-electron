@@ -10,7 +10,7 @@ export type UtilityToHost =
   | { type: 'ml-lock'; held: boolean }
 
 export type HostToUtility =
-  | { type: 'load'; modelId: string; runtime: string }
+  | { type: 'load'; modelId: string; runtime: string; modelPath?: string }
   | {
       type: 'generate'
       runId: string
