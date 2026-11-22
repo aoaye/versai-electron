@@ -1,38 +1,24 @@
 import React, { useState } from 'react'
-import { Button, Modal } from '../ui'
+import { Badge, Button, InfoTooltip, Modal } from '../ui'
 import { useProductionPreflightStore } from '../../stores/productionPreflightStore'
 import type { PreflightCheckResult } from '../../../../shared/preflight'
 
 function statusBadge(severity: PreflightCheckResult['severity']): {
   label: string
-  className: string
+  variant: 'success' | 'warning' | 'danger' | 'neutral'
+  dotClass: string
 } {
   switch (severity) {
     case 'ready':
-      return {
-        label: 'Ready',
-        className: 'bg-action-success/10 text-action-success border-action-success/30'
-      }
+      return { label: 'Ready', variant: 'success', dotClass: 'bg-action-success' }
     case 'warning':
-      return {
-        label: 'Warning',
-        className: 'bg-action-warning/10 text-action-warning border-action-warning/30'
-      }
+      return { label: 'Warning', variant: 'warning', dotClass: 'bg-action-warning' }
     case 'blocked_for_capability':
-      return {
-        label: 'Blocked',
-        className: 'bg-action-danger/10 text-action-danger border-action-danger/30'
-      }
+      return { label: 'Blocked', variant: 'danger', dotClass: 'bg-action-danger' }
     case 'unavailable':
-      return {
-        label: 'Unavailable',
-        className: 'bg-action-danger/10 text-action-danger border-action-danger/30'
-      }
+      return { label: 'Unavailable', variant: 'danger', dotClass: 'bg-action-danger' }
     default:
-      return {
-        label: 'Unknown',
-        className: 'bg-background-secondary text-text-muted border-border-subtle'
-      }
+      return { label: 'Unknown', variant: 'neutral', dotClass: 'bg-text-muted' }
   }
 }
 
@@ -140,20 +126,27 @@ export const ProductionPreflightDialog: React.FC = () => {
                 return (
                   <li
                     key={r.id}
-                    className="flex flex-col gap-[3px] border border-border-subtle rounded-md px-sm py-xs"
+                    className="flex flex-col gap-[3px] border border-border-subtle rounded-md px-sm py-1.5"
                     data-preflight-id={r.id}
                     data-preflight-severity={r.severity}
                   >
                     <div className="flex items-center justify-between gap-sm">
-                      <span className="text-xs font-semibold text-text-primary">{r.title}</span>
-                      <span
-                        className={`rounded-pill border px-xs py-[1px] text-[10px] font-semibold shrink-0 ${badge.className}`}
-                      >
+                      <div className="flex items-center gap-xs min-w-0">
+                        <span
+                          className={`h-2 w-2 rounded-full shrink-0 ${badge.dotClass}`}
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-semibold text-text-primary truncate">
+                          {r.title}
+                        </span>
+                        <InfoTooltip content={r.detail} label={`${r.title} details`} />
+                      </div>
+                      <Badge variant={badge.variant} className="shrink-0">
                         {badge.label}
-                      </span>
+                      </Badge>
                     </div>
                     {detailsOpen ? (
-                      <span className="text-[11px] text-text-muted">{r.detail}</span>
+                      <span className="text-[11px] text-text-muted pl-4">{r.detail}</span>
                     ) : null}
                   </li>
                 )

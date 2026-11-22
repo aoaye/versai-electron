@@ -26,7 +26,12 @@ import {
 } from '../../../../../shared/liveSuggestions/automation'
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
 import { useServiceRecordingStore } from '../../../stores/serviceRecordingStore'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import {
+  SettingsSectionChrome,
+  SettingsRow,
+  SettingsFieldLabel,
+  SettingsToggleRow
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { LevelMeter } from '../LevelMeter'
 import { ChannelTopologyInspector } from '../../audio/ChannelTopologyInspector'
@@ -164,64 +169,37 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       title="Live Audio"
       description="Microphone input for live transcription. Turning capture off does not uninstall models."
     >
-      <SettingsRow id="live-audio-capture" visible={show('live-audio-capture')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-audio-capture-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Enable audio capture
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Starts the selected microphone. Disable anytime without removing transcription models.
-            </p>
-          </div>
-          <Switch
-            id="live-audio-capture-toggle"
-            checked={enabled}
-            onCheckedChange={(checked) => {
-              void updateSettings({ audioCaptureEnabled: checked })
-            }}
-            aria-label="Enable audio capture"
-            data-testid="live-audio-capture-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="live-audio-capture"
+        visible={show('live-audio-capture')}
+        htmlFor="live-audio-capture-toggle"
+        label="Enable audio capture"
+        tooltip="Starts the selected microphone. Disable anytime without removing transcription models."
+        checked={enabled}
+        onCheckedChange={(checked) => {
+          void updateSettings({ audioCaptureEnabled: checked })
+        }}
+        testId="live-audio-capture-toggle"
+      />
 
-      <SettingsRow id="live-transcript-visible" visible={show('live-transcript-visible')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-transcript-visible-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Show live transcript
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Operator panel in the left stack. Hiding it does not stop capture or transcription.
-            </p>
-          </div>
-          <Switch
-            id="live-transcript-visible-toggle"
-            checked={liveTranscriptVisible !== false}
-            onCheckedChange={(checked) => {
-              void updateSettings({ liveTranscriptVisible: checked })
-            }}
-            aria-label="Show live transcript"
-            data-testid="live-transcript-visible-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="live-transcript-visible"
+        visible={show('live-transcript-visible')}
+        htmlFor="live-transcript-visible-toggle"
+        label="Show live transcript"
+        tooltip="Operator panel in the left stack. Hiding it does not stop capture or transcription."
+        checked={liveTranscriptVisible !== false}
+        onCheckedChange={(checked) => {
+          void updateSettings({ liveTranscriptVisible: checked })
+        }}
+        testId="live-transcript-visible-toggle"
+      />
 
       <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
-        <Label className="text-xs font-semibold text-text-secondary">
-          Live transcription backend
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Streaming Zipformer (default, low-latency with Bible hotwords) for everyday use. Moonshine
-          base (2 s windows) is available as a fallback; changing backend restarts capture ASR.
-        </p>
+        <SettingsFieldLabel
+          label="Live transcription backend"
+          tooltip="Streaming Zipformer (default, low-latency with Bible hotwords) for everyday use. Moonshine base (2 s windows) is available as a fallback; changing backend restarts capture ASR."
+        />
         <Select
           value={liveTranscriptionBackend === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'}
           onValueChange={(value) => {
@@ -246,13 +224,10 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>
-        <Label className="text-xs font-semibold text-text-secondary">
-          Scripture search quality
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Choose between instant built-in offline matching or an optional multilingual download for
-          paraphrases and non-English services.
-        </p>
+        <SettingsFieldLabel
+          label="Scripture search quality"
+          tooltip="Choose between instant built-in offline matching or an optional multilingual download for paraphrases and non-English services."
+        />
         <div className="mt-2xs flex flex-wrap items-center gap-2">
           <Select
             value={desiredRetrievalTier}
@@ -376,7 +351,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="live-suggestion-diagnostics" visible={show('live-suggestion-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="live-suggestion-diagnostics-toggle"
@@ -402,7 +377,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="lyric-tracking-diagnostics" visible={show('lyric-tracking-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="lyric-tracking-diagnostics-toggle"
@@ -516,7 +491,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="live-audio-topology" visible={show('live-audio-topology')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg mb-2xs">
+        <div className="flex items-center justify-between gap-sm mb-2xs">
           <div className="flex flex-col gap-2xs">
             <span className="text-xs font-semibold text-text-secondary">
               Input channel topology
@@ -578,7 +553,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="live-audio-processing" visible={show('live-audio-processing')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="live-audio-processing-toggle"
@@ -604,7 +579,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="live-audio-vad" visible={show('live-audio-vad')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="live-audio-vad-toggle"
@@ -663,7 +638,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="service-recording-default" visible={show('service-recording-default')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="service-recording-default-toggle"
@@ -810,7 +785,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="time-code-ltc-enabled" visible={show('time-code-ltc-enabled')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="time-code-ltc-toggle"
@@ -937,7 +912,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="time-code-mtc-enabled" visible={show('time-code-mtc-enabled')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="time-code-mtc-toggle"
@@ -1067,7 +1042,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="time-code-diagnostics" visible={show('time-code-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm max-w-lg">
+        <div className="flex items-center justify-between gap-sm">
           <div className="flex flex-col gap-2xs">
             <Label
               htmlFor="time-code-diagnostics-toggle"
@@ -1093,7 +1068,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
       </SettingsRow>
 
       <SettingsRow id="service-recording-wipe" visible={show('service-recording-wipe')}>
-        <div className="flex flex-col gap-2xs max-w-lg">
+        <div className="flex flex-col gap-2xs">
           <Label className="text-xs font-semibold text-text-secondary">Delete all recordings</Label>
           <p className="text-[10px] text-text-muted">
             Permanently removes every local service recording and its metadata sidecar from this

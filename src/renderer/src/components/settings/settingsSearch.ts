@@ -60,22 +60,16 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['update', 'auto update', 'releases']
   },
   {
+    id: 'prompt-before-auto-start',
+    section: 'general',
+    label: 'Prompt before auto-starting service',
+    keywords: ['service', 'auto start', 'recording', 'consent', 'prompt']
+  },
+  {
     id: 'advanced-mode',
     section: 'general',
     label: 'Advanced / Production Mode',
     keywords: ['advanced', 'advanced mode', 'production', 'topology', 'diagnostics', 'power user']
-  },
-  {
-    id: 'language',
-    section: 'general',
-    label: 'Application Language',
-    keywords: ['language', 'locale', 'i18n']
-  },
-  {
-    id: 'performance',
-    section: 'general',
-    label: 'Render Performance Mode',
-    keywords: ['performance', 'quality', 'low power', 'balanced', 'resolution']
   },
   {
     id: 'recent-projects',
@@ -114,7 +108,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'account-capabilities',
     section: 'account',
-    label: 'Unavailable capabilities',
+    label: 'Plan feature limits',
     keywords: ['capability', 'locked', 'denied', 'reason', 'not entitled']
   },
   {

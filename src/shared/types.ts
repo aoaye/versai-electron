@@ -512,6 +512,8 @@ export interface AppSettings {
   timeCodeDiagnosticsEnabled?: boolean
   /** Enables Advanced / Production Mode tools (Channel Topology, diagnostics, etc.). Default false. */
   advancedMode?: boolean
+  /** Prompt with unified Service Start & Recording Consent dialog before auto-starting a service. Default true. */
+  promptBeforeAutoStartService?: boolean
 }
 
 export interface OpenOutputWindowsState {

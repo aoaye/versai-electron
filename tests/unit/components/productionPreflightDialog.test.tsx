@@ -49,6 +49,8 @@ describe('ProductionPreflightDialog (UI-08)', () => {
     expect(summary).toHaveTextContent('1 Warning')
     expect(screen.getByText('Audience display')).toBeInTheDocument()
     expect(screen.getByText('NDI output')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Audience display details' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'NDI output details' })).toBeInTheDocument()
     expect(screen.queryByText('Assigned to Primary Display (1920x1080).')).not.toBeInTheDocument()
     expect(screen.queryByTestId('production-preflight-recording-policy')).not.toBeInTheDocument()
     expect(screen.getByTestId('production-preflight-confirm')).toHaveTextContent(

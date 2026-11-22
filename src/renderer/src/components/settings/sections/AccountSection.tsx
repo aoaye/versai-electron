@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Button, useToast } from '../../ui'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import { Button, InfoTooltip, useToast } from '../../ui'
+import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { useEntitlementStore } from '../../../stores/entitlementStore'
 import {
@@ -111,7 +111,7 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
   return (
     <SettingsSectionChrome
       title="Account"
-      description="Plan status, entitlement freshness, offline deadline, and capability reasons. No checkout in the desktop app."
+      description="Plan status, entitlement freshness, and included capabilities."
     >
       <SettingsRow id="account-plan" visible={show('account-plan')}>
         <div
@@ -121,44 +121,48 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
           data-entitlement-status={snapshot.status}
           data-operational={operational}
         >
-          <div className="flex flex-col gap-2xs">
-            <span className="text-sm font-bold text-text-primary">
-              {snapshot.product.displayName}
-            </span>
-            <span
-              className="text-[11px] text-text-secondary"
-              aria-label={`Lifecycle ${lifecycleLabel}, status ${statusLabel}`}
-            >
-              Lifecycle: {lifecycleLabel}
-              <span className="text-text-muted"> · </span>
-              Status: {statusLabel}
-              {!hydrated ? <span className="text-text-muted"> · Loading…</span> : null}
-            </span>
-            {snapshot.product.description ? (
-              <span className="text-[11px] text-text-muted">{snapshot.product.description}</span>
-            ) : null}
+          <div className="flex items-start justify-between gap-sm">
+            <div className="flex flex-col gap-2xs">
+              <span className="text-sm font-bold text-text-primary">
+                {snapshot.product.displayName}
+              </span>
+              <span
+                className="text-[11px] text-text-secondary"
+                aria-label={`Lifecycle ${lifecycleLabel}, status ${statusLabel}`}
+              >
+                {lifecycleLabel}
+                <span className="text-text-muted"> · </span>
+                {statusLabel}
+                {!hydrated ? <span className="text-text-muted"> · Loading…</span> : null}
+              </span>
+              {snapshot.product.description ? (
+                <span className="text-[11px] text-text-muted">{snapshot.product.description}</span>
+              ) : null}
+            </div>
+            <InfoTooltip
+              label="Entitlement technical details"
+              content={
+                <div className="flex flex-col gap-1">
+                  <span>
+                    Offline valid until: {formatTimestampMs(snapshot.offlineValidUntilMs, nowMs)}
+                  </span>
+                  <span>Expires: {formatTimestampMs(snapshot.expiresAtMs, nowMs)}</span>
+                  <span>Issued: {formatTimestampMs(snapshot.issuedAtMs, nowMs)}</span>
+                </div>
+              }
+            />
           </div>
 
-          <div className="flex flex-col gap-3xs" aria-label="Entitlement context">
-            {contextLine('Account', snapshot.context.accountId)}
-            {contextLine('Organization', snapshot.context.organizationId)}
-            {contextLine('Location', snapshot.context.locationId)}
-            {contextLine('Device', snapshot.context.deviceId)}
-            {contextLine('Provider', snapshot.providerKind)}
-            {contextLine('Catalogue', snapshot.catalogueRevision)}
-          </div>
-
-          <div
-            className="flex flex-col gap-3xs text-[11px] text-text-secondary"
-            aria-label="Freshness"
-          >
-            <span>Issued: {formatTimestampMs(snapshot.issuedAtMs, nowMs)}</span>
-            <span>Refresh hint: {formatTimestampMs(snapshot.refreshAtMs, nowMs)}</span>
-            <span>
-              Offline valid until: {formatTimestampMs(snapshot.offlineValidUntilMs, nowMs)}
-            </span>
-            <span>Expires: {formatTimestampMs(snapshot.expiresAtMs, nowMs)}</span>
-          </div>
+          {fixturesAllowed ? (
+            <div className="flex flex-col gap-3xs" aria-label="Entitlement context">
+              {contextLine('Account', snapshot.context.accountId)}
+              {contextLine('Organization', snapshot.context.organizationId)}
+              {contextLine('Location', snapshot.context.locationId)}
+              {contextLine('Device', snapshot.context.deviceId)}
+              {contextLine('Provider', snapshot.providerKind)}
+              {contextLine('Catalogue', snapshot.catalogueRevision)}
+            </div>
+          ) : null}
 
           {snapshot.errorDetail ? (
             <p className="text-[11px] text-status-danger" role="alert">
@@ -201,12 +205,10 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
       </SettingsRow>
 
       <SettingsRow id="account-capabilities" visible={show('account-capabilities')}>
-        <label className="text-xs font-semibold text-text-secondary">
-          Unavailable capabilities
-        </label>
-        <p className="text-[10px] text-text-muted mb-2xs">
-          Reasons come from resolved entitlement decisions — not product packaging guesses.
-        </p>
+        <SettingsFieldLabel
+          label="Plan feature limits"
+          tooltip="Features not included in your current plan or temporarily unavailable on this device."
+        />
         <ul
           className="flex flex-col gap-2xs max-h-48 overflow-y-auto"
           data-testid="account-denied-capabilities"
@@ -240,11 +242,10 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
       </SettingsRow>
 
       <SettingsRow id="account-allowance" visible={show('account-allowance')}>
-        <label className="text-xs font-semibold text-text-secondary">Usage & allowance</label>
-        <p className="text-[10px] text-text-muted mb-2xs">
-          Privacy-minimal meters only (quantity, unit, limit, source). Estimated/cached values never
-          grant extra allowance.
-        </p>
+        <SettingsFieldLabel
+          label="Usage & allowance"
+          tooltip="Privacy-minimal meters only (quantity, unit, limit, source). Cached estimates never grant extra allowance."
+        />
         <ul className="flex flex-col gap-2xs" data-testid="account-usage-observations">
           {snapshot.usageObservations.length === 0 ? (
             <li className="text-[11px] text-text-muted">

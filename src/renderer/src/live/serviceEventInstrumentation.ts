@@ -6,6 +6,8 @@ import type {
 } from '../../../shared/serviceEvents'
 import { useServiceEventStore } from '../stores/serviceEventStore'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
+import { useServiceStartPromptStore } from '../stores/serviceStartPromptStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import { syncLyricTrackingForLiveItem } from './lyricTrackingLiveBind'
 import { projectItemsToPlanSnapshot } from '../serviceUnderstanding/planSnapshotFromProject'
 
@@ -32,6 +34,22 @@ export async function ensureServiceRunForLive(options?: {
   }
 
   const startSource = options?.startSource ?? 'FIRST_LIVE'
+  if (
+    (startSource === 'FIRST_LIVE' || startSource === 'TRANSCRIPTION') &&
+    !options?.suppressFallbackNotice &&
+    useSettingsStore.getState().promptBeforeAutoStartService !== false
+  ) {
+    const promptStore = useServiceStartPromptStore.getState()
+    if (!promptStore.open) {
+      promptStore.openPrompt({
+        trigger: startSource === 'FIRST_LIVE' ? 'auto-live' : 'auto-transcription',
+        title: options?.title,
+        planId: options?.planId
+      })
+    }
+    return null
+  }
+
   const title =
     options?.title?.trim() ||
     store.planTitleHint?.trim() ||
