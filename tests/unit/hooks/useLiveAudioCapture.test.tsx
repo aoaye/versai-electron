@@ -16,6 +16,7 @@ jest.mock('../../../src/renderer/src/audio/audioCaptureService', () => ({
     onLevel: jest.fn(() => () => undefined),
     onError: jest.fn(() => () => undefined),
     setLiveCaptureEnabled: jest.fn(),
+    setChannelMode: jest.fn(),
     getActiveTopology: jest.fn(() => null),
     isRecordingTeeEnabled: false,
     currentGeneration: 0,

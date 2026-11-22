@@ -171,7 +171,7 @@ export function useLiveAudioCapture(): void {
   ])
 
   useEffect(() => {
-    audioCaptureService.setChannelMode(audioChannelMode)
+    audioCaptureService.setChannelMode?.(audioChannelMode)
   }, [audioChannelMode])
 
   useEffect(() => {
