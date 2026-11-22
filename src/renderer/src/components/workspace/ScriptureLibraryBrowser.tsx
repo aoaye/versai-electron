@@ -7,7 +7,8 @@ import {
   Trash,
   Spinner,
   Plus,
-  Play
+  Play,
+  SlidersHorizontal
 } from '@phosphor-icons/react'
 import {
   useBibleStore,
@@ -17,7 +18,7 @@ import {
 } from '../../stores'
 import { ScriptureBookInfo, ProjectSlide } from '../../../../shared/types'
 import { useToast } from '../ui/Toast'
-import { Button, Input } from '../ui'
+import { Badge, Banner, Button, Input, SegmentedControl } from '../ui'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
 import { usePresentLive } from '../../live/usePresentLive'
 import {
@@ -151,6 +152,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
   })
 
   const [subTab, setSubTab] = useState<ScriptureSubTab>('lookup')
+  const [searchOptionsOpen, setSearchOptionsOpen] = useState(false)
   const lookupRailsRef = useRef<HTMLDivElement>(null)
   const lookupWidth = useElementWidth(lookupRailsRef, subTab)
   const pickerDensity = getScripturePickerDensity(lookupWidth)
@@ -868,7 +870,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
                         placeholder="Ask or quote (e.g. God so loved the world)..."
-                        className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted/40 focus:outline-none"
+                        className="w-full h-auto bg-background border border-border-subtle rounded pl-xl pr-xs py-[4px] text-text-primary placeholder:text-text-muted focus:outline-none"
                       />
                     </div>
                     <Button
@@ -881,86 +883,143 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       Search
                     </Button>
                   </div>
-                  <div className="flex items-center justify-between gap-2xs px-2xs flex-wrap">
-                    <div className="flex items-center gap-2xs">
-                      <span className="text-[9px] text-text-muted uppercase tracking-wide">
-                        Sensitivity
-                      </span>
-                      {sensitivityOptions.map((option) => (
-                        <Button
-                          key={option.id}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setRetrievalSensitivity(option.id)}
-                          className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
-                            retrievalSensitivity === option.id
-                              ? 'bg-action-accent/20 text-action-primary'
-                              : 'text-text-muted hover:text-text-primary'
-                          }`}
-                        >
-                          {option.label}
-                        </Button>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2xs">
-                      <span className="text-[9px] text-text-muted uppercase tracking-wide">
-                        Search in
-                      </span>
-                      {corpusOptions.map((option) => (
-                        <Button
-                          key={option.id}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            void updateSettings({ searchCorpusMode: option.id })
-                          }}
-                          className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
-                            searchCorpusMode === option.id
-                              ? 'bg-action-accent/20 text-action-primary'
-                              : 'text-text-muted hover:text-text-primary'
-                          }`}
-                          data-testid={`search-corpus-${option.id}`}
-                        >
-                          {option.label}
-                        </Button>
-                      ))}
-                    </div>
+                  <div className="flex items-center justify-between gap-2xs flex-wrap">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-expanded={searchOptionsOpen}
+                      aria-controls="semantic-search-options-panel"
+                      data-testid="semantic-search-options-toggle"
+                      onClick={() => setSearchOptionsOpen((open) => !open)}
+                      className="h-6 px-xs text-2xs font-semibold text-text-secondary hover:text-text-primary gap-1"
+                    >
+                      <SlidersHorizontal size={12} weight="bold" aria-hidden="true" />
+                      <span>Search options</span>
+                    </Button>
+                    {!searchOptionsOpen &&
+                    (retrievalSensitivity !== 'normal' || searchCorpusMode !== 'automatic') ? (
+                      <Badge
+                        variant="info"
+                        data-testid="semantic-search-options-summary"
+                        className="text-2xs"
+                      >
+                        {[
+                          retrievalSensitivity !== 'normal'
+                            ? sensitivityOptions.find((o) => o.id === retrievalSensitivity)?.label
+                            : null,
+                          searchCorpusMode !== 'automatic'
+                            ? corpusOptions.find((o) => o.id === searchCorpusMode)?.label
+                            : null
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Badge>
+                    ) : null}
                   </div>
-                  {searchCorpusMode === 'selected' && (
-                    <div className="flex flex-wrap gap-2xs px-2xs">
-                      {installedBibles.map((bible) => {
-                        const selected = searchTranslationIds.includes(bible.id)
-                        return (
-                          <Button
-                            key={bible.id}
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              const next = selected
-                                ? searchTranslationIds.filter((id) => id !== bible.id)
-                                : [...searchTranslationIds, bible.id]
-                              void updateSettings({ searchTranslationIds: next })
-                            }}
-                            className={`px-2xs py-0 h-auto min-h-0 text-[9px] rounded ${
-                              selected
-                                ? 'bg-action-accent/20 text-action-primary'
-                                : 'text-text-muted hover:text-text-primary'
-                            }`}
-                          >
-                            {bible.id}
-                          </Button>
-                        )
-                      })}
+                  {searchOptionsOpen ? (
+                    <div
+                      id="semantic-search-options-panel"
+                      className="flex flex-col gap-2xs rounded-md border border-border-subtle bg-background-secondary/40 p-xs"
+                    >
+                      <div className="flex items-center justify-between gap-xs flex-wrap">
+                        <span className="text-2xs font-semibold text-text-secondary">
+                          Search sensitivity
+                        </span>
+                        <SegmentedControl
+                          aria-label="Search sensitivity"
+                          size="xs"
+                          value={retrievalSensitivity}
+                          onChange={(value) =>
+                            setRetrievalSensitivity(value as 'low' | 'normal' | 'high')
+                          }
+                          items={sensitivityOptions.map((option) => ({
+                            id: option.id,
+                            label: option.label
+                          }))}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-xs flex-wrap">
+                        <span className="text-2xs font-semibold text-text-secondary">
+                          Search in
+                        </span>
+                        <SegmentedControl
+                          aria-label="Search in"
+                          size="xs"
+                          value={searchCorpusMode}
+                          onChange={(value) => {
+                            void updateSettings({
+                              searchCorpusMode: value as 'automatic' | 'current' | 'selected'
+                            })
+                          }}
+                          items={corpusOptions.map((option) => ({
+                            id: option.id,
+                            label: option.label,
+                            'data-testid': `search-corpus-${option.id}`
+                          }))}
+                        />
+                      </div>
+                      {searchCorpusMode === 'selected' && (
+                        <div className="flex flex-wrap gap-2xs">
+                          {installedBibles.map((bible) => {
+                            const selected = searchTranslationIds.includes(bible.id)
+                            return (
+                              <Button
+                                key={bible.id}
+                                type="button"
+                                variant={selected ? 'primary' : 'secondary'}
+                                size="xs"
+                                onClick={() => {
+                                  const next = selected
+                                    ? searchTranslationIds.filter((id) => id !== bible.id)
+                                    : [...searchTranslationIds, bible.id]
+                                  void updateSettings({ searchTranslationIds: next })
+                                }}
+                              >
+                                {bible.id}
+                              </Button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  ) : null}
                   {(retrievalSemanticAvailable === false ||
                     retrievalPartialSemantic ||
                     retrievalSearchError ||
                     retrievalPreparing) && (
-                    <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2xs py-[3px] text-[9px] text-amber-200">
+                    <Banner
+                      variant="warning"
+                      data-testid="semantic-search-status-banner"
+                      action={
+                        <>
+                          {retrievalSemanticAvailable === false && !retrievalPreparing ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => {
+                                void prepareSemanticSearch()
+                              }}
+                              data-testid="prepare-semantic-search"
+                            >
+                              Prepare semantic search
+                            </Button>
+                          ) : null}
+                          {!retrievalPreparing && retrievalSearchError ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="xs"
+                              onClick={handleLikeFallback}
+                              disabled={!searchInput.trim()}
+                            >
+                              Try substring fallback
+                            </Button>
+                          ) : null}
+                        </>
+                      }
+                    >
                       {retrievalPreparing
                         ? (retrievalPrepareStatus ?? 'Preparing semantic search…')
                         : retrievalSearchError
@@ -968,33 +1027,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           : retrievalSemanticAvailable === false
                             ? 'Semantic model or index is not ready. Results use lexical matching only.'
                             : 'Semantic ranking timed out or is unavailable. Showing lexical/reference matches.'}
-                      {retrievalSemanticAvailable === false && !retrievalPreparing ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            void prepareSemanticSearch()
-                          }}
-                          className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
-                          data-testid="prepare-semantic-search"
-                        >
-                          Prepare semantic search
-                        </Button>
-                      ) : null}
-                      {!retrievalPreparing && retrievalSearchError ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={handleLikeFallback}
-                          disabled={!searchInput.trim()}
-                          className="ml-2xs px-2xs py-0 h-auto min-h-0 text-[9px] text-action-primary underline"
-                        >
-                          Try substring fallback
-                        </Button>
-                      ) : null}
-                    </div>
+                    </Banner>
                   )}
                 </form>
 
@@ -1035,7 +1068,9 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                           <span>
                             {v.bookName} {v.chapter}:{v.verse}
                           </span>
-                          <span className="text-[8px] text-text-muted font-normal">substring</span>
+                          <span className="text-2xs text-text-secondary font-normal">
+                            substring
+                          </span>
                         </div>
                         <p className="text-[10px] text-text-primary line-clamp-2 leading-snug">
                           {v.text}
@@ -1088,7 +1123,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                                     : `${row.verseStart}–${row.verseEnd}`
                                 }`}
                           </span>
-                          <span className="text-[8px] text-text-muted font-normal">
+                          <span className="text-2xs text-text-secondary font-normal">
                             {row.sources.join(' · ')}
                           </span>
                         </div>
@@ -1098,20 +1133,20 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                       </div>
                     ))
                   ) : searchQuery ? (
-                    <div className="text-center py-lg text-[10px] text-text-muted italic flex flex-col gap-2xs items-center">
+                    <div className="text-center py-lg text-xs text-text-secondary flex flex-col gap-2xs items-center">
                       <span>No matches found for &quot;{searchQuery}&quot;</span>
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         onClick={handleLikeFallback}
-                        className="text-[10px] text-action-primary underline h-auto min-h-0"
+                        className="text-xs text-action-primary underline h-auto min-h-0"
                       >
                         Try substring fallback
                       </Button>
                     </div>
                   ) : (
-                    <div className="text-center py-lg text-[10px] text-text-muted italic">
+                    <div className="text-center py-lg text-xs text-text-secondary">
                       Search by meaning or phrase — no microphone required.
                     </div>
                   )}

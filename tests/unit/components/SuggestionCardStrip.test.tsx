@@ -136,4 +136,23 @@ describe('SuggestionCardStrip (AI-04)', () => {
     })
     expect(screen.getByText('For God so loved the world...')).toBeInTheDocument()
   })
+
+  it('uses high-contrast semantic theme tokens instead of legacy text-muted/bg-surface-elevated classes (UI-26)', () => {
+    render(<SuggestionCardStrip onAccept={jest.fn()} />)
+
+    const region = screen.getByRole('region', { name: 'Scripture suggestions' })
+    expect(region.className).toContain('bg-background-elevated')
+    expect(region.className).not.toContain('bg-surface-elevated')
+
+    const heading = screen.getByText('Suggestions')
+    expect(heading.className).toContain('text-text-secondary')
+    expect(heading.className).not.toMatch(/\btext-muted\b/)
+
+    const reference = screen.getByText('John 3:16')
+    expect(reference.className).toContain('text-text-primary')
+
+    const snippet = screen.getByText('For God so loved the world...')
+    expect(snippet.className).toContain('text-text-secondary')
+    expect(snippet.className).not.toMatch(/\btext-muted\b/)
+  })
 })
