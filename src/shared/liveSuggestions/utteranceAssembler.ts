@@ -55,6 +55,9 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length
 }
 
+const PROVISIONAL_REFERENCE_CUE_RE =
+  /\b(?:chapter|chapters|ch|verse|verses|vs?)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)|\b(?:[1-3]\s+|first\s+|second\s+|third\s+)?[a-z]{3,}\s+\d+\s*(?::|\s)\s*\d+/i
+
 /**
  * Adaptive utterance assembly for live retrieval (VRS-142).
  * Emits throttled SearchTrigger payloads from stabilized transcript tiers.
@@ -138,7 +141,9 @@ export class UtteranceAssembler {
       )
     }
 
-    if (committed !== this.lastCommitted || provisional !== this.lastProvisional) {
+    const committedChanged = committed !== this.lastCommitted
+    const provisionalChanged = provisional !== this.lastProvisional
+    if (committedChanged || provisionalChanged) {
       this.lastSpeechActivityMs = now
     }
 
@@ -153,6 +158,8 @@ export class UtteranceAssembler {
     if (hadRevision && committedDelta >= this.config.minMeaningfulChars) {
       reason = 'segment_finality'
     } else if (committedDelta >= this.config.minMeaningfulChars) {
+      reason = 'meaningful_tokens'
+    } else if (provisionalChanged && PROVISIONAL_REFERENCE_CUE_RE.test(provisional)) {
       reason = 'meaningful_tokens'
     } else if (sinceSpeech >= pauseThreshold && sinceTrigger >= this.config.throttleMs) {
       reason = 'pause'

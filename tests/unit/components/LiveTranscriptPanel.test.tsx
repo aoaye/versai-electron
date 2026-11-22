@@ -6,6 +6,7 @@ import type { ReactElement } from 'react'
 import { LiveTranscriptPanel } from '../../../src/renderer/src/components/workspace/LiveTranscriptPanel'
 import { useLiveTranscription } from '../../../src/renderer/src/hooks/useLiveTranscription'
 import { useAudioCaptureStore } from '../../../src/renderer/src/stores/audioCaptureStore'
+import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import {
   emptyStabilizedSnapshot,
@@ -56,6 +57,7 @@ describe('LiveTranscriptPanel', () => {
       updateSettings: jest.fn().mockResolvedValue(undefined)
     })
     useAudioCaptureStore.setState({ transcriptionError: null })
+    useLiveSuggestionStore.setState({ cards: [], recentCards: [] })
   })
 
   it('renders committed and provisional text with distinct kind and aria labels', async () => {
@@ -189,5 +191,50 @@ describe('LiveTranscriptPanel', () => {
       'onnxruntime_binding.node'
     )
     expect(screen.queryByText('Waiting for speech…')).toBeNull()
+  })
+
+  it('caps committed transcript to 8 fading lines and renders clickable suggestion cards inline', async () => {
+    const tenSentences = Array.from({ length: 10 }, (_, i) => `Sentence number ${i + 1}.`).join(' ')
+    ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
+      success: true,
+      data: snapshot(tenSentences, '')
+    })
+    useLiveSuggestionStore.setState({
+      cards: [
+        {
+          canonicalVerseId: 'GEN.3.2',
+          referenceLabel: 'Genesis 3:2',
+          snippet: 'The woman said to the serpent...',
+          score: 0.92,
+          dwellRemainingMs: 0,
+          hydrated: {
+            canonicalVerseId: 'GEN.3.2',
+            bookId: 'GEN',
+            bookName: 'Genesis',
+            bookNumber: 1,
+            chapter: 3,
+            verseStart: 2,
+            verseEnd: 2,
+            text: 'The woman said to the serpent...',
+            translationId: 'web'
+          } as never
+        }
+      ],
+      recentCards: []
+    })
+
+    const onAcceptSuggestion = jest.fn()
+    render(<LiveTranscriptPanel onAcceptSuggestion={onAcceptSuggestion} />)
+
+    const committed = await screen.findByTestId('live-transcript-committed')
+    const paragraphs = committed.querySelectorAll('p')
+    expect(paragraphs).toHaveLength(8)
+    expect(paragraphs[0]?.className).toContain('opacity-45')
+    expect(paragraphs[1]?.className).toContain('opacity-70')
+
+    const card = screen.getByTestId('suggestion-card-GEN.3.2')
+    expect(card).toBeInTheDocument()
+    card.click()
+    expect(onAcceptSuggestion).toHaveBeenCalledTimes(1)
   })
 })
