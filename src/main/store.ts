@@ -90,6 +90,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           desiredEmbeddingTier: 'balanced',
           automationLevel: 'suggestions_only',
           liveSuggestionDiagnosticsEnabled: false,
+          autoAddLiveSuggestionsToAgenda: false,
           lyricTrackingDiagnosticsEnabled: false,
           ltcEnabled: false,
           ltcAudioDeviceId: '',

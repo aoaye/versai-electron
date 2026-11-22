@@ -132,7 +132,9 @@ async function runLiveSearch(
     rrfK: res.data.fusionDebug?.rrfK
   })
 
+  const currentCandidateIds = new Set(res.data.candidates.map((c) => c.canonicalVerseId))
   const hydratedCards: HydratedSuggestion[] = ranked
+    .filter((card) => currentCandidateIds.has(card.canonicalVerseId))
     .map((card) => {
       const ref = hydrate.data!.find((r) => r.canonicalVerseId === card.canonicalVerseId)
       if (!ref) return null
@@ -156,17 +158,81 @@ async function runLiveSearch(
   }
 }
 
-function mergeCardsForFreeze(
+const MAX_RECENT_CARDS = 12
+
+function mergeCardsForSearchResult(
   hydratedCards: HydratedSuggestion[],
   frozenRefId: string | null,
-  currentCards: HydratedSuggestion[]
-): HydratedSuggestion[] {
-  if (frozenRefId == null) return hydratedCards
-  return currentCards.map((existing) =>
-    existing.canonicalVerseId === frozenRefId
-      ? existing
-      : (hydratedCards.find((c) => c.canonicalVerseId === existing.canonicalVerseId) ?? existing)
+  currentCards: HydratedSuggestion[],
+  currentRecent: HydratedSuggestion[]
+): { cards: HydratedSuggestion[]; recentCards: HydratedSuggestion[] } {
+  if (hydratedCards.length === 0) {
+    return { cards: currentCards, recentCards: currentRecent }
+  }
+  const nextIds = new Set(hydratedCards.map((c) => c.canonicalVerseId))
+  let nextCards = hydratedCards
+  if (frozenRefId != null && !nextIds.has(frozenRefId)) {
+    const frozenCard = currentCards.find((c) => c.canonicalVerseId === frozenRefId)
+    if (frozenCard) {
+      nextCards = [frozenCard, ...hydratedCards]
+      nextIds.add(frozenRefId)
+    }
+  }
+  const displaced = currentCards.filter((c) => !nextIds.has(c.canonicalVerseId))
+  const nextRecent = [
+    ...displaced,
+    ...currentRecent.filter(
+      (r) => !displaced.some((d) => d.canonicalVerseId === r.canonicalVerseId)
+    )
+  ].slice(0, MAX_RECENT_CARDS)
+
+  return { cards: nextCards, recentCards: nextRecent }
+}
+
+async function resolveCardSlides(
+  card: HydratedSuggestion
+): Promise<{ title: string; slides: ProjectSlide[] } | null> {
+  const settings = useSettingsStore.getState()
+  const translationId = settings.primaryTranslationId
+  if (!translationId) return null
+
+  const verses = await loadVersesForHydrated(translationId, card.hydrated)
+  if (verses.length === 0) {
+    return null
+  }
+
+  const installedBibles = useBibleStore.getState().installedBibles
+  const activeTranslation = installedBibles.find((b) => b.id === translationId)
+  const translationLabel = formatTranslationLabel(
+    activeTranslation,
+    settings.translationLabelFormat
   )
+  const secondaryTranslationId = settings.secondaryTranslationId || undefined
+  const secondaryTranslation = secondaryTranslationId
+    ? installedBibles.find((b) => b.id === secondaryTranslationId)
+    : undefined
+  const secondaryTranslationLabel = secondaryTranslation
+    ? formatTranslationLabel(secondaryTranslation, settings.translationLabelFormat)
+    : undefined
+
+  const bounds = verseBoundsFromList(verses)
+  const slides = await buildAlignedAndFittedScriptureSlides({
+    verses,
+    secondaryTranslationId,
+    layout: settings.scriptureVerseLayout,
+    translationLabel,
+    rangeStart: bounds.rangeStart,
+    rangeEnd: bounds.rangeEnd,
+    referenceLabel: card.referenceLabel,
+    arrangement: settings.scriptureDualArrangement,
+    secondaryTranslationLabel,
+    displayFit: {
+      templates: settings.displayTemplates,
+      assignments: settings.displayTemplateAssignments,
+      defaultPresentationFont: settings.defaultPresentationFont
+    }
+  })
+  return { title: `${card.referenceLabel} (${translationLabel})`, slides }
 }
 
 const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({
@@ -199,7 +265,12 @@ export interface LiveSuggestionState {
   reanchor: () => void
   acceptCard: (
     card: HydratedSuggestion,
-    onPreview: (title: string, slides: ProjectSlide[]) => void
+    onPreview: (title: string, slides: ProjectSlide[]) => void,
+    onAddToAgenda?: (title: string, slides: ProjectSlide[]) => void
+  ) => Promise<boolean>
+  addCardToAgenda: (
+    card: HydratedSuggestion,
+    onAddToAgenda: (title: string, slides: ProjectSlide[]) => void
   ) => Promise<boolean>
   setFrozenRefId: (refId: string | null) => void
   recallRecent: (card: HydratedSuggestion) => void
@@ -227,6 +298,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       set({
         enabled: false,
         cards: [],
+        recentCards: [],
         frozenRefId: null,
         lastError: null,
         diagnostics: emptyDiagnostics()
@@ -242,6 +314,7 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     searchGeneration += 1
     set({
       cards: [],
+      recentCards: [],
       frozenRefId: null,
       diagnostics: emptyDiagnostics()
     })
@@ -286,63 +359,42 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         set({ lastError: result.error })
         return
       }
-      set((state) => ({
-        cards: mergeCardsForFreeze(result.hydratedCards, state.frozenRefId, state.cards),
-        lastError: null,
-        diagnostics: { ...state.diagnostics, ...result.diagnosticsPatch }
-      }))
+      set((state) => {
+        const merged = mergeCardsForSearchResult(
+          result.hydratedCards,
+          state.frozenRefId,
+          state.cards,
+          state.recentCards
+        )
+        return {
+          cards: merged.cards,
+          recentCards: merged.recentCards,
+          lastError: null,
+          diagnostics: { ...state.diagnostics, ...result.diagnosticsPatch }
+        }
+      })
     })()
   },
 
-  acceptCard: async (card, onPreview) => {
-    const translationId = useSettingsStore.getState().primaryTranslationId
-    if (!translationId) return false
-
-    const verses = await loadVersesForHydrated(translationId, card.hydrated)
-    if (verses.length === 0) {
-      set({ lastError: 'Could not load verses for the selected suggestion.' })
+  acceptCard: async (card, onPreview, onAddToAgenda) => {
+    const resolved = await resolveCardSlides(card)
+    if (!resolved) {
+      if (useSettingsStore.getState().primaryTranslationId) {
+        set({ lastError: 'Could not load verses for the selected suggestion.' })
+      }
       return false
     }
 
-    const settings = useSettingsStore.getState()
-    const installedBibles = useBibleStore.getState().installedBibles
-    const activeTranslation = installedBibles.find((b) => b.id === translationId)
-    const translationLabel = formatTranslationLabel(
-      activeTranslation,
-      settings.translationLabelFormat
-    )
-    const secondaryTranslationId = settings.secondaryTranslationId || undefined
-    const secondaryTranslation = secondaryTranslationId
-      ? installedBibles.find((b) => b.id === secondaryTranslationId)
-      : undefined
-    const secondaryTranslationLabel = secondaryTranslation
-      ? formatTranslationLabel(secondaryTranslation, settings.translationLabelFormat)
-      : undefined
-
-    const bounds = verseBoundsFromList(verses)
-    const slides = await buildAlignedAndFittedScriptureSlides({
-      verses,
-      secondaryTranslationId,
-      layout: settings.scriptureVerseLayout,
-      translationLabel,
-      rangeStart: bounds.rangeStart,
-      rangeEnd: bounds.rangeEnd,
-      referenceLabel: card.referenceLabel,
-      arrangement: settings.scriptureDualArrangement,
-      secondaryTranslationLabel,
-      displayFit: {
-        templates: settings.displayTemplates,
-        assignments: settings.displayTemplateAssignments,
-        defaultPresentationFont: settings.defaultPresentationFont
-      }
-    })
-
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
-    onPreview(`${card.referenceLabel} (${translationLabel})`, slides)
+    onPreview(resolved.title, resolved.slides)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
     if (liveSlideIdBefore !== liveSlideIdAfter) {
       set({ lastError: 'Accept must not change the live slide.' })
       return false
+    }
+
+    if (useSettingsStore.getState().autoAddLiveSuggestionsToAgenda === true && onAddToAgenda) {
+      onAddToAgenda(resolved.title, resolved.slides)
     }
 
     searchGeneration += 1
@@ -351,9 +403,21 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       recentCards: [
         card,
         ...state.recentCards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
-      ].slice(0, 12),
+      ].slice(0, MAX_RECENT_CARDS),
       cards: state.cards.filter((c) => c.canonicalVerseId !== card.canonicalVerseId)
     }))
+    return true
+  },
+
+  addCardToAgenda: async (card, onAddToAgenda) => {
+    const resolved = await resolveCardSlides(card)
+    if (!resolved) {
+      if (useSettingsStore.getState().primaryTranslationId) {
+        set({ lastError: 'Could not load verses for the selected suggestion.' })
+      }
+      return false
+    }
+    onAddToAgenda(resolved.title, resolved.slides)
     return true
   },
 

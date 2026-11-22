@@ -237,7 +237,7 @@ export interface RetrievalEngine {
   searchSongs(query: string, limit?: number): Promise<SongWithTags[]>
 }
 
-function resolveReferenceCanonicalIds(
+export function resolveReferenceCanonicalIds(
   rawIds: readonly string[],
   getOrdinal: (canonicalVerseId: string) => number | null
 ): string[] {
@@ -277,6 +277,19 @@ function resolveReferenceCanonicalIds(
       // Single-chapter books (e.g. Philemon, Jude): "Philemon 3" -> PHM.1.3
       if (chapter > 1 && getOrdinal(`${bookId}.2.1`) == null) {
         pushValid(`${bookId}.1.${chapter}`)
+      }
+      // Fused ASR digit recovery (e.g. "John 316" -> JHN.3.16, "Psalm 231" -> PSA.23.1)
+      if (verse === 1 && chStr.length >= 2 && chStr.length <= 4) {
+        for (let split = 1; split < chStr.length; split += 1) {
+          const chPart = chStr.slice(0, split)
+          const vsPart = chStr.slice(split)
+          if (vsPart.startsWith('0')) continue
+          const splitCh = Number(chPart)
+          const splitVs = Number(vsPart)
+          if (splitCh >= 1 && splitVs >= 1) {
+            pushValid(`${bookId}.${splitCh}.${splitVs}`)
+          }
+        }
       }
       continue
     }

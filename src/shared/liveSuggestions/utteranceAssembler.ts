@@ -56,7 +56,7 @@ function countWords(text: string): number {
 }
 
 const PROVISIONAL_REFERENCE_CUE_RE =
-  /\b(?:chapter|chapters|ch|verse|verses|vs?)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)|\b(?:[1-3]\s+|first\s+|second\s+|third\s+)?[a-z]{3,}\s+\d+\s*(?::|\s)\s*\d+/i
+  /\b(?:chapter|chapters|ch|verse|verses|vs?)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty)|\b(?:[1-3]\s+|first\s+|second\s+|third\s+)?[a-z]{3,}\s+(?:\d+\s*(?::|\s)\s*\d+|\d{2,4}\b)/i
 
 /**
  * Adaptive utterance assembly for live retrieval (VRS-142).
@@ -147,12 +147,12 @@ export class UtteranceAssembler {
       this.lastSpeechActivityMs = now
     }
 
-    this.lastCommitted = committed
-    this.lastProvisional = provisional
-
     const pauseThreshold = this.estimatedPauseMs * this.config.pauseThresholdMultiplier
     const sinceSpeech = now - this.lastSpeechActivityMs
     const sinceTrigger = now - this.lastTriggerMs
+    const hasReferenceCue =
+      (committedChanged && PROVISIONAL_REFERENCE_CUE_RE.test(committed)) ||
+      (provisionalChanged && PROVISIONAL_REFERENCE_CUE_RE.test(provisional))
 
     let reason: SearchTriggerReason | null = null
     if (hadRevision && committedDelta >= this.config.minMeaningfulChars) {
@@ -167,9 +167,12 @@ export class UtteranceAssembler {
       reason = 'max_interval'
     }
 
-    if (!reason || sinceTrigger < this.config.throttleMs) {
+    if (!reason || (!hasReferenceCue && sinceTrigger < this.config.throttleMs)) {
       return null
     }
+
+    this.lastCommitted = committed
+    this.lastProvisional = provisional
 
     const bounded = buildBoundedQueryWindow({
       committed,

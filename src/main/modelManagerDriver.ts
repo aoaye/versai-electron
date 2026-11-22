@@ -82,22 +82,45 @@ export async function installRetrievalModel(modelId: string): Promise<ModelManag
 export async function activateRetrievalModel(modelId: string): Promise<ModelManagerSnapshot> {
   const manager = await getModelManager()
   const service = await getIndexService()
+  const bundledDir = resolveBundledRetrievalDir(app.getAppPath())
 
-  if (!manager.list().models.find((entry) => entry.manifest.id === modelId)?.modelInstalled) {
-    await manager.install(modelId)
+  let effectiveModelId = modelId
+  if (
+    !manager.list().models.find((entry) => entry.manifest.id === effectiveModelId)?.modelInstalled
+  ) {
+    const installedBundled = await ensureBundledArtifactInstalled(
+      effectiveModelId,
+      manager,
+      bundledDir
+    )
+    if (!installedBundled && effectiveModelId !== DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID) {
+      const fallbackBundled = await ensureBundledArtifactInstalled(
+        DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID,
+        manager,
+        bundledDir
+      )
+      if (fallbackBundled) {
+        effectiveModelId = DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+      }
+    }
+    if (
+      !manager.list().models.find((entry) => entry.manifest.id === effectiveModelId)?.modelInstalled
+    ) {
+      await manager.install(effectiveModelId)
+    }
   }
 
   await ensureIndexForModel({
-    modelId,
+    modelId: effectiveModelId,
     modelManager: manager,
     indexService: service,
     loadEngineForIndexing: async () => {
-      await manager.loadEngineForIndexing(modelId)
+      await manager.loadEngineForIndexing(effectiveModelId)
     }
   })
 
-  await manager.setIndexReady(modelId, true)
-  await manager.activate(modelId)
+  await manager.setIndexReady(effectiveModelId, true)
+  await manager.activate(effectiveModelId)
   updateAppSettings({ desiredEmbeddingTier: manager.list().desiredTier })
   return manager.list()
 }
@@ -120,10 +143,14 @@ export async function autoActivateBundledRetrievalModel(): Promise<boolean> {
   if (service.getActive() && manager.list().activeModelId) {
     return true
   }
-  const modelId =
+  let modelId =
     getManifestByTier(manager.list().desiredTier)?.id ?? DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
   const bundledDir = resolveBundledRetrievalDir(app.getAppPath())
-  const available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+  let available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+  if (!available && modelId !== DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID) {
+    modelId = DEFAULT_BUNDLED_RETRIEVAL_MODEL_ID
+    available = await ensureBundledArtifactInstalled(modelId, manager, bundledDir)
+  }
   if (!available) {
     return false
   }

@@ -72,6 +72,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     transcriptRetentionMode,
     transcriptRetentionDays,
     automationLevel,
+    autoAddLiveSuggestionsToAgenda,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
     ltcEnabled,
@@ -348,6 +349,31 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             })}
           </SelectContent>
         </Select>
+      </SettingsRow>
+
+      <SettingsRow id="live-suggestion-auto-agenda" visible={show('live-suggestion-auto-agenda')}>
+        <div className="flex items-center justify-between gap-sm">
+          <div className="flex flex-col gap-2xs">
+            <Label
+              htmlFor="live-suggestion-auto-agenda-toggle"
+              className="text-xs font-semibold text-text-secondary"
+            >
+              Auto-add accepted suggestions to Agenda
+            </Label>
+            <p className="text-[10px] text-text-muted">
+              Automatically appends live scripture suggestions to the Service Agenda when previewed.
+            </p>
+          </div>
+          <Switch
+            id="live-suggestion-auto-agenda-toggle"
+            checked={autoAddLiveSuggestionsToAgenda === true}
+            onCheckedChange={(checked) => {
+              void updateSettings({ autoAddLiveSuggestionsToAgenda: checked })
+            }}
+            aria-label="Auto-add accepted suggestions to Agenda"
+            data-testid="live-suggestion-auto-agenda-toggle"
+          />
+        </div>
       </SettingsRow>
 
       <SettingsRow id="live-suggestion-diagnostics" visible={show('live-suggestion-diagnostics')}>

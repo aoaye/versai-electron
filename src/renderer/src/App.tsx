@@ -1030,11 +1030,22 @@ function App(): React.JSX.Element {
 
   const handleAcceptSuggestion = useCallback(
     (card: HydratedSuggestion) => {
+      void useLiveSuggestionStore.getState().acceptCard(
+        card,
+        (title, slides) => handlePreviewScripture(title, slides),
+        (title, slides) => handleAddScriptureToFlow(title, slides)
+      )
+    },
+    [handlePreviewScripture, handleAddScriptureToFlow]
+  )
+
+  const handleAddSuggestionToAgenda = useCallback(
+    (card: HydratedSuggestion) => {
       void useLiveSuggestionStore
         .getState()
-        .acceptCard(card, (title, slides) => handlePreviewScripture(title, slides))
+        .addCardToAgenda(card, (title, slides) => handleAddScriptureToFlow(title, slides))
     },
-    [handlePreviewScripture]
+    [handleAddScriptureToFlow]
   )
 
   const handleEditSlideDeck = useCallback((deck: SlideInfo): void => {
@@ -2376,7 +2387,10 @@ function App(): React.JSX.Element {
                 ),
                 'live-transcript': (
                   <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                    <LiveTranscriptPanel onAcceptSuggestion={handleAcceptSuggestion} />
+                    <LiveTranscriptPanel
+                      onAcceptSuggestion={handleAcceptSuggestion}
+                      onAddSuggestionToAgenda={handleAddSuggestionToAgenda}
+                    />
                   </PanelErrorBoundary>
                 ),
                 'service-review': (

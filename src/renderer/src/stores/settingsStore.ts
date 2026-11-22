@@ -137,6 +137,7 @@ export interface SettingsState {
   transcriptRetentionMaxMb: number
   automationLevel: AppSettings['automationLevel']
   liveSuggestionDiagnosticsEnabled: boolean
+  autoAddLiveSuggestionsToAgenda: boolean
   lyricTrackingDiagnosticsEnabled: boolean
   ltcEnabled: boolean
   ltcAudioDeviceId: string
@@ -287,6 +288,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   transcriptRetentionMaxMb: 100,
   automationLevel: 'suggestions_only',
   liveSuggestionDiagnosticsEnabled: false,
+  autoAddLiveSuggestionsToAgenda: false,
   lyricTrackingDiagnosticsEnabled: false,
   ltcEnabled: false,
   ltcAudioDeviceId: '',
@@ -562,6 +564,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 100,
         automationLevel: res.data.automationLevel ?? 'suggestions_only',
         liveSuggestionDiagnosticsEnabled: res.data.liveSuggestionDiagnosticsEnabled === true,
+        autoAddLiveSuggestionsToAgenda: res.data.autoAddLiveSuggestionsToAgenda === true,
         lyricTrackingDiagnosticsEnabled: res.data.lyricTrackingDiagnosticsEnabled === true,
         ltcEnabled: res.data.ltcEnabled === true,
         ltcAudioDeviceId: res.data.ltcAudioDeviceId ?? '',
