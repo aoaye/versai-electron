@@ -162,17 +162,19 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
   return (
     <section
       {...scopeProps}
-      className="border-border-subtle bg-surface-elevated/80 flex min-h-0 flex-col gap-2 border-t px-3 py-2"
+      className="border-border-subtle bg-background-elevated flex min-h-0 flex-col gap-2 border-t px-3 py-2"
       aria-label="Scripture suggestions"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-muted text-xs font-medium uppercase tracking-wide">Suggestions</span>
+        <span className="text-text-secondary text-xs font-semibold uppercase tracking-wide">
+          Suggestions
+        </span>
         {recentCards.length > 0 ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 text-xs text-text-secondary hover:text-text-primary"
             onClick={() => setRecentOpen((open) => !open)}
           >
             Recent ({recentCards.length})
@@ -188,7 +190,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               type="button"
               variant="ghost"
               size="sm"
-              className="border-border-subtle hover:bg-surface-muted h-auto rounded-md border px-2 py-1 text-left text-xs font-normal"
+              className="border-border-subtle text-text-primary hover:bg-background-secondary h-auto rounded-md border px-2 py-1 text-left text-xs font-normal"
               onClick={() => {
                 recallRecent(card)
                 setRecentOpen(false)
@@ -227,7 +229,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               }}
             >
               <div className="flex items-center justify-between gap-1">
-                <div className="text-foreground text-sm font-semibold">{card.referenceLabel}</div>
+                <div className="text-text-primary text-sm font-semibold">{card.referenceLabel}</div>
                 {onAddToAgenda ? (
                   <Button
                     type="button"
@@ -249,7 +251,9 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   </Button>
                 ) : null}
               </div>
-              <p className="text-muted mt-1 line-clamp-3 text-xs">{effectiveCard.snippet}</p>
+              <p className="text-text-secondary mt-1 line-clamp-3 text-xs">
+                {effectiveCard.snippet}
+              </p>
               {translationPills.length > 0 ? (
                 <div className="mt-1.5 flex flex-wrap gap-1">
                   {translationPills.map((pill) => {
@@ -280,7 +284,7 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   })}
                 </div>
               ) : null}
-              <div className="text-muted mt-1.5 text-[10px]">
+              <div className="text-text-muted mt-1.5 text-[10px]">
                 score {card.score.toFixed(3)}
                 {card.dwellRemainingMs > 0
                   ? ` · dwell ${Math.ceil(card.dwellRemainingMs / 1000)}s`

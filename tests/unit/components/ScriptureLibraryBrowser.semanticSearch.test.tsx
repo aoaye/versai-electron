@@ -1,0 +1,97 @@
+/**
+ * @jest-environment jsdom
+ */
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ScriptureLibraryBrowser } from '../../../src/renderer/src/components/workspace/ScriptureLibraryBrowser'
+import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
+import {
+  useBibleStore,
+  useScriptureStore,
+  useSettingsStore
+} from '../../../src/renderer/src/stores'
+
+jest.mock('../../../src/renderer/src/hooks/useElementWidth', () => ({
+  useElementWidth: () => 300
+}))
+
+describe('ScriptureLibraryBrowser Semantic Search collapse & contrast (UI-26)', () => {
+  beforeEach(() => {
+    ;(window as unknown as { api: unknown }).api = {
+      bible: {
+        getBooks: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getFavorites: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getRecents: jest.fn().mockResolvedValue({ success: true, data: [] })
+      },
+      settings: {
+        update: jest.fn().mockResolvedValue({ success: true })
+      }
+    }
+    useBibleStore.setState({
+      installedBibles: [
+        { id: 'kjv', name: 'King James Version', abbreviation: 'KJV', language: 'en' } as never
+      ],
+      installedBiblesHydrated: true
+    })
+    useSettingsStore.setState({
+      primaryTranslationId: 'kjv',
+      secondaryTranslationId: null,
+      searchCorpusMode: 'automatic',
+      searchTranslationIds: []
+    })
+    useScriptureStore.setState({
+      books: [],
+      chapters: [],
+      verses: [],
+      favorites: [],
+      recents: [],
+      searchResults: [],
+      retrievalResults: [],
+      retrievalSensitivity: 'normal',
+      retrievalSemanticAvailable: false,
+      retrievalPartialSemantic: false,
+      retrievalSearchError: null,
+      retrievalPreparing: false,
+      retrievalPrepareStatus: null,
+      searchQuery: '',
+      loading: false,
+      fetchBooks: jest.fn().mockResolvedValue(undefined),
+      refreshRetrievalAvailability: jest.fn().mockResolvedValue(undefined)
+    } as never)
+  })
+
+  it('collapses Search sensitivity and Search in options by default and expands on click', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <ScriptureLibraryBrowser />
+      </ToastProvider>
+    )
+
+    await user.click(screen.getByRole('button', { name: /Search/i }))
+    await user.click(screen.getByRole('button', { name: 'Semantic' }))
+
+    const optionsToggle = screen.getByTestId('semantic-search-options-toggle')
+    expect(optionsToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('radiogroup', { name: 'Search sensitivity' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup', { name: 'Search in' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('semantic-search-options-summary')).not.toBeInTheDocument()
+
+    // Status warning uses Banner + high-contrast Prepare semantic search button
+    const statusBanner = screen.getByTestId('semantic-search-status-banner')
+    expect(statusBanner).toBeInTheDocument()
+    expect(screen.getByTestId('prepare-semantic-search')).toBeInTheDocument()
+
+    // Expand Search options
+    await user.click(optionsToggle)
+    expect(optionsToggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('radiogroup', { name: 'Search sensitivity' })).toBeInTheDocument()
+    expect(screen.getByRole('radiogroup', { name: 'Search in' })).toBeInTheDocument()
+
+    // Select non-default sensitivity & collapse -> summary badge appears
+    await user.click(screen.getByRole('radio', { name: 'High' }))
+    await user.click(optionsToggle)
+    expect(optionsToggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByTestId('semantic-search-options-summary')).toHaveTextContent('High')
+  })
+})
