@@ -35,14 +35,10 @@ import type {
   WorkspaceUserPreset
 } from '../../../../shared/workspaceLayoutPresets'
 import { useElementWidth } from '../../hooks/useElementWidth'
+import { formatCountdownSeconds } from '../../../../shared/timeFormat'
 
-const formatTime = (seconds: number): string => {
-  const isNegative = seconds < 0
-  const abs = Math.abs(seconds)
-  const mins = Math.floor(abs / 60)
-  const secs = abs % 60
-  return `${isNegative ? '+' : ''}${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
+const formatTime = (seconds: number): string =>
+  formatCountdownSeconds(seconds, { padMinutes: true })
 
 const getPresetLabel = (seconds: number): string => {
   const mins = Math.floor(seconds / 60)

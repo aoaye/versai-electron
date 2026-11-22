@@ -39,6 +39,8 @@ import {
   type PersistedSongStructure
 } from '../../../../shared/songModel'
 import { ARRANGEMENT_CODE } from '../../../../shared/lyrics/parseLyricsIntoSections'
+import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
+import type { KeyboardScopeHandlers } from '../../keyboard/scope'
 
 const SECTION_OPTIONS: Array<{ type: SongSectionType; color: string }> = [
   { type: 'verse', color: 'text-indigo-400' },
@@ -98,7 +100,6 @@ function contentFingerprint(doc: { structure: PersistedSongStructure }): string 
 
 export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
   ({ song, onSave, onCancel, onDelete, onDirtyChange }, ref) => {
-    const rootRef = useRef<HTMLDivElement | null>(null)
     const history = useSongEditorHistory(
       emptySongEditorDocument({ songId: song?.id ?? null, title: song?.title })
     )
@@ -304,35 +305,34 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       [handleSave, history]
     )
 
-    useEffect(() => {
-      const onKeyDown = (e: KeyboardEvent): void => {
-        const root = rootRef.current
-        if (!root) return
-        const active = document.activeElement
-        if (active && active !== root && !root.contains(active)) return
-        if (e.key === 'Escape' && movingChordId) {
-          setMovingChordId(null)
-          return
-        }
-        const mod = e.metaKey || e.ctrlKey
-        if (!mod) return
-        if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
-          e.preventDefault()
+    const keyboardHandlers = useMemo<KeyboardScopeHandlers>(
+      () => ({
+        'Ctrl+Z': () => {
           history.undo()
           setBulkDraftSyncEpoch((n) => n + 1)
-        } else if (e.key.toLowerCase() === 'z' && e.shiftKey) {
-          e.preventDefault()
+          return true
+        },
+        'Ctrl+Shift+Z': () => {
           history.redo()
           setBulkDraftSyncEpoch((n) => n + 1)
-        } else if (e.key.toLowerCase() === 'y') {
-          e.preventDefault()
+          return true
+        },
+        'Ctrl+Y': () => {
           history.redo()
           setBulkDraftSyncEpoch((n) => n + 1)
+          return true
+        },
+        Escape: () => {
+          if (movingChordId) {
+            setMovingChordId(null)
+            return true
+          }
+          return true
         }
-      }
-      window.addEventListener('keydown', onKeyDown)
-      return () => window.removeEventListener('keydown', onKeyDown)
-    }, [history, movingChordId])
+      }),
+      [history, movingChordId]
+    )
+    const editorScope = useKeyboardScope('song-editor', keyboardHandlers)
 
     const handleDeleteClick = async (): Promise<void> => {
       if (!song || !onDelete) return
@@ -523,7 +523,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           }}
         />
 
-        <div ref={rootRef} className="flex flex-col h-full bg-background overflow-hidden">
+        <div {...editorScope} className="flex flex-col h-full bg-background overflow-hidden">
           <form
             onSubmit={(e) => {
               e.preventDefault()

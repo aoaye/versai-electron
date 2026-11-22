@@ -37,12 +37,10 @@ import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { AlignmentStatusChip } from './AlignmentStatusChip'
 import { useStageRuntimeStore } from '../../stores/stageRuntimeStore'
 import { resolveProgramAudioMuteFlags } from '../../outputs/audioOwner'
+import { classifyMediaPath } from '../../../../shared/mediaPath'
+import { formatDurationSeconds } from '../../../../shared/timeFormat'
 
-const formatTime = (seconds: number): string => {
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-}
+const formatTime = (seconds: number): string => formatDurationSeconds(seconds, { padMinutes: true })
 
 export const OutputPreview: React.FC = () => {
   const { isBlackout, isLogoOnly, isClear, liveOutputText } = useOutputStore()
@@ -262,14 +260,14 @@ export const OutputPreview: React.FC = () => {
     contentType: liveContentType
   })
 
-  const liveBackgroundNormalized = liveBackgroundMedia?.replace(/\\/g, '/') || ''
-  const isLiveVideo = /\.(mp4|webm|mov|ogg)$/i.test(liveBackgroundNormalized)
-  const isLiveAudio = /\.(mp3|wav|m4a|aac|flac)$/i.test(liveBackgroundNormalized)
+  const liveMediaKind = classifyMediaPath(liveBackgroundMedia)
+  const isLiveVideo = liveMediaKind === 'video'
+  const isLiveAudio = liveMediaKind === 'audio'
   const isLiveMediaActive = !isBlackout && liveBackgroundMedia && (isLiveVideo || isLiveAudio)
 
-  const previewBackgroundNormalized = previewBackgroundMedia?.replace(/\\/g, '/') || ''
-  const isPreviewVideo = /\.(mp4|webm|mov|ogg)$/i.test(previewBackgroundNormalized)
-  const isPreviewAudio = /\.(mp3|wav|m4a|aac|flac)$/i.test(previewBackgroundNormalized)
+  const previewMediaKind = classifyMediaPath(previewBackgroundMedia)
+  const isPreviewVideo = previewMediaKind === 'video'
+  const isPreviewAudio = previewMediaKind === 'audio'
   const isPreviewMediaActive = previewBackgroundMedia && (isPreviewVideo || isPreviewAudio)
 
   const stageRef = React.useRef<HTMLDivElement | null>(null)

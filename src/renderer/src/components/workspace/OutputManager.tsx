@@ -14,8 +14,8 @@ import { OutputConfigModal } from './OutputConfigModal'
 import { Button, Switch, useToast } from '../ui'
 import { openStageRouteAndSync } from '../../outputs/syncOutputPayloads'
 import { PRIMARY_STAGE_ROUTE_ID } from '../../../../shared/stageRoutes'
-import type { NdiRuntimeStatus } from '../../../../shared/ndi'
 import { isNdiStartAllowed, NDI_INTEGRATION_CAPABILITY } from '../../../../shared/ndi'
+import { useNdiStatus } from '../../hooks/useNdiStatus'
 import { useCapabilityDecision } from '../../stores/entitlementStore'
 import { CapabilityLockHint } from '../capabilities/CapabilityLockHint'
 import { formatCapabilityLockMessage } from '../../../../shared/capabilities/enforce'
@@ -37,7 +37,7 @@ export const OutputManager: React.FC = () => {
   const [displays, setDisplays] = useState<
     { id: number; label: string; bounds: { width: number; height: number }; isPrimary: boolean }[]
   >([])
-  const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
+  const { status: ndiStatus } = useNdiStatus()
   const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
   const hasNdiCapability = ndiCapability.allowed
 
@@ -48,13 +48,6 @@ export const OutputManager: React.FC = () => {
       }
     })
     return window.api.display?.onDisplaysChanged?.((next) => setDisplays(next))
-  }, [])
-
-  React.useEffect(() => {
-    void window.api.ndi?.getStatus().then((res) => {
-      if (res?.success && res.data) setNdiStatus(res.data)
-    })
-    return window.api.ndi?.onChanged?.((status) => setNdiStatus(status))
   }, [])
 
   const openConfig = (id: 'audience' | 'stage' | 'stream'): void => {

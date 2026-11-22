@@ -1,5 +1,6 @@
 import React from 'react'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { ProjectSlide } from '../../../../shared/types'
 import { getPresentationFontClass } from '../../utils/outputBranding'
 import { Button } from '../ui'
@@ -105,7 +106,7 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
               slide.backgroundImage
             ) {
               const bgPath = slide.backgroundImage.replace(/\\/g, '/')
-              const isVideo = /\.(mp4|webm|mov|ogg)$/i.test(bgPath)
+              const isVideo = classifyMediaPath(bgPath) === 'video'
               if (isVideo) {
                 return { backgroundColor: '#0f172a' }
               }

@@ -12,6 +12,7 @@ import {
 import { ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { classifyMediaPath } from '../../../../shared/mediaPath'
+import { formatDurationSeconds as formatTime } from '../../../../shared/timeFormat'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
 import { useMediaStore, useSettingsStore } from '../../stores'
@@ -185,12 +186,6 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   const handleLoopToggle = (e: React.MouseEvent): void => {
     e.stopPropagation()
     togglePlaybackLooping()
-  }
-
-  const formatTime = (secs: number): string => {
-    const mins = Math.floor(secs / 60)
-    const s = Math.floor(secs % 60)
-    return `${mins}:${String(s).padStart(2, '0')}`
   }
 
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
