@@ -20,6 +20,8 @@ export interface DropdownItem {
   separatorBefore?: boolean
   /** Secondary line for layout/preset menus (VRS-194). */
   description?: string
+  /** Hover tooltip without rendering multi-line description text. */
+  tooltip?: string
   /** Show active indicator for the current selection. */
   active?: boolean
 }
@@ -62,7 +64,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
               <DropdownMenuItem
                 disabled={item.disabled}
                 onClick={item.onClick}
-                title={item.description}
+                title={item.tooltip ?? item.description}
                 className={cn(
                   'flex items-start gap-xs text-xs font-semibold cursor-pointer',
                   item.variant === 'danger'

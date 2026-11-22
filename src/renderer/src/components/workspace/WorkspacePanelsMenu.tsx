@@ -95,16 +95,16 @@ export function WorkspacePanelsMenu({
   return (
     <Dropdown
       align="right"
-      contentClassName="w-56 bg-background-elevated border-border-subtle z-[110]"
+      contentClassName="w-56 z-[110]"
       trigger={
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           title="Workspace panels"
           aria-label="Workspace panels"
           data-testid="workspace-panels-menu"
-          className="text-[11px] font-semibold h-7 flex items-center gap-xs text-text-secondary hover:text-text-primary"
+          className="font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
         >
           <SquaresFour size={13} weight="bold" />
           {!iconOnly && <span>Panels</span>}
