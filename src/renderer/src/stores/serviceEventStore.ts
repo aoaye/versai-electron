@@ -20,7 +20,10 @@ export interface ServiceEventState {
   /** Last ENDED/INTERRUPTED run id retained for Service Review entry (VRS-226). */
   lastEndedRunId: string | null
   hydrateOpenRun: () => Promise<ServiceRun | null>
-  startRun: (input: StartServiceRunInput) => Promise<ServiceRun | null>
+  startRun: (
+    input: StartServiceRunInput,
+    options?: { suppressFallbackNotice?: boolean }
+  ) => Promise<ServiceRun | null>
   endRun: (runId?: string) => Promise<ServiceRun | null>
   discardRun: (runId?: string) => Promise<boolean>
   appendBatch: (events: ServiceEventInput[], runId?: string) => void
@@ -117,7 +120,7 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
     return openRun
   },
 
-  startRun: async (input) => {
+  startRun: async (input, options) => {
     const api = serviceEventsApi()
     if (!api) {
       set({ lastError: 'Service events API unavailable' })
@@ -135,7 +138,7 @@ export const useServiceEventStore = create<ServiceEventState>((set, get) => ({
       lastError: null,
       elapsedMs: 0,
       fallbackNotice:
-        input.startSource === 'EXPLICIT'
+        input.startSource === 'EXPLICIT' || options?.suppressFallbackNotice
           ? get().fallbackNotice
           : `Service started automatically (${input.startSource.replace('_', ' ').toLowerCase()}).`
     })

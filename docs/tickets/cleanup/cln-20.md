@@ -1,7 +1,7 @@
 ### CLN-20 — Unify Service Session & Audio Recording Lifecycle
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** UI-14, CLN-21
 
@@ -40,10 +40,10 @@ Product intent: **Service Run (`Start Service`)** is the parent session (trackin
 
 ## Acceptance criteria
 
-- [ ] Ending a service while audio recording is active automatically stops and saves the recording; no recording banner or active recorder remains after `End Service`.
-- [ ] Stopping audio recording mid-service leaves the Service Run active and does not end the service.
-- [ ] Starting recording initiates a coordinated Service Session + Recording without firing a contradictory fallback warning notice.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted store/lifecycle unit tests pass.
+- [x] Ending a service while audio recording is active automatically stops and saves the recording; no recording banner or active recorder remains after `End Service`.
+- [x] Stopping audio recording mid-service leaves the Service Run active and does not end the service.
+- [x] Starting recording initiates a coordinated Service Session + Recording without firing a contradictory fallback warning notice.
+- [x] `npm run typecheck`, `npm run lint`, and targeted store/lifecycle unit tests pass.
 
 ## Out of scope
 
