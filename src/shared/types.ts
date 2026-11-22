@@ -507,6 +507,8 @@ export interface AppSettings {
   timeCodeFreewheelMs?: number
   /** Operator-only diagnostics surface. Default false. */
   timeCodeDiagnosticsEnabled?: boolean
+  /** Enables Advanced / Production Mode tools (Channel Topology, diagnostics, etc.). Default false. */
+  advancedMode?: boolean
 }
 
 export interface OpenOutputWindowsState {

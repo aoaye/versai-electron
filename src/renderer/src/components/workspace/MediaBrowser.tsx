@@ -27,15 +27,17 @@ import {
   ArrowsClockwise,
   FilePdf,
   Presentation,
-  Star
+  Star,
+  Sliders,
+  X
 } from '@phosphor-icons/react'
-import { useMediaStore, useSlideStore, usePresentationStore } from '../../stores'
+import { useMediaStore, useSlideStore, usePresentationStore, useSettingsStore } from '../../stores'
 import { useServiceFlowStore } from '../../stores/serviceFlowStore'
 import { SlideInfo, MediaFolder, MediaInfo } from '../../../../shared/types'
 import { parseAudioTopologyJson } from '../../../../shared/audioTopology'
 import { toLocalFileUrl } from '../../../../shared/utils'
 import { useToast } from '../ui/Toast'
-import { Modal, Input, Button } from '../ui'
+import { Modal, Input, Button, Popover } from '../ui'
 import { MediaTopologyAuditionPanel } from './MediaTopologyAuditionPanel'
 import { filterSlideDecks } from '../../utils/filterSlideDecks'
 import { parseSlideDeckContent } from '../../utils/parseSlideDeckContent'
@@ -323,6 +325,18 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
   const selectedMediaTopology = useMemo(
     () => parseAudioTopologyJson(selectedMediaItem?.audioTopologyJson),
     [selectedMediaItem?.audioTopologyJson]
+  )
+  const advancedMode = useSettingsStore((s) => s.advancedMode)
+  const [audioChannelsItemId, setAudioChannelsItemId] = useState<string | null>(null)
+  const isAudioChannelsOpen = Boolean(
+    selectedMediaItem && audioChannelsItemId === selectedMediaItem.id
+  )
+  const canShowAudioChannels = Boolean(
+    selectedMediaItem &&
+    (selectedMediaItem.mediaType === 'audio' ||
+      selectedMediaItem.mediaType === 'video' ||
+      selectedMediaTopology) &&
+    (advancedMode || (selectedMediaTopology && selectedMediaTopology.channelCount > 2))
   )
 
   const [customSolidColor, setCustomSolidColor] = useState(() => {
@@ -1182,84 +1196,125 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         </div>
       )}
 
-      {selectedMediaItem &&
-        (selectedMediaTopology ||
-          selectedMediaItem.mediaType === 'audio' ||
-          selectedMediaItem.mediaType === 'video') && (
-          <div
-            className="px-md py-xs border-b border-border-subtle bg-background-secondary/20"
-            data-testid="media-channel-topology-panel"
-          >
-            {selectedMediaTopology ? (
-              <MediaTopologyAuditionPanel
-                key={selectedMediaItem.id}
-                mediaId={selectedMediaItem.id}
-                topology={selectedMediaTopology}
-                onRename={(channelId, name) => {
-                  void window.api.media
-                    .updateAudioChannel(selectedMediaItem.id, channelId, { name })
-                    .then((res) => {
-                      if (res.success) void fetchCategoryContents()
-                    })
-                }}
-                onSetRole={(channelId, role) => {
-                  void window.api.media
-                    .updateAudioChannel(selectedMediaItem.id, channelId, { role })
-                    .then((res) => {
-                      if (res.success) void fetchCategoryContents()
-                    })
-                }}
-              />
-            ) : (
-              <div className="flex items-center justify-between gap-sm">
-                <p className="text-[10px] text-text-muted">
-                  {selectedMediaItem.audioProbeError
-                    ? selectedMediaItem.audioProbeError
-                    : 'No channel topology stored yet. Reprocess metadata to probe audio streams.'}
-                </p>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 text-[11px]"
-                  onClick={() => {
-                    void reprocessMetadata(selectedMediaItem.id)
-                  }}
-                >
-                  Probe channels
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
+      {/* Categories tab bar + contextual Audio Channels trigger */}
+      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center justify-between gap-xs shrink-0">
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0">
+          {TABS.map(({ id, label, Icon }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setActiveCategory(id)}
+              className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-xs py-[5px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
+                activeCategory === id
+                  ? 'text-action-primary'
+                  : 'text-text-muted hover:text-text-secondary'
+              }`}
+            >
+              <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
+              <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
+              {activeCategory === id && (
+                <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
+              )}
+            </Button>
+          ))}
+        </div>
 
-      {/* Categories tab bar */}
-      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center gap-1 overflow-x-auto scrollbar-none">
-        {TABS.map(({ id, label, Icon }) => (
-          <Button
-            key={id}
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setActiveCategory(id)}
-            className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-[10px] py-[7px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
-              activeCategory === id
-                ? 'text-action-primary'
-                : 'text-text-muted hover:text-text-secondary'
-            }`}
+        {canShowAudioChannels && selectedMediaItem && (
+          <Popover
+            isOpen={isAudioChannelsOpen}
+            onClose={() => setAudioChannelsItemId(null)}
+            align="right"
+            aria-label="Audio Channels"
+            contentClassName="w-[min(340px,calc(100vw-2rem))] max-h-[60vh] overflow-y-auto z-50"
+            trigger={
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() =>
+                  setAudioChannelsItemId(isAudioChannelsOpen ? null : selectedMediaItem.id)
+                }
+                aria-label="Audio Channels"
+                aria-expanded={isAudioChannelsOpen}
+                data-testid="media-audio-channels-button"
+                className={`h-6 rounded-pill px-xs text-2xs font-semibold flex items-center gap-3xs shrink-0 border ${
+                  isAudioChannelsOpen
+                    ? 'bg-action-primary/15 text-action-primary border-action-primary/40'
+                    : 'bg-background text-text-secondary border-border-subtle hover:text-text-primary'
+                }`}
+              >
+                <Sliders size={12} weight="bold" />
+                <span className={PANE_DENSITY_CLASS.labelVisible}>Audio Channels</span>
+              </Button>
+            }
           >
-            <Icon size={13} weight={activeCategory === id ? 'fill' : 'regular'} />
-            <span className={PANE_DENSITY_CLASS.labelVisible}>{label}</span>
-            {activeCategory === id && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-action-primary rounded-t-full" />
-            )}
-          </Button>
-        ))}
+            <div data-testid="media-channel-topology-panel">
+              {selectedMediaTopology ? (
+                <MediaTopologyAuditionPanel
+                  key={selectedMediaItem.id}
+                  mediaId={selectedMediaItem.id}
+                  topology={selectedMediaTopology}
+                  onClose={() => setAudioChannelsItemId(null)}
+                  onRename={(channelId, name) => {
+                    void window.api.media
+                      .updateAudioChannel(selectedMediaItem.id, channelId, { name })
+                      .then((res) => {
+                        if (res.success) void fetchCategoryContents()
+                      })
+                  }}
+                  onSetRole={(channelId, role) => {
+                    void window.api.media
+                      .updateAudioChannel(selectedMediaItem.id, channelId, { role })
+                      .then((res) => {
+                        if (res.success) void fetchCategoryContents()
+                      })
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col gap-xs">
+                  <div className="flex items-center justify-between gap-xs">
+                    <span className="text-xs font-semibold text-text-secondary">
+                      Audio Channels
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setAudioChannelsItemId(null)}
+                      aria-label="Close channel topology"
+                      data-testid="channel-topology-close"
+                      className="h-5 w-5 p-0 text-text-muted hover:text-text-primary shrink-0"
+                    >
+                      <X size={12} weight="bold" />
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-text-muted">
+                    {selectedMediaItem.audioProbeError
+                      ? selectedMediaItem.audioProbeError
+                      : 'No channel topology stored yet. Reprocess metadata to probe audio streams.'}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => {
+                      void reprocessMetadata(selectedMediaItem.id)
+                    }}
+                  >
+                    Probe channels
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Popover>
+        )}
       </div>
 
       {/* Slide Category & Search Filter Toolbar */}
       {activeCategory === 'slides' && (
-        <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/10 flex flex-wrap items-center justify-between gap-xs">
+        <div className="px-sm py-3xs border-b border-border-subtle bg-background-secondary/10 flex flex-wrap items-center justify-between gap-xs shrink-0">
           <div className="relative flex-1 min-w-[140px] max-w-xs">
             <MagnifyingGlass
               size={12}
@@ -1270,7 +1325,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search slide decks..."
-              className="h-auto min-h-0 w-full pl-[24px] pr-xs py-[3px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
+              className="h-auto min-h-0 w-full pl-[24px] pr-xs py-[2px] bg-background border border-border rounded text-[11px] text-text-primary focus:outline-none focus:border-action-primary"
             />
           </div>
           <div className="flex items-center gap-[4px] overflow-x-auto scrollbar-none">
@@ -1297,7 +1352,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
 
       {/* Directory Folder Navigation Header (for media types) */}
       {isMediaCategory && (
-        <div className="px-md py-2xs border-b border-border-subtle bg-background-secondary/10 flex items-center justify-between text-xs">
+        <div className="px-sm py-3xs border-b border-border-subtle bg-background-secondary/10 flex items-center justify-between gap-xs text-xs shrink-0">
           <div className="flex items-center gap-xs">
             {breadcrumbs.length > 1 && (
               <Button
@@ -1367,7 +1422,7 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
       )}
 
       {/* Grid of items */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-md flex flex-col gap-sm min-w-0 scrollbar-thin">
+      <div className="flex-1 min-h-0 overflow-y-auto p-sm flex flex-col gap-xs min-w-0 scrollbar-thin">
         {activeCategory === 'slides' ? (
           <QuickAccessStrip
             section="slides"

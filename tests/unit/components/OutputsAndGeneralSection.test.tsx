@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { OutputsSection } from '../../../src/renderer/src/components/settings/sections/OutputsSection'
 import { GeneralSection } from '../../../src/renderer/src/components/settings/sections/GeneralSection'
@@ -35,5 +35,22 @@ describe('UI-10 Settings deduplication and formatting', () => {
     )
     const select = screen.getByTestId('application-language-select')
     expect(select).toHaveTextContent('English (en)')
+  })
+
+  it('renders Advanced / Production Mode toggle in GeneralSection defaulting false (UI-19)', () => {
+    const updateSettings = jest.fn().mockResolvedValue(undefined)
+    useSettingsStore.setState({ advancedMode: false, updateSettings })
+
+    render(
+      <ToastProvider>
+        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+      </ToastProvider>
+    )
+
+    const toggle = screen.getByTestId('settings-advanced-mode-toggle')
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+    fireEvent.click(toggle)
+    expect(updateSettings).toHaveBeenCalledWith({ advancedMode: true })
   })
 })

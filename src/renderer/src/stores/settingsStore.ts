@@ -146,6 +146,7 @@ export interface SettingsState {
   timeCodeUserOffsetUs: number
   timeCodeFreewheelMs: number
   timeCodeDiagnosticsEnabled: boolean
+  advancedMode: boolean
   workspaceLayout: WorkspaceLayoutSnapshot | null
   workspaceUserPresets: WorkspaceUserPreset[]
   activeWorkflowPresetId: string | null
@@ -293,6 +294,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   timeCodeUserOffsetUs: 0,
   timeCodeFreewheelMs: 2000,
   timeCodeDiagnosticsEnabled: false,
+  advancedMode: false,
   workspaceLayout: null,
   workspaceUserPresets: [],
   activeWorkflowPresetId: null,
@@ -573,6 +575,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? Math.max(0, Math.floor(res.data.timeCodeFreewheelMs))
             : 2000,
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
+        advancedMode: res.data.advancedMode === true,
         outputs: outputsWithStage,
         ndi,
         audioRouting,

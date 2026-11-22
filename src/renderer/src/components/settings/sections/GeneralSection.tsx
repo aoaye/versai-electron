@@ -41,7 +41,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     clearRecentProjects,
     defaultLocation,
     customTemplates,
-    performanceMode
+    performanceMode,
+    advancedMode
   } = useSettingsStore()
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
@@ -114,6 +115,25 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             checked={autoUpdate}
             onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
             aria-label="Auto updates"
+          />
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="advanced-mode" visible={show('advanced-mode')}>
+        <div className="flex items-center justify-between gap-sm">
+          <div className="flex flex-col gap-2xs">
+            <span className="text-xs font-semibold text-text-secondary">
+              Advanced / Production Mode
+            </span>
+            <p className="text-[10px] text-text-muted">
+              Reveal production tools such as Media Audio Channel Topology and live diagnostics.
+            </p>
+          </div>
+          <Switch
+            checked={advancedMode}
+            onCheckedChange={(checked) => updateSettings({ advancedMode: checked })}
+            aria-label="Advanced / Production Mode"
+            data-testid="settings-advanced-mode-toggle"
           />
         </div>
       </SettingsRow>

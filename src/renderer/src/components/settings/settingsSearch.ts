@@ -54,6 +54,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['update', 'auto update', 'releases']
   },
   {
+    id: 'advanced-mode',
+    section: 'general',
+    label: 'Advanced / Production Mode',
+    keywords: ['advanced', 'advanced mode', 'production', 'topology', 'diagnostics', 'power user']
+  },
+  {
     id: 'language',
     section: 'general',
     label: 'Application Language',

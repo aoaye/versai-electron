@@ -101,6 +101,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           timeCodeUserOffsetUs: 0,
           timeCodeFreewheelMs: 2000,
           timeCodeDiagnosticsEnabled: false,
+          advancedMode: false,
           localControl: {
             enabled: false,
             bindMode: 'loopback',

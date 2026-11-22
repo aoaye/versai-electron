@@ -119,6 +119,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('account-plan')).toBe(true)
   })
 
+  it('matches advanced mode / production keywords to general (UI-19)', () => {
+    const result = resolveSettingsSearch('advanced mode')
+    expect(result.section).toBe('general')
+    expect(result.matchingIds?.has('advanced-mode')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()
