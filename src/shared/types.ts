@@ -433,6 +433,8 @@ export interface AppSettings {
   audioInputDeviceId?: string
   /** Echo cancellation / noise suppression / AGC. Off for clean mixer feeds. */
   audioProcessingEnabled?: boolean
+  /** Channel selection for stereo/multichannel interpreter setups. Default 'mono-mix'. */
+  audioChannelMode?: import('./audioCapture').InputChannelMode
   /** Voice activity detection on the live PCM path. Timing evidence only. */
   audioVadEnabled?: boolean
   /** 0 = conservative (fewer false starts), 1 = most sensitive. Default 0.35. */

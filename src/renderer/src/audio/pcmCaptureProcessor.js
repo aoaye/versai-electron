@@ -21,6 +21,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     super()
     this.recordingEnabled = false
     this.ltcChannelIndex = -1
+    this.channelMode = 'mono-mix'
     this.port.onmessage = (event) => {
       if (!event?.data || typeof event.data !== 'object') return
       if ('recordingEnabled' in event.data) {
@@ -29,6 +30,10 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
       if ('ltcChannelIndex' in event.data) {
         const value = event.data.ltcChannelIndex
         this.ltcChannelIndex = Number.isInteger(value) && value >= 0 ? value : -1
+      }
+      if ('channelMode' in event.data) {
+        const mode = event.data.channelMode
+        this.channelMode = mode === 'left-only' || mode === 'right-only' ? mode : 'mono-mix'
       }
     }
   }
@@ -46,11 +51,18 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
 
     const channelCount = channels.length
     const mono = new Float32Array(frameLength)
-    for (let c = 0; c < channelCount; c++) {
-      const channel = channels[c]
-      if (!channel) continue
-      for (let i = 0; i < frameLength; i++) {
-        mono[i] += channel[i] / channelCount
+    if (this.channelMode === 'left-only' && channels[0]) {
+      mono.set(channels[0])
+    } else if (this.channelMode === 'right-only') {
+      const target = channelCount >= 2 ? channels[1] : channels[0]
+      if (target) mono.set(target)
+    } else {
+      for (let c = 0; c < channelCount; c++) {
+        const channel = channels[c]
+        if (!channel) continue
+        for (let i = 0; i < frameLength; i++) {
+          mono[i] += channel[i] / channelCount
+        }
       }
     }
 

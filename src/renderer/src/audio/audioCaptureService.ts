@@ -1,8 +1,11 @@
 import workletUrl from './pcmCaptureProcessor.js?url&no-inline'
 import {
   AUDIO_FRAME_TARGET_SAMPLES,
+  DEFAULT_INPUT_CHANNEL_MODE,
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
-  type AudioDeviceInfo
+  normalizeInputChannelMode,
+  type AudioDeviceInfo,
+  type InputChannelMode
 } from '../../../shared/audioCapture'
 import {
   createAudioTopology,
@@ -214,6 +217,7 @@ export class AudioCaptureService {
   private errorListeners = new Set<AudioErrorListener>()
   private ltcListeners = new Set<AudioLtcListener>()
   private ltcChannelIndex = -1
+  private channelMode: InputChannelMode = DEFAULT_INPUT_CHANNEL_MODE
   private recordingEnabled = false
   private recordingChannelCount = 1
   private liveCaptureEnabled = true
@@ -291,6 +295,17 @@ export class AudioCaptureService {
   /** Currently active LTC tap channel index (or -1 when disabled). */
   get currentLtcChannelIndex(): number {
     return this.ltcChannelIndex
+  }
+
+  /** Select input channel isolation mode ('mono-mix' | 'left-only' | 'right-only') for ASR capture. */
+  setChannelMode(mode: InputChannelMode): void {
+    const normalized = normalizeInputChannelMode(mode)
+    this.channelMode = normalized
+    this.worklet?.port.postMessage({ channelMode: normalized })
+  }
+
+  get currentChannelMode(): InputChannelMode {
+    return this.channelMode
   }
 
   onLtcSamples(listener: AudioLtcListener): () => void {
@@ -466,6 +481,9 @@ export class AudioCaptureService {
       }
       if (this.ltcChannelIndex >= 0) {
         worklet.port.postMessage({ ltcChannelIndex: this.ltcChannelIndex })
+      }
+      if (this.channelMode !== DEFAULT_INPUT_CHANNEL_MODE) {
+        worklet.port.postMessage({ channelMode: this.channelMode })
       }
 
       const source = context.createMediaStreamSource(opened.stream)

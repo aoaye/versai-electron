@@ -10,7 +10,11 @@ import {
   Button,
   Input
 } from '../../ui'
-import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
+import {
+  SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
+  normalizeInputChannelMode,
+  type InputChannelMode
+} from '../../../../../shared/audioCapture'
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
 import type { EmbeddingModelTier, RetrievalModelSnapshot } from '../../../../../shared/types'
 import {
@@ -52,6 +56,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     audioCaptureEnabled,
     audioInputDeviceId,
     audioProcessingEnabled,
+    audioChannelMode,
     audioVadEnabled,
     audioVadSensitivity,
     liveTranscriptVisible,
@@ -129,6 +134,11 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const vadSensitivity =
     typeof audioVadSensitivity === 'number' ? Math.max(0, Math.min(1, audioVadSensitivity)) : 0.35
   const selectedDevice = audioInputDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+  const selectedDeviceInfo = devices.find((device) => device.deviceId === audioInputDeviceId)
+  const detectedChannelCount =
+    deviceTopology?.channelCount ?? selectedDeviceInfo?.topology?.channelCount ?? 1
+  const currentChannelMode = normalizeInputChannelMode(audioChannelMode)
+  const showChannelModeRow = detectedChannelCount > 1 || currentChannelMode !== 'mono-mix'
   const selectedAutomationLevel = automationLevel ?? 'suggestions_only'
 
   const inspectSelectedDevice = React.useCallback(async () => {
@@ -454,6 +464,38 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
                   {device.label}
                 </SelectItem>
               ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow
+        id="live-audio-channel-mode"
+        visible={show('live-audio-channel-mode') && showChannelModeRow}
+      >
+        <Label className="text-xs font-semibold text-text-secondary">Input channel</Label>
+        <p className="text-[10px] text-text-muted">
+          For bilingual or interpreter setups feeding two mics into stereo Left/Right, isolate the
+          channel you want transcribed.
+        </p>
+        <Select
+          value={currentChannelMode}
+          onValueChange={(value) => {
+            void updateSettings({
+              audioChannelMode: normalizeInputChannelMode(value as InputChannelMode)
+            })
+          }}
+        >
+          <SelectTrigger
+            className="mt-2xs max-w-sm h-8 text-xs"
+            aria-label="Input channel"
+            data-testid="live-audio-channel-mode-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="mono-mix">All Channels (Standard)</SelectItem>
+            <SelectItem value="left-only">Left Channel Only (Ch 1)</SelectItem>
+            <SelectItem value="right-only">Right Channel Only (Ch 2)</SelectItem>
           </SelectContent>
         </Select>
       </SettingsRow>

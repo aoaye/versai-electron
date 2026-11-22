@@ -387,6 +387,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['device', 'microphone', 'mixer', 'usb', 'input']
   },
   {
+    id: 'live-audio-channel-mode',
+    section: 'audio',
+    label: 'Input channel',
+    keywords: ['channel', 'mono', 'left', 'right', 'stereo', 'interpreter', 'bilingual']
+  },
+  {
     id: 'live-audio-meter',
     section: 'audio',
     label: 'Input level',

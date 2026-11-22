@@ -161,4 +161,36 @@ describe('AudioSection', () => {
       )
     })
   })
+
+  it('hides Input channel selector for mono devices and shows it for stereo/interpreter devices', () => {
+    useSettingsStore.setState({ audioInputDeviceId: 'mono-mic', audioChannelMode: 'mono-mix' })
+    useAudioCaptureStore.setState({
+      devices: [
+        {
+          deviceId: 'mono-mic',
+          label: 'USB Mono Mic',
+          groupId: 'g1',
+          topology: { channelCount: 1 } as never
+        }
+      ]
+    })
+    const { rerender } = render(<AudioSection matchingIds={null} />)
+    expect(screen.queryByTestId('live-audio-channel-mode-select')).toBeNull()
+
+    useSettingsStore.setState({ audioInputDeviceId: 'stereo-mixer', audioChannelMode: 'mono-mix' })
+    useAudioCaptureStore.setState({
+      devices: [
+        {
+          deviceId: 'stereo-mixer',
+          label: 'USB Stereo Mixer',
+          groupId: 'g2',
+          topology: { channelCount: 2 } as never
+        }
+      ]
+    })
+    rerender(<AudioSection matchingIds={null} />)
+    expect(screen.getByTestId('live-audio-channel-mode-select')).toHaveTextContent(
+      'All Channels (Standard)'
+    )
+  })
 })
