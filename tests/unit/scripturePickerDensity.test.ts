@@ -2,9 +2,11 @@ import { PANE_DENSITY_BREAKPOINTS } from '../../src/renderer/src/components/work
 import {
   BOOK_RAIL_MAX_PX,
   BOOK_RAIL_MIN_PX,
+  BOOK_TWO_COLUMN_MIN_PX,
   clampBookRailWidth,
   formatBookRailLabel,
   getAdaptiveChipColumns,
+  getBookColumns,
   getBookLabelMode,
   getScripturePickerDensity,
   SCRIPTURE_PICKER_LABEL_FLOOR,
@@ -72,6 +74,8 @@ describe('UI-04 book rail and adaptive chip column helpers', () => {
   it('switches book labels between abbreviated and full and falls back cleanly', () => {
     expect(getBookLabelMode(96)).toBe('abbreviated')
     expect(getBookLabelMode(120)).toBe('full')
+    expect(getBookLabelMode(120, 2)).toBe('abbreviated')
+    expect(getBookLabelMode(210, 2)).toBe('full')
     expect(
       formatBookRailLabel({ bookName: 'Genesis', bookAbbreviation: 'Gen' }, 'abbreviated')
     ).toBe('Gen')
@@ -81,6 +85,13 @@ describe('UI-04 book rail and adaptive chip column helpers', () => {
     expect(formatBookRailLabel({ bookName: 'Genesis', bookAbbreviation: 'Gen' }, 'full')).toBe(
       'Genesis'
     )
+  })
+
+  it('defaults to 2 book columns at standard rail widths and collapses to 1 when very narrow', () => {
+    expect(getBookColumns(BOOK_TWO_COLUMN_MIN_PX - 1)).toBe(1)
+    expect(getBookColumns(56)).toBe(1)
+    expect(getBookColumns(BOOK_TWO_COLUMN_MIN_PX)).toBe(2)
+    expect(getBookColumns(120)).toBe(2)
   })
 
   it('adapts numeric chip columns across 1, 2, and 3 columns', () => {

@@ -79,9 +79,18 @@ export function scripturePickerSingleChipMaxPx(): number {
 export const BOOK_RAIL_MIN_PX = 56
 export const BOOK_RAIL_MAX_PX = 220
 export const BOOK_RAIL_DEFAULT_PX = 120
+export const BOOK_TWO_COLUMN_MIN_PX = 96
 export const BOOK_ABBREVIATE_MAX_PX = 104
 export const BOOK_HANDLE_WIDTH_PX = 6
 export const MIN_NUMERIC_RAIL_PX = 36
+
+/**
+ * Returns 2 columns at standard sidebar widths (>= 96px) and collapses to 1 column
+ * only when the book rail is very narrow.
+ */
+export function getBookColumns(bookRailWidthPx: number): 1 | 2 {
+  return Number.isFinite(bookRailWidthPx) && bookRailWidthPx >= BOOK_TWO_COLUMN_MIN_PX ? 2 : 1
+}
 
 /**
  * Clamps the draggable Bible books rail width so chapter and verse rails
@@ -99,8 +108,12 @@ export function clampBookRailWidth(requestedWidthPx: number, containerWidthPx: n
   return Math.round(Math.min(maxAllowed, Math.max(BOOK_RAIL_MIN_PX, safeReq)))
 }
 
-export function getBookLabelMode(bookRailWidthPx: number): 'abbreviated' | 'full' {
-  return bookRailWidthPx <= BOOK_ABBREVIATE_MAX_PX ? 'abbreviated' : 'full'
+export function getBookLabelMode(
+  bookRailWidthPx: number,
+  columns: 1 | 2 = 1
+): 'abbreviated' | 'full' {
+  const perColumnWidth = columns > 1 ? Math.floor(bookRailWidthPx / columns) : bookRailWidthPx
+  return perColumnWidth <= BOOK_ABBREVIATE_MAX_PX ? 'abbreviated' : 'full'
 }
 
 export function formatBookRailLabel(
