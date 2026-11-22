@@ -135,6 +135,7 @@ export class LocalStructuredGenerationEngineImpl implements LocalStructuredGener
             prompt,
             input: parsedInput,
             timeoutMs: task.limits.timeoutMs,
+            maxOutputTokens: task.limits.maxOutputTokens,
             signal: controller.signal
           })
         },

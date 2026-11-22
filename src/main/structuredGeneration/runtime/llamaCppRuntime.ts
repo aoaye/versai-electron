@@ -18,6 +18,7 @@ export interface LlamaCppSessionLike {
       signal?: AbortSignal
       stopOnAbortSignal?: boolean
       maxTokens?: number
+      temperature?: number
     }
   ) => Promise<string>
   dispose?: (options?: { disposeSequence?: boolean }) => void
@@ -29,7 +30,7 @@ export interface LlamaCppContextLike {
 }
 
 export interface LlamaCppModelLike {
-  createContext: () => Promise<LlamaCppContextLike>
+  createContext: (options?: { contextSize?: number }) => Promise<LlamaCppContextLike>
   dispose: () => Promise<void>
 }
 
@@ -89,7 +90,7 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     const mod = await this.loadModule()
     const llama = await mod.getLlama()
     const model = await llama.loadModel({ modelPath: this.modelPath })
-    const context = await model.createContext()
+    const context = await model.createContext({ contextSize: 4096 })
 
     this.module = mod
     this.llama = llama
@@ -133,18 +134,24 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     }, request.timeoutMs)
 
     const sequence = context.getSequence()
+    const systemPrompt = request.prompt.system.startsWith('/no_think')
+      ? request.prompt.system
+      : `/no_think\n${request.prompt.system}`
     const session = new mod.LlamaChatSession({
       contextSequence: sequence,
-      systemPrompt: request.prompt.system
+      systemPrompt
     })
 
     try {
-      const schema = getTaskJsonSchema(request.taskId)
+      const sourceHash = extractInputSourceHash(request.input)
+      const schema = getTaskJsonSchema(request.taskId, sourceHash)
       const grammar = await llama.createGrammarForJsonSchema(schema)
       const raw = await session.prompt(request.prompt.user, {
         grammar,
         signal: controller.signal,
-        stopOnAbortSignal: true
+        stopOnAbortSignal: true,
+        maxTokens: request.maxOutputTokens,
+        temperature: 0
       })
       return raw.trim()
     } catch (error) {
@@ -187,4 +194,16 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       await ll.dispose().catch(() => {})
     }
   }
+}
+
+function extractInputSourceHash(input: unknown): string | undefined {
+  if (!input || typeof input !== 'object') return undefined
+  const record = input as Record<string, unknown>
+  if (typeof record.sourceHash === 'string' && record.sourceHash) return record.sourceHash
+  const doc = record.document
+  if (doc && typeof doc === 'object') {
+    const hash = (doc as Record<string, unknown>).hash
+    if (typeof hash === 'string' && hash) return hash
+  }
+  return undefined
 }

@@ -9,165 +9,180 @@ export interface GbnfCompatibleJsonSchema {
   additionalProperties?: boolean
 }
 
-const LYRIC_FORMATTING_SCHEMA: GbnfCompatibleJsonSchema = {
-  type: 'object',
-  properties: {
-    schemaVersion: { type: 'integer' },
-    sourceHash: { type: 'string' },
-    taskVersion: { type: 'string' },
-    sections: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          proposedType: {
-            type: 'string',
-            enum: ['verse', 'chorus', 'bridge', 'tag', 'intro', 'outro', 'unknown']
+function envelopeProperties(sourceHash?: string): Record<string, unknown> {
+  return {
+    schemaVersion: { type: 'integer', enum: [1] },
+    sourceHash: sourceHash ? { type: 'string', enum: [sourceHash] } : { type: 'string' },
+    taskVersion: { type: 'string', enum: ['1.0.0'] }
+  }
+}
+
+function buildLyricFormattingSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      ...envelopeProperties(sourceHash),
+      sections: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            proposedType: {
+              type: 'string',
+              enum: ['verse', 'chorus', 'bridge', 'tag', 'intro', 'outro', 'unknown']
+            },
+            label: { type: 'string' },
+            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            slides: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  sourceSpanIds: { type: 'array', items: { type: 'string' } },
+                  splitOffsets: { type: 'array', items: { type: 'integer' } }
+                },
+                required: ['sourceSpanIds'],
+                additionalProperties: false
+              }
+            },
+            repeatsDefinitionId: { type: 'string' }
           },
-          label: { type: 'string' },
-          sourceSpanIds: { type: 'array', items: { type: 'string' } },
-          slides: {
-            type: 'array',
-            items: {
-              type: 'object',
-              properties: {
-                sourceSpanIds: { type: 'array', items: { type: 'string' } },
-                splitOffsets: { type: 'array', items: { type: 'integer' } }
-              },
-              required: ['sourceSpanIds'],
-              additionalProperties: false
-            }
+          required: ['proposedType', 'sourceSpanIds', 'slides'],
+          additionalProperties: false
+        }
+      },
+      warnings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            code: { type: 'string' },
+            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            explanation: { type: 'string' }
           },
-          repeatsDefinitionId: { type: 'string' }
-        },
-        required: ['proposedType', 'sourceSpanIds', 'slides'],
-        additionalProperties: false
+          required: ['code', 'sourceSpanIds', 'explanation'],
+          additionalProperties: false
+        }
       }
     },
-    warnings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          code: { type: 'string' },
-          sourceSpanIds: { type: 'array', items: { type: 'string' } },
-          explanation: { type: 'string' }
-        },
-        required: ['code', 'sourceSpanIds', 'explanation'],
-        additionalProperties: false
-      }
-    }
-  },
-  required: ['schemaVersion', 'sourceHash', 'taskVersion', 'sections', 'warnings'],
-  additionalProperties: false
+    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'sections', 'warnings'],
+    additionalProperties: false
+  }
 }
 
-const SLIDE_GROUPING_SCHEMA: GbnfCompatibleJsonSchema = {
-  type: 'object',
-  properties: {
-    schemaVersion: { type: 'integer' },
-    sourceHash: { type: 'string' },
-    taskVersion: { type: 'string' },
-    groups: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          sourceSpanIds: { type: 'array', items: { type: 'string' } },
-          rationale: { type: 'string' }
-        },
-        required: ['sourceSpanIds'],
-        additionalProperties: false
+function buildSlideGroupingSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      ...envelopeProperties(sourceHash),
+      groups: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            rationale: { type: 'string' }
+          },
+          required: ['sourceSpanIds'],
+          additionalProperties: false
+        }
+      },
+      warnings: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            code: { type: 'string' },
+            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            explanation: { type: 'string' }
+          },
+          required: ['code', 'sourceSpanIds', 'explanation'],
+          additionalProperties: false
+        }
       }
     },
-    warnings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          code: { type: 'string' },
-          sourceSpanIds: { type: 'array', items: { type: 'string' } },
-          explanation: { type: 'string' }
-        },
-        required: ['code', 'sourceSpanIds', 'explanation'],
-        additionalProperties: false
-      }
-    }
-  },
-  required: ['schemaVersion', 'sourceHash', 'taskVersion', 'groups', 'warnings'],
-  additionalProperties: false
+    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'groups', 'warnings'],
+    additionalProperties: false
+  }
 }
 
-const ANOMALY_CLASSIFICATION_SCHEMA: GbnfCompatibleJsonSchema = {
-  type: 'object',
-  properties: {
-    schemaVersion: { type: 'integer' },
-    sourceHash: { type: 'string' },
-    taskVersion: { type: 'string' },
-    anomalies: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          code: {
-            type: 'string',
-            enum: [
-              'duplicate_section',
-              'inconsistent_label',
-              'long_line',
-              'suspicious_gap',
-              'unknown'
-            ]
+function buildAnomalyClassificationSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      ...envelopeProperties(sourceHash),
+      anomalies: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            code: {
+              type: 'string',
+              enum: [
+                'duplicate_section',
+                'inconsistent_label',
+                'long_line',
+                'suspicious_gap',
+                'unknown'
+              ]
+            },
+            severity: { type: 'string', enum: ['info', 'warning'] },
+            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            explanation: { type: 'string' }
           },
-          severity: { type: 'string', enum: ['info', 'warning'] },
-          sourceSpanIds: { type: 'array', items: { type: 'string' } },
-          explanation: { type: 'string' }
-        },
-        required: ['code', 'severity', 'sourceSpanIds', 'explanation'],
-        additionalProperties: false
+          required: ['code', 'severity', 'sourceSpanIds', 'explanation'],
+          additionalProperties: false
+        }
       }
-    }
-  },
-  required: ['schemaVersion', 'sourceHash', 'taskVersion', 'anomalies'],
-  additionalProperties: false
+    },
+    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'anomalies'],
+    additionalProperties: false
+  }
 }
 
-const TAXONOMY_SUGGESTION_SCHEMA: GbnfCompatibleJsonSchema = {
-  type: 'object',
-  properties: {
-    schemaVersion: { type: 'integer' },
-    sourceHash: { type: 'string' },
-    taskVersion: { type: 'string' },
-    suggestions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          taxonomyId: { type: 'string' },
-          confidence: { type: 'number' },
-          evidenceSpanIds: { type: 'array', items: { type: 'string' } },
-          explanation: { type: 'string' }
-        },
-        required: ['taxonomyId', 'confidence', 'evidenceSpanIds'],
-        additionalProperties: false
+function buildTaxonomySuggestionSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      ...envelopeProperties(sourceHash),
+      suggestions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            taxonomyId: { type: 'string' },
+            confidence: { type: 'number' },
+            evidenceSpanIds: { type: 'array', items: { type: 'string' } },
+            explanation: { type: 'string' }
+          },
+          required: ['taxonomyId', 'confidence', 'evidenceSpanIds'],
+          additionalProperties: false
+        }
       }
-    }
-  },
-  required: ['schemaVersion', 'sourceHash', 'taskVersion', 'suggestions'],
-  additionalProperties: false
-}
-
-const TASK_JSON_SCHEMAS: Partial<Record<StructuredTaskId, GbnfCompatibleJsonSchema>> = {
-  'lyric-formatting': LYRIC_FORMATTING_SCHEMA,
-  'slide-grouping': SLIDE_GROUPING_SCHEMA,
-  'anomaly-classification': ANOMALY_CLASSIFICATION_SCHEMA,
-  'taxonomy-suggestion': TAXONOMY_SUGGESTION_SCHEMA
+    },
+    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'suggestions'],
+    additionalProperties: false
+  }
 }
 
 const FALLBACK_OBJECT_SCHEMA: GbnfCompatibleJsonSchema = {
   type: 'object'
 }
 
-export function getTaskJsonSchema(taskId: StructuredTaskId): GbnfCompatibleJsonSchema {
-  return TASK_JSON_SCHEMAS[taskId] ?? FALLBACK_OBJECT_SCHEMA
+export function getTaskJsonSchema(
+  taskId: StructuredTaskId,
+  sourceHash?: string
+): GbnfCompatibleJsonSchema {
+  switch (taskId) {
+    case 'lyric-formatting':
+      return buildLyricFormattingSchema(sourceHash)
+    case 'slide-grouping':
+      return buildSlideGroupingSchema(sourceHash)
+    case 'anomaly-classification':
+      return buildAnomalyClassificationSchema(sourceHash)
+    case 'taxonomy-suggestion':
+      return buildTaxonomySuggestionSchema(sourceHash)
+    default:
+      return FALLBACK_OBJECT_SCHEMA
+  }
 }

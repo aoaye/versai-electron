@@ -63,7 +63,8 @@ async function handle(message: HostToUtility): Promise<void> {
           taskId: message.taskId,
           prompt: message.prompt,
           input: message.input,
-          timeoutMs: message.timeoutMs
+          timeoutMs: message.timeoutMs,
+          maxOutputTokens: message.maxOutputTokens
         })
       )
       send({ type: 'result', runId: message.runId, rawJson })

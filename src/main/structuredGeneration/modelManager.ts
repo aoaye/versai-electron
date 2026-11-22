@@ -35,6 +35,7 @@ export interface StructuredGenerationInstallProgressEvent {
 export interface StructuredGenerationModelManagerOptions {
   rootDir: string
   slmModelsDir?: string
+  manifests?: StructuredGenerationModelManifest[]
   download?: StructuredGenerationDownloadFn
   onProgress?: (event: StructuredGenerationInstallProgressEvent) => void
   createRuntime?: (
@@ -53,6 +54,7 @@ const STATE_FILE = 'state.json'
 export class StructuredGenerationModelManager {
   private readonly rootDir: string
   private readonly slmModelsDir: string
+  private readonly manifests: StructuredGenerationModelManifest[]
   private readonly download: StructuredGenerationDownloadFn
   private readonly onProgress?: (event: StructuredGenerationInstallProgressEvent) => void
   private readonly createRuntime: (
@@ -66,11 +68,18 @@ export class StructuredGenerationModelManager {
   constructor(options: StructuredGenerationModelManagerOptions) {
     this.rootDir = options.rootDir
     this.slmModelsDir = options.slmModelsDir ?? join(this.rootDir, 'models')
+    this.manifests = options.manifests ?? STRUCTURED_GENERATION_MODEL_MANIFESTS
     this.download = options.download ?? defaultHttpDownload
     this.onProgress = options.onProgress
     this.createRuntime =
       options.createRuntime ??
       ((manifest, runtimeOptions) => createStructuredGenerationRuntime(manifest, runtimeOptions))
+  }
+
+  private resolveManifest(modelId: string): StructuredGenerationModelManifest | undefined {
+    return (
+      this.manifests.find((m) => m.id === modelId) ?? getStructuredGenerationModelManifest(modelId)
+    )
   }
 
   static async create(
@@ -121,14 +130,14 @@ export class StructuredGenerationModelManager {
   }
 
   getModelPath(modelId: string): string | undefined {
-    const manifest = getStructuredGenerationModelManifest(modelId)
+    const manifest = this.resolveManifest(modelId)
     if (!manifest || manifest.runtime === 'deterministic') return undefined
     const filename = manifest.filename ?? 'model.gguf'
     return join(this.slmModelsDir, modelId, filename)
   }
 
   async install(modelId: string): Promise<StructuredGenerationModelSnapshot> {
-    const manifest = getStructuredGenerationModelManifest(modelId)
+    const manifest = this.resolveManifest(modelId)
     if (!manifest) throw new Error(`Unknown structured-generation model: ${modelId}`)
 
     if (manifest.runtime === 'deterministic') {
@@ -206,7 +215,7 @@ export class StructuredGenerationModelManager {
   }
 
   private async loadRuntime(modelId: string): Promise<void> {
-    const manifest = getStructuredGenerationModelManifest(modelId)
+    const manifest = this.resolveManifest(modelId)
     if (!manifest) throw new Error(`Unknown structured-generation model: ${modelId}`)
     if (this.runtime) {
       await this.runtime.unload()
@@ -218,8 +227,11 @@ export class StructuredGenerationModelManager {
       throw new Error(`GGUF model weights not found for ${modelId} at ${modelPath ?? '<unknown>'}`)
     }
     const runtime = this.createRuntime(manifest, { modelPath })
-    await runtime.load()
-    await runtime.warm()
+    // Only lightweight built-in runtimes load in the main process; GGUF weights load inside the utilityProcess host.
+    if (manifest.runtime === 'deterministic') {
+      await runtime.load()
+      await runtime.warm()
+    }
     this.runtime = runtime
   }
 

@@ -67,16 +67,20 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
     const rawJson = await runtime.generate({
       taskId,
       prompt: { system: 'Return JSON', user: 'Analyze lyrics' },
-      input: {},
-      timeoutMs: 5000
+      input: { document: { hash: 'hash-123' } },
+      timeoutMs: 5000,
+      maxOutputTokens: 512
     })
 
-    expect(createGrammarForJsonSchema).toHaveBeenCalledWith(getTaskJsonSchema(taskId))
+    const expectedSchema = getTaskJsonSchema(taskId, 'hash-123')
+    expect(createGrammarForJsonSchema).toHaveBeenCalledWith(expectedSchema)
     expect(promptFn).toHaveBeenCalledWith(
       'Analyze lyrics',
       expect.objectContaining({
-        grammar: { schema: getTaskJsonSchema(taskId) },
-        stopOnAbortSignal: true
+        grammar: { schema: expectedSchema },
+        stopOnAbortSignal: true,
+        maxTokens: 512,
+        temperature: 0
       })
     )
     expect(JSON.parse(rawJson)).toEqual({ ok: true, taskId })

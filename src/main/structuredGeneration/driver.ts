@@ -95,6 +95,9 @@ export function preemptStructuredGenerationAuthoring(reason: string): void {
 
 export function setStructuredGenerationServiceRunActive(active: boolean): void {
   engine?.getGovernor().setServiceRunActive(active)
+  if (active && engine) {
+    void engine.getHost().unload()
+  }
 }
 
 export function resetStructuredGenerationForTests(): void {

@@ -118,11 +118,14 @@ export const taxonomySuggestionTask: StructuredTask<
   id: 'taxonomy-suggestion',
   version: TAXONOMY_SUGGESTION_TASK_VERSION,
   limits: { maxInputTokens: 1024, maxOutputTokens: 256, timeoutMs: 8_000 },
-  buildPrompt: (input) => ({
-    system:
-      'Suggest taxonomy IDs from the allowlist only. Provide confidence and evidence span IDs. Never invent labels, infer copyright/licence/doctrine/identity, or propose media generation.',
-    user: `Allowed: ${input.allowedTaxonomyIds.join(', ')}\nSource hash: ${input.document.hash}`
-  }),
+  buildPrompt: (input) => {
+    const atomLines = input.document.atoms.map((a) => `${a.id}: ${a.text}`).join('\n')
+    return {
+      system:
+        'Suggest taxonomy IDs from the allowlist only. Return JSON with schemaVersion=1, taskVersion="1.0.0", and sourceHash matching the input. Provide confidence (0..1) and evidenceSpanIds from the provided atom IDs. Never invent labels, infer copyright/licence/doctrine/identity, or propose media generation.',
+      user: `Allowed: ${input.allowedTaxonomyIds.join(', ')}\nSource hash: ${input.document.hash}\nAtoms:\n${atomLines}`
+    }
+  },
   validate: validateTaxonomySuggestionProposal
 }
 

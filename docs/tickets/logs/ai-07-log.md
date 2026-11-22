@@ -74,3 +74,17 @@
   - `tests/unit/structuredGeneration/llamaCppRuntime.test.ts` (6 tests)
   - `tests/unit/structuredGeneration/modelManagerDownload.test.ts` (2 tests)
   - `tests/unit/workspace/songEditorAiGating.test.tsx` (3 tests)
+
+## Implementation Review (Iteration 2 — Hardening Pass)
+
+**Date:** 2026-11-22  
+**Reviewer:** Independent `self` subagent (`55bfb82c-cdfb-4c70-81d0-24fa6e07b76f`)  
+**Verdict:** **PASS** (all 7 dimensions: UX, Correctness, Edge cases, Performance, Testing, Architecture, Consistency)
+
+### Hardening Changes Applied
+
+- **Deferred Main-Process Load & Live Service Eviction (`modelManager.ts`, `driver.ts`):** `StructuredGenerationModelManager.loadRuntime()` now verifies GGUF weight presence on disk without loading weights in the main process, deferring `node-llama-cpp` loading exclusively to `StructuredGenerationHost` in the `utilityProcess`. `setStructuredGenerationServiceRunActive(true)` unloads the utility host when a live service starts.
+- **Prompt, Grammar & Qwen3 Alignment (`taskJsonSchemas.ts`, `tasks/*.ts`, `llamaCppRuntime.ts`, `engine.ts`, `host.ts`, `utilityProtocol.ts`, `utilityEntry.ts`):** Constrained `schemaVersion: 1`, `taskVersion: "1.0.0"`, and `sourceHash` via `enum` in `getTaskJsonSchema(taskId, sourceHash)`, included lyric atoms in `taxonomySuggestionTask` and `anomalyClassificationTask` prompts, set `contextSize: 4096`, `temperature: 0`, `/no_think` system prefix, and forwarded `maxOutputTokens`.
+- **Verified GGUF URLs & SHA-256 Pins (`modelManifest.ts`):** Pinned `unsloth/Qwen3-0.6B-GGUF` (`396,705,472` bytes) and `unsloth/Qwen3-1.7B-GGUF` (`1,107,409,472` bytes) `Q4_K_M` URLs and SHA-256 digests so `installRawArtifact` enforces cryptographic integrity.
+- **Electron Packaging (`electron.vite.config.ts`, `electron-builder.yml`):** Externalized `node-llama-cpp` in Vite and unpacked `node_modules/node-llama-cpp/**/*` and `node_modules/@node-llama-cpp/**/*` in `asarUnpack`.
+- **Settings Disable Action (`GeneralSection.tsx`):** Added a `Disable` button to switch back to `deterministic-parser`.

@@ -18,6 +18,7 @@ export type HostToUtility =
       prompt: StructuredPrompt
       input: unknown
       timeoutMs: number
+      maxOutputTokens?: number
     }
   | { type: 'cancel'; runId: string }
   | { type: 'unload' }

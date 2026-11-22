@@ -22,7 +22,13 @@ export default defineConfig({
     build: {
       // optionalDependencies are not in the default externalize list.
       externalizeDeps: {
-        include: ['@huggingface/transformers', 'onnxruntime-node', 'onnxruntime-web', 'sharp']
+        include: [
+          '@huggingface/transformers',
+          'onnxruntime-node',
+          'onnxruntime-web',
+          'sharp',
+          'node-llama-cpp'
+        ]
       },
       rollupOptions: {
         input: {
@@ -46,7 +52,8 @@ export default defineConfig({
           '@huggingface/transformers',
           'onnxruntime-node',
           'onnxruntime-web',
-          'sharp'
+          'sharp',
+          'node-llama-cpp'
         ]
       }
     }

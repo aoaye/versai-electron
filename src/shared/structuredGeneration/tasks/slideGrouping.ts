@@ -77,7 +77,7 @@ export function buildSlideGroupingPrompt(input: SlideGroupingInput): {
   const lines = input.document.atoms.map((atom) => `${atom.id}: ${atom.text}`).join('\n')
   return {
     system:
-      'Propose semantic slide groups using source span IDs only. Do not set font sizes or claim fit without measurement.',
+      'Propose semantic slide groups using source span IDs only. Return JSON with schemaVersion=1, taskVersion="1.0.0", and sourceHash matching the input. Cover every source span ID exactly once in monotonic order. Do not set font sizes or claim fit without measurement.',
     user: `Source hash: ${input.document.hash}\nAtoms:\n${lines}`
   }
 }

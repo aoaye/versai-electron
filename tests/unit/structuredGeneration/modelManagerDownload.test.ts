@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StructuredGenerationModelManager } from '../../../src/main/structuredGeneration/modelManager'
+import {
+  getStructuredGenerationModelManifest,
+  STRUCTURED_GENERATION_MODEL_MANIFESTS
+} from '../../../src/main/structuredGeneration/modelManifest'
 import { DeterministicStructuredGenerationRuntime } from '../../../src/main/structuredGeneration/runtime/deterministicRuntime'
 
 describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', () => {
@@ -19,20 +24,34 @@ describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', 
     await rm(slmDir, { recursive: true, force: true })
   })
 
-  it('downloads GGUF artifact into slmModelsDir and passes modelPath to createRuntime', async () => {
+  it('downloads SHA-256-verified GGUF artifact into slmModelsDir and defers GGUF load to utility host', async () => {
+    const payload = Buffer.from('GGUF\x03\x00\x00\x00test-weights')
+    const sha256 = createHash('sha256').update(payload).digest('hex')
+    const baseManifest = getStructuredGenerationModelManifest('qwen3-1.7b')!
+    const manifests = STRUCTURED_GENERATION_MODEL_MANIFESTS.map((m) =>
+      m.id === 'qwen3-1.7b'
+        ? { ...baseManifest, packageBytes: payload.byteLength, packageSha256: sha256 }
+        : m
+    )
+
     const seenPaths: Array<string | undefined> = []
+    const slmLoadSpy = jest.fn(async () => {})
     const manager = await StructuredGenerationModelManager.create({
       rootDir,
       slmModelsDir: slmDir,
+      manifests,
       download: async (_url, destPath, onProgress) => {
         onProgress?.(0.5)
-        await writeFile(destPath, Buffer.from('GGUF\x03\x00\x00\x00test-weights'))
+        await writeFile(destPath, payload)
         onProgress?.(1)
       },
       createRuntime: (manifest, opts) => {
         seenPaths.push(opts?.modelPath)
-        expect(manifest.id).toBeDefined()
-        return new DeterministicStructuredGenerationRuntime()
+        const rt = new DeterministicStructuredGenerationRuntime()
+        if (manifest.runtime === 'llama-cpp-gguf') {
+          rt.load = slmLoadSpy
+        }
+        return rt
       }
     })
 
@@ -43,6 +62,7 @@ describe('StructuredGenerationModelManager GGUF download & activation (AI-07)', 
     const snapshot = await manager.activate('qwen3-1.7b')
     expect(snapshot.activeModelId).toBe('qwen3-1.7b')
     expect(seenPaths).toContain(expectedPath)
+    expect(slmLoadSpy).not.toHaveBeenCalled()
   })
 
   it('rejects non-GGUF downloads, cleans temp file, and emits error progress', async () => {

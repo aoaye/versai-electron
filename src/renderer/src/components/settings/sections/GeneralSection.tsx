@@ -340,9 +340,23 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             </p>
           </div>
           {slmSnapshot?.activeModelId ? (
-            <Badge variant="neutral" className="text-[10px]">
-              {slmSnapshot.activeModelId}
-            </Badge>
+            <div className="flex items-center gap-xs">
+              <Badge variant="neutral" className="text-[10px]">
+                {slmSnapshot.activeModelId}
+              </Badge>
+              {slmSnapshot.activeModelId !== 'deterministic-parser' ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-auto min-h-0 px-xs py-3xs text-[10px]"
+                  disabled={slmBusyModelId !== null}
+                  onClick={() => void handleInstallOrActivateSlm('deterministic-parser', true)}
+                >
+                  Disable
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
         <div

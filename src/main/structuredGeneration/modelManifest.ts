@@ -43,7 +43,9 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     approvedTasks: tasksForModel(decisionManifest.minimumTier.modelId),
     filename: 'Qwen3-0.6B-Q4_K_M.gguf',
     downloadUrl:
-      'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true'
+      'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf?download=true',
+    packageSha256: 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',
+    packageBytes: 396705472
   },
   {
     id: decisionManifest.balancedTier.modelId,
@@ -56,7 +58,9 @@ export const STRUCTURED_GENERATION_MODEL_MANIFESTS: StructuredGenerationModelMan
     approvedTasks: tasksForModel(decisionManifest.balancedTier.modelId),
     filename: 'Qwen3-1.7B-Q4_K_M.gguf',
     downloadUrl:
-      'https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true'
+      'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true',
+    packageSha256: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
+    packageBytes: 1107409472
   },
   {
     id: 'deterministic-parser',

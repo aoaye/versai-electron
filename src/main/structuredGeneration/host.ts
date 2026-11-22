@@ -82,6 +82,7 @@ export class StructuredGenerationHost {
     prompt: StructuredPrompt
     input: unknown
     timeoutMs: number
+    maxOutputTokens?: number
     signal?: AbortSignal
   }): Promise<string> {
     if (this.phase !== 'ready') {
@@ -139,6 +140,7 @@ export class StructuredGenerationHost {
     prompt: StructuredPrompt
     input: unknown
     timeoutMs: number
+    maxOutputTokens?: number
     signal?: AbortSignal
   }): Promise<string> {
     const child = this.child
@@ -178,7 +180,8 @@ export class StructuredGenerationHost {
         taskId: options.taskId,
         prompt: options.prompt,
         input: options.input,
-        timeoutMs: options.timeoutMs
+        timeoutMs: options.timeoutMs,
+        maxOutputTokens: options.maxOutputTokens
       })
     })
   }
