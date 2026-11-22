@@ -23,7 +23,7 @@ export const ToolbarGroup: React.FC<ToolbarGroupProps> = ({
     <div
       role="group"
       className={cn(
-        'inline-flex items-center rounded-pill border border-border-subtle bg-background-secondary/80 p-3xs gap-4xs select-none shrink-0',
+        'inline-flex items-center rounded-pill border border-border-subtle bg-background-secondary/80 p-3xs gap-4xs select-none shrink-0 [&>button]:rounded-pill',
         className
       )}
       {...props}

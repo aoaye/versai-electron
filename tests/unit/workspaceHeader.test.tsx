@@ -247,4 +247,31 @@ describe('WorkspaceHeader', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog', { name: 'Countdown Timer' })).not.toBeInTheDocument()
   })
+
+  it('applies concentric rounded-pill geometry to View toolbar controls (UI-16)', async () => {
+    const user = userEvent.setup()
+    render(
+      <WorkspaceHeader
+        {...baseProps}
+        workspacePresentPanelIds={['library', 'service']}
+        onSelectWorkspacePanel={jest.fn()}
+        onApplyBuiltinWorkflowPreset={jest.fn()}
+        onSaveWorkflowPreset={jest.fn()}
+      />
+    )
+
+    await user.click(screen.getByTestId('toolbar-category-view'))
+
+    expect(screen.getByTestId('workspace-layouts-menu').className).toContain('rounded-pill')
+    expect(screen.getByTestId('workspace-panels-menu').className).toContain('rounded-pill')
+    expect(
+      screen.getByRole('button', { name: 'Toggle Output Preview panel visibility' }).className
+    ).toContain('rounded-pill')
+    expect(screen.getByRole('button', { name: 'Toggle Editor Focus' }).className).toContain(
+      'rounded-pill'
+    )
+    expect(
+      screen.getByRole('button', { name: 'Worship Service Countdown Timer' }).className
+    ).toContain('rounded-pill')
+  })
 })
