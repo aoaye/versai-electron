@@ -90,6 +90,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['templates', 'order of service']
   },
   {
+    id: 'local-ai-assistant',
+    section: 'general',
+    label: 'Local AI Assistant',
+    keywords: ['slm', 'qwen', 'llama', 'song authoring', 'structured generation', 'ai']
+  },
+  {
     id: 'account-plan',
     section: 'account',
     label: 'Plan & entitlement status',

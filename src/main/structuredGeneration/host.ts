@@ -56,7 +56,8 @@ export class StructuredGenerationHost {
   async ensureLoaded(
     modelId: string,
     runtimeId: string,
-    runtime: StructuredGenerationRuntimeAdapter
+    runtime: StructuredGenerationRuntimeAdapter,
+    modelPath?: string
   ): Promise<void> {
     if (this.loadedModelId === modelId && this.phase === 'ready') return
     await this.unload()
@@ -72,7 +73,7 @@ export class StructuredGenerationHost {
       this.phase = 'ready'
       return
     }
-    await this.startUtility(modelId, runtimeId)
+    await this.startUtility(modelId, runtimeId, modelPath)
   }
 
   async generate(options: {
@@ -81,6 +82,7 @@ export class StructuredGenerationHost {
     prompt: StructuredPrompt
     input: unknown
     timeoutMs: number
+    maxOutputTokens?: number
     signal?: AbortSignal
   }): Promise<string> {
     if (this.phase !== 'ready') {
@@ -138,6 +140,7 @@ export class StructuredGenerationHost {
     prompt: StructuredPrompt
     input: unknown
     timeoutMs: number
+    maxOutputTokens?: number
     signal?: AbortSignal
   }): Promise<string> {
     const child = this.child
@@ -177,12 +180,17 @@ export class StructuredGenerationHost {
         taskId: options.taskId,
         prompt: options.prompt,
         input: options.input,
-        timeoutMs: options.timeoutMs
+        timeoutMs: options.timeoutMs,
+        maxOutputTokens: options.maxOutputTokens
       })
     })
   }
 
-  private async startUtility(modelId: string, runtimeId: string): Promise<void> {
+  private async startUtility(
+    modelId: string,
+    runtimeId: string,
+    modelPath?: string
+  ): Promise<void> {
     const fork = this.options.fork
     if (!fork) throw new Error('Structured-generation utility fork is not available')
     const modulePath =
@@ -230,7 +238,7 @@ export class StructuredGenerationHost {
           this.pending.delete(runId)
         }
       })
-      child.postMessage({ type: 'load', modelId, runtime: runtimeId })
+      child.postMessage({ type: 'load', modelId, runtime: runtimeId, modelPath })
     })
   }
 

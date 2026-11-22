@@ -39,6 +39,11 @@ import {
   type PersistedSongStructure
 } from '../../../../shared/songModel'
 import { ARRANGEMENT_CODE } from '../../../../shared/lyrics/parseLyricsIntoSections'
+import {
+  isSlmRuntimeInstalledAndActive,
+  isSongAuthoringTaskEnabled
+} from '../../../../shared/structuredGeneration/modelCapabilities'
+import type { StructuredGenerationModelSnapshot } from '../../../../shared/structuredGeneration/ipcTypes'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { KeyboardScopeHandlers } from '../../keyboard/scope'
 
@@ -119,6 +124,37 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const [bulkLyricsDraft, setBulkLyricsDraft] = useState('')
     const [bulkDraftSyncEpoch, setBulkDraftSyncEpoch] = useState(0)
     const bulkTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+    const [slmSnapshot, setSlmSnapshot] = useState<StructuredGenerationModelSnapshot | null>(null)
+
+    useEffect(() => {
+      let cancelled = false
+      const refreshModels = async (): Promise<void> => {
+        try {
+          const res = await window.api?.structuredGeneration?.listModels?.()
+          if (!cancelled && res?.success && res.data) {
+            setSlmSnapshot(res.data)
+          }
+        } catch {
+          // Keep SLM tools gated if model query fails
+        }
+      }
+      void refreshModels()
+      const unsub = window.api?.structuredGeneration?.onInstallProgress?.((evt) => {
+        if (evt.phase === 'installed' || evt.phase === 'active') {
+          void refreshModels()
+        }
+      })
+      return () => {
+        cancelled = true
+        unsub?.()
+      }
+    }, [])
+
+    const slmReady = isSlmRuntimeInstalledAndActive(slmSnapshot)
+    const canStructureLyrics = isSongAuthoringTaskEnabled(slmSnapshot, 'lyric-formatting')
+    const canCoachProjection = isSongAuthoringTaskEnabled(slmSnapshot, 'slide-grouping')
+    const canCheckAnomalies = isSongAuthoringTaskEnabled(slmSnapshot, 'anomaly-classification')
+    const canSuggestThemes = isSongAuthoringTaskEnabled(slmSnapshot, 'taxonomy-suggestion')
 
     const doc = history.document
     const structureProposal = useLyricStructureProposal(doc)
@@ -667,8 +703,14 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled
-                title="Requires local neural runtime (disabled in this build)"
+                disabled={!canStructureLyrics}
+                title={
+                  canStructureLyrics
+                    ? 'Propose verse/chorus structure with Local AI Assistant'
+                    : slmReady
+                      ? 'Requires Qwen3-1.7B in Settings → General → Local AI Assistant'
+                      : 'Install Local AI Assistant in Settings to enable'
+                }
                 isLoading={structureProposal.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void structureProposal.runStructure()}
@@ -680,8 +722,14 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled
-                title="Requires local neural runtime (disabled in this build)"
+                disabled={!canCoachProjection}
+                title={
+                  canCoachProjection
+                    ? 'Coach slide breaks with Local AI Assistant'
+                    : slmReady
+                      ? 'Requires Qwen3-1.7B in Settings → General → Local AI Assistant'
+                      : 'Install Local AI Assistant in Settings to enable'
+                }
                 isLoading={slideGroupingProposal.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void slideGroupingProposal.runCoach()}
@@ -693,8 +741,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled
-                title="Requires local neural runtime (disabled in this build)"
+                disabled={!canCheckAnomalies}
+                title={
+                  canCheckAnomalies
+                    ? 'Check lyric anomalies with Local AI Assistant'
+                    : 'Install Local AI Assistant in Settings to enable'
+                }
                 isLoading={anomalyReview.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void anomalyReview.runScan()}
@@ -706,14 +758,23 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                 variant="secondary"
                 size="sm"
                 className="h-auto min-h-0 text-[10px]"
-                disabled
-                title="Requires local neural runtime (disabled in this build)"
+                disabled={!canSuggestThemes}
+                title={
+                  canSuggestThemes
+                    ? 'Suggest song themes with Local AI Assistant'
+                    : 'Install Local AI Assistant in Settings to enable'
+                }
                 isLoading={taxonomySuggestion.state.phase === 'running'}
                 leftIcon={<Sparkle size={12} weight="bold" />}
                 onClick={() => void taxonomySuggestion.runSuggest()}
               >
                 Suggest themes
               </Button>
+              {!slmReady ? (
+                <span className="text-[10px] text-text-muted">
+                  Install Local AI Assistant in Settings to enable AI tools.
+                </span>
+              ) : null}
               {SECTION_OPTIONS.map((opt) => (
                 <Button
                   key={opt.type}

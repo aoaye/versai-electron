@@ -26,6 +26,8 @@ asarUnpack:
   - node_modules/onnxruntime-web/**/*
   - node_modules/sherpa-onnx-*/**/*
   - node_modules/sharp/**/*
+  - node_modules/node-llama-cpp/**/*
+  - node_modules/@node-llama-cpp/**/*
   - out/main/transcriptionUtility.js
   - out/main/structuredGenerationUtility.js
   - out/main/embeddingUtility.js

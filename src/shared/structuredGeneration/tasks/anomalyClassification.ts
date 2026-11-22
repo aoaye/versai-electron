@@ -108,6 +108,7 @@ export const anomalyClassificationTask: StructuredTask<
   version: ANOMALY_CLASSIFICATION_TASK_VERSION,
   limits: { maxInputTokens: 2048, maxOutputTokens: 512, timeoutMs: 10_000 },
   buildPrompt: (input) => {
+    const atomLines = input.document.atoms.map((a) => `${a.id}: ${a.text}`).join('\n')
     const candidateLines =
       input.ambiguousCandidates
         ?.map(
@@ -117,8 +118,8 @@ export const anomalyClassificationTask: StructuredTask<
         .join('\n') ?? 'none'
     return {
       system:
-        'Classify lyric anomalies from a closed code set. Explain only; never suggest lyric repairs, merges, or deletions.',
-      user: `Source hash: ${input.document.hash}\nAmbiguous candidates:\n${candidateLines}`
+        'Classify lyric anomalies from the closed code set. Return JSON with schemaVersion=1, taskVersion="1.0.0", and sourceHash matching the input. Reference only known atom span IDs; never suggest lyric repairs, merges, or deletions.',
+      user: `Source hash: ${input.document.hash}\nAtoms:\n${atomLines}\nAmbiguous candidates:\n${candidateLines}`
     }
   },
   validate: validateAnomalyClassificationProposal

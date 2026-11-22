@@ -6,8 +6,10 @@ import type {
   StructuredGenerationResult,
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
+import { getElectronUtilityFork } from '../ml/utilityProcessHost'
 import type { StructuredGenerationInstallProgressEvent } from './modelManager'
 import { LocalStructuredGenerationEngineImpl } from './engine'
+import { resolveStructuredGenerationUtilityPath, StructuredGenerationHost } from './host'
 import { StructuredGenerationModelManager } from './modelManager'
 
 let managerPromise: Promise<StructuredGenerationModelManager> | null = null
@@ -15,6 +17,10 @@ let engine: LocalStructuredGenerationEngineImpl | null = null
 
 function structuredGenerationRoot(): string {
   return join(app.getPath('userData'), 'structured-generation')
+}
+
+function structuredGenerationSlmDir(): string {
+  return join(app.getPath('userData'), 'models', 'slm')
 }
 
 function broadcastProgress(event: StructuredGenerationInstallProgressEvent): void {
@@ -27,6 +33,7 @@ export async function getStructuredGenerationModelManager(): Promise<StructuredG
   if (!managerPromise) {
     managerPromise = StructuredGenerationModelManager.create({
       rootDir: structuredGenerationRoot(),
+      slmModelsDir: structuredGenerationSlmDir(),
       onProgress: broadcastProgress
     })
   }
@@ -36,7 +43,11 @@ export async function getStructuredGenerationModelManager(): Promise<StructuredG
 export async function getStructuredGenerationEngine(): Promise<LocalStructuredGenerationEngineImpl> {
   if (!engine) {
     const modelManager = await getStructuredGenerationModelManager()
-    engine = new LocalStructuredGenerationEngineImpl({ modelManager })
+    const fork = getElectronUtilityFork(resolveStructuredGenerationUtilityPath(__dirname))
+    engine = new LocalStructuredGenerationEngineImpl({
+      modelManager,
+      host: new StructuredGenerationHost({ fork })
+    })
   }
   return engine
 }
@@ -84,6 +95,9 @@ export function preemptStructuredGenerationAuthoring(reason: string): void {
 
 export function setStructuredGenerationServiceRunActive(active: boolean): void {
   engine?.getGovernor().setServiceRunActive(active)
+  if (active && engine) {
+    void engine.getHost().unload()
+  }
 }
 
 export function resetStructuredGenerationForTests(): void {

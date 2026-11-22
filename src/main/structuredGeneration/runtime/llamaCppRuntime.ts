@@ -1,0 +1,209 @@
+import { existsSync } from 'node:fs'
+import { getTaskJsonSchema } from '../../../shared/structuredGeneration/taskJsonSchemas'
+import { StructuredGenerationError } from '../../../shared/structuredGeneration/errors'
+import type {
+  StructuredGenerationRuntimeAdapter,
+  StructuredGenerationRuntimeRequest
+} from './types'
+
+export interface LlamaCppGrammarLike {
+  readonly [key: string]: unknown
+}
+
+export interface LlamaCppSessionLike {
+  prompt: (
+    prompt: string,
+    options?: {
+      grammar?: LlamaCppGrammarLike
+      signal?: AbortSignal
+      stopOnAbortSignal?: boolean
+      maxTokens?: number
+      temperature?: number
+    }
+  ) => Promise<string>
+  dispose?: (options?: { disposeSequence?: boolean }) => void
+}
+
+export interface LlamaCppContextLike {
+  getSequence: () => unknown
+  dispose: () => Promise<void>
+}
+
+export interface LlamaCppModelLike {
+  createContext: (options?: { contextSize?: number }) => Promise<LlamaCppContextLike>
+  dispose: () => Promise<void>
+}
+
+export interface LlamaCppInstanceLike {
+  loadModel: (options: { modelPath: string }) => Promise<LlamaCppModelLike>
+  createGrammarForJsonSchema: (schema: unknown) => Promise<LlamaCppGrammarLike>
+  dispose?: () => Promise<void>
+}
+
+export interface LlamaCppModuleLike {
+  getLlama: () => Promise<LlamaCppInstanceLike>
+  LlamaChatSession: new (options: {
+    contextSequence: unknown
+    systemPrompt?: string
+  }) => LlamaCppSessionLike
+}
+
+export interface LlamaCppRuntimeOptions {
+  modelId: string
+  modelPath: string
+  runtimeVersion?: string
+  loadModule?: () => Promise<LlamaCppModuleLike>
+}
+
+async function defaultLoadLlamaModule(): Promise<LlamaCppModuleLike> {
+  return (await import('node-llama-cpp')) as unknown as LlamaCppModuleLike
+}
+
+export class LlamaCppStructuredGenerationRuntime implements StructuredGenerationRuntimeAdapter {
+  readonly id: string
+  readonly runtimeVersion: string
+  private readonly modelPath: string
+  private readonly loadModule: () => Promise<LlamaCppModuleLike>
+
+  private module: LlamaCppModuleLike | null = null
+  private llama: LlamaCppInstanceLike | null = null
+  private model: LlamaCppModelLike | null = null
+  private context: LlamaCppContextLike | null = null
+  private activeAbortController: AbortController | null = null
+
+  constructor(options: LlamaCppRuntimeOptions) {
+    this.id = `llama-cpp-gguf:${options.modelId}`
+    this.runtimeVersion = options.runtimeVersion ?? 'node-llama-cpp-3.x'
+    this.modelPath = options.modelPath
+    this.loadModule = options.loadModule ?? defaultLoadLlamaModule
+  }
+
+  async load(): Promise<void> {
+    if (this.context && this.model && this.llama) return
+    if (!this.modelPath || !existsSync(this.modelPath)) {
+      throw new StructuredGenerationError(
+        'MODEL_NOT_ACTIVE',
+        `GGUF model file not found at ${this.modelPath || '<empty>'}`
+      )
+    }
+
+    const mod = await this.loadModule()
+    const llama = await mod.getLlama()
+    const model = await llama.loadModel({ modelPath: this.modelPath })
+    const context = await model.createContext({ contextSize: 4096 })
+
+    this.module = mod
+    this.llama = llama
+    this.model = model
+    this.context = context
+  }
+
+  async warm(): Promise<void> {
+    if (!this.context || !this.model || !this.llama) {
+      await this.load()
+    }
+  }
+
+  async generate(request: StructuredGenerationRuntimeRequest): Promise<string> {
+    if (!this.context || !this.llama || !this.module) {
+      await this.load()
+    }
+    const llama = this.llama
+    const context = this.context
+    const mod = this.module
+    if (!llama || !context || !mod) {
+      throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
+    }
+
+    const controller = new AbortController()
+    this.activeAbortController = controller
+
+    const onExternalAbort = (): void => {
+      controller.abort(request.signal?.reason)
+    }
+    if (request.signal) {
+      if (request.signal.aborted) {
+        this.activeAbortController = null
+        throw new StructuredGenerationError('CANCELLED', 'Run cancelled')
+      }
+      request.signal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+
+    const timeout = setTimeout(() => {
+      controller.abort(new StructuredGenerationError('TIMEOUT', 'Structured generation timed out'))
+    }, request.timeoutMs)
+
+    const sequence = context.getSequence()
+    const systemPrompt = request.prompt.system.startsWith('/no_think')
+      ? request.prompt.system
+      : `/no_think\n${request.prompt.system}`
+    const session = new mod.LlamaChatSession({
+      contextSequence: sequence,
+      systemPrompt
+    })
+
+    try {
+      const sourceHash = extractInputSourceHash(request.input)
+      const schema = getTaskJsonSchema(request.taskId, sourceHash)
+      const grammar = await llama.createGrammarForJsonSchema(schema)
+      const raw = await session.prompt(request.prompt.user, {
+        grammar,
+        signal: controller.signal,
+        stopOnAbortSignal: true,
+        maxTokens: request.maxOutputTokens,
+        temperature: 0
+      })
+      return raw.trim()
+    } catch (error) {
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason
+        if (reason instanceof StructuredGenerationError) throw reason
+        throw new StructuredGenerationError('CANCELLED', 'Structured generation aborted')
+      }
+      throw error
+    } finally {
+      clearTimeout(timeout)
+      request.signal?.removeEventListener('abort', onExternalAbort)
+      if (this.activeAbortController === controller) {
+        this.activeAbortController = null
+      }
+      session.dispose?.({ disposeSequence: true })
+    }
+  }
+
+  async cancel(): Promise<void> {
+    this.activeAbortController?.abort(new StructuredGenerationError('CANCELLED', 'Run cancelled'))
+  }
+
+  async unload(): Promise<void> {
+    await this.cancel()
+    const ctx = this.context
+    const mdl = this.model
+    const ll = this.llama
+    this.context = null
+    this.model = null
+    this.llama = null
+    this.module = null
+    if (ctx) {
+      await ctx.dispose().catch(() => {})
+    }
+    if (mdl) {
+      await mdl.dispose().catch(() => {})
+    }
+    if (ll?.dispose) {
+      await ll.dispose().catch(() => {})
+    }
+  }
+}
+
+function extractInputSourceHash(input: unknown): string | undefined {
+  if (!input || typeof input !== 'object') return undefined
+  const record = input as Record<string, unknown>
+  if (typeof record.sourceHash === 'string' && record.sourceHash) return record.sourceHash
+  const doc = record.document
+  if (doc && typeof doc === 'object') {
+    const hash = (doc as Record<string, unknown>).hash
+    if (typeof hash === 'string' && hash) return hash
+  }
+  return undefined
+}

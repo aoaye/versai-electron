@@ -5,6 +5,7 @@ export interface StructuredGenerationRuntimeRequest {
   prompt: StructuredPrompt
   input: unknown
   timeoutMs: number
+  maxOutputTokens?: number
   signal?: AbortSignal
 }
 
