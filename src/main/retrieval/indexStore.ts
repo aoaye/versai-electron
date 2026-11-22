@@ -173,6 +173,18 @@ function commitEmbeddingIndex(input: {
     for (let rowOffset = 0; rowOffset < input.canonicalTextIds.length; rowOffset += 1) {
       const canonicalTextId = input.canonicalTextIds[rowOffset]
       if (!canonicalTextId) continue
+      // Ensure precomputed WEB artifact verse IDs (e.g. "GEN.1.1") satisfy the
+      // embedding_entries -> canonical_texts FK even before a WEB translation pack
+      // has populated canonical_texts.
+      tx.insert(schema.canonicalTexts)
+        .values({
+          id: canonicalTextId,
+          normalizedText: '',
+          searchText: '',
+          contentHash: `canonical-verse:${canonicalTextId}`
+        })
+        .onConflictDoNothing()
+        .run()
       tx.insert(schema.embeddingEntries)
         .values({
           indexId: id,
