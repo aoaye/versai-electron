@@ -72,6 +72,19 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['advanced', 'advanced mode', 'production', 'topology', 'diagnostics', 'power user']
   },
   {
+    id: 'system-performance-mode',
+    section: 'general',
+    label: 'System Performance Mode',
+    keywords: [
+      'system performance',
+      'performance mode',
+      'quality',
+      'low power',
+      'balanced',
+      'slm polish'
+    ]
+  },
+  {
     id: 'recent-projects',
     section: 'general',
     label: 'Recent Services',

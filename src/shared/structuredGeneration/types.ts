@@ -15,6 +15,7 @@ export type StructuredTaskId =
   | 'note-chunk-draft'
   | 'note-sermon-consolidate'
   | 'note-service-organize'
+  | 'transcript-display-polish'
 
 export interface TaskLimits {
   maxInputTokens: number

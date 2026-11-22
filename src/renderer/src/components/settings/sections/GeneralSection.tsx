@@ -36,7 +36,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     customTemplates,
     advancedMode,
     presentationMode,
-    promptBeforeAutoStartService
+    promptBeforeAutoStartService,
+    performanceMode
   } = useSettingsStore()
 
   const [resolvedDefaultDir, setResolvedDefaultDir] = useState<string>('')
@@ -223,6 +224,26 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         onCheckedChange={(checked) => updateSettings({ advancedMode: checked })}
         testId="settings-advanced-mode-toggle"
       />
+
+      <SettingsRow id="system-performance-mode" visible={show('system-performance-mode')}>
+        <SettingsFieldLabel
+          label="System Performance Mode"
+          tooltip="Quality runs Dual-Pass ASR + Local AI display polish; Balanced runs Dual-Pass ASR; Low Power runs single-pass streaming ASR."
+        />
+        <SegmentedControl
+          aria-label="System performance mode"
+          className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={performanceMode}
+          onChange={(value) =>
+            updateSettings({ performanceMode: value as 'quality' | 'balanced' | 'low-power' })
+          }
+          items={[
+            { id: 'quality', label: 'Quality' },
+            { id: 'balanced', label: 'Balanced' },
+            { id: 'low-power', label: 'Low Power' }
+          ]}
+        />
+      </SettingsRow>
 
       <SettingsRow id="recent-projects" visible={show('recent-projects')}>
         <div className="flex justify-between items-center">

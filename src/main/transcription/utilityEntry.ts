@@ -127,6 +127,10 @@ async function handle(message: HostToUtility): Promise<void> {
       await activeEngine?.updateContext?.(message.context)
       return
     }
+    if (message.type === 'set-performance-mode') {
+      activeEngine?.setPerformanceMode?.(message.performanceMode)
+      return
+    }
     if (message.type === 'ml-lock-ack') {
       const resolve = ackResolve
       ackResolve = null

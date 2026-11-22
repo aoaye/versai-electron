@@ -49,6 +49,7 @@ export type LiveTranscriptionBackendId = (typeof LIVE_TRANSCRIPTION_BACKENDS)[nu
 export type TranscriptionPolicy = 'windowed' | 'vad-gated-decode-once'
 export type HypothesisKind = 'partial' | 'final'
 export type TranscriptionPhase = 'idle' | 'loading' | 'ready' | 'running' | 'error'
+export type SystemPerformanceMode = 'quality' | 'balanced' | 'low-power'
 
 export interface TranscriptionConfig {
   sampleRate: number
@@ -63,6 +64,7 @@ export interface TranscriptionConfig {
   stabilizationPolicyId: StabilizationPolicyId
   consumerTier: LiveAsrConsumerTier
   retrievalDelayMs: number
+  performanceMode?: SystemPerformanceMode
 }
 
 export interface TranscriptionHypothesis {
@@ -106,6 +108,8 @@ export interface TranscriptionEngine {
   resetBuffer?(): void
   /** Apply biasing context when `capabilities.contextPrompt` (or similar) is supported. */
   updateContext?(context: TranscriptionContext): Promise<void>
+  /** Update unified system performance mode dynamically (AI-14). */
+  setPerformanceMode?(mode: SystemPerformanceMode): void
   onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void
   stop(): Promise<void>
 }
@@ -171,6 +175,7 @@ export function defaultTranscriptionConfig(
     hypothesisContract: partial?.hypothesisContract ?? base.hypothesisContract,
     stabilizationPolicyId: partial?.stabilizationPolicyId ?? base.stabilizationPolicyId,
     consumerTier: partial?.consumerTier ?? base.consumerTier,
-    retrievalDelayMs: partial?.retrievalDelayMs ?? base.retrievalDelayMs
+    retrievalDelayMs: partial?.retrievalDelayMs ?? base.retrievalDelayMs,
+    performanceMode: partial?.performanceMode ?? 'balanced'
   }
 }

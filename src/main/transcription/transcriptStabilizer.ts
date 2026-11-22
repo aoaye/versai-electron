@@ -5,11 +5,14 @@ import {
   type StabilizedTranscriptSnapshot,
   type StabilizerOptions
 } from '../../shared/transcriptStabilization'
+import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
 import { capitalizeEnglish } from './normalizeEnglish'
 import { createAlignAttStubPolicy } from './policies/alignAttStub'
 import { createLocalAgreement2Policy, type StabilizationPolicy } from './policies/localAgreement2'
 import { createStreamingDirectPolicy } from './policies/streamingDirect'
 import { SlidingWindowHypothesisNormalizer } from './slidingWindowMerger'
+
+const MAX_POLISHED_SEGMENTS = 32
 
 export class TranscriptStabilizer {
   private policy: StabilizationPolicy
@@ -17,6 +20,8 @@ export class TranscriptStabilizer {
   private readonly retrievalDelayMs: number
   private readonly slidingWindowMerger: SlidingWindowHypothesisNormalizer
   private snapshot: StabilizedTranscriptSnapshot
+  private rawCommitted = ''
+  private readonly polishedSegments: Array<{ raw: string; polished: string }> = []
 
   constructor(options: StabilizerOptions = {}) {
     this.stripFillers = options.stripFillers === true
@@ -33,6 +38,8 @@ export class TranscriptStabilizer {
   reset(): StabilizedTranscriptSnapshot {
     this.policy.reset()
     this.slidingWindowMerger.reset()
+    this.rawCommitted = ''
+    this.polishedSegments.length = 0
     this.snapshot = emptyStabilizedSnapshot(this.policy.id)
     return this.snapshot
   }
@@ -48,19 +55,71 @@ export class TranscriptStabilizer {
     const normalizedText = this.normalizeHypothesisText(hypothesis)
     const result = this.policy.ingest(normalizedText, hypothesis.kind)
     if (result.skip) return null
-    const committedText = capitalizeEnglish(result.committedText)
+    const rawCommitted = capitalizeEnglish(result.committedText)
     const provisionalTail = result.provisionalTail
-    const previousCommitted = this.snapshot.display.committedText
+    const previousCommitted = this.rawCommitted
     const revision =
-      committedText !== previousCommitted ? { previousCommitted, committedText } : null
+      rawCommitted !== previousCommitted ? { previousCommitted, committedText: rawCommitted } : null
+    this.rawCommitted = rawCommitted
+
+    const displayCommitted = this.buildPolishedDisplay(rawCommitted)
 
     this.snapshot = {
-      display: { committedText, provisionalTail },
-      retrieval: { committedText: this.retrievalCommittedText(committedText) },
+      display: { committedText: displayCommitted, provisionalTail },
+      retrieval: { committedText: this.retrievalCommittedText(rawCommitted) },
       revision,
       policyId: this.policy.id
     }
     return this.snapshot
+  }
+
+  /**
+   * Apply verified display-only polish to a committed segment without altering
+   * `retrieval.committedText` or emitting a retrieval/archive revision (AI-14).
+   */
+  applyDisplayPolish(
+    rawSegment: string,
+    polishedSegment: string
+  ): StabilizedTranscriptSnapshot | null {
+    const rawTrimmed = rawSegment.trim()
+    const polishedTrimmed = polishedSegment.trim()
+    if (!rawTrimmed || !polishedTrimmed || rawTrimmed === polishedTrimmed) return null
+    if (!this.rawCommitted || !this.rawCommitted.includes(rawTrimmed)) return null
+    if (!validateDisplayPolishDiff(rawTrimmed, polishedTrimmed).ok) return null
+
+    const existingIdx = this.polishedSegments.findIndex((s) => s.raw === rawTrimmed)
+    if (existingIdx >= 0) {
+      this.polishedSegments[existingIdx] = { raw: rawTrimmed, polished: polishedTrimmed }
+    } else {
+      if (this.polishedSegments.length >= MAX_POLISHED_SEGMENTS) {
+        this.polishedSegments.shift()
+      }
+      this.polishedSegments.push({ raw: rawTrimmed, polished: polishedTrimmed })
+    }
+
+    const displayCommitted = this.buildPolishedDisplay(this.rawCommitted)
+    if (displayCommitted === this.snapshot.display.committedText) return null
+
+    this.snapshot = {
+      ...this.snapshot,
+      display: {
+        ...this.snapshot.display,
+        committedText: displayCommitted
+      },
+      revision: null
+    }
+    return this.snapshot
+  }
+
+  private buildPolishedDisplay(rawCommitted: string): string {
+    if (!rawCommitted || this.polishedSegments.length === 0) return rawCommitted
+    let out = rawCommitted
+    for (const seg of this.polishedSegments) {
+      if (out.includes(seg.raw)) {
+        out = out.replace(seg.raw, seg.polished)
+      }
+    }
+    return out
   }
 
   private normalizeHypothesisText(hypothesis: TranscriptionHypothesis): string {
@@ -70,9 +129,9 @@ export class TranscriptStabilizer {
     return hypothesis.text
   }
 
-  private retrievalCommittedText(displayCommitted: string): string {
+  private retrievalCommittedText(rawCommitted: string): string {
     void this.retrievalDelayMs
-    return displayCommitted
+    return rawCommitted
   }
 }
 

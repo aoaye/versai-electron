@@ -7,6 +7,7 @@ import type {
   StructuredTaskId
 } from '../../shared/structuredGeneration/types'
 import { getElectronUtilityFork } from '../ml/utilityProcessHost'
+import { getAppSettings } from '../store'
 import type { StructuredGenerationInstallProgressEvent } from './modelManager'
 import { LocalStructuredGenerationEngineImpl } from './engine'
 import { resolveStructuredGenerationUtilityPath, StructuredGenerationHost } from './host'
@@ -95,7 +96,7 @@ export function preemptStructuredGenerationAuthoring(reason: string): void {
 
 export function setStructuredGenerationServiceRunActive(active: boolean): void {
   engine?.getGovernor().setServiceRunActive(active)
-  if (active && engine) {
+  if (active && engine && getAppSettings().performanceMode !== 'quality') {
     void engine.getHost().unload()
   }
 }
