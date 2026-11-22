@@ -1,7 +1,7 @@
 ### CLN-23 — Add `Direct Live` Mode (Single Monitor & Single-Click Live)
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-18, CLN-22
 **Blocks:** None
 
@@ -36,11 +36,11 @@ VersAI currently enforces a two-stage broadcast workflow (`Preview` + `Live` dua
 
 ## Acceptance criteria
 
-- [ ] Operators can toggle between `Preview & Live` (default) and `Direct Live` in Settings (and via Output header toggle without interrupting Live).
-- [ ] In `Direct Live` mode, the Output panel displays a single Live monitor and single-clicking a slide or scripture verse takes it Live immediately.
-- [ ] In `Direct Live` mode, single-clicking an Agenda/Library item opens it in the center viewer without firing Slide 1 Live until a slide/verse is clicked.
-- [ ] When `Freeze` (`CLN-22`) is active in `Direct Live` mode, the single monitor previews the operator's workspace selection with a clear Frozen/Staging indicator while Audience holds the frozen snapshot.
-- [ ] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
+- [x] Operators can toggle between `Preview & Live` (default) and `Direct Live` in Settings (and via Output header toggle without interrupting Live).
+- [x] In `Direct Live` mode, the Output panel displays a single Live monitor and single-clicking a slide or scripture verse takes it Live immediately.
+- [x] In `Direct Live` mode, single-clicking an Agenda/Library item opens it in the center viewer without firing Slide 1 Live until a slide/verse is clicked.
+- [x] When `Freeze` (`CLN-22`) is active in `Direct Live` mode, the single monitor previews the operator's workspace selection with a clear Frozen/Staging indicator while Audience holds the frozen snapshot.
+- [x] `npm run typecheck`, `npm run lint`, and targeted unit/component tests pass.
 
 ## Out of scope
 
