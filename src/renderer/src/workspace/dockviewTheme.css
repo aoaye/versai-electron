@@ -128,7 +128,13 @@
   border-bottom-right-radius: var(--dv-border-radius);
 }
 
+.dockview-theme-versai .dv-groupview[data-collapsed='true'] {
+  background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
 .dockview-theme-versai .dv-groupview[data-collapsed='true'] > .dv-tabs-and-actions-container {
+  height: 100%;
   border-bottom: none;
   border-radius: var(--dv-border-radius);
 }
@@ -160,7 +166,7 @@
 .dockview-theme-versai .dv-tabs-container .dv-tab {
   border-radius: var(--dv-tab-border-radius);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.02em;
   transition:
     background-color 120ms ease,
@@ -185,6 +191,7 @@
 }
 
 .dockview-theme-versai .dv-tab .dv-default-tab .dv-default-tab-content {
+  font-weight: 700;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

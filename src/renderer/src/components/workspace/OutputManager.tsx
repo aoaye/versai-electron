@@ -161,10 +161,10 @@ export const OutputManager: React.FC = () => {
             {icon}
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold text-text-primary leading-none mb-[2px] truncate">
+            <span className="text-2xs font-bold text-text-primary leading-tight truncate">
               {title}
             </span>
-            <span className="text-[8px] text-text-muted leading-none truncate">
+            <span className="text-2xs text-text-muted leading-tight truncate">
               {formatDisplay(profile.displayId, profile.id)}
               {profile.id === 'stream' && profile.displayId === undefined
                 ? ' · Operator window'
@@ -202,25 +202,26 @@ export const OutputManager: React.FC = () => {
         type="button"
         variant="ghost"
         onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        aria-controls="output-routing-drawer"
         className="flex items-center justify-between w-full h-auto p-0 text-left hover:bg-transparent"
       >
-        <span className="flex items-center gap-2xs text-[10px] font-bold uppercase tracking-wider text-text-muted">
+        <span className="flex items-center gap-2xs text-2xs font-bold uppercase tracking-wider text-text-muted">
           {expanded ? (
-            <CaretDown size={10} weight="bold" />
+            <CaretDown size={10} weight="bold" aria-hidden="true" />
           ) : (
-            <CaretRight size={10} weight="bold" />
+            <CaretRight size={10} weight="bold" aria-hidden="true" />
           )}
           Outputs
           <span className="normal-case font-medium tracking-normal text-text-muted/80">
             ({enabledCount} on)
           </span>
         </span>
-        <span className="text-[8px] text-text-muted">{expanded ? 'Hide' : 'Show routing'}</span>
       </Button>
 
       {expanded && (
-        <div className="flex flex-col gap-2xs">
-          <span className="text-[8px] text-text-muted mb-2xs">
+        <div id="output-routing-drawer" className="flex flex-col gap-2xs">
+          <span className="text-2xs text-text-muted mb-2xs">
             Audience defaults on; Stage and Stream are optional.
           </span>
           {outputs?.audience &&
@@ -235,16 +236,16 @@ export const OutputManager: React.FC = () => {
                 <Broadcast size={12} />
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-bold text-text-primary leading-none mb-[2px] truncate">
+                <span className="text-2xs font-bold text-text-primary leading-tight truncate">
                   NDI network
                 </span>
-                <span className="text-[8px] text-text-muted leading-none truncate">
+                <span className="text-2xs text-text-muted leading-tight truncate">
                   {ndi?.sourceName ?? 'VersAI Stream'} · {ndiStatus?.phase ?? '…'}
                   {ndiStatus?.phase === 'unavailable' ? ' · not on this platform' : ''}
                 </span>
                 <CapabilityLockHint
                   explanation={ndiCapability.explanation}
-                  className="text-[8px] text-text-muted mt-[2px]"
+                  className="text-2xs text-text-muted mt-[2px]"
                   id="output-manager-ndi-lock"
                 />
               </div>

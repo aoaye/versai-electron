@@ -17,7 +17,8 @@ import {
   COLLAPSED_WORKSPACE_PANEL_HEIGHT_PX,
   isWorkspacePanelCollapsed,
   readPanelCollapseMeta,
-  restoreCollapsedWorkspacePanels
+  restoreCollapsedWorkspacePanels,
+  setPanelGroupConstraints
 } from './workspacePanelActions'
 
 export type ApplyWorkspaceLayoutResult = {
@@ -110,6 +111,14 @@ export function applyWorkspaceLayoutSnapshot(
     api.fromJSON(dockview as unknown as SerializedDockview)
     restoreCollapsedWorkspacePanels(api)
     applyLiveTranscriptVisibility(api, liveTranscriptVisible, { collapseToDefault: false })
+    for (const panel of api.panels ?? []) {
+      if (!isWorkspacePanelId(panel.id) || isWorkspacePanelCollapsed(panel)) continue
+      const def = getWorkspacePanelDefinition(panel.id)
+      setPanelGroupConstraints(panel, {
+        minimumWidth: def.minWidthPx,
+        minimumHeight: def.minHeightPx
+      })
+    }
     const editor = api.getPanel('editor-viewer')
     if (!editor) {
       return fallback('missing-editor-after-restore')

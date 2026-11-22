@@ -111,7 +111,7 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     title: 'Editor / Viewer',
     componentKey: 'workspace.editor-viewer',
     minWidthPx: 320,
-    minHeightPx: 200,
+    minHeightPx: 260,
     singleton: true,
     closePolicy: 'required',
     floatable: true,
