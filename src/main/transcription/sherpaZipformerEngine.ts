@@ -13,7 +13,7 @@ import {
 } from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
 import { buildHotwordsContent, hashHotwordsContent, writeHotwordsFile } from './hotwords'
-import { cleanDisplayTranscriptWords } from './nonWordGuard'
+import { cleanDisplayTranscriptWords, stripNonSpeechTags } from './nonWordGuard'
 import { OnlinePunctuationService } from './onlinePunctuation'
 import {
   MAX_SECOND_PASS_SAMPLES,
@@ -347,8 +347,8 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       enableEndpoint: 1,
       rule1MinTrailingSilence: 2.4,
       rule2MinTrailingSilence: 0.55,
-      rule3MinUtteranceLength: 20,
-      hotwordsScore: 1.3
+      rule3MinUtteranceLength: 9,
+      hotwordsScore: 1.6
     }
     if (bpeVocab && this.hotwordsPath) {
       recognizerConfig.hotwordsFile = this.hotwordsPath
@@ -410,8 +410,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       segmentAudio.length >= MIN_SECOND_PASS_SAMPLES
     ) {
       const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
+      const durationMs = Math.round((segmentAudio.length / sampleRate) * 1000)
       const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
-      const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist)
+      const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist, {
+        durationMs
+      })
       if (reconciled.text) {
         this.emit('final', reconciled.text, !reconciled.fromSecondPass)
         return
@@ -426,9 +429,13 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     let outputText = text
     if (kind === 'final') {
       outputText = cleanDisplayTranscriptWords(outputText, this.allowlist)
+      if (!outputText) return
       if (applyPunctuation && this.punctuationService) {
         outputText = this.punctuationService.punctuate(outputText)
       }
+    } else {
+      outputText = stripNonSpeechTags(outputText)
+      if (!outputText) return
     }
 
     const hypothesis: TranscriptionHypothesis = {

@@ -28,6 +28,15 @@ describe('MoonshineTransformersEngine', () => {
     await expect(engine.decodeWindow(tone(100))).rejects.toThrow(/not started/)
   })
 
+  it('strips closed and unclosed non-speech tags from decoded windows', async () => {
+    const engine = new MoonshineTransformersEngine({
+      createAsr: async () => async () => '(blank audio) Open to Romans 8:28 [MUSIC] (BLA'
+    })
+    await engine.start(defaultTranscriptionConfig({ windowMs: 500 }))
+    expect(await engine.decodeWindow(tone(500))).toBe('Open to Romans 8:28')
+    await engine.stop()
+  })
+
   it('survives start/stop cycles without retaining the pipeline', async () => {
     let live = 0
     const engine = new MoonshineTransformersEngine({

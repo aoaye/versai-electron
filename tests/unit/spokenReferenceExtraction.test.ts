@@ -13,6 +13,7 @@ const BOOKS: Record<string, { bookNumber: number; bookName: string; bookId: stri
   matthew: { bookNumber: 40, bookName: 'Matthew', bookId: 'MAT' },
   john: { bookNumber: 43, bookName: 'John', bookId: 'JHN' },
   romans: { bookNumber: 45, bookName: 'Romans', bookId: 'ROM' },
+  philippians: { bookNumber: 50, bookName: 'Philippians', bookId: 'PHP' },
   '1 thessalonians': { bookNumber: 52, bookName: '1 Thessalonians', bookId: '1TH' },
   thessalonians: { bookNumber: 52, bookName: '1 Thessalonians', bookId: '1TH' },
   philemon: { bookNumber: 57, bookName: 'Philemon', bookId: 'PHM' }
@@ -94,8 +95,24 @@ describe('parseEmbeddedSpokenReferences (AI-15)', () => {
       parseEmbeddedSpokenReferences('file from book 3', resolveBook).flatMap((r) => r.canonicalIds)
     ).toEqual(['HAB.3.1'])
 
+    expect(
+      parseEmbeddedSpokenReferences('have a cook 3 2', resolveBook).flatMap((r) => r.canonicalIds)
+    ).toEqual(['HAB.3.2'])
+
+    expect(
+      parseEmbeddedSpokenReferences('fill up beans 4 13', resolveBook).flatMap(
+        (r) => r.canonicalIds
+      )
+    ).toEqual(['PHP.4.13'])
+
+    expect(
+      parseEmbeddedSpokenReferences('fill lemon 1 6', resolveBook).flatMap((r) => r.canonicalIds)
+    ).toEqual(['PHM.1.6'])
+
     expect(parseEmbeddedSpokenReferences('a romance novel', resolveBook)).toEqual([])
     expect(parseEmbeddedSpokenReferences('a file from book club', resolveBook)).toEqual([])
+    expect(parseEmbeddedSpokenReferences('have a cook at home', resolveBook)).toEqual([])
+    expect(parseEmbeddedSpokenReferences('fill up beans in a pot', resolveBook)).toEqual([])
   })
 
   it('recovers near-miss, chapter-only, and single-chapter references in retrievalEngine with parseEmbedded wired', async () => {

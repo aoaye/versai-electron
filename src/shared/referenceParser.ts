@@ -29,17 +29,36 @@ function leadingWhitespace(input: string): number {
   return input.length - input.trimStart().length
 }
 
+const TRAILING_REF_LOOKAHEAD =
+  '(?=\\s+(?:chapter\\s+)?(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty))'
+
+function guardedBookAlias(pattern: string, replacement: string): readonly [RegExp, string] {
+  return [new RegExp(`\\b${pattern}${TRAILING_REF_LOOKAHEAD}`, 'gi'), replacement]
+}
+
 const PHONETIC_BOOK_ALIASES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bthe\s+salonians?\b/gi, 'Thessalonians'],
   [/\bthessalonian\b/gi, 'Thessalonians'],
-  [
-    /\bfile\s+from\s+book(?=\s+(?:chapter\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen))/gi,
-    'Habakkuk'
-  ],
-  [
-    /\bromance(?=\s+(?:chapter\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen))/gi,
-    'Romans'
-  ]
+  guardedBookAlias('file\\s+from\\s+book', 'Habakkuk'),
+  guardedBookAlias('have\\s+a\\s+cook', 'Habakkuk'),
+  guardedBookAlias('ha\\s+bak\\s+kuk', 'Habakkuk'),
+  guardedBookAlias('romance', 'Romans'),
+  guardedBookAlias('fill\\s+up\\s+beans', 'Philippians'),
+  guardedBookAlias('philippine', 'Philippians'),
+  guardedBookAlias('core\\s+in\\s+thians', 'Corinthians'),
+  guardedBookAlias('corinthian', 'Corinthians'),
+  guardedBookAlias('fill\\s+lemon', 'Philemon'),
+  guardedBookAlias('feel\\s+a\\s+mon', 'Philemon'),
+  guardedBookAlias('if\\s+he\\s+shuns', 'Ephesians'),
+  guardedBookAlias('ephesian', 'Ephesians'),
+  guardedBookAlias('gaul\\s+ations', 'Galatians'),
+  guardedBookAlias('galatian', 'Galatians'),
+  guardedBookAlias('colossian', 'Colossians'),
+  guardedBookAlias('leave\\s+it\\s+to\\s+us', 'Leviticus'),
+  guardedBookAlias('do\\s+the\\s+ron\\s+omy', 'Deuteronomy'),
+  guardedBookAlias('mal\\s+a\\s+kai', 'Malachi'),
+  guardedBookAlias('ze\\s+char\\s+iah', 'Zechariah'),
+  guardedBookAlias('oba\\s+diah', 'Obadiah')
 ]
 
 function canonicalIdsFor(

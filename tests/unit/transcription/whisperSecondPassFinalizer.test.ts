@@ -59,7 +59,9 @@ describe('WhisperSecondPassFinalizer', () => {
     const fakeRecognizer = {
       createStream: jest.fn(() => fakeStream),
       decode: jest.fn(),
-      getResult: jest.fn(() => ({ text: '(laughs) [MUSIC] Genesis 15 verse 21. (buzzer)' }))
+      getResult: jest.fn(() => ({
+        text: '(laughs) [MUSIC] (birds chirping) Genesis 15 verse 21. (buzzer) (BLA'
+      }))
     }
     const finalizer = new WhisperSecondPassFinalizer(dir, {
       OfflineRecognizer: jest.fn(() => fakeRecognizer)
@@ -69,21 +71,36 @@ describe('WhisperSecondPassFinalizer', () => {
     )
 
     const protectedTerms = new Set(['habakkuk', 'thessalonians', 'romans'])
-    // Pass 2 dropped "habakkuk" -> preserve Pass 1
+    // Short utterance (< 3.5s) where Pass 2 dropped "habakkuk" -> preserve Pass 1
     expect(
       reconcileDualPassText(
         'open to habakkuk chapter 3',
         'open to file from book 3.',
-        protectedTerms
+        protectedTerms,
+        { durationMs: 2100 }
       )
     ).toEqual({ text: 'open to habakkuk chapter 3', fromSecondPass: false })
+
+    // Long utterance (>= 3.5s) where Pass 2 dropped "habakkuk" -> keep Whisper paragraph and splice Pass 1 book
+    expect(
+      reconcileDualPassText(
+        'when we talk about grace open to habakkuk chapter 3 verse 2 today',
+        'When we talk about grace, open to file from book chapter 3, verse 2 today.',
+        protectedTerms,
+        { durationMs: 6500 }
+      )
+    ).toEqual({
+      text: 'When we talk about grace, open to Habakkuk chapter 3, verse 2 today.',
+      fromSecondPass: true
+    })
 
     // Pass 2 kept "habakkuk" -> keep punctuated Pass 2
     expect(
       reconcileDualPassText(
         'open to habakkuk chapter three',
         'Open to Habakkuk chapter 3.',
-        protectedTerms
+        protectedTerms,
+        { durationMs: 2400 }
       )
     ).toEqual({ text: 'Open to Habakkuk chapter 3.', fromSecondPass: true })
   })

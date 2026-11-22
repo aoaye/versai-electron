@@ -13,6 +13,7 @@ import {
   wrapTransformersLoadError
 } from '../ml/huggingfaceTransformers'
 import { scheduleMl } from './mlSerialize'
+import { stripNonSpeechTags } from './nonWordGuard'
 
 export type AsrFn = (pcm: Float32Array, sampleRate: number) => Promise<string>
 
@@ -104,7 +105,8 @@ export class MoonshineTransformersEngine {
       throw new Error('ASR engine is not started')
     }
     if (pcm.length === 0) return ''
-    return this.asr(pcm, this.config.sampleRate)
+    const raw = await this.asr(pcm, this.config.sampleRate)
+    return stripNonSpeechTags(raw)
   }
 
   async stop(): Promise<void> {

@@ -64,9 +64,11 @@ describe('SherpaZipformerEngine', () => {
     await engine.start(defaultTranscriptionConfig())
     expect(recognizerConfigs).toHaveLength(1)
     expect(recognizerConfigs[0]?.decodingMethod).toBe('modified_beam_search')
+    expect(recognizerConfigs[0]?.hotwordsScore).toBe(1.6)
+    expect(recognizerConfigs[0]?.rule3MinUtteranceLength).toBe(9)
     expect(typeof recognizerConfigs[0]?.hotwordsFile).toBe('string')
 
-    resultText = 'IN THE BOOK OF'
+    resultText = 'IN THE BOOK OF (BLA'
     engine.pushAudio(new Float32Array(1600))
     expect(emitted).toEqual([{ kind: 'partial', text: 'in the book of' }])
 
