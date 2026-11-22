@@ -15,7 +15,7 @@ import {
   SpeakerSimpleSlash,
   ArrowClockwise
 } from '@phosphor-icons/react'
-import { Button } from '../ui'
+import { Button, SegmentedControl } from '../ui'
 import { LiveRenderer } from './LiveRenderer'
 import { OutputManager } from './OutputManager'
 import { computeOutputMonitorLayout } from './outputMonitorLayout'
@@ -191,8 +191,11 @@ export const OutputPreview: React.FC = () => {
     displayTemplates,
     displayTemplateAssignments,
     secondaryTranslationId,
-    audioRouting
+    audioRouting,
+    presentationMode,
+    updateSettings
   } = useSettingsStore()
+  const isDirectLive = presentationMode === 'direct-live'
   const openOutputWindows = useOutputStore((s) => s.openOutputWindows)
   const activeRoutingProfile = audioRouting?.profiles.find(
     (p) => p.id === audioRouting.activeProfileId
@@ -331,11 +334,12 @@ export const OutputPreview: React.FC = () => {
   const monitorLayout = computeOutputMonitorLayout({
     width: stageSize.width,
     height: stageSize.height,
+    singleMonitor: isDirectLive,
     hasExtraPreviewHeader: Boolean(
       (showPreviewAlignmentChip && previewAlignmentStatus) || previewSourceIsStale
     )
   })
-  const isSideBySide = monitorLayout?.mode === 'side-by-side'
+  const isSideBySide = !isDirectLive && monitorLayout?.mode === 'side-by-side'
   const monitorBoxStyle = monitorLayout
     ? { width: monitorLayout.monitorWidth, height: monitorLayout.monitorHeight }
     : undefined
@@ -343,101 +347,136 @@ export const OutputPreview: React.FC = () => {
     ? 'transition-[width,height] duration-150 ease-out'
     : 'w-full max-w-[260px] aspect-video'
 
+  const showDirectStaging = isDirectLive && isFrozen
+  const singleMonitorSlide = showDirectStaging ? activePreviewSlide : activeLiveSlide
+  const singleMonitorText = showDirectStaging ? activePreviewText : effectiveLiveOutputText
+  const singleMonitorIsScripture = showDirectStaging ? isPreviewScripture : isLiveScripture
+  const singleMonitorBgMedia = showDirectStaging
+    ? previewBackgroundMedia
+    : effectiveLiveBackgroundMedia
+  const singleMonitorTemplate = showDirectStaging ? previewTemplate : liveTemplate
+
   return (
     <div className="flex flex-col h-full bg-background select-none animate-fade-in">
+      <div className="px-sm py-2xs border-b border-border-subtle flex items-center justify-between gap-xs shrink-0">
+        <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+          Output Mode
+        </span>
+        <SegmentedControl
+          aria-label="Presentation mode quick toggle"
+          size="sm"
+          value={presentationMode}
+          onChange={(value) => {
+            void updateSettings({
+              presentationMode: value === 'direct-live' ? 'direct-live' : 'preview-live'
+            })
+          }}
+          items={[
+            { id: 'preview-live', label: 'Preview & Live' },
+            { id: 'direct-live', label: 'Direct Live' }
+          ]}
+        />
+      </div>
       <div
         ref={stageRef}
         data-testid="output-monitors-stage"
         data-layout-mode={monitorLayout?.mode ?? 'stacked'}
         className={`flex-1 p-sm flex ${isSideBySide ? 'flex-row items-center justify-center' : 'flex-col items-center justify-center'} bg-background-secondary/40 gap-sm overflow-y-auto min-h-0`}
       >
-        {/* Top / Left: Preview Display */}
-        <div
-          className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
-        >
-          <div className="w-full text-center mb-2xs flex flex-col items-center gap-2xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Preview
-            </span>
-            {showPreviewAlignmentChip && previewAlignmentStatus ? (
-              <AlignmentStatusChip status={previewAlignmentStatus} />
-            ) : null}
-            {previewSourceIsStale ? (
-              <div className="flex items-center gap-xs text-[10px] text-status-warning">
-                <span>Preview source changed</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-auto px-xs py-0 text-[10px] text-action-primary"
-                  disabled={isRefreshingPreview}
-                  onClick={handleRefreshPreviewSource}
-                >
-                  <ArrowClockwise size={10} className={isRefreshingPreview ? 'animate-spin' : ''} />
-                  Refresh
-                </Button>
+        {/* Top / Left: Preview Display (hidden in Direct Live single-monitor mode) */}
+        {!isDirectLive && (
+          <>
+            <div
+              className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
+            >
+              <div className="w-full text-center mb-2xs flex flex-col items-center gap-2xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                  Preview
+                </span>
+                {showPreviewAlignmentChip && previewAlignmentStatus ? (
+                  <AlignmentStatusChip status={previewAlignmentStatus} />
+                ) : null}
+                {previewSourceIsStale ? (
+                  <div className="flex items-center gap-xs text-[10px] text-status-warning">
+                    <span>Preview source changed</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto px-xs py-0 text-[10px] text-action-primary"
+                      disabled={isRefreshingPreview}
+                      onClick={handleRefreshPreviewSource}
+                    >
+                      <ArrowClockwise
+                        size={10}
+                        className={isRefreshingPreview ? 'animate-spin' : ''}
+                      />
+                      Refresh
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          <div
-            data-testid="preview-monitor-box"
-            style={monitorBoxStyle}
-            className={`${monitorBoxSizeClass} bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden`}
-          >
-            {/* Same compositor as Live / Audience — only the cue bus differs */}
-            <LiveRenderer
-              payload={{
-                isBlackout: false,
-                isLogoOnly: false,
-                isClear: false,
-                activeLiveSlide: activePreviewSlide,
-                liveOutputText: activePreviewText,
-                isLiveScripture: isPreviewScripture,
-                liveBackgroundMedia: previewBackgroundMedia,
-                isTimerActive,
-                countdownTimeLeft,
-                defaultTransition,
-                defaultTransitionDuration,
-                scriptureVerseLayout,
-                churchLogoPath,
-                defaultPresentationFont,
-                translationDisplay: resolvedTranslationDisplay,
-                template: previewTemplate,
-                profile: audienceProfile,
-                playback: { ...playback, isMuted: true }
-              }}
-              liveVideoRef={previewVideoRef}
-              liveAudioRef={previewAudioRef}
-              compact
-              onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'preview')}
-            />
-            <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20 pointer-events-none">
-              {isPreviewMediaActive ? 'MIRROR · CONTROLS IN MEDIA PREVIEW' : 'PREVIEW ONLY'}
+              <div
+                data-testid="preview-monitor-box"
+                style={monitorBoxStyle}
+                className={`${monitorBoxSizeClass} bg-black border border-border rounded-md relative flex items-center justify-center shadow-inner text-center overflow-hidden`}
+              >
+                {/* Same compositor as Live / Audience — only the cue bus differs */}
+                <LiveRenderer
+                  payload={{
+                    isBlackout: false,
+                    isLogoOnly: false,
+                    isClear: false,
+                    activeLiveSlide: activePreviewSlide,
+                    liveOutputText: activePreviewText,
+                    isLiveScripture: isPreviewScripture,
+                    liveBackgroundMedia: previewBackgroundMedia,
+                    isTimerActive,
+                    countdownTimeLeft,
+                    defaultTransition,
+                    defaultTransitionDuration,
+                    scriptureVerseLayout,
+                    churchLogoPath,
+                    defaultPresentationFont,
+                    translationDisplay: resolvedTranslationDisplay,
+                    template: previewTemplate,
+                    profile: audienceProfile,
+                    playback: { ...playback, isMuted: true }
+                  }}
+                  liveVideoRef={previewVideoRef}
+                  liveAudioRef={previewAudioRef}
+                  compact
+                  onMediaLoadedMetadata={(e) => handleFollowerLoadedMetadata(e, 'preview')}
+                />
+                <div className="absolute bottom-[2px] left-[4px] text-[7px] text-text-muted/40 font-mono z-20 pointer-events-none">
+                  {isPreviewMediaActive ? 'MIRROR · CONTROLS IN MEDIA PREVIEW' : 'PREVIEW ONLY'}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        {/* Center: Transition Action */}
-        <div className={`${isSideBySide ? 'shrink-0' : 'w-full shrink-0'} flex justify-center`}>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleGoLive}
-            className="flex items-center gap-xs px-md py-xs text-[10px] font-bold h-auto shadow-md hover:shadow-lg active:scale-95"
-          >
-            <Play size={12} weight="fill" />
-            <span>Go Live</span>
-          </Button>
-        </div>
+            {/* Center: Transition Action (hidden in Direct Live single-monitor mode) */}
+            <div className={`${isSideBySide ? 'shrink-0' : 'w-full shrink-0'} flex justify-center`}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleGoLive}
+                className="flex items-center gap-xs px-md py-xs text-[10px] font-bold h-auto shadow-md hover:shadow-lg active:scale-95"
+              >
+                <Play size={12} weight="fill" />
+                <span>Go Live</span>
+              </Button>
+            </div>
+          </>
+        )}
 
-        {/* Bottom / Right: Live Display */}
+        {/* Bottom / Right: Live Display (or Staging when Frozen in Direct Live) */}
         <div
           className={`${isSideBySide ? 'flex-1 min-w-0' : 'w-full shrink-0'} flex flex-col items-center`}
         >
           <div className="w-full text-center mb-2xs flex items-center justify-center gap-2xs">
             <span className={`h-1.5 w-1.5 rounded-full ${liveDotClass}`} />
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
-              Live
+              {showDirectStaging ? 'Staging' : 'Live'}
             </span>
             {isFrozen && (
               <span
@@ -445,6 +484,14 @@ export const OutputPreview: React.FC = () => {
                 className="px-1.5 py-[1px] rounded bg-sky-500/20 border border-sky-400/50 text-[9px] font-bold uppercase tracking-wider text-sky-300"
               >
                 FROZEN
+              </span>
+            )}
+            {showDirectStaging && (
+              <span
+                data-testid="live-staging-badge"
+                className="text-[9px] font-semibold text-sky-300/90"
+              >
+                Audience Frozen
               </span>
             )}
           </div>
@@ -455,13 +502,13 @@ export const OutputPreview: React.FC = () => {
           >
             <LiveRenderer
               payload={{
-                isBlackout,
-                isLogoOnly,
-                isClear,
-                activeLiveSlide,
-                liveOutputText: effectiveLiveOutputText,
-                isLiveScripture,
-                liveBackgroundMedia: effectiveLiveBackgroundMedia,
+                isBlackout: showDirectStaging ? false : isBlackout,
+                isLogoOnly: showDirectStaging ? false : isLogoOnly,
+                isClear: showDirectStaging ? false : isClear,
+                activeLiveSlide: singleMonitorSlide,
+                liveOutputText: singleMonitorText,
+                isLiveScripture: singleMonitorIsScripture,
+                liveBackgroundMedia: singleMonitorBgMedia,
                 isTimerActive,
                 countdownTimeLeft,
                 defaultTransition,
@@ -470,9 +517,9 @@ export const OutputPreview: React.FC = () => {
                 churchLogoPath,
                 defaultPresentationFont,
                 translationDisplay: resolvedTranslationDisplay,
-                template: liveTemplate,
+                template: singleMonitorTemplate,
                 profile: audienceProfile,
-                playback: livePlayback
+                playback: showDirectStaging ? { ...playback, isMuted: true } : livePlayback
               }}
               liveVideoRef={liveVideoRef}
               liveAudioRef={liveAudioRef}
@@ -494,7 +541,7 @@ export const OutputPreview: React.FC = () => {
               </div>
             )}
 
-            {isLiveMediaActive && (
+            {!showDirectStaging && isLiveMediaActive && (
               <div className="absolute bottom-[10px] left-xs right-xs z-30 bg-black/85 backdrop-blur-xs px-sm py-[4px] flex items-center justify-between gap-xs text-white opacity-0 hover:opacity-100 transition-opacity duration-normal rounded border border-white/10">
                 <Button
                   type="button"

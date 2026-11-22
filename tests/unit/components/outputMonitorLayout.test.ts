@@ -41,4 +41,12 @@ describe('computeOutputMonitorLayout', () => {
     const tiny = computeOutputMonitorLayout({ width: 200, height: 120 })
     expect(tiny?.monitorWidth).toBe(MIN_MONITOR_WIDTH)
   })
+
+  it('uses full stage dimensions without splitting in singleMonitor mode (CLN-23)', () => {
+    const dual = computeOutputMonitorLayout({ width: 320, height: 420 })
+    const single = computeOutputMonitorLayout({ width: 320, height: 420, singleMonitor: true })
+    expect(single?.mode).toBe('stacked')
+    expect(single!.monitorWidth).toBeGreaterThan(dual!.monitorWidth)
+    expect(Math.round(single!.monitorWidth * (9 / 16))).toBe(single!.monitorHeight)
+  })
 })

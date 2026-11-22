@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { OutputsSection } from '../../../src/renderer/src/components/settings/sections/OutputsSection'
@@ -38,19 +39,39 @@ describe('UI-10 Settings deduplication and formatting', () => {
   })
 
   it('renders Advanced / Production Mode toggle in GeneralSection defaulting false (UI-19)', () => {
+    const origUpdateSettings = useSettingsStore.getState().updateSettings
     const updateSettings = jest.fn().mockResolvedValue(undefined)
     useSettingsStore.setState({ advancedMode: false, updateSettings })
 
+    try {
+      render(
+        <ToastProvider>
+          <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+        </ToastProvider>
+      )
+
+      const toggle = screen.getByTestId('settings-advanced-mode-toggle')
+      expect(toggle).toHaveAttribute('aria-checked', 'false')
+
+      fireEvent.click(toggle)
+      expect(updateSettings).toHaveBeenCalledWith({ advancedMode: true })
+    } finally {
+      useSettingsStore.setState({ updateSettings: origUpdateSettings })
+    }
+  })
+
+  it('toggles presentationMode between preview-live and direct-live in GeneralSection (CLN-23)', async () => {
+    const user = userEvent.setup()
+    ;(window as unknown as { api: unknown }).api = {
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) }
+    }
+    useSettingsStore.setState({ presentationMode: 'preview-live' })
     render(
       <ToastProvider>
         <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
       </ToastProvider>
     )
-
-    const toggle = screen.getByTestId('settings-advanced-mode-toggle')
-    expect(toggle).toHaveAttribute('aria-checked', 'false')
-
-    fireEvent.click(toggle)
-    expect(updateSettings).toHaveBeenCalledWith({ advancedMode: true })
+    await user.click(screen.getByRole('radio', { name: 'Direct Live' }))
+    expect(useSettingsStore.getState().presentationMode).toBe('direct-live')
   })
 })

@@ -42,6 +42,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['startup', 'dashboard', 'last project', 'new project']
   },
   {
+    id: 'presentation-mode',
+    section: 'general',
+    label: 'Presentation Mode',
+    keywords: ['direct live', 'preview', 'single screen', 'single click', 'workflow']
+  },
+  {
     id: 'default-location',
     section: 'general',
     label: 'Default Project Location',

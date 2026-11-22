@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Plus, Star, BookOpen } from '@phosphor-icons/react'
-import { useScriptureStore, usePresentationStore, useSettingsStore } from '../../stores'
+import {
+  useScriptureStore,
+  usePresentationStore,
+  useSettingsStore,
+  useOutputStore
+} from '../../stores'
 import { useToast } from '../ui/Toast'
 import { Button } from '../ui'
 import {
@@ -440,9 +445,34 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
         verseKey: selectionHasGaps(selected) ? verseRunKey(selected) : undefined
       })
       setActiveSlideId(resolvePaginatedSlideId(baseId, currentSlides))
+    } else {
+      setActiveSlideId(resolvePaginatedSlideId(perVerseScriptureSlideId(v), currentSlides))
+    }
+
+    const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
+    const isFrozen = useOutputStore.getState().isFrozen
+    if (!isDirectLive || isFrozen) return
+
+    const alreadyLoaded = loadedVerses.some(
+      (lv) => lv.bookNumber === v.bookNumber && lv.chapter === v.chapter && lv.verse === v.verse
+    )
+    if (
+      !isAligning &&
+      alreadyLoaded &&
+      currentSlides.length > 0 &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      const targetId = resolveSlideIdForVerse(currentSlides, v, loadedVerses)
+      takeScriptureLive(currentSlides, targetId)
       return
     }
-    setActiveSlideId(resolvePaginatedSlideId(perVerseScriptureSlideId(v), currentSlides))
+    pendingGoLiveRef.current = {
+      bookNumber: v.bookNumber,
+      chapter: v.chapter,
+      verse: v.verse
+    }
   }
 
   const handleVerseDoubleClick = (v: ScriptureVerseInfo, event: React.MouseEvent): void => {
