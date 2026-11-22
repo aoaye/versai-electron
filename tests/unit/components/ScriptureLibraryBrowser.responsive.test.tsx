@@ -60,10 +60,12 @@ describe('ScriptureLibraryBrowser responsive layout (UI-04)', () => {
       </ToastProvider>
     )
 
+    const rails = screen.getByTestId('scripture-lookup-rails')
     const booksRail = screen.getByTestId('scripture-lookup-books')
     const handle = screen.getByTestId('scripture-books-resize-handle')
     expect(booksRail).toHaveStyle({ width: '120px' })
-    expect(screen.getByRole('button', { name: 'Genesis' })).toHaveTextContent('Genesis')
+    expect(rails).toHaveAttribute('data-book-columns', '2')
+    expect(screen.getByRole('button', { name: 'Genesis' })).toHaveTextContent('Gen')
 
     fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true })
     fireEvent.keyDown(handle, { key: 'ArrowLeft', shiftKey: true })
@@ -75,6 +77,18 @@ describe('ScriptureLibraryBrowser responsive layout (UI-04)', () => {
 
     fireEvent.keyDown(handle, { key: 'Home' })
     expect(booksRail).toHaveStyle({ width: `${BOOK_RAIL_MIN_PX}px` })
+    expect(rails).toHaveAttribute('data-book-columns', '1')
+  })
+
+  it('collapses to 1 Bible book column when container is ultra-narrow (UI-18)', () => {
+    mockedUseElementWidth.mockReturnValue(150)
+    render(
+      <ToastProvider>
+        <ScriptureLibraryBrowser />
+      </ToastProvider>
+    )
+
+    expect(screen.getByTestId('scripture-lookup-rails')).toHaveAttribute('data-book-columns', '1')
   })
 
   it('supports pointer drag resizing and adapts chip columns across 1, 2, and 3 columns', () => {

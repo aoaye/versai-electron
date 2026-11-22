@@ -41,6 +41,7 @@ import {
   clampBookRailWidth,
   formatBookRailLabel,
   getAdaptiveChipColumns,
+  getBookColumns,
   getBookLabelMode,
   getScripturePickerDensity
 } from './scripturePickerDensity'
@@ -162,7 +163,8 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
           Math.min(BOOK_RAIL_MAX_PX, lookupWidth - BOOK_HANDLE_WIDTH_PX - MIN_NUMERIC_RAIL_PX * 2)
         )
       : BOOK_RAIL_MAX_PX
-  const bookLabelMode = getBookLabelMode(effectiveBookWidth)
+  const bookColumns = getBookColumns(effectiveBookWidth)
+  const bookLabelMode = getBookLabelMode(effectiveBookWidth, bookColumns)
   const numericChipColumns =
     lookupWidth > 0
       ? getAdaptiveChipColumns(
@@ -654,7 +656,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
               ref={lookupRailsRef}
               data-testid="scripture-lookup-rails"
               data-chip-columns={numericChipColumns}
-              data-book-columns={effectiveBookWidth >= 170 ? 2 : 1}
+              data-book-columns={bookColumns}
               data-book-label-mode={bookLabelMode}
               className="@container flex-1 flex overflow-hidden min-h-0 min-w-0"
             >
@@ -668,7 +670,7 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
                   className="gap-[2px]"
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: `repeat(${effectiveBookWidth >= 170 ? 2 : 1}, minmax(0, 1fr))`
+                    gridTemplateColumns: `repeat(${bookColumns}, minmax(0, 1fr))`
                   }}
                 >
                   {books.map((b) => {

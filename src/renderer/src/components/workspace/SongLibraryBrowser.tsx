@@ -17,7 +17,7 @@ import {
 import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
 import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
-import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
+import { Button, Dropdown, Input, Tabs, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
@@ -319,41 +319,30 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
       onFocusCapture={ensureSongsLoaded}
       onPointerDownCapture={ensureSongsLoaded}
     >
-      <div className="px-md py-sm border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-sm min-w-0">
-          <div className="flex items-center gap-sm">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onTabChange('songs')}
-              aria-label="Songs"
-              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] h-auto min-h-0 flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
-                activeTab === 'songs'
-                  ? 'text-text-primary border-b border-action-primary pb-[2px]'
-                  : 'text-text-muted opacity-60 hover:opacity-100 hover:text-text-primary'
-              }`}
-            >
-              <MusicNote size={10} weight="bold" />
-              <span className={PANE_DENSITY_CLASS.labelVisible}>Songs</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => onTabChange('scriptures')}
-              aria-label="Scriptures"
-              data-testid="library-tab-scriptures"
-              className={`text-[10px] font-black uppercase tracking-widest pb-[2px] h-auto min-h-0 flex items-center gap-2xs focus:outline-none cursor-pointer transition-all ${
-                activeTab === 'scriptures'
-                  ? 'text-text-primary border-b border-action-primary pb-[2px]'
-                  : 'text-text-muted opacity-60 hover:opacity-100 hover:text-text-primary'
-              }`}
-            >
-              <BookOpen size={10} weight="bold" />
-              <span className={PANE_DENSITY_CLASS.labelVisible}>Scriptures</span>
-            </Button>
-          </div>
+      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/40 flex items-center justify-between gap-xs shrink-0">
+        <div className="flex items-center min-w-0">
+          <Tabs
+            size="sm"
+            variant="underline"
+            activeId={activeTab}
+            onChange={(id) => onTabChange(id as 'songs' | 'scriptures')}
+            className="border-b-0"
+            items={[
+              {
+                id: 'songs',
+                label: <span className={PANE_DENSITY_CLASS.labelVisible}>Songs</span>,
+                icon: <MusicNote size={12} weight="bold" />,
+                'aria-label': 'Songs'
+              },
+              {
+                id: 'scriptures',
+                label: <span className={PANE_DENSITY_CLASS.labelVisible}>Scriptures</span>,
+                icon: <BookOpen size={12} weight="bold" />,
+                'aria-label': 'Scriptures',
+                'data-testid': 'library-tab-scriptures'
+              }
+            ]}
+          />
         </div>
 
         <Button
