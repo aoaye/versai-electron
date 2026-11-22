@@ -36,7 +36,8 @@ describe('ChannelTopologyInspector audition isolation', () => {
       />
     )
 
-    expect(screen.getByTestId('channel-topology-inspecting-badge')).toBeTruthy()
+    expect(screen.queryByTestId('channel-topology-inspecting-badge')).toBeNull()
+    expect(screen.queryByTestId('channel-topology-close')).toBeNull()
     fireEvent.click(screen.getByTestId('channel-solo-0'))
     fireEvent.click(screen.getByTestId('channel-mute-1'))
     expect(onToggleSolo).toHaveBeenCalledWith(topology.channels[0].id)
@@ -44,5 +45,32 @@ describe('ChannelTopologyInspector audition isolation', () => {
 
     expect(usePresentationStore.getState()).toBe(presentationBefore)
     expect(useOutputStore.getState()).toBe(outputBefore)
+  })
+
+  it('renders close button when onClose is provided and invokes it on click (UI-19)', () => {
+    const topology = createAudioTopology({
+      channelCount: 2,
+      provenance: 'FILE',
+      idPrefix: 'inspect'
+    })
+    const onClose = jest.fn()
+
+    render(
+      <ChannelTopologyInspector
+        topology={topology}
+        audition={{
+          soloChannelIds: [],
+          mutedChannelIds: [],
+          onToggleSolo: jest.fn(),
+          onToggleMute: jest.fn()
+        }}
+        onRename={jest.fn()}
+        onSetRole={jest.fn()}
+        onClose={onClose}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('channel-topology-close'))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

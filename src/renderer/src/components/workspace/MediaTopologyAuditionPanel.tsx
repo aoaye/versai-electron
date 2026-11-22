@@ -7,13 +7,15 @@ interface MediaTopologyAuditionPanelProps {
   topology: AudioTopology
   onRename: (channelId: string, name: string) => void
   onSetRole: (channelId: string, role: string) => void
+  onClose?: () => void
 }
 
 /** Remount via `key={mediaId}` from parent so audition resets without an effect. */
 export const MediaTopologyAuditionPanel: React.FC<MediaTopologyAuditionPanelProps> = ({
   topology,
   onRename,
-  onSetRole
+  onSetRole,
+  onClose
 }) => {
   const [soloChannelIds, setSoloChannelIds] = useState<string[]>([])
   const [mutedChannelIds, setMutedChannelIds] = useState<string[]>([])
@@ -38,6 +40,7 @@ export const MediaTopologyAuditionPanel: React.FC<MediaTopologyAuditionPanelProp
       }}
       onRename={onRename}
       onSetRole={(channelId, role) => onSetRole(channelId, role)}
+      onClose={onClose}
     />
   )
 }

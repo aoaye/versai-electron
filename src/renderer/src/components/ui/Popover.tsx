@@ -31,12 +31,25 @@ export const Popover: React.FC<PopoverProps> = ({
   useEffect(() => {
     if (!isOpen) return
     const handlePointerDown = (event: MouseEvent): void => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      const target = event.target as Node | null
+      if (
+        target instanceof Element &&
+        target.closest('[data-radix-popper-content-wrapper], [role="listbox"]')
+      ) {
+        return
+      }
+      if (containerRef.current && target && !containerRef.current.contains(target)) {
         onClose()
       }
     }
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        if (
+          event.defaultPrevented ||
+          document.querySelector('[data-radix-popper-content-wrapper] [role="listbox"]')
+        ) {
+          return
+        }
         onClose()
       }
     }

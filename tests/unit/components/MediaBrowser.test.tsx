@@ -1,0 +1,223 @@
+/**
+ * @jest-environment jsdom
+ */
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MediaBrowser } from '../../../src/renderer/src/components/workspace/MediaBrowser'
+import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
+import {
+  useMediaStore,
+  usePresentationStore,
+  useSettingsStore,
+  useSlideStore
+} from '../../../src/renderer/src/stores'
+import { createAudioTopology } from '../../../src/shared/audioTopology'
+import type { MediaInfo } from '../../../src/shared/types'
+
+jest.mock('../../../src/renderer/src/components/ui/VirtualList', () => {
+  const actual = jest.requireActual('../../../src/renderer/src/components/ui/VirtualList')
+  return {
+    ...actual,
+    VirtualGrid: ({
+      cellComponent: CellComponent,
+      cellProps
+    }: {
+      cellComponent: React.ComponentType<Record<string, unknown>>
+      cellProps: { items: unknown[]; columnCount: number } & Record<string, unknown>
+    }) => {
+      const cols = Math.max(1, cellProps.columnCount || 1)
+      return (
+        <div data-testid="mock-virtual-grid">
+          {cellProps.items.map((_, idx) => (
+            <CellComponent
+              key={idx}
+              rowIndex={Math.floor(idx / cols)}
+              columnIndex={idx % cols}
+              style={{}}
+              {...cellProps}
+            />
+          ))}
+        </div>
+      )
+    }
+  }
+})
+
+describe('MediaBrowser channel topology & compact chrome (UI-19)', () => {
+  const stereoTopology = createAudioTopology({
+    channelCount: 2,
+    provenance: 'FILE',
+    idPrefix: 'stereo'
+  })
+  const multiTopology = createAudioTopology({
+    channelCount: 4,
+    provenance: 'FILE',
+    idPrefix: 'multi'
+  })
+
+  const stereoVideo: MediaInfo = {
+    id: 'vid-stereo',
+    title: 'Welcome Video.mp4',
+    filePath: '/media/welcome.mp4',
+    mediaType: 'video',
+    folderId: null,
+    createdAt: 1,
+    updatedAt: 1,
+    audioTopologyJson: JSON.stringify(stereoTopology)
+  }
+
+  const multiAudio: MediaInfo = {
+    id: 'aud-multi',
+    title: 'Multi Stem.wav',
+    filePath: '/media/stem.wav',
+    mediaType: 'audio',
+    folderId: null,
+    createdAt: 2,
+    updatedAt: 2,
+    audioTopologyJson: JSON.stringify(multiTopology)
+  }
+
+  const baseProps = {
+    onSelectMedia: jest.fn(),
+    onDoubleClickMedia: jest.fn()
+  }
+
+  beforeEach(() => {
+    if (!Element.prototype.scrollIntoView) {
+      Element.prototype.scrollIntoView = jest.fn()
+    }
+    ;(window as unknown as { api: unknown }).api = {
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) },
+      media: {
+        checkMissing: jest.fn().mockResolvedValue({ success: true, data: { missingIds: [] } }),
+        getRecentUsed: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getMostUsed: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        getFavorites: jest.fn().mockResolvedValue({ success: true, data: [] }),
+        updateAudioChannel: jest.fn().mockResolvedValue({ success: true }),
+        reprocessMetadata: jest.fn().mockResolvedValue({ success: true })
+      }
+    }
+    useSettingsStore.setState({
+      advancedMode: false,
+      quickAccessCollapsed: { songs: true, slides: true, media: true }
+    })
+    useSlideStore.setState({
+      slides: [],
+      loading: false,
+      fetchSlides: jest.fn().mockResolvedValue(undefined)
+    } as never)
+    usePresentationStore.setState({
+      setTransientPreviewSlides: jest.fn(),
+      setActiveSlideId: jest.fn()
+    } as never)
+    useMediaStore.setState({
+      activeCategory: 'videos',
+      currentFolderId: null,
+      breadcrumbs: [{ id: null, name: 'Root' }],
+      folders: [],
+      mediaList: [stereoVideo, multiAudio],
+      recentUploads: [],
+      recentUsed: [],
+      mostUsed: [],
+      favoriteMedia: [],
+      missingIds: [],
+      loading: false,
+      fetchCategoryContents: jest.fn().mockResolvedValue(undefined),
+      setActiveCategory: jest.fn(),
+      navigateToFolder: jest.fn(),
+      navigateUp: jest.fn(),
+      logUsage: jest.fn().mockResolvedValue(undefined),
+      reprocessMetadata: jest.fn().mockResolvedValue(undefined)
+    } as never)
+  })
+
+  it('defaults advancedMode to false and does not mount ChannelTopologyInspector inline on selection', async () => {
+    const user = userEvent.setup()
+    expect(useSettingsStore.getState().advancedMode).toBe(false)
+
+    render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    await user.click(screen.getByText('Welcome Video.mp4'))
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('media-audio-channels-button')).not.toBeInTheDocument()
+  })
+
+  it('shows Audio Channels popover trigger when advancedMode is true and dismisses via close, Escape, and outside click', async () => {
+    const user = userEvent.setup()
+    useSettingsStore.setState({ advancedMode: true })
+
+    render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    await user.click(screen.getByText('Welcome Video.mp4'))
+    const trigger = screen.getByTestId('media-audio-channels-button')
+    expect(trigger).toBeInTheDocument()
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    expect(screen.getByTestId('media-channel-topology-panel')).toBeInTheDocument()
+    expect(screen.queryByTestId('channel-topology-inspecting-badge')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('channel-topology-close'))
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    expect(screen.getByTestId('media-channel-topology-panel')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+
+    await user.click(trigger)
+    expect(screen.getByTestId('media-channel-topology-panel')).toBeInTheDocument()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+  })
+
+  it('shows Audio Channels trigger for >2 channel files even when advancedMode is false', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    await user.click(screen.getByText('Multi Stem.wav'))
+    expect(screen.getByTestId('media-audio-channels-button')).toBeInTheDocument()
+    expect(screen.queryByTestId('media-channel-topology-panel')).not.toBeInTheDocument()
+  })
+
+  it('keeps Audio Channels popover open when changing channel role via portaled Select (UI-19)', async () => {
+    const user = userEvent.setup()
+
+    render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    await user.click(screen.getByText('Multi Stem.wav'))
+    await user.click(screen.getByTestId('media-audio-channels-button'))
+    expect(screen.getByTestId('media-channel-topology-panel')).toBeInTheDocument()
+
+    const roleTrigger = screen.getByRole('combobox', { name: 'Role for channel 1' })
+    act(() => {
+      roleTrigger.focus()
+    })
+    await user.keyboard('{Enter}')
+    const clickOption = await screen.findByRole('option', { name: 'Click' })
+    fireEvent.mouseDown(clickOption)
+    await user.click(clickOption)
+
+    expect(screen.getByTestId('media-channel-topology-panel')).toBeInTheDocument()
+    expect(
+      (window.api.media as unknown as { updateAudioChannel: jest.Mock }).updateAudioChannel
+    ).toHaveBeenCalledWith('aud-multi', multiTopology.channels[0].id, { role: 'CLICK' })
+  })
+})

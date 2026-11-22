@@ -119,6 +119,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('account-plan')).toBe(true)
   })
 
+  it('matches advanced mode / production keywords to general (UI-19)', () => {
+    const result = resolveSettingsSearch('advanced mode')
+    expect(result.section).toBe('general')
+    expect(result.matchingIds?.has('advanced-mode')).toBe(true)
+  })
+
   it('matches direct live / presentation mode keywords to general (CLN-23)', () => {
     const result = resolveSettingsSearch('direct live')
     expect(result.section).toBe('general')

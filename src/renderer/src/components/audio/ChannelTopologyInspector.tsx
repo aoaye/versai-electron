@@ -1,11 +1,20 @@
 import React, { useMemo } from 'react'
+import { X } from '@phosphor-icons/react'
 import {
   AUDIO_CHANNEL_ROLE_VALUES,
   type AudioChannelRole,
   type AudioTopology
 } from '../../../../shared/audioTopology'
-import { Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui'
-import { Button } from '../ui'
+import {
+  Button,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '../ui'
 
 export interface ChannelAuditionControls {
   soloChannelIds: string[]
@@ -16,11 +25,12 @@ export interface ChannelAuditionControls {
 
 export interface ChannelTopologyInspectorProps {
   topology: AudioTopology
-  /** When true, show a clear “inspecting” banner (audition only — not Live routing). */
+  /** Optional inspection state marker (audition only — not Live routing). */
   inspecting?: boolean
   audition: ChannelAuditionControls
   onRename: (channelId: string, name: string) => void
   onSetRole: (channelId: string, role: AudioChannelRole) => void
+  onClose?: () => void
   className?: string
 }
 
@@ -51,6 +61,7 @@ export const ChannelTopologyInspector: React.FC<ChannelTopologyInspectorProps> =
   audition,
   onRename,
   onSetRole,
+  onClose,
   className
 }) => {
   const roleOptions = useMemo(() => {
@@ -79,13 +90,19 @@ export const ChannelTopologyInspector: React.FC<ChannelTopologyInspectorProps> =
             {topology.sampleFormat ? ` · ${topology.sampleFormat}` : ''}
           </p>
         </div>
-        {inspecting ? (
-          <span
-            className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide bg-action-primary/15 text-action-primary border border-action-primary/30"
-            data-testid="channel-topology-inspecting-badge"
+        {onClose ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={onClose}
+            aria-label="Close channel topology"
+            title="Close channel topology"
+            data-testid="channel-topology-close"
+            className="h-5 w-5 p-0 text-text-muted hover:text-text-primary shrink-0"
           >
-            Inspecting
-          </span>
+            <X size={12} weight="bold" />
+          </Button>
         ) : null}
       </div>
 
