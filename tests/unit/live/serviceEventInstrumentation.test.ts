@@ -7,6 +7,8 @@ import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
 import { useServiceEventStore } from '../../../src/renderer/src/stores/serviceEventStore'
 import { useMediaStore } from '../../../src/renderer/src/stores/mediaStore'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
+import { useServiceStartPromptStore } from '../../../src/renderer/src/stores/serviceStartPromptStore'
 import {
   applyAgendaItemLive,
   applyDoubleClickSlideLive
@@ -94,6 +96,8 @@ beforeEach(() => {
       planTitleHint: 'Sunday Plan',
       planIdHint: 'plan-1'
     })
+    useSettingsStore.setState({ promptBeforeAutoStartService: false })
+    useServiceStartPromptStore.setState({ open: false, trigger: null })
   })
 })
 
@@ -239,6 +243,24 @@ describe('service event instrumentation', () => {
     expect(api2.startRun).toHaveBeenCalledWith(
       expect.objectContaining({ startSource: 'TRANSCRIPTION' })
     )
+  })
+
+  it('opens unified ServiceStartDialog on FIRST_LIVE / TRANSCRIPTION when promptBeforeAutoStartService is true (UI-20)', async () => {
+    useSettingsStore.setState({ promptBeforeAutoStartService: true })
+    const { startRun } = mockServiceEventsApi()
+
+    const runId = await ensureServiceRunForLive({ startSource: 'FIRST_LIVE', title: 'Sunday' })
+    expect(runId).toBeNull()
+    expect(startRun).not.toHaveBeenCalled()
+    expect(useServiceStartPromptStore.getState().open).toBe(true)
+    expect(useServiceStartPromptStore.getState().trigger).toBe('auto-live')
+
+    act(() => {
+      useServiceStartPromptStore.getState().close()
+    })
+    ensureServiceRunForFallback('TRANSCRIPTION')
+    expect(useServiceStartPromptStore.getState().open).toBe(true)
+    expect(useServiceStartPromptStore.getState().trigger).toBe('auto-transcription')
   })
 
   it('applyDoubleClickSlideLive still takes the clicked slide while recording', async () => {

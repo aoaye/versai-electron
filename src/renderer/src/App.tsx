@@ -130,7 +130,8 @@ import {
 import { useLiveSuggestionStore } from './stores/liveSuggestionStore'
 import { useServiceReviewStore } from './stores/serviceReviewStore'
 import type { HydratedSuggestion } from '../../shared/liveSuggestions/types'
-import { RecordingPreflightDialog } from './components/recording/RecordingPreflightDialog'
+import { ServiceStartDialog } from './components/service/ServiceStartDialog'
+import { useServiceStartPromptStore } from './stores/serviceStartPromptStore'
 import { ProductionPreflightDialog } from './components/preflight/ProductionPreflightDialog'
 import { formatAutosaveSavedAt } from './autosave'
 import { selectPreviewSlides } from './stores/previewSlides'
@@ -635,7 +636,11 @@ function App(): React.JSX.Element {
       activeProject?.name?.trim() ||
       window.prompt('Enter a title for this service:', 'Untitled service')?.trim()
     if (!title) return
-    useProductionPreflightStore.getState().openForStart(title, activeProject?.id ?? null)
+    useServiceStartPromptStore.getState().openPrompt({
+      trigger: 'explicit',
+      title,
+      planId: activeProject?.id ?? null
+    })
   }, [activeProject?.id, activeProject?.name])
 
   const handleOpenProductionPreflight = useCallback(() => {
@@ -692,7 +697,10 @@ function App(): React.JSX.Element {
   }, [])
 
   const handleOpenRecordingPreflight = useCallback(() => {
-    useServiceRecordingStore.getState().openPreflight()
+    useServiceStartPromptStore.getState().openPrompt({
+      trigger: 'record-audio',
+      defaultRecord: true
+    })
   }, [])
 
   const handleStopRecording = useCallback(() => {
@@ -2238,7 +2246,7 @@ function App(): React.JSX.Element {
           onStopRecording={handleStopRecording}
         />
 
-        <RecordingPreflightDialog />
+        <ServiceStartDialog />
         <ProductionPreflightDialog />
 
         {/* 2. Main Workspace Layout */}
