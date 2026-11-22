@@ -115,6 +115,47 @@ describe('UtteranceAssembler', () => {
     expect(triggers.length).toBeLessThanOrEqual(2)
   })
 
+  it('does not swallow a short reference arriving within 800 ms throttle window (AI-18)', () => {
+    let now = 1000
+    const assembler = new UtteranceAssembler({
+      clock: { nowMs: () => now },
+      config: {
+        ...DEFAULT_UTTERANCE_ASSEMBLER_CONFIG,
+        throttleMs: 800,
+        minMeaningfulChars: 4
+      }
+    })
+
+    const first = assembler.ingest(
+      snapshotWithCommitted('Welcome to service today', '', {
+        previousCommitted: '',
+        committedText: 'Welcome to service today'
+      })
+    )
+    expect(first).not.toBeNull()
+
+    // 200ms later (< 800ms throttleMs), a short reference arrives
+    now += 200
+    const second = assembler.ingest(
+      snapshotWithCommitted('Welcome to service today John 3:16', '', {
+        previousCommitted: 'Welcome to service today',
+        committedText: 'Welcome to service today John 3:16'
+      })
+    )
+    expect(second).not.toBeNull()
+    expect(second?.queryText).toContain('John 3:16')
+
+    now += 200
+    const third = assembler.ingest(
+      snapshotWithCommitted('Welcome to service today John 3:16 Romans 828', '', {
+        previousCommitted: 'Welcome to service today John 3:16',
+        committedText: 'Welcome to service today John 3:16 Romans 828'
+      })
+    )
+    expect(third).not.toBeNull()
+    expect(third?.queryText).toContain('Romans 828')
+  })
+
   it('fires max-interval trigger during extended speech without pauses', () => {
     let now = 0
     const assembler = new UtteranceAssembler({

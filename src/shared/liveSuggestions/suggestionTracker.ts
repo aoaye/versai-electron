@@ -143,6 +143,9 @@ export class SuggestionTracker {
     const ranked = [...this.byRef.values()]
       .filter((s) => s.visible)
       .sort((a, b) => {
+        const aSeen = seen.has(a.canonicalVerseId)
+        const bSeen = seen.has(b.canonicalVerseId)
+        if (aSeen !== bSeen) return aSeen ? -1 : 1
         const scoreDiff = b.smoothedScore - a.smoothedScore
         if (Math.abs(scoreDiff) < this.config.incumbencyBand) {
           return (

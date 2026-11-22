@@ -394,6 +394,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['automation', 'suggestions', 'auto display', 'fully automatic', 'live scripture']
   },
   {
+    id: 'live-suggestion-auto-agenda',
+    section: 'audio',
+    label: 'Auto-add accepted suggestions to Agenda',
+    keywords: ['agenda', 'auto add', 'live suggestions', 'scripture', 'service plan']
+  },
+  {
     id: 'live-suggestion-diagnostics',
     section: 'audio',
     label: 'Live suggestion diagnostics',

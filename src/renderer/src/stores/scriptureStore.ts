@@ -37,8 +37,8 @@ let previewLoadGeneration = 0
 let bookLoadGeneration = 0
 let retrievalSearchGeneration = 0
 
-/** Default v1 semantic tier (VRS-127 fast MiniLM). */
-export const DEFAULT_SEMANTIC_MODEL_ID = 'fast-minilm-l6-v2'
+/** Default v1 semantic tier (AI-01 / AI-18 bundled bge-small-en). */
+export const DEFAULT_SEMANTIC_MODEL_ID = 'balanced-bge-small-en'
 
 export function emptyScriptureSelection(translationId = ''): ScriptureSelection {
   return { translationId, segments: [] }

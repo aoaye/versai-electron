@@ -1360,7 +1360,7 @@ describe('ScriptureStore', () => {
       success: true,
       data: {
         desiredTier: 'fast',
-        activeModelId: 'fast-minilm-l6-v2',
+        activeModelId: 'balanced-bge-small-en',
         models: [
           {
             phase: 'active',
@@ -1370,9 +1370,9 @@ describe('ScriptureStore', () => {
             isActive: true,
             isDesired: true,
             manifest: {
-              id: 'fast-minilm-l6-v2',
-              tier: 'fast',
-              displayName: 'Fast',
+              id: 'balanced-bge-small-en',
+              tier: 'balanced',
+              displayName: 'Balanced',
               hfModelId: 'x',
               embeddingDimension: 384
             }
@@ -1383,7 +1383,7 @@ describe('ScriptureStore', () => {
     await act(async () => {
       await useScriptureStore.getState().prepareSemanticSearch()
     })
-    expect(mockActivateModel).toHaveBeenCalledWith('fast-minilm-l6-v2')
+    expect(mockActivateModel).toHaveBeenCalledWith('balanced-bge-small-en')
     expect(useScriptureStore.getState().retrievalSemanticAvailable).toBe(true)
     expect(useScriptureStore.getState().retrievalPreparing).toBe(false)
   })

@@ -11,6 +11,7 @@ export interface LiveTranscriptPanelProps {
   /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
   collapsed?: boolean
   onAcceptSuggestion?: (card: HydratedSuggestion) => void
+  onAddSuggestionToAgenda?: (card: HydratedSuggestion) => void
 }
 
 function lineFadeClass(index: number, total: number): string {
@@ -22,7 +23,8 @@ function lineFadeClass(index: number, total: number): string {
 
 export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
   collapsed = false,
-  onAcceptSuggestion
+  onAcceptSuggestion,
+  onAddSuggestionToAgenda
 }) => {
   const snapshot = useStabilizedTranscript()
   const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
@@ -42,6 +44,15 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
       void useLiveSuggestionStore.getState().acceptCard(card, () => undefined)
     },
     [onAcceptSuggestion]
+  )
+
+  const handleAddToAgenda = useCallback(
+    (card: HydratedSuggestion) => {
+      if (onAddSuggestionToAgenda) {
+        onAddSuggestionToAgenda(card)
+      }
+    },
+    [onAddSuggestionToAgenda]
   )
 
   useEffect(() => {
@@ -114,7 +125,10 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               </>
             )}
           </div>
-          <SuggestionCardStrip onAccept={handleAccept} />
+          <SuggestionCardStrip
+            onAccept={handleAccept}
+            onAddToAgenda={onAddSuggestionToAgenda ? handleAddToAgenda : undefined}
+          />
           <LiveDiagnosticsPanel embedded />
         </div>
       )}

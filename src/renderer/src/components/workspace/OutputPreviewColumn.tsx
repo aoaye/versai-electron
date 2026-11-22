@@ -1,10 +1,8 @@
 import React, { useMemo } from 'react'
 import { isAutomationEnabled } from '../../../../shared/liveSuggestions/automation'
-import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { useSettingsStore } from '../../stores/settingsStore'
 import { useLyricTrackingSession } from '../../hooks/useLyricTrackingSession'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../ui'
-import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { OutputPreview } from './OutputPreview'
 import { LyricFollowPanel } from './LyricFollowPanel'
 import { LyricTrackingDiagnosticsPanel } from './LyricTrackingDiagnosticsPanel'
@@ -15,38 +13,28 @@ import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/type
 import { buildLyricFollowViewModel } from '../../live/lyricFollowViewModel'
 
 export interface OutputPreviewColumnProps {
-  onAcceptSuggestion: (card: HydratedSuggestion) => void
+  /** @deprecated Suggestions live in LiveTranscriptPanel (AI-18). */
+  onAcceptSuggestion?: (card: HydratedSuggestion) => void
 }
 
-/** Right workspace column: preview, lyric follow, and optional scripture suggestions. */
-export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcceptSuggestion }) => {
-  const audioCaptureEnabled = useSettingsStore((state) => state.audioCaptureEnabled)
+/** Right workspace column: preview and optional lyric follow. */
+export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = () => {
   const automationLevel = useSettingsStore((state) => state.automationLevel)
-  const suggestionCards = useLiveSuggestionStore((state) => state.cards.length)
-  const recentSuggestionCards = useLiveSuggestionStore((state) => state.recentCards.length)
   const lyricSession = useLyricTrackingSession()
   const stabilizedSnapshot = useStabilizedTranscript()
   useLiveDiagnosticsFeed(stabilizedSnapshot)
 
   const suggestionsEnabled = isAutomationEnabled(automationLevel, 'suggestions')
-  const showScriptureSuggestions =
-    audioCaptureEnabled && suggestionsEnabled && (suggestionCards > 0 || recentSuggestionCards > 0)
   const showLyricFollow = buildLyricFollowViewModel(lyricSession, {
     suggestionsOnlyEnabled: suggestionsEnabled
   }).visible
 
   const defaultLayout = useMemo((): Record<string, number> => {
-    if (showScriptureSuggestions && showLyricFollow) {
-      return { 'output-preview': 70, 'lyric-follow': 15, suggestions: 15 }
-    }
-    if (showScriptureSuggestions) {
-      return { 'output-preview': 85, suggestions: 15 }
-    }
     if (showLyricFollow) {
       return { 'output-preview': 82, 'lyric-follow': 18 }
     }
     return { 'output-preview': 100 }
-  }, [showScriptureSuggestions, showLyricFollow])
+  }, [showLyricFollow])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -69,19 +57,6 @@ export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = ({ onAcce
               className="min-h-0 min-w-0"
             >
               <LyricFollowPanel />
-            </ResizablePanel>
-          </>
-        ) : null}
-        {showScriptureSuggestions ? (
-          <>
-            <ResizableHandle id="suggestions-handle" withHandle className="bg-border-subtle" />
-            <ResizablePanel
-              id="suggestions"
-              minSize="10%"
-              maxSize="28%"
-              className="min-h-0 min-w-0"
-            >
-              <SuggestionCardStrip onAccept={onAcceptSuggestion} />
             </ResizablePanel>
           </>
         ) : null}

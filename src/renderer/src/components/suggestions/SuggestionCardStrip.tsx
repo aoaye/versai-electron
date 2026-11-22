@@ -10,6 +10,7 @@ import { Button } from '../ui'
 
 export interface SuggestionCardStripProps {
   onAccept: (card: HydratedSuggestion) => void
+  onAddToAgenda?: (card: HydratedSuggestion) => void
 }
 
 interface CardTranslationPreview {
@@ -18,7 +19,10 @@ interface CardTranslationPreview {
   hydrated: HydratedSuggestion['hydrated']
 }
 
-export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({ onAccept }) => {
+export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
+  onAccept,
+  onAddToAgenda
+}) => {
   const cards = useLiveSuggestionStore((s) => s.cards)
   const recentCards = useLiveSuggestionStore((s) => s.recentCards)
   const setFrozenRefId = useLiveSuggestionStore((s) => s.setFrozenRefId)
@@ -224,6 +228,26 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({ onAcce
             >
               <div className="flex items-center justify-between gap-1">
                 <div className="text-foreground text-sm font-semibold">{card.referenceLabel}</div>
+                {onAddToAgenda ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    data-testid={`suggestion-add-agenda-${card.canonicalVerseId}`}
+                    className="h-5 px-1.5 text-[10px] font-medium"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.stopPropagation()
+                      }
+                    }}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onAddToAgenda(effectiveCard)
+                    }}
+                  >
+                    + Agenda
+                  </Button>
+                ) : null}
               </div>
               <p className="text-muted mt-1 line-clamp-3 text-xs">{effectiveCard.snippet}</p>
               {translationPills.length > 0 ? (
