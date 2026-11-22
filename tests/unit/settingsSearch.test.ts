@@ -95,6 +95,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-retrieval-quality')).toBe(true)
   })
 
+  it('matches interpreter input channel keywords', () => {
+    const result = resolveSettingsSearch('interpreter')
+    expect(result.section).toBe('audio')
+    expect(result.matchingIds?.has('live-audio-channel-mode')).toBe(true)
+  })
+
   it('matches scripture browse mode keywords', () => {
     const result = resolveSettingsSearch('whole book')
     expect(result.section).toBe('media')

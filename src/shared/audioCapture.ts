@@ -27,3 +27,12 @@ export interface AudioCaptureStats {
 }
 
 export type AudioPcm16Frame = Int16Array
+
+export type InputChannelMode = 'mono-mix' | 'left-only' | 'right-only'
+
+export const DEFAULT_INPUT_CHANNEL_MODE: InputChannelMode = 'mono-mix'
+
+export function normalizeInputChannelMode(value: unknown): InputChannelMode {
+  if (value === 'left-only' || value === 'right-only') return value
+  return DEFAULT_INPUT_CHANNEL_MODE
+}

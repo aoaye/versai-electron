@@ -24,6 +24,7 @@ export function useLiveAudioCapture(): void {
   const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled)
   const audioInputDeviceId = useSettingsStore((s) => s.audioInputDeviceId)
   const audioProcessingEnabled = useSettingsStore((s) => s.audioProcessingEnabled)
+  const audioChannelMode = useSettingsStore((s) => s.audioChannelMode)
   const lastLevelAt = useRef(0)
   const mountedRef = useRef(true)
   const appliedRef = useRef<{ deviceId: string; processing: boolean } | null>(null)
@@ -168,6 +169,10 @@ export function useLiveAudioCapture(): void {
     captureNoLongerDesired,
     applyCycleResult
   ])
+
+  useEffect(() => {
+    audioCaptureService.setChannelMode(audioChannelMode)
+  }, [audioChannelMode])
 
   useEffect(() => {
     mountedRef.current = true
