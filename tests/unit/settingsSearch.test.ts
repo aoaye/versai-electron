@@ -89,6 +89,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-transcript-visible')).toBe(true)
   })
 
+  it('matches scripture search quality keywords', () => {
+    const result = resolveSettingsSearch('multilingual')
+    expect(result.section).toBe('audio')
+    expect(result.matchingIds?.has('live-retrieval-quality')).toBe(true)
+  })
+
   it('matches scripture browse mode keywords', () => {
     const result = resolveSettingsSearch('whole book')
     expect(result.section).toBe('media')

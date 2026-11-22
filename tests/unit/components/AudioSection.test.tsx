@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AudioSection } from '../../../src/renderer/src/components/settings/sections/AudioSection'
 import { useAudioCaptureStore } from '../../../src/renderer/src/stores/audioCaptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -111,5 +111,54 @@ describe('AudioSection', () => {
       'Streaming Zipformer (fast)'
     )
     expect(screen.queryByText(/Whisper tiny\.en/i)).not.toBeInTheDocument()
+    expect(screen.getByTestId('live-retrieval-quality-select')).toHaveTextContent(
+      'Balanced — Instant Offline (Bundled)'
+    )
+  })
+
+  it('renders Download button for uninstalled Accurate retrieval tier and surfaces install error', async () => {
+    const installModel = jest.fn(async () => ({
+      success: false,
+      error: { message: 'Network offline' }
+    }))
+    const listModels = jest.fn(async () => ({
+      success: true,
+      data: {
+        desiredTier: 'accurate',
+        activeModelId: 'balanced-bge-small-en',
+        models: [
+          {
+            phase: 'not_installed',
+            modelInstalled: false,
+            artifactsInstalled: [],
+            indexReady: false,
+            isActive: false,
+            isDesired: true,
+            manifest: {
+              id: 'accurate-embeddinggemma-300m',
+              tier: 'accurate',
+              displayName: 'Accurate (EmbeddingGemma)',
+              hfModelId: 'onnx-community/embeddinggemma-300m-ONNX',
+              embeddingDimension: 768
+            }
+          }
+        ]
+      }
+    }))
+    ;(window as unknown as { api: unknown }).api = {
+      ...((window as unknown as { api?: Record<string, unknown> }).api ?? {}),
+      retrieval: { listModels, installModel, setDesiredTier: jest.fn() }
+    }
+
+    render(<AudioSection matchingIds={null} />)
+    const downloadBtn = await screen.findByTestId('live-retrieval-quality-download')
+    fireEvent.click(downloadBtn)
+
+    await waitFor(() => {
+      expect(installModel).toHaveBeenCalledWith('accurate-embeddinggemma-300m')
+      expect(screen.getByTestId('live-retrieval-quality-error')).toHaveTextContent(
+        'Network offline'
+      )
+    })
   })
 })

@@ -237,6 +237,12 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['moonshine', 'whisper', 'asr', 'model', 'backend', 'quality']
   },
   {
+    id: 'live-retrieval-quality',
+    section: 'audio',
+    label: 'Scripture search quality',
+    keywords: ['retrieval', 'search', 'balanced', 'accurate', 'multilingual', 'offline', 'quality']
+  },
+  {
     id: 'local-control-enable',
     section: 'localControl',
     label: 'Enable local control API',

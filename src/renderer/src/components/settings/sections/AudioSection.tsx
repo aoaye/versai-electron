@@ -12,6 +12,7 @@ import {
 } from '../../ui'
 import { SYSTEM_DEFAULT_AUDIO_DEVICE_ID } from '../../../../../shared/audioCapture'
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
+import type { EmbeddingModelTier, RetrievalModelSnapshot } from '../../../../../shared/types'
 import {
   AUTOMATION_LEVELS,
   automationLevelAvailability,
@@ -78,6 +79,36 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   } = useSettingsStore()
   const { devices, levelRms, isCapturing, error } = useAudioCaptureStore()
   const wipeAllRecordings = useServiceRecordingStore((s) => s.wipeAll)
+  const [retrievalSnapshot, setRetrievalSnapshot] = React.useState<RetrievalModelSnapshot | null>(
+    null
+  )
+  const [retrievalBusy, setRetrievalBusy] = React.useState(false)
+  const [retrievalDownloading, setRetrievalDownloading] = React.useState(false)
+  const [retrievalError, setRetrievalError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    let cancelled = false
+    const listModels = window.api?.retrieval?.listModels
+    if (!listModels) return
+    void listModels()
+      .then((res) => {
+        if (!cancelled && res.success && res.data) {
+          setRetrievalSnapshot(res.data)
+        }
+      })
+      .catch(() => {
+        // Ignore mount-time lookup failure when retrieval bridge is unavailable
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const desiredRetrievalTier: 'balanced' | 'accurate' =
+    retrievalSnapshot?.desiredTier === 'accurate' ? 'accurate' : 'balanced'
+  const accurateRetrievalModel = retrievalSnapshot?.models.find(
+    (m) => m.manifest.tier === 'accurate'
+  )
   const recordingError = useServiceRecordingStore((s) => s.lastError)
   const {
     deviceTopology,
@@ -202,6 +233,98 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             <SelectItem value="moonshine-base">Moonshine base (fallback)</SelectItem>
           </SelectContent>
         </Select>
+      </SettingsRow>
+
+      <SettingsRow id="live-retrieval-quality" visible={show('live-retrieval-quality')}>
+        <Label className="text-xs font-semibold text-text-secondary">
+          Scripture search quality
+        </Label>
+        <p className="text-[10px] text-text-muted">
+          Choose between instant built-in offline matching or an optional multilingual download for
+          paraphrases and non-English services.
+        </p>
+        <div className="mt-2xs flex flex-wrap items-center gap-2">
+          <Select
+            value={desiredRetrievalTier}
+            disabled={retrievalBusy}
+            onValueChange={(value) => {
+              const tier: EmbeddingModelTier = value === 'accurate' ? 'accurate' : 'balanced'
+              const setTier = window.api?.retrieval?.setDesiredTier
+              if (!setTier) return
+              setRetrievalBusy(true)
+              setRetrievalError(null)
+              void setTier(tier)
+                .then((res) => {
+                  if (res.success && res.data) {
+                    setRetrievalSnapshot(res.data)
+                  } else {
+                    setRetrievalError(res.error?.message ?? 'Could not update search quality.')
+                  }
+                })
+                .catch((err) => {
+                  setRetrievalError(
+                    err instanceof Error ? err.message : 'Could not update search quality.'
+                  )
+                })
+                .finally(() => setRetrievalBusy(false))
+            }}
+          >
+            <SelectTrigger
+              className="max-w-sm h-8 text-xs"
+              aria-label="Scripture search quality"
+              data-testid="live-retrieval-quality-select"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="balanced">Balanced — Instant Offline (Bundled)</SelectItem>
+              <SelectItem value="accurate">Accurate / Multilingual — Optional Download</SelectItem>
+            </SelectContent>
+          </Select>
+          {desiredRetrievalTier === 'accurate' &&
+          accurateRetrievalModel &&
+          !accurateRetrievalModel.modelInstalled ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={retrievalBusy}
+              data-testid="live-retrieval-quality-download"
+              onClick={() => {
+                const installModel = window.api?.retrieval?.installModel
+                if (!installModel) return
+                setRetrievalBusy(true)
+                setRetrievalDownloading(true)
+                setRetrievalError(null)
+                void installModel(accurateRetrievalModel.manifest.id)
+                  .then((res) => {
+                    if (res.success && res.data) {
+                      setRetrievalSnapshot(res.data)
+                    } else {
+                      setRetrievalError(res.error?.message ?? 'Could not download search model.')
+                    }
+                  })
+                  .catch((err) => {
+                    setRetrievalError(
+                      err instanceof Error ? err.message : 'Could not download search model.'
+                    )
+                  })
+                  .finally(() => {
+                    setRetrievalBusy(false)
+                    setRetrievalDownloading(false)
+                  })
+              }}
+            >
+              {retrievalDownloading ? 'Downloading...' : 'Download'}
+            </Button>
+          ) : null}
+        </div>
+        {retrievalError ? (
+          <p className="mt-1 text-[10px] text-danger" data-testid="live-retrieval-quality-error">
+            {retrievalError}
+          </p>
+        ) : null}
       </SettingsRow>
 
       <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
