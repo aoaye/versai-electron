@@ -76,12 +76,13 @@ describe('WorkspaceHeader', () => {
     expect(screen.queryByTestId('toolbar-context-slides')).not.toBeInTheDocument()
   })
 
-  it('shows AI recording controls under the AI tools category', async () => {
-    const user = userEvent.setup()
+  it('omits standalone AI toolbar tab and exposes Slides, Style, and View only', () => {
     render(<WorkspaceHeader {...baseProps} />)
-    await user.click(screen.getByTestId('toolbar-category-ai'))
-    expect(screen.getByTestId('toolbar-context-ai')).toBeInTheDocument()
-    expect(screen.getByTestId('start-recording')).toBeInTheDocument()
+    expect(screen.queryByTestId('toolbar-category-ai')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('toolbar-context-ai')).not.toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-category-slides')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-category-style')).toBeInTheDocument()
+    expect(screen.getByTestId('toolbar-category-view')).toBeInTheDocument()
   })
 
   it('keeps Start Service on the primary bar regardless of category', async () => {
@@ -164,11 +165,13 @@ describe('WorkspaceHeader', () => {
     expect(screen.queryByTestId('banner-discard-service')).not.toBeInTheDocument()
   })
 
-  it('unifies Service tools (Preflight, Review, Archive) under Service menu and shows elapsed timer when active', async () => {
+  it('unifies Start Service split button, Recording sub-control, and Service menu without stacked banners', async () => {
     const user = userEvent.setup()
     const onOpenProductionPreflight = jest.fn()
     const onOpenServiceReview = jest.fn()
     const onOpenArchive = jest.fn()
+    const onOpenRecordingPreflight = jest.fn()
+    const onStopRecording = jest.fn()
     const { rerender } = render(
       <WorkspaceHeader
         {...baseProps}
@@ -176,12 +179,20 @@ describe('WorkspaceHeader', () => {
         onOpenProductionPreflight={onOpenProductionPreflight}
         onOpenServiceReview={onOpenServiceReview}
         onOpenArchive={onOpenArchive}
+        onOpenRecordingPreflight={onOpenRecordingPreflight}
+        onStopRecording={onStopRecording}
       />
     )
 
     expect(screen.getByTestId('service-lifecycle-group')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Service' })).not.toBeInTheDocument()
+
     await user.click(screen.getByTestId('service-menu-trigger'))
-    await user.click(screen.getByText('Production Preflight…'))
+    await user.click(screen.getByText('Record Audio'))
+    expect(onOpenRecordingPreflight).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByTestId('service-menu-trigger'))
+    await user.click(screen.getByText('Production Preflight'))
     expect(onOpenProductionPreflight).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByTestId('service-menu-trigger'))
@@ -197,11 +208,30 @@ describe('WorkspaceHeader', () => {
         {...baseProps}
         serviceRunStatus="ACTIVE"
         serviceElapsedLabel="00:12:34"
+        recordingActive
         onOpenProductionPreflight={onOpenProductionPreflight}
+        onStopRecording={onStopRecording}
       />
     )
     expect(screen.getByTestId('service-elapsed')).toHaveTextContent('00:12:34')
+    expect(screen.getAllByTestId('service-recording-indicator')).toHaveLength(1)
+    expect(screen.queryByTestId('recording-active-banner')).not.toBeInTheDocument()
     expect(screen.getByTestId('end-service')).toBeInTheDocument()
+
+    await user.click(screen.getByTestId('service-menu-trigger'))
+    await user.click(screen.getByText('Stop Recording'))
+    expect(onStopRecording).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps Record Audio accessible in overflow menu at narrow widths', async () => {
+    const user = userEvent.setup()
+    const onOpenRecordingPreflight = jest.fn()
+    mockedWidth.mockReturnValue(1024)
+    render(<WorkspaceHeader {...baseProps} onOpenRecordingPreflight={onOpenRecordingPreflight} />)
+
+    await user.click(screen.getByLabelText('More header actions'))
+    await user.click(screen.getByText('Record Audio'))
+    expect(onOpenRecordingPreflight).toHaveBeenCalledTimes(1)
   })
 
   it('opens and dismisses the countdown timer popover via Escape', async () => {

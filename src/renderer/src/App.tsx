@@ -24,7 +24,7 @@ import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
 import { useAppMenuActions } from './hooks/useAppMenuActions'
 import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
-import { useToast, PanelErrorBoundary, Button } from './components/ui'
+import { Banner, useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
@@ -2223,36 +2223,29 @@ function App(): React.JSX.Element {
         {/* 2. Main Workspace Layout */}
         <main className="flex-1 min-h-0 flex flex-col p-sm overflow-hidden relative">
           {!activeProject && (
-            <div className="bg-action-warning/10 border border-action-warning/20 rounded-md px-md py-xs flex justify-between items-center gap-md text-[11px] text-action-warning select-none shrink-0 min-w-0 mb-xs">
-              <div className="flex items-center gap-xs font-semibold min-w-0">
-                <span className="h-1.5 w-1.5 rounded-full bg-action-warning animate-pulse shrink-0" />
-                <span className="min-w-0 truncate">
-                  No Active Plan: You are working in a temporary workspace. Changes will not be
-                  saved.
-                </span>
-              </div>
-              <div className="flex items-center gap-md font-bold shrink-0">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsNewProjectModalOpen(true)}
-                  className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent hover:text-action-warning"
-                >
-                  Create Plan
-                </Button>
-                <span className="text-action-warning/30">|</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleOpenPlan}
-                  className="h-auto p-0 text-action-warning hover:underline hover:bg-transparent hover:text-action-warning"
-                >
-                  Open Plan
-                </Button>
-              </div>
-            </div>
+            <Banner
+              variant="warning"
+              title="No Active Plan:"
+              data-testid="no-plan-banner"
+              className="mb-xs rounded-md border"
+              action={
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => setIsNewProjectModalOpen(true)}
+                  >
+                    Create Plan
+                  </Button>
+                  <Button type="button" variant="warning" size="xs" onClick={handleOpenPlan}>
+                    Open Plan
+                  </Button>
+                </>
+              }
+            >
+              You are working in a temporary workspace. Changes will not be saved.
+            </Banner>
           )}
           {settingsHydrated ? (
             <DockviewWorkspace

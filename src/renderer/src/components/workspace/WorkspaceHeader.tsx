@@ -1,6 +1,5 @@
 import React, { useRef, useState } from 'react'
 import {
-  CaretDown,
   DotsThree,
   Gear,
   Monitor,
@@ -18,11 +17,13 @@ import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
 import type { WorkspacePanelId } from '../../../../shared/workspacePanels'
 import {
+  Banner,
   Button,
   Dropdown,
   Input,
   Popover,
   SegmentedControl,
+  SplitButton,
   ToolbarGroup,
   ToolbarGroupDivider
 } from '../ui'
@@ -68,12 +69,11 @@ const THEME_ITEMS = [
   }
 ]
 
-export type WorkspaceToolbarCategory = 'slides' | 'style' | 'ai' | 'view'
+export type WorkspaceToolbarCategory = 'slides' | 'style' | 'view'
 
 const TOOLBAR_CATEGORIES: { id: WorkspaceToolbarCategory; label: string }[] = [
   { id: 'slides', label: 'Slides' },
   { id: 'style', label: 'Style' },
-  { id: 'ai', label: 'AI' },
   { id: 'view', label: 'View' }
 ]
 
@@ -251,6 +251,54 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         ? 'Unsaved Changes'
         : 'Saved'
 
+  const serviceMenuItems = [
+    ...(recordingActive && onStopRecording
+      ? [
+          {
+            id: 'stop-recording',
+            label: 'Stop Recording',
+            variant: 'danger' as const,
+            onClick: () => onStopRecording()
+          }
+        ]
+      : !recordingActive && onOpenRecordingPreflight
+        ? [
+            {
+              id: 'start-recording',
+              label: 'Record Audio',
+              onClick: () => onOpenRecordingPreflight()
+            }
+          ]
+        : []),
+    ...(onOpenProductionPreflight
+      ? [
+          {
+            id: 'production-preflight',
+            label: 'Production Preflight',
+            onClick: () => onOpenProductionPreflight()
+          }
+        ]
+      : []),
+    ...(serviceReviewAvailable && onOpenServiceReview
+      ? [
+          {
+            id: 'open-service-review',
+            label: 'Open Service Review',
+            onClick: () => onOpenServiceReview()
+          }
+        ]
+      : []),
+    ...(onOpenArchive
+      ? [
+          {
+            id: 'open-archive',
+            label: 'Open Archive',
+            onClick: () => onOpenArchive()
+          }
+        ]
+      : [])
+  ]
+
   const overflowItems = [
     ...(activeLibraryTab === 'songs'
       ? [
@@ -287,49 +335,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
           ]
         : [
             {
-              id: 'production-preflight',
-              label: 'Production Preflight…',
-              onClick: () => onOpenProductionPreflight?.()
-            },
-            {
               id: 'start-service',
               label: 'Start Service',
               onClick: () => onStartService?.()
             }
           ]),
-    ...(recordingActive
-      ? [
-          {
-            id: 'stop-recording',
-            label: 'Stop Recording',
-            onClick: () => onStopRecording?.()
-          }
-        ]
-      : [
-          {
-            id: 'start-recording',
-            label: 'Start Recording…',
-            onClick: () => onOpenRecordingPreflight?.()
-          }
-        ]),
-    ...(serviceReviewAvailable
-      ? [
-          {
-            id: 'open-service-review',
-            label: 'Open Service Review',
-            onClick: () => onOpenServiceReview?.()
-          }
-        ]
-      : []),
-    ...(onOpenArchive
-      ? [
-          {
-            id: 'open-archive',
-            label: 'Open Archive',
-            onClick: () => onOpenArchive?.()
-          }
-        ]
-      : []),
+    ...serviceMenuItems,
     { id: 'theme-dark', label: 'Theme: Dark', onClick: () => onThemeChange('dark') },
     { id: 'theme-light', label: 'Theme: Light', onClick: () => onThemeChange('light') },
     { id: 'theme-system', label: 'Theme: System', onClick: () => onThemeChange('system') },
@@ -435,44 +446,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         </ToolbarGroup>
       )}
     </div>
-  )
-
-  const aiControls = (
-    <ToolbarGroup data-testid="toolbar-context-ai">
-      {recordingActive ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={() => onStopRecording?.()}
-          aria-label="Stop Recording"
-          title="Stop Recording"
-          aria-pressed={true}
-          data-testid="stop-recording"
-          className="rounded-pill text-status-recording hover:text-status-recording"
-        >
-          <span
-            className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
-            aria-hidden
-          />
-          REC
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={() => onOpenRecordingPreflight?.()}
-          aria-label="Start Recording"
-          title="Start Recording"
-          aria-pressed={false}
-          data-testid="start-recording"
-          className="rounded-pill text-text-secondary hover:text-text-primary"
-        >
-          Record
-        </Button>
-      )}
-    </ToolbarGroup>
   )
 
   const viewControls = (
@@ -739,31 +712,27 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
   )
 
   const contextualMiddle =
-    toolbarCategory === 'slides'
-      ? slideControls
-      : toolbarCategory === 'style'
-        ? styleControls
-        : toolbarCategory === 'ai'
-          ? aiControls
-          : viewControls
+    toolbarCategory === 'style'
+      ? styleControls
+      : toolbarCategory === 'view'
+        ? viewControls
+        : slideControls
 
   return (
     <>
       {serviceFallbackNotice ? (
-        <div
-          role="status"
+        <Banner
+          variant="warning"
           data-testid="service-fallback-notice"
-          className="px-md py-xs bg-action-warning/10 border-b border-action-warning/20 text-xs text-action-warning flex flex-wrap items-center justify-between gap-sm"
-        >
-          <span className="min-w-0 truncate font-semibold">{serviceFallbackNotice}</span>
-          <div className="flex items-center gap-xs shrink-0">
-            {serviceRunStatus === 'INTERRUPTED' ? (
+          onDismiss={onDismissServiceFallbackNotice}
+          dismissLabel="Dismiss service fallback notice"
+          action={
+            serviceRunStatus === 'INTERRUPTED' ? (
               <>
                 <Button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="h-6 px-sm rounded-pill text-xs font-semibold border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
+                  variant="warning"
+                  size="xs"
                   onClick={() => onEndService?.()}
                   data-testid="banner-end-service"
                 >
@@ -772,8 +741,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
-                  className="h-6 px-sm rounded-pill text-xs font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                  size="xs"
                   onClick={() => onDiscardService?.()}
                   data-testid="banner-discard-service"
                 >
@@ -783,8 +751,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
-                    className="h-6 px-sm rounded-pill text-xs font-semibold border-border-subtle bg-background/80 text-text-secondary hover:text-text-primary"
+                    size="xs"
                     onClick={() => onOpenServiceReview?.()}
                     data-testid="banner-open-service-review"
                   >
@@ -792,63 +759,22 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   </Button>
                 ) : null}
               </>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 px-xs text-xs text-action-warning hover:underline hover:bg-action-warning/10"
-              onClick={() => onDismissServiceFallbackNotice?.()}
-              aria-label="Dismiss service fallback notice"
-            >
-              Dismiss
-            </Button>
-          </div>
-        </div>
+            ) : undefined
+          }
+        >
+          {serviceFallbackNotice}
+        </Banner>
       ) : null}
       {entitlementRunDeferredNotice ? (
-        <div
-          role="status"
+        <Banner
+          variant="info"
           aria-live="polite"
           data-testid="entitlement-run-deferred-notice"
-          className="px-md py-xs bg-background-elevated border-b border-border-subtle text-xs text-text-secondary flex items-center justify-between gap-md"
+          onDismiss={onDismissEntitlementRunDeferredNotice}
+          dismissLabel="Dismiss entitlement change notice"
         >
-          <span className="min-w-0 truncate">{entitlementRunDeferredNotice}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto p-0 text-text-muted hover:underline hover:bg-transparent"
-            onClick={() => onDismissEntitlementRunDeferredNotice?.()}
-            aria-label="Dismiss entitlement change notice"
-          >
-            Dismiss
-          </Button>
-        </div>
-      ) : null}
-      {recordingActive ? (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="recording-active-banner"
-          className="px-md py-xs bg-status-recording/15 border-b border-status-recording/40 text-xs text-status-recording flex items-center justify-between gap-md"
-        >
-          <span className="min-w-0 truncate font-bold tracking-wide uppercase flex items-center gap-2xs">
-            <span className="h-2 w-2 rounded-full bg-status-recording animate-pulse" aria-hidden />
-            Recording in progress — local archive
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-auto p-0 text-status-recording hover:underline hover:bg-transparent font-bold"
-            onClick={() => onStopRecording?.()}
-            aria-label="Stop recording"
-            data-testid="recording-banner-stop"
-          >
-            Stop
-          </Button>
-        </div>
+          {entitlementRunDeferredNotice}
+        </Banner>
       ) : null}
 
       {/* Primary toolbar: save + search | inline mode + contextual | service + settings + theme */}
@@ -924,129 +850,101 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         <div className="flex items-center gap-xs shrink-0 min-w-0">
           {/* Live-critical service controls stay on the primary bar */}
           {!overflowMenu && (
-            <div className="flex items-center gap-2xs shrink-0">
-              <div
-                data-testid="service-lifecycle-group"
-                className="inline-flex items-center rounded-pill border border-border-subtle bg-background-elevated/80 p-[2px] gap-[2px]"
-              >
-                {serviceRunStatus === 'ACTIVE' ? (
-                  <>
+            <div
+              className="flex items-center gap-2xs shrink-0"
+              data-testid="service-lifecycle-group"
+            >
+              {serviceRunStatus === 'ACTIVE' ? (
+                <>
+                  <div className="inline-flex items-center gap-xs rounded-pill border border-border-subtle bg-background-elevated/80 px-xs h-6">
                     <span
-                      className="text-2xs font-bold tabular-nums text-action-success px-xs"
+                      className="text-2xs font-bold tabular-nums text-action-success"
                       aria-live="polite"
                       data-testid="service-elapsed"
                     >
                       {serviceElapsedLabel}
                     </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onEndService?.()}
-                      aria-label="End Service"
-                      title="End Service"
-                      aria-pressed={true}
-                      data-testid="end-service"
-                      className="text-xs font-semibold h-6 px-sm rounded-pill text-action-danger hover:text-action-danger hover:bg-action-danger/10"
-                    >
-                      End Service
-                    </Button>
-                  </>
-                ) : serviceRunStatus === 'INTERRUPTED' ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onEndService?.()}
-                      aria-label="End Interrupted Service"
-                      title="End Interrupted Service"
-                      data-testid="end-service"
-                      className="text-xs font-semibold h-6 px-sm rounded-pill border-action-warning/40 bg-action-warning/15 text-action-warning hover:bg-action-warning/25"
-                    >
-                      End Service
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => onDiscardService?.()}
-                      aria-label="Discard Interrupted Service"
-                      title="Discard Interrupted Service"
-                      data-testid="discard-service"
-                      className="text-xs font-semibold h-6 px-sm rounded-pill border-border-subtle bg-background-elevated text-text-secondary hover:text-text-primary"
-                    >
-                      Discard
-                    </Button>
-                  </>
-                ) : (
+                    {recordingActive ? (
+                      <span
+                        className="inline-flex items-center gap-2xs text-2xs font-bold text-status-recording"
+                        aria-live="polite"
+                        data-testid="service-recording-indicator"
+                      >
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
+                          aria-hidden
+                        />
+                        REC
+                      </span>
+                    ) : null}
+                  </div>
+                  <SplitButton
+                    label="End Service"
+                    variant="danger"
+                    size="xs"
+                    onClick={() => onEndService?.()}
+                    data-testid="end-service"
+                    menuTestId="service-menu-trigger"
+                    menuAriaLabel="Service tools"
+                    items={serviceMenuItems}
+                  />
+                </>
+              ) : serviceRunStatus === 'INTERRUPTED' ? (
+                <>
+                  <SplitButton
+                    label="End Service"
+                    variant="warning"
+                    size="xs"
+                    onClick={() => onEndService?.()}
+                    data-testid="end-service"
+                    menuTestId="service-menu-trigger"
+                    menuAriaLabel="Service tools"
+                    items={serviceMenuItems}
+                  />
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onStartService?.()}
-                    aria-label="Start Service"
-                    title="Start Service"
-                    aria-pressed={false}
-                    data-testid="start-service"
-                    className="text-xs font-semibold h-6 px-sm rounded-pill text-text-primary hover:bg-background-secondary"
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => onDiscardService?.()}
+                    aria-label="Discard Interrupted Service"
+                    title="Discard Interrupted Service"
+                    data-testid="discard-service"
+                    className="rounded-pill"
                   >
-                    Start Service
+                    Discard
                   </Button>
-                )}
-                {(onOpenProductionPreflight || serviceReviewAvailable || onOpenArchive) && (
-                  <Dropdown
-                    align="right"
-                    trigger={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        aria-label="Service tools"
-                        title="Service tools (Preflight, Review, Archive)"
-                        data-testid="service-menu-trigger"
-                        className="font-semibold px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
-                      >
-                        <span>Service</span>
-                        <CaretDown size={10} />
-                      </Button>
-                    }
-                    items={[
-                      ...(onOpenProductionPreflight
-                        ? [
-                            {
-                              id: 'production-preflight',
-                              label: 'Production Preflight…',
-                              onClick: () => onOpenProductionPreflight()
-                            }
-                          ]
-                        : []),
-                      ...(serviceReviewAvailable && onOpenServiceReview
-                        ? [
-                            {
-                              id: 'open-service-review',
-                              label: 'Open Service Review',
-                              onClick: () => onOpenServiceReview()
-                            }
-                          ]
-                        : []),
-                      ...(onOpenArchive
-                        ? [
-                            {
-                              id: 'open-archive',
-                              label: 'Open Archive',
-                              onClick: () => onOpenArchive()
-                            }
-                          ]
-                        : [])
-                    ]}
-                  />
-                )}
-              </div>
+                </>
+              ) : (
+                <SplitButton
+                  label="Start Service"
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => onStartService?.()}
+                  data-testid="start-service"
+                  menuTestId="service-menu-trigger"
+                  menuAriaLabel="Service tools"
+                  items={serviceMenuItems}
+                />
+              )}
+            </div>
+          )}
+
+          {overflowMenu && (serviceRunStatus === 'ACTIVE' || recordingActive) && (
+            <div className="inline-flex items-center gap-xs shrink-0">
+              {serviceRunStatus === 'ACTIVE' ? (
+                <span
+                  className="text-2xs font-bold tabular-nums text-action-success"
+                  aria-live="polite"
+                  data-testid="service-elapsed"
+                >
+                  {serviceElapsedLabel}
+                </span>
+              ) : null}
               {recordingActive ? (
                 <span
                   className="inline-flex items-center gap-2xs text-2xs font-bold text-status-recording"
                   aria-live="polite"
+                  data-testid="service-recording-indicator"
                 >
                   <span
                     className="h-1.5 w-1.5 rounded-full bg-status-recording animate-pulse"
@@ -1056,16 +954,6 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                 </span>
               ) : null}
             </div>
-          )}
-
-          {overflowMenu && serviceRunStatus === 'ACTIVE' && (
-            <span
-              className="text-2xs font-bold tabular-nums text-action-success shrink-0"
-              aria-live="polite"
-              data-testid="service-elapsed"
-            >
-              {serviceElapsedLabel}
-            </span>
           )}
 
           <Button
@@ -1112,9 +1000,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                   !item.id.startsWith('tr-') &&
                   item.id !== 'new-song' &&
                   item.id !== 'import-song' &&
-                  item.id !== 'scripture-style' &&
-                  item.id !== 'start-recording' &&
-                  item.id !== 'stop-recording'
+                  item.id !== 'scripture-style'
               )}
             />
           ) : null}
