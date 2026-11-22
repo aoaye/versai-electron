@@ -131,7 +131,7 @@ export function WorkspaceMenu({
         out.push({
           id: `layout-${preset.id}`,
           label: preset.title,
-          description: preset.description,
+          tooltip: preset.description,
           active: activeWorkflowPresetId === preset.id && !editorFocusActive,
           onClick: () => onApplyBuiltinWorkflowPreset(preset.id),
           separatorBefore: layoutSeparator
@@ -145,7 +145,7 @@ export function WorkspaceMenu({
         out.push({
           id: `user-layout-${preset.id}`,
           label: preset.name,
-          description: 'Custom saved layout',
+          tooltip: 'Custom saved layout',
           active: activeWorkflowPresetId === preset.id && !editorFocusActive,
           onClick: () => onApplyUserWorkflowPreset(preset.id)
         })
@@ -193,7 +193,7 @@ export function WorkspaceMenu({
   return (
     <Dropdown
       align="left"
-      contentClassName="w-72 bg-background-elevated border-border-subtle z-[110]"
+      contentClassName="w-64 z-[110]"
       trigger={
         <Button
           type="button"

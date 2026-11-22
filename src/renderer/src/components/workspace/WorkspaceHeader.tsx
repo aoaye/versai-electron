@@ -506,7 +506,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
       ) : null}
       <Button
         variant="ghost"
-        size="sm"
+        size="xs"
         onClick={onToggleOutput}
         disabled={!layoutViewControlsEnabled}
         title={
@@ -515,7 +515,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Output panel toggle remaps in VRS-194'
         }
         aria-label="Toggle Output Preview panel visibility"
-        className={`text-xs font-semibold h-7 flex items-center gap-xs ${
+        className={`font-semibold flex items-center gap-xs ${
           isOutputVisible
             ? 'text-action-primary hover:text-action-primary-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -527,7 +527,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
 
       <Button
         variant="ghost"
-        size="sm"
+        size="xs"
         onClick={onToggleEditorFocus}
         disabled={!layoutViewControlsEnabled}
         title={
@@ -536,7 +536,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             : 'Editor focus remaps in VRS-194'
         }
         aria-label="Toggle Editor Focus"
-        className={`text-xs font-semibold h-7 flex items-center gap-xs ${
+        className={`font-semibold flex items-center gap-xs ${
           isEditorFocused
             ? 'text-action-accent hover:text-action-accent-hover bg-background-secondary'
             : 'text-text-secondary hover:text-text-primary'
@@ -555,12 +555,12 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         trigger={
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             onClick={() => setIsTimerDropdownOpen(!isTimerDropdownOpen)}
             title="Worship Service Countdown Timer"
             aria-label="Worship Service Countdown Timer"
             aria-expanded={isTimerDropdownOpen}
-            className={`text-xs font-semibold h-7 flex items-center gap-xs transition-all duration-fast ${
+            className={`font-semibold flex items-center gap-xs transition-all duration-fast ${
               isTimerActive
                 ? 'text-status-live bg-background-secondary font-bold'
                 : 'text-text-secondary hover:text-text-primary'
@@ -1001,11 +1001,11 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="xs"
                         aria-label="Service tools"
                         title="Service tools (Preflight, Review, Archive)"
                         data-testid="service-menu-trigger"
-                        className="text-2xs font-semibold h-6 px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
+                        className="font-semibold px-xs rounded-pill text-text-secondary hover:text-text-primary gap-[2px]"
                       >
                         <span>Service</span>
                         <CaretDown size={10} />

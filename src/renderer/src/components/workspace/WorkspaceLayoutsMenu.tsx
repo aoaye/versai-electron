@@ -41,7 +41,7 @@ export function WorkspaceLayoutsMenu({
     const builtInItems: DropdownItem[] = BUILTIN_WORKFLOW_PRESETS.map((preset) => ({
       id: `builtin-${preset.id}`,
       label: preset.title,
-      description: preset.description,
+      tooltip: preset.description,
       onClick: () => onApplyBuiltin(preset.id),
       active: activePresetId === preset.id && !editorFocusActive
     }))
@@ -49,7 +49,7 @@ export function WorkspaceLayoutsMenu({
     const editorFocusItem: DropdownItem = {
       id: 'editor-focus',
       label: 'Editor Focus',
-      description: 'Maximize Editor / Viewer; restore the exact prior layout when toggled off.',
+      tooltip: 'Maximize Editor / Viewer; restore the exact prior layout when toggled off.',
       onClick: onToggleEditorFocus,
       active: editorFocusActive,
       separatorBefore: true
@@ -59,7 +59,7 @@ export function WorkspaceLayoutsMenu({
       {
         id: `user-${preset.id}`,
         label: preset.name,
-        description: 'Custom saved layout',
+        tooltip: 'Custom saved layout',
         onClick: () => onApplyUserPreset(preset.id),
         active: activePresetId === preset.id && !editorFocusActive
       },
@@ -104,16 +104,16 @@ export function WorkspaceLayoutsMenu({
   return (
     <Dropdown
       align="right"
-      contentClassName="w-72 bg-background-elevated border-border-subtle z-[110]"
+      contentClassName="w-60 z-[110]"
       trigger={
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="xs"
           title="Workspace layouts"
           aria-label="Workspace layouts"
           data-testid="workspace-layouts-menu"
-          className="text-[11px] font-semibold h-7 flex items-center gap-xs text-text-secondary hover:text-text-primary"
+          className="font-semibold flex items-center gap-xs text-text-secondary hover:text-text-primary"
         >
           <Layout size={13} weight="bold" />
           {!iconOnly && <span>Layouts</span>}
