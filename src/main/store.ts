@@ -102,6 +102,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           timeCodeFreewheelMs: 2000,
           timeCodeDiagnosticsEnabled: false,
           advancedMode: false,
+          promptBeforeAutoStartService: true,
           localControl: {
             enabled: false,
             bindMode: 'loopback',

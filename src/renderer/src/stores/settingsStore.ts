@@ -149,6 +149,7 @@ export interface SettingsState {
   timeCodeFreewheelMs: number
   timeCodeDiagnosticsEnabled: boolean
   advancedMode: boolean
+  promptBeforeAutoStartService: boolean
   workspaceLayout: WorkspaceLayoutSnapshot | null
   workspaceUserPresets: WorkspaceUserPreset[]
   activeWorkflowPresetId: string | null
@@ -298,6 +299,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   timeCodeFreewheelMs: 2000,
   timeCodeDiagnosticsEnabled: false,
   advancedMode: false,
+  promptBeforeAutoStartService: true,
   workspaceLayout: null,
   workspaceUserPresets: [],
   activeWorkflowPresetId: null,
@@ -581,6 +583,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             : 2000,
         timeCodeDiagnosticsEnabled: res.data.timeCodeDiagnosticsEnabled === true,
         advancedMode: res.data.advancedMode === true,
+        promptBeforeAutoStartService: res.data.promptBeforeAutoStartService !== false,
         outputs: outputsWithStage,
         ndi,
         audioRouting,

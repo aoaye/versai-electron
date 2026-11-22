@@ -193,4 +193,15 @@ describe('AudioSection', () => {
       'All Channels (Standard)'
     )
   })
+
+  it('aligns toggle rows full-width without max-w-lg and renders InfoTooltips for technical controls (UI-20)', () => {
+    const { container } = render(<AudioSection matchingIds={null} />)
+    expect(container.querySelector('.max-w-lg')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Live transcription backend information' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Scripture search quality information' })
+    ).toBeInTheDocument()
+  })
 })

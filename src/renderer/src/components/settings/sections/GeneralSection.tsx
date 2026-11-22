@@ -1,23 +1,15 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { Trash } from '@phosphor-icons/react'
-import {
-  Badge,
-  Button,
-  Input,
-  Label,
-  SegmentedControl,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-  useToast
-} from '../../ui'
+import { Badge, Button, Input, SegmentedControl, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import type { PresentationMode, ProjectData, ProjectMetadata } from '../../../../../shared/types'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import {
+  SettingsSectionChrome,
+  SettingsRow,
+  SettingsFieldLabel,
+  SettingsToggleRow
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface GeneralSectionProps {
@@ -37,16 +29,31 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   const {
     recentProjects,
     startupBehavior,
-    language,
     autoUpdate,
     updateSettings,
     clearRecentProjects,
     defaultLocation,
     customTemplates,
-    performanceMode,
     advancedMode,
-    presentationMode
+    presentationMode,
+    promptBeforeAutoStartService,
+    performanceMode
   } = useSettingsStore()
+
+  const [resolvedDefaultDir, setResolvedDefaultDir] = useState<string>('')
+
+  useEffect(() => {
+    if (defaultLocation?.trim()) return
+    let cancelled = false
+    void window.api?.project?.getDefaultDirectory?.().then((res) => {
+      if (!cancelled && res?.success && res.data) {
+        setResolvedDefaultDir(res.data)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [defaultLocation])
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
 
@@ -117,7 +124,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
   return (
     <SettingsSectionChrome
       title="General"
-      description="Startup behavior, language, updates, and project defaults."
+      description="Startup behavior, presentation mode, updates, and project defaults."
     >
       <SettingsRow id="startup" visible={show('startup')}>
         <label className="text-xs font-semibold text-text-secondary">
@@ -141,7 +148,10 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       </SettingsRow>
 
       <SettingsRow id="presentation-mode" visible={show('presentation-mode')}>
-        <label className="text-xs font-semibold text-text-secondary">Presentation Mode</label>
+        <SettingsFieldLabel
+          label="Presentation Mode"
+          tooltip="Direct Live collapses Preview & Live into one monitor and sends slides or verses live on a single click."
+        />
         <SegmentedControl
           aria-label="Presentation mode"
           className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
@@ -156,21 +166,16 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             { id: 'direct-live', label: 'Direct Live' }
           ]}
         />
-        <p className="text-[10px] text-text-muted mt-2xs">
-          Direct Live collapses Preview &amp; Live into one monitor and sends slides or verses live
-          on a single click.
-        </p>
       </SettingsRow>
 
       <SettingsRow id="default-location" visible={show('default-location')}>
-        <label className="text-xs font-semibold text-text-secondary">
-          Default Project Location
-        </label>
+        <SettingsFieldLabel label="Default Project Location" />
         <div className="flex gap-xs mt-2xs">
           <Input
             readOnly
-            placeholder="No default location selected"
-            value={defaultLocation || ''}
+            placeholder="Documents/VersAI"
+            value={defaultLocation?.trim() || resolvedDefaultDir || 'Documents/VersAI'}
+            data-testid="default-location-input"
             className="flex-1 !bg-background-field cursor-not-allowed"
           />
           <Button
@@ -187,73 +192,47 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             Browse
           </Button>
         </div>
-        <p className="text-[10px] text-text-muted mt-2xs">
-          Configure the default directory for newly created worship plans.
-        </p>
       </SettingsRow>
 
-      <SettingsRow id="auto-update" visible={show('auto-update')}>
-        <div className="flex items-center justify-between">
-          <div className="flex flex-col gap-2xs">
-            <span className="text-xs font-semibold text-text-secondary">Auto Updates</span>
-            <p className="text-[10px] text-text-muted">
-              Automatically download and prompt to install future releases.
-            </p>
-          </div>
-          <Switch
-            checked={autoUpdate}
-            onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
-            aria-label="Auto updates"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="auto-update"
+        visible={show('auto-update')}
+        htmlFor="auto-update-toggle"
+        label="Auto Updates"
+        checked={autoUpdate}
+        onCheckedChange={(checked) => updateSettings({ autoUpdate: checked })}
+      />
 
-      <SettingsRow id="advanced-mode" visible={show('advanced-mode')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <span className="text-xs font-semibold text-text-secondary">
-              Advanced / Production Mode
-            </span>
-            <p className="text-[10px] text-text-muted">
-              Reveal production tools such as Media Audio Channel Topology and live diagnostics.
-            </p>
-          </div>
-          <Switch
-            checked={advancedMode}
-            onCheckedChange={(checked) => updateSettings({ advancedMode: checked })}
-            aria-label="Advanced / Production Mode"
-            data-testid="settings-advanced-mode-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="prompt-before-auto-start"
+        visible={show('prompt-before-auto-start')}
+        htmlFor="prompt-before-auto-start-toggle"
+        label="Prompt before auto-starting service"
+        tooltip="Show the Service Start & Recording Consent dialog when going live or starting transcription without an active service."
+        checked={promptBeforeAutoStartService}
+        onCheckedChange={(checked) => updateSettings({ promptBeforeAutoStartService: checked })}
+        testId="settings-prompt-auto-start-toggle"
+      />
 
-      <SettingsRow id="language" visible={show('language')}>
-        <Label className="text-xs font-semibold text-text-secondary">Application Language</Label>
-        <Select
-          value={language || 'en'}
-          onValueChange={(value) => void updateSettings({ language: value })}
-        >
-          <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs bg-background-field"
-            aria-label="Application Language"
-            data-testid="application-language-select"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="en">English (en)</SelectItem>
-            {language && language !== 'en' ? (
-              <SelectItem value={language}>{language}</SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="advanced-mode"
+        visible={show('advanced-mode')}
+        htmlFor="advanced-mode-toggle"
+        label="Advanced / Production Mode"
+        tooltip="Reveal production tools such as Media Audio Channel Topology and live diagnostics."
+        checked={advancedMode}
+        onCheckedChange={(checked) => updateSettings({ advancedMode: checked })}
+        testId="settings-advanced-mode-toggle"
+      />
 
-      <SettingsRow id="performance" visible={show('performance')}>
-        <label className="text-xs font-semibold text-text-secondary">System Performance Mode</label>
+      <SettingsRow id="system-performance-mode" visible={show('system-performance-mode')}>
+        <SettingsFieldLabel
+          label="System Performance Mode"
+          tooltip="Quality runs Dual-Pass ASR + Local AI display polish; Balanced runs Dual-Pass ASR; Low Power runs single-pass streaming ASR."
+        />
         <SegmentedControl
           aria-label="System performance mode"
-          className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
           value={performanceMode}
           onChange={(value) =>
             updateSettings({ performanceMode: value as 'quality' | 'balanced' | 'low-power' })
@@ -264,11 +243,6 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             { id: 'low-power', label: 'Low Power' }
           ]}
         />
-        <p className="text-[10px] text-text-muted mt-2xs">
-          Quality (Full resolution + Dual-Pass ASR + Local AI display transcript polish), Balanced
-          (Medium resolution + Dual-Pass ASR), or Low Power (Low resolution + single-pass streaming
-          ASR).
-        </p>
       </SettingsRow>
 
       <SettingsRow id="recent-projects" visible={show('recent-projects')}>

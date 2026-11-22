@@ -131,6 +131,13 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('presentation-mode')).toBe(true)
   })
 
+  it('excludes hidden V1 controls (language, performance) from search index (UI-20)', () => {
+    const ids = new Set(SETTINGS_SEARCH_INDEX.map((e) => e.id))
+    expect(ids.has('language')).toBe(false)
+    expect(ids.has('performance')).toBe(false)
+    expect(ids.has('prompt-before-auto-start')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

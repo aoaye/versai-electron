@@ -77,8 +77,21 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
   preflightOpen: false,
   mappingSegmentId: null,
 
-  openPreflight: () => set({ preflightOpen: true, lastError: null }),
-  closePreflight: () => set({ preflightOpen: false }),
+  openPreflight: () => {
+    set({ preflightOpen: true, lastError: null })
+    void import('./serviceStartPromptStore').then(({ useServiceStartPromptStore }) => {
+      useServiceStartPromptStore.getState().openPrompt({
+        trigger: 'record-audio',
+        defaultRecord: true
+      })
+    })
+  },
+  closePreflight: () => {
+    set({ preflightOpen: false })
+    void import('./serviceStartPromptStore').then(({ useServiceStartPromptStore }) => {
+      useServiceStartPromptStore.getState().close()
+    })
+  },
   clearError: () => set({ lastError: null }),
 
   hydrateStatus: async () => {

@@ -27,15 +27,32 @@ describe('UI-10 Settings deduplication and formatting', () => {
     expect(screen.getAllByRole('combobox', { name: 'Stream capture assignment' })).toHaveLength(1)
   })
 
-  it('renders Application Language as a human-readable Select in GeneralSection', () => {
-    useSettingsStore.setState({ language: 'en' })
-    render(
-      <ToastProvider>
-        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
-      </ToastProvider>
-    )
-    const select = screen.getByTestId('application-language-select')
-    expect(select).toHaveTextContent('English (en)')
+  it('hides unwired V1 controls, shows Documents/VersAI default location, and toggles promptBeforeAutoStartService (UI-20)', () => {
+    const origUpdateSettings = useSettingsStore.getState().updateSettings
+    const updateSettings = jest.fn().mockResolvedValue(undefined)
+    useSettingsStore.setState({
+      defaultLocation: '',
+      promptBeforeAutoStartService: true,
+      updateSettings
+    })
+
+    try {
+      render(
+        <ToastProvider>
+          <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+        </ToastProvider>
+      )
+      expect(screen.queryByTestId('application-language-select')).toBeNull()
+      expect(screen.queryByRole('radiogroup', { name: 'Render performance mode' })).toBeNull()
+      expect(screen.getByTestId('default-location-input')).toHaveValue('Documents/VersAI')
+
+      const promptToggle = screen.getByTestId('settings-prompt-auto-start-toggle')
+      expect(promptToggle).toHaveAttribute('aria-checked', 'true')
+      fireEvent.click(promptToggle)
+      expect(updateSettings).toHaveBeenCalledWith({ promptBeforeAutoStartService: false })
+    } finally {
+      useSettingsStore.setState({ updateSettings: origUpdateSettings })
+    }
   })
 
   it('renders Advanced / Production Mode toggle in GeneralSection defaulting false (UI-19)', () => {
