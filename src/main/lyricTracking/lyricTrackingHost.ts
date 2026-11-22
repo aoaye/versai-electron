@@ -4,14 +4,18 @@ import {
   type LyricTrackingCoordinator,
   type LyricTrackingSessionSnapshot
 } from '../../shared/lyricTracking/coordinator'
+import { createLexicalEvidenceMatcher } from '../../shared/lyricTracking/evidence'
+import { normalizeMatchText } from '../../shared/lyricTracking/evidence/normalizeMatchText'
 import type { ServiceEvent } from '../../shared/serviceEvents'
 import type { StabilizedTranscriptSnapshot } from '../../shared/transcriptStabilization'
 import type { VadEvent } from '../../shared/audioVad'
 import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
 import { getVadPipeline, type VadPipeline } from '../audio/vadPipeline'
 import { getMainWindow } from '../windowManager'
+import { SemanticLyricAdapter } from './semanticLyricAdapter'
 
 let coordinator: LyricTrackingCoordinator | null = null
+let semanticAdapter: SemanticLyricAdapter | null = null
 let boundVad: VadPipeline | null = null
 let unsubVad: (() => void) | null = null
 
@@ -48,12 +52,19 @@ async function persistInterpretedSafe(event: InterpretedLyricTrackerEvent): Prom
 
 export function getLyricTrackingCoordinator(): LyricTrackingCoordinator {
   if (!coordinator) {
+    semanticAdapter = new SemanticLyricAdapter()
     coordinator = createLyricTrackingCoordinator({
+      matcher: createLexicalEvidenceMatcher({
+        config: { semanticEnabled: true },
+        semanticAdapter
+      }),
       persistInterpreted: persistInterpretedSafe,
       onSnapshot: broadcastSnapshot
     })
   }
-  installVadLyricTrackingBridge()
+  if (!boundVad) {
+    installVadLyricTrackingBridge()
+  }
   return coordinator
 }
 
@@ -70,6 +81,19 @@ export function feedLyricTrackingFactual(events: readonly ServiceEvent[]): void 
   const c = getLyricTrackingCoordinator()
   for (const event of events) {
     c.ingestFactualEvent(event)
+    if (event.eventType === 'SONG_STARTED' && semanticAdapter) {
+      const payload = event.payload as unknown as { lyrics?: unknown } | undefined
+      const rawLyrics = typeof payload?.lyrics === 'string' ? payload.lyrics : ''
+      if (rawLyrics) {
+        const lines = rawLyrics
+          .split(/\r?\n/)
+          .map((line) => normalizeMatchText(line).text)
+          .filter(Boolean)
+        if (lines.length > 0) {
+          void semanticAdapter.warmLines(lines)
+        }
+      }
+    }
   }
 }
 
