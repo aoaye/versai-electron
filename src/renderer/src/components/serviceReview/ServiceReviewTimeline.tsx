@@ -8,14 +8,7 @@ import type { ServiceTimelineSegment } from '../../../../shared/serviceUnderstan
 import type { TopicOccurrence } from '../../../../shared/serviceUnderstanding/topic/types'
 import type { AlignmentPair } from '../../../../shared/serviceUnderstanding/planActual/types'
 import { buildTimelineTrackItems, type TimelineTrackItem } from './buildTimelineTrackItems'
-
-function formatUs(us: number | null | undefined): string {
-  if (us == null) return '—'
-  const sec = Math.floor(us / 1_000_000)
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
+import { formatServiceUs as formatUs } from '../../../../shared/timeFormat'
 
 interface RowProps {
   items: TimelineTrackItem[]

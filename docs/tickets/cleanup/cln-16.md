@@ -1,7 +1,7 @@
 ### CLN-16 — Fix Live/Preview Media Playback Sync & Single-Owner Audio Routing
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** In review
+**Status:** Complete
 **Blocked by:** None
 **Blocks:** None
 

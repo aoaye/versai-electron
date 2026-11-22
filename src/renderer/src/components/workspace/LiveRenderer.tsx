@@ -4,7 +4,8 @@ import { AudiencePayload, ProjectSlide } from '../../../../shared/types'
 import { NeatGradientBg } from './NeatGradientBg'
 import { isForegroundMediaPath, isNeatConfigName, parseSolidColorBackground } from './neatConfigs'
 import { toLocalFileUrl } from '../../../../shared/utils'
-import { classifyMediaPath } from '../../../../shared/mediaPath'
+import { classifyMediaPath, mediaPathsMatch } from '../../../../shared/mediaPath'
+import { formatCountdownSeconds as formatTime } from '../../../../shared/timeFormat'
 import { resolveOutputLogoSrc } from '../../utils/outputBranding'
 import { resolveTransitionDurationSec } from '../../utils/transitionDuration'
 import { useMediaStore } from '../../stores/mediaStore'
@@ -18,29 +19,20 @@ import { getSlideStageContentProps, shouldRenderSlideContent } from '../../utils
 
 function getIsForegroundMedia(mediaPath?: string): boolean {
   if (!mediaPath) return false
-  const norm = mediaPath.replace(/\\/g, '/').toLowerCase()
   const { mediaList, recentUploads } = useMediaStore.getState()
-  const fromLibrary = [...mediaList, ...recentUploads].find(
-    (m) => m.filePath.replace(/\\/g, '/').toLowerCase() === norm
+  const fromLibrary = [...mediaList, ...recentUploads].find((m) =>
+    mediaPathsMatch(m.filePath, mediaPath)
   )
   if (fromLibrary) {
     return isForegroundMediaPath(mediaPath, fromLibrary.mediaType)
   }
   const serviceItem = useServiceFlowStore
     .getState()
-    .items.find((it) => it.filePath && it.filePath.replace(/\\/g, '/').toLowerCase() === norm)
+    .items.find((it) => mediaPathsMatch(it.filePath, mediaPath))
   if (serviceItem) {
     return isForegroundMediaPath(mediaPath, serviceItem.mediaType)
   }
   return isForegroundMediaPath(mediaPath)
-}
-
-function formatTime(seconds: number): string {
-  const isNegative = seconds < 0
-  const abs = Math.abs(seconds)
-  const m = Math.floor(abs / 60)
-  const s = Math.floor(abs % 60)
-  return `${isNegative ? '+' : ''}${m}:${s.toString().padStart(2, '0')}`
 }
 
 function SlideVideoBackground({ bgPath }: { bgPath: string }): React.JSX.Element {

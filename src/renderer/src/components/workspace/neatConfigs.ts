@@ -1,4 +1,5 @@
 /** Shared Neat / WebGL motion-background configs. Names must match MediaBrowser systemLoops. */
+import { classifyMediaPath } from '../../../../shared/mediaPath'
 
 export const NEAT_CONFIGS = {
   'Ambient Purple Motion': {
@@ -185,7 +186,7 @@ export function isPlayableMediaPath(path: string): boolean {
   if (/^[a-zA-Z]:\//.test(norm) || norm.startsWith('/') || norm.includes('/')) {
     return true
   }
-  return /\.(mp4|webm|mov|ogg|avi|mp3|wav|m4a|aac|flac|png|jpg|jpeg|gif|webp|bmp)$/i.test(norm)
+  return classifyMediaPath(norm) !== null
 }
 
 /**
@@ -201,8 +202,5 @@ export function isForegroundMediaPath(
   if (mediaType === 'background') return false
   const norm = path.replace(/\\/g, '/').toLowerCase()
   if (norm.includes('loop') || norm.includes('background')) return false
-  const isAudio = /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(norm)
-  const isVideo = /\.(mp4|webm|mov|avi)$/i.test(norm)
-  const isImage = /\.(png|jpg|jpeg|gif|webp)$/i.test(norm)
-  return isAudio || isVideo || isImage
+  return classifyMediaPath(norm) !== null
 }

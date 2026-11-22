@@ -40,15 +40,24 @@ describe('resolveKeyboardScope', () => {
     root.remove()
   })
 
-  it('lets deck-editor own undo shortcuts from its text fields', () => {
-    const root = document.createElement('div')
-    root.setAttribute('data-kbd-scope', 'deck-editor')
-    const textarea = document.createElement('textarea')
-    root.appendChild(textarea)
-    document.body.appendChild(root)
+  it('lets deck-editor and song-editor own undo shortcuts from their text fields', () => {
+    const deckRoot = document.createElement('div')
+    deckRoot.setAttribute('data-kbd-scope', 'deck-editor')
+    const deckTextarea = document.createElement('textarea')
+    deckRoot.appendChild(deckTextarea)
+    document.body.appendChild(deckRoot)
 
-    expect(resolveKeyboardScope(textarea)).toBe('deck-editor')
-    root.remove()
+    const songRoot = document.createElement('div')
+    songRoot.setAttribute('data-kbd-scope', 'song-editor')
+    const songTextarea = document.createElement('textarea')
+    songRoot.appendChild(songTextarea)
+    document.body.appendChild(songRoot)
+
+    expect(resolveKeyboardScope(deckTextarea)).toBe('deck-editor')
+    expect(resolveKeyboardScope(songRoot)).toBe('song-editor')
+    expect(resolveKeyboardScope(songTextarea)).toBe('song-editor')
+    deckRoot.remove()
+    songRoot.remove()
   })
 
   it('recognizes the result-list scope used by scripture search results', () => {

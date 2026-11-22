@@ -14,12 +14,11 @@ import {
   Trash,
   DownloadSimple
 } from '@phosphor-icons/react'
-import { useSongStore, useScriptureStore, useSettingsStore } from '../../stores'
+import { useSongStore, useScriptureStore } from '../../stores'
 import { useTranslationSelection } from '../../hooks/useTranslationSelection'
+import { buildScriptureSlidesFromCurrentSettings } from '../../hooks/useAlignedScriptureSlides'
 import { Button, Dropdown, Input, VirtualList, type RowComponentProps } from '../ui'
 import { SongWithTags, ProjectSlide } from '../../../../shared/types'
-import { verseBoundsFromList } from '../../utils/scriptureSlides'
-import { buildScriptureSlidesWithDisplayFit } from '../../utils/scriptureSlidesWithDisplayFit'
 import { formatReference } from '../../../../shared/scriptureReference'
 import { ScriptureLibraryBrowser } from './ScriptureLibraryBrowser'
 import { QuickAccessStrip } from './QuickAccessStrip'
@@ -218,7 +217,6 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
 
   const { activeBook, activeChapter, selection, loadedVerses } = useScriptureStore()
   const { primaryLabel: translationLabel } = useTranslationSelection()
-  const { scriptureVerseLayout } = useSettingsStore()
 
   const referenceTitle = (() => {
     if (!activeBook || !activeChapter) return ''
@@ -369,24 +367,12 @@ export const SongLibraryBrowser: React.FC<SongLibraryBrowserProps> = ({
             } else {
               if (loadedVerses.length === 0 || !onAddScriptureToFlow) return
               const title = `${referenceTitle} (${translationLabel})`
-              const bounds = verseBoundsFromList(loadedVerses)
-              const settings = useSettingsStore.getState()
+              const referenceLabel = formatReference(selection.segments) || undefined
               const generation = ++scriptureAddGenerationRef.current
               void (async () => {
-                const slides = await buildScriptureSlidesWithDisplayFit(
+                const slides = await buildScriptureSlidesFromCurrentSettings(
                   loadedVerses,
-                  {
-                    layout: scriptureVerseLayout,
-                    translationLabel,
-                    rangeStart: bounds.rangeStart,
-                    rangeEnd: bounds.rangeEnd,
-                    referenceLabel: formatReference(selection.segments) || undefined
-                  },
-                  {
-                    templates: settings.displayTemplates,
-                    assignments: settings.displayTemplateAssignments,
-                    defaultPresentationFont: settings.defaultPresentationFont
-                  }
+                  referenceLabel
                 )
                 if (generation !== scriptureAddGenerationRef.current) return
                 onAddScriptureToFlow(title, slides)

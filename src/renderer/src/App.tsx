@@ -11,6 +11,7 @@ import {
 } from '../../shared/songModel'
 import { usePresentLive } from './live/usePresentLive'
 import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
+import { formatElapsedMs } from '../../shared/timeFormat'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
@@ -602,16 +603,7 @@ function App(): React.JSX.Element {
     useServiceEventStore.getState().setLastError(null)
   }, [serviceLastError, toast])
 
-  const formatServiceElapsed = (ms: number): string => {
-    const totalSec = Math.floor(ms / 1000)
-    const hours = Math.floor(totalSec / 3600)
-    const mins = Math.floor((totalSec % 3600) / 60)
-    const secs = totalSec % 60
-    if (hours > 0) {
-      return `${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-    }
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
-  }
+  const formatServiceElapsed = (ms: number): string => formatElapsedMs(ms, { padMinutes: true })
 
   const handleStartService = useCallback(() => {
     const title =
