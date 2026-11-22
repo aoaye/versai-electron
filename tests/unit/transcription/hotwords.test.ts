@@ -16,19 +16,27 @@ describe('hotwords builder', () => {
     expect(normalizeHotwordPhrase('   ')).toBe('')
   })
 
-  it('merges book names and context vocabulary with boost scores', () => {
+  it('merges two-tier Bible book scores, homograph bigrams, and context vocabulary', () => {
     const content = buildHotwordsContent(
       {
         vocabulary: ['Habakkuk', 'Maranatha'],
         phrases: ['1 John']
       },
-      ['Habakkuk', 'Philemon']
+      ['Habakkuk', 'Philemon', 'Acts', 'John', '1 John']
     )
 
-    expect(content).toContain('HABAKKUK :1.8')
-    expect(content).toContain('PHILEMON :1.8')
+    expect(content).toContain('HABAKKUK :3.0')
+    expect(content).toContain('PHILEMON :3.0')
+    expect(content).toContain('FIRST JOHN :3.0')
+    expect(content).toContain('ACTS :1.5')
+    expect(content).toContain('ACTS CHAPTER :2.8')
+    expect(content).toContain('BOOK OF ACTS :2.8')
+    expect(content).toContain('JOHN :1.5')
+    expect(content).toContain('JOHN CHAPTER :2.8')
+    expect(content).toContain('BOOK OF JOHN :2.8')
+    expect(content).toContain('CHAPTER :2.2')
+    expect(content).toContain('VERSE :2.2')
     expect(content).toContain('MARANATHA :1.8')
-    expect(content).toContain('FIRST JOHN :1.8')
     expect(hashHotwordsContent(content)).toMatch(/^[a-f0-9]{64}$/)
   })
 

@@ -10,8 +10,26 @@ const NUMBER_PREFIX_WORDS: Record<string, string> = {
   '3': 'THIRD'
 }
 
-const DEFAULT_BOOK_SCORE = 1.8
+const DISTINCTIVE_BOOK_SCORE = 3.0
+const HOMOGRAPH_BOOK_SCORE = 1.5
+const HOMOGRAPH_BIGRAM_SCORE = 2.8
+const SCRIPTURE_CUE_SCORE = 2.2
 const DEFAULT_CONTEXT_SCORE = 1.8
+
+const HOMOGRAPH_BOOKS = new Set([
+  'ACTS',
+  'JOB',
+  'NUMBERS',
+  'MARK',
+  'RUTH',
+  'JUDGES',
+  'KINGS',
+  'JOHN',
+  'JAMES',
+  'PETER',
+  'LUKE',
+  'SONG'
+])
 
 export function normalizeHotwordPhrase(raw: string): string {
   const cleaned = raw
@@ -42,9 +60,19 @@ export function buildHotwordsContent(
 
   for (const name of bookNames) {
     const phrase = normalizeHotwordPhrase(name)
-    if (phrase) {
-      scores.set(phrase, DEFAULT_BOOK_SCORE)
+    if (!phrase) continue
+    if (HOMOGRAPH_BOOKS.has(phrase)) {
+      scores.set(phrase, Math.max(scores.get(phrase) ?? 0, HOMOGRAPH_BOOK_SCORE))
+      scores.set(`${phrase} CHAPTER`, HOMOGRAPH_BIGRAM_SCORE)
+      scores.set(`BOOK OF ${phrase}`, HOMOGRAPH_BIGRAM_SCORE)
+    } else {
+      scores.set(phrase, Math.max(scores.get(phrase) ?? 0, DISTINCTIVE_BOOK_SCORE))
     }
+  }
+
+  if (bookNames.length > 0) {
+    scores.set('CHAPTER', Math.max(scores.get('CHAPTER') ?? 0, SCRIPTURE_CUE_SCORE))
+    scores.set('VERSE', Math.max(scores.get('VERSE') ?? 0, SCRIPTURE_CUE_SCORE))
   }
 
   for (const term of context?.vocabulary ?? []) {

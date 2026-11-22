@@ -67,6 +67,28 @@ function preserveCase(source: string, replacement: string): string {
   return replacement
 }
 
+const NON_SPEECH_TAG_PATTERNS: ReadonlyArray<RegExp> = [
+  /\([^)]*\)?/g,
+  /\[[^\]]*\]?/g,
+  /\*[^*]*\*?/g,
+  /[♪♫]+/g,
+  /\bblank\s*audio\b/gi,
+  /[()[\]]/g
+]
+
+/**
+ * Strips closed and unclosed non-speech sound tags (`(blank audio)`, `(buzzing)`,
+ * `(birds chirping)`, `[MUSIC]`, `*music*`, `♪`, truncated `(BLA`, or orphan `(` / `)`).
+ */
+export function stripNonSpeechTags(text: string): string {
+  if (!text) return ''
+  let cleaned = text
+  for (const pattern of NON_SPEECH_TAG_PATTERNS) {
+    cleaned = cleaned.replace(pattern, ' ')
+  }
+  return cleaned.replace(/\s+/g, ' ').trim()
+}
+
 /**
  * Repairs explicit impossible ASR/BPE non-words (`truscruit`, `chancutra`,
  * `o-case-shun-al`, `scritpure`) and multi-hyphenated BPE syllable splits whose
@@ -77,9 +99,10 @@ export function cleanDisplayTranscriptWords(
   text: string,
   allowlist: ReadonlySet<string> = new Set()
 ): string {
-  if (!text.trim()) return text
+  const stripped = stripNonSpeechTags(text)
+  if (!stripped) return ''
 
-  let cleaned = text
+  let cleaned = stripped
   for (const [pattern, replacement] of KNOWN_PHRASE_REPLACEMENTS) {
     cleaned = cleaned.replace(pattern, (match) => preserveCase(match, replacement))
   }
