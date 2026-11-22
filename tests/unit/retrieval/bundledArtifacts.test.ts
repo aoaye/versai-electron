@@ -2,6 +2,16 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createTestDatabase, closeActiveTestDatabase } from '../db/testDatabase'
+import {
+  commitReadyEmbeddingIndex,
+  listEmbeddingEntries
+} from '../../../src/main/retrieval/indexStore'
+import {
+  DEFAULT_CHUNK_PROFILE_VERSION,
+  DESIGNATED_PIVOT_ID,
+  VECTOR_ARTIFACT_FORMAT_VERSION
+} from '../../../src/shared/retrieval/types'
 import {
   bundledArtifactFilename,
   ensureBundledArtifactInstalled,
@@ -133,5 +143,34 @@ describe('bundledArtifacts', () => {
     )
     expect(ok).toBe(true)
     expect(manager.shouldSkipOnDeviceIndexing('balanced-bge-small-en')).toBe(true)
+  })
+
+  it('commits precomputed canonical verse IDs even when canonical_texts is empty', async () => {
+    await createTestDatabase()
+    try {
+      const record = commitReadyEmbeddingIndex({
+        indexKey: {
+          modelId: 'balanced-bge-small-en',
+          pivotId: DESIGNATED_PIVOT_ID,
+          dimension: 384,
+          quantization: 'int8',
+          chunkProfileVersion: DEFAULT_CHUNK_PROFILE_VERSION,
+          formatVersion: VECTOR_ARTIFACT_FORMAT_VERSION
+        },
+        artifactPath: join(rootDir, 'artifact.bin'),
+        rawChecksum: 'abc123',
+        rowCount: 2,
+        dtype: 1,
+        canonicalTextIds: ['GEN.1.1', 'GEN.1.2']
+      })
+
+      expect(record.ready).toBe(true)
+      expect(listEmbeddingEntries(record.id)).toEqual([
+        { canonicalTextId: 'GEN.1.1', rowOffset: 0 },
+        { canonicalTextId: 'GEN.1.2', rowOffset: 1 }
+      ])
+    } finally {
+      await closeActiveTestDatabase()
+    }
   })
 })
