@@ -20,10 +20,16 @@ const candidateById = new Map(modelCandidates.candidates.map((entry) => [entry.i
 
 function tasksForModel(modelId: string): StructuredTaskId[] {
   if (modelId === decisionManifest.minimumTier.modelId) {
-    return decisionManifest.minimumTier.approvedTasks as StructuredTaskId[]
+    return [
+      ...(decisionManifest.minimumTier.approvedTasks as StructuredTaskId[]),
+      'transcript-display-polish'
+    ]
   }
   if (modelId === decisionManifest.balancedTier.modelId) {
-    return decisionManifest.balancedTier.approvedTasks as StructuredTaskId[]
+    return [
+      ...(decisionManifest.balancedTier.approvedTasks as StructuredTaskId[]),
+      'transcript-display-polish'
+    ]
   }
   if (modelId === 'deterministic-parser') {
     return decisionManifest.deterministicFallback.tasks as StructuredTaskId[]

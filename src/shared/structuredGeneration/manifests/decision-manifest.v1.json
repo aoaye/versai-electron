@@ -6,7 +6,7 @@
     "modelId": "qwen3-0.6b",
     "runtime": "llama-cpp-gguf",
     "quantization": "Q4_K_M",
-    "approvedTasks": ["anomaly-classification", "taxonomy-suggestion", "transcript-display-polish"],
+    "approvedTasks": ["anomaly-classification", "taxonomy-suggestion"],
     "notes": "Efficiency floor; lyric-formatting may require deterministic fallback on weak hardware."
   },
   "balancedTier": {
@@ -17,8 +17,7 @@
       "lyric-formatting",
       "slide-grouping",
       "anomaly-classification",
-      "taxonomy-suggestion",
-      "transcript-display-polish"
+      "taxonomy-suggestion"
     ],
     "notes": "Leading balanced hypothesis pending full manual spike on target hardware."
   },
