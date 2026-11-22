@@ -165,6 +165,18 @@ function buildTaxonomySuggestionSchema(sourceHash?: string): GbnfCompatibleJsonS
   }
 }
 
+function buildTranscriptDisplayPolishSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+  return {
+    type: 'object',
+    properties: {
+      ...envelopeProperties(sourceHash),
+      polishedText: { type: 'string' }
+    },
+    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'polishedText'],
+    additionalProperties: false
+  }
+}
+
 const FALLBACK_OBJECT_SCHEMA: GbnfCompatibleJsonSchema = {
   type: 'object'
 }
@@ -182,6 +194,8 @@ export function getTaskJsonSchema(
       return buildAnomalyClassificationSchema(sourceHash)
     case 'taxonomy-suggestion':
       return buildTaxonomySuggestionSchema(sourceHash)
+    case 'transcript-display-polish':
+      return buildTranscriptDisplayPolishSchema(sourceHash)
     default:
       return FALLBACK_OBJECT_SCHEMA
   }

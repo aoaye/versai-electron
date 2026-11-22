@@ -1,4 +1,8 @@
-import type { TranscriptionConfig, TranscriptionHypothesis } from '../../shared/transcription'
+import type {
+  SystemPerformanceMode,
+  TranscriptionConfig,
+  TranscriptionHypothesis
+} from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
 
 export type UtilityToHost =
@@ -17,4 +21,5 @@ export type HostToUtility =
   | { type: 'reset' }
   | { type: 'ml-lock-ack' }
   | { type: 'update-context'; context: TranscriptionContext }
+  | { type: 'set-performance-mode'; performanceMode: SystemPerformanceMode }
   | { type: 'stop' }

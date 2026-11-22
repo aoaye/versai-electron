@@ -250,9 +250,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
       </SettingsRow>
 
       <SettingsRow id="performance" visible={show('performance')}>
-        <label className="text-xs font-semibold text-text-secondary">Render Performance Mode</label>
+        <label className="text-xs font-semibold text-text-secondary">System Performance Mode</label>
         <SegmentedControl
-          aria-label="Render performance mode"
+          aria-label="System performance mode"
           className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
           value={performanceMode}
           onChange={(value) =>
@@ -265,8 +265,9 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
           ]}
         />
         <p className="text-[10px] text-text-muted mt-2xs">
-          Quality (Full resolution), Balanced (Medium resolution), or Low Power (Low resolution +
-          auto-pauses animation on blur).
+          Quality (Full resolution + Dual-Pass ASR + Local AI display transcript polish), Balanced
+          (Medium resolution + Dual-Pass ASR), or Low Power (Low resolution + single-pass streaming
+          ASR).
         </p>
       </SettingsRow>
 

@@ -7,6 +7,8 @@ import type { TranscriptionContextLayers } from '../../../shared/transcriptionCo
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
+import { getTranscriptDisplayPolisher } from '../../transcription/transcriptDisplayPolisher'
+import { getAppSettings } from '../../store'
 import {
   feedLyricTrackingTranscript,
   getLyricTrackingCoordinator
@@ -38,7 +40,8 @@ const configSchema = z
       .optional(),
     stabilizationPolicyId: z.enum(['streaming-direct', 'local-agreement-2', 'alignatt']).optional(),
     consumerTier: z.enum(['unified', 'display', 'retrieval']).optional(),
-    retrievalDelayMs: z.number().optional()
+    retrievalDelayMs: z.number().optional(),
+    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional()
   })
   .optional()
 
@@ -85,9 +88,20 @@ function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
   feedPhaseRecognitionTranscript(snapshot)
 }
 
+function broadcastDisplayOnlyStabilized(snapshot: StabilizedTranscriptSnapshot): void {
+  const main = getMainWindow()
+  if (main && !main.isDestroyed()) {
+    main.webContents.send('transcription:stabilized', snapshot)
+  }
+}
+
 export function registerTranscriptionHandlers(): void {
   const host = getTranscriptionHost()
   const stabilizer = getTranscriptStabilizer()
+  const polisher = getTranscriptDisplayPolisher()
+  polisher.setPolishedListener((polishedSnap) => {
+    broadcastDisplayOnlyStabilized(polishedSnap)
+  })
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
     const snap = stabilizer.ingest(hypothesis)
@@ -96,6 +110,9 @@ export function registerTranscriptionHandlers(): void {
       void persistStabilizedRevision({ hypothesis, snapshot: snap }).catch((err) => {
         console.warn('[transcript-persist] failed to persist revision', err)
       })
+      if (snap.revision) {
+        void polisher.polishRevision(snap)
+      }
     }
   })
 
@@ -103,7 +120,9 @@ export function registerTranscriptionHandlers(): void {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
       const parsed = parseConfig(raw)
-      await getTranscriptionHost().start(parsed)
+      const performanceMode =
+        parsed?.performanceMode ?? getAppSettings().performanceMode ?? 'balanced'
+      await getTranscriptionHost().start({ ...parsed, performanceMode })
       const status = getTranscriptionHost().getStatus()
       const policyId =
         parsed?.stabilizationPolicyId ??

@@ -11,6 +11,7 @@ import {
   MOONSHINE_TINY_BACKEND_ID,
   WHISPER_TINY_EN_BACKEND_ID,
   ZIPFORMER_EN_BACKEND_ID,
+  type SystemPerformanceMode,
   type TranscriptionConfig,
   type TranscriptionEngine,
   type TranscriptionHypothesis,
@@ -107,6 +108,16 @@ export class TranscriptionHost {
     const context = this.contextStack.applyLayers(patch)
     await this.forwardContext(context)
     return context
+  }
+
+  setPerformanceMode(mode: SystemPerformanceMode): void {
+    this.config = { ...this.config, performanceMode: mode }
+    this.engine?.setPerformanceMode?.(mode)
+    this.child?.postMessage({ type: 'set-performance-mode', performanceMode: mode })
+  }
+
+  getPerformanceMode(): SystemPerformanceMode {
+    return this.config.performanceMode ?? 'balanced'
   }
 
   getStatus(): TranscriptionStatus {

@@ -5,6 +5,7 @@ import {
   ZIPFORMER_EN_BACKEND_ID,
   ZIPFORMER_EN_MODEL_ID,
   defaultTranscriptionConfig,
+  type SystemPerformanceMode,
   type TranscriptionCapabilities,
   type TranscriptionConfig,
   type TranscriptionEngine,
@@ -195,6 +196,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private segmentStartMs = 0
   private lastPartial = ''
   private running = false
+  private performanceMode: SystemPerformanceMode = 'balanced'
 
   constructor(options: SherpaZipformerEngineOptions = {}) {
     this.options = options
@@ -202,6 +204,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
   async start(config: TranscriptionConfig): Promise<void> {
     this.config = config
+    this.performanceMode = config.performanceMode ?? 'balanced'
     const resolvedDir =
       this.options.modelDir ?? resolveZipformerModelDir(config.modelId || ZIPFORMER_EN_MODEL_ID)
     if (!resolvedDir) {
@@ -283,6 +286,13 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.notifySpeechEnd()
     }
     this.rebuildRecognizer(context)
+  }
+
+  setPerformanceMode(mode: SystemPerformanceMode): void {
+    this.performanceMode = mode
+    if (mode === 'low-power') {
+      this.clearSegmentBuffer()
+    }
   }
 
   onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void {
@@ -371,6 +381,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   private appendSegmentAudio(pcm: Float32Array): void {
+    if (this.performanceMode === 'low-power') return
     if (!this.secondPassFinalizer?.isAvailable()) return
     const remaining = MAX_SECOND_PASS_SAMPLES - this.segmentSampleCount
     if (remaining <= 0) return
@@ -393,7 +404,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
   private finalizeSegment(pass1Text: string): void {
     const segmentAudio = this.takeSegmentAudio()
-    if (this.secondPassFinalizer?.isAvailable() && segmentAudio.length >= MIN_SECOND_PASS_SAMPLES) {
+    if (
+      this.performanceMode !== 'low-power' &&
+      this.secondPassFinalizer?.isAvailable() &&
+      segmentAudio.length >= MIN_SECOND_PASS_SAMPLES
+    ) {
       const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
       const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
       const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist)

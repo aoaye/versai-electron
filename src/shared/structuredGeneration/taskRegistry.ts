@@ -12,6 +12,7 @@ import { factExtractionTask } from './tasks/factExtraction'
 import { noteChunkDraftTask } from './tasks/noteChunkDraft'
 import { noteSermonConsolidateTask } from './tasks/noteSermonConsolidate'
 import { noteServiceOrganizeTask } from './tasks/noteServiceOrganize'
+import { transcriptDisplayPolishTask } from './tasks/transcriptDisplayPolish'
 
 export const STRUCTURED_TASK_REGISTRY = {
   'lyric-formatting': lyricFormattingTask,
@@ -22,7 +23,8 @@ export const STRUCTURED_TASK_REGISTRY = {
   'fact-extraction': factExtractionTask,
   'note-chunk-draft': noteChunkDraftTask,
   'note-sermon-consolidate': noteSermonConsolidateTask,
-  'note-service-organize': noteServiceOrganizeTask
+  'note-service-organize': noteServiceOrganizeTask,
+  'transcript-display-polish': transcriptDisplayPolishTask
 } as const
 
 export function getStructuredTask(

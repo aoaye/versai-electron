@@ -74,8 +74,16 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
   {
     id: 'performance',
     section: 'general',
-    label: 'Render Performance Mode',
-    keywords: ['performance', 'quality', 'low power', 'balanced', 'resolution']
+    label: 'System Performance Mode',
+    keywords: [
+      'performance',
+      'quality',
+      'low power',
+      'balanced',
+      'resolution',
+      'render',
+      'transcript polish'
+    ]
   },
   {
     id: 'recent-projects',
