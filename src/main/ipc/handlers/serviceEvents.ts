@@ -65,6 +65,18 @@ function isOperatorSender(event: { sender: { id: number } }): boolean {
   return Boolean(main && !main.isDestroyed() && event.sender.id === main.webContents.id)
 }
 
+async function stopActiveRecordingForRun(runId: string, context: string): Promise<void> {
+  try {
+    const { getRecordingStatus, stopRecording } = await import('../../recording/recordingService')
+    const recStatus = getRecordingStatus()
+    if (recStatus.active && recStatus.serviceRunId === runId) {
+      await stopRecording()
+    }
+  } catch (err) {
+    console.warn(`[recording] auto-stop on ${context} failed`, err)
+  }
+}
+
 function unauthorized(): { success: false; error: { message: string } } {
   return { success: false, error: { message: 'Unauthorized' } }
 }
@@ -209,16 +221,7 @@ export function registerServiceEventsHandlers(): void {
         // Default OFF
       }
       // Finalize any active recording for this run before scheduling diarization.
-      try {
-        const { getRecordingStatus, stopRecording } =
-          await import('../../recording/recordingService')
-        const recStatus = getRecordingStatus()
-        if (recStatus.active && recStatus.serviceRunId === runId) {
-          await stopRecording()
-        }
-      } catch (err) {
-        console.warn('[recording] auto-stop on endRun failed', err)
-      }
+      await stopActiveRecordingForRun(runId, 'endRun')
       scheduleTimelineBuildForRun(runId)
       await flushTimelineBuilds()
       schedulePlanActualAlignmentForRun(runId)
@@ -261,6 +264,7 @@ export function registerServiceEventsHandlers(): void {
     async (event: IpcMainInvokeEvent, ...raw: unknown[]) => {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(async (runId) => {
+        await stopActiveRecordingForRun(runId, 'discardRun')
         await serviceEventRepository.discardRun(runId)
         releaseRunCapabilityFreeze()
         syncNdiAfterFreezeRelease()

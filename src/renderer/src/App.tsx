@@ -10,6 +10,7 @@ import {
   type InterchangeFormat
 } from '../../shared/songModel'
 import { usePresentLive } from './live/usePresentLive'
+import { discardServiceSession, endServiceSession } from './live/serviceLifecycle'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
@@ -626,7 +627,7 @@ function App(): React.JSX.Element {
 
   const handleEndService = useCallback(() => {
     void (async () => {
-      const ended = await useServiceEventStore.getState().endRun()
+      const ended = await endServiceSession()
       if (!ended) return
       useServiceReviewStore.getState().rememberReviewableRun(ended)
       // Non-blocking affordance — do not auto-start heavy analysis.
@@ -663,17 +664,14 @@ function App(): React.JSX.Element {
     )
     if (!ok) return
     const openId = useServiceEventStore.getState().openRun?.id
-    void useServiceEventStore
-      .getState()
-      .discardRun()
-      .then((discarded) => {
-        if (!discarded) return
-        useServiceReviewStore.getState().clearReviewableRun(openId)
-        const endedId = useServiceEventStore.getState().lastEndedRunId
-        if (openId && endedId === openId) {
-          useServiceEventStore.setState({ lastEndedRunId: null })
-        }
-      })
+    void discardServiceSession().then((discarded) => {
+      if (!discarded) return
+      useServiceReviewStore.getState().clearReviewableRun(openId)
+      const endedId = useServiceEventStore.getState().lastEndedRunId
+      if (openId && endedId === openId) {
+        useServiceEventStore.setState({ lastEndedRunId: null })
+      }
+    })
   }, [])
 
   const handleOpenRecordingPreflight = useCallback(() => {

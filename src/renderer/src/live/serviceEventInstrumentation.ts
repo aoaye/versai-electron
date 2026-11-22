@@ -18,6 +18,7 @@ export async function ensureServiceRunForLive(options?: {
   title?: string
   planId?: string | null
   startSource?: ServiceRunStartSource
+  suppressFallbackNotice?: boolean
 }): Promise<string | null> {
   const store = useServiceEventStore.getState()
   if (store.openRun?.status === 'ACTIVE') {
@@ -41,14 +42,17 @@ export async function ensureServiceRunForLive(options?: {
   const items = useServiceFlowStore.getState().items
   const planSnapshot = projectItemsToPlanSnapshot(items, planId)
 
-  const run = await store.startRun({
+  const runInput = {
     title,
     planId,
     startSource,
     planSnapshot
-  })
+  }
+  const run = options?.suppressFallbackNotice
+    ? await store.startRun(runInput, { suppressFallbackNotice: true })
+    : await store.startRun(runInput)
   if (run) {
-    if (startSource !== 'EXPLICIT') {
+    if (startSource !== 'EXPLICIT' && !options?.suppressFallbackNotice) {
       const reason =
         startSource === 'FIRST_LIVE'
           ? 'when you went Live'

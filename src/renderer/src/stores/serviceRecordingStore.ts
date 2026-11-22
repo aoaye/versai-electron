@@ -7,10 +7,7 @@ import type {
   ServiceRecordingStatus
 } from '../../../shared/serviceRecording'
 import { audioCaptureService } from '../audio/audioCaptureService'
-import {
-  ensureServiceRunForFallback,
-  ensureServiceRunForLive
-} from '../live/serviceEventInstrumentation'
+import { ensureServiceRunForLive } from '../live/serviceEventInstrumentation'
 import { useAudioTopologyStore } from './audioTopologyStore'
 import { useSettingsStore } from './settingsStore'
 
@@ -31,6 +28,8 @@ export interface ServiceRecordingState {
   wipeAll: () => Promise<boolean>
   clearError: () => void
 }
+
+let stopInFlightPromise: Promise<ServiceRecordingMetadata | null> | null = null
 
 const idleStatus = (): ServiceRecordingStatus => ({
   active: false,
@@ -125,11 +124,13 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
 
     let writerStarted = false
     try {
-      // Await fallback so we have an ACTIVE run id before starting the writer.
-      const runId = await ensureServiceRunForLive({ startSource: 'RECORDING' })
+      // Recording is a sub-function of a Service Session: ensure an ACTIVE parent run
+      // cleanly without emitting an auto-start fallback warning notice.
+      const runId = await ensureServiceRunForLive({
+        startSource: 'RECORDING',
+        suppressFallbackNotice: true
+      })
       if (!runId) {
-        // Also notify via the fire-and-forget helper path for consistency.
-        ensureServiceRunForFallback('RECORDING')
         throw new Error(
           get().lastError ||
             'Could not start a service run for recording. End or discard an interrupted run first.'
@@ -251,53 +252,59 @@ export const useServiceRecordingStore = create<ServiceRecordingState>((set, get)
   },
 
   stopRecording: async () => {
-    try {
-      audioCaptureService.setRecordingEnabled(false)
-      const segmentId = get().mappingSegmentId
-      if (segmentId) {
-        const snap = await window.api.serviceClock.getSnapshot()
-        const endUs = snap.success && snap.data?.serviceUs != null ? snap.data.serviceUs : 0
-        try {
-          await window.api.serviceClock.closeMapping(segmentId, endUs)
-        } catch {
-          // closing mapping is best-effort on stop
+    if (stopInFlightPromise) return stopInFlightPromise
+    stopInFlightPromise = (async () => {
+      try {
+        audioCaptureService.setRecordingEnabled(false)
+        const segmentId = get().mappingSegmentId
+        if (segmentId) {
+          const snap = await window.api.serviceClock.getSnapshot()
+          const endUs = snap.success && snap.data?.serviceUs != null ? snap.data.serviceUs : 0
+          try {
+            await window.api.serviceClock.closeMapping(segmentId, endUs)
+          } catch {
+            // closing mapping is best-effort on stop
+          }
         }
+        const res = await window.api.recording.stop()
+        if (!res.success || !res.data) {
+          throw new Error(res.error?.message || 'Failed to stop recording.')
+        }
+        if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
+          audioCaptureService.stop()
+        }
+        set({
+          active: false,
+          status: idleStatus(),
+          mappingSegmentId: null,
+          runOverrideEnabled: null,
+          lastError: null
+        })
+        return res.data
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        const statusRes = await window.api.recording?.status?.()
+        const stillActive = Boolean(statusRes?.success && statusRes.data?.active)
+        set({
+          lastError: message,
+          active: stillActive,
+          status: statusRes?.success && statusRes.data ? statusRes.data : get().status
+        })
+        // Keep tee aligned with main: on if still writing, off if finalized.
+        audioCaptureService.setRecordingEnabled(stillActive)
+        if (
+          !stillActive &&
+          !useSettingsStore.getState().audioCaptureEnabled &&
+          audioCaptureService.isRunning
+        ) {
+          audioCaptureService.stop()
+        }
+        return null
+      } finally {
+        stopInFlightPromise = null
       }
-      const res = await window.api.recording.stop()
-      if (!res.success || !res.data) {
-        throw new Error(res.error?.message || 'Failed to stop recording.')
-      }
-      if (!useSettingsStore.getState().audioCaptureEnabled && audioCaptureService.isRunning) {
-        audioCaptureService.stop()
-      }
-      set({
-        active: false,
-        status: idleStatus(),
-        mappingSegmentId: null,
-        runOverrideEnabled: null,
-        lastError: null
-      })
-      return res.data
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      const statusRes = await window.api.recording?.status?.()
-      const stillActive = Boolean(statusRes?.success && statusRes.data?.active)
-      set({
-        lastError: message,
-        active: stillActive,
-        status: statusRes?.success && statusRes.data ? statusRes.data : get().status
-      })
-      // Keep tee aligned with main: on if still writing, off if finalized.
-      audioCaptureService.setRecordingEnabled(stillActive)
-      if (
-        !stillActive &&
-        !useSettingsStore.getState().audioCaptureEnabled &&
-        audioCaptureService.isRunning
-      ) {
-        audioCaptureService.stop()
-      }
-      return null
-    }
+    })()
+    return stopInFlightPromise
   },
 
   wipeAll: async () => {
