@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { ProjectSlide, ScriptureVerseInfo } from '../../../shared/types'
+import { formatTranslationLabel } from '../../../shared/translationSelection'
+import { useBibleStore } from '../stores/bibleStore'
+import { useSettingsStore } from '../stores/settingsStore'
 import type { BuildScriptureSlidesOptions } from '../utils/scriptureSlides'
-import { buildScriptureSlides } from '../utils/scriptureSlides'
+import { buildScriptureSlides, verseBoundsFromList } from '../utils/scriptureSlides'
 import { buildAlignedScriptureSlides } from '../utils/buildAlignedScriptureSlides'
 import {
   buildScriptureSlidesWithDisplayFit,
@@ -69,6 +72,46 @@ export async function buildAlignedAndFittedScriptureSlides(args: {
     },
     displayFit ?? {}
   )
+}
+
+/**
+ * Build aligned (when dual translation is active) and display-fitted scripture slides
+ * using the current `settingsStore` and `bibleStore` state.
+ */
+export async function buildScriptureSlidesFromCurrentSettings(
+  verses: ScriptureVerseInfo[],
+  referenceLabel?: string
+): Promise<ProjectSlide[]> {
+  if (verses.length === 0) return []
+  const bounds = verseBoundsFromList(verses)
+  const settings = useSettingsStore.getState()
+  const { installedBibles } = useBibleStore.getState()
+  const primaryTranslation = installedBibles.find((b) => b.id === settings.primaryTranslationId)
+  const secondaryTranslation = installedBibles.find((b) => b.id === settings.secondaryTranslationId)
+  const translationLabel = formatTranslationLabel(
+    primaryTranslation,
+    settings.translationLabelFormat
+  )
+  const secondaryTranslationLabel = formatTranslationLabel(
+    secondaryTranslation,
+    settings.translationLabelFormat
+  )
+  return buildAlignedAndFittedScriptureSlides({
+    verses,
+    secondaryTranslationId: settings.secondaryTranslationId,
+    layout: settings.scriptureVerseLayout,
+    translationLabel,
+    rangeStart: bounds.rangeStart,
+    rangeEnd: bounds.rangeEnd,
+    referenceLabel,
+    arrangement: settings.scriptureDualArrangement,
+    secondaryTranslationLabel,
+    displayFit: {
+      templates: settings.displayTemplates,
+      assignments: settings.displayTemplateAssignments,
+      defaultPresentationFont: settings.defaultPresentationFont
+    }
+  })
 }
 
 export function useAlignedScriptureSlides({

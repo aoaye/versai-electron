@@ -163,7 +163,7 @@ export function classifySpokenWord(word: string): SpokenTokenKind | 'number-word
   if (VERSE_WORDS.has(lower)) return 'verse'
   if (RANGE_WORDS.has(lower)) return 'range'
   if (FROM_WORDS.has(lower)) return 'from'
-  if (/^[:;,.\-–—]$/.test(word)) return 'punct'
+  if (/^[:;,.\-–—?!]$/.test(word)) return 'punct'
   return 'number-word'
 }
 
@@ -172,7 +172,7 @@ export function tokenizeSpokenReference(input: string): SpokenToken[] {
     .trim()
     .replace(/[–—]/g, '-')
     .replace(/(\d)\s*-\s*(\d)/g, '$1 - $2')
-    .split(/(\s+|[:;,])/g)
+    .split(/(\s+|[:;,?!]|\.(?=\s|$))/g)
     .map((part) => part.trim())
     .filter((part) => part.length > 0 && !/^\s+$/.test(part))
 

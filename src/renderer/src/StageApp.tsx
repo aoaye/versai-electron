@@ -9,6 +9,7 @@ import {
   selectServiceElapsed,
   selectWallClock
 } from '../../shared/stageProfiles'
+import { formatDurationSeconds } from '../../shared/timeFormat'
 
 export default function StageApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StagePayload | null>(null)
@@ -127,12 +128,9 @@ export default function StageApp(): React.JSX.Element {
               Video Playing
             </span>
             <span className="text-white font-mono text-8xl font-bold">
-              {(() => {
-                const remaining = Math.max(0, playback.duration - (playback.currentTime || 0))
-                const m = Math.floor(remaining / 60)
-                const s = Math.floor(remaining % 60)
-                return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-              })()}
+              {formatDurationSeconds(Math.max(0, playback.duration - (playback.currentTime || 0)), {
+                padMinutes: true
+              })}
             </span>
           </div>
         ) : null}

@@ -1,16 +1,9 @@
 import React, { useState } from 'react'
 import { ArrowCounterClockwise, Pause, Play, Plus, Timer, Trash, X } from '@phosphor-icons/react'
+import { formatCountdownSeconds } from '../../../../shared/timeFormat'
 import { Button, Input, Popover } from '../ui'
 
 const BUILTIN_PRESET_SECONDS = new Set([300, 600])
-
-function formatCountdownTime(seconds: number): string {
-  const isNegative = seconds < 0
-  const abs = Math.abs(seconds)
-  const mins = Math.floor(abs / 60)
-  const secs = abs % 60
-  return `${isNegative ? '+' : ''}${mins}:${secs.toString().padStart(2, '0')}`
-}
 
 function getPresetLabel(seconds: number): string {
   const m = Math.floor(seconds / 60)
@@ -165,7 +158,7 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
           <Timer size={13} weight="bold" />
           {!collapsed && (
             <span className="tabular-nums">
-              {isTimerActive ? formatCountdownTime(countdownTimeLeft) : 'Timer'}
+              {isTimerActive ? formatCountdownSeconds(countdownTimeLeft) : 'Timer'}
             </span>
           )}
         </Button>
@@ -195,7 +188,7 @@ export const CountdownTimerPopover: React.FC<CountdownTimerPopoverProps> = ({
                 : 'text-text-muted'
           }`}
         >
-          {formatCountdownTime(countdownTimeLeft)}
+          {formatCountdownSeconds(countdownTimeLeft)}
         </div>
 
         <div

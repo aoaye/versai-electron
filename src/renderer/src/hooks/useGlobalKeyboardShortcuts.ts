@@ -195,12 +195,10 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
       return
     }
     const activeDocument = useDocumentWorkspaceStore.getState().getActiveSession()
-    if (activeDocument?.kind === 'song' && activeDocument.commands.canSave) {
-      e.preventDefault()
-      void routeDocumentCommand('save')
-      return
-    }
-    if (activeDocument?.kind === 'slide-deck' && activeDocument.commands.canSave) {
+    if (
+      (activeDocument?.kind === 'song' || activeDocument?.kind === 'slide-deck') &&
+      activeDocument.commands.canSave
+    ) {
       e.preventDefault()
       void routeDocumentCommand('save')
       return
@@ -229,6 +227,7 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     activeScope !== 'text-entry' &&
     activeScope !== 'deck-editor' &&
     activeScope !== 'display-template-editor' &&
+    activeScope !== 'song-editor' &&
     handleWorkspaceShortcuts(e, deps)
   ) {
     return
@@ -238,7 +237,8 @@ export function handleGlobalKeyDown(e: KeyboardEvent, deps: GlobalKeyboardShortc
     activeScope === 'text-entry' ||
     activeScope === 'result-list' ||
     activeScope === 'deck-editor' ||
-    activeScope === 'display-template-editor'
+    activeScope === 'display-template-editor' ||
+    activeScope === 'song-editor'
   ) {
     return
   }

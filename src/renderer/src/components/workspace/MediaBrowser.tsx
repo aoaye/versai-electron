@@ -54,6 +54,7 @@ import {
 import { PANE_DENSITY_CLASS } from './paneDensity'
 import { closeSlideDeckSessionsForResource } from '../../documents/slideDeckDocumentActions'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
+import { formatMediaDuration } from '../../../../shared/timeFormat'
 
 const MEDIA_GRID_SCOPE_HANDLERS = {
   ArrowLeft: () => true,
@@ -64,12 +65,6 @@ const MEDIA_GRID_SCOPE_HANDLERS = {
 const MEDIA_CARD_W = 168
 const MEDIA_CARD_H = 130
 const MEDIA_CARD_GAP = 12
-
-function formatMediaDuration(seconds: number): string {
-  const m = Math.floor(seconds / 60)
-  const s = Math.floor(seconds % 60)
-  return `${m}:${String(s).padStart(2, '0')}`
-}
 
 function mediaResolutionBadge(
   mediaType: MediaInfo['mediaType'],

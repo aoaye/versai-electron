@@ -292,4 +292,36 @@ describe('handleGlobalKeyDown', () => {
     dialog.appendChild(btn)
     expect(resolveKeyboardScope(btn)).toBe('text-entry')
   })
+
+  it('routes song-editor undo/redo/Escape to its scope and blocks agenda undo and live shortcuts (CLN-21)', () => {
+    const songUndo = jest.fn(() => true)
+    const songRedo = jest.fn(() => true)
+    const songEscape = jest.fn(() => true)
+    const d = deps({
+      activeScope: 'song-editor',
+      getScopeHandlers: () => ({
+        'Ctrl+Z': songUndo,
+        'Ctrl+Shift+Z': songRedo,
+        'Ctrl+Y': songRedo,
+        Escape: songEscape
+      })
+    })
+    handleGlobalKeyDown(key({ key: 'z', ctrlKey: true }), d)
+    expect(songUndo).toHaveBeenCalledTimes(1)
+    expect(d.undo).not.toHaveBeenCalled()
+
+    handleGlobalKeyDown(key({ key: 'z', ctrlKey: true, shiftKey: true }), d)
+    expect(songRedo).toHaveBeenCalledTimes(1)
+    expect(d.redo).not.toHaveBeenCalled()
+
+    handleGlobalKeyDown(key({ key: 'Escape' }), d)
+    expect(songEscape).toHaveBeenCalledTimes(1)
+    expect(d.setClear).not.toHaveBeenCalled()
+    expect(d.setOutputMode).not.toHaveBeenCalled()
+
+    handleGlobalKeyDown(key({ key: 'ArrowRight' }), d)
+    expect(d.nextSlide).not.toHaveBeenCalled()
+    handleGlobalKeyDown(key({ key: 'b', ctrlKey: true }), d)
+    expect(d.setBlackout).not.toHaveBeenCalled()
+  })
 })

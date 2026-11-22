@@ -94,7 +94,10 @@ export function parseTypedReference(
   resolveBook: BookResolver
 ): ReferenceParseResult {
   const lead = leadingWhitespace(input)
-  const trimmed = input.trim()
+  const trimmed = input
+    .trim()
+    .replace(/[.?!]+$/g, '')
+    .trim()
   if (!trimmed) {
     return fail('empty', 'Reference is empty.', 0, 0)
   }
@@ -195,7 +198,11 @@ function extractSpokenBook(
     } | null = null
     const maxBookWords = Math.min(sequence.length, 5)
     for (let n = 1; n <= maxBookWords; n += 1) {
-      const lookup = sequence.slice(0, n).join(' ')
+      const lookup = sequence
+        .slice(0, n)
+        .join(' ')
+        .replace(/[,.;:?!]+$/g, '')
+        .trim()
       const book = resolveBook(lookup)
       if (!book) continue
       const restWords = source.slice(n)
@@ -238,6 +245,12 @@ function tokensToNumberPart(tokens: SpokenToken[], allowTrailingOther = false): 
       continue
     }
     if (token.kind === 'punct') {
+      if (token.raw === '.' || token.raw === '?' || token.raw === '!') {
+        continue
+      }
+      if (token.raw === ',' && !emittedColon) {
+        continue
+      }
       if (token.raw === ':') emittedColon = true
       if (token.raw === ';') {
         seenChapter = false

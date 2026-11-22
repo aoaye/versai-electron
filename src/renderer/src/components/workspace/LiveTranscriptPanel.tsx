@@ -1,22 +1,48 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
+import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
+import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
 import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
+import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { recentCommittedLines } from './liveTranscriptText'
 
 export interface LiveTranscriptPanelProps {
   /** @deprecated Left-panel collapse — Dockview owns visibility (VRS-196). */
   collapsed?: boolean
+  onAcceptSuggestion?: (card: HydratedSuggestion) => void
 }
 
-export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({ collapsed = false }) => {
+function lineFadeClass(index: number, total: number): string {
+  if (total < 6) return ''
+  if (index === 0) return 'opacity-45 transition-opacity'
+  if (index === 1) return 'opacity-70 transition-opacity'
+  return 'transition-opacity'
+}
+
+export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
+  collapsed = false,
+  onAcceptSuggestion
+}) => {
   const snapshot = useStabilizedTranscript()
   const transcriptionError = useAudioCaptureStore((state) => state.transcriptionError)
-  const lines = recentCommittedLines(snapshot.display.committedText)
   const provisional = snapshot.display.provisionalTail.trim()
+  const maxCommittedLines = provisional.length > 0 ? 7 : 8
+  const lines = recentCommittedLines(snapshot.display.committedText, maxCommittedLines)
   const idle = lines.length === 0 && provisional.length === 0
   const bodyRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
+
+  const handleAccept = useCallback(
+    (card: HydratedSuggestion) => {
+      if (onAcceptSuggestion) {
+        onAcceptSuggestion(card)
+        return
+      }
+      void useLiveSuggestionStore.getState().acceptCard(card, () => undefined)
+    },
+    [onAcceptSuggestion]
+  )
 
   useEffect(() => {
     const body = bodyRef.current
@@ -42,7 +68,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({ collap
           <div
             ref={bodyRef}
             onScroll={handleBodyScroll}
-            className={`min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words p-2xs @[301px]:p-xs`}
+            className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto break-words p-2xs @[301px]:p-xs"
             data-testid="live-transcript-body"
           >
             {transcriptionError ? (
@@ -65,7 +91,10 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({ collap
                     className="text-[12px] leading-snug text-text-primary"
                   >
                     {lines.map((line, index) => (
-                      <p key={`${index}:${line.slice(0, 24)}`} className="mb-2xs last:mb-0">
+                      <p
+                        key={`${index}:${line.slice(0, 24)}`}
+                        className={`mb-2xs last:mb-0 ${lineFadeClass(index, lines.length)}`}
+                      >
                         {line}
                       </p>
                     ))}
@@ -85,6 +114,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({ collap
               </>
             )}
           </div>
+          <SuggestionCardStrip onAccept={handleAccept} />
           <LiveDiagnosticsPanel embedded />
         </div>
       )}

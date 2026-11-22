@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useRef } from 'react'
 import type { StreamPayload } from '../../shared/types'
 import { LiveRenderer } from './components/workspace/LiveRenderer'
-import { releaseMediaElement } from './utils/releaseMediaElement'
+import { PanelErrorBoundary } from './components/ui'
 
 export default function StreamApp(): React.JSX.Element {
   const [payload, setPayload] = useState<StreamPayload | null>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     if (!window.api?.stream) return
@@ -16,11 +17,6 @@ export default function StreamApp(): React.JSX.Element {
 
     return () => unsubscribe()
   }, [])
-
-  useEffect(() => {
-    const el = videoRef.current
-    return () => releaseMediaElement(el)
-  }, [payload?.liveBackgroundMedia])
 
   if (!payload) {
     return (
@@ -34,17 +30,24 @@ export default function StreamApp(): React.JSX.Element {
 
   return (
     <div className="w-screen h-screen overflow-hidden">
-      <LiveRenderer
-        payload={{
-          ...payload,
-          defaultTransition: 'fade',
-          defaultTransitionDuration: 300,
-          liveBackgroundMedia:
-            payload.profile.backgroundMode === 'theme' ? payload.liveBackgroundMedia : ''
-        }}
-        liveVideoRef={videoRef}
-        muteProgramAudio={Boolean(payload.muteProgramAudio)}
-      />
+      <PanelErrorBoundary
+        area="displays"
+        variant="output"
+        resetKey={`${payload.activeLiveSlide?.id ?? ''}|${payload.liveOutputText ?? ''}|${payload.isBlackout}|${payload.isClear}|${payload.isLogoOnly}`}
+      >
+        <LiveRenderer
+          payload={{
+            ...payload,
+            defaultTransition: 'fade',
+            defaultTransitionDuration: 300,
+            liveBackgroundMedia:
+              payload.profile.backgroundMode === 'theme' ? payload.liveBackgroundMedia : ''
+          }}
+          liveVideoRef={videoRef}
+          liveAudioRef={audioRef}
+          muteProgramAudio={Boolean(payload.muteProgramAudio)}
+        />
+      </PanelErrorBoundary>
     </div>
   )
 }

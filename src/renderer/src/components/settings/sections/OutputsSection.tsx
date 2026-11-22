@@ -19,11 +19,8 @@ import {
   upsertStageRoute,
   type StageRoute
 } from '../../../../../shared/stageRoutes'
-import {
-  NDI_INTEGRATION_CAPABILITY,
-  isNdiStartAllowed,
-  type NdiRuntimeStatus
-} from '../../../../../shared/ndi'
+import { NDI_INTEGRATION_CAPABILITY, isNdiStartAllowed } from '../../../../../shared/ndi'
+import { useNdiStatus } from '../../../hooks/useNdiStatus'
 import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
 import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
 import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
@@ -94,20 +91,13 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const [stageProfileEditorOpen, setStageProfileEditorOpen] = useState(false)
   const [messageDraft, setMessageDraft] = useState('')
   const [messageTargets, setMessageTargets] = useState<Set<string> | 'all'>('all')
-  const [ndiStatus, setNdiStatus] = useState<NdiRuntimeStatus | null>(null)
+  const { status: ndiStatus } = useNdiStatus()
   const [ndiNameDraft, setNdiNameDraft] = useState<string | null>(null)
   const multiRoute = useCapabilityDecision(STAGE_MULTI_PROFILE_CAPABILITY)
   const ndiCapability = useCapabilityDecision(NDI_INTEGRATION_CAPABILITY)
   const hasMultiRouteCapability = multiRoute.allowed
   const hasNdiCapability = ndiCapability.allowed
   const ndiNameValue = ndiNameDraft ?? ndi?.sourceName ?? ''
-
-  React.useEffect(() => {
-    void window.api.ndi?.getStatus().then((res) => {
-      if (res?.success && res.data) setNdiStatus(res.data)
-    })
-    return window.api.ndi?.onChanged?.((status) => setNdiStatus(status))
-  }, [])
 
   const toggleMessageTarget = (profileId: string): void => {
     if (messageTargets === 'all') {

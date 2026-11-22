@@ -4,6 +4,7 @@ import type { ProjectSlide } from '../types'
 import { isScriptureSlide } from '../scriptureSlide'
 import type { StageWidget, WidgetDataResult } from './types'
 import { buildMusicianChordViewModel } from './chordWidget'
+import { formatCountdownSeconds, formatElapsedMs } from '../timeFormat'
 
 export type StageSelectorContext = {
   liveSlideId: string
@@ -138,27 +139,17 @@ export function selectServiceElapsed(ctx: StageSelectorContext): WidgetDataResul
       reason: 'Negative service elapsed'
     }
   }
-  const totalSec = Math.floor(ctx.serviceElapsedMs / 1000)
-  const h = Math.floor(totalSec / 3600)
-  const m = Math.floor((totalSec % 3600) / 60)
-  const s = totalSec % 60
-  const value =
-    h > 0
-      ? `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-      : `${m}:${s.toString().padStart(2, '0')}`
-  return { status: 'live', value }
+  return { status: 'live', value: formatElapsedMs(ctx.serviceElapsedMs) }
 }
 
 export function selectCountdown(ctx: StageSelectorContext): WidgetDataResult {
   if (!ctx.isTimerActive || ctx.countdownTimeLeft === undefined) {
     return { status: 'empty' }
   }
-  const isNegative = ctx.countdownTimeLeft < 0
-  const absTime = Math.abs(ctx.countdownTimeLeft)
-  const m = Math.floor(absTime / 60)
-  const s = absTime % 60
-  const value = `${isNegative ? '+' : ''}${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`
-  return { status: 'live', value }
+  return {
+    status: 'live',
+    value: formatCountdownSeconds(ctx.countdownTimeLeft, { padMinutes: true })
+  }
 }
 
 export function selectOperatorMessage(ctx: StageSelectorContext): WidgetDataResult {

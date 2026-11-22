@@ -35,6 +35,7 @@ import {
 } from '@phosphor-icons/react'
 import { SlideInfo, ProjectSlide } from '../../../../shared/types'
 import { toLocalFileUrl } from '../../../../shared/utils'
+import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { dropInsertBeforeIndex } from '../../../../shared/orderedSelection'
 import {
   buildBringToFrontCommand,
@@ -1142,7 +1143,7 @@ export const SlideDeckEditor = forwardRef<SlideDeckEditorRef, SlideDeckEditorPro
           }
         ])
         if (res.success && res.data) {
-          const isVideo = /\.(mp4|webm|mov|avi)$/i.test(res.data)
+          const isVideo = classifyMediaPath(res.data) === 'video'
           updateActiveSlide({
             backgroundImage: res.data,
             backgroundType: isVideo ? 'video' : 'image'

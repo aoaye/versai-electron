@@ -6,14 +6,7 @@ import type { SpeakerCluster, SpeakerTurn } from '../../../../shared/speakerDiar
 import type { ServiceParticipant, SpeakerAssignment } from '../../../../shared/speakerIdentity'
 import { resolveTurnEffectiveAssignment } from '../../../../shared/speakerIdentity/currentAssignments'
 import { findClusterIndex, speakerClusterColour } from './speakerClusterColour'
-
-function formatUs(us: number | null | undefined): string {
-  if (us == null) return '—'
-  const sec = Math.floor(us / 1_000_000)
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
+import { formatServiceUs as formatUs } from '../../../../shared/timeFormat'
 
 interface RowProps {
   items: SpeakerTurn[]

@@ -1,7 +1,7 @@
 ### CLN-21 — Codebase-Wide Audit of Parallel & Duplicated Feature Engines
 
 **Epic:** Consolidation & Clean-up (Wave 6 — Post-UI Audit)
-**Status:** Not started
+**Status:** Complete
 **Blocked by:** CLN-18, CLN-19, CLN-20
 **Blocks:** None
 
@@ -32,9 +32,9 @@ Hands-on testing uncovered multiple places where two features that should operat
 
 ## Acceptance criteria
 
-- [ ] A complete subsystem audit matrix is documented in `docs/tickets/logs/cln-21-log.md` covering navigation, file import/export, search, playback, shortcuts, drag-and-drop, and output sync.
-- [ ] Every small/medium duplication identified is unified onto a single shared module/hook with tests; any large duplication has a scoped follow-up ticket filed in `docs/tickets/cleanup/`.
-- [ ] `npm run typecheck`, `npm run lint`, and `npm test` pass for all modified areas.
+- [x] A complete subsystem audit matrix is documented in `docs/tickets/logs/cln-21-log.md` covering navigation, file import/export, search, playback, shortcuts, drag-and-drop, and output sync.
+- [x] Every small/medium duplication identified is unified onto a single shared module/hook with tests; any large duplication has a scoped follow-up ticket filed in `docs/tickets/cleanup/`.
+- [x] `npm run typecheck`, `npm run lint`, and `npm test` pass for all modified areas.
 
 ## Out of scope
 
