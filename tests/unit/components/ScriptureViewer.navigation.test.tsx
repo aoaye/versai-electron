@@ -10,6 +10,7 @@ import { ScriptureViewer } from '../../../src/renderer/src/components/workspace/
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useScriptureStore } from '../../../src/renderer/src/stores/scriptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
+import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import type { ScriptureVerseInfo } from '../../../src/shared/types'
 
 function makeVerse(n: number): ScriptureVerseInfo {
@@ -171,5 +172,42 @@ describe('ScriptureViewer unified navigation (CLN-18)', () => {
     await waitFor(() => {
       expect(usePresentationStore.getState().liveSlideId).toContain('43-3-1')
     })
+  })
+
+  it('single-click takes verse live in direct-live mode unless frozen (CLN-23)', async () => {
+    act(() => {
+      useSettingsStore.setState({ presentationMode: 'direct-live' })
+      useOutputStore.setState({ isFrozen: false })
+    })
+
+    render(
+      <ToastProvider>
+        <KeyboardScopeProvider>
+          <ShortcutBridge />
+          <ScriptureViewer />
+        </KeyboardScopeProvider>
+      </ToastProvider>
+    )
+
+    const v1 = (await screen.findAllByText('Verse 1 text')).find(
+      (el) => !el.closest('[data-versai-text-measurer]')
+    )!
+    fireEvent.click(v1)
+    await waitFor(() => {
+      expect(usePresentationStore.getState().liveSlideId).toContain('43-3-1')
+    })
+
+    act(() => {
+      useOutputStore.setState({ isFrozen: true })
+    })
+
+    const v2 = screen
+      .getAllByText('Verse 2 text')
+      .find((el) => !el.closest('[data-versai-text-measurer]'))!
+    fireEvent.click(v2)
+    await waitFor(() => {
+      expect(usePresentationStore.getState().activeSlideId).toContain('43-3-2')
+    })
+    expect(usePresentationStore.getState().liveSlideId).toContain('43-3-1')
   })
 })

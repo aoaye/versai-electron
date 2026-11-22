@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/react'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { OutputsSection } from '../../../src/renderer/src/components/settings/sections/OutputsSection'
@@ -35,5 +36,20 @@ describe('UI-10 Settings deduplication and formatting', () => {
     )
     const select = screen.getByTestId('application-language-select')
     expect(select).toHaveTextContent('English (en)')
+  })
+
+  it('toggles presentationMode between preview-live and direct-live in GeneralSection (CLN-23)', async () => {
+    const user = userEvent.setup()
+    ;(window as unknown as { api: unknown }).api = {
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) }
+    }
+    useSettingsStore.setState({ presentationMode: 'preview-live' })
+    render(
+      <ToastProvider>
+        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+      </ToastProvider>
+    )
+    await user.click(screen.getByRole('radio', { name: 'Direct Live' }))
+    expect(useSettingsStore.getState().presentationMode).toBe('direct-live')
   })
 })

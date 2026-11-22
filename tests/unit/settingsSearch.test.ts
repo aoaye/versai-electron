@@ -119,6 +119,12 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('account-plan')).toBe(true)
   })
 
+  it('matches direct live / presentation mode keywords to general (CLN-23)', () => {
+    const result = resolveSettingsSearch('direct live')
+    expect(result.section).toBe('general')
+    expect(result.matchingIds?.has('presentation-mode')).toBe(true)
+  })
+
   it('indexes every catalog entry with an id and section', () => {
     for (const entry of SETTINGS_SEARCH_INDEX) {
       expect(entry.id).toBeTruthy()

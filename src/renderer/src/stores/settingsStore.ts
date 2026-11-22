@@ -9,7 +9,8 @@ import {
   OutputProfile,
   LeftPanelId,
   DisplayTemplate,
-  DisplayTemplateAssignments
+  DisplayTemplateAssignments,
+  PresentationMode
 } from '../../../shared/types'
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
@@ -97,6 +98,7 @@ export interface SettingsState {
   defaultTransition: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration: number
   performanceMode: 'quality' | 'balanced' | 'low-power'
+  presentationMode: PresentationMode
   translationLabelFormat: TranslationLabelFormat
   primaryTranslationId: string | null
   secondaryTranslationId: string | null
@@ -244,6 +246,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   defaultTransition: 'fade',
   defaultTransitionDuration: 300,
   performanceMode: 'balanced',
+  presentationMode: 'preview-live',
   translationLabelFormat: 'id',
   primaryTranslationId: null,
   secondaryTranslationId: null,
@@ -484,6 +487,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
             ? res.data.defaultTransitionDuration
             : 300,
         performanceMode: res.data.performanceMode || 'balanced',
+        presentationMode:
+          res.data.presentationMode === 'direct-live' ? 'direct-live' : 'preview-live',
         translationLabelFormat: readTranslationLabelFormat(res.data),
         primaryTranslationId: res.data.primaryTranslationId ?? null,
         secondaryTranslationId: res.data.secondaryTranslationId ?? null,
