@@ -1,4 +1,5 @@
 import { createRetrievalEngine } from '../../src/main/retrieval/retrievalEngine'
+import { UtteranceAssembler } from '../../src/shared/liveSuggestions/utteranceAssembler'
 import {
   parseEmbeddedSpokenReferences,
   parseReferenceQuery
@@ -44,6 +45,38 @@ describe('parseEmbeddedSpokenReferences (AI-15)', () => {
         (r) => r.canonicalIds
       )
     ).toEqual(['1TH.5.2'])
+
+    const punctuated = parseReferenceQuery('Genesis chapter 3 verse 2.', resolveBook)
+    expect(punctuated.ok).toBe(true)
+    if (punctuated.ok) {
+      expect(punctuated.value.canonicalIds).toEqual(['GEN.3.2'])
+    }
+
+    const typedPunctuated = parseReferenceQuery('John 3:16.', resolveBook)
+    expect(typedPunctuated.ok).toBe(true)
+    if (typedPunctuated.ok) {
+      expect(typedPunctuated.value.canonicalIds).toEqual(['JHN.3.16'])
+    }
+
+    expect(
+      parseEmbeddedSpokenReferences('first the salonians, five verse two.', resolveBook).flatMap(
+        (r) => r.canonicalIds
+      )
+    ).toEqual(['1TH.5.2'])
+  })
+
+  it('triggers UtteranceAssembler immediately when provisionalTail contains a spoken reference', () => {
+    let now = 1000
+    const assembler = new UtteranceAssembler({ clock: { nowMs: () => now } })
+    now = 2000
+    const trigger = assembler.ingest({
+      display: { committedText: '', provisionalTail: 'Genesis chapter 3 verse 2' },
+      retrieval: { committedText: '' },
+      revision: null,
+      policyId: 'streaming-direct'
+    })
+    expect(trigger).not.toBeNull()
+    expect(trigger?.queryText).toBe('Genesis chapter 3 verse 2')
   })
 
   it('normalizes phonetic ASR aliases only when followed by chapter/verse numbers', () => {

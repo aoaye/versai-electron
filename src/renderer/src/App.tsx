@@ -2347,7 +2347,7 @@ function App(): React.JSX.Element {
                 ),
                 'live-transcript': (
                   <PanelErrorBoundary area="transcription" onError={logPanelError}>
-                    <LiveTranscriptPanel />
+                    <LiveTranscriptPanel onAcceptSuggestion={handleAcceptSuggestion} />
                   </PanelErrorBoundary>
                 ),
                 'service-review': (
