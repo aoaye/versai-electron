@@ -6,12 +6,14 @@ import { useMediaStore, createDefaultPlayback } from '../../../src/renderer/src/
 import { useOutputStore } from '../../../src/renderer/src/stores/outputStore'
 import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useServiceFlowStore } from '../../../src/renderer/src/stores/serviceFlowStore'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 
 jest.mock('../../../src/renderer/src/components/workspace/LiveRenderer', () => ({
-  LiveRenderer: (props: { muteProgramAudio?: boolean }) => (
+  LiveRenderer: (props: { muteProgramAudio?: boolean; payload?: { liveOutputText?: string } }) => (
     <div
       data-testid="mock-live-renderer"
       data-mute-program-audio={String(Boolean(props.muteProgramAudio))}
+      data-live-text={props.payload?.liveOutputText ?? ''}
     />
   )
 }))
@@ -203,5 +205,89 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(useOutputStore.getState().isFrozen).toBe(false)
     expect(useServiceFlowStore.getState().activeId).toBe('i1')
     expect(usePresentationStore.getState().activeSlideId).toBe('s1')
+  })
+
+  it('collapses to a single monitor in direct-live mode, switches without blanking Live, and stages Preview when frozen (CLN-23)', async () => {
+    const user = userEvent.setup()
+    ;(window as unknown as { api: unknown }).api = {
+      output: { updateState: jest.fn() },
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) }
+    }
+    useSettingsStore.setState({ presentationMode: 'preview-live' })
+    useServiceFlowStore.setState({
+      items: [
+        { id: 'i1', title: 'Song 1', type: 'song' },
+        { id: 'i2', title: 'Song 2', type: 'song' }
+      ],
+      slidesByItemId: {
+        i1: [{ id: 's1', text: 'On-Air Line' }],
+        i2: [{ id: 's2', text: 'Staged Draft Line' }]
+      },
+      activeId: 'i2',
+      liveId: 'i1'
+    })
+    usePresentationStore.setState({
+      activeSlideId: 's2',
+      liveSlides: [{ id: 's1', text: 'On-Air Line' }],
+      liveSlideId: 's1'
+    })
+    useOutputStore.setState({
+      isBlackout: false,
+      isLogoOnly: false,
+      isClear: false,
+      isFrozen: false,
+      frozenSnapshot: null,
+      liveOutputText: 'On-Air Line'
+    })
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    // Dual-monitor mode initially
+    expect(screen.getByTestId('preview-monitor-box')).toBeInTheDocument()
+    expect(screen.getByTestId('live-monitor-box')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Go Live/i })).toBeInTheDocument()
+
+    // Quick-toggle to Direct Live without interrupting Live
+    await user.click(screen.getByRole('radio', { name: 'Direct Live' }))
+    expect(useSettingsStore.getState().presentationMode).toBe('direct-live')
+    expect(useOutputStore.getState().liveOutputText).toBe('On-Air Line')
+    expect(screen.queryByTestId('preview-monitor-box')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Go Live/i })).toBeNull()
+    expect(screen.getByTestId('mock-live-renderer')).toHaveAttribute(
+      'data-live-text',
+      'On-Air Line'
+    )
+
+    // Activate Freeze in Direct Live: single monitor switches to Staging previewing Staged Draft Line
+    act(() => {
+      useOutputStore.setState({
+        isFrozen: true,
+        frozenSnapshot: {
+          liveSlides: [{ id: 's1', text: 'On-Air Line' }],
+          liveSlideId: 's1',
+          liveOutputText: 'On-Air Line',
+          liveBackgroundMedia: '',
+          liveId: 'i1',
+          itemNotes: null,
+          slideNotes: null,
+          lyricTracking: null,
+          songStructure: null,
+          suggestedSlideId: null,
+          itemDisplayKey: null
+        }
+      })
+    })
+
+    expect(screen.getByTestId('live-frozen-badge')).toHaveTextContent('FROZEN')
+    expect(screen.getByTestId('live-staging-badge')).toHaveTextContent('Audience Frozen')
+    expect(screen.getByTestId('mock-live-renderer')).toHaveAttribute(
+      'data-live-text',
+      'Staged Draft Line'
+    )
+    expect(screen.getByTestId('frozen-unfreeze-actions')).toBeInTheDocument()
   })
 })

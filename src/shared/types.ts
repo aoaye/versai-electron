@@ -266,6 +266,8 @@ export interface PanelStates {
 
 export type OutputMode = 'live' | 'blackout' | 'logo' | 'clear'
 
+export type PresentationMode = 'preview-live' | 'direct-live'
+
 export interface KeyboardShortcuts {
   nextSlide: string
   prevSlide: string
@@ -351,6 +353,7 @@ export interface AppSettings {
   defaultTransition?: 'cut' | 'fade' | 'dissolve'
   defaultTransitionDuration?: number
   performanceMode?: 'quality' | 'balanced' | 'low-power'
+  presentationMode?: PresentationMode
   /** @deprecated Read via `readTranslationLabelFormat`; written as `translationLabelFormat`. */
   bibleVersionDisplay?: 'id' | 'name'
   translationLabelFormat?: 'id' | 'name'

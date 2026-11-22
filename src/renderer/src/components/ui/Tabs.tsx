@@ -6,6 +6,8 @@ export interface TabItem {
   id: string
   label: React.ReactNode
   icon?: React.ReactNode
+  'data-testid'?: string
+  'aria-label'?: string
 }
 
 export interface TabsProps {
@@ -13,14 +15,21 @@ export interface TabsProps {
   activeId: string
   onChange: (id: string) => void
   variant?: 'underline' | 'pill'
+  size?: 'sm' | 'md'
   className?: string
 }
+
+const TAB_SIZE_CLASSES = {
+  sm: 'px-sm py-2xs text-xs',
+  md: 'px-md py-xs text-sm'
+} as const
 
 export const Tabs: React.FC<TabsProps> = ({
   items,
   activeId,
   onChange,
   variant = 'underline',
+  size = 'md',
   className = ''
 }) => {
   return (
@@ -38,8 +47,11 @@ export const Tabs: React.FC<TabsProps> = ({
             <TabsTrigger
               key={item.id}
               value={item.id}
+              data-testid={item['data-testid']}
+              aria-label={item['aria-label']}
               className={cn(
-                'flex items-center gap-xs px-md py-xs text-sm font-semibold shadow-none data-[state=active]:shadow-none',
+                'flex items-center gap-xs font-semibold shadow-none data-[state=active]:shadow-none',
+                TAB_SIZE_CLASSES[size],
                 variant === 'underline'
                   ? cn(
                       'rounded-none border-b-2 -mb-[2px] bg-transparent data-[state=active]:bg-transparent',

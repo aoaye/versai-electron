@@ -15,7 +15,7 @@ import {
   useToast
 } from '../../ui'
 import { useSettingsStore } from '../../../stores'
-import type { ProjectData, ProjectMetadata } from '../../../../../shared/types'
+import type { PresentationMode, ProjectData, ProjectMetadata } from '../../../../../shared/types'
 import type { StructuredGenerationModelSnapshot } from '../../../../../shared/structuredGeneration/ipcTypes'
 import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
@@ -43,7 +43,8 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
     clearRecentProjects,
     defaultLocation,
     customTemplates,
-    performanceMode
+    performanceMode,
+    presentationMode
   } = useSettingsStore()
 
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
@@ -136,6 +137,28 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
             { id: 'new-project', label: 'New Project' }
           ]}
         />
+      </SettingsRow>
+
+      <SettingsRow id="presentation-mode" visible={show('presentation-mode')}>
+        <label className="text-xs font-semibold text-text-secondary">Presentation Mode</label>
+        <SegmentedControl
+          aria-label="Presentation mode"
+          className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          value={presentationMode}
+          onChange={(value) =>
+            updateSettings({
+              presentationMode: value as PresentationMode
+            })
+          }
+          items={[
+            { id: 'preview-live', label: 'Preview & Live' },
+            { id: 'direct-live', label: 'Direct Live' }
+          ]}
+        />
+        <p className="text-[10px] text-text-muted mt-2xs">
+          Direct Live collapses Preview &amp; Live into one monitor and sends slides or verses live
+          on a single click.
+        </p>
       </SettingsRow>
 
       <SettingsRow id="default-location" visible={show('default-location')}>

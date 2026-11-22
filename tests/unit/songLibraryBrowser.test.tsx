@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SongLibraryBrowser } from '../../src/renderer/src/components/workspace/SongLibraryBrowser'
 import { useSongStore, useSettingsStore } from '../../src/renderer/src/stores'
@@ -151,4 +151,33 @@ describe('SongLibraryBrowser compact chrome (UI-05)', () => {
     await user.click(screen.getByText('Recently Used'))
     expect(useSongStore.getState().sortBy).toBe('recent')
   })
+
+  it('renders standardized non-dockable Songs/Scriptures tabs with keyboard and click switching (UI-18)', async () => {
+    const user = userEvent.setup()
+    const onTabChange = jest.fn()
+    render(
+      <ToastProvider>
+        <SongLibraryBrowser {...baseProps} onTabChange={onTabChange} />
+      </ToastProvider>
+    )
+
+    expect(screen.getByRole('tablist')).toBeInTheDocument()
+    const songsTab = screen.getByRole('tab', { name: 'Songs' })
+    const scripturesTab = screen.getByTestId('library-tab-scriptures')
+
+    expect(songsTab).toHaveAttribute('aria-selected', 'true')
+    expect(scripturesTab).toHaveAttribute('aria-selected', 'false')
+    expect(songsTab.className).toContain('text-xs')
+    expect(songsTab.className).toContain('font-semibold')
+    expect(songsTab.className).not.toContain('uppercase')
+
+    await user.click(scripturesTab)
+    expect(onTabChange).toHaveBeenCalledWith('scriptures')
+
+    act(() => {
+      songsTab.focus()
+    })
+    await user.keyboard('{ArrowRight}')
+    expect(onTabChange).toHaveBeenCalledWith('scriptures')
+  }, 15000)
 })

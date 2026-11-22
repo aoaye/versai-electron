@@ -4,6 +4,7 @@ import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { ProjectSlide } from '../../../../shared/types'
 import { getPresentationFontClass } from '../../utils/outputBranding'
 import { Button } from '../ui'
+import { useOutputStore, useSettingsStore } from '../../stores'
 import { SlidePageCarousel } from './SlidePageCarousel'
 import { SlideStageContent } from './SlideStageContent'
 
@@ -32,6 +33,9 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
   isPdf,
   onConvertToNative
 }) => {
+  const presentationMode = useSettingsStore((s) => s.presentationMode)
+  const isFrozen = useOutputStore((s) => s.isFrozen)
+
   return (
     <div className="flex flex-col h-full bg-background select-none">
       <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
@@ -122,7 +126,16 @@ export const SlideEditor: React.FC<SlideEditorProps> = ({
           return (
             <div
               key={slide.id}
-              onClick={() => onSelectSlide(slide.id)}
+              onClick={() => {
+                onSelectSlide(slide.id)
+                const isDirectLive =
+                  useSettingsStore.getState().presentationMode === 'direct-live' ||
+                  presentationMode === 'direct-live'
+                const frozen = useOutputStore.getState().isFrozen || isFrozen
+                if (isDirectLive && !frozen && onDoubleClickSlide) {
+                  onDoubleClickSlide(slide.id)
+                }
+              }}
               onDoubleClick={() => onDoubleClickSlide?.(slide.id)}
               style={getThumbnailStyle()}
               className={`aspect-video border rounded-md p-sm flex flex-col justify-between cursor-pointer transition-all duration-fast select-none relative hover:shadow-md overflow-hidden ${
