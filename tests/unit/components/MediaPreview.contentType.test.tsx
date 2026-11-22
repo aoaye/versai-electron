@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { render } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { MediaPreview } from '../../../src/renderer/src/components/workspace/MediaPreview'
 import {
   BUILTIN_TEMPLATE_IDS,
@@ -90,5 +90,29 @@ describe('MediaPreview content type (VRS-123)', () => {
     expect(stage?.getAttribute('data-display-template')).toBe(
       BUILTIN_TEMPLATE_IDS.scriptureFullscreen
     )
+  })
+
+  it('keeps video object-contain and transport bar pinned with shrink-0 (UI-17)', () => {
+    const { container } = render(
+      <MediaPreview
+        mediaPath="/media/sermon.mp4"
+        slideText=""
+        activeSlide={null}
+        onGoLive={jest.fn()}
+        onClose={jest.fn()}
+        mediaTitle="Sermon Clip"
+      />
+    )
+
+    const video = container.querySelector('video')
+    expect(video).not.toBeNull()
+    expect(video?.className).toContain('object-contain')
+
+    const transport = screen.getByTestId('media-preview-transport')
+    expect(transport.className).toContain('shrink-0')
+    expect(screen.getByTitle('Play')).toBeInTheDocument()
+    expect(screen.getByTitle('Enable Loop')).toBeInTheDocument()
+    expect(screen.getByTitle('Unmute')).toBeInTheDocument()
+    expect(screen.getByRole('slider')).toBeInTheDocument()
   })
 })

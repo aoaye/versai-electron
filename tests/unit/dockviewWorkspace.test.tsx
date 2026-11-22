@@ -17,7 +17,10 @@ import {
 } from '../../src/renderer/src/workspace/workspacePanelActions'
 import { WorkspacePanelsMenu } from '../../src/renderer/src/components/workspace/WorkspacePanelsMenu'
 import type { DockviewApi } from 'dockview-react'
-import type { WorkspacePanelId } from '../../src/shared/workspacePanels'
+import {
+  getWorkspacePanelDefinition,
+  type WorkspacePanelId
+} from '../../src/shared/workspacePanels'
 
 describe('Dockview workspace docking controls (VRS-192)', () => {
   it('buildDefaultDockviewLayout adds each singleton once', () => {
@@ -415,6 +418,55 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
       )
       expect(collapsed).toBe(false)
       expect(media.group.element.getAttribute('data-collapsed')).not.toBe('true')
+    } finally {
+      api.dispose()
+      container.remove()
+    }
+  })
+
+  it('uses bolder tab weight, hides collapsed sliver in dockviewTheme.css, and enforces editor-viewer minHeight (UI-17)', () => {
+    const css = fs.readFileSync(
+      path.join(__dirname, '../../src/renderer/src/workspace/dockviewTheme.css'),
+      'utf8'
+    )
+    expect(css).toContain('font-weight: 700;')
+    expect(css).toMatch(
+      /\.dv-groupview\[data-collapsed='true'\]\s*\{[^}]*background-color:\s*var\(--background-secondary\)/s
+    )
+    expect(css).toMatch(
+      /\.dv-groupview\[data-collapsed='true'\]\s*>\s*\.dv-tabs-and-actions-container\s*\{[^}]*height:\s*100%/s
+    )
+
+    const editorDef = getWorkspacePanelDefinition('editor-viewer')
+    expect(editorDef.minHeightPx).toBeGreaterThanOrEqual(260)
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const api = createDockview(container, {
+      createComponent: () => ({
+        element: document.createElement('div'),
+        init: () => undefined
+      })
+    })
+    try {
+      api.layout(1200, 800)
+      buildDefaultDockviewLayout(api as unknown as DockviewApi)
+      // Simulate an older persisted layout with a lower minimumHeight
+      const editorPanel = api.getPanel('editor-viewer')!
+      editorPanel.group.api.setConstraints({ minimumHeight: 150, minimumWidth: 200 })
+      const captured = captureWorkspaceLayoutDockview(api as unknown as DockviewApi)
+
+      const restored = applyWorkspaceLayoutSnapshot(api as unknown as DockviewApi, {
+        schemaVersion: 1,
+        presetOrigin: 'custom',
+        updatedAt: 1,
+        dockview: captured
+      })
+      expect(restored.ok).toBe(true)
+      expect(restored.usedFallback).toBe(false)
+      expect(api.getPanel('editor-viewer')!.group.minimumHeight).toBeGreaterThanOrEqual(
+        editorDef.minHeightPx
+      )
     } finally {
       api.dispose()
       container.remove()

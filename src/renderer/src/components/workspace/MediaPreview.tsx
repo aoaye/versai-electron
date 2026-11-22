@@ -222,15 +222,15 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-background select-none">
-      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between">
-        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary">
+    <div className="flex flex-col h-full min-h-0 overflow-hidden bg-background select-none">
+      <div className="px-md py-xs border-b border-border-subtle bg-background-secondary/30 flex items-center justify-between gap-xs shrink-0">
+        <span className="text-xs font-bold uppercase tracking-wider text-text-secondary min-w-0 truncate">
           Media Preview: {mediaTitle}
           {sameMediaIsLive && (
             <span className="ml-xs text-status-live text-[9px] font-bold">● LIVE</span>
           )}
         </span>
-        <div className="flex items-center gap-xs">
+        <div className="flex items-center gap-xs shrink-0">
           <Button
             type="button"
             variant="ghost"
@@ -254,57 +254,62 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 flex flex-col items-center justify-center p-md bg-background-secondary/10 overflow-y-auto">
-        <div className="w-full max-w-[420px] flex flex-col gap-xs">
-          <div className="w-full aspect-video bg-black border border-border rounded-lg relative flex items-center justify-center p-sm shadow-md overflow-hidden shrink-0">
-            {isVideo && (
-              <video
-                key={normalizedPath}
-                ref={videoRef}
-                src={toLocalFileUrl(normalizedPath)}
-                loop={playback.isLooping}
-                muted={elementMuted}
-                playsInline
-                preload="auto"
-                className="absolute inset-0 z-0 w-full h-full object-cover"
-                onTimeUpdate={handleTimeUpdate}
-                onDurationChange={handleDurationChange}
-                onLoadedMetadata={handleDurationChange}
-              />
-            )}
-
-            {isAudio && (
-              <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-background-secondary/40 gap-2xs">
-                <span className="text-2xl">🎵</span>
-                <span className="text-[10px] text-text-muted font-mono">{mediaTitle}</span>
-                <audio
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-md bg-background-secondary/10 overflow-hidden">
+        <div className="w-full max-w-[420px] h-full min-h-0 flex flex-col justify-center gap-xs">
+          <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+            <div className="relative w-full max-h-full aspect-video bg-black border border-border rounded-lg flex items-center justify-center p-sm shadow-md overflow-hidden">
+              {isVideo && (
+                <video
                   key={normalizedPath}
-                  ref={audioRef}
+                  ref={videoRef}
                   src={toLocalFileUrl(normalizedPath)}
                   loop={playback.isLooping}
                   muted={elementMuted}
+                  playsInline
                   preload="auto"
+                  className="absolute inset-0 z-0 w-full h-full object-contain"
                   onTimeUpdate={handleTimeUpdate}
                   onDurationChange={handleDurationChange}
                   onLoadedMetadata={handleDurationChange}
                 />
-              </div>
-            )}
+              )}
 
-            {isImage && (
-              <div
-                className="absolute inset-0 z-0 bg-center bg-cover"
-                style={{
-                  backgroundImage: `url(${toLocalFileUrl(normalizedPath)})`
-                }}
-              />
-            )}
+              {isAudio && (
+                <div className="absolute inset-0 z-0 flex flex-col items-center justify-center bg-background-secondary/40 gap-2xs">
+                  <span className="text-2xl">🎵</span>
+                  <span className="text-[10px] text-text-muted font-mono">{mediaTitle}</span>
+                  <audio
+                    key={normalizedPath}
+                    ref={audioRef}
+                    src={toLocalFileUrl(normalizedPath)}
+                    loop={playback.isLooping}
+                    muted={elementMuted}
+                    preload="auto"
+                    onTimeUpdate={handleTimeUpdate}
+                    onDurationChange={handleDurationChange}
+                    onLoadedMetadata={handleDurationChange}
+                  />
+                </div>
+              )}
 
-            {renderTextContent()}
+              {isImage && (
+                <div
+                  className="absolute inset-0 z-0 bg-center bg-cover"
+                  style={{
+                    backgroundImage: `url(${toLocalFileUrl(normalizedPath)})`
+                  }}
+                />
+              )}
+
+              {renderTextContent()}
+            </div>
           </div>
 
           {(isVideo || isAudio) && (
-            <div className="flex flex-col gap-2xs mt-2xs">
+            <div
+              className="flex flex-col gap-2xs mt-2xs shrink-0"
+              data-testid="media-preview-transport"
+            >
               <div className="flex items-center gap-xs">
                 <span className="text-[8px] font-mono text-text-muted select-none w-8 text-right">
                   {formatTime(playback.currentTime)}
