@@ -54,10 +54,12 @@ describe('workspace panel actions (VRS-192)', () => {
       'Output Preview',
       'Media Browser',
       'Service Review',
-      'Archive'
+      'Archive',
+      'Diagnostics'
     ])
     expect(entries.find((e) => e.id === 'output-preview')?.present).toBe(true)
     expect(entries.find((e) => e.id === 'service-flow')?.present).toBe(false)
+    expect(entries.find((e) => e.id === 'diagnostics')?.present).toBe(false)
     expect(entries.some((e) => e.title === 'Output')).toBe(false)
   })
 
@@ -90,6 +92,14 @@ describe('workspace panel actions (VRS-192)', () => {
     expect(revealed.id).toBe('output-preview')
     expect(() => focusOrRevealWorkspacePanel(api, 'output-preview')).not.toThrow()
     expect(panels.size).toBe(2)
+
+    expect(revealPositionForPanel(api, 'diagnostics')).toEqual({
+      referencePanel: 'editor-viewer',
+      direction: 'within'
+    })
+    const diagnosticsPanel = focusOrRevealWorkspacePanel(api, 'diagnostics')
+    expect(diagnosticsPanel.id).toBe('diagnostics')
+    expect(panels.size).toBe(3)
   })
 
   it('does not steal focus from an already-focused descendant control', () => {

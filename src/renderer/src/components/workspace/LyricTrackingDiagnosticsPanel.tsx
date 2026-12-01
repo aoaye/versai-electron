@@ -3,7 +3,13 @@ import type { LyricDiagnosticsSnapshot } from '../../../../shared/lyricTracking/
 import { useSettingsStore } from '../../stores/settingsStore'
 import { Button, Checkbox } from '../ui'
 
-export const LyricTrackingDiagnosticsPanel: React.FC = () => {
+export interface LyricTrackingDiagnosticsPanelProps {
+  embedded?: boolean
+}
+
+export const LyricTrackingDiagnosticsPanel: React.FC<LyricTrackingDiagnosticsPanelProps> = ({
+  embedded = false
+}) => {
   const enabled = useSettingsStore((s) => s.lyricTrackingDiagnosticsEnabled)
   const [snapshot, setSnapshot] = useState<LyricDiagnosticsSnapshot | null>(null)
   const [includeRawText, setIncludeRawText] = useState(false)
@@ -59,12 +65,20 @@ export const LyricTrackingDiagnosticsPanel: React.FC = () => {
 
   return (
     <aside
-      className="border-border-subtle text-text-secondary max-h-[40%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]"
+      className={
+        embedded
+          ? 'bg-background-elevated px-3 py-2 text-[11px] text-text-secondary'
+          : 'border-border-subtle text-text-secondary max-h-[40%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]'
+      }
       aria-label="Lyric tracking diagnostics"
       data-testid="lyric-tracking-diagnostics-panel"
     >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="font-semibold text-text-primary">Lyric tracking diagnostics</div>
+      <div
+        className={`mb-2 flex flex-wrap items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}
+      >
+        {!embedded ? (
+          <div className="font-semibold text-text-primary">Lyric tracking diagnostics</div>
+        ) : null}
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1 text-[10px]">
             <Checkbox

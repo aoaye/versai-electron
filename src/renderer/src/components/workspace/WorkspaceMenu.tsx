@@ -238,6 +238,8 @@ function focusShortcutForPanel(id: WorkspacePanelId): FocusShortcutKey | undefin
       return undefined
     case 'archive':
       return undefined
+    case 'diagnostics':
+      return undefined
     default:
       return undefined
   }

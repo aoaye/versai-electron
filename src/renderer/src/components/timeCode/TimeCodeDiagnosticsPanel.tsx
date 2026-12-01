@@ -49,9 +49,14 @@ function formatMicroseconds(us: number | null | undefined): string {
 interface ProviderRowProps {
   diagnostics: TimeCodeProviderDiagnostics
   serviceUs: number | null
+  defaultOpen?: boolean
 }
 
-const ProviderRow: React.FC<ProviderRowProps> = ({ diagnostics, serviceUs }) => {
+const ProviderRow: React.FC<ProviderRowProps> = ({
+  diagnostics,
+  serviceUs,
+  defaultOpen = true
+}) => {
   const external = diagnostics.lastObservation?.components ?? null
   const offsetLabel = diagnostics.userOffsetUs
     ? `${diagnostics.userOffsetUs > 0 ? '+' : ''}${(diagnostics.userOffsetUs / 1000).toFixed(3)} ms`
@@ -65,7 +70,7 @@ const ProviderRow: React.FC<ProviderRowProps> = ({ diagnostics, serviceUs }) => 
     <details
       className="border-border-subtle border-b py-1"
       data-testid={`time-code-diagnostics-${diagnostics.provider.toLowerCase()}`}
-      open
+      open={defaultOpen}
     >
       <summary className="flex cursor-pointer items-center justify-between gap-2 py-1 font-semibold text-text-primary select-none">
         <span>{diagnostics.provider}</span>
@@ -128,7 +133,13 @@ const ProviderRow: React.FC<ProviderRowProps> = ({ diagnostics, serviceUs }) => 
   )
 }
 
-export const TimeCodeDiagnosticsPanel: React.FC = () => {
+export interface TimeCodeDiagnosticsPanelProps {
+  embedded?: boolean
+}
+
+export const TimeCodeDiagnosticsPanel: React.FC<TimeCodeDiagnosticsPanelProps> = ({
+  embedded = false
+}) => {
   const enabled = useSettingsStore((s) => s.timeCodeDiagnosticsEnabled)
   const ltc = useTimeCodeDiagnosticsStore((s) => s.ltc)
   const mtc = useTimeCodeDiagnosticsStore((s) => s.mtc)
@@ -161,20 +172,36 @@ export const TimeCodeDiagnosticsPanel: React.FC = () => {
 
   return (
     <aside
-      className="border-border-subtle text-text-secondary max-h-[40%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]"
+      className={
+        embedded
+          ? 'bg-background-elevated px-3 py-2 text-[11px] text-text-secondary'
+          : 'border-border-subtle text-text-secondary max-h-[40%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]'
+      }
       aria-label="Time code diagnostics"
       data-testid="time-code-diagnostics-panel"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-text-primary font-semibold text-[10px] uppercase tracking-wider">
-          Time Code
-        </span>
+      <div
+        className={`mb-2 flex items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}
+      >
+        {!embedded ? (
+          <span className="text-text-primary font-semibold text-[10px] uppercase tracking-wider">
+            Time Code
+          </span>
+        ) : null}
         <span className="text-text-muted text-[10px]">
           Service {formatMicroseconds(serviceClock?.serviceUs ?? null)}
         </span>
       </div>
-      <ProviderRow diagnostics={ltc} serviceUs={serviceClock?.serviceUs ?? null} />
-      <ProviderRow diagnostics={mtc} serviceUs={serviceClock?.serviceUs ?? null} />
+      <ProviderRow
+        diagnostics={ltc}
+        serviceUs={serviceClock?.serviceUs ?? null}
+        defaultOpen={!embedded}
+      />
+      <ProviderRow
+        diagnostics={mtc}
+        serviceUs={serviceClock?.serviceUs ?? null}
+        defaultOpen={!embedded}
+      />
     </aside>
   )
 }

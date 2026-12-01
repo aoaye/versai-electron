@@ -24,8 +24,8 @@ function Section({
 
 export interface LiveDiagnosticsPanelProps {
   /**
-   * When true, render as content inside the live-transcript pane (no separate
-   * stack header / outer chrome title treating this as its own section).
+   * When true, render embedded inside the collapsible Diagnostics workspace panel
+   * (omits duplicate outer title, border, and standalone scroll cap).
    */
   embedded?: boolean
 }
@@ -71,20 +71,24 @@ export const LiveDiagnosticsPanel: React.FC<LiveDiagnosticsPanelProps> = ({ embe
     <aside
       className={
         embedded
-          ? 'border-border-subtle text-text-secondary max-h-[45%] min-h-0 shrink-0 overflow-auto border-t bg-background-elevated px-md py-sm text-[11px]'
+          ? 'bg-background-elevated px-3 py-2 text-[11px] text-text-secondary'
           : 'border-border-subtle bg-background-elevated text-text-secondary max-h-80 overflow-auto border-t p-3 text-xs'
       }
       aria-label="Live suggestion diagnostics"
       data-testid="live-diagnostics-panel"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-text-primary font-semibold text-[10px] uppercase tracking-wider">
-          Diagnostics
-        </span>
+      <div
+        className={`mb-2 flex items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}
+      >
+        {!embedded ? (
+          <span className="text-text-primary font-semibold text-[10px] uppercase tracking-wider">
+            Diagnostics
+          </span>
+        ) : null}
         {exportButton}
       </div>
 
-      <Section title="Audio" defaultOpen>
+      <Section title="Audio" defaultOpen={!embedded}>
         {audio ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt className="text-text-muted">Dropped frames</dt>
@@ -152,7 +156,7 @@ export const LiveDiagnosticsPanel: React.FC<LiveDiagnosticsPanelProps> = ({ embe
         )}
       </Section>
 
-      <Section title="Triggers" defaultOpen>
+      <Section title="Triggers" defaultOpen={!embedded}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt>Last reason</dt>
           <dd>{diagnostics.lastTrigger?.reason ?? '—'}</dd>

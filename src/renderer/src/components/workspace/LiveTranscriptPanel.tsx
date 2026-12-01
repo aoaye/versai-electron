@@ -3,7 +3,6 @@ import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/type
 import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
 import { useAudioCaptureStore } from '../../stores/audioCaptureStore'
 import { useLiveSuggestionStore } from '../../stores/liveSuggestionStore'
-import { LiveDiagnosticsPanel } from '../suggestions/LiveDiagnosticsPanel'
 import { SuggestionCardStrip } from '../suggestions/SuggestionCardStrip'
 import { recentCommittedLines } from './liveTranscriptText'
 
@@ -129,7 +128,6 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
             onAccept={handleAccept}
             onAddToAgenda={onAddSuggestionToAgenda ? handleAddToAgenda : undefined}
           />
-          <LiveDiagnosticsPanel embedded />
         </div>
       )}
     </section>

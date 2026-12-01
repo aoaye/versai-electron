@@ -386,8 +386,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
               Live suggestion diagnostics
             </Label>
             <p className="text-[10px] text-text-muted">
-              Shows trigger history, retrieval stats, and tracker state inside the live transcript
-              pane on the left. Export JSON for support or tuning sessions.
+              Shows trigger history, retrieval stats, and tracker state inside the Diagnostics
+              workspace panel (Workspace → Diagnostics). Export JSON for support or tuning sessions.
             </p>
           </div>
           <Switch

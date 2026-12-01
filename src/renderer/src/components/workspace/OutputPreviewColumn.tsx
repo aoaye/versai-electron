@@ -5,10 +5,6 @@ import { useLyricTrackingSession } from '../../hooks/useLyricTrackingSession'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '../ui'
 import { OutputPreview } from './OutputPreview'
 import { LyricFollowPanel } from './LyricFollowPanel'
-import { LyricTrackingDiagnosticsPanel } from './LyricTrackingDiagnosticsPanel'
-import { TimeCodeDiagnosticsPanel } from '../timeCode/TimeCodeDiagnosticsPanel'
-import { useStabilizedTranscript } from '../../hooks/useStabilizedTranscript'
-import { useLiveDiagnosticsFeed } from '../../hooks/useLiveDiagnosticsFeed'
 import type { HydratedSuggestion } from '../../../../shared/liveSuggestions/types'
 import { buildLyricFollowViewModel } from '../../live/lyricFollowViewModel'
 
@@ -21,8 +17,6 @@ export interface OutputPreviewColumnProps {
 export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = () => {
   const automationLevel = useSettingsStore((state) => state.automationLevel)
   const lyricSession = useLyricTrackingSession()
-  const stabilizedSnapshot = useStabilizedTranscript()
-  useLiveDiagnosticsFeed(stabilizedSnapshot)
 
   const suggestionsEnabled = isAutomationEnabled(automationLevel, 'suggestions')
   const showLyricFollow = buildLyricFollowViewModel(lyricSession, {
@@ -61,8 +55,6 @@ export const OutputPreviewColumn: React.FC<OutputPreviewColumnProps> = () => {
           </>
         ) : null}
       </ResizablePanelGroup>
-      <LyricTrackingDiagnosticsPanel />
-      <TimeCodeDiagnosticsPanel />
     </div>
   )
 }
