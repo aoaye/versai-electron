@@ -385,10 +385,11 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
       return false
     }
 
+    const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
     const liveSlideIdBefore = usePresentationStore.getState().liveSlideId
     onPreview(resolved.title, resolved.slides)
     const liveSlideIdAfter = usePresentationStore.getState().liveSlideId
-    if (liveSlideIdBefore !== liveSlideIdAfter) {
+    if (!isDirectLive && liveSlideIdBefore !== liveSlideIdAfter) {
       set({ lastError: 'Accept must not change the live slide.' })
       return false
     }

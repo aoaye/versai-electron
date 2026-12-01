@@ -5,6 +5,7 @@ import { SuggestionCardStrip } from '../../../src/renderer/src/components/sugges
 import { OutputPreviewColumn } from '../../../src/renderer/src/components/workspace/OutputPreviewColumn'
 import { useBibleStore } from '../../../src/renderer/src/stores/bibleStore'
 import { useLiveSuggestionStore } from '../../../src/renderer/src/stores/liveSuggestionStore'
+import { usePresentationStore } from '../../../src/renderer/src/stores/presentationStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import { emptyStabilizedSnapshot } from '../../../src/shared/transcriptStabilization'
 import type { HydratedSuggestion } from '../../../src/shared/liveSuggestions/types'
@@ -213,5 +214,44 @@ describe('Live suggestion card lifecycle, + Agenda, and duplicate strip removal 
     await useLiveSuggestionStore.getState().acceptCard(card, onPreview, onAddToAgenda)
     expect(onPreview).toHaveBeenCalledTimes(1)
     expect(onAddToAgenda).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows acceptCard to update liveSlideId in direct-live mode while still guarding preview-live mode', async () => {
+    useBibleStore.setState({
+      installedBibles: [{ id: 'WEB', name: 'World English Bible', language: 'en' } as never]
+    })
+    ;(window as unknown as { api: unknown }).api = {
+      bible: {
+        getVersesByRange: jest.fn().mockResolvedValue({
+          success: true,
+          data: [{ id: 'v1', bookNumber: 43, chapter: 3, verse: 16, text: 'For God so loved' }]
+        })
+      }
+    }
+
+    const card = makeCard('JHN.3.16', 'John 3:16')
+    usePresentationStore.setState({ liveSlideId: 'old-live-slide' })
+
+    // In preview-live mode, mutating liveSlideId inside onPreview is rejected
+    useSettingsStore.setState({ presentationMode: 'preview-live' })
+    const blocked = await useLiveSuggestionStore.getState().acceptCard(card, () => {
+      usePresentationStore.setState({ liveSlideId: 'mutated-live-slide' })
+    })
+    expect(blocked).toBe(false)
+    expect(useLiveSuggestionStore.getState().lastError).toContain(
+      'Accept must not change the live slide'
+    )
+
+    // In direct-live mode, updating liveSlideId inside onPreview succeeds
+    usePresentationStore.setState({ liveSlideId: 'old-live-slide' })
+    useSettingsStore.setState({ presentationMode: 'direct-live' })
+    useLiveSuggestionStore.setState({ cards: [card], recentCards: [], lastError: null })
+    const accepted = await useLiveSuggestionStore.getState().acceptCard(card, (_title, slides) => {
+      usePresentationStore.setState({ liveSlideId: slides[0]?.id ?? 'new-live-slide' })
+    })
+    expect(accepted).toBe(true)
+    expect(useLiveSuggestionStore.getState().lastError).toBeNull()
+    expect(useLiveSuggestionStore.getState().cards).toHaveLength(0)
+    expect(useLiveSuggestionStore.getState().recentCards[0]?.canonicalVerseId).toBe('JHN.3.16')
   })
 })

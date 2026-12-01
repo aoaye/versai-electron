@@ -1032,11 +1032,18 @@ function App(): React.JSX.Element {
     (card: HydratedSuggestion) => {
       void useLiveSuggestionStore.getState().acceptCard(
         card,
-        (title, slides) => handlePreviewScripture(title, slides),
+        (title, slides) => {
+          handlePreviewScripture(title, slides)
+          const isDirectLive = useSettingsStore.getState().presentationMode === 'direct-live'
+          const isFrozen = useOutputStore.getState().isFrozen
+          if (isDirectLive && !isFrozen && slides.length > 0 && slides[0]) {
+            presentClickedSlide(slides, slides[0].id, '')
+          }
+        },
         (title, slides) => handleAddScriptureToFlow(title, slides)
       )
     },
-    [handlePreviewScripture, handleAddScriptureToFlow]
+    [handlePreviewScripture, handleAddScriptureToFlow, presentClickedSlide]
   )
 
   const handleAddSuggestionToAgenda = useCallback(
