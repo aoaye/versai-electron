@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import {
   applySongEditorCommand,
   type ApplySongEditorCommandResult,
@@ -30,43 +30,50 @@ export interface SongEditorHistoryApi {
 
 export function useSongEditorHistory(initial: SongEditorDocument): SongEditorHistoryApi {
   const [state, setState] = useState<SongEditorHistoryState>(() => createSongEditorHistory(initial))
+  const stateRef = useRef<SongEditorHistoryState>(state)
   const [lastConflicts, setLastConflicts] = useState<ApplySongEditorCommandResult['conflicts']>([])
 
   const dispatch = useCallback((command: SongEditorCommand): ApplySongEditorCommandResult => {
-    let result: ApplySongEditorCommandResult | null = null
-    setState((current) => {
-      result = applySongEditorCommand(current.present, command)
-      if (
-        result.conflicts.length > 0 &&
-        (command.type === 'replace_line_text' || command.type === 'apply_bulk_lyrics') &&
-        command.resolveConflicts === 'block'
-      ) {
-        return current
-      }
-      return commitSongEditorDocument(current, result.doc)
-    })
-    const resolved = result!
-    setLastConflicts(resolved.conflicts)
-    return resolved
+    const current = stateRef.current
+    const result = applySongEditorCommand(current.present, command)
+    const blocked =
+      result.conflicts.length > 0 &&
+      (command.type === 'replace_line_text' || command.type === 'apply_bulk_lyrics') &&
+      command.resolveConflicts === 'block'
+    if (!blocked) {
+      const next = commitSongEditorDocument(current, result.doc)
+      stateRef.current = next
+      setState(next)
+    }
+    setLastConflicts(result.conflicts)
+    return result
   }, [])
 
   const replaceDocument = useCallback((doc: SongEditorDocument) => {
-    setState(createSongEditorHistory(doc))
+    const next = createSongEditorHistory(doc)
+    stateRef.current = next
+    setState(next)
     setLastConflicts([])
   }, [])
 
   const undo = useCallback(() => {
-    setState(undoSongEditorHistory)
+    const next = undoSongEditorHistory(stateRef.current)
+    stateRef.current = next
+    setState(next)
     setLastConflicts([])
   }, [])
 
   const redo = useCallback(() => {
-    setState(redoSongEditorHistory)
+    const next = redoSongEditorHistory(stateRef.current)
+    stateRef.current = next
+    setState(next)
     setLastConflicts([])
   }, [])
 
   const markSaved = useCallback(() => {
-    setState(markSongEditorSaved)
+    const next = markSongEditorSaved(stateRef.current)
+    stateRef.current = next
+    setState(next)
   }, [])
 
   return useMemo(
