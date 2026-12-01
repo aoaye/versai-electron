@@ -20,6 +20,7 @@ import { useLiveTranscription } from './hooks/useLiveTranscription'
 import { useTimeCodeIngest } from './hooks/useTimeCodeIngest'
 import { useMidiControl } from './hooks/useMidiControl'
 import { useLiveSuggestions } from './hooks/useLiveSuggestions'
+import { LiveDiagnosticsFeedBridge } from './hooks/useLiveDiagnosticsFeed'
 import { useTranscriptionContext } from './hooks/useTranscriptionContext'
 import { usePrimaryTranslationId } from './hooks/useTranslationSelection'
 import { useGlobalKeyboardShortcuts } from './hooks/useGlobalKeyboardShortcuts'
@@ -77,6 +78,7 @@ import { WorkspaceMenu } from './components/workspace/WorkspaceMenu'
 import { LiveTranscriptPanel } from './components/workspace/LiveTranscriptPanel'
 import { ServiceReviewWorkspace } from './components/serviceReview'
 import { ArchiveWorkspace } from './components/archive'
+import { DiagnosticsWorkspacePanel } from './components/workspace/DiagnosticsWorkspacePanel'
 import { DockviewWorkspace, type DockviewWorkspaceController } from './workspace/DockviewWorkspace'
 import {
   flushPendingEditorFocusOnReady,
@@ -404,6 +406,14 @@ function App(): React.JSX.Element {
   const removeTimerPreset = useSettingsStore((s) => s.removeTimerPreset)
   const liveTranscriptVisible = useSettingsStore((s) => s.liveTranscriptVisible !== false)
   const settingsHydrated = useSettingsStore((s) => s.settingsHydrated)
+  const audioCaptureEnabled = useSettingsStore((s) => s.audioCaptureEnabled === true)
+  const liveDiagnosticsEnabled = useSettingsStore(
+    (s) => s.liveSuggestionDiagnosticsEnabled === true
+  )
+  const lyricDiagnosticsEnabled = useSettingsStore(
+    (s) => s.lyricTrackingDiagnosticsEnabled === true
+  )
+  const timeCodeDiagnosticsEnabled = useSettingsStore((s) => s.timeCodeDiagnosticsEnabled === true)
   const {
     isBlackout,
     isLogoOnly,
@@ -724,6 +734,65 @@ function App(): React.JSX.Element {
     toast(recordingLastError, 'danger')
     useServiceRecordingStore.getState().clearError()
   }, [recordingLastError, toast])
+
+  const prevDiagnosticsRef = useRef<{
+    hydrated: boolean
+    live: boolean
+    lyric: boolean
+    timecode: boolean
+  }>({
+    hydrated: false,
+    live: false,
+    lyric: false,
+    timecode: false
+  })
+  const pendingRevealDiagnosticsRef = useRef(false)
+
+  useEffect(() => {
+    if (!settingsHydrated) return
+    const prev = prevDiagnosticsRef.current
+    if (!prev.hydrated) {
+      prevDiagnosticsRef.current = {
+        hydrated: true,
+        live: liveDiagnosticsEnabled,
+        lyric: lyricDiagnosticsEnabled,
+        timecode: timeCodeDiagnosticsEnabled
+      }
+      return
+    }
+    const newlyEnabled =
+      (!prev.live && liveDiagnosticsEnabled) ||
+      (!prev.lyric && lyricDiagnosticsEnabled) ||
+      (!prev.timecode && timeCodeDiagnosticsEnabled)
+    prevDiagnosticsRef.current = {
+      hydrated: true,
+      live: liveDiagnosticsEnabled,
+      lyric: lyricDiagnosticsEnabled,
+      timecode: timeCodeDiagnosticsEnabled
+    }
+    if (!liveDiagnosticsEnabled && !lyricDiagnosticsEnabled && !timeCodeDiagnosticsEnabled) {
+      pendingRevealDiagnosticsRef.current = false
+    } else if (newlyEnabled) {
+      if (isSettingsModalOpen) {
+        pendingRevealDiagnosticsRef.current = true
+      } else {
+        dockviewControllerRef.current?.focusOrReveal('diagnostics')
+      }
+    }
+  }, [
+    settingsHydrated,
+    liveDiagnosticsEnabled,
+    lyricDiagnosticsEnabled,
+    timeCodeDiagnosticsEnabled,
+    isSettingsModalOpen
+  ])
+
+  useEffect(() => {
+    if (!isSettingsModalOpen && pendingRevealDiagnosticsRef.current) {
+      pendingRevealDiagnosticsRef.current = false
+      dockviewControllerRef.current?.focusOrReveal('diagnostics')
+    }
+  }, [isSettingsModalOpen])
 
   const previewSlides = useMemo(
     () => selectPreviewSlides(transientPreviewSlides, activeServiceId, slidesByItemId),
@@ -2264,6 +2333,7 @@ function App(): React.JSX.Element {
           onStopRecording={handleStopRecording}
         />
 
+        {liveDiagnosticsEnabled && audioCaptureEnabled ? <LiveDiagnosticsFeedBridge /> : null}
         <ServiceStartDialog />
         <ProductionPreflightDialog />
 
@@ -2410,6 +2480,11 @@ function App(): React.JSX.Element {
                 archive: (
                   <PanelErrorBoundary area="service" onError={logPanelError}>
                     <ArchiveWorkspace onClose={() => dockviewControllerRef.current?.hideActive()} />
+                  </PanelErrorBoundary>
+                ),
+                diagnostics: (
+                  <PanelErrorBoundary area="transcription" onError={logPanelError}>
+                    <DiagnosticsWorkspacePanel />
                   </PanelErrorBoundary>
                 ),
                 'output-preview': (

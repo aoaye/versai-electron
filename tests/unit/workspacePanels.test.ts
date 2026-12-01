@@ -1,4 +1,5 @@
 import {
+  LAYOUT_REQUIRED_PANEL_IDS,
   WORKSPACE_PANEL_DEFINITIONS,
   WORKSPACE_PANEL_IDS,
   defaultWorkspacePanelPlacement,
@@ -8,8 +9,8 @@ import {
 } from '../../src/shared/workspacePanels'
 
 describe('workspace panel registry (VRS-191 / VRS-192)', () => {
-  it('registers all singleton panels including live transcript, service review, and archive', () => {
-    expect(WORKSPACE_PANEL_IDS).toHaveLength(8)
+  it('registers all singleton panels including live transcript, service review, archive, and diagnostics', () => {
+    expect(WORKSPACE_PANEL_IDS).toHaveLength(9)
     expect(WORKSPACE_PANEL_DEFINITIONS.map((d) => d.id)).toEqual([...WORKSPACE_PANEL_IDS])
     expect(getWorkspacePanelDefinition('live-transcript').defaultCollapsed).toBe(true)
     expect(getWorkspacePanelDefinition('editor-viewer').closePolicy).toBe('required')
@@ -18,6 +19,12 @@ describe('workspace panel registry (VRS-191 / VRS-192)', () => {
     expect(getWorkspacePanelDefinition('archive').closePolicy).toBe('hide')
     expect(getWorkspacePanelDefinition('archive').componentKey).toBe('workspace.archive')
     expect(getWorkspacePanelDefinition('archive').defaultRegion).toBe('center')
+    expect(getWorkspacePanelDefinition('diagnostics').title).toBe('Diagnostics')
+    expect(getWorkspacePanelDefinition('diagnostics').closePolicy).toBe('hide')
+    expect(getWorkspacePanelDefinition('diagnostics').componentKey).toBe('workspace.diagnostics')
+    expect(getWorkspacePanelDefinition('diagnostics').defaultRegion).toBe('center')
+    expect(isWorkspacePanelId('diagnostics')).toBe(true)
+    expect(LAYOUT_REQUIRED_PANEL_IDS).not.toContain('diagnostics')
   })
 
   it('defines docking policy and VRS-195 pop-out eligibility', () => {

@@ -1,9 +1,11 @@
+import type React from 'react'
 import { useEffect } from 'react'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { TranscriptionHypothesis } from '../../../shared/transcription'
 import { useAudioCaptureStore } from '../stores/audioCaptureStore'
 import { useLiveSuggestionStore } from '../stores/liveSuggestionStore'
 import { useSettingsStore } from '../stores/settingsStore'
+import { useStabilizedTranscript } from './useStabilizedTranscript'
 
 const POLL_MS = 400
 
@@ -91,4 +93,11 @@ export function useLiveDiagnosticsFeed(snapshot: StabilizedTranscriptSnapshot): 
     snapshot.display.provisionalTail,
     snapshot.retrieval.committedText
   ])
+}
+
+/** Root-level bridge feeding live diagnostics independently of panel visibility. */
+export const LiveDiagnosticsFeedBridge: React.FC = () => {
+  const snapshot = useStabilizedTranscript()
+  useLiveDiagnosticsFeed(snapshot)
+  return null
 }

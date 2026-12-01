@@ -11,7 +11,8 @@ export const WORKSPACE_PANEL_IDS = [
   'output-preview',
   'media-browser',
   'service-review',
-  'archive'
+  'archive',
+  'diagnostics'
 ] as const
 
 export type WorkspacePanelId = (typeof WORKSPACE_PANEL_IDS)[number]
@@ -180,6 +181,21 @@ export const WORKSPACE_PANEL_DEFINITIONS: readonly WorkspacePanelDefinition[] = 
     defaultRegion: 'center',
     defaultCollapsed: false,
     errorArea: 'service'
+  },
+  {
+    id: 'diagnostics',
+    title: 'Diagnostics',
+    componentKey: 'workspace.diagnostics',
+    minWidthPx: 280,
+    minHeightPx: 180,
+    singleton: true,
+    closePolicy: 'hide',
+    floatable: true,
+    maximizable: true,
+    popOutEligible: true,
+    defaultRegion: 'center',
+    defaultCollapsed: false,
+    errorArea: 'transcription'
   }
 ] as const
 

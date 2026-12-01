@@ -68,7 +68,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>
+            archive: <div>Archive panel</div>,
+            diagnostics: <div>Diagnostics panel</div>
           }}
         />
       </div>
@@ -111,7 +112,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>
+            archive: <div>Archive panel</div>,
+            diagnostics: <div>Diagnostics panel</div>
           }}
         />
       </div>
@@ -209,7 +211,8 @@ describe('Dockview workspace docking controls (VRS-192)', () => {
             'output-preview': <div>Preview panel</div>,
             'media-browser': <div>Media panel</div>,
             'service-review': <div>Review panel</div>,
-            archive: <div>Archive panel</div>
+            archive: <div>Archive panel</div>,
+            diagnostics: <div>Diagnostics panel</div>
           }}
         />
       </div>

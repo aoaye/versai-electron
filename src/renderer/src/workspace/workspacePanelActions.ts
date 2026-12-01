@@ -176,7 +176,8 @@ function groupBlocksCollapse(panel: DockviewPanelWithGroup): boolean {
         p.id === 'editor-viewer' ||
         p.id === 'output-preview' ||
         p.id === 'service-review' ||
-        p.id === 'archive'
+        p.id === 'archive' ||
+        p.id === 'diagnostics'
     )
   )
 }
@@ -482,7 +483,10 @@ export function revealPositionForPanel(
       }
       break
     case 'center':
-      if (api.getPanel('editor-viewer') && (id === 'service-review' || id === 'archive')) {
+      if (
+        api.getPanel('editor-viewer') &&
+        (id === 'service-review' || id === 'archive' || id === 'diagnostics')
+      ) {
         return { referencePanel: 'editor-viewer', direction: 'within' }
       }
       break

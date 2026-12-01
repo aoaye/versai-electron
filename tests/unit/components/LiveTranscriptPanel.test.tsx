@@ -85,14 +85,15 @@ describe('LiveTranscriptPanel', () => {
     expect(screen.queryByTestId('live-transcript-hide')).not.toBeInTheDocument()
   })
 
-  it('hosts live diagnostics in the same pane when diagnostics are enabled', async () => {
+  it('does not host inline live diagnostics even when diagnostics are enabled (AI-17)', async () => {
     useSettingsStore.setState({
       audioCaptureEnabled: true,
       liveSuggestionDiagnosticsEnabled: true,
       liveTranscriptVisible: true
     })
     render(<LiveTranscriptPanel />)
-    expect(await screen.findByTestId('live-diagnostics-panel')).toBeInTheDocument()
+    await screen.findByTestId('live-transcript-committed')
+    expect(screen.queryByTestId('live-diagnostics-panel')).not.toBeInTheDocument()
     expect(screen.queryByTestId('live-transcript-hide')).not.toBeInTheDocument()
   })
 
