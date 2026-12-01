@@ -80,6 +80,10 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
   projectId
 }) => {
   const { toast } = useToast()
+  const onPreviewScriptureRef = useRef(onPreviewScripture)
+  useEffect(() => {
+    onPreviewScriptureRef.current = onPreviewScripture
+  }, [onPreviewScripture])
   const {
     primaryTranslationId,
     primaryLabel: translationLabel,
@@ -320,14 +324,15 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
 
   useEffect(() => {
     if (isAligning) return
+    const previewScripture = onPreviewScriptureRef.current
     if (currentSlides.length === 0) {
-      if (onPreviewScripture) onPreviewScripture('', currentSlides)
+      if (previewScripture) previewScripture('', currentSlides)
       else setTransientPreviewSlides(currentSlides)
       return
     }
     if (!primaryTranslationId) return
-    if (onPreviewScripture) {
-      onPreviewScripture(`${referenceTitle} (${translationLabel})`, currentSlides)
+    if (previewScripture) {
+      previewScripture(`${referenceTitle} (${translationLabel})`, currentSlides)
     } else {
       setTransientPreviewSlides(currentSlides)
       const currentActiveId = usePresentationStore.getState().activeSlideId
@@ -361,7 +366,6 @@ export const ScriptureViewer: React.FC<ScriptureViewerProps> = ({
     primaryTranslationId,
     setTransientPreviewSlides,
     setActiveSlideId,
-    onPreviewScripture,
     referenceTitle,
     translationLabel,
     projectId,
