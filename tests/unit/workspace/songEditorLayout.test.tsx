@@ -102,11 +102,17 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     const outroBtn = screen.getByRole('button', { name: '+ Outro' })
     const verseBtn = screen.getByRole('button', { name: '+ Verse' })
 
+    const flushAnimationFrame = (): Promise<void> =>
+      act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      })
+
     await user.click(textarea)
     const mouseDownEvent = createEvent.mouseDown(chorusBtn)
     fireEvent(chorusBtn, mouseDownEvent)
     expect(mouseDownEvent.defaultPrevented).toBe(true)
     fireEvent.click(chorusBtn)
+    await flushAnimationFrame()
     expect(textarea.value).toContain('[chorus]\n')
     expect(screen.queryByLabelText('Chorus 1 section')).toBeNull()
 
@@ -114,6 +120,7 @@ describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
     await user.tab({ shift: true })
     expect(document.activeElement).toBe(outroBtn)
     await user.keyboard('{Enter}')
+    await flushAnimationFrame()
     expect(textarea.value).toContain('[outro]\n')
     expect(screen.queryByLabelText('Outro 1 section')).toBeNull()
 
