@@ -27,7 +27,8 @@ export default defineConfig({
           'onnxruntime-node',
           'onnxruntime-web',
           'sharp',
-          'node-llama-cpp'
+          'node-llama-cpp',
+          'sherpa-onnx-node'
         ]
       },
       rollupOptions: {
@@ -38,7 +39,8 @@ export default defineConfig({
             __dirname,
             'src/main/structuredGeneration/utilityEntry.ts'
           ),
-          embeddingUtility: resolve(__dirname, 'src/main/retrieval/utilityEntry.ts')
+          embeddingUtility: resolve(__dirname, 'src/main/retrieval/utilityEntry.ts'),
+          diarizationUtility: resolve(__dirname, 'src/main/speakerDiarization/utilityEntry.ts')
         },
         // Keep WASM / CJS toolkit outside the main bundle.
         // Transformers + ONNX must stay external: bundling breaks
@@ -53,7 +55,8 @@ export default defineConfig({
           'onnxruntime-node',
           'onnxruntime-web',
           'sharp',
-          'node-llama-cpp'
+          'node-llama-cpp',
+          'sherpa-onnx-node'
         ]
       }
     }

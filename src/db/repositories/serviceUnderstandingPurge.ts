@@ -15,8 +15,9 @@ import {
   topicDetectionVersions
 } from '../schema'
 import { cascadeArchiveSearchIndexesForRun } from './serviceArchiveRepository'
-import { purgeDiarizationForRun } from './diarizationRepository'
+import { listDiarizationRunsForService, purgeDiarizationForRun } from './diarizationRepository'
 import { purgeSpeakerIdentityForRun } from './speakerIdentityRepository'
+import { purgeRunClusterCentroids } from '../../main/speakerDiarization/clusterCentroidStore'
 
 export async function purgeServiceUnderstandingForRun(serviceRunId: string): Promise<{
   derivedVersionsDeleted: number
@@ -64,9 +65,13 @@ export async function purgeServiceUnderstandingForRun(serviceRunId: string): Pro
     return { derivedVersionsDeleted }
   })
 
+  const priorDiarizationRuns = await listDiarizationRunsForService(serviceRunId).catch(() => [])
   cascadeArchiveSearchIndexesForRun(serviceRunId)
   // VRS-276: purge diarization runs + turns + clusters cascade off the same service run.
   const diarization = await purgeDiarizationForRun(serviceRunId)
+  for (const run of priorDiarizationRuns) {
+    purgeRunClusterCentroids(run.id)
+  }
   // VRS-277: reviewed identity — remove participants/assignments/suggestions
   // for the run and record `PARTICIPANT`-scoped deletion generations so
   // downstream biometric derivative stores (VRS-280+) invalidate on next

@@ -15,7 +15,6 @@ import {
   SPEAKER_DIARIZE_CONFIG_VERSION,
   SPEAKER_DIARIZE_FEATURE_ID,
   SPEAKER_DIARIZE_TASK_ID,
-  SELECTED_DIARIZATION_PROFILE,
   assertPostServiceOnly,
   type DiarizationAdapter,
   type DiarizationAdapterInput,
@@ -34,6 +33,7 @@ import {
   completeDiarizationRun,
   correctBoundary,
   getLatestDiarizationRun,
+  listDiarizationRunsForService,
   listReviewerTurnsForCurrentRun,
   listTurnsForRun,
   listClustersForRun,
@@ -49,13 +49,26 @@ import {
   type RelabelClusterInput,
   type SplitTurnInput
 } from '../../db/repositories/diarizationRepository'
+import * as serviceEventRepository from '../../db/repositories/serviceEventRepository'
+import * as serviceTimelineRepository from '../../db/repositories/serviceTimelineRepository'
 import * as transcriptRepository from '../../db/repositories/transcriptRepository'
 import { getRecordingsDir } from '../recording/recordingService'
 import { toLocalFileUrl } from '../../shared/utils'
 import type { ServiceRecordingMetadata } from '../../shared/serviceRecording'
 import { serviceRecordingMetadataSchema } from '../../shared/serviceRecording'
 import { asAudioTopology } from '../../shared/audioTopology'
+import {
+  purgeRunClusterCentroids,
+  saveRunClusterCentroids,
+  type ClusterCentroidEntry
+} from './clusterCentroidStore'
 import { manualBaselineAdapter } from './manualBaselineAdapter'
+import {
+  SHERPA_DIARIZATION_CONFIG_VERSION,
+  createSherpaSpeakerDiarizationAdapter,
+  resolveDiarizationModelPaths
+} from './sherpaSpeakerDiarizationAdapter'
+import { extractActiveSongSpans, type WorshipTimeSpan } from './worshipSpanGuard'
 import type { TranscriptSegment } from '../../shared/serviceTranscript'
 export { closeOpenDiarizationRunsForInterruptedRuns } from '../../db/repositories/diarizationRepository'
 
@@ -235,6 +248,38 @@ async function loadTipTranscriptSegments(serviceRunId: string): Promise<Transcri
   return tipTranscriptSegments(segments)
 }
 
+async function listAllServiceEventsForRun(
+  serviceRunId: string
+): Promise<Awaited<ReturnType<typeof serviceEventRepository.list>>> {
+  const all: Awaited<ReturnType<typeof serviceEventRepository.list>> = []
+  let afterSequence: number | undefined
+  const pageSize = 5000
+  while (true) {
+    const page = await serviceEventRepository.list(serviceRunId, {
+      afterSequence,
+      limit: pageSize
+    })
+    all.push(...page)
+    if (page.length < pageSize) break
+    const lastSeq = page[page.length - 1]?.sequence
+    if (lastSeq === undefined || lastSeq === afterSequence) break
+    afterSequence = lastSeq
+  }
+  return all
+}
+
+async function loadWorshipSpansForRun(serviceRunId: string): Promise<WorshipTimeSpan[]> {
+  try {
+    const [events, timeline] = await Promise.all([
+      listAllServiceEventsForRun(serviceRunId).catch(() => []),
+      serviceTimelineRepository.getCurrentTimeline(serviceRunId).catch(() => null)
+    ])
+    return extractActiveSongSpans(events, timeline?.segments ?? [])
+  } catch {
+    return []
+  }
+}
+
 async function runDiarizationOnce(
   serviceRunId: string,
   options: { adapter?: DiarizationAdapter; regenerate?: boolean } = {}
@@ -250,8 +295,29 @@ async function runDiarizationOnce(
   }
 
   const controller = beginRunController(serviceRunId)
-  const adapter = options.adapter ?? manualBaselineAdapter
-  const profileId = SELECTED_DIARIZATION_PROFILE.selectedProfile
+  const localModels = options.adapter ? null : resolveDiarizationModelPaths()
+  let computedCentroids: readonly ClusterCentroidEntry[] = []
+  let usedFallback = false
+  const worshipSpans = localModels ? await loadWorshipSpansForRun(serviceRunId) : []
+  const adapter =
+    options.adapter ??
+    (localModels
+      ? createSherpaSpeakerDiarizationAdapter({
+          modelPaths: localModels,
+          worshipSpans,
+          onCentroidsComputed: (entries) => {
+            computedCentroids = entries
+          },
+          onRunResult: (info) => {
+            usedFallback = info.usedFallback
+          }
+        })
+      : manualBaselineAdapter)
+  const initialProfileId = adapter.profileId
+  const initialConfigVersion =
+    initialProfileId === 'real_model_shipped'
+      ? SHERPA_DIARIZATION_CONFIG_VERSION
+      : SPEAKER_DIARIZE_CONFIG_VERSION
 
   let analysisRunId: string | null = null
   let diarizationRunId: string | null = null
@@ -270,11 +336,11 @@ async function runDiarizationOnce(
       serviceRunId,
       featureId: SPEAKER_DIARIZE_FEATURE_ID,
       taskId: SPEAKER_DIARIZE_TASK_ID,
-      configVersion: SPEAKER_DIARIZE_CONFIG_VERSION,
+      configVersion: initialConfigVersion,
       schemaVersion: '1',
       sourceHashes: {
         ...sourceHashes,
-        profileId,
+        profileId: initialProfileId,
         regenerate: options.regenerate ? 'true' : 'false'
       }
     })
@@ -283,7 +349,8 @@ async function runDiarizationOnce(
     const diarizationRun = await startDiarizationRun({
       serviceRunId,
       recordingId: recording.recordingId,
-      profileId,
+      profileId: initialProfileId,
+      configVersion: initialConfigVersion,
       analysisRunId,
       sourceHashes
     })
@@ -317,15 +384,38 @@ async function runDiarizationOnce(
       throw Object.assign(new Error('Diarization run cancelled'), { name: 'AbortError' })
     }
 
+    const effectiveProfileId = usedFallback ? 'manual_baseline' : initialProfileId
+    const effectiveConfigVersion =
+      effectiveProfileId === 'real_model_shipped'
+        ? SHERPA_DIARIZATION_CONFIG_VERSION
+        : SPEAKER_DIARIZE_CONFIG_VERSION
+
     const finalRun = await completeDiarizationRun(diarizationRun.id, {
       status: 'COMPLETE',
       clusters: output.clusters,
       turns: output.turns,
       preserveReviewerTurns: preserve,
-      staleReviewerTurns: stale
+      staleReviewerTurns: stale,
+      profileId: effectiveProfileId,
+      configVersion: effectiveConfigVersion
     })
 
     await transcriptRepository.completeAnalysisRun(analysisRunId, 'COMPLETE')
+
+    if (!usedFallback && computedCentroids.length > 0) {
+      try {
+        saveRunClusterCentroids({
+          version: 1,
+          diarizationRunId: finalRun.id,
+          serviceRunId,
+          updatedAt: new Date().toISOString(),
+          clusters: computedCentroids
+        })
+      } catch (centroidErr) {
+        const msg = centroidErr instanceof Error ? centroidErr.message : String(centroidErr)
+        console.warn(`[speakerDiarization] Failed to persist cluster centroids: ${msg}`)
+      }
+    }
 
     const summary = await summarizeDiarizationRun(finalRun.id)
     return { status: 'ok', run: finalRun, summary: summary ?? undefined }
@@ -386,7 +476,12 @@ export function cancelDiarizationForRun(serviceRunId: string): boolean {
 export async function deleteDiarizationForRun(
   serviceRunId: string
 ): Promise<{ runsDeleted: number; turnsDeleted: number; clustersDeleted: number }> {
-  return purgeDiarizationForRun(serviceRunId)
+  const priorRuns = await listDiarizationRunsForService(serviceRunId).catch(() => [])
+  const result = await purgeDiarizationForRun(serviceRunId)
+  for (const run of priorRuns) {
+    purgeRunClusterCentroids(run.id)
+  }
+  return result
 }
 
 /** Read helpers. */

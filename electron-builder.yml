@@ -31,6 +31,7 @@ asarUnpack:
   - out/main/transcriptionUtility.js
   - out/main/structuredGenerationUtility.js
   - out/main/embeddingUtility.js
+  - out/main/diarizationUtility.js
   - out/main/chunks/**
 extraResources:
   - from: src/db/migrations

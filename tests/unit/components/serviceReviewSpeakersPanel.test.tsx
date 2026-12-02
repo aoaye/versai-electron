@@ -216,6 +216,37 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
     expect(chip2).toHaveTextContent('speaker_b')
   })
 
+  it('formats numbered speaker clusters and guarded worship clusters cleanly (AI-08)', () => {
+    render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'speaker_1'), makeCluster('cl-2', 'cluster_worship_song')]}
+        turns={[
+          makeTurn({ id: 't-1', speakerClusterId: 'cl-1' }),
+          makeTurn({ id: 't-2', speakerClusterId: 'cl-2' })
+        ]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={{ kind: 'cluster', id: 'cl-2' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    const legend = screen.getByTestId('speaker-cluster-legend')
+    expect(within(legend).getByTestId('speaker-cluster-chip-cl-1')).toHaveTextContent('Speaker 1')
+    expect(within(legend).getByTestId('speaker-cluster-chip-cl-2')).toHaveTextContent(
+      'Worship / Song'
+    )
+    expect(screen.getByTestId('speaker-assignment-bar')).toHaveTextContent('Cluster Worship / Song')
+  })
+
   it('renders empty audio strip when no playback URI is available', () => {
     render(
       <ServiceReviewSpeakersPanel
@@ -422,5 +453,55 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
       />
     )
     expect(audio.currentTime).toBe(0)
+  })
+
+  it('formats current cluster label in SpeakerEditToolbar and serviceReviewStore selections', () => {
+    const speakerCluster = makeCluster('cl-1', 'speaker_1')
+    const worshipCluster = makeCluster('cl-2', 'cluster_worship_song')
+    const turn1 = makeTurn({ id: 't-1', speakerClusterId: 'cl-1' })
+
+    const { rerender } = render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[speakerCluster, worshipCluster]}
+        turns={[turn1]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={{ kind: 'cluster', id: 'cl-2' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(screen.getByTestId('speaker-edit-toolbar')).toHaveTextContent(
+      '(current: Worship / Song)'
+    )
+
+    rerender(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[speakerCluster, worshipCluster]}
+        turns={[turn1]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={{ kind: 'cluster', id: 'cl-1' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+    expect(screen.getByTestId('speaker-edit-toolbar')).toHaveTextContent('(current: Speaker 1)')
   })
 })

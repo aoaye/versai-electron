@@ -50,6 +50,10 @@ export interface CompleteDiarizationRunInput {
   preserveReviewerTurns?: readonly SpeakerTurn[]
   /** Reviewer turns whose transcript contentHash changed → mark stale. */
   staleReviewerTurns?: readonly SpeakerTurn[]
+  /** Override persisted profileId on completion (e.g. runtime fallback to baseline). */
+  profileId?: DiarizationProfileId
+  /** Override persisted configVersion on completion to match executed adapter. */
+  configVersion?: string
 }
 
 function mapRun(row: typeof diarizationRuns.$inferSelect): DiarizationRun {
@@ -363,7 +367,9 @@ export async function completeDiarizationRun(
       .set({
         status: input.status,
         failureReason: input.failureReason ?? null,
-        endedAt: now
+        endedAt: now,
+        ...(input.profileId !== undefined ? { profileId: input.profileId } : {}),
+        ...(input.configVersion !== undefined ? { configVersion: input.configVersion } : {})
       })
       .where(eq(diarizationRuns.id, id))
       .run()
