@@ -23,6 +23,8 @@ import { AboutSection } from './sections/AboutSection'
 export interface SettingsHubProps {
   isOpen: boolean
   onClose: () => void
+  /** Optional section to select when opening Settings via a targeted shortcut (e.g. TitleBar mic pill). */
+  initialSection?: SettingsSectionId
   /** Live display list from App (also used for hotplug routing). */
   screens: DisplayInfo[]
   onProjectOpenSuccess: (project: ProjectData) => void
@@ -33,13 +35,20 @@ export interface SettingsHubProps {
 export const SettingsHub: React.FC<SettingsHubProps> = ({
   isOpen,
   onClose,
+  initialSection,
   screens,
   onProjectOpenSuccess,
   onDismissLaunch
 }) => {
-  const [manualSection, setManualSection] = useState<SettingsSectionId>('general')
+  const baseSection = initialSection ?? 'general'
+  const [sectionOverride, setSectionOverride] = useState<{
+    base: SettingsSectionId
+    section: SettingsSectionId
+  } | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
 
+  const manualSection =
+    sectionOverride && sectionOverride.base === baseSection ? sectionOverride.section : baseSection
   const searchResult = useMemo(() => resolveSettingsSearch(searchQuery), [searchQuery])
   const activeSection = searchResult.section ?? manualSection
 
@@ -50,7 +59,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
 
   const handleClose = (): void => {
     setSearchQuery('')
-    setManualSection('general')
+    setSectionOverride(null)
     onClose()
   }
 
@@ -107,7 +116,7 @@ export const SettingsHub: React.FC<SettingsHubProps> = ({
                     variant={isActive ? 'primary' : 'ghost'}
                     size="sm"
                     onClick={() => {
-                      setManualSection(section.id)
+                      setSectionOverride({ base: baseSection, section: section.id })
                       setSearchQuery('')
                     }}
                     className={`w-full justify-start px-sm text-xs font-semibold ${

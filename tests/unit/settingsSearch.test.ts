@@ -90,10 +90,14 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('live-audio-device')).toBe(true)
   })
 
-  it('matches live transcript panel keywords', () => {
+  it('matches transcript retention keywords and omits removed Audio rows (UI-24)', () => {
     const result = resolveSettingsSearch('transcript')
     expect(result.section).toBe('audio')
-    expect(result.matchingIds?.has('live-transcript-visible')).toBe(true)
+    expect(result.matchingIds?.has('transcript-retention-mode')).toBe(true)
+    expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'live-transcript-visible')).toBe(
+      false
+    )
+    expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'live-automation-level')).toBe(false)
   })
 
   it('matches scripture search quality keywords', () => {

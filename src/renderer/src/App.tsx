@@ -29,6 +29,7 @@ import { useOperatorBusBridge } from './hooks/useOperatorBusBridge'
 import { useUnsavedChangesGuard } from './hooks/useUnsavedChangesGuard'
 import { Banner, useToast, PanelErrorBoundary, Button } from './components/ui'
 import { SettingsHub } from './components/settings/SettingsHub'
+import type { SettingsSectionId } from './components/settings/settingsSearch'
 import { ServiceFlow } from './components/workspace/ServiceFlow'
 import { WorkspaceHeader } from './components/workspace/WorkspaceHeader'
 import { WorkspaceFooter } from './components/workspace/WorkspaceFooter'
@@ -189,6 +190,7 @@ function App(): React.JSX.Element {
 
   // --- UI Preferences Modal States ---
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false)
+  const [settingsSection, setSettingsSection] = useState<SettingsSectionId>('general')
   const [screens, setScreens] = useState<DisplayInfo[]>([])
 
   useDisplayHotplug({
@@ -2247,6 +2249,10 @@ function App(): React.JSX.Element {
             />
           }
           onOpenSettings={() => setIsSettingsModalOpen(true)}
+          onOpenAudioSettings={() => {
+            setSettingsSection('audio')
+            setIsSettingsModalOpen(true)
+          }}
           onCheckUpdates={() => toast('Checking for updates...', 'info')}
         />
         {isLaunchModalOpen && <LaunchBackdrop isDark={isDark} />}
@@ -2679,7 +2685,11 @@ function App(): React.JSX.Element {
 
       <SettingsHub
         isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
+        onClose={() => {
+          setIsSettingsModalOpen(false)
+          setSettingsSection('general')
+        }}
+        initialSection={settingsSection}
         screens={screens}
         onProjectOpenSuccess={handleProjectOpenSuccess}
         onDismissLaunch={() => setIsLaunchModalOpen(false)}

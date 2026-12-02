@@ -10,9 +10,11 @@ import {
   Copy,
   X,
   Gear,
-  Info
+  Info,
+  Microphone
 } from '@phosphor-icons/react'
 import { useTheme } from '../../hooks/useTheme'
+import { useAudioCaptureStore } from '../../stores'
 import { Button, Dropdown } from '../ui'
 import versaiIconWhite from '../../assets/logos/versai-logo-white.png'
 import versaiIconBlack from '../../assets/logos/versai-logo-black.png'
@@ -30,6 +32,7 @@ interface TitleBarProps {
   canRedo: boolean
   workspaceMenu?: React.ReactNode
   onOpenSettings: () => void
+  onOpenAudioSettings?: () => void
   onCheckUpdates?: () => void
 }
 
@@ -53,10 +56,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   canRedo,
   workspaceMenu,
   onOpenSettings,
+  onOpenAudioSettings,
   onCheckUpdates
 }) => {
   const [isMaximized, setIsMaximized] = useState(false)
   const { isDark } = useTheme()
+  const isCapturing = useAudioCaptureStore((s) => s.isCapturing)
 
   useEffect(() => {
     // Check initial window maximized state
@@ -327,6 +332,26 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         className="flex items-center h-full mr-[-8px] shrink-0"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
+        {isCapturing ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            data-testid="titlebar-mic-active-indicator"
+            onClick={onOpenAudioSettings ?? onOpenSettings}
+            title="Microphone active — live audio capture enabled"
+            aria-label="Microphone active — open Live Audio settings"
+            className="h-5 px-xs mr-xs rounded-pill bg-action-success/15 hover:bg-action-success/25 text-action-success border border-action-success/25 flex items-center gap-1.5 text-2xs font-semibold [&_svg]:size-3 transition-colors"
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-action-success shrink-0"
+              aria-hidden="true"
+            />
+            <Microphone size={12} weight="fill" />
+            <span>Mic</span>
+          </Button>
+        ) : null}
+
         <Button
           type="button"
           variant="ghost"
