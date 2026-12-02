@@ -1,5 +1,9 @@
 import Store from 'electron-store'
 import { AppSettings, WindowState } from '../shared/types'
+import {
+  DEFAULT_OUTPUT_ASPECT_RATIO,
+  normalizeOutputAspectRatio
+} from '../shared/outputAspectRatio'
 import { DEFAULT_SHORTCUTS } from '../shared/keyboardShortcuts'
 import { DEFAULT_PANEL_STATES, mergePanelStates, normalizePanelStates } from '../shared/panelStates'
 import {
@@ -67,6 +71,7 @@ function getStore(): Store<{ windowState: WindowState; appSettings: AppSettings 
           performanceMode: 'balanced',
           churchLogoPath: '',
           defaultPresentationFont: 'sans',
+          outputAspectRatio: DEFAULT_OUTPUT_ASPECT_RATIO,
           audioCaptureEnabled: false,
           audioInputDeviceId: '',
           audioProcessingEnabled: true,
@@ -164,6 +169,9 @@ export function getAppSettings(): AppSettings {
   const next: AppSettings = {
     ...settings,
     panelStates,
+    ...(settings.outputAspectRatio !== undefined
+      ? { outputAspectRatio: normalizeOutputAspectRatio(settings.outputAspectRatio) }
+      : {}),
     ...(resolved.layout ? { workspaceLayout: resolved.layout } : {})
   }
   // Persist one-shot migrate / corrupt repair so disk matches what callers receive.
@@ -202,9 +210,16 @@ export function updateAppSettings(settings: AppSettingsUpdate): void {
     return incoming
   })()
 
+  const rawAspectRatio =
+    patch.outputAspectRatio !== undefined
+      ? patch.outputAspectRatio
+      : currentSettings.outputAspectRatio
   const next: Record<string, unknown> = {
     ...currentSettings,
     ...patch,
+    ...(rawAspectRatio !== undefined
+      ? { outputAspectRatio: normalizeOutputAspectRatio(rawAspectRatio) }
+      : {}),
     panelStates: patch.panelStates
       ? mergePanelStates(normalizePanelStates(currentSettings.panelStates), patch.panelStates)
       : normalizePanelStates(currentSettings.panelStates),
@@ -228,6 +243,9 @@ export function restoreAppSettings(settings: AppSettings): void {
   const resolved = resolveWorkspaceLayout(settings)
   getStore().set('appSettings', {
     ...settings,
+    ...(settings.outputAspectRatio !== undefined
+      ? { outputAspectRatio: normalizeOutputAspectRatio(settings.outputAspectRatio) }
+      : {}),
     panelStates: normalizePanelStates(settings.panelStates),
     ...(resolved.layout ? { workspaceLayout: resolved.layout } : {})
   })

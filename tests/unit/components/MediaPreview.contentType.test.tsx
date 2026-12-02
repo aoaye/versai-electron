@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MediaPreview } from '../../../src/renderer/src/components/workspace/MediaPreview'
 import {
   BUILTIN_TEMPLATE_IDS,
@@ -114,5 +114,91 @@ describe('MediaPreview content type (VRS-123)', () => {
     expect(screen.getByTitle('Enable Loop')).toBeInTheDocument()
     expect(screen.getByTitle('Unmute')).toBeInTheDocument()
     expect(screen.getByRole('slider')).toBeInTheDocument()
+  })
+
+  it('fits the preview frame proportionally inside default 420x240 and ResizeObserver-measured slot sizes (UI-23)', () => {
+    const callbacks: Array<() => void> = []
+    const origResizeObserver = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      private cb: () => void
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = () => cb([], this as unknown as ResizeObserver)
+        callbacks.push(this.cb)
+      }
+      observe = jest.fn()
+      unobserve = jest.fn()
+      disconnect = jest.fn()
+    } as unknown as typeof ResizeObserver
+
+    try {
+      useSettingsStore.setState({ outputAspectRatio: '4:3' })
+      const { rerender } = render(
+        <MediaPreview
+          mediaPath="/media/sermon.mp4"
+          slideText=""
+          activeSlide={null}
+          onGoLive={jest.fn()}
+          onClose={jest.fn()}
+          mediaTitle="Sermon Clip"
+        />
+      )
+      const frame = screen.getByTestId('media-preview-frame')
+      expect(frame.style.aspectRatio).toBe('4 / 3')
+      expect(frame.style.width).toBe('320px')
+      expect(frame.style.height).toBe('240px')
+
+      act(() => {
+        useSettingsStore.setState({ outputAspectRatio: '9:16' })
+      })
+      rerender(
+        <MediaPreview
+          mediaPath="/media/sermon.mp4"
+          slideText=""
+          activeSlide={null}
+          onGoLive={jest.fn()}
+          onClose={jest.fn()}
+          mediaTitle="Sermon Clip"
+        />
+      )
+      expect(frame.style.aspectRatio).toBe('9 / 16')
+      expect(frame.style.width).toBe('135px')
+      expect(frame.style.height).toBe('240px')
+
+      const slot = frame.parentElement!
+      jest.spyOn(slot, 'getBoundingClientRect').mockReturnValue({
+        width: 300,
+        height: 160,
+        top: 0,
+        left: 0,
+        right: 300,
+        bottom: 160,
+        x: 0,
+        y: 0,
+        toJSON: () => ({})
+      })
+      act(() => {
+        callbacks.forEach((cb) => cb())
+      })
+      expect(frame.style.width).toBe('90px')
+      expect(frame.style.height).toBe('160px')
+
+      act(() => {
+        useSettingsStore.setState({ outputAspectRatio: '4:3' })
+      })
+      rerender(
+        <MediaPreview
+          mediaPath="/media/sermon.mp4"
+          slideText=""
+          activeSlide={null}
+          onGoLive={jest.fn()}
+          onClose={jest.fn()}
+          mediaTitle="Sermon Clip"
+        />
+      )
+      expect(frame.style.width).toBe('213px')
+      expect(frame.style.height).toBe('160px')
+    } finally {
+      globalThis.ResizeObserver = origResizeObserver
+    }
   })
 })

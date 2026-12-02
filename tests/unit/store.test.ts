@@ -442,4 +442,32 @@ describe('Store Logic', () => {
     expect('scriptureBackgroundCustomColor' in written).toBe(false)
     expect('clearKeys' in written).toBe(false)
   })
+
+  it('normalizes outputAspectRatio across get, update, and restore (UI-23)', () => {
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false,
+      outputAspectRatio: '999:1'
+    })
+    expect(getAppSettings().outputAspectRatio).toBe('16:9')
+
+    mockStoreInstance.get.mockReturnValueOnce({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false
+    })
+    updateAppSettings({ outputAspectRatio: ' 32 : 9 ' })
+    const written = mockStoreInstance.set.mock.calls[0][1] as { outputAspectRatio?: string }
+    expect(written.outputAspectRatio).toBe('32:9')
+
+    restoreAppSettings({
+      theme: 'dark',
+      language: 'en',
+      autoUpdate: false,
+      outputAspectRatio: '0:0'
+    })
+    const restored = mockStoreInstance.set.mock.calls[1][1] as { outputAspectRatio?: string }
+    expect(restored.outputAspectRatio).toBe('16:9')
+  })
 })

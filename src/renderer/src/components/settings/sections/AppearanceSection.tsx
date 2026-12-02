@@ -1,12 +1,9 @@
 import React from 'react'
-import { Button, SegmentedControl, useToast } from '../../ui'
+import { Button, SegmentedControl, THEME_CONTROL_ITEMS, useToast } from '../../ui'
 import { useTheme } from '../../../hooks/useTheme'
 import { useSettingsStore } from '../../../stores'
-import {
-  PRESENTATION_FONT_OPTIONS,
-  resolveOutputLogoSrc,
-  type PresentationFontId
-} from '../../../utils/outputBranding'
+import { resolveOutputLogoSrc } from '../../../utils/outputBranding'
+import { fitAspectBox, resolveOutputAspectRatio } from '../../../../../shared/outputAspectRatio'
 import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
@@ -17,10 +14,12 @@ export interface AppearanceSectionProps {
 export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingIds }) => {
   const { theme, setTheme } = useTheme()
   const { toast } = useToast()
-  const { churchLogoPath, defaultPresentationFont, updateSettings } = useSettingsStore()
+  const { churchLogoPath, outputAspectRatio, updateSettings } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const logoSrc = resolveOutputLogoSrc(churchLogoPath)
   const hasCustomLogo = Boolean(churchLogoPath?.trim())
+  const resolvedRatio = resolveOutputAspectRatio(outputAspectRatio)
+  const logoBox = fitAspectBox({ maxWidth: 448, maxHeight: 200, ratio: resolvedRatio.ratio })
 
   const handleReplaceLogo = async (): Promise<void> => {
     const res = await window.api.fs.selectFile([
@@ -39,41 +38,44 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
   return (
     <SettingsSectionChrome
       title="Appearance"
-      description="Operator chrome theme plus output branding for logo mode and default presentation text."
+      description="Operator interface theme and church logo branding for Logo Mode."
     >
       <SettingsRow id="operator-theme" visible={show('operator-theme')}>
         <SettingsFieldLabel label="Operator Theme" />
         <SegmentedControl
           aria-label="Operator theme"
-          className="w-full max-w-sm bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+          className="w-fit mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
           value={theme}
           onChange={(value) => setTheme(value as 'dark' | 'light' | 'system')}
-          items={[
-            { id: 'dark', label: 'Dark' },
-            { id: 'light', label: 'Light' },
-            { id: 'system', label: 'System' }
-          ]}
+          items={THEME_CONTROL_ITEMS}
         />
       </SettingsRow>
 
       <SettingsRow id="church-logo" visible={show('church-logo')}>
         <SettingsFieldLabel
           label="Church Logo (Logo Mode)"
-          tooltip="Shown on audience, stage, stream, and preview when Logo mode is active. VersAI logo is used until you upload one."
+          tooltip="Shown on outputs when Logo mode is active. Uses the VersAI logo until replaced."
         />
         <div className="flex flex-col gap-sm mt-2xs max-w-md">
-          <div
-            className="flex items-center justify-center rounded-md border border-border-subtle bg-black p-md min-h-[120px]"
-            data-testid="church-logo-preview"
-          >
-            <img
-              src={logoSrc}
-              alt={hasCustomLogo ? 'Church logo preview' : 'VersAI logo (default)'}
-              className="max-w-full max-h-[88px] object-contain"
-              draggable={false}
-            />
+          <div className="w-full max-w-md flex items-center justify-start">
+            <div
+              className="flex items-center justify-center rounded-md border border-border-subtle bg-black p-md max-w-full overflow-hidden"
+              style={{
+                width: logoBox.width,
+                height: logoBox.height,
+                aspectRatio: resolvedRatio.cssAspectRatio
+              }}
+              data-testid="church-logo-preview"
+            >
+              <img
+                src={logoSrc}
+                alt={hasCustomLogo ? 'Church logo preview' : 'VersAI logo (default)'}
+                className="max-w-[75%] max-h-[75%] object-contain"
+                draggable={false}
+              />
+            </div>
           </div>
-          <div className="flex gap-sm flex-wrap">
+          <div className="flex gap-sm flex-wrap items-center">
             <Button variant="secondary" size="sm" onClick={handleReplaceLogo}>
               {hasCustomLogo ? 'Replace' : 'Upload'}
             </Button>
@@ -86,6 +88,9 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
             >
               Remove
             </Button>
+            <span className="text-2xs text-text-muted">
+              Preview ratio: {resolvedRatio.canonical}
+            </span>
           </div>
           {hasCustomLogo ? (
             <p className="text-2xs text-text-muted font-mono truncate" title={churchLogoPath}>
@@ -95,22 +100,6 @@ export const AppearanceSection: React.FC<AppearanceSectionProps> = ({ matchingId
             <p className="text-2xs text-text-muted italic">Using VersAI default logo</p>
           )}
         </div>
-      </SettingsRow>
-
-      <SettingsRow id="default-presentation-font" visible={show('default-presentation-font')}>
-        <SettingsFieldLabel
-          label="Default Presentation Font"
-          tooltip="Default for song and slide text on outputs when a slide does not override typography. Scripture style stays separate."
-        />
-        <SegmentedControl
-          aria-label="Default presentation font"
-          className="w-full max-w-lg mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
-          value={defaultPresentationFont}
-          onChange={(value) =>
-            updateSettings({ defaultPresentationFont: value as PresentationFontId })
-          }
-          items={PRESENTATION_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }))}
-        />
       </SettingsRow>
     </SettingsSectionChrome>
   )

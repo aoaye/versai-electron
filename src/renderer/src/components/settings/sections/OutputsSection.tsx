@@ -1,13 +1,15 @@
 import React, { useState } from 'react'
+import { Broadcast, Desktop, Monitor, VideoCamera } from '@phosphor-icons/react'
 import {
+  Input,
+  Label,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Switch,
-  Textarea,
-  Input,
   useToast
 } from '../../ui'
 import { useSettingsStore } from '../../../stores'
@@ -19,13 +21,20 @@ import {
   upsertStageRoute,
   type StageRoute
 } from '../../../../../shared/stageRoutes'
+import {
+  OUTPUT_ASPECT_RATIO_PRESETS,
+  isOutputAspectRatioPreset,
+  parseOutputAspectRatio,
+  resolveOutputAspectRatio
+} from '../../../../../shared/outputAspectRatio'
+import { PRESENTATION_FONT_OPTIONS, type PresentationFontId } from '../../../utils/outputBranding'
 import { NDI_INTEGRATION_CAPABILITY, isNdiStartAllowed } from '../../../../../shared/ndi'
 import { useNdiStatus } from '../../../hooks/useNdiStatus'
 import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
 import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
 import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../../../../../shared/stageProfiles'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { Button } from '@/components/ui/Button'
 import { DisplayTemplateEditor } from '../../displayTemplateEditor'
@@ -85,12 +94,35 @@ function unassignedLabel(roleId: 'audience' | 'stage' | 'stream'): string {
 
 export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, screens }) => {
   const { toast } = useToast()
-  const { outputs, stageRoutes, stageProfiles, ndi, updateSettings } = useSettingsStore()
+  const {
+    outputs,
+    stageRoutes,
+    stageProfiles,
+    ndi,
+    defaultPresentationFont,
+    outputAspectRatio,
+    updateSettings
+  } = useSettingsStore()
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false)
   const [stageProfileEditorOpen, setStageProfileEditorOpen] = useState(false)
-  const [messageDraft, setMessageDraft] = useState('')
-  const [messageTargets, setMessageTargets] = useState<Set<string> | 'all'>('all')
+  const resolvedRatio = resolveOutputAspectRatio(outputAspectRatio)
+  const [aspectDraft, setAspectDraft] = useState<{
+    canonical: string
+    open: boolean
+    width: string
+    height: string
+    error: string | null
+  } | null>(null)
+  const activeAspectDraft =
+    aspectDraft && aspectDraft.canonical === resolvedRatio.canonical ? aspectDraft : null
+  const activeAspectMode =
+    activeAspectDraft?.open || !isOutputAspectRatioPreset(resolvedRatio.canonical)
+      ? 'custom'
+      : resolvedRatio.canonical
+  const customWidth = activeAspectDraft?.width ?? String(resolvedRatio.width)
+  const customHeight = activeAspectDraft?.height ?? String(resolvedRatio.height)
+  const customRatioError = activeAspectDraft?.error ?? null
   const { status: ndiStatus } = useNdiStatus()
   const [ndiNameDraft, setNdiNameDraft] = useState<string | null>(null)
   const multiRoute = useCapabilityDecision(STAGE_MULTI_PROFILE_CAPABILITY)
@@ -99,15 +131,55 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   const hasNdiCapability = ndiCapability.allowed
   const ndiNameValue = ndiNameDraft ?? ndi?.sourceName ?? ''
 
-  const toggleMessageTarget = (profileId: string): void => {
-    if (messageTargets === 'all') {
-      setMessageTargets(new Set([profileId]))
+  const updateCustomAspectDraft = (patch: { width?: string; height?: string }): void => {
+    setAspectDraft({
+      canonical: resolvedRatio.canonical,
+      open: true,
+      width: patch.width ?? customWidth,
+      height: patch.height ?? customHeight,
+      error: null
+    })
+  }
+
+  const handleAspectPresetChange = (value: string): void => {
+    if (value === 'custom') {
+      setAspectDraft({
+        canonical: resolvedRatio.canonical,
+        open: true,
+        width: String(resolvedRatio.width),
+        height: String(resolvedRatio.height),
+        error: null
+      })
       return
     }
-    const next = new Set(messageTargets)
-    if (next.has(profileId)) next.delete(profileId)
-    else next.add(profileId)
-    setMessageTargets(next)
+    setAspectDraft(null)
+    void updateSettings({ outputAspectRatio: value })
+  }
+
+  const handleApplyCustomRatio = (): void => {
+    const parsed = parseOutputAspectRatio(`${customWidth.trim()}:${customHeight.trim()}`)
+    if (!parsed) {
+      setAspectDraft({
+        canonical: resolvedRatio.canonical,
+        open: true,
+        width: customWidth,
+        height: customHeight,
+        error: 'Enter values of 1 or more with an aspect ratio between 1:4 and 6:1.'
+      })
+      return
+    }
+    setAspectDraft(
+      isOutputAspectRatioPreset(parsed.canonical)
+        ? null
+        : {
+            canonical: parsed.canonical,
+            open: true,
+            width: String(parsed.width),
+            height: String(parsed.height),
+            error: null
+          }
+    )
+    void updateSettings({ outputAspectRatio: parsed.canonical })
   }
 
   const applyStageRouteUpdate = async (route: StageRoute, reopen?: boolean): Promise<void> => {
@@ -267,70 +339,169 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
   return (
     <SettingsSectionChrome
       title="Outputs & Displays"
-      description="Assign physical displays and manage audience, stage, and stream capture windows. Stream capture supports OBS / chroma (transparent) backgrounds."
+      description="Configure output aspect ratio, physical display routing, display templates, and stage routes."
     >
       <SettingsRow id="outputs-displays" visible={show('outputs-displays')}>
-        <span className="text-xs font-semibold text-text-secondary">Display Routing</span>
-        <p className="text-[10px] text-text-muted">
-          Assign physical displays to each output and enable them from the Outputs panel.
-          Audience/Stage require a display before enable; Stream can use an operator capture window
-          (OBS / chroma green-screen friendly when transparent).
-        </p>
-        <div className="flex flex-col gap-sm mt-2xs bg-background-field border border-border-subtle rounded-md p-sm">
+        <SettingsFieldLabel
+          label="Display Routing"
+          tooltip="Assign physical displays to Audience, Stage, and Stream. Audience/Stage require an external display to go live; Stream can capture into a local window."
+        />
+        <div className="flex flex-col gap-2xs mt-2xs">
           {(
             [
-              { id: 'audience' as const, label: 'Audience display' },
-              { id: 'stage' as const, label: 'Stage confidence' },
-              { id: 'stream' as const, label: 'Stream capture' }
+              {
+                id: 'audience' as const,
+                label: 'Audience display',
+                icon: <Monitor size={12} />
+              },
+              {
+                id: 'stage' as const,
+                label: 'Stage confidence',
+                icon: <Desktop size={12} />
+              },
+              {
+                id: 'stream' as const,
+                label: 'Stream capture',
+                icon: <VideoCamera size={12} />
+              }
             ] as const
-          ).map((outputType) => (
-            <div key={outputType.id} className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-text-secondary">
-                {outputType.label}
-                {outputs?.[outputType.id]?.enabled ? ' · On' : ' · Off'}
-              </label>
-              <Select
-                value={
-                  outputs?.[outputType.id]?.displayId !== undefined
-                    ? String(outputs[outputType.id]?.displayId)
-                    : 'unassigned'
-                }
-                onValueChange={(value) => {
-                  const nextId = value === 'unassigned' ? undefined : Number(value)
-                  applyDisplayAssignment(outputType.id, nextId, { reopenAllOnEnable: true })
-                }}
+          ).map((outputType) => {
+            const profile = outputs?.[outputType.id]
+            const isOn = Boolean(profile?.enabled)
+            return (
+              <div
+                key={outputType.id}
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors"
               >
-                <SelectTrigger
-                  className="h-8 text-xs"
-                  aria-label={`${outputType.label} assignment`}
+                <div className="flex items-center gap-xs min-w-0">
+                  <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
+                    {outputType.icon}
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+                      {outputType.label}
+                    </span>
+                    <span className="text-2xs text-text-muted leading-tight">
+                      {isOn ? 'Active' : 'Off'}
+                      {profile?.backgroundMode ? ` · ${profile.backgroundMode}` : ''}
+                    </span>
+                  </div>
+                </div>
+                <Select
+                  value={
+                    profile?.displayId !== undefined ? String(profile.displayId) : 'unassigned'
+                  }
+                  onValueChange={(value) => {
+                    const nextId = value === 'unassigned' ? undefined : Number(value)
+                    applyDisplayAssignment(outputType.id, nextId, { reopenAllOnEnable: true })
+                  }}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="unassigned">{unassignedLabel(outputType.id)}</SelectItem>
-                  {screens.map((screen) => (
-                    <SelectItem key={screen.id} value={String(screen.id)}>
-                      {screen.label} ({screen.bounds.width}×{screen.bounds.height})
-                      {screen.isPrimary ? ' (Primary)' : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full sm:w-56"
+                    aria-label={`${outputType.label} assignment`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unassigned">{unassignedLabel(outputType.id)}</SelectItem>
+                    {screens.map((screen) => (
+                      <SelectItem key={screen.id} value={String(screen.id)}>
+                        {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                        {screen.isPrimary ? ' (Primary)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )
+          })}
+        </div>
+      </SettingsRow>
+
+      <SettingsRow id="output-aspect-ratio" visible={show('output-aspect-ratio')}>
+        <SettingsFieldLabel
+          label="Output Aspect Ratio"
+          tooltip="Matches Preview, Live monitors, and Church Logo preview to your projector or LED wall aspect ratio."
+        />
+        <div className="flex flex-col gap-xs mt-2xs">
+          <SegmentedControl
+            aria-label="Output aspect ratio"
+            className="w-fit bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
+            value={activeAspectMode}
+            onChange={handleAspectPresetChange}
+            items={[
+              ...OUTPUT_ASPECT_RATIO_PRESETS.map((preset) => ({ id: preset, label: preset })),
+              { id: 'custom', label: 'Custom' }
+            ]}
+          />
+          {activeAspectMode === 'custom' ? (
+            <div className="flex flex-col gap-2xs">
+              <div className="flex items-center gap-xs flex-wrap">
+                <Input
+                  aria-label="Custom aspect width"
+                  inputSize="sm"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step="any"
+                  value={customWidth}
+                  onChange={(e) => updateCustomAspectDraft({ width: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleApplyCustomRatio()
+                    }
+                  }}
+                  className="w-20"
+                />
+                <span className="text-xs font-semibold text-text-muted">:</span>
+                <Input
+                  aria-label="Custom aspect height"
+                  inputSize="sm"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  step="any"
+                  value={customHeight}
+                  onChange={(e) => updateCustomAspectDraft({ height: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      handleApplyCustomRatio()
+                    }
+                  }}
+                  className="w-20"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleApplyCustomRatio}
+                >
+                  Apply
+                </Button>
+                <span className="text-2xs text-text-muted">Active: {resolvedRatio.canonical}</span>
+              </div>
+              {customRatioError ? (
+                <p className="text-2xs text-status-danger" role="alert">
+                  {customRatioError}
+                </p>
+              ) : null}
             </div>
-          ))}
+          ) : null}
         </div>
       </SettingsRow>
 
       <SettingsRow id="display-templates" visible={show('display-templates')}>
-        <span className="text-xs font-semibold text-text-secondary">Display templates</span>
-        <p className="text-[10px] text-text-muted">
-          Author region layouts for scripture, songs, captions, and overlays. Core Free — no paid
-          gate.
-        </p>
+        <SettingsFieldLabel
+          label="Display templates"
+          tooltip="Author region layouts for scripture, songs, captions, and overlays. Core Free — no paid gate."
+        />
         <Button
           type="button"
           size="sm"
-          className="mt-2xs h-8 text-xs"
+          className="mt-2xs h-8 text-xs self-start"
           data-testid="open-display-template-editor"
           data-capability-gate="none"
           onClick={() => setTemplateEditorOpen(true)}
@@ -343,75 +514,96 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
         />
       </SettingsRow>
 
+      <SettingsRow id="default-presentation-font" visible={show('default-presentation-font')}>
+        <SettingsFieldLabel
+          label="Default Presentation Font"
+          tooltip="Fallback font for song and slide text when a Display Template does not specify one."
+        />
+        <SegmentedControl
+          aria-label="Default presentation font"
+          className="w-full max-w-lg mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
+          value={defaultPresentationFont}
+          onChange={(value) =>
+            updateSettings({ defaultPresentationFont: value as PresentationFontId })
+          }
+          items={PRESENTATION_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }))}
+        />
+      </SettingsRow>
+
       <SettingsRow id="stage-routes" visible={show('stage-routes')}>
-        <span className="text-xs font-semibold text-text-secondary">Stage routes</span>
-        <p className="text-[10px] text-text-muted">
-          Each route binds one Stage profile to one display. Disconnect retains the binding;
-          reconnect restores the last Live snapshot without Preview bleed.
-        </p>
-        <div className="flex flex-col gap-sm mt-2xs">
+        <SettingsFieldLabel
+          label="Stage routes"
+          tooltip="Binds each Stage profile to a display and restores its last Live snapshot on reconnect."
+        />
+        <div className="flex flex-col gap-xs mt-2xs">
           {stageRoutes.routes.map((route) => (
             <div
               key={route.id}
-              className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs"
+              className="bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs"
             >
               <div className="flex items-center justify-between gap-sm">
-                <span className="text-xs font-medium text-text-primary">
+                <span className="text-2xs font-bold text-text-primary">
                   {route.name}
-                  {route.enabled ? ' · On' : ' · Off'}
-                  {route.bindingStatus === 'disconnected' ? ' · Display unavailable' : ''}
+                  <span className="font-normal text-text-muted">
+                    {route.enabled ? ' · On' : ' · Off'}
+                    {route.bindingStatus === 'disconnected' ? ' · Display unavailable' : ''}
+                  </span>
                 </span>
-                <label className="flex items-center gap-xs text-[10px] text-text-secondary">
+                <label className="flex items-center gap-xs text-2xs text-text-secondary">
                   <Switch
                     checked={route.enabled}
                     onCheckedChange={(checked) => toggleRouteEnabled(route.id, checked)}
                     aria-label={`Enable ${route.name}`}
+                    className="scale-75 origin-right"
                   />
                   Enabled
                 </label>
               </div>
-              <Select
-                value={route.displayId !== undefined ? String(route.displayId) : 'unassigned'}
-                onValueChange={(value) => {
-                  const nextId = value === 'unassigned' ? undefined : Number(value)
-                  applyRouteDisplay(route.id, nextId)
-                }}
-              >
-                <SelectTrigger className="h-8 text-xs" aria-label={`${route.name} display`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="unassigned">Not assigned</SelectItem>
-                  {screens.map((screen) => (
-                    <SelectItem key={screen.id} value={String(screen.id)}>
-                      {screen.label} ({screen.bounds.width}×{screen.bounds.height})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select
-                value={route.profileId}
-                onValueChange={(profileId) => {
-                  void applyStageRouteUpdate({ ...route, profileId })
-                }}
-              >
-                <SelectTrigger className="h-8 text-xs" aria-label={`${route.name} profile`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {stageProfiles.profiles.map((profile) => (
-                    <SelectItem key={profile.id} value={profile.id}>
-                      {profile.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-xs">
+                <Select
+                  value={route.displayId !== undefined ? String(route.displayId) : 'unassigned'}
+                  onValueChange={(value) => {
+                    const nextId = value === 'unassigned' ? undefined : Number(value)
+                    applyRouteDisplay(route.id, nextId)
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={`${route.name} display`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="unassigned">Not assigned</SelectItem>
+                    {screens.map((screen) => (
+                      <SelectItem key={screen.id} value={String(screen.id)}>
+                        {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={route.profileId}
+                  onValueChange={(profileId) => {
+                    void applyStageRouteUpdate({ ...route, profileId })
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={`${route.name} profile`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {stageProfiles.profiles.map((profile) => (
+                      <SelectItem key={profile.id} value={profile.id}>
+                        {profile.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           ))}
           <Button
             type="button"
             size="sm"
-            className="h-8 text-xs self-start"
+            variant="secondary"
+            className="h-7 text-xs self-start"
             data-capability-gate={STAGE_MULTI_PROFILE_CAPABILITY}
             disabled={!hasMultiRouteCapability && stageRoutes.routes.length >= 1}
             aria-describedby={
@@ -427,108 +619,22 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
             <CapabilityLockHint
               id="outputs-stage-multi-lock"
               explanation={multiRoute.explanation}
-              className="text-[10px] text-text-muted"
+              className="text-2xs text-text-muted"
             />
           ) : null}
         </div>
       </SettingsRow>
 
-      <SettingsRow id="stage-messages" visible={show('stage-messages')}>
-        <span className="text-xs font-semibold text-text-secondary">Stage operator messages</span>
-        <p className="text-[10px] text-text-muted">
-          Temporary messages target Stage profiles. They clear on expiry or when replaced.
-        </p>
-        <div className="flex flex-col gap-2xs mt-2xs">
-          <Textarea
-            className="min-h-[64px] text-xs"
-            value={messageDraft}
-            onChange={(e) => setMessageDraft(e.target.value)}
-            placeholder="Message for Stage displays…"
-          />
-          <div className="flex flex-col gap-2xs">
-            <label className="flex items-center gap-xs text-[10px] text-text-secondary">
-              <Switch
-                checked={messageTargets === 'all'}
-                onCheckedChange={(checked) => {
-                  setMessageTargets(checked ? 'all' : new Set())
-                }}
-                aria-label="Target all Stage profiles"
-              />
-              All Stage profiles
-            </label>
-            {messageTargets !== 'all' &&
-              stageProfiles.profiles.map((profile) => (
-                <label
-                  key={profile.id}
-                  className="flex items-center gap-xs text-[10px] text-text-secondary"
-                >
-                  <Switch
-                    checked={messageTargets.has(profile.id)}
-                    onCheckedChange={() => toggleMessageTarget(profile.id)}
-                    aria-label={`Target ${profile.name}`}
-                  />
-                  {profile.name}
-                </label>
-              ))}
-          </div>
-          <div className="flex gap-xs">
-            <Button
-              type="button"
-              size="sm"
-              className="h-8 text-xs"
-              onClick={() => {
-                const text = messageDraft.trim()
-                if (!text) return
-                const targetProfileIds =
-                  messageTargets === 'all' ? ('all' as const) : Array.from(messageTargets)
-                if (targetProfileIds !== 'all' && targetProfileIds.length === 0) {
-                  toast('Select at least one Stage profile', 'warning')
-                  return
-                }
-                void window.api.stageRuntime?.applyMessage({
-                  type: 'post',
-                  text,
-                  targetProfileIds,
-                  expiresInSec: 120
-                })
-                const targetLabel = targetProfileIds === 'all' ? 'all' : targetProfileIds.join(',')
-                recordStageOperatorAction(
-                  'stage-message',
-                  `post:${targetLabel}:${text.slice(0, 80)}`
-                )
-                setMessageDraft('')
-                toast('Stage message posted', 'success')
-              }}
-            >
-              Post message
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-8 text-xs"
-              onClick={() => {
-                void window.api.stageRuntime?.applyMessage({ type: 'clear' })
-                recordStageOperatorAction('stage-message', 'clear')
-                toast('Stage messages cleared', 'success')
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-        </div>
-      </SettingsRow>
-
       <SettingsRow id="stage-profiles" visible={show('stage-profiles')}>
-        <span className="text-xs font-semibold text-text-secondary">Stage profiles</span>
-        <p className="text-[10px] text-text-muted">
-          Semantic Stage widgets (current/next, notes, clocks, messages) independent of Audience
-          templates. One active profile is Core Free; multi-active uses outputs.stage.multiProfile.
-        </p>
+        <SettingsFieldLabel
+          label="Stage profiles"
+          tooltip="Configure Stage widgets (current/next slide, notes, clocks, and live operator messages). One active profile is free."
+        />
         <Button
           type="button"
           size="sm"
-          className="mt-2xs h-8 text-xs"
+          variant="secondary"
+          className="mt-2xs h-8 text-xs self-start"
           data-testid="open-stage-profile-editor"
           data-capability-gate="none"
           onClick={() => setStageProfileEditorOpen(true)}
@@ -542,15 +648,16 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       </SettingsRow>
 
       <SettingsRow id="ndi-output" visible={show('ndi-output')}>
-        <span className="text-xs font-semibold text-text-secondary">NDI network output</span>
-        <p className="text-[10px] text-text-muted">
-          Sends the Stream compositor as a discoverable NDI High Bandwidth SDR source (linux/x64).
-          The Stream capture window stays separate and is never labelled NDI. Capability key:{' '}
-          {NDI_INTEGRATION_CAPABILITY}.
-        </p>
-        <div className="mt-2xs flex flex-col gap-2xs">
+        <SettingsFieldLabel
+          label="NDI network output"
+          tooltip={`Sends the Stream compositor as an NDI High Bandwidth SDR source (linux/x64). Separate from the local Stream capture window (${NDI_INTEGRATION_CAPABILITY}).`}
+        />
+        <div className="mt-2xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-[10px] text-text-secondary">Enable NDI send</span>
+            <div className="flex items-center gap-xs min-w-0">
+              <Broadcast size={13} className="text-text-muted shrink-0" />
+              <span className="text-2xs font-semibold text-text-primary">Enable NDI send</span>
+            </div>
             <Switch
               checked={!!ndi?.enabled}
               disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
@@ -569,13 +676,14 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                 void updateSettings({ ndi: { ...ndi, enabled } })
               }}
               aria-label="Enable NDI network output"
+              className="scale-75 origin-right"
             />
           </div>
           <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
-          <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
-            Source name
+          <div className="flex flex-col gap-2xs">
+            <Label className="text-2xs text-text-secondary">Source name</Label>
             <Input
-              className="h-8 text-xs"
+              inputSize="sm"
               value={ndiNameValue}
               onChange={(e) => setNdiNameDraft(e.target.value)}
               onBlur={() => {
@@ -587,19 +695,15 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
               }}
               maxLength={64}
             />
-          </label>
-          <p className="text-[10px] text-text-muted">
-            Colour range: full (HB SDR BGRA). Resolution follows the Stream capture window
-            (1920×1080).
-          </p>
-          <div className="flex flex-wrap gap-sm">
-            <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
-              Frame rate
+          </div>
+          <div className="flex flex-wrap gap-sm items-end">
+            <div className="flex flex-col gap-2xs">
+              <Label className="text-2xs text-text-secondary">Frame rate</Label>
               <Select
                 value={String(ndi?.fps ?? 30)}
                 onValueChange={(v) => void updateSettings({ ndi: { ...ndi, fps: Number(v) } })}
               >
-                <SelectTrigger className="h-8 w-28 text-xs">
+                <SelectTrigger size="sm" className="w-28">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -607,9 +711,9 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                   <SelectItem value="60">60 fps</SelectItem>
                 </SelectContent>
               </Select>
-            </label>
-            <label className="flex flex-col gap-2xs text-[10px] text-text-muted">
-              Audio
+            </div>
+            <div className="flex flex-col gap-2xs">
+              <Label className="text-2xs text-text-secondary">Audio</Label>
               <Select
                 value={ndi?.audioSource ?? 'silence'}
                 onValueChange={(v) =>
@@ -618,7 +722,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                   })
                 }
               >
-                <SelectTrigger className="h-8 w-36 text-xs">
+                <SelectTrigger size="sm" className="w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -628,19 +732,20 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
                   </SelectItem>
                 </SelectContent>
               </Select>
-            </label>
-            <div className="flex items-center gap-2xs self-end pb-1">
+            </div>
+            <label className="flex items-center gap-xs text-2xs text-text-secondary pb-1">
               <Switch
                 checked={ndi?.transparent !== false}
                 onCheckedChange={(transparent) =>
                   void updateSettings({ ndi: { ...ndi, transparent } })
                 }
                 aria-label="Transparent NDI alpha"
+                className="scale-75 origin-right"
               />
-              <span className="text-[10px] text-text-muted">Transparent</span>
-            </div>
+              Transparent
+            </label>
           </div>
-          <p className="text-[10px] text-text-muted" data-testid="ndi-status-line">
+          <p className="text-2xs text-text-muted" data-testid="ndi-status-line">
             Status:{' '}
             <span className="text-text-secondary font-semibold">{ndiStatus?.phase ?? '…'}</span>
             {ndiStatus?.detail ? ` — ${ndiStatus.detail}` : ''}

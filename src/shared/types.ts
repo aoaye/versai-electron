@@ -403,6 +403,8 @@ export interface AppSettings {
   churchLogoPath?: string
   /** Default font for non-scripture presentation / slide text on outputs. */
   defaultPresentationFont?: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  /** Output monitor & logo preview aspect ratio preset or custom `W:H` (UI-23). */
+  outputAspectRatio?: string
   outputs?: Record<'audience' | 'stage' | 'stream', OutputProfile>
   /**
    * Local control API (VRS-231). Off by default; loopback unless LAN is explicit.

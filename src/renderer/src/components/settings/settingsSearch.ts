@@ -149,12 +149,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['logo', 'branding', 'church logo', 'logo mode', 'upload logo']
   },
   {
-    id: 'default-presentation-font',
-    section: 'appearance',
-    label: 'Default Presentation Font',
-    keywords: ['font', 'typography', 'presentation font', 'default font', 'outfit', 'playfair']
-  },
-  {
     id: 'outputs-displays',
     section: 'outputs',
     label: 'Display Routing & Outputs',
@@ -176,22 +170,38 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     ]
   },
   {
+    id: 'output-aspect-ratio',
+    section: 'outputs',
+    label: 'Output Aspect Ratio',
+    keywords: [
+      'aspect ratio',
+      '16:9',
+      '16:10',
+      '4:3',
+      'custom',
+      'led wall',
+      'screen ratio',
+      'canvas',
+      'preview'
+    ]
+  },
+  {
     id: 'display-templates',
     section: 'outputs',
     label: 'Display templates',
     keywords: ['template', 'region', 'layout', 'lower third', 'display design', 'compositor']
   },
   {
+    id: 'default-presentation-font',
+    section: 'outputs',
+    label: 'Default Presentation Font',
+    keywords: ['font', 'typography', 'presentation font', 'default font', 'outfit', 'playfair']
+  },
+  {
     id: 'stage-routes',
     section: 'outputs',
     label: 'Stage routes',
     keywords: ['stage', 'route', 'multi', 'display', 'binding', 'disconnect', 'aux']
-  },
-  {
-    id: 'stage-messages',
-    section: 'outputs',
-    label: 'Stage operator messages',
-    keywords: ['message', 'operator', 'stage', 'announcement', 'temporary']
   },
   {
     id: 'stage-profiles',
