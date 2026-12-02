@@ -64,10 +64,17 @@ describe('resolveSettingsSearch', () => {
     expect(result.matchingIds?.has('church-logo')).toBe(true)
   })
 
-  it('matches presentation font keywords', () => {
+  it('matches presentation font keywords under outputs', () => {
     const result = resolveSettingsSearch('presentation font')
-    expect(result.section).toBe('appearance')
+    expect(result.section).toBe('outputs')
     expect(result.matchingIds?.has('default-presentation-font')).toBe(true)
+  })
+
+  it('matches output aspect ratio keywords under outputs and removes stage-messages', () => {
+    const result = resolveSettingsSearch('aspect ratio')
+    expect(result.section).toBe('outputs')
+    expect(result.matchingIds?.has('output-aspect-ratio')).toBe(true)
+    expect(SETTINGS_SEARCH_INDEX.some((entry) => entry.id === 'stage-messages')).toBe(false)
   })
 
   it('matches scripture viewer column keywords', () => {

@@ -44,6 +44,7 @@ import {
 } from '../../outputs/freezeOutput'
 import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { formatDurationSeconds } from '../../../../shared/timeFormat'
+import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
 
 const formatTime = (seconds: number): string => formatDurationSeconds(seconds, { padMinutes: true })
 
@@ -187,6 +188,7 @@ export const OutputPreview: React.FC = () => {
     scriptureVerseLayout,
     churchLogoPath,
     defaultPresentationFont,
+    outputAspectRatio,
     outputs,
     displayTemplates,
     displayTemplateAssignments,
@@ -331,21 +333,32 @@ export const OutputPreview: React.FC = () => {
     return () => observer.disconnect()
   }, [])
 
+  const resolvedAspectRatio = resolveOutputAspectRatio(outputAspectRatio)
   const monitorLayout = computeOutputMonitorLayout({
     width: stageSize.width,
     height: stageSize.height,
     singleMonitor: isDirectLive,
+    aspectRatio: resolvedAspectRatio.ratio,
     hasExtraPreviewHeader: Boolean(
       (showPreviewAlignmentChip && previewAlignmentStatus) || previewSourceIsStale
     )
   })
+  const fallbackBox = fitAspectBox({
+    maxWidth: 260,
+    maxHeight: 220,
+    ratio: resolvedAspectRatio.ratio
+  })
   const isSideBySide = !isDirectLive && monitorLayout?.mode === 'side-by-side'
-  const monitorBoxStyle = monitorLayout
+  const monitorBoxStyle: React.CSSProperties = monitorLayout
     ? { width: monitorLayout.monitorWidth, height: monitorLayout.monitorHeight }
-    : undefined
+    : {
+        width: fallbackBox.width,
+        height: fallbackBox.height,
+        aspectRatio: resolvedAspectRatio.cssAspectRatio
+      }
   const monitorBoxSizeClass = monitorLayout
     ? 'transition-[width,height] duration-150 ease-out'
-    : 'w-full max-w-[260px] aspect-video'
+    : 'max-w-full'
 
   const showDirectStaging = isDirectLive && isFrozen
   const singleMonitorSlide = showDirectStaging ? activePreviewSlide : activeLiveSlide

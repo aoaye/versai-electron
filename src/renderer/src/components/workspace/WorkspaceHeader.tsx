@@ -1,16 +1,6 @@
 import React, { useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import {
-  DotsThree,
-  Gear,
-  Monitor,
-  Moon,
-  Plus,
-  Sliders,
-  Sun,
-  TextT,
-  UploadSimple
-} from '@phosphor-icons/react'
+import { DotsThree, Gear, Monitor, Plus, Sliders, TextT, UploadSimple } from '@phosphor-icons/react'
 import type { AutosaveStatus } from '../../../../shared/types'
 import type { GlobalSearchResult } from '../../search/globalSearch'
 import type { SearchResultAction } from '../../search/insertServiceItem'
@@ -21,10 +11,12 @@ import {
   Dropdown,
   SegmentedControl,
   SplitButton,
+  THEME_CONTROL_ITEMS,
   ToolbarGroup,
   ToolbarGroupDivider
 } from '../ui'
 import { CountdownTimerPopover } from './CountdownTimerPopover'
+import { StageMessagePopover } from './StageMessagePopover'
 import { GlobalSearchBar } from './GlobalSearchBar'
 import { WorkspacePanelsMenu } from './WorkspacePanelsMenu'
 import { WorkspaceLayoutsMenu } from './WorkspaceLayoutsMenu'
@@ -39,17 +31,6 @@ const TRANSITION_ITEMS = [
   { id: 'cut', label: 'Cut' },
   { id: 'fade', label: 'Fade' },
   { id: 'dissolve', label: 'Dissolve' }
-]
-
-const THEME_ITEMS = [
-  { id: 'dark', label: 'Dark', icon: <Moon size={12} weight="bold" />, title: 'Dark theme' },
-  { id: 'light', label: 'Light', icon: <Sun size={12} weight="bold" />, title: 'Light theme' },
-  {
-    id: 'system',
-    label: 'System',
-    icon: <Monitor size={12} weight="bold" />,
-    title: 'System theme'
-  }
 ]
 
 export type WorkspaceToolbarCategory = 'slides' | 'style' | 'view'
@@ -522,6 +503,8 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
         onAddTimerPreset={onAddTimerPreset}
         onNotify={onNotify}
       />
+
+      <StageMessagePopover collapsed={timerCollapsed} onNotify={onNotify} />
     </ToolbarGroup>
   )
 
@@ -813,7 +796,7 @@ export const WorkspaceHeader: React.FC<WorkspaceHeaderProps> = ({
             aria-label="Theme"
             size="xs"
             iconOnly
-            items={THEME_ITEMS}
+            items={THEME_CONTROL_ITEMS}
             value={theme}
             onChange={(value) => onThemeChange(value as 'dark' | 'light' | 'system')}
             className="shrink-0"

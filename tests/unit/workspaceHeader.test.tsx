@@ -73,6 +73,7 @@ describe('WorkspaceHeader', () => {
     expect(screen.getByTestId('toolbar-context-view')).toBeInTheDocument()
     expect(screen.getByText('Monitor')).toBeInTheDocument()
     expect(screen.getByText('Timer')).toBeInTheDocument()
+    expect(screen.getByTestId('stage-message-popover-trigger')).toBeInTheDocument()
     expect(screen.queryByTestId('toolbar-context-slides')).not.toBeInTheDocument()
   })
 

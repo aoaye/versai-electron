@@ -15,6 +15,10 @@ import {
 import { mergeWithDefaults } from '../../../shared/keyboardShortcuts'
 import { normalizeScriptureViewerColumns } from '../../../shared/scriptureViewerColumns'
 import { normalizeScriptureBrowseMode } from '../../../shared/scriptureBrowseMode'
+import {
+  DEFAULT_OUTPUT_ASPECT_RATIO,
+  normalizeOutputAspectRatio
+} from '../../../shared/outputAspectRatio'
 import { DEFAULT_PANEL_STATES, normalizePanelStates } from '../../../shared/panelStates'
 import {
   DEFAULT_LEFT_PANEL_COLLAPSED,
@@ -110,6 +114,7 @@ export interface SettingsState {
   scriptureBrowseMode: 'chapter' | 'continuous'
   churchLogoPath: string
   defaultPresentationFont: 'sans' | 'serif' | 'mono' | 'outfit' | 'playfair'
+  outputAspectRatio: string
   displayTemplates: DisplayTemplate[]
   displayTemplateAssignments: DisplayTemplateAssignments
   stageProfiles: StageProfileLibrary
@@ -261,6 +266,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   scriptureBrowseMode: 'chapter',
   churchLogoPath: '',
   defaultPresentationFont: 'sans',
+  outputAspectRatio: DEFAULT_OUTPUT_ASPECT_RATIO,
   displayTemplates: normaliseDisplayTemplates(undefined),
   displayTemplateAssignments: defaultDisplayTemplateAssignments(),
   stageProfiles: defaultStageProfileLibrary(),
@@ -513,6 +519,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         scriptureBrowseMode: normalizeScriptureBrowseMode(res.data.scriptureBrowseMode),
         churchLogoPath: res.data.churchLogoPath || '',
         defaultPresentationFont: res.data.defaultPresentationFont || 'sans',
+        outputAspectRatio: normalizeOutputAspectRatio(res.data.outputAspectRatio),
         displayTemplates: migrated.displayTemplates,
         displayTemplateAssignments: migrated.displayTemplateAssignments,
         stageProfiles,
@@ -617,6 +624,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       return
     }
     const next: Partial<SettingsState> = { ...settings }
+    if (settings.outputAspectRatio !== undefined) {
+      const normalizedRatio = normalizeOutputAspectRatio(settings.outputAspectRatio)
+      next.outputAspectRatio = normalizedRatio
+      settings = { ...settings, outputAspectRatio: normalizedRatio }
+    }
     if (settings.displayTemplates) {
       next.displayTemplates = normaliseDisplayTemplates(settings.displayTemplates)
     }

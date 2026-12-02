@@ -15,6 +15,7 @@ export * from './InfoTooltip'
 export * from './PanelErrorBoundary'
 export * from './VirtualList'
 export * from './SegmentedControl'
+export * from './themeControlItems'
 export * from './floatingSurface'
 export * from './shadcn/resizable'
 

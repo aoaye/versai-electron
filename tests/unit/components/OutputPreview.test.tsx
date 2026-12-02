@@ -67,20 +67,44 @@ describe('OutputPreview responsive monitor layout', () => {
     })
   }
 
-  it('uses CSS aspect-video fallback when container size is 0x0', () => {
-    render(
+  it('uses CSS aspectRatio style fallback when container size is 0x0 and updates for configured outputAspectRatio (UI-23)', () => {
+    useSettingsStore.setState({ outputAspectRatio: '16:9' })
+    const { rerender } = render(
       <ToastProvider>
         <OutputPreview />
       </ToastProvider>
     )
     const previewBox = screen.getByTestId('preview-monitor-box')
     const liveBox = screen.getByTestId('live-monitor-box')
-    expect(previewBox.className).toContain('aspect-video')
-    expect(liveBox.className).toContain('aspect-video')
+    expect(previewBox.style.aspectRatio).toBe('16 / 9')
+    expect(liveBox.style.aspectRatio).toBe('16 / 9')
     expect(screen.getByTestId('output-monitors-stage')).toHaveAttribute(
       'data-layout-mode',
       'stacked'
     )
+
+    try {
+      act(() => {
+        useSettingsStore.setState({ outputAspectRatio: '4:3' })
+      })
+      rerender(
+        <ToastProvider>
+          <OutputPreview />
+        </ToastProvider>
+      )
+      expect(screen.getByTestId('preview-monitor-box').style.aspectRatio).toBe('4 / 3')
+      expect(screen.getByTestId('live-monitor-box').style.aspectRatio).toBe('4 / 3')
+
+      const stage = screen.getByTestId('output-monitors-stage')
+      triggerResize(stage, 320, 480)
+      const w = parseInt(screen.getByTestId('preview-monitor-box').style.width, 10)
+      const h = parseInt(screen.getByTestId('preview-monitor-box').style.height, 10)
+      expect(Math.round(w * (3 / 4))).toBe(h)
+    } finally {
+      act(() => {
+        useSettingsStore.setState({ outputAspectRatio: '16:9' })
+      })
+    }
   })
 
   it('shrinks both monitors proportionally when vertical space shrinks and switches to side-by-side when wide', async () => {
@@ -289,5 +313,45 @@ describe('OutputPreview responsive monitor layout', () => {
       'Staged Draft Line'
     )
     expect(screen.getByTestId('frozen-unfreeze-actions')).toBeInTheDocument()
+  })
+
+  it('uses fitted non-zero fallback dimensions for 0x0 containers across 16:9, 4:3, and 9:16 ratios (UI-23)', () => {
+    useSettingsStore.setState({ presentationMode: 'preview-live', outputAspectRatio: '16:9' })
+    const { rerender } = render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    const preview = screen.getByTestId('preview-monitor-box')
+    const live = screen.getByTestId('live-monitor-box')
+    expect(preview.style.width).toBe('260px')
+    expect(preview.style.height).toBe('146px')
+    expect(live.style.width).toBe('260px')
+    expect(live.style.height).toBe('146px')
+
+    act(() => {
+      useSettingsStore.setState({ outputAspectRatio: '4:3' })
+    })
+    rerender(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+    expect(preview.style.width).toBe('260px')
+    expect(preview.style.height).toBe('195px')
+
+    act(() => {
+      useSettingsStore.setState({ outputAspectRatio: '9:16' })
+    })
+    rerender(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+    expect(preview.style.width).toBe('124px')
+    expect(preview.style.height).toBe('220px')
+    expect(live.style.width).toBe('124px')
+    expect(live.style.height).toBe('220px')
   })
 })

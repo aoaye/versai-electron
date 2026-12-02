@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useCallback } from 'react'
+import React, { useRef, useState, useEffect, useCallback } from 'react'
 import {
   Play,
   Pause,
@@ -15,6 +15,7 @@ import { classifyMediaPath } from '../../../../shared/mediaPath'
 import { formatDurationSeconds as formatTime } from '../../../../shared/timeFormat'
 import { resolveDisplayTemplate } from '../../../../shared/displayTemplates'
 import type { DisplayContentType } from '../../../../shared/displayTemplates'
+import { fitAspectBox, resolveOutputAspectRatio } from '../../../../shared/outputAspectRatio'
 import { useMediaStore, useSettingsStore } from '../../stores'
 import { releaseMediaElement } from '../../utils/releaseMediaElement'
 import { SlideStageContent } from './SlideStageContent'
@@ -50,6 +51,8 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
+  const frameSlotRef = useRef<HTMLDivElement>(null)
+  const [slotSize, setSlotSize] = useState({ width: 0, height: 0 })
   useAudioRoutingMediaAttach(videoRef)
   useAudioRoutingMediaAttach(audioRef)
 
@@ -89,6 +92,24 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
       releaseMediaElement(audio)
     }
   }, [mediaPath])
+
+  useEffect(() => {
+    const el = frameSlotRef.current
+    if (!el) return
+    const update = (): void => {
+      const rect = el.getBoundingClientRect()
+      setSlotSize((prev) =>
+        prev.width === rect.width && prev.height === rect.height
+          ? prev
+          : { width: rect.width, height: rect.height }
+      )
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   // Apply play/pause, loop, and mute to the master element (not currentTime every tick)
   useEffect(() => {
@@ -189,6 +210,13 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
   }
 
   const defaultPresentationFont = useSettingsStore((s) => s.defaultPresentationFont)
+  const outputAspectRatio = useSettingsStore((s) => s.outputAspectRatio)
+  const resolvedAspectRatio = resolveOutputAspectRatio(outputAspectRatio)
+  const frameBox = fitAspectBox({
+    maxWidth: slotSize.width > 0 ? Math.min(420, slotSize.width) : 420,
+    maxHeight: slotSize.height > 0 ? slotSize.height : 240,
+    ratio: resolvedAspectRatio.ratio
+  })
   const displayTemplates = useSettingsStore((s) => s.displayTemplates)
   const displayTemplateAssignments = useSettingsStore((s) => s.displayTemplateAssignments)
   const resolvedContentType: DisplayContentType | undefined = isScripture
@@ -256,8 +284,19 @@ export const MediaPreview: React.FC<MediaPreviewProps> = ({
 
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-md bg-background-secondary/10 overflow-hidden">
         <div className="w-full max-w-[420px] h-full min-h-0 flex flex-col justify-center gap-xs">
-          <div className="flex-1 min-h-0 w-full flex items-center justify-center">
-            <div className="relative w-full max-h-full aspect-video bg-black border border-border rounded-lg flex items-center justify-center p-sm shadow-md overflow-hidden">
+          <div
+            ref={frameSlotRef}
+            className="flex-1 min-h-0 w-full flex items-center justify-center"
+          >
+            <div
+              data-testid="media-preview-frame"
+              style={{
+                width: frameBox.width,
+                height: frameBox.height,
+                aspectRatio: resolvedAspectRatio.cssAspectRatio
+              }}
+              className="relative max-w-full max-h-full bg-black border border-border rounded-lg flex items-center justify-center p-sm shadow-md overflow-hidden"
+            >
               {isVideo && (
                 <video
                   key={normalizedPath}

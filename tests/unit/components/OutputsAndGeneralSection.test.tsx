@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { ToastProvider } from '../../../src/renderer/src/components/ui/Toast'
 import { OutputsSection } from '../../../src/renderer/src/components/settings/sections/OutputsSection'
 import { GeneralSection } from '../../../src/renderer/src/components/settings/sections/GeneralSection'
@@ -25,6 +25,59 @@ describe('UI-10 Settings deduplication and formatting', () => {
     expect(screen.queryByRole('combobox', { name: 'Audience display display' })).toBeNull()
     expect(screen.getAllByRole('combobox', { name: 'Stage confidence assignment' })).toHaveLength(1)
     expect(screen.getAllByRole('combobox', { name: 'Stream capture assignment' })).toHaveLength(1)
+    expect(screen.queryByText('Stage operator messages')).toBeNull()
+  })
+
+  it('renders Output Aspect Ratio controls (preset + validated Custom W:H) and relocated Default Presentation Font in OutputsSection (UI-23)', async () => {
+    const user = userEvent.setup()
+    const origUpdateSettings = useSettingsStore.getState().updateSettings
+    const origFont = useSettingsStore.getState().defaultPresentationFont
+    const origRatio = useSettingsStore.getState().outputAspectRatio
+    const updateSettings = jest.fn().mockResolvedValue(undefined)
+    useSettingsStore.setState({
+      defaultPresentationFont: 'sans',
+      outputAspectRatio: '16:9',
+      updateSettings
+    })
+
+    try {
+      render(
+        <ToastProvider>
+          <OutputsSection matchingIds={null} screens={[]} />
+        </ToastProvider>
+      )
+
+      expect(screen.getByText('Default Presentation Font')).toBeInTheDocument()
+      await user.click(screen.getByRole('radio', { name: 'Serif' }))
+      expect(updateSettings).toHaveBeenCalledWith({ defaultPresentationFont: 'serif' })
+
+      await user.click(screen.getByRole('radio', { name: '4:3' }))
+      expect(updateSettings).toHaveBeenCalledWith({ outputAspectRatio: '4:3' })
+
+      await user.click(screen.getByRole('radio', { name: 'Custom' }))
+      const wInput = screen.getByLabelText('Custom aspect width')
+      const hInput = screen.getByLabelText('Custom aspect height')
+
+      fireEvent.change(wInput, { target: { value: '0' } })
+      fireEvent.change(hInput, { target: { value: '0' } })
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Enter values of 1 or more with an aspect ratio between 1:4 and 6:1.'
+      )
+
+      fireEvent.change(wInput, { target: { value: '32' } })
+      fireEvent.change(hInput, { target: { value: '9' } })
+      await user.click(screen.getByRole('button', { name: 'Apply' }))
+      expect(updateSettings).toHaveBeenCalledWith({ outputAspectRatio: '32:9' })
+    } finally {
+      act(() => {
+        useSettingsStore.setState({
+          defaultPresentationFont: origFont,
+          outputAspectRatio: origRatio,
+          updateSettings: origUpdateSettings
+        })
+      })
+    }
   })
 
   it('hides unwired V1 controls, shows Documents/VersAI default location, and toggles promptBeforeAutoStartService (UI-20)', () => {
@@ -90,5 +143,55 @@ describe('UI-10 Settings deduplication and formatting', () => {
     )
     await user.click(screen.getByRole('radio', { name: 'Direct Live' }))
     expect(useSettingsStore.getState().presentationMode).toBe('direct-live')
+  })
+
+  it('syncs external outputAspectRatio updates, submits custom ratio on Enter, and snaps preset ratios back cleanly (UI-23)', async () => {
+    const { act } = await import('@testing-library/react')
+    const user = userEvent.setup()
+    ;(window as unknown as { api: unknown }).api = {
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) }
+    }
+    useSettingsStore.setState({ outputAspectRatio: '16:9' })
+
+    render(
+      <ToastProvider>
+        <OutputsSection matchingIds={null} screens={[]} />
+      </ToastProvider>
+    )
+
+    // Switch to Custom and validate component >= 1 message and Enter submit
+    await user.click(screen.getByRole('radio', { name: 'Custom' }))
+    const widthInput = screen.getByLabelText('Custom aspect width')
+    const heightInput = screen.getByLabelText('Custom aspect height')
+
+    await user.clear(widthInput)
+    await user.type(widthInput, '0.5')
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter values of 1 or more with an aspect ratio between 1:4 and 6:1.'
+    )
+
+    // Submitting a preset ratio like 16:9 in Custom mode returns to the 16:9 preset pill
+    await user.clear(widthInput)
+    await user.type(widthInput, '16')
+    await user.clear(heightInput)
+    await user.type(heightInput, '9{Enter}')
+    expect(useSettingsStore.getState().outputAspectRatio).toBe('16:9')
+    expect(screen.queryByLabelText('Custom aspect width')).toBeNull()
+    expect(screen.getByRole('radio', { name: '16:9' })).toHaveAttribute('aria-checked', 'true')
+
+    // External store changes sync into OutputsSection custom inputs and preset state
+    act(() => {
+      useSettingsStore.setState({ outputAspectRatio: '21:9' })
+    })
+    expect(screen.getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByLabelText('Custom aspect width')).toHaveValue(21)
+    expect(screen.getByLabelText('Custom aspect height')).toHaveValue(9)
+
+    act(() => {
+      useSettingsStore.setState({ outputAspectRatio: '4:3' })
+    })
+    expect(screen.getByRole('radio', { name: '4:3' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByLabelText('Custom aspect width')).toBeNull()
   })
 })
