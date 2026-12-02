@@ -1,0 +1,339 @@
+/** @jest-environment jsdom */
+import { createRef } from 'react'
+import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import {
+  SongEditor,
+  type SongEditorRef
+} from '../../../src/renderer/src/components/workspace/SongEditor'
+import { SongMusicControls } from '../../../src/renderer/src/components/workspace/SongMusicControls'
+import {
+  buildPersistedStructureFromLyrics,
+  defaultProjectionState,
+  emptySongEditorDocument
+} from '../../../src/shared/songModel'
+import type { SongWithTags } from '../../../src/shared/types'
+
+jest.mock('../../../src/renderer/src/keyboard/useKeyboardScope', () => ({
+  useKeyboardScope: jest.fn()
+}))
+
+if (typeof globalThis.structuredClone !== 'function') {
+  globalThis.structuredClone = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
+}
+
+function installBaseMockApi(options?: {
+  getStructure?: jest.Mock
+  saveContentVersion?: jest.Mock
+}): { listModels: jest.Mock } {
+  const listModels = jest.fn().mockResolvedValue({
+    success: true,
+    data: { activeModelId: 'deterministic-parser', models: [] }
+  })
+  ;(window as unknown as { api: unknown }).api = {
+    structuredGeneration: {
+      listModels,
+      onInstallProgress: jest.fn().mockReturnValue(() => {}),
+      run: jest.fn()
+    },
+    songs: {
+      getStructure:
+        options?.getStructure ?? jest.fn().mockResolvedValue({ success: false, data: null }),
+      saveContentVersion:
+        options?.saveContentVersion ??
+        jest.fn().mockResolvedValue({ success: true, data: { versionId: 'ver-1' } })
+    }
+  }
+  return { listModels }
+}
+
+describe('SongEditor layout & collapsible Stage controls (UI-21)', () => {
+  let listModels: jest.Mock
+
+  beforeEach(() => {
+    ;({ listModels } = installBaseMockApi())
+  })
+
+  it('places Title, Artist, Composer, Tags, and Save Song in the pinned top header above the lyrics body', async () => {
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    const header = screen.getByTestId('song-editor-header')
+    const body = screen.getByTestId('song-editor-body')
+
+    expect(header.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(header.contains(screen.getByLabelText('Title *'))).toBe(true)
+    expect(header.contains(screen.getByLabelText('Artist'))).toBe(true)
+    expect(header.contains(screen.getByLabelText('Composer'))).toBe(true)
+    expect(header.contains(screen.getByLabelText('Tags (comma-separated)'))).toBe(true)
+    expect(header.contains(screen.getByRole('button', { name: /Save Song/i }))).toBe(true)
+  })
+
+  it('validates empty/whitespace Title before saving and shows error banner', async () => {
+    const onSave = jest.fn()
+    render(<SongEditor song={null} onSave={onSave} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    const titleInput = screen.getByLabelText('Title *') as HTMLInputElement
+    fireEvent.change(titleInput, { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: /Save Song/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Title is required')
+    })
+    expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('renders a single section-marker toolbar and supports mouse and Shift+Tab bulk marker insertion vs structured section creation', async () => {
+    const user = userEvent.setup()
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    expect(screen.queryByText('[verse]')).toBeNull()
+    expect(screen.queryByText('[chorus]')).toBeNull()
+    expect(screen.getAllByRole('button', { name: '+ Verse' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '+ Chorus' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '+ Bridge' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '+ Tag' })).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: '+ Outro' })).toHaveLength(1)
+
+    const textarea = screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement
+    const chorusBtn = screen.getByRole('button', { name: '+ Chorus' })
+    const outroBtn = screen.getByRole('button', { name: '+ Outro' })
+    const verseBtn = screen.getByRole('button', { name: '+ Verse' })
+
+    const flushAnimationFrame = (): Promise<void> =>
+      act(async () => {
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+      })
+
+    await user.click(textarea)
+    const mouseDownEvent = createEvent.mouseDown(chorusBtn)
+    fireEvent(chorusBtn, mouseDownEvent)
+    expect(mouseDownEvent.defaultPrevented).toBe(true)
+    fireEvent.click(chorusBtn)
+    await flushAnimationFrame()
+    expect(textarea.value).toContain('[chorus]\n')
+    expect(screen.queryByLabelText('Chorus 1 section')).toBeNull()
+
+    // Real Shift+Tab from Bulk textarea lands directly on the toolbar (+ Outro) without passing Apply lyrics
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(outroBtn)
+    await user.keyboard('{Enter}')
+    await flushAnimationFrame()
+    expect(textarea.value).toContain('[outro]\n')
+    expect(screen.queryByLabelText('Outro 1 section')).toBeNull()
+
+    // Leaving toolbar to another control switches back to structured section insertion
+    await user.click(screen.getByLabelText('Title *'))
+    await user.click(verseBtn)
+    expect(screen.getByLabelText('Verse 1 section')).toBeTruthy()
+  })
+
+  it('opens SongEditorHelpModal with consolidated toolbar instructions when How to use is clicked', async () => {
+    const user = userEvent.setup()
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    await user.click(screen.getByRole('button', { name: /How to use/i }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('+ Verse')
+    expect(dialog.textContent).toContain('+ Chorus')
+    expect(dialog.textContent).not.toContain('palette buttons')
+  })
+
+  it('keeps Music & Chords (Stage) collapsed by default with sibling InfoTooltip, toggles all 8 controls, and reveals tooltip content', async () => {
+    render(<SongEditor song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    const accordion = screen.getByTestId('song-music-controls')
+    const toggleBtn = screen.getByRole('button', { name: /^Music & Chords \(Stage\)$/i })
+    const tooltipBtn = screen.getByRole('button', { name: 'About Music & Chords (Stage)' })
+
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(toggleBtn.contains(tooltipBtn)).toBe(false)
+    expect(accordion.contains(tooltipBtn)).toBe(true)
+    expect(screen.queryByLabelText('Original concert key')).toBeNull()
+
+    fireEvent.click(tooltipBtn)
+    expect(screen.getByRole('tooltip').textContent).toContain('Stage Confidence')
+
+    fireEvent.click(toggleBtn)
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByLabelText('Original concert key')).toBeTruthy()
+    expect(screen.getByLabelText('Default concert key')).toBeTruthy()
+    expect(screen.getByLabelText('Display concert key')).toBeTruthy()
+    expect(screen.getByLabelText('Capo frets')).toBeTruthy()
+    expect(screen.getByLabelText('Tempo BPM')).toBeTruthy()
+    expect(screen.getByLabelText('Time signature')).toBeTruthy()
+    expect(screen.getByLabelText('Chord notation system')).toBeTruthy()
+    expect(screen.getByLabelText('Enharmonic preference')).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('Capo frets'), { target: { value: '2' } })
+    fireEvent.click(toggleBtn)
+    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByLabelText('Original concert key')).toBeNull()
+    expect(screen.getByText('Capo 2')).toBeTruthy()
+    expect(toggleBtn.textContent?.trim()).toBe('Music & Chords (Stage)')
+  })
+
+  it('renders collapsed summary badges outside the toggle button for Display override, Key, Capo, BPM, and time signature', () => {
+    const doc = emptySongEditorDocument({ songId: 's-1', title: 'Test Song' })
+    doc.structure.version.meta = {
+      originalKey: 'G',
+      defaultKey: 'A',
+      tempoBpm: 84,
+      timeSignature: '6/8'
+    }
+    const projection = { ...defaultProjectionState(), displayKey: 'C', capo: 3 }
+
+    render(
+      <SongMusicControls
+        document={doc}
+        projection={projection}
+        onDispatch={jest.fn()}
+        onProjectionChange={jest.fn()}
+      />
+    )
+
+    const toggleBtn = screen.getByRole('button', { name: 'Music & Chords (Stage)' })
+    const summary = screen.getByTestId('song-music-controls-summary')
+    expect(toggleBtn.contains(summary)).toBe(false)
+    expect(summary.textContent).toContain('Key: A')
+    expect(summary.textContent).toContain('Display: C')
+    expect(summary.textContent).toContain('Capo 3')
+    expect(summary.textContent).toContain('84 BPM')
+    expect(summary.textContent).toContain('6/8')
+  })
+
+  it('saves edited Title, Artist, Composer, Tags, and lyrics via Save Song', async () => {
+    const saveContentVersion = jest
+      .fn()
+      .mockResolvedValue({ success: true, data: { versionId: 'ver-99' } })
+    const { listModels: saveListModels } = installBaseMockApi({ saveContentVersion })
+    const onSave = jest.fn().mockResolvedValue(undefined)
+
+    render(<SongEditor song={null} onSave={onSave} onCancel={jest.fn()} />)
+    await waitFor(() => expect(saveListModels).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByLabelText('Title *'), {
+      target: { value: 'Great Is Thy Faithfulness' }
+    })
+    fireEvent.change(screen.getByLabelText('Artist'), { target: { value: 'Thomas Chisholm' } })
+    fireEvent.change(screen.getByLabelText('Composer'), { target: { value: 'William Runyan' } })
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), {
+      target: { value: 'Hymn, Classic' }
+    })
+
+    const textarea = screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement
+    fireEvent.change(textarea, {
+      target: { value: '[verse]\nMorning by morning new mercies I see' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply lyrics' }))
+    fireEvent.click(screen.getByRole('button', { name: /Save Song/i }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(saveContentVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Great Is Thy Faithfulness',
+        artist: 'Thomas Chisholm',
+        composer: 'William Runyan',
+        tags: ['Hymn', 'Classic'],
+        createIfMissing: true
+      })
+    )
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Great Is Thy Faithfulness',
+        artist: 'Thomas Chisholm',
+        composer: 'William Runyan'
+      }),
+      ['Hymn', 'Classic'],
+      expect.objectContaining({ usedContentVersion: true, versionId: 'ver-99' })
+    )
+  })
+
+  it('supports header and imperative ref undo/redo while keeping bulkLyricsDraft in sync', async () => {
+    const editorRef = createRef<SongEditorRef>()
+    render(<SongEditor ref={editorRef} song={null} onSave={jest.fn()} onCancel={jest.fn()} />)
+    await waitFor(() => expect(listModels).toHaveBeenCalled())
+
+    const undoBtn = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement
+    const redoBtn = screen.getByRole('button', { name: 'Redo' }) as HTMLButtonElement
+    const textarea = screen.getByLabelText('Bulk lyrics paste field') as HTMLTextAreaElement
+
+    expect(undoBtn.disabled).toBe(true)
+
+    fireEvent.change(textarea, { target: { value: '[verse]\nLine one\nLine two' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply lyrics' }))
+    expect(screen.getByLabelText('Verse 1 section')).toBeTruthy()
+    expect(undoBtn.disabled).toBe(false)
+
+    // Imperative ref undo + redo syncs bulkLyricsDraft
+    let didUndo = false
+    act(() => {
+      didUndo = editorRef.current?.undo() ?? false
+    })
+    expect(didUndo).toBe(true)
+    expect(textarea.value).toBe('')
+    expect(screen.queryByLabelText('Verse 1 section')).toBeNull()
+
+    let didRedo = false
+    act(() => {
+      didRedo = editorRef.current?.redo() ?? false
+    })
+    expect(didRedo).toBe(true)
+    expect(textarea.value).toContain('Line one')
+    expect(screen.getByLabelText('Verse 1 section')).toBeTruthy()
+
+    // Header button undo + redo
+    fireEvent.click(undoBtn)
+    expect(textarea.value).toBe('')
+    expect(redoBtn.disabled).toBe(false)
+
+    fireEvent.click(redoBtn)
+    expect(textarea.value).toContain('Line one')
+  })
+
+  it('shows collapsed summary badges when a loaded song has stage key/tempo metadata set', async () => {
+    const structure = buildPersistedStructureFromLyrics({
+      songId: 'song-1',
+      lyrics: 'Amazing grace\nHow sweet the sound',
+      verseArrangement: null
+    })
+    structure.version.meta = {
+      originalKey: 'G',
+      defaultKey: 'A',
+      tempoBpm: 72,
+      timeSignature: '4/4'
+    }
+
+    const { listModels: songListModels } = installBaseMockApi({
+      getStructure: jest.fn().mockResolvedValue({ success: true, data: structure })
+    })
+
+    const song: SongWithTags = {
+      id: 'song-1',
+      title: 'Amazing Grace',
+      artist: 'John Newton',
+      composer: null,
+      lyrics: 'Amazing grace\nHow sweet the sound',
+      verseArrangement: null,
+      isFavorite: false,
+      usageCount: 0,
+      lastUsedAt: null,
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      tags: []
+    }
+
+    render(<SongEditor song={song} onSave={jest.fn()} onCancel={jest.fn()} />)
+
+    await waitFor(() => {
+      expect(songListModels).toHaveBeenCalled()
+      expect(screen.getByText('Key: A')).toBeTruthy()
+    })
+    expect(screen.getByText('72 BPM')).toBeTruthy()
+    expect(screen.getByText('4/4')).toBeTruthy()
+  })
+})

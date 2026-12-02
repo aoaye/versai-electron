@@ -39,10 +39,7 @@ import {
   type PersistedSongStructure
 } from '../../../../shared/songModel'
 import { ARRANGEMENT_CODE } from '../../../../shared/lyrics/parseLyricsIntoSections'
-import {
-  isSlmRuntimeInstalledAndActive,
-  isSongAuthoringTaskEnabled
-} from '../../../../shared/structuredGeneration/modelCapabilities'
+import { isSongAuthoringTaskEnabled } from '../../../../shared/structuredGeneration/modelCapabilities'
 import type { StructuredGenerationModelSnapshot } from '../../../../shared/structuredGeneration/ipcTypes'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope'
 import type { KeyboardScopeHandlers } from '../../keyboard/scope'
@@ -124,6 +121,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     const [bulkLyricsDraft, setBulkLyricsDraft] = useState('')
     const [bulkDraftSyncEpoch, setBulkDraftSyncEpoch] = useState(0)
     const bulkTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+    const bulkToolbarTargetRef = useRef(false)
     const [slmSnapshot, setSlmSnapshot] = useState<StructuredGenerationModelSnapshot | null>(null)
 
     useEffect(() => {
@@ -150,11 +148,12 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
       }
     }, [])
 
-    const slmReady = isSlmRuntimeInstalledAndActive(slmSnapshot)
     const canStructureLyrics = isSongAuthoringTaskEnabled(slmSnapshot, 'lyric-formatting')
     const canCoachProjection = isSongAuthoringTaskEnabled(slmSnapshot, 'slide-grouping')
     const canCheckAnomalies = isSongAuthoringTaskEnabled(slmSnapshot, 'anomaly-classification')
     const canSuggestThemes = isSongAuthoringTaskEnabled(slmSnapshot, 'taxonomy-suggestion')
+    const hasAnyAiTool =
+      canStructureLyrics || canCoachProjection || canCheckAnomalies || canSuggestThemes
 
     const doc = history.document
     const structureProposal = useLyricStructureProposal(doc)
@@ -324,11 +323,13 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         undo: () => {
           if (!history.canUndo) return false
           history.undo()
+          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         redo: () => {
           if (!history.canRedo) return false
           history.redo()
+          setBulkDraftSyncEpoch((n) => n + 1)
           return true
         },
         isDirty: () => history.isDirty,
@@ -403,6 +404,7 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
     }
 
     const applyBulkLyrics = useCallback(() => {
+      bulkToolbarTargetRef.current = false
       const result = history.dispatch({
         type: 'apply_bulk_lyrics',
         lyrics: bulkLyricsDraft,
@@ -445,6 +447,25 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
         })
       },
       [bulkLyricsDraft]
+    )
+
+    const handleSectionToolbarClick = useCallback(
+      (sectionType: SongSectionType) => {
+        if (document.activeElement === bulkTextareaRef.current || bulkToolbarTargetRef.current) {
+          insertSectionMarker(sectionType)
+          return
+        }
+        const wasSynced = bulkLyricsDraft === (doc.projectedLyrics ?? '')
+        history.dispatch({
+          type: 'insert_section',
+          sectionType,
+          content: ''
+        })
+        if (wasSynced) {
+          setBulkDraftSyncEpoch((n) => n + 1)
+        }
+      },
+      [bulkLyricsDraft, doc.projectedLyrics, history, insertSectionMarker]
     )
 
     if (isLoading) {
@@ -559,115 +580,257 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
           }}
         />
 
-        <div {...editorScope} className="flex flex-col h-full bg-background overflow-hidden">
+        <div
+          {...editorScope}
+          className="@container flex flex-col h-full bg-background overflow-hidden"
+        >
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault()
               void handleSave()
             }}
-            className="flex-1 overflow-y-auto p-lg flex flex-col gap-md"
+            className="flex flex-col flex-1 min-h-0 overflow-hidden"
           >
-            {error && (
-              <div className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md">
-                {error}
+            <div
+              data-testid="song-editor-header"
+              className="shrink-0 border-b border-border-subtle bg-background px-lg py-sm flex flex-col gap-xs"
+            >
+              <div className="flex flex-wrap items-end justify-between gap-sm">
+                <div className="flex-1 min-w-[180px]">
+                  <Input
+                    label="Title *"
+                    inputSize="sm"
+                    value={doc.title}
+                    onChange={(e) => history.dispatch({ type: 'set_title', title: e.target.value })}
+                    placeholder="e.g. Amazing Grace"
+                    required
+                    id="song-title-input"
+                  />
+                </div>
+                <div className="flex items-center gap-xs shrink-0 flex-wrap">
+                  <div className="flex items-center gap-2xs">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Undo"
+                      disabled={!history.canUndo}
+                      onClick={() => {
+                        history.undo()
+                        setBulkDraftSyncEpoch((n) => n + 1)
+                      }}
+                    >
+                      <ArrowCounterClockwise size={14} />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Redo"
+                      disabled={!history.canRedo}
+                      onClick={() => {
+                        history.redo()
+                        setBulkDraftSyncEpoch((n) => n + 1)
+                      }}
+                    >
+                      <ArrowClockwise size={14} />
+                    </Button>
+                  </div>
+                  {song && onDelete ? (
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      isLoading={isDeleting}
+                      disabled={isSaving}
+                      onClick={() => void handleDeleteClick()}
+                      leftIcon={<Trash size={12} weight="bold" />}
+                    >
+                      Delete Song
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={onCancel}
+                    disabled={isSaving || isDeleting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    isLoading={isSaving}
+                    disabled={isDeleting}
+                    leftIcon={<FloppyDisk size={12} weight="bold" />}
+                  >
+                    Save Song
+                  </Button>
+                </div>
               </div>
-            )}
 
-            {history.lastConflicts.length > 0 && (
-              <div
-                className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
-                role="status"
-              >
-                Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
-                Remove or relocate the chord before deleting that lyric span.
+              <div className="grid grid-cols-1 @[420px]:grid-cols-3 items-end gap-xs">
+                <Input
+                  label="Artist"
+                  inputSize="sm"
+                  value={doc.artist ?? ''}
+                  onChange={(e) =>
+                    history.dispatch({ type: 'set_artist', artist: e.target.value || null })
+                  }
+                  placeholder="e.g. John Newton"
+                  id="song-artist-input"
+                />
+                <Input
+                  label="Composer"
+                  inputSize="sm"
+                  value={doc.composer ?? ''}
+                  onChange={(e) =>
+                    history.dispatch({ type: 'set_composer', composer: e.target.value || null })
+                  }
+                  placeholder="e.g. Traditional"
+                  id="song-composer-input"
+                />
+                <Input
+                  label="Tags (comma-separated)"
+                  inputSize="sm"
+                  value={doc.tags.join(', ')}
+                  onChange={(e) =>
+                    history.dispatch({
+                      type: 'set_tags',
+                      tags: e.target.value
+                        .split(',')
+                        .map((t) => t.trim())
+                        .filter(Boolean)
+                    })
+                  }
+                  placeholder="e.g. Hymn, Worship, Grace"
+                  id="song-tags-input"
+                />
               </div>
-            )}
 
-            {movingChordId && (
-              <div
-                className="p-sm bg-action-primary/10 border border-action-primary/30 text-action-primary text-xs rounded-md"
-                role="status"
-              >
-                Move mode: click a lyric caret position to place the chord. Press Esc or the ↦
-                button again to cancel.
-              </div>
-            )}
-
-            <SongMusicControls
-              document={doc}
-              projection={projection}
-              onDispatch={(cmd) => history.dispatch(cmd)}
-              onProjectionChange={setProjection}
-            />
-
-            <div className="flex items-center justify-between gap-sm">
-              <div className="flex items-center gap-xs">
-                <span className="text-xs font-semibold text-text-secondary">
-                  Lyrics &amp; chords
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setHelpOpen(true)}
-                  className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted"
-                  title="Open lyrics editor guide"
+              {error ? (
+                <div
+                  className="p-sm bg-red-500/10 border border-red-500/30 text-red-500 text-xs rounded-md"
+                  role="alert"
                 >
-                  <BookOpen size={13} weight="bold" />
-                  How to use
-                </Button>
-              </div>
-              <div className="flex items-center gap-2xs">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Undo"
-                  disabled={!history.canUndo}
-                  onClick={() => {
-                    history.undo()
-                    setBulkDraftSyncEpoch((n) => n + 1)
-                  }}
+                  {error}
+                </div>
+              ) : null}
+
+              {history.lastConflicts.length > 0 ? (
+                <div
+                  className="p-sm bg-amber-500/10 border border-amber-500/30 text-amber-600 text-xs rounded-md"
+                  role="status"
                 >
-                  <ArrowCounterClockwise size={14} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Redo"
-                  disabled={!history.canRedo}
-                  onClick={() => {
-                    history.redo()
-                    setBulkDraftSyncEpoch((n) => n + 1)
-                  }}
+                  Chord anchor conflict: {history.lastConflicts.map((c) => c.reason).join('; ')}.
+                  Remove or relocate the chord before deleting that lyric span.
+                </div>
+              ) : null}
+
+              {movingChordId ? (
+                <div
+                  className="p-sm bg-action-primary/10 border border-action-primary/30 text-action-primary text-xs rounded-md"
+                  role="status"
                 >
-                  <ArrowClockwise size={14} />
-                </Button>
-              </div>
+                  Move mode: click a lyric caret position to place the chord. Press Esc or the ↦
+                  button again to cancel.
+                </div>
+              ) : null}
             </div>
 
-            <div className="flex flex-col gap-sm rounded-md border border-border-subtle p-sm">
+            <div
+              data-testid="song-editor-body"
+              className="flex-1 min-h-0 overflow-y-auto px-lg py-md flex flex-col gap-md"
+            >
               <div className="flex items-center justify-between gap-sm flex-wrap">
-                <span className="text-xs font-semibold text-text-secondary">Bulk lyrics</span>
-                <div className="flex flex-wrap gap-2xs items-center">
+                <div className="flex items-center gap-xs">
+                  <span className="text-xs font-semibold text-text-secondary">
+                    Lyrics &amp; chords
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setHelpOpen(true)}
+                    className="h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-xs text-[10px] text-text-muted"
+                    title="Open lyrics editor guide"
+                  >
+                    <BookOpen size={13} weight="bold" />
+                    How to use
+                  </Button>
+                </div>
+                <div
+                  className="flex flex-wrap gap-2xs items-center"
+                  role="toolbar"
+                  aria-label="Insert section markers"
+                  data-testid="section-marker-toolbar"
+                  onBlur={(e) => {
+                    const next = e.relatedTarget as HTMLElement | null
+                    if (next !== bulkTextareaRef.current && !e.currentTarget.contains(next)) {
+                      bulkToolbarTargetRef.current = false
+                    }
+                  }}
+                >
                   {SECTION_OPTIONS.map((opt) => (
                     <Button
-                      key={`bulk-${opt.type}`}
+                      key={opt.type}
                       type="button"
                       variant="ghost"
                       size="sm"
                       className={`h-auto min-h-0 text-[10px] ${opt.color}`}
-                      onClick={() => insertSectionMarker(opt.type)}
+                      title={`Insert [${opt.type}] marker when editing Bulk lyrics, or add a ${SECTION_TYPE_LABELS[opt.type]} section`}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleSectionToolbarClick(opt.type)}
                     >
-                      [{opt.type}]
+                      + {SECTION_TYPE_LABELS[opt.type]}
                     </Button>
                   ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-sm rounded-md border border-border-subtle p-sm">
+                <div className="flex items-center justify-between gap-sm flex-wrap">
+                  <span className="text-xs font-semibold text-text-secondary">Bulk lyrics</span>
+                </div>
+                <Textarea
+                  ref={bulkTextareaRef}
+                  aria-label="Bulk lyrics paste field"
+                  className="min-h-[140px] font-mono text-xs"
+                  placeholder={
+                    'Paste a full lyric sheet here, optionally with [verse] / [chorus] markers.\nThen click Apply lyrics (or Ctrl/Cmd+Enter).'
+                  }
+                  value={bulkLyricsDraft}
+                  onFocus={() => {
+                    bulkToolbarTargetRef.current = true
+                  }}
+                  onBlur={(e) => {
+                    const next = e.relatedTarget as HTMLElement | null
+                    if (!next?.closest('[data-testid="section-marker-toolbar"]')) {
+                      bulkToolbarTargetRef.current = false
+                    }
+                  }}
+                  onChange={(e) => setBulkLyricsDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault()
+                      applyBulkLyrics()
+                    }
+                  }}
+                />
+                <div className="flex items-center justify-between gap-sm flex-wrap">
+                  <p className="text-[10px] text-text-muted flex-1 min-w-[200px]">
+                    Markers and blank lines shape sections. Chord authoring below stays available
+                    after Apply; rewriting a chorded song may ask before removing conflicting
+                    chords.
+                  </p>
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className="h-auto min-h-0 text-[10px]"
+                    className="h-auto min-h-0 text-[10px] shrink-0"
                     onClick={applyBulkLyrics}
                     title="Apply bulk lyrics into sections (Ctrl/Cmd+Enter)"
                   >
@@ -675,475 +838,348 @@ export const SongEditor = forwardRef<SongEditorRef, SongEditorProps>(
                   </Button>
                 </div>
               </div>
-              <Textarea
-                ref={bulkTextareaRef}
-                aria-label="Bulk lyrics paste field"
-                className="min-h-[140px] font-mono text-xs"
-                placeholder={
-                  'Paste a full lyric sheet here, optionally with [verse] / [chorus] markers.\nThen click Apply lyrics (or Ctrl/Cmd+Enter).'
-                }
-                value={bulkLyricsDraft}
-                onChange={(e) => setBulkLyricsDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                    e.preventDefault()
-                    applyBulkLyrics()
-                  }
-                }}
-              />
-              <p className="text-[10px] text-text-muted">
-                Markers and blank lines shape sections. Chord authoring below stays available after
-                Apply; rewriting a chorded song may ask before removing conflicting chords.
-              </p>
-            </div>
 
-            <div className="flex flex-wrap gap-xs items-center">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-auto min-h-0 text-[10px]"
-                disabled={!canStructureLyrics}
-                title={
-                  canStructureLyrics
-                    ? 'Propose verse/chorus structure with Local AI Assistant'
-                    : slmReady
-                      ? 'Requires Qwen3-1.7B in Settings → General → Local AI Assistant'
-                      : 'Install Local AI Assistant in Settings to enable'
-                }
-                isLoading={structureProposal.state.phase === 'running'}
-                leftIcon={<Sparkle size={12} weight="bold" />}
-                onClick={() => void structureProposal.runStructure()}
-              >
-                Structure lyrics
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-auto min-h-0 text-[10px]"
-                disabled={!canCoachProjection}
-                title={
-                  canCoachProjection
-                    ? 'Coach slide breaks with Local AI Assistant'
-                    : slmReady
-                      ? 'Requires Qwen3-1.7B in Settings → General → Local AI Assistant'
-                      : 'Install Local AI Assistant in Settings to enable'
-                }
-                isLoading={slideGroupingProposal.state.phase === 'running'}
-                leftIcon={<Sparkle size={12} weight="bold" />}
-                onClick={() => void slideGroupingProposal.runCoach()}
-              >
-                Coach projection
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-auto min-h-0 text-[10px]"
-                disabled={!canCheckAnomalies}
-                title={
-                  canCheckAnomalies
-                    ? 'Check lyric anomalies with Local AI Assistant'
-                    : 'Install Local AI Assistant in Settings to enable'
-                }
-                isLoading={anomalyReview.state.phase === 'running'}
-                leftIcon={<Sparkle size={12} weight="bold" />}
-                onClick={() => void anomalyReview.runScan()}
-              >
-                Check anomalies
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className="h-auto min-h-0 text-[10px]"
-                disabled={!canSuggestThemes}
-                title={
-                  canSuggestThemes
-                    ? 'Suggest song themes with Local AI Assistant'
-                    : 'Install Local AI Assistant in Settings to enable'
-                }
-                isLoading={taxonomySuggestion.state.phase === 'running'}
-                leftIcon={<Sparkle size={12} weight="bold" />}
-                onClick={() => void taxonomySuggestion.runSuggest()}
-              >
-                Suggest themes
-              </Button>
-              {!slmReady ? (
-                <span className="text-[10px] text-text-muted">
-                  Install Local AI Assistant in Settings to enable AI tools.
-                </span>
-              ) : null}
-              {SECTION_OPTIONS.map((opt) => (
-                <Button
-                  key={opt.type}
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={`h-auto min-h-0 text-[10px] ${opt.color}`}
-                  onClick={() =>
-                    history.dispatch({
-                      type: 'insert_section',
-                      sectionType: opt.type,
-                      content: ''
-                    })
-                  }
+              {hasAnyAiTool ? (
+                <div
+                  className="flex flex-wrap gap-xs items-center"
+                  data-testid="song-editor-ai-tools"
                 >
-                  + {SECTION_TYPE_LABELS[opt.type]}
-                </Button>
-              ))}
-            </div>
-
-            <div className="flex flex-col gap-md min-h-[240px]">
-              {orderedOccurrences.length === 0 && (
-                <p className="text-xs text-text-muted italic">
-                  No sections yet. Paste into Bulk lyrics and Apply, or add a verse/chorus below to
-                  author line-by-line with chords.
-                </p>
-              )}
-
-              {orderedOccurrences.map((occ) => {
-                const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
-                if (!def) return null
-                const sharedCount = doc.structure.occurrences.filter(
-                  (o) => o.definitionId === def.id
-                ).length
-                const lines = doc.structure.lines
-                  .filter((l) => l.definitionId === def.id)
-                  .sort((a, b) => a.ordinal - b.ordinal)
-
-                return (
-                  <section
-                    key={occ.id}
-                    className="rounded-md border border-border-subtle p-sm flex flex-col gap-sm"
-                    aria-label={`${def.label || def.type} section`}
-                  >
-                    <div className="flex items-center justify-between gap-sm">
-                      <span
-                        className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
-                      >
-                        {ARRANGEMENT_CODE[def.type]}
-                        {occ.position + 1} · {def.label || SECTION_TYPE_LABELS[def.type]}
-                      </span>
-                      {sharedCount > 1 && (
-                        <span className="text-[10px] text-amber-600">
-                          Shared definition — edits apply to all {sharedCount} occurrences
-                        </span>
-                      )}
-                    </div>
-
-                    {lines.map((line) => {
-                      const lineChords = projectedChords
-                        .filter((c) => c.lineId === line.id)
-                        .map((c) => {
-                          const event = doc.structure.chords.find((ch) => ch.id === c.chordId)
-                          return { ...c, event }
-                        })
-                        .filter((c) => c.event)
-
-                      return (
-                        <div key={line.id} className="flex flex-col gap-2xs">
-                          <div
-                            className="relative min-h-[22px] font-mono text-xs text-action-primary"
-                            aria-label={`Chords for line: ${line.displayText || 'empty'}`}
-                          >
-                            {lineChords.map(({ chordId, rendered, event }) => {
-                              const offset =
-                                event!.anchor.kind === 'lyric_range' ? event!.anchor.startOffset : 0
-                              const sourceToken = event!.chord.sourceToken
-                              const isMoving = movingChordId === chordId
-                              return (
-                                <span
-                                  key={chordId}
-                                  className="absolute top-0 inline-flex items-center gap-2xs"
-                                  style={{ left: `${Math.min(offset, 40) * 0.6}rem` }}
-                                >
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className={`h-auto min-h-0 px-2xs py-0 text-[11px] font-bold ${
-                                      isMoving ? 'ring-1 ring-action-primary' : ''
-                                    }`}
-                                    aria-label={`Edit chord ${sourceToken} (showing ${rendered})`}
-                                    title={`Concert: ${sourceToken}${
-                                      rendered !== sourceToken ? ` · display: ${rendered}` : ''
-                                    }`}
-                                    onClick={() => {
-                                      const next = window.prompt(
-                                        'Edit concert chord symbol (empty to delete)',
-                                        sourceToken
-                                      )
-                                      if (next === null) return
-                                      if (!next.trim()) {
-                                        history.dispatch({ type: 'delete_chord', chordId })
-                                      } else {
-                                        history.dispatch({
-                                          type: 'update_chord_token',
-                                          chordId,
-                                          sourceToken: next.trim()
-                                        })
-                                      }
-                                    }}
-                                  >
-                                    {rendered}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-auto min-h-0 px-2xs py-0 text-[9px]"
-                                    aria-label={`Move chord ${sourceToken}`}
-                                    aria-pressed={isMoving}
-                                    title={
-                                      isMoving
-                                        ? 'Click a lyric position to place this chord'
-                                        : 'Move chord to a new lyric position'
-                                    }
-                                    onClick={() =>
-                                      setMovingChordId((current) =>
-                                        current === chordId ? null : chordId
-                                      )
-                                    }
-                                  >
-                                    ↦
-                                  </Button>
-                                </span>
-                              )
-                            })}
-                            {chordDraft?.lineId === line.id && (
-                              <Input
-                                autoFocus
-                                aria-label="New chord symbol"
-                                className="absolute top-0 h-5 w-16 text-[11px]"
-                                style={{ left: `${Math.min(chordDraft.offset, 40) * 0.6}rem` }}
-                                value={chordDraft.token}
-                                onChange={(e) =>
-                                  setChordDraft({ ...chordDraft, token: e.target.value })
-                                }
-                                onBlur={commitChordDraft}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault()
-                                    commitChordDraft()
-                                  }
-                                  if (e.key === 'Escape') setChordDraft(null)
-                                }}
-                              />
-                            )}
-                          </div>
-                          <div className="flex gap-xs items-center">
-                            <Input
-                              aria-label={`Lyric line ${line.ordinal + 1}`}
-                              className="flex-1 h-8"
-                              value={line.displayText}
-                              onChange={(e) => {
-                                const result = history.dispatch({
-                                  type: 'replace_line_text',
-                                  lineId: line.id,
-                                  displayText: e.target.value,
-                                  resolveConflicts: 'block'
-                                })
-                                if (result.conflicts.length > 0) {
-                                  const remove = window.confirm(
-                                    'This edit conflicts with chord anchors. Remove conflicting chords and continue?'
-                                  )
-                                  if (remove) {
-                                    history.dispatch({
-                                      type: 'replace_line_text',
-                                      lineId: line.id,
-                                      displayText: e.target.value,
-                                      resolveConflicts: 'remove'
-                                    })
-                                  }
-                                }
-                              }}
-                              onClick={(e) => {
-                                const offset = (e.target as HTMLInputElement).selectionStart ?? 0
-                                if (movingChordId) {
-                                  history.dispatch({
-                                    type: 'move_chord_anchor',
-                                    chordId: movingChordId,
-                                    lineId: line.id,
-                                    anchor: {
-                                      kind: 'lyric_range',
-                                      startOffset: offset,
-                                      endOffset: offset
-                                    }
-                                  })
-                                  setMovingChordId(null)
-                                  return
-                                }
-                                if (e.altKey) {
-                                  setChordDraft({ lineId: line.id, offset, token: '' })
-                                }
-                              }}
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label="Add chord at caret"
-                              title="Add chord (or Alt+click the lyric)"
-                              onClick={() => {
-                                const el = document.activeElement
-                                let offset = line.displayText.length
-                                if (el instanceof HTMLInputElement) {
-                                  offset = el.selectionStart ?? offset
-                                }
-                                setChordDraft({ lineId: line.id, offset, token: '' })
-                              }}
-                            >
-                              +♪
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              aria-label="Delete line"
-                              onClick={() =>
-                                history.dispatch({ type: 'delete_line', lineId: line.id })
-                              }
-                            >
-                              ×
-                            </Button>
-                          </div>
-                        </div>
-                      )
-                    })}
-
+                  {canStructureLyrics ? (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="secondary"
                       size="sm"
-                      className="self-start text-[10px]"
-                      onClick={() =>
-                        history.dispatch({
-                          type: 'insert_line',
-                          definitionId: def.id,
-                          displayText: ''
-                        })
-                      }
+                      className="h-auto min-h-0 text-[10px]"
+                      title="Propose verse/chorus structure with Local AI Assistant"
+                      isLoading={structureProposal.state.phase === 'running'}
+                      leftIcon={<Sparkle size={12} weight="bold" />}
+                      onClick={() => void structureProposal.runStructure()}
                     >
-                      + Line
+                      Structure lyrics
                     </Button>
-                  </section>
-                )
-              })}
-            </div>
+                  ) : null}
+                  {canCoachProjection ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-auto min-h-0 text-[10px]"
+                      title="Coach slide breaks with Local AI Assistant"
+                      isLoading={slideGroupingProposal.state.phase === 'running'}
+                      leftIcon={<Sparkle size={12} weight="bold" />}
+                      onClick={() => void slideGroupingProposal.runCoach()}
+                    >
+                      Coach projection
+                    </Button>
+                  ) : null}
+                  {canCheckAnomalies ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-auto min-h-0 text-[10px]"
+                      title="Check lyric anomalies with Local AI Assistant"
+                      isLoading={anomalyReview.state.phase === 'running'}
+                      leftIcon={<Sparkle size={12} weight="bold" />}
+                      onClick={() => void anomalyReview.runScan()}
+                    >
+                      Check anomalies
+                    </Button>
+                  ) : null}
+                  {canSuggestThemes ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-auto min-h-0 text-[10px]"
+                      title="Suggest song themes with Local AI Assistant"
+                      isLoading={taxonomySuggestion.state.phase === 'running'}
+                      leftIcon={<Sparkle size={12} weight="bold" />}
+                      onClick={() => void taxonomySuggestion.runSuggest()}
+                    >
+                      Suggest themes
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
 
-            <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
-              {orderedOccurrences.length > 0 ? (
-                <>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0">
-                    Structure
-                  </span>
-                  {orderedOccurrences.map((occ, i) => {
-                    const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
-                    if (!def) return null
-                    return (
-                      <React.Fragment key={occ.id}>
-                        {i > 0 && <span className="text-text-muted/40 text-[10px]">·</span>}
+              <div
+                className={`flex flex-col gap-md ${
+                  orderedOccurrences.length > 0 ? 'min-h-[240px]' : ''
+                }`}
+              >
+                {orderedOccurrences.length === 0 && (
+                  <p className="text-xs text-text-muted italic">
+                    No sections yet. Paste into Bulk lyrics and click Apply lyrics, or use the
+                    toolbar above to add a verse/chorus for line-by-line chord authoring.
+                  </p>
+                )}
+
+                {orderedOccurrences.map((occ) => {
+                  const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
+                  if (!def) return null
+                  const sharedCount = doc.structure.occurrences.filter(
+                    (o) => o.definitionId === def.id
+                  ).length
+                  const lines = doc.structure.lines
+                    .filter((l) => l.definitionId === def.id)
+                    .sort((a, b) => a.ordinal - b.ordinal)
+
+                  return (
+                    <section
+                      key={occ.id}
+                      className="rounded-md border border-border-subtle p-sm flex flex-col gap-sm"
+                      aria-label={`${def.label || def.type} section`}
+                    >
+                      <div className="flex items-center justify-between gap-sm">
                         <span
                           className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
                         >
                           {ARRANGEMENT_CODE[def.type]}
-                          {i + 1}
+                          {occ.position + 1} · {def.label || SECTION_TYPE_LABELS[def.type]}
                         </span>
-                      </React.Fragment>
-                    )
-                  })}
-                </>
-              ) : (
-                <span className="text-[9px] text-text-muted/50 italic">No sections yet</span>
-              )}
-            </div>
+                        {sharedCount > 1 && (
+                          <span className="text-[10px] text-amber-600">
+                            Shared definition — edits apply to all {sharedCount} occurrences
+                          </span>
+                        )}
+                      </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-md shrink-0">
-              <Input
-                label="Title *"
-                value={doc.title}
-                onChange={(e) => history.dispatch({ type: 'set_title', title: e.target.value })}
-                placeholder="e.g. Amazing Grace"
-                required
-                id="song-title-input"
-              />
-              <Input
-                label="Artist"
-                value={doc.artist ?? ''}
-                onChange={(e) =>
-                  history.dispatch({ type: 'set_artist', artist: e.target.value || null })
-                }
-                placeholder="e.g. John Newton"
-                id="song-artist-input"
-              />
-            </div>
+                      {lines.map((line) => {
+                        const lineChords = projectedChords
+                          .filter((c) => c.lineId === line.id)
+                          .map((c) => {
+                            const event = doc.structure.chords.find((ch) => ch.id === c.chordId)
+                            return { ...c, event }
+                          })
+                          .filter((c) => c.event)
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-md shrink-0">
-              <Input
-                label="Composer"
-                value={doc.composer ?? ''}
-                onChange={(e) =>
-                  history.dispatch({ type: 'set_composer', composer: e.target.value || null })
-                }
-                placeholder="e.g. Traditional"
-                id="song-composer-input"
-              />
-              <Input
-                label="Tags (comma-separated)"
-                value={doc.tags.join(', ')}
-                onChange={(e) =>
-                  history.dispatch({
-                    type: 'set_tags',
-                    tags: e.target.value
-                      .split(',')
-                      .map((t) => t.trim())
-                      .filter(Boolean)
-                  })
-                }
-                placeholder="e.g. Hymn, Worship, Grace"
-                id="song-tags-input"
-              />
-            </div>
+                        return (
+                          <div key={line.id} className="flex flex-col gap-2xs">
+                            <div
+                              className="relative min-h-[22px] font-mono text-xs text-action-primary"
+                              aria-label={`Chords for line: ${line.displayText || 'empty'}`}
+                            >
+                              {lineChords.map(({ chordId, rendered, event }) => {
+                                const offset =
+                                  event!.anchor.kind === 'lyric_range'
+                                    ? event!.anchor.startOffset
+                                    : 0
+                                const sourceToken = event!.chord.sourceToken
+                                const isMoving = movingChordId === chordId
+                                return (
+                                  <span
+                                    key={chordId}
+                                    className="absolute top-0 inline-flex items-center gap-2xs"
+                                    style={{ left: `${Math.min(offset, 40) * 0.6}rem` }}
+                                  >
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className={`h-auto min-h-0 px-2xs py-0 text-[11px] font-bold ${
+                                        isMoving ? 'ring-1 ring-action-primary' : ''
+                                      }`}
+                                      aria-label={`Edit chord ${sourceToken} (showing ${rendered})`}
+                                      title={`Concert: ${sourceToken}${
+                                        rendered !== sourceToken ? ` · display: ${rendered}` : ''
+                                      }`}
+                                      onClick={() => {
+                                        const next = window.prompt(
+                                          'Edit concert chord symbol (empty to delete)',
+                                          sourceToken
+                                        )
+                                        if (next === null) return
+                                        if (!next.trim()) {
+                                          history.dispatch({ type: 'delete_chord', chordId })
+                                        } else {
+                                          history.dispatch({
+                                            type: 'update_chord_token',
+                                            chordId,
+                                            sourceToken: next.trim()
+                                          })
+                                        }
+                                      }}
+                                    >
+                                      {rendered}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-auto min-h-0 px-2xs py-0 text-[9px]"
+                                      aria-label={`Move chord ${sourceToken}`}
+                                      aria-pressed={isMoving}
+                                      title={
+                                        isMoving
+                                          ? 'Click a lyric position to place this chord'
+                                          : 'Move chord to a new lyric position'
+                                      }
+                                      onClick={() =>
+                                        setMovingChordId((current) =>
+                                          current === chordId ? null : chordId
+                                        )
+                                      }
+                                    >
+                                      ↦
+                                    </Button>
+                                  </span>
+                                )
+                              })}
+                              {chordDraft?.lineId === line.id && (
+                                <Input
+                                  autoFocus
+                                  aria-label="New chord symbol"
+                                  className="absolute top-0 h-5 w-16 text-[11px]"
+                                  style={{ left: `${Math.min(chordDraft.offset, 40) * 0.6}rem` }}
+                                  value={chordDraft.token}
+                                  onChange={(e) =>
+                                    setChordDraft({ ...chordDraft, token: e.target.value })
+                                  }
+                                  onBlur={commitChordDraft}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault()
+                                      commitChordDraft()
+                                    }
+                                    if (e.key === 'Escape') setChordDraft(null)
+                                  }}
+                                />
+                              )}
+                            </div>
+                            <div className="flex gap-xs items-center">
+                              <Input
+                                aria-label={`Lyric line ${line.ordinal + 1}`}
+                                className="flex-1 h-8"
+                                value={line.displayText}
+                                onChange={(e) => {
+                                  const result = history.dispatch({
+                                    type: 'replace_line_text',
+                                    lineId: line.id,
+                                    displayText: e.target.value,
+                                    resolveConflicts: 'block'
+                                  })
+                                  if (result.conflicts.length > 0) {
+                                    const remove = window.confirm(
+                                      'This edit conflicts with chord anchors. Remove conflicting chords and continue?'
+                                    )
+                                    if (remove) {
+                                      history.dispatch({
+                                        type: 'replace_line_text',
+                                        lineId: line.id,
+                                        displayText: e.target.value,
+                                        resolveConflicts: 'remove'
+                                      })
+                                    }
+                                  }
+                                }}
+                                onClick={(e) => {
+                                  const offset = (e.target as HTMLInputElement).selectionStart ?? 0
+                                  if (movingChordId) {
+                                    history.dispatch({
+                                      type: 'move_chord_anchor',
+                                      chordId: movingChordId,
+                                      lineId: line.id,
+                                      anchor: {
+                                        kind: 'lyric_range',
+                                        startOffset: offset,
+                                        endOffset: offset
+                                      }
+                                    })
+                                    setMovingChordId(null)
+                                    return
+                                  }
+                                  if (e.altKey) {
+                                    setChordDraft({ lineId: line.id, offset, token: '' })
+                                  }
+                                }}
+                              />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label="Add chord at caret"
+                                title="Add chord (or Alt+click the lyric)"
+                                onClick={() => {
+                                  const el = document.activeElement
+                                  let offset = line.displayText.length
+                                  if (el instanceof HTMLInputElement) {
+                                    offset = el.selectionStart ?? offset
+                                  }
+                                  setChordDraft({ lineId: line.id, offset, token: '' })
+                                }}
+                              >
+                                +♪
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label="Delete line"
+                                onClick={() =>
+                                  history.dispatch({ type: 'delete_line', lineId: line.id })
+                                }
+                              >
+                                ×
+                              </Button>
+                            </div>
+                          </div>
+                        )
+                      })}
 
-            <div className="border-t border-border-subtle pt-md flex items-center justify-between shrink-0">
-              <div>
-                {song && onDelete && (
-                  <Button
-                    type="button"
-                    variant="danger"
-                    size="sm"
-                    isLoading={isDeleting}
-                    disabled={isSaving}
-                    onClick={() => void handleDeleteClick()}
-                    leftIcon={<Trash size={12} weight="bold" />}
-                  >
-                    Delete Song
-                  </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="self-start text-[10px]"
+                        onClick={() =>
+                          history.dispatch({
+                            type: 'insert_line',
+                            definitionId: def.id,
+                            displayText: ''
+                          })
+                        }
+                      >
+                        + Line
+                      </Button>
+                    </section>
+                  )
+                })}
+              </div>
+
+              <div className="flex items-center gap-xs flex-wrap min-h-[22px]">
+                {orderedOccurrences.length > 0 ? (
+                  <>
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-muted shrink-0">
+                      Structure
+                    </span>
+                    {orderedOccurrences.map((occ, i) => {
+                      const def = doc.structure.definitions.find((d) => d.id === occ.definitionId)
+                      if (!def) return null
+                      return (
+                        <React.Fragment key={occ.id}>
+                          {i > 0 && <span className="text-text-muted/40 text-[10px]">·</span>}
+                          <span
+                            className={`text-[10px] font-mono font-bold px-xs py-[1px] rounded border ${PILL_COLORS[def.type]}`}
+                          >
+                            {ARRANGEMENT_CODE[def.type]}
+                            {i + 1}
+                          </span>
+                        </React.Fragment>
+                      )
+                    })}
+                  </>
+                ) : (
+                  <span className="text-[9px] text-text-muted/50 italic">No sections yet</span>
                 )}
               </div>
-              <div className="flex gap-sm">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={onCancel}
-                  disabled={isSaving || isDeleting}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  isLoading={isSaving}
-                  disabled={isDeleting}
-                  leftIcon={<FloppyDisk size={12} weight="bold" />}
-                >
-                  Save Song
-                </Button>
-              </div>
+
+              <SongMusicControls
+                document={doc}
+                projection={projection}
+                onDispatch={(cmd) => history.dispatch(cmd)}
+                onProjectionChange={setProjection}
+              />
             </div>
           </form>
         </div>

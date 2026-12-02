@@ -88,6 +88,9 @@ export const SongEditorHelpModal: React.FC<SongEditorHelpModalProps> = ({ open, 
           {/* Modal panel */}
           <motion.div
             key="help-modal-panel"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Lyrics Editor — How It Works"
             initial={{ opacity: 0, scale: 0.95, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -160,10 +163,14 @@ Was blind but now I see`}
                   optionally with section tags, then click{' '}
                   <span className="font-semibold">Apply lyrics</span> (or Ctrl/Cmd+Enter). Use the{' '}
                   <kbd className="px-1.5 py-0.5 bg-background border border-border rounded text-[10px] font-mono text-text-primary">
-                    [verse]
+                    + Verse
                   </kbd>{' '}
-                  palette buttons to insert markers at the caret. After Apply, refine lines and
-                  chords in the structure editor below.
+                  /{' '}
+                  <kbd className="px-1.5 py-0.5 bg-background border border-border rounded text-[10px] font-mono text-text-primary">
+                    + Chorus
+                  </kbd>{' '}
+                  toolbar buttons while editing Bulk lyrics to insert markers at the caret, or
+                  outside it to add structured sections below.
                 </p>
 
                 {/* Tag chips */}
