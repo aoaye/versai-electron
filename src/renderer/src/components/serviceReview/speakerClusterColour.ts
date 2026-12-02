@@ -24,3 +24,14 @@ export function findClusterIndex(clusters: SpeakerCluster[], clusterId: string |
   if (!clusterId) return -1
   return clusters.findIndex((c) => c.id === clusterId)
 }
+
+/**
+ * Formats anonymous persisted cluster keys (`speaker_1`, `cluster_worship_song`)
+ * into friendly operator labels while leaving `'unknown'` and custom labels intact.
+ */
+export function formatSpeakerClusterLabel(label: string): string {
+  if (label === 'cluster_worship_song') return 'Worship / Song'
+  const numbered = /^speaker_(\d+)$/.exec(label)
+  if (numbered) return `Speaker ${numbered[1]}`
+  return label
+}

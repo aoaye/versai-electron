@@ -5,7 +5,11 @@ import { Button } from '../ui'
 import type { SpeakerCluster, SpeakerTurn } from '../../../../shared/speakerDiarization'
 import type { ServiceParticipant, SpeakerAssignment } from '../../../../shared/speakerIdentity'
 import { resolveTurnEffectiveAssignment } from '../../../../shared/speakerIdentity/currentAssignments'
-import { findClusterIndex, speakerClusterColour } from './speakerClusterColour'
+import {
+  findClusterIndex,
+  formatSpeakerClusterLabel,
+  speakerClusterColour
+} from './speakerClusterColour'
 import { formatServiceUs as formatUs } from '../../../../shared/timeFormat'
 
 interface RowProps {
@@ -41,7 +45,8 @@ function TurnRow({
     ? (participants.find((p) => p.id === effective.serviceParticipantId) ?? null)
     : null
 
-  const label = participant?.displayLabel ?? cluster?.label ?? 'unknown'
+  const label =
+    participant?.displayLabel ?? (cluster ? formatSpeakerClusterLabel(cluster.label) : 'unknown')
   const selected = selectedTurnId === turn.id
   const isReviewerEdit = turn.source === 'reviewer'
   const confidenceUnknown = turn.confidence == null

@@ -73,4 +73,55 @@ describe('ServiceReviewWorkspace streamlined layout (UI-08)', () => {
     expect(screen.getByTestId('speaker-turn-list')).toBeInTheDocument()
     expect(screen.getByText('No speaker turns.')).toBeInTheDocument()
   })
+
+  it('formats turn and cluster labels via formatSpeakerClusterLabel on selectSpeaker', () => {
+    useServiceReviewStore.setState({
+      speakerClusters: [
+        {
+          id: 'cl-1',
+          diarizationRunId: 'dr-1',
+          label: 'speaker_1',
+          anonymous: true,
+          sourceTurnCount: 1,
+          createdAt: new Date('2026-12-01T10:00:00Z')
+        },
+        {
+          id: 'cl-2',
+          diarizationRunId: 'dr-1',
+          label: 'cluster_worship_song',
+          anonymous: true,
+          sourceTurnCount: 1,
+          createdAt: new Date('2026-12-01T10:00:00Z')
+        }
+      ],
+      speakerTurns: [
+        {
+          id: 't-1',
+          diarizationRunId: 'dr-1',
+          serviceRunId: 'run-1',
+          recordingId: 'rec-1',
+          speakerClusterId: 'cl-1',
+          source: 'auto',
+          stale: false,
+          transcriptSegmentIds: ['seg-1'],
+          startServiceUs: 0,
+          endServiceUs: 5_000_000,
+          overlap: false,
+          gapAfterUs: null,
+          confidence: 0.9,
+          notes: null,
+          createdAt: new Date('2026-12-01T10:00:00Z')
+        }
+      ]
+    })
+
+    useServiceReviewStore.getState().selectSpeaker({ kind: 'turn', id: 't-1' })
+    const turnSelection = useServiceReviewStore.getState().selection
+    expect(turnSelection?.label).toBe('Speaker 1')
+    expect(turnSelection?.provenance?.clusterLabel).toBe('Speaker 1')
+
+    useServiceReviewStore.getState().selectSpeaker({ kind: 'cluster', id: 'cl-2' })
+    const clusterSelection = useServiceReviewStore.getState().selection
+    expect(clusterSelection?.label).toBe('Worship / Song')
+  })
 })

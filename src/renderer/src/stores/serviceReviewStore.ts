@@ -37,6 +37,7 @@ import type {
 
 import { loadServiceReviewRunData } from './loadServiceReviewRunData'
 import type { ClockMappingSegment } from '../../../shared/serviceClockMapping'
+import { formatSpeakerClusterLabel } from '../components/serviceReview/speakerClusterColour'
 
 export type ReviewSelectionSource =
   | 'timeline'
@@ -591,13 +592,13 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       }
       if (turn.overlap) provenance.overlap = 'true'
       if (turn.stale) provenance.stale = 'true'
-      if (cluster) provenance.clusterLabel = cluster.label
+      if (cluster) provenance.clusterLabel = formatSpeakerClusterLabel(cluster.label)
       set({
         speakerSelection: selection,
         selection: {
           source: 'speaker_turn',
           id: turn.id,
-          label: cluster?.label ?? 'Speaker turn',
+          label: cluster ? formatSpeakerClusterLabel(cluster.label) : 'Speaker turn',
           evidenceIds: [...turn.transcriptSegmentIds],
           provenance,
           startServiceUs: turn.startServiceUs,
@@ -617,7 +618,7 @@ export const useServiceReviewStore = create<ServiceReviewState>((set, get) => ({
       selection: {
         source: 'speaker_cluster',
         id: selection.id,
-        label: cluster?.label ?? 'Speaker cluster',
+        label: cluster ? formatSpeakerClusterLabel(cluster.label) : 'Speaker cluster',
         evidenceIds,
         provenance: {
           anonymous: cluster?.anonymous ? 'true' : 'false',

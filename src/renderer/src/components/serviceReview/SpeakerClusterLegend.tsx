@@ -3,7 +3,7 @@ import type { SpeakerCluster } from '../../../../shared/speakerDiarization'
 import type { ServiceParticipant, SpeakerAssignment } from '../../../../shared/speakerIdentity'
 import { resolveClusterAssignment } from '../../../../shared/speakerIdentity/currentAssignments'
 import { Button } from '../ui'
-import { speakerClusterColour } from './speakerClusterColour'
+import { formatSpeakerClusterLabel, speakerClusterColour } from './speakerClusterColour'
 
 export interface SpeakerClusterLegendProps {
   clusters: SpeakerCluster[]
@@ -45,7 +45,8 @@ export function SpeakerClusterLegend({
         const participant = assignment
           ? (participantById.get(assignment.serviceParticipantId) ?? null)
           : null
-        const humanLabel = participant?.displayLabel ?? cluster.label
+        const displayClusterLabel = formatSpeakerClusterLabel(cluster.label)
+        const humanLabel = participant?.displayLabel ?? displayClusterLabel
         const selected = selectedClusterId === cluster.id
         const colour = speakerClusterColour(index)
         return (
@@ -56,7 +57,7 @@ export function SpeakerClusterLegend({
             size="sm"
             role="listitem"
             aria-pressed={selected}
-            aria-label={`Cluster ${index + 1}: ${cluster.label}${participant ? ` assigned to ${participant.displayLabel}` : ' unassigned'} (${cluster.sourceTurnCount} turns)`}
+            aria-label={`Cluster ${index + 1}: ${displayClusterLabel}${participant ? ` assigned to ${participant.displayLabel}` : ' unassigned'} (${cluster.sourceTurnCount} turns)`}
             className={[
               'h-6 gap-2xs rounded-sm border px-2xs text-[9px]',
               selected ? 'border-action-primary bg-action-primary/10' : 'border-border-subtle'

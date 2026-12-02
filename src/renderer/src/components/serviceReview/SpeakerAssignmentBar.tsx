@@ -10,6 +10,7 @@ import {
   resolveTurnEffectiveAssignment
 } from '../../../../shared/speakerIdentity/currentAssignments'
 import { Button, Input } from '../ui'
+import { formatSpeakerClusterLabel } from './speakerClusterColour'
 
 export interface SpeakerAssignmentBarProps {
   cluster: SpeakerCluster | null
@@ -69,7 +70,7 @@ export function SpeakerAssignmentBar({
   const selectionLabel = turn
     ? `Turn ${turn.id.slice(0, 8)}`
     : cluster
-      ? `Cluster ${cluster.label}`
+      ? `Cluster ${formatSpeakerClusterLabel(cluster.label)}`
       : null
 
   if (!selectionLabel) {

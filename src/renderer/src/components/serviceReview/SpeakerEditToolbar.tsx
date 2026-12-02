@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import type { SpeakerCluster, SpeakerTurn } from '../../../../shared/speakerDiarization'
 import { Button, Input } from '../ui'
+import { formatSpeakerClusterLabel } from './speakerClusterColour'
 
 export interface SpeakerEditToolbarProps {
   /** Currently selected turn IDs, in order the reviewer selected them. */
@@ -130,7 +131,10 @@ export function SpeakerEditToolbar({
             className="text-[9px] uppercase tracking-wide text-text-muted"
             htmlFor="speaker-edit-relabel"
           >
-            Relabel cluster {selectedCluster ? `(current: ${selectedCluster.label})` : ''}
+            Relabel cluster{' '}
+            {selectedCluster
+              ? `(current: ${formatSpeakerClusterLabel(selectedCluster.label)})`
+              : ''}
           </label>
           <div className="flex items-center gap-2xs">
             <Input
