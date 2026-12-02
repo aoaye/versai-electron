@@ -4,8 +4,12 @@ import {
   TitleBar,
   TITLE_BAR_MENU_TRIGGER_CLASS
 } from '../../src/renderer/src/components/workspace/TitleBar'
-import { Button } from '../../src/renderer/src/components/ui'
+import { Button, ToastProvider, useToast } from '../../src/renderer/src/components/ui'
 import { useAudioCaptureStore } from '../../src/renderer/src/stores'
+import {
+  LIVE_MIC_ACTIVE_MESSAGE,
+  useAudioCaptureToast
+} from '../../src/renderer/src/hooks/useAudioCaptureToast'
 
 jest.mock('../../src/renderer/src/hooks/useTheme', () => ({
   useTheme: () => ({ isDark: true })
@@ -110,7 +114,7 @@ describe('TitleBar (UI-12)', () => {
     expect(closeMock).toHaveBeenCalledTimes(1)
   })
 
-  it('shows persistent green mic-active indicator only when capturing and opens Audio Settings on click (UI-24)', async () => {
+  it('shows persistent non-pulsing red mic-active icon only when capturing and opens Audio Settings on click (UI-24)', async () => {
     const user = userEvent.setup()
     const onOpenAudioSettings = jest.fn()
     render(<TitleBar {...baseProps} onOpenAudioSettings={onOpenAudioSettings} />)
@@ -128,7 +132,9 @@ describe('TitleBar (UI-12)', () => {
     const micBtn = screen.getByTestId('titlebar-mic-active-indicator')
     expect(micBtn).toHaveAttribute('title', 'Microphone active — live audio capture enabled')
     expect(micBtn).toHaveAttribute('aria-label', 'Microphone active — open Live Audio settings')
-    expect(micBtn.className).toContain('text-action-success')
+    expect(micBtn.className).toContain('text-status-recording')
+    expect(micBtn.className).not.toContain('text-action-success')
+    expect(micBtn.className).not.toContain('animate-pulse')
 
     await user.click(micBtn)
     expect(onOpenAudioSettings).toHaveBeenCalledTimes(1)
@@ -138,5 +144,29 @@ describe('TitleBar (UI-12)', () => {
       useAudioCaptureStore.setState({ isCapturing: false })
     })
     expect(screen.queryByTestId('titlebar-mic-active-indicator')).toBeNull()
+  })
+
+  it('fires a toast with matching red mic icon on false -> true capture start (UI-24)', () => {
+    const CaptureHarness: React.FC = () => {
+      const { toast } = useToast()
+      useAudioCaptureToast(toast)
+      return null
+    }
+
+    render(
+      <ToastProvider>
+        <CaptureHarness />
+      </ToastProvider>
+    )
+
+    expect(screen.queryByText(LIVE_MIC_ACTIVE_MESSAGE)).toBeNull()
+
+    act(() => {
+      useAudioCaptureStore.setState({ isCapturing: true })
+    })
+
+    expect(screen.getByText(LIVE_MIC_ACTIVE_MESSAGE)).toBeInTheDocument()
+    const toastIcon = screen.getByTestId('toast-icon')
+    expect(toastIcon.querySelector('svg')).toHaveClass('text-status-recording')
   })
 })

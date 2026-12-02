@@ -16,6 +16,7 @@ import { formatElapsedMs } from '../../shared/timeFormat'
 import { useAddToAgenda } from './agenda/useAddToAgenda'
 import { useTheme } from './hooks/useTheme'
 import { useLiveAudioCapture } from './hooks/useLiveAudioCapture'
+import { useAudioCaptureToast } from './hooks/useAudioCaptureToast'
 import { useLiveTranscription } from './hooks/useLiveTranscription'
 import { useTimeCodeIngest } from './hooks/useTimeCodeIngest'
 import { useMidiControl } from './hooks/useMidiControl'
@@ -178,6 +179,7 @@ function App(): React.JSX.Element {
   const { theme, isDark, setTheme } = useTheme()
   const { toast } = useToast()
   useLiveAudioCapture()
+  useAudioCaptureToast(toast)
   useLiveTranscription()
   useTimeCodeIngest()
   useMidiControl()

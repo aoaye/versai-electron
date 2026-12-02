@@ -33,9 +33,21 @@ Reviewed independently by two fresh subagents (`0af88de9` and `ed420fab`, 2026-1
   - `npx eslint` on changed/new `.ts`/`.tsx` files & `npm run lint`: **PASS** (0 errors; 1 pre-existing warning in untouched `src/renderer/src/App.tsx:999`).
   - Targeted UI-24 Jest suites: **3/3 suites, 40/40 tests passed** (`tests/unit/titleBar.test.tsx`, `tests/unit/settingsSearch.test.ts`, `tests/unit/components/AudioSection.test.tsx`).
 
+## Implementation Review — Iteration 2 (Side-Thread Plan Delta)
+
+Reviewed independently by two fresh subagents (`847f3f80` and `a660dcef`, 2026-12-02) against the updated `ui-24` branch (red non-pulsing `LiveMicIcon` in `TitleBar`, `ToastOptions.icon` / `ToastItem.icon`, and `useAudioCaptureToast` transition handoff).
+
+- **Verdict:** **PASS** (both reviewers, across all seven dimensions: UX, Correctness, Edge cases, Performance, Testing, Architecture, Consistency).
+- **Quality gate verification:**
+  - `npm run typecheck`: **PASS** (0 errors).
+  - `npx eslint` on changed files & `npm run lint`: **PASS** (0 errors; 1 pre-existing warning in untouched `src/renderer/src/App.tsx:1001`).
+  - Targeted UI-24 Jest suites: **3/3 suites, 41/41 tests passed** (`tests/unit/titleBar.test.tsx`, `tests/unit/settingsSearch.test.ts`, `tests/unit/components/AudioSection.test.tsx`).
+
 ## Completion Summary
 
-- **Persistent Mic-Active Privacy Indicator (`TitleBar.tsx`, `SettingsHub.tsx`, `App.tsx`):** Added `data-testid="titlebar-mic-active-indicator"` in `TitleBar`'s right `no-drag` zone subscribed to `useAudioCaptureStore((s) => s.isCapturing)`. Displays a green dot, `Microphone` glyph, and `"Mic"` label when capturing (hidden when idle or permission-denied), with accessible tooltip/label and click routing directly into `SettingsHub`'s `'audio'` section via `initialSection`.
+- **Persistent Mic-Active Privacy Indicator (`TitleBar.tsx`, `Toast.tsx`, `useAudioCaptureToast.tsx`, `SettingsHub.tsx`, `App.tsx`):**
+  - Added `data-testid="titlebar-mic-active-indicator"` as a non-pulsing red `LiveMicIcon` (`Microphone` `text-status-recording`, distinct from the left-side green Save dot and pulsing `REC` badge) in `TitleBar`'s right `no-drag` zone subscribed to `useAudioCaptureStore((s) => s.isCapturing)`. Displays tooltip/label and opens `SettingsHub` directly to `'audio'` via `initialSection`.
+  - Extended `Toast.tsx` (`ToastOptions.icon` / `ToastItem.icon`) and added `useAudioCaptureToast` to fire a `"Microphone active — live audio capture enabled"` toast with the identical `LiveMicIcon` on a `false -> true` capture transition.
 - **Restructured Live Audio & AI Settings (`AudioSection.tsx`, `settingsSearch.ts`):**
   - Removed redundant `Show live transcript` (`live-transcript-visible`) and locked `Automation level` (`live-automation-level` `"field calibration"`) controls from both `AudioSection.tsx` and `SETTINGS_SEARCH_INDEX`.
   - Standardized all rows onto uniform full-width `SettingsToggleRow` and `SettingsFieldLabel` + `(i)` `InfoTooltip` primitives with `SelectTrigger size="sm"` and `Input inputSize="sm"`, removing `.max-w-lg` row caps.
