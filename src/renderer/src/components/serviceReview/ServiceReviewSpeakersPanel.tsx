@@ -17,6 +17,8 @@ import {
   resolveTurnEffectiveAssignment
 } from '../../../../shared/speakerIdentity/currentAssignments'
 import type { SpeakerStalePreview } from '../../../../shared/serviceUnderstanding/review/previewDownstreamStale'
+import { operatorCommandBus } from '../../commands/operatorCommandBus'
+import { useSettingsStore } from '../../stores/settingsStore'
 import { Button } from '../ui'
 import { SpeakerAssignmentBar } from './SpeakerAssignmentBar'
 import { SpeakerAudioStrip } from './SpeakerAudioStrip'
@@ -79,6 +81,8 @@ export interface ServiceReviewSpeakersPanelProps {
   canUndo: boolean
   /** When true, hides bulk-accept + edit tools even if `actions` present (e.g. STALE-only view). */
   hideEditing?: boolean
+  /** Optional handler to navigate directly to Settings from the empty state. */
+  onOpenSettings?: () => void
 }
 
 /**
@@ -106,12 +110,16 @@ export function ServiceReviewSpeakersPanel({
   error,
   stalePreview,
   canUndo,
-  hideEditing = false
+  hideEditing = false,
+  onOpenSettings
 }: ServiceReviewSpeakersPanelProps): React.ReactElement {
   const [personPickerOpen, setPersonPickerOpen] = useState(false)
   const [multiSelectedTurnIds, setMultiSelectedTurnIds] = useState<string[]>([])
   const [bulkSelections, setBulkSelections] = useState<Record<string, boolean>>({})
+  const [advancedEditorOverride, setAdvancedEditorOverride] = useState<boolean | null>(null)
+  const advancedMode = useSettingsStore((s) => Boolean(s.advancedMode))
   const editable = !hideEditing && !!actions
+  const showAdvancedEditor = advancedEditorOverride ?? advancedMode
 
   const clustersById = useMemo(() => new Map(clusters.map((c) => [c.id, c])), [clusters])
   const turnsById = useMemo(() => new Map(turns.map((t) => [t.id, t])), [turns])
@@ -219,17 +227,32 @@ export function ServiceReviewSpeakersPanel({
       data-testid="service-review-speakers-panel"
     >
       <header className="shrink-0 border-b border-border-subtle px-xs py-2xs">
-        <div className="flex items-center justify-between gap-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2xs">
           <div className="min-w-0 flex-1">
             <h3 className="text-[10px] font-bold uppercase tracking-wide text-text-secondary">
               Speakers
             </h3>
             <p className="text-[9px] text-text-muted">
               {diarizationRun
-                ? `${diarizationSummary?.clusterCount ?? clusters.length} clusters · ${diarizationSummary?.turnCount ?? turns.length} turns · v${diarizationRun.version} · ${diarizationRun.profileId}`
-                : 'No diarization run for this service.'}
+                ? showAdvancedEditor
+                  ? `${diarizationSummary?.clusterCount ?? clusters.length} clusters · ${diarizationSummary?.turnCount ?? turns.length} turns · v${diarizationRun.version} · ${diarizationRun.profileId}`
+                  : `${diarizationSummary?.clusterCount ?? clusters.length} ${(diarizationSummary?.clusterCount ?? clusters.length) === 1 ? 'speaker' : 'speakers'} · ${diarizationSummary?.turnCount ?? turns.length} speaking ${(diarizationSummary?.turnCount ?? turns.length) === 1 ? 'segment' : 'segments'}`
+                : 'No speaker breakdown recorded for this service.'}
             </p>
           </div>
+          {editable && actions ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-5 border border-border-subtle px-xs text-[9px] text-text-secondary"
+              aria-expanded={showAdvancedEditor}
+              data-testid="speaker-advanced-editor-toggle"
+              onClick={() => setAdvancedEditorOverride(!showAdvancedEditor)}
+            >
+              {showAdvancedEditor ? 'Hide Advanced Speaker Editor' : 'Advanced Speaker Editor'}
+            </Button>
+          ) : null}
           {error ? (
             <p
               role="alert"
@@ -253,6 +276,39 @@ export function ServiceReviewSpeakersPanel({
           ) : null}
         </div>
       </header>
+
+      {!diarizationRun || (clusters.length === 0 && turns.length === 0) ? (
+        <div
+          className="m-xs rounded-md border border-border-subtle bg-background-secondary/40 p-xs text-[10px] text-text-secondary"
+          data-testid="speaker-panel-empty-state"
+        >
+          <p className="font-medium text-text-primary">No speaker breakdown available</p>
+          <p className="mt-2xs text-text-muted">
+            Speaker detection groups spoken moments by speaker (such as Pastor or Worship Leader)
+            when a local service recording is saved. You can enable recording and speaker detection
+            in Settings.
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-2xs h-6 border border-border-subtle px-xs text-[9px] text-text-primary"
+            data-testid="speaker-empty-open-settings"
+            onClick={() => {
+              if (onOpenSettings) {
+                onOpenSettings()
+              } else {
+                void operatorCommandBus.dispatch({
+                  commandId: 'app.open_settings',
+                  source: 'ui'
+                })
+              }
+            }}
+          >
+            Open Settings
+          </Button>
+        </div>
+      ) : null}
 
       <SpeakerClusterLegend
         clusters={clusters}
@@ -353,7 +409,7 @@ export function ServiceReviewSpeakersPanel({
         </section>
       ) : null}
 
-      {editable && actions ? (
+      {editable && actions && showAdvancedEditor ? (
         <div className="shrink-0 space-y-2xs border-b border-border-subtle px-xs py-2xs">
           <div className="flex flex-wrap items-center gap-2xs text-[9px] text-text-muted">
             <span className="uppercase tracking-wide">Multi-select</span>
