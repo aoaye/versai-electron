@@ -1,6 +1,6 @@
 # VersAI UI Cleanup & Polish Checklist
 
-Tracks all UI tickets across **Wave 1** (`UI-01`–`UI-11`), **Wave 2** (`UI-22` Foundation + `UI-12`–`UI-25`), and UI-facing `CLN` / `AI` / theme updates.
+Tracks all UI tickets across **Wave 1** (`UI-01`–`UI-11`), **Wave 2** (`UI-22` Foundation + `UI-12`–`UI-27`), and UI-facing `CLN` / `AI` / theme updates.
 
 ---
 
@@ -27,7 +27,7 @@ Tracks all UI tickets across **Wave 1** (`UI-01`–`UI-11`), **Wave 2** (`UI-22`
 
 ---
 
-## Wave 2 — Hands-On Polish (`UI-12` – `UI-25`)
+## Wave 2 — Hands-On Polish (`UI-12` – `UI-27`)
 
 ### Top Chrome, Menus & Footer
 - [x] **UI-12** — Standardize TitleBar Chrome, Spacing & Hover States *(Merged)*
@@ -40,15 +40,15 @@ Tracks all UI tickets across **Wave 1** (`UI-01`–`UI-11`), **Wave 2** (`UI-22`
 - [x] **UI-17** — Dockview Tab Weight, Collapsed Sliver Fix, Central Resize Guardrails & Output Drawer Polish *(Merged)*
 - [x] **UI-18** — Normalize Library Tabs & Improve Bible Book 2-Column Breakpoint *(Merged)*
 - [x] **UI-19** — Compress Media Browser Vertical Chrome & Move Channel Topology Behind Advanced Mode *(Merged)*
-- [ ] **UI-21** — Redesign Song Editor Layout & Collapsible Stage Chord Controls
-- [ ] **UI-26** — Collapse Semantic Search Filter Controls & Fix Faint Text Contrast in Scripture Search and Suggestion Strip
+- [x] **UI-21** — Redesign Song Editor Layout & Collapsible Stage Chord Controls *(Merged)*
+- [x] **UI-26** — Collapse Semantic Search Filter Controls & Fix Faint Text Contrast in Scripture Search and Suggestion Strip *(Merged)*
 
 ### Settings, Preflight & Live Chrome Indicators
 - [x] **UI-20** — Settings Info Tooltips, Uniform Settings Row Alignment, Scannable Production Preflight & Unified Service Start / Recording Consent Prompt *(Merged)*
-- [ ] **UI-23** — Polish Appearance & Outputs Settings, Output Aspect Ratio & Move Stage Messages to Live Workspace
-- [ ] **UI-24** — Redesign Live Audio & AI Settings Page (Uniform Row Alignment) & Add Persistent Mic-Active Indicator *(Blocked by: `UI-19`, `UI-22`)*
-- [ ] **UI-25** — Humanize Local Control & Automation Settings & Polish Shortcuts Header *(Blocked by: `UI-19`, `UI-22`)*
-- [x] **UI-26** — Collapse Semantic Search Filter Controls & Fix Faint Text Contrast in Scripture Search and Suggestion Strip *(Merged)*
+- [x] **UI-23** — Polish Appearance & Outputs Settings, Output Aspect Ratio & Move Stage Messages to Live Workspace *(Merged)*
+- [x] **UI-24** — Redesign Live Audio & AI Settings Page & Add Persistent Mic-Active Indicator *(Merged)*
+- [ ] **UI-25** — Humanize Local Control & Automation Settings & Polish Shortcuts Header *(In review — `ui-25`)*
+- [ ] **UI-27** — Polish Media Browser Chrome, Settings Layout & Copy, and Freeze Output Indicators (`docs/tickets/ui-cleanup/ui-27.md`)
 
 ---
 
@@ -62,3 +62,4 @@ Tracks all UI tickets across **Wave 1** (`UI-01`–`UI-11`), **Wave 2** (`UI-22`
 - [ ] **AI-09** — Redesign Service Review Overview, Hierarchy & Grouped Facts/Claims *(Blocked by: `UI-19`)*
 - [ ] **AI-10** — Simplify Service Review Speakers Tab & Gate Diarization Editing Under Advanced Mode *(Blocked by: `UI-19`)*
 - [ ] **AI-11** — Humanize Service Archive & Compact Live Diagnostics *(Blocked by: `UI-19`)*
+- [x] **AI-17** — Consolidate Live, Lyric & Timecode Diagnostics into Attachable Diagnostics Workspace Panel *(Merged)*

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Switch } from '../../ui'
-import { SettingsRow } from './SettingsSectionChrome'
+import { Badge, Button, Switch } from '../../ui'
+import { SettingsFieldLabel, SettingsRow, SettingsToggleRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type {
   LightingControlProfile,
@@ -25,12 +25,16 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   const [confirmTest, setConfirmTest] = useState(false)
 
   const refresh = useCallback(async (): Promise<void> => {
-    const res = await window.api.lightingControl.getStatus()
-    if (res.success && res.data) {
-      setPayload(res.data as StatusPayload)
-      setError(null)
-    } else if (res.error?.message) {
-      setError(res.error.message)
+    try {
+      const res = await window.api?.lightingControl?.getStatus?.()
+      if (res?.success && res.data) {
+        setPayload(res.data as StatusPayload)
+        setError(null)
+      } else if (res?.error?.message) {
+        setError(res.error.message)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read lighting status')
     }
   }, [])
 
@@ -43,13 +47,13 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   const adminAllowed = payload?.adminAllowed === true
 
   const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api.settings.update({ lightingControl: { enabled } })
+    await window.api?.settings?.update?.({ lightingControl: { enabled } })
     await refresh()
   }
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
-    const res = await window.api.lightingControl.setEnabled(enabled)
-    if (!res.success) {
+    const res = await window.api?.lightingControl?.setEnabled?.(enabled)
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to update lighting profile')
       return
     }
@@ -57,8 +61,8 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   }
 
   const setArmed = async (armed: boolean): Promise<void> => {
-    const res = await window.api.lightingControl.setArmed(armed)
-    if (!res.success) {
+    const res = await window.api?.lightingControl?.setArmed?.(armed)
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to arm lighting')
       return
     }
@@ -66,7 +70,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   }
 
   const addDemoEndpoint = async (): Promise<void> => {
-    const res = await window.api.lightingControl.upsertEndpoint({
+    const res = await window.api?.lightingControl?.upsertEndpoint?.({
       endpointId: 'ep-artnet-0',
       protocol: 'artnet',
       universe: 0,
@@ -76,11 +80,11 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       interfaceId: null,
       label: 'Art-Net loopback'
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Endpoint rejected')
       return
     }
-    await window.api.lightingControl.upsertLook({
+    await window.api?.lightingControl?.upsertLook?.({
       lookId: 'look-test',
       title: 'Test look',
       patches: [
@@ -99,12 +103,12 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       setError('Confirm test output first — it is conspicuous and time-bounded')
       return
     }
-    const res = await window.api.lightingControl.startTest({
+    const res = await window.api?.lightingControl?.startTest?.({
       lookId: 'look-test',
       confirmed: true,
       durationMs: 10_000
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Test blocked')
       return
     }
@@ -115,88 +119,88 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
   return (
     <>
       <SettingsRow id="lighting-control-enable" visible={show('lighting-control-enable')}>
-        <div className="flex flex-col gap-sm">
+        <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
-            <div>
-              <p className="text-sm font-semibold text-text-primary">Lighting control</p>
-              <p className="text-[11px] text-text-muted">
-                Guarded Art-Net / sACN looks via the production command registry. Disarmed by
-                default. Direct DMX is not production-claimed. Distinct from Audience blackout.
-              </p>
+            <div className="flex items-center gap-xs flex-wrap">
+              <SettingsFieldLabel
+                label="Lighting control"
+                tooltip="Guarded Art-Net / sACN looks via the production command registry (distinct from Audience blackout; disarmed by default). Direct DMX is not production-claimed; loopback hosts only until NIC matrix passes."
+              />
+              <Badge variant="neutral" size="xs" data-testid="lighting-control-phase">
+                Phase: {status?.phase ?? '—'}
+                {status?.lastError ? ` · ${status.lastError}` : ''}
+              </Badge>
             </div>
             <Switch
               checked={payload?.settingsEnabled === true}
               disabled={!adminAllowed}
               onCheckedChange={(v) => void setAppEnabled(v)}
+              aria-label="Lighting control"
               data-testid="lighting-control-settings-enabled"
             />
           </div>
-          <p className="text-[11px] text-text-muted" data-testid="lighting-control-phase">
-            Phase: {status?.phase ?? '—'}
-            {status?.lastError ? ` · ${status.lastError}` : ''}
-          </p>
-          {status && !status.productionClaimed ? (
-            <p className="text-[11px] text-text-muted">
-              Production UDP is unclaimed until sustained NIC matrix PASS — loopback hosts only.
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
 
       <SettingsRow id="lighting-control-arm" visible={show('lighting-control-arm')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Profile enabled</span>
+            <SettingsFieldLabel
+              label="Profile enabled"
+              tooltip={
+                adminAllowed
+                  ? 'Enables saved Art-Net / sACN endpoints and looks.'
+                  : 'Mapping administration requires the lighting integration capability. Saved profiles remain on disk if access is revoked.'
+              }
+            />
             <Switch
               checked={profile?.enabled === true}
               disabled={!adminAllowed}
               onCheckedChange={(v) => void setProfileEnabled(v)}
+              aria-label="Lighting profile enabled"
             />
           </div>
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Armed</span>
+            <div className="flex items-center gap-xs">
+              <SettingsFieldLabel label="Armed" />
+              <Badge variant={profile?.armed ? 'warning' : 'neutral'} size="xs">
+                {profile?.armed ? 'Armed' : 'Disarmed'}
+              </Badge>
+            </div>
             <Switch
               checked={profile?.armed === true}
               disabled={
                 !adminAllowed || payload?.settingsEnabled !== true || profile?.enabled !== true
               }
               onCheckedChange={(v) => void setArmed(v)}
+              aria-label="Lighting armed"
               data-testid="lighting-control-armed"
             />
           </div>
-          {!adminAllowed ? (
-            <p className="text-[11px] text-text-muted">
-              Mapping administration requires the lighting integration capability. Profiles remain
-              on disk if access is revoked.
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
 
-      <SettingsRow id="lighting-control-fail-safe" visible={show('lighting-control-fail-safe')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div>
-            <p className="text-sm font-semibold text-text-primary">Fail-safe</p>
-            <p className="text-[11px] text-text-muted">
-              On adapter failure: release blacks out fixtures; hold keeps the last frame. Current:{' '}
-              {profile?.failSafe === 'hold' ? 'hold' : 'release'}.
-            </p>
-          </div>
-          <Switch
-            checked={profile?.failSafe === 'hold'}
-            disabled={!adminAllowed}
-            onCheckedChange={(hold) =>
-              void window.api.lightingControl.setFailSafe(hold ? 'hold' : 'release').then(refresh)
-            }
-            data-testid="lighting-control-fail-safe"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="lighting-control-fail-safe"
+        visible={show('lighting-control-fail-safe')}
+        htmlFor="lighting-control-fail-safe-toggle"
+        label="Fail-safe (hold last frame)"
+        tooltip={`On adapter failure: Release blacks out fixtures; Hold keeps the last frame. Current: ${profile?.failSafe === 'hold' ? 'hold' : 'release'}.`}
+        checked={profile?.failSafe === 'hold'}
+        disabled={!adminAllowed}
+        onCheckedChange={(hold) =>
+          void window.api?.lightingControl?.setFailSafe?.(hold ? 'hold' : 'release').then(refresh)
+        }
+        testId="lighting-control-fail-safe"
+      />
 
       <SettingsRow id="lighting-control-endpoints" visible={show('lighting-control-endpoints')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Endpoints & looks</span>
+            <SettingsFieldLabel
+              label="Endpoints & looks"
+              tooltip="Configured Art-Net / sACN destinations and reusable lighting looks."
+            />
             {adminAllowed ? (
               <Button
                 type="button"
@@ -208,7 +212,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
               </Button>
             ) : null}
           </div>
-          <ul className="flex flex-col gap-2xs text-[11px] text-text-secondary">
+          <ul className="flex flex-col gap-2xs text-xs text-text-secondary">
             {(profile?.endpoints ?? []).map((e) => (
               <li key={e.endpointId}>
                 {e.label ?? e.endpointId} · {e.protocol} u{e.universe}
@@ -228,11 +232,11 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
 
       <SettingsRow id="lighting-control-test" visible={show('lighting-control-test')}>
         <div className="flex flex-col gap-sm">
-          <span className="text-sm font-semibold text-text-primary">Guarded test</span>
-          <p className="text-[11px] text-text-muted">
-            Conspicuous, max 30s, requires confirmation. Unavailable during Live unless armed.
-          </p>
-          <label className="text-[11px] text-text-secondary flex items-center justify-between gap-sm">
+          <SettingsFieldLabel
+            label="Guarded test"
+            tooltip="Conspicuous 10s test output (max 30s). Requires confirmation and is blocked during Live unless armed."
+          />
+          <label className="text-xs text-text-secondary flex items-center justify-between gap-sm">
             <span>I confirm test output may light fixtures</span>
             <Switch
               checked={confirmTest}
@@ -254,12 +258,16 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => void window.api.lightingControl.stopTest().then(refresh)}
+              onClick={() => void window.api?.lightingControl?.stopTest?.().then(refresh)}
             >
               Stop test
             </Button>
           </div>
-          {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </SettingsRow>
     </>

@@ -13,7 +13,7 @@ import {
   type ShortcutActionId,
   type ShortcutCategory
 } from '../../../../../shared/keyboardShortcuts'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface ShortcutsSectionProps {
@@ -128,18 +128,17 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
   return (
     <SettingsSectionChrome
       title="Shortcuts"
-      description="Rebind keyboard actions. Click a binding, then press keys. Esc cancels recording. Keys claimed by a focused surface (lists, grids, text fields) are not remappable."
+      description="Rebind keyboard actions. Click a binding, then press keys; press Esc to cancel."
     >
       <SettingsRow id="keyboard-shortcuts" visible={show('keyboard-shortcuts')}>
         <div className="flex justify-between items-center gap-sm flex-wrap">
-          <div>
-            <span className="text-xs font-semibold text-text-secondary">
-              Custom Keyboard Shortcuts
-            </span>
-            <p className="text-[10px] text-text-muted mt-3xs">
-              Conflicts and reserved chords (Ctrl+Z/Y/C/V/X/A/K) are blocked. Digits 1–9 jump in the
-              preview deck. Arrow, Escape, and other keys used inside a focused grid or field stay
-              with that surface and cannot be rebound here.
+          <div className="flex flex-col gap-3xs">
+            <SettingsFieldLabel
+              label="Custom Keyboard Shortcuts"
+              tooltip="Conflicts and reserved chords (Ctrl+Z/Y/C/V/X/A/K) are blocked. Digits 1–9 jump in the preview deck; Arrow and Escape keys stay with focused lists, grids, and fields."
+            />
+            <p className="text-xs text-text-muted">
+              Click a shortcut button to record a new key combination.
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={restoreAllDefaults}>
@@ -153,7 +152,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
             if (!actions.length) return null
             return (
               <div key={category} className="flex flex-col gap-2xs">
-                <h4 className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted">
                   {SHORTCUT_CATEGORY_LABELS[category]}
                 </h4>
                 <div className="flex flex-col gap-2xs bg-background-field border border-border-subtle rounded-md p-sm">
@@ -169,7 +168,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
                         className="flex justify-between items-center gap-sm py-2xs border-b border-border-subtle/50 last:border-b-0"
                         data-testid={`shortcut-row-${action.id}`}
                       >
-                        <span className="text-[11px] text-text-secondary font-medium flex-1 min-w-0 truncate">
+                        <span className="text-xs text-text-secondary font-medium flex-1 min-w-0 truncate">
                           {action.label}
                         </span>
                         <div className="flex items-center gap-2xs shrink-0">
@@ -180,7 +179,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
                             onClick={() =>
                               setActiveRecordingShortcut(isRecording ? null : action.id)
                             }
-                            className={`min-w-[7rem] h-auto px-sm py-xs text-[10px] font-bold ${
+                            className={`min-w-[7rem] h-auto px-sm py-xs text-2xs font-bold ${
                               isRecording ? 'animate-pulse' : ''
                             }`}
                             data-testid={`shortcut-bind-${action.id}`}
@@ -194,7 +193,7 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
                             title="Reset to default"
                             disabled={isDefault}
                             onClick={() => resetOne(action.id)}
-                            className="h-auto px-2xs text-[9px] font-semibold text-text-muted hover:text-text-primary disabled:opacity-30"
+                            className="h-auto px-2xs text-2xs font-semibold text-text-muted hover:text-text-primary disabled:opacity-30"
                           >
                             Reset
                           </Button>

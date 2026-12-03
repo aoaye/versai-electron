@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Switch } from '../../ui'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import { Badge, Button } from '../../ui'
+import {
+  SettingsSectionChrome,
+  SettingsRow,
+  SettingsFieldLabel,
+  SettingsToggleRow
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type { LocalControlPermissionScope } from '../../../../../shared/localControl'
 import { MidiControlPanel } from './MidiControlPanel'
@@ -33,6 +38,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
   const [enabled, setEnabled] = useState(false)
   const [bindMode, setBindMode] = useState<'loopback' | 'lan'>('loopback')
   const [lanInfo, setLanInfo] = useState<LanInfo | null>(null)
+  const [showLanDetails, setShowLanDetails] = useState(false)
   const [pairingCode, setPairingCode] = useState<string | null>(null)
   const [pairingExpiresAtMs, setPairingExpiresAtMs] = useState<number | null>(null)
   const [clients, setClients] = useState<ClientRow[]>([])
@@ -43,27 +49,31 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
   const refresh = useCallback(async (): Promise<void> => {
     setError(null)
-    const settings = await window.api.settings.get()
-    if (settings.success && settings.data?.localControl) {
-      setEnabled(settings.data.localControl.enabled === true)
-      setBindMode(settings.data.localControl.bindMode === 'lan' ? 'lan' : 'loopback')
-    }
-    const lan = await window.api.localControl.getLanExposureInfo()
-    if (lan.success) setLanInfo(lan.data as LanInfo)
-    const listed = await window.api.localControl.listClients()
-    if (listed.success) setClients((listed.data as ClientRow[]) ?? [])
-    const status = await window.api.localControl.getStatus()
-    if (status.success && status.data && typeof status.data === 'object') {
-      const connectionsRaw = (status.data as { connections?: unknown }).connections
-      if (Array.isArray(connectionsRaw)) {
-        setConnections(
-          connectionsRaw as Array<{
-            clientId: string | null
-            scopes: string[]
-            authenticated: boolean
-          }>
-        )
+    try {
+      const settings = await window.api?.settings?.get?.()
+      if (settings?.success && settings.data?.localControl) {
+        setEnabled(settings.data.localControl.enabled === true)
+        setBindMode(settings.data.localControl.bindMode === 'lan' ? 'lan' : 'loopback')
       }
+      const lan = await window.api?.localControl?.getLanExposureInfo?.()
+      if (lan?.success) setLanInfo(lan.data as LanInfo)
+      const listed = await window.api?.localControl?.listClients?.()
+      if (listed?.success) setClients((listed.data as ClientRow[]) ?? [])
+      const status = await window.api?.localControl?.getStatus?.()
+      if (status?.success && status.data && typeof status.data === 'object') {
+        const connectionsRaw = (status.data as { connections?: unknown }).connections
+        if (Array.isArray(connectionsRaw)) {
+          setConnections(
+            connectionsRaw as Array<{
+              clientId: string | null
+              scopes: string[]
+              authenticated: boolean
+            }>
+          )
+        }
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to refresh local control status')
     }
   }, [])
 
@@ -72,85 +82,174 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
   }, [refresh])
 
   const setServiceEnabled = async (next: boolean): Promise<void> => {
-    await window.api.settings.update({
-      localControl: {
-        enabled: next,
-        bindMode
-      } as import('../../../../../shared/localControl').LocalControlSettings
-    })
-    await refresh()
+    try {
+      const res = await window.api?.settings?.update?.({
+        localControl: {
+          enabled: next,
+          bindMode
+        } as import('../../../../../shared/localControl').LocalControlSettings
+      })
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to update local control setting')
+        return
+      }
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update local control setting')
+    }
   }
 
   const acknowledgeAndEnableLan = async (): Promise<void> => {
-    await window.api.localControl.acknowledgeLanExposure()
-    await window.api.localControl.enableLan()
-    setPairingCode(null)
-    await refresh()
+    try {
+      const ack = await window.api?.localControl?.acknowledgeLanExposure?.()
+      if (ack && !ack.success) {
+        setError(ack.error?.message ?? 'Failed to acknowledge LAN exposure')
+        return
+      }
+      const res = await window.api?.localControl?.enableLan?.()
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to enable LAN exposure')
+        return
+      }
+      setPairingCode(null)
+      setPairingExpiresAtMs(null)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to enable LAN exposure')
+    }
   }
 
   const disableLan = async (): Promise<void> => {
-    await window.api.localControl.disableLan()
-    await refresh()
+    try {
+      const res = await window.api?.localControl?.disableLan?.()
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to disable LAN exposure')
+        return
+      }
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to disable LAN exposure')
+    }
   }
 
   const startPairing = async (scopes: 'full' | 'observe'): Promise<void> => {
-    const result = await window.api.localControl.startPairing({ scopes })
-    if (!result.success || !result.data) {
-      setError(result.error?.message ?? 'Failed to start pairing')
-      return
+    try {
+      const result = await window.api?.localControl?.startPairing?.({ scopes })
+      if (!result?.success || !result.data) {
+        setError(result?.error?.message ?? 'Failed to start pairing')
+        return
+      }
+      setPairingCode(result.data.code)
+      setPairingExpiresAtMs(result.data.expiresAtMs)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start pairing')
     }
-    setPairingCode(result.data.code)
-    setPairingExpiresAtMs(result.data.expiresAtMs)
-    await refresh()
+  }
+
+  const cancelPairing = async (): Promise<void> => {
+    try {
+      const res = await window.api?.localControl?.cancelPairing?.()
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to cancel pairing')
+        return
+      }
+      setPairingCode(null)
+      setPairingExpiresAtMs(null)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel pairing')
+    }
   }
 
   const revoke = async (clientId: string): Promise<void> => {
-    await window.api.localControl.revokeClient(clientId)
-    await refresh()
+    try {
+      const res = await window.api?.localControl?.revokeClient?.(clientId)
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to revoke client')
+        return
+      }
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke client')
+    }
   }
 
   const revokeAll = async (): Promise<void> => {
-    await window.api.localControl.revokeAll()
-    await refresh()
+    try {
+      const res = await window.api?.localControl?.revokeAll?.()
+      if (res && !res.success) {
+        setError(res.error?.message ?? 'Failed to revoke clients')
+        return
+      }
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke clients')
+    }
   }
+
+  const lanDetailsVisible = bindMode === 'lan' || showLanDetails
+  const authenticatedCount = connections.filter((c) => c.authenticated).length
 
   return (
     <SettingsSectionChrome
       title="Local Control"
-      description="Pair Companion and other local automation clients. Off by default; LAN requires explicit confirmation."
+      description="Control VersAI from external hardware like Stream Deck / Companion, MIDI, or lighting consoles."
     >
-      <SettingsRow id="local-control-enable" visible={show('local-control-enable')}>
-        <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm text-text-primary">Enable local control API (loopback)</span>
-            <Switch
-              checked={enabled}
-              onCheckedChange={(checked) => void setServiceEnabled(checked)}
-              data-testid="local-control-enabled"
-            />
-          </div>
-          <p className="text-[11px] text-text-muted">
-            Default bind is loopback only. Presentation outputs are unaffected when this is
-            disabled.
-          </p>
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="local-control-enable"
+        visible={show('local-control-enable')}
+        htmlFor="local-control-enabled-toggle"
+        label="Enable local control API"
+        tooltip="Starts the local WebSocket control server (loopback 127.0.0.1 by default, off until enabled). Presentation outputs are unaffected when disabled."
+        checked={enabled}
+        onCheckedChange={(checked) => void setServiceEnabled(checked)}
+        testId="local-control-enabled"
+      />
 
       <SettingsRow id="local-control-lan" visible={show('local-control-lan')}>
         <div className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md">
-          <span className="text-sm font-semibold text-text-primary">LAN exposure</span>
-          {lanInfo ? (
-            <div className="flex flex-col gap-2xs text-[11px] text-text-secondary font-mono">
+          <div className="flex items-center justify-between gap-sm flex-wrap">
+            <div className="flex items-center gap-xs flex-wrap">
+              <SettingsFieldLabel
+                label="LAN exposure"
+                tooltip="Exposes the local control server to other devices on your network (such as a separate Stream Deck / Companion host). Loopback-only is safer unless remote hardware requires LAN access."
+              />
+              <Badge variant={bindMode === 'lan' ? 'warning' : 'neutral'} size="xs">
+                {bindMode === 'lan' ? 'LAN enabled' : 'Loopback only'}
+              </Badge>
+            </div>
+            {bindMode !== 'lan' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowLanDetails((prev) => !prev)}
+                data-testid="local-control-lan-details-toggle"
+              >
+                {showLanDetails ? 'Hide network details' : 'Show network details'}
+              </Button>
+            ) : null}
+          </div>
+
+          {lanDetailsVisible && lanInfo ? (
+            <div
+              className="flex flex-col gap-2xs text-2xs text-text-secondary font-mono bg-background-secondary/50 border border-border-subtle rounded-md p-sm"
+              data-testid="local-control-lan-details"
+            >
               <span>Mode: {lanInfo.bindMode}</span>
               <span>
                 Bind: {lanInfo.host}:{lanInfo.port}
               </span>
               <span>Addresses: {lanInfo.addresses.join(', ')}</span>
-              <span className="font-sans text-text-muted whitespace-pre-wrap">
-                {lanInfo.firewallGuidance}
-              </span>
+              {lanInfo.firewallGuidance ? (
+                <span className="font-sans text-text-muted whitespace-pre-wrap pt-2xs">
+                  {lanInfo.firewallGuidance}
+                </span>
+              ) : null}
             </div>
           ) : null}
+
           <div className="flex flex-wrap gap-sm">
             {bindMode === 'lan' ? (
               <Button type="button" size="sm" variant="secondary" onClick={() => void disableLan()}>
@@ -173,7 +272,10 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
       <SettingsRow id="local-control-pairing" visible={show('local-control-pairing')}>
         <div className="flex flex-col gap-sm">
-          <span className="text-sm font-semibold text-text-primary">Pairing</span>
+          <SettingsFieldLabel
+            label="Pairing"
+            tooltip="Generate a temporary pairing code for Companion or a local controller. Full control allows live cues; read-only allows status polling."
+          />
           <div className="flex flex-wrap gap-sm">
             <Button type="button" size="sm" onClick={() => void startPairing('full')}>
               Pair full control
@@ -186,12 +288,7 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
             >
               Pair read-only
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void window.api.localControl.cancelPairing()}
-            >
+            <Button type="button" size="sm" variant="ghost" onClick={() => void cancelPairing()}>
               Cancel
             </Button>
           </div>
@@ -211,8 +308,16 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
 
       <SettingsRow id="local-control-clients" visible={show('local-control-clients')}>
         <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Connections & clients</span>
+          <div className="flex items-center justify-between gap-sm flex-wrap">
+            <div className="flex items-center gap-xs flex-wrap">
+              <SettingsFieldLabel
+                label="Connections & clients"
+                tooltip="Active WebSocket connections and paired external controllers."
+              />
+              <Badge variant={authenticatedCount > 0 ? 'success' : 'neutral'} size="xs">
+                {connections.length} live · {authenticatedCount} auth
+              </Badge>
+            </div>
             <div className="flex gap-sm">
               <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()}>
                 Refresh
@@ -222,18 +327,14 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
               </Button>
             </div>
           </div>
-          <p className="text-[11px] text-text-muted">
-            Live sockets: {connections.length} ({connections.filter((c) => c.authenticated).length}{' '}
-            authenticated)
-          </p>
           {clients.length === 0 ? (
-            <p className="text-[11px] text-text-muted">No paired clients.</p>
+            <p className="text-xs text-text-muted">No paired clients.</p>
           ) : (
             <ul className="flex flex-col gap-2xs">
               {clients.map((client) => (
                 <li
                   key={client.clientId}
-                  className="flex items-center justify-between gap-sm text-[11px] border border-border-subtle rounded-md px-sm py-2xs"
+                  className="flex items-center justify-between gap-sm text-xs border border-border-subtle rounded-md px-sm py-2xs"
                 >
                   <span className="text-text-secondary">
                     {client.displayName} · {client.scopes.join(', ')}
@@ -253,7 +354,11 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
               ))}
             </ul>
           )}
-          {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </SettingsRow>
 

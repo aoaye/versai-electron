@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Switch } from '../../ui'
-import { SettingsRow } from './SettingsSectionChrome'
+import { Badge, Button, Switch } from '../../ui'
+import { SettingsFieldLabel, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type {
   TimecodeCuesProfile,
@@ -24,12 +24,16 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   const [error, setError] = useState<string | null>(null)
 
   const refresh = useCallback(async (): Promise<void> => {
-    const res = await window.api.timecodeCues.getStatus()
-    if (res.success && res.data) {
-      setPayload(res.data as StatusPayload)
-      setError(null)
-    } else if (res.error?.message) {
-      setError(res.error.message)
+    try {
+      const res = await window.api?.timecodeCues?.getStatus?.()
+      if (res?.success && res.data) {
+        setPayload(res.data as StatusPayload)
+        setError(null)
+      } else if (res?.error?.message) {
+        setError(res.error.message)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to read timecode cues status')
     }
   }, [])
 
@@ -44,13 +48,13 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   const activeRunId = status?.activeServiceRunId ?? null
 
   const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api.settings.update({ timecodeCues: { enabled } })
+    await window.api?.settings?.update?.({ timecodeCues: { enabled } })
     await refresh()
   }
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
-    const res = await window.api.timecodeCues.setEnabled(enabled)
-    if (!res.success) {
+    const res = await window.api?.timecodeCues?.setEnabled?.(enabled)
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to update timecode cues profile')
       return
     }
@@ -66,11 +70,11 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
       setError('No ACTIVE service run — start a service before arming')
       return
     }
-    const res = await window.api.timecodeCues.armSequence({
+    const res = await window.api?.timecodeCues?.armSequence?.({
       sequenceId: firstSequenceId,
       serviceRunId: activeRunId
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to arm sequence')
       return
     }
@@ -78,8 +82,8 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   }
 
   const disarm = async (): Promise<void> => {
-    const res = await window.api.timecodeCues.disarmSequence(firstSequenceId ?? undefined)
-    if (!res.success) {
+    const res = await window.api?.timecodeCues?.disarmSequence?.(firstSequenceId ?? undefined)
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to disarm sequence')
       return
     }
@@ -87,7 +91,7 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   }
 
   const addDemoSequence = async (): Promise<void> => {
-    const res = await window.api.timecodeCues.upsertSequence({
+    const res = await window.api?.timecodeCues?.upsertSequence?.({
       sequenceId: 'seq-demo',
       title: 'Demo sequence',
       armed: false,
@@ -110,7 +114,7 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
         }
       ]
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Sequence rejected')
       return
     }
@@ -120,42 +124,50 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
   return (
     <>
       <SettingsRow id="timecode-cues-enable" visible={show('timecode-cues-enable')}>
-        <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm">
-            <div>
-              <p className="text-sm font-semibold text-text-primary">Time-coded cues</p>
-              <p className="text-[11px] text-text-muted">
-                Armed sequences chase the internal service clock. External time code is
-                observational only — enable does not arm.
-              </p>
-            </div>
-            <Switch
-              checked={payload?.settingsEnabled === true}
-              disabled={!adminAllowed}
-              onCheckedChange={(v) => void setAppEnabled(v)}
-              data-testid="timecode-cues-settings-enabled"
+        <div className="flex items-center justify-between gap-sm">
+          <div className="flex items-center gap-xs flex-wrap">
+            <SettingsFieldLabel
+              label="Time-coded cues"
+              tooltip="Armed sequences follow the internal service clock (external LTC/MTC is observational only). Enabling does not arm sequences automatically."
             />
+            <Badge variant="neutral" size="xs" data-testid="timecode-cues-phase">
+              Phase: {status?.phase ?? '—'}
+              {status?.lastError ? ` · ${status.lastError}` : ''}
+            </Badge>
           </div>
-          <p className="text-[11px] text-text-muted" data-testid="timecode-cues-phase">
-            Phase: {status?.phase ?? '—'}
-            {status?.lastError ? ` · ${status.lastError}` : ''}
-          </p>
+          <Switch
+            checked={payload?.settingsEnabled === true}
+            disabled={!adminAllowed}
+            onCheckedChange={(v) => void setAppEnabled(v)}
+            aria-label="Time-coded cues"
+            data-testid="timecode-cues-settings-enabled"
+          />
         </div>
       </SettingsRow>
 
       <SettingsRow id="timecode-cues-arm" visible={show('timecode-cues-arm')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Profile enabled</span>
+            <div className="flex items-center gap-xs flex-wrap">
+              <SettingsFieldLabel
+                label="Profile enabled"
+                tooltip={
+                  adminAllowed
+                    ? 'Enables configured time-coded cue sequences.'
+                    : 'Administration requires the timecode cues capability. Saved profiles remain on disk if access is revoked.'
+                }
+              />
+              <Badge variant={activeRunId ? 'success' : 'neutral'} size="xs">
+                {activeRunId ? `Run ${activeRunId}` : 'No active service run'}
+              </Badge>
+            </div>
             <Switch
               checked={profile?.enabled === true}
               disabled={!adminAllowed}
               onCheckedChange={(v) => void setProfileEnabled(v)}
+              aria-label="Timecode cues profile enabled"
             />
           </div>
-          <p className="text-[11px] text-text-muted">
-            ACTIVE run: {activeRunId ?? 'none — start a service to arm'}
-          </p>
           <div className="flex gap-sm">
             <Button
               type="button"
@@ -183,19 +195,16 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
               Disarm
             </Button>
           </div>
-          {!adminAllowed ? (
-            <p className="text-[11px] text-text-muted">
-              Administration requires the timecode cues capability. Profiles remain on disk if
-              access is revoked.
-            </p>
-          ) : null}
         </div>
       </SettingsRow>
 
       <SettingsRow id="timecode-cues-sequences" visible={show('timecode-cues-sequences')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Sequences</span>
+            <SettingsFieldLabel
+              label="Sequences"
+              tooltip="Timed cue lists triggered by the active service clock."
+            />
             {adminAllowed ? (
               <Button
                 type="button"
@@ -207,7 +216,7 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
               </Button>
             ) : null}
           </div>
-          <ul className="flex flex-col gap-2xs text-[11px] text-text-secondary">
+          <ul className="flex flex-col gap-2xs text-xs text-text-secondary">
             {(profile?.sequences ?? []).map((s) => (
               <li key={s.sequenceId}>
                 {s.title} ({s.sequenceId}) · {s.cues.length} cue(s)
@@ -218,7 +227,11 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
               <li className="text-text-muted">No sequences yet.</li>
             ) : null}
           </ul>
-          {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </SettingsRow>
     </>
