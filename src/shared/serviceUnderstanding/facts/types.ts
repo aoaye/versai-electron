@@ -55,6 +55,8 @@ export interface FactOccurrencePayload {
   quoteText?: string | null
   /** Soft notes for regenerator / diagnostics. */
   notes?: string | null
+  /** Presentation origin for displayed scripture provenance (AI-09). */
+  triggerSource?: import('../../serviceEvents').ScriptureTriggerSource
 }
 
 export interface FactOccurrence {

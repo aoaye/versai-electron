@@ -6,7 +6,10 @@ import {
 } from '../../db/repositories/serviceFactsRepository'
 import type { BuildFactsResult, FactParseReference } from '../../shared/serviceUnderstanding/facts'
 import { getAppSettings } from '../store'
-import { parseScriptureReferenceQuery } from '../referenceParserService'
+import {
+  parseEmbeddedScriptureReferences,
+  parseScriptureReferenceQuery
+} from '../referenceParserService'
 
 /** Hard-disabled: VRS-227 liveProvisional gate is BLOCKED; never enable from synthetic evidence. */
 export const liveProvisionalEnabled = false as const
@@ -21,15 +24,29 @@ function retentionAllowsAnalysisRun(): boolean {
 
 const parseReference: FactParseReference = (text) => {
   const result = parseScriptureReferenceQuery(text, 'en', 'auto')
-  if (!result.ok) return result
-  return {
-    ok: true,
-    value: {
-      canonicalIds: result.value.canonicalIds,
-      bookId: result.value.bookId,
-      label: text.trim()
+  if (result.ok) {
+    return {
+      ok: true,
+      value: {
+        canonicalIds: result.value.canonicalIds,
+        bookId: result.value.bookId,
+        label: text.trim()
+      }
     }
   }
+  const embedded = parseEmbeddedScriptureReferences(text, 'en')
+  if (embedded.length > 0) {
+    const first = embedded[0]!
+    return {
+      ok: true,
+      value: {
+        canonicalIds: first.canonicalIds,
+        bookId: first.bookId,
+        label: text.trim()
+      }
+    }
+  }
+  return result
 }
 
 function buildOptions(signal?: AbortSignal): BuildFactsOptions {

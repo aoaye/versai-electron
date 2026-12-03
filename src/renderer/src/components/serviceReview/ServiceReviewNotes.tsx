@@ -43,12 +43,13 @@ export function ServiceReviewNotes({
       <header className="flex flex-wrap items-center justify-between gap-2xs border-b border-border-subtle px-xs py-2xs">
         <div>
           <h3 className="text-[10px] font-bold uppercase tracking-wide text-text-secondary">
-            Notes
+            AI Service Summary / Notes
           </h3>
           <div className="mt-[2px] flex items-center gap-2xs">
             <RecordKindBadge kind={noteVersionKind(noteCurrent)} />
+            <span className="text-[9px] text-text-muted">Generated from service transcript</span>
             {noteAccepted ? (
-              <span className="text-[9px] text-text-muted">Accepted v{noteAccepted.version}</span>
+              <span className="text-[9px] text-text-muted">· Accepted v{noteAccepted.version}</span>
             ) : null}
           </div>
         </div>

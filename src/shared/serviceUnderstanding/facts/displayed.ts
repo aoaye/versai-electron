@@ -1,3 +1,4 @@
+import type { ScriptureTriggerSource } from '../../serviceEvents'
 import {
   materializeFactualOccurrences,
   type FactualMaterializeEvent
@@ -50,6 +51,7 @@ export function materializeDisplayedOccurrences(
     startServiceUs: number
     endServiceUs: number
     eventIds: string[]
+    triggerSource?: ScriptureTriggerSource
   }): void => {
     const key = displayedKey(input.kind, input.resourceId, input.startServiceUs)
     const scriptureMeta =
@@ -69,7 +71,10 @@ export function materializeDisplayedOccurrences(
         payload: {
           ...existing.payload,
           label: existing.payload.label || input.label,
-          canonicalIds: mergedCanonical
+          canonicalIds: mergedCanonical,
+          ...((existing.payload.triggerSource ?? input.triggerSource)
+            ? { triggerSource: existing.payload.triggerSource ?? input.triggerSource }
+            : {})
         }
       })
       return
@@ -89,7 +94,8 @@ export function materializeDisplayedOccurrences(
         resourceId: input.resourceId,
         canonicalIds: scriptureMeta.canonicalIds,
         quoteText: null,
-        notes: scriptureMeta.bookId ? `book:${scriptureMeta.bookId}` : null
+        notes: scriptureMeta.bookId ? `book:${scriptureMeta.bookId}` : null,
+        ...(input.triggerSource ? { triggerSource: input.triggerSource } : {})
       },
       evidence: {
         segmentIds: [],
@@ -123,7 +129,8 @@ export function materializeDisplayedOccurrences(
       label: item.title?.trim() || item.resourceId,
       startServiceUs: item.startServiceUs,
       endServiceUs: end,
-      eventIds: item.evidenceEventIds
+      eventIds: item.evidenceEventIds,
+      triggerSource: item.triggerSource
     })
   }
 

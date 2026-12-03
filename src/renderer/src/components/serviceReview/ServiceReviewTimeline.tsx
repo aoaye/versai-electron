@@ -83,13 +83,15 @@ export function ServiceReviewTimeline({
     >
       <header className="shrink-0 border-b border-border-subtle px-xs py-2xs">
         <h3 className="text-[10px] font-bold uppercase tracking-wide text-text-secondary">
-          Timeline
+          Service Timeline
         </h3>
-        <p className="text-[9px] text-text-muted">{items.length} phases / topics / pairs</p>
+        <p className="text-[9px] text-text-muted">
+          {items.length} {items.length === 1 ? 'event' : 'events'}
+        </p>
       </header>
       <div className="min-h-0 flex-1">
         {items.length === 0 ? (
-          <p className="p-xs text-[10px] text-text-muted">No timeline data for this run.</p>
+          <p className="p-xs text-[10px] text-text-muted">No timeline recorded for this run.</p>
         ) : (
           <VirtualList
             rowCount={items.length}

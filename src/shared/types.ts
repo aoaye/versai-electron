@@ -131,6 +131,8 @@ export interface ScriptureSlideContent {
   secondary?: ScriptureSlideBlock
   /** Set when secondary alignment is not one-to-one (operator diagnostics). */
   secondaryStatus?: import('./scriptureAlignment').SecondaryVerseStatus
+  /** Origin of the scripture presentation for post-service provenance & Memory (AI-09). */
+  triggerSource?: import('./serviceEvents').ScriptureTriggerSource
 }
 
 export type ProjectSlideContentKind = 'scripture' | 'default'

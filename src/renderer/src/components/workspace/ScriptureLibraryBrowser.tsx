@@ -141,9 +141,15 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       const suffix = formatTranslationLabel(translation, settings.translationLabelFormat)
       const generation = ++previewGenerationRef.current
       void (async () => {
-        const slides = await buildScriptureSlidesFromCurrentSettings(
-          loadedVerses,
-          title || undefined
+        const slides = (
+          await buildScriptureSlidesFromCurrentSettings(loadedVerses, title || undefined)
+        ).map((slide) =>
+          slide.scripture
+            ? {
+                ...slide,
+                scripture: { ...slide.scripture, triggerSource: 'manual_search' as const }
+              }
+            : slide
         )
         if (generation !== previewGenerationRef.current) return
         onPreviewScripture(`${title} (${suffix})`, slides)
@@ -305,7 +311,14 @@ export const ScriptureLibraryBrowser: React.FC<ScriptureLibraryBrowserProps> = (
       )
     )
     const generation = ++previewGenerationRef.current
-    const slides = await buildScriptureSlidesFromCurrentSettings(verses, title)
+    const slides = (await buildScriptureSlidesFromCurrentSettings(verses, title)).map((slide) =>
+      slide.scripture
+        ? {
+            ...slide,
+            scripture: { ...slide.scripture, triggerSource: 'manual_search' as const }
+          }
+        : slide
+    )
     if (generation !== previewGenerationRef.current) return
 
     if (action === 'add') {

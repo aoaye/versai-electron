@@ -122,7 +122,23 @@ function agendaItemEvents(
         payloadVersion: 1,
         itemId: item.id,
         itemType: item.type,
-        title: item.title
+        title: item.title,
+        ...(item.type === 'scripture'
+          ? { triggerSource: slide?.scripture?.triggerSource ?? 'planned_agenda' }
+          : {})
+      }
+    })
+  } else if (slide?.scripture) {
+    const ref = slide.scripture.primary.reference
+    events.push({
+      eventType: 'AGENDA_ITEM_DISPLAYED',
+      source: 'OPERATOR',
+      payload: {
+        payloadVersion: 1,
+        itemId: `scripture:${ref}`,
+        itemType: 'scripture',
+        title: ref,
+        triggerSource: slide.scripture.triggerSource ?? 'manual_search'
       }
     })
   }
@@ -241,22 +257,32 @@ export function recordLiveSlideChange(args: {
     const runId = await ensureServiceRunForLive()
     if (!runId) return
     const item = findItem(args.liveId)
-    useServiceEventStore.getState().appendBatch(
-      [
-        operatorAction(args.action),
-        {
-          eventType: 'SLIDE_DISPLAYED',
-          source: 'OPERATOR',
-          payload: {
-            payloadVersion: 1,
-            slideId: args.slide.id,
-            itemId: item?.id,
-            textPreview: textPreview(args.slide.text)
-          }
+    const batch: ServiceEventInput[] = [operatorAction(args.action)]
+    if (!item && args.slide.scripture) {
+      const ref = args.slide.scripture.primary.reference
+      batch.push({
+        eventType: 'AGENDA_ITEM_DISPLAYED',
+        source: 'OPERATOR',
+        payload: {
+          payloadVersion: 1,
+          itemId: `scripture:${ref}`,
+          itemType: 'scripture',
+          title: ref,
+          triggerSource: args.slide.scripture.triggerSource ?? 'manual_search'
         }
-      ],
-      runId
-    )
+      })
+    }
+    batch.push({
+      eventType: 'SLIDE_DISPLAYED',
+      source: 'OPERATOR',
+      payload: {
+        payloadVersion: 1,
+        slideId: args.slide.id,
+        itemId: item?.id,
+        textPreview: textPreview(args.slide.text)
+      }
+    })
+    useServiceEventStore.getState().appendBatch(batch, runId)
   })()
 }
 

@@ -15,6 +15,22 @@ export interface TimelineTrackItem {
   endServiceUs: number | null
 }
 
+const ALIGNMENT_OBSERVATION_LABELS: Record<string, string> = {
+  matched: 'On Plan',
+  added: 'Added Live',
+  repeated: 'Repeated',
+  skipped: 'Skipped',
+  reordered: 'Reordered'
+}
+
+function formatOperatorLabel(raw: string): string {
+  const cleaned = raw.trim().replace(/_/g, ' ')
+  if (!cleaned) return 'Event'
+  return cleaned
+    .replace(/\b[a-zA-Z]/g, (ch) => ch.toUpperCase())
+    .replace(/\B[A-Z]+/g, (rest) => rest.toLowerCase())
+}
+
 export function buildTimelineTrackItems(input: {
   timelineSegments: ServiceTimelineSegment[]
   topicOccurrences: TopicOccurrence[]
@@ -25,7 +41,7 @@ export function buildTimelineTrackItems(input: {
     items.push({
       id: seg.id,
       source: 'timeline',
-      label: seg.phase ?? seg.kind,
+      label: formatOperatorLabel(seg.phase ?? seg.kind),
       kind: 'factual',
       evidenceIds: seg.evidenceEventIds,
       provenance: {
@@ -41,7 +57,7 @@ export function buildTimelineTrackItems(input: {
     items.push({
       id: topic.id,
       source: 'topic',
-      label: topic.taxonomyId,
+      label: formatOperatorLabel(topic.taxonomyId),
       kind: 'interpreted',
       evidenceIds: topic.evidence.evidenceSegmentIds,
       provenance: {
@@ -57,7 +73,7 @@ export function buildTimelineTrackItems(input: {
     items.push({
       id: pair.id,
       source: 'alignment',
-      label: `Plan ${pair.observation}`,
+      label: ALIGNMENT_OBSERVATION_LABELS[pair.observation] ?? `Plan ${pair.observation}`,
       kind: 'interpreted',
       evidenceIds: pair.actualOccurrenceId ? [pair.actualOccurrenceId] : [],
       provenance: {
