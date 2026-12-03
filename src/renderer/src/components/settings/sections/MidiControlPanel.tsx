@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import {
+  Badge,
   Button,
   Select,
   SelectContent,
@@ -8,7 +9,7 @@ import {
   SelectValue,
   Switch
 } from '../../ui'
-import { SettingsRow } from './SettingsSectionChrome'
+import { SettingsFieldLabel, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { useMidiControlPanelState } from '../../../hooks/useMidiControl'
 import { getMidiControlRuntime } from '../../../midiControl/midiControlRuntime'
@@ -52,13 +53,13 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   )
 
   const setAppEnabled = async (enabled: boolean): Promise<void> => {
-    await window.api.settings.update({ midiControl: { enabled } })
+    await window.api?.settings?.update?.({ midiControl: { enabled } })
     await refresh()
   }
 
   const setProfileEnabled = async (enabled: boolean): Promise<void> => {
-    const res = await window.api.midiControl.setEnabled(enabled)
-    if (!res.success) {
+    const res = await window.api?.midiControl?.setEnabled?.(enabled)
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Unable to update MIDI profile')
       return
     }
@@ -66,8 +67,8 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   }
 
   const startLearn = async (): Promise<void> => {
-    const res = await window.api.midiControl.startLearn()
-    if (!res.success) {
+    const res = await window.api?.midiControl?.startLearn?.()
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Learn blocked')
       return
     }
@@ -75,7 +76,7 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   }
 
   const cancelLearn = async (): Promise<void> => {
-    await window.api.midiControl.cancelLearn()
+    await window.api?.midiControl?.cancelLearn?.()
     await refresh()
   }
 
@@ -85,7 +86,7 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
       setError('Select a MIDI output port for feedback')
       return
     }
-    const res = await window.api.midiControl.confirmLearn({
+    const res = await window.api?.midiControl?.confirmLearn?.({
       commandId,
       feedbackEventId: feedbackEventId || null,
       feedbackOut:
@@ -94,7 +95,7 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
           : null,
       feedbackOutputPortId: feedbackEventId ? feedbackOutputPortId || null : null
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Confirm failed')
       return
     }
@@ -105,20 +106,20 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   }
 
   const removeMapping = async (mappingId: string): Promise<void> => {
-    await window.api.midiControl.removeMapping(mappingId)
+    await window.api?.midiControl?.removeMapping?.(mappingId)
     await refresh()
   }
 
   const attachDevice = async (bindingId: string): Promise<void> => {
     if (!attachPortId) return
     const port = inputPorts.find((p) => p.portId === attachPortId)
-    const res = await window.api.midiControl.attachDevice({
+    const res = await window.api?.midiControl?.attachDevice?.({
       bindingId,
       portId: attachPortId,
       nameHint: port?.name ?? null,
       manufacturerHint: port?.manufacturer ?? null
     })
-    if (!res.success) {
+    if (res && !res.success) {
       setError(res.error?.message ?? 'Attach failed')
       return
     }
@@ -135,53 +136,57 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
   return (
     <>
       <SettingsRow id="midi-control-enable" visible={show('midi-control-enable')}>
-        <div className="flex flex-col gap-sm">
+        <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
-            <div>
-              <p className="text-sm font-semibold text-text-primary">MIDI control</p>
-              <p className="text-[11px] text-text-muted">
-                Map notes, CCs, program changes, and transport Start/Continue/Stop through the
-                production command registry. MTC stays on the Audio path and cannot be learned.
-                Controllers stay active while the app is open — not only in this panel.
-              </p>
+            <div className="flex items-center gap-xs flex-wrap">
+              <SettingsFieldLabel
+                label="MIDI control"
+                tooltip="Map notes, CCs, program changes, and transport Start/Continue/Stop. Controllers stay active while VersAI is open (MTC stays on the Audio path and cannot be learned)."
+              />
+              {status?.midiAvailable === false ? (
+                <Badge variant="neutral" size="xs">
+                  Web MIDI unavailable
+                </Badge>
+              ) : null}
             </div>
             <Switch
               checked={status?.settingsEnabled === true}
               onCheckedChange={(v) => void setAppEnabled(v)}
+              aria-label="MIDI control"
               data-testid="midi-control-settings-enabled"
             />
           </div>
-          {status?.midiAvailable === false ? (
-            <p className="text-[11px] text-text-muted">Web MIDI is unavailable in this session.</p>
-          ) : null}
         </div>
       </SettingsRow>
 
       <SettingsRow id="midi-control-profile" visible={show('midi-control-profile')}>
-        <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Profile armed</span>
-            <Switch
-              checked={profile?.enabled === true}
-              disabled={!adminAllowed}
-              onCheckedChange={(v) => void setProfileEnabled(v)}
-              data-testid="midi-control-profile-enabled"
-            />
-          </div>
-          {!adminAllowed ? (
-            <p className="text-[11px] text-text-muted">
-              Mapping administration requires the MIDI integration capability. Saved profiles remain
-              on disk if access is revoked.
-            </p>
-          ) : null}
+        <div className="flex items-center justify-between gap-sm">
+          <SettingsFieldLabel
+            label="Profile armed"
+            tooltip={
+              adminAllowed
+                ? 'Arms saved MIDI bindings for incoming hardware events.'
+                : 'Mapping administration requires the MIDI integration capability. Saved profiles stay on disk if access is revoked.'
+            }
+          />
+          <Switch
+            checked={profile?.enabled === true}
+            disabled={!adminAllowed}
+            onCheckedChange={(v) => void setProfileEnabled(v)}
+            aria-label="MIDI profile armed"
+            data-testid="midi-control-profile-enabled"
+          />
         </div>
       </SettingsRow>
 
       <SettingsRow id="midi-control-devices" visible={show('midi-control-devices')}>
         <div className="flex flex-col gap-sm">
-          <span className="text-sm font-semibold text-text-primary">Devices</span>
+          <SettingsFieldLabel
+            label="Devices"
+            tooltip="Bound MIDI hardware ports. If a port ID changes, re-attach it explicitly."
+          />
           {!profile?.devices.length ? (
-            <p className="text-[11px] text-text-muted">
+            <p className="text-xs text-text-muted">
               No bindings yet — use Learn to attach a controller.
             </p>
           ) : (
@@ -189,23 +194,25 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
               {profile.devices.map((d) => (
                 <li
                   key={d.bindingId}
-                  className="text-[11px] border border-border-subtle rounded-md px-sm py-2xs text-text-secondary"
+                  className="text-xs border border-border-subtle rounded-md px-sm py-2xs text-text-secondary flex items-center justify-between gap-sm"
                   data-testid={`midi-device-${d.matchState}`}
                 >
-                  {d.nameHint ?? d.bindingId} · {d.matchState}
-                  {d.matchState !== 'bound' ? ' (mappings inactive)' : ''}
+                  <span>{d.nameHint ?? d.bindingId}</span>
+                  <Badge variant={d.matchState === 'bound' ? 'success' : 'warning'} size="xs">
+                    {d.matchState}
+                    {d.matchState !== 'bound' ? ' (inactive)' : ''}
+                  </Badge>
                 </li>
               ))}
             </ul>
           )}
           {unbound.length > 0 && adminAllowed ? (
             <div className="flex flex-col gap-2xs">
-              <p className="text-[11px] text-text-muted">
-                Port ids changed or the device is missing. Re-attach explicitly — never by name
-                alone.
+              <p className="text-xs text-text-muted">
+                Select the matching input port to re-attach an unbound device.
               </p>
               <Select value={attachPortId || undefined} onValueChange={setAttachPortId}>
-                <SelectTrigger className="h-8 text-[11px]" data-testid="midi-control-attach-port">
+                <SelectTrigger size="sm" data-testid="midi-control-attach-port">
                   <SelectValue placeholder="Select input port" />
                 </SelectTrigger>
                 <SelectContent>
@@ -236,7 +243,10 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
       <SettingsRow id="midi-control-learn" visible={show('midi-control-learn')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <span className="text-sm font-semibold text-text-primary">Learn</span>
+            <SettingsFieldLabel
+              label="Learn"
+              tooltip="Listen for a physical MIDI press or knob turn, then assign it to a VersAI action."
+            />
             <div className="flex gap-sm">
               {status?.learnActive ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => void cancelLearn()}>
@@ -257,26 +267,23 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
             </div>
           </div>
           {status?.learnActive ? (
-            <p className="text-[11px] text-text-muted">Waiting for a MIDI message…</p>
+            <p className="text-xs text-text-muted">Waiting for a MIDI message…</p>
           ) : null}
           {capture ? (
             <div
               className="border border-border-subtle rounded-md px-sm py-sm flex flex-col gap-sm"
               data-testid="midi-control-learn-capture"
             >
-              <p className="text-[11px] text-text-secondary">
+              <p className="text-xs text-text-secondary">
                 Captured {capture.message.kind}
                 {capture.message.channel != null ? ` ch ${capture.message.channel}` : ''}
                 {capture.message.data1 != null ? ` #${capture.message.data1}` : ''} from{' '}
                 {capture.nameHint ?? capture.bindingId}
               </p>
-              <label className="text-[11px] text-text-muted flex flex-col gap-2xs">
+              <label className="text-xs text-text-muted flex flex-col gap-2xs">
                 Command
                 <Select value={commandId} onValueChange={setCommandId}>
-                  <SelectTrigger
-                    data-testid="midi-control-learn-command"
-                    className="h-8 text-[11px]"
-                  >
+                  <SelectTrigger size="sm" data-testid="midi-control-learn-command">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -288,16 +295,13 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
                   </SelectContent>
                 </Select>
               </label>
-              <label className="text-[11px] text-text-muted flex flex-col gap-2xs">
+              <label className="text-xs text-text-muted flex flex-col gap-2xs">
                 Feedback (optional)
                 <Select
                   value={feedbackEventId || 'none'}
                   onValueChange={(v) => setFeedbackEventId(v === 'none' ? '' : v)}
                 >
-                  <SelectTrigger
-                    data-testid="midi-control-learn-feedback"
-                    className="h-8 text-[11px]"
-                  >
+                  <SelectTrigger size="sm" data-testid="midi-control-learn-feedback">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -311,13 +315,13 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
               </label>
               {feedbackEventId ? (
                 <>
-                  <label className="text-[11px] text-text-muted flex flex-col gap-2xs">
+                  <label className="text-xs text-text-muted flex flex-col gap-2xs">
                     Feedback output port
                     <Select
                       value={feedbackOutputPortId || undefined}
                       onValueChange={setFeedbackOutputPortId}
                     >
-                      <SelectTrigger className="h-8 text-[11px]">
+                      <SelectTrigger size="sm">
                         <SelectValue placeholder="Select MIDI output" />
                       </SelectTrigger>
                       <SelectContent>
@@ -329,10 +333,10 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
                       </SelectContent>
                     </Select>
                   </label>
-                  <label className="text-[11px] text-text-muted flex flex-col gap-2xs">
+                  <label className="text-xs text-text-muted flex flex-col gap-2xs">
                     Feedback CC number
                     <Select value={feedbackCc} onValueChange={setFeedbackCc}>
-                      <SelectTrigger className="h-8 text-[11px]">
+                      <SelectTrigger size="sm">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -362,15 +366,18 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
 
       <SettingsRow id="midi-control-mappings" visible={show('midi-control-mappings')}>
         <div className="flex flex-col gap-sm">
-          <span className="text-sm font-semibold text-text-primary">Mappings</span>
+          <SettingsFieldLabel
+            label="Mappings"
+            tooltip="Saved MIDI-to-command rules active while MIDI control is enabled and armed."
+          />
           {!profile?.mappings.length ? (
-            <p className="text-[11px] text-text-muted">No mappings saved.</p>
+            <p className="text-xs text-text-muted">No mappings saved.</p>
           ) : (
             <ul className="flex flex-col gap-2xs">
               {profile.mappings.map((m) => (
                 <li
                   key={m.mappingId}
-                  className="flex items-center justify-between gap-sm text-[11px] border border-border-subtle rounded-md px-sm py-2xs"
+                  className="flex items-center justify-between gap-sm text-xs border border-border-subtle rounded-md px-sm py-2xs"
                 >
                   <span className="text-text-secondary">
                     {m.label ?? m.commandId} · {m.filter.kinds.join(',')}
@@ -390,7 +397,11 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
               ))}
             </ul>
           )}
-          {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
+          {error ? (
+            <p className="text-xs text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
         </div>
       </SettingsRow>
     </>
