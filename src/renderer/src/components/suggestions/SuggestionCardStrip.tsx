@@ -229,7 +229,19 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
               }}
             >
               <div className="flex items-center justify-between gap-1">
-                <div className="text-text-primary text-sm font-semibold">{card.referenceLabel}</div>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="text-text-primary truncate text-sm font-semibold">
+                    {card.referenceLabel}
+                  </div>
+                  {card.memoryHint ? (
+                    <span
+                      data-testid="suggestion-memory-badge"
+                      className="border-primary/40 bg-primary/10 text-primary shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium"
+                    >
+                      Memory Suggestion
+                    </span>
+                  ) : null}
+                </div>
                 {onAddToAgenda ? (
                   <Button
                     type="button"
@@ -251,6 +263,15 @@ export const SuggestionCardStrip: React.FC<SuggestionCardStripProps> = ({
                   </Button>
                 ) : null}
               </div>
+              {card.memoryHint ? (
+                <p
+                  className="text-text-muted mt-0.5 truncate text-[10px]"
+                  data-testid="suggestion-memory-speaker"
+                >
+                  Often used by {card.memoryHint.speakerLabel}
+                  {card.memoryHint.phaseLabel ? ` · ${card.memoryHint.phaseLabel}` : ''}
+                </p>
+              ) : null}
               <p className="text-text-secondary mt-1 line-clamp-3 text-xs">
                 {effectiveCard.snippet}
               </p>

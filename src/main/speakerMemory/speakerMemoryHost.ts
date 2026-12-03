@@ -1,0 +1,107 @@
+import type { SpeakerMemorySuggestionEvent } from '../../shared/liveSuggestions/types'
+import { getVadPipeline } from '../audio/vadPipeline'
+import { getLyricTrackingCoordinator } from '../lyricTracking/lyricTrackingHost'
+import { parseScriptureReferenceQuery } from '../referenceParserService'
+import { resolveDiarizationModelPaths } from '../speakerDiarization/sherpaSpeakerDiarizationRunner'
+import { scheduleMl } from '../transcription/mlSerialize'
+import { getMainWindow } from '../windowManager'
+import {
+  LiveSpeakerTurnMatcher,
+  type SherpaEmbeddingManagerInstance
+} from './liveSpeakerTurnMatcher'
+import { buildSpeakerMemoryIndex } from './speakerMemoryIndex'
+
+let activeUnsubEvent: (() => void) | null = null
+let activeUnsubPcm: (() => void) | null = null
+
+function broadcastMemorySuggestion(event: SpeakerMemorySuggestionEvent): void {
+  const main = getMainWindow()
+  if (main && !main.isDestroyed() && typeof main.webContents?.send === 'function') {
+    main.webContents.send('speakerMemory:suggestion', event)
+  }
+}
+
+/**
+ * Installs the lightweight speaker-turn memory bridge onto `VadPipeline`.
+ * No-ops gracefully when local 3D-Speaker ONNX weights or recurring speaker
+ * memory profiles are absent, and never blocks live ASR.
+ */
+export function installSpeakerMemoryBridge(): void {
+  if (activeUnsubEvent || activeUnsubPcm) return
+
+  const models = resolveDiarizationModelPaths()
+  if (!models) return
+
+  let matcher: LiveSpeakerTurnMatcher | null = null
+  try {
+    const index = buildSpeakerMemoryIndex({
+      resolveCanonicalIds: (label) => {
+        const parsed = parseScriptureReferenceQuery(label, 'en', 'auto')
+        return parsed.ok ? parsed.value.canonicalIds : []
+      }
+    })
+    if (index.profiles.size === 0) return
+
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const sherpa = require('sherpa-onnx-node') as {
+      SpeakerEmbeddingExtractor?: new (config: Record<string, unknown>) => ConstructorParameters<
+        typeof LiveSpeakerTurnMatcher
+      >[0]['extractor'] & {
+        readonly dim?: number
+      }
+      SpeakerEmbeddingManager?: new (dim: number) => SherpaEmbeddingManagerInstance
+    }
+    if (!sherpa.SpeakerEmbeddingExtractor) return
+
+    const extractor = new sherpa.SpeakerEmbeddingExtractor({
+      model: models.embeddingModel,
+      numThreads: 1,
+      provider: 'cpu',
+      debug: 0
+    })
+
+    let manager: SherpaEmbeddingManagerInstance | undefined
+    if (sherpa.SpeakerEmbeddingManager && extractor.dim && extractor.dim > 0) {
+      const m = new sherpa.SpeakerEmbeddingManager(extractor.dim)
+      for (const profile of index.profiles.values()) {
+        const sameDim = profile.centroids.filter((c) => c.length === extractor.dim)
+        if (sameDim.length > 0) {
+          m.addMulti({ name: profile.speakerKey, v: sameDim })
+        }
+      }
+      manager = m
+    }
+
+    matcher = new LiveSpeakerTurnMatcher({
+      index,
+      extractor,
+      manager,
+      isSongActive: () => {
+        const snap = getLyricTrackingCoordinator().getSnapshot()
+        return snap.songId != null || snap.itemId != null || snap.tracker != null
+      },
+      scheduleExtract: (fn) => scheduleMl({ class: 'embedding' }, fn),
+      onSuggestion: broadcastMemorySuggestion
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    console.warn(`[speakerMemory] Live speaker memory disabled (${msg})`)
+    return
+  }
+
+  const vad = getVadPipeline()
+  activeUnsubEvent = vad.subscribeEvents((event) => {
+    if (event.type === 'speechStart') matcher?.onSpeechStart()
+    else if (event.type === 'speechEnd') matcher?.onSpeechEnd()
+  })
+  activeUnsubPcm = vad.subscribePcm((pcm16) => {
+    void matcher?.pushPcm(pcm16).catch(() => undefined)
+  })
+}
+
+export function resetSpeakerMemoryBridgeForTests(): void {
+  activeUnsubEvent?.()
+  activeUnsubPcm?.()
+  activeUnsubEvent = null
+  activeUnsubPcm = null
+}

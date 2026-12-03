@@ -38,6 +38,23 @@ export interface SearchTrigger {
   window: SearchTriggerWindowMeta
 }
 
+export interface SpeakerMemoryHint {
+  readonly speakerLabel: string
+  readonly phaseLabel?: string | null
+  readonly priorServiceCount: number
+  readonly similarity: number
+}
+
+export interface SpeakerMemorySuggestionEvent {
+  readonly canonicalVerseId: string
+  readonly spanEndVerseId: string
+  readonly referenceLabel: string
+  readonly speakerLabel: string
+  readonly phaseLabel?: string | null
+  readonly priorServiceCount: number
+  readonly similarity: number
+}
+
 export interface SuggestionCardModel {
   canonicalVerseId: string
   spanEndVerseId: string
@@ -51,6 +68,8 @@ export interface SuggestionCardModel {
   visible: boolean
   promotedAtMs: number | null
   dwellRemainingMs: number
+  /** Present when surfaced proactively from recurring speaker/phase memory (AI-20). */
+  memoryHint?: SpeakerMemoryHint
 }
 
 export interface HydratedSuggestion extends SuggestionCardModel {

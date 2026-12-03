@@ -7,6 +7,7 @@ import { pausedSchema } from '../schemas'
 import { getAudioCaptureGateway } from '../../audio/audioCaptureGateway'
 import { applyVadSettings, getVadPipeline } from '../../audio/vadPipeline'
 import { installVadLyricTrackingBridge } from '../../lyricTracking/lyricTrackingHost'
+import { installSpeakerMemoryBridge } from '../../speakerMemory/speakerMemoryHost'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
 import { getAppSettings } from '../../store'
@@ -59,6 +60,7 @@ function installAudioPipeline(): void {
   })
   getAudioCaptureGateway().ensureVadConsumer()
   installVadLyricTrackingBridge()
+  installSpeakerMemoryBridge()
 }
 
 export function registerAudioHandlers(): void {
