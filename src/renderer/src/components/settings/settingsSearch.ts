@@ -260,12 +260,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     keywords: ['microphone', 'mic', 'capture', 'live audio', 'transcription']
   },
   {
-    id: 'live-transcript-visible',
-    section: 'audio',
-    label: 'Show live transcript',
-    keywords: ['transcript', 'asr', 'hide', 'panel', 'provisional']
-  },
-  {
     id: 'live-transcription-backend',
     section: 'audio',
     label: 'Live transcription backend',
@@ -396,12 +390,6 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     section: 'localControl',
     label: 'Automation import/export',
     keywords: ['automation', 'import', 'export', 'bundle', 'review']
-  },
-  {
-    id: 'live-automation-level',
-    section: 'audio',
-    label: 'Automation level',
-    keywords: ['automation', 'suggestions', 'auto display', 'fully automatic', 'live scripture']
   },
   {
     id: 'live-suggestion-auto-agenda',

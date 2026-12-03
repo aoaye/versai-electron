@@ -10,9 +10,11 @@ import {
   Copy,
   X,
   Gear,
-  Info
+  Info,
+  Microphone
 } from '@phosphor-icons/react'
 import { useTheme } from '../../hooks/useTheme'
+import { useAudioCaptureStore } from '../../stores'
 import { Button, Dropdown } from '../ui'
 import versaiIconWhite from '../../assets/logos/versai-logo-white.png'
 import versaiIconBlack from '../../assets/logos/versai-logo-black.png'
@@ -30,6 +32,7 @@ interface TitleBarProps {
   canRedo: boolean
   workspaceMenu?: React.ReactNode
   onOpenSettings: () => void
+  onOpenAudioSettings?: () => void
   onCheckUpdates?: () => void
 }
 
@@ -42,6 +45,16 @@ const TITLE_BAR_ACTION_BUTTON_CLASS =
 const TITLE_BAR_WINDOW_CONTROL_CLASS =
   'w-10 h-full rounded-none p-0 text-text-secondary [&_svg]:size-3.5 transition-colors'
 
+/** Shared non-pulsing red live-microphone glyph used by both capture toast and TitleBar indicator. */
+export const LiveMicIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <Microphone
+    size={size}
+    weight="fill"
+    className="text-status-recording shrink-0"
+    aria-hidden="true"
+  />
+)
+
 export const TitleBar: React.FC<TitleBarProps> = ({
   projectName,
   onNewPlan,
@@ -53,10 +66,12 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   canRedo,
   workspaceMenu,
   onOpenSettings,
+  onOpenAudioSettings,
   onCheckUpdates
 }) => {
   const [isMaximized, setIsMaximized] = useState(false)
   const { isDark } = useTheme()
+  const isCapturing = useAudioCaptureStore((s) => s.isCapturing)
 
   useEffect(() => {
     // Check initial window maximized state
@@ -327,6 +342,21 @@ export const TitleBar: React.FC<TitleBarProps> = ({
         className="flex items-center h-full mr-[-8px] shrink-0"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
+        {isCapturing ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            data-testid="titlebar-mic-active-indicator"
+            onClick={onOpenAudioSettings ?? onOpenSettings}
+            title="Microphone active — live audio capture enabled"
+            aria-label="Microphone active — open Live Audio settings"
+            className="h-6 w-6 p-0 mr-xs rounded-sm bg-status-recording/10 hover:bg-status-recording/20 text-status-recording border border-status-recording/25 flex items-center justify-center [&_svg]:size-3.5 transition-colors"
+          >
+            <LiveMicIcon size={14} />
+          </Button>
+        ) : null}
+
         <Button
           type="button"
           variant="ghost"

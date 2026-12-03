@@ -1,14 +1,12 @@
 import React from 'react'
 import {
-  Label,
+  Button,
+  Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  Switch,
-  Button,
-  Input
+  SelectValue
 } from '../../ui'
 import {
   SYSTEM_DEFAULT_AUDIO_DEVICE_ID,
@@ -17,13 +15,6 @@ import {
 } from '../../../../../shared/audioCapture'
 import type { AudioChannelRole } from '../../../../../shared/audioTopology'
 import type { EmbeddingModelTier, RetrievalModelSnapshot } from '../../../../../shared/types'
-import {
-  AUTOMATION_LEVELS,
-  automationLevelAvailability,
-  automationLevelLabel,
-  automationLevelStatusSuffix,
-  type AutomationLevel
-} from '../../../../../shared/liveSuggestions/automation'
 import { useAudioCaptureStore, useAudioTopologyStore, useSettingsStore } from '../../../stores'
 import { useServiceRecordingStore } from '../../../stores/serviceRecordingStore'
 import {
@@ -56,22 +47,44 @@ const FRAME_RATE_OPTIONS: Array<{ value: TimeCodeFrameRateSetting; label: string
   { value: '30', label: '30 fps' }
 ]
 
+const ADVANCED_ROW_IDS = [
+  'live-audio-topology',
+  'audio-routing-matrix',
+  'live-audio-processing',
+  'live-audio-vad',
+  'live-audio-vad-sensitivity',
+  'live-suggestion-diagnostics',
+  'lyric-tracking-diagnostics',
+  'time-code-diagnostics',
+  'time-code-ltc-enabled',
+  'time-code-ltc-device',
+  'time-code-ltc-channel',
+  'time-code-ltc-frame-rate',
+  'time-code-mtc-enabled',
+  'time-code-mtc-port',
+  'time-code-mtc-frame-rate',
+  'time-code-user-offset',
+  'time-code-freewheel-ms',
+  'service-recording-retention-days',
+  'service-recording-max-gb',
+  'service-recording-wipe'
+] as const
+
 export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   const {
+    advancedMode,
     audioCaptureEnabled,
     audioInputDeviceId,
     audioProcessingEnabled,
     audioChannelMode,
     audioVadEnabled,
     audioVadSensitivity,
-    liveTranscriptVisible,
     liveTranscriptionBackend,
     recordingEnabledDefault,
     recordingRetentionDays,
     recordingMaxGb,
     transcriptRetentionMode,
     transcriptRetentionDays,
-    automationLevel,
     autoAddLiveSuggestionsToAgenda,
     liveSuggestionDiagnosticsEnabled,
     lyricTrackingDiagnosticsEnabled,
@@ -133,7 +146,12 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
   } = useAudioTopologyStore()
   const [topologyError, setTopologyError] = React.useState<string | null>(null)
   const [topologyLoading, setTopologyLoading] = React.useState(false)
+
   const show = (id: string): boolean => isSettingsRowVisible(id, matchingIds)
+  const showAdvancedSection = Boolean(advancedMode) || matchingIds !== null
+  const showAdvanced = (id: string): boolean => showAdvancedSection && show(id)
+  const anyAdvancedVisible = showAdvancedSection && ADVANCED_ROW_IDS.some((id) => show(id))
+
   const enabled = Boolean(audioCaptureEnabled)
   const processing = audioProcessingEnabled !== false
   const vadEnabled = audioVadEnabled !== false
@@ -145,7 +163,6 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
     deviceTopology?.channelCount ?? selectedDeviceInfo?.topology?.channelCount ?? 1
   const currentChannelMode = normalizeInputChannelMode(audioChannelMode)
   const showChannelModeRow = detectedChannelCount > 1 || currentChannelMode !== 'mono-mix'
-  const selectedAutomationLevel = automationLevel ?? 'suggestions_only'
 
   const inspectSelectedDevice = React.useCallback(async () => {
     setTopologyLoading(true)
@@ -167,15 +184,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
 
   return (
     <SettingsSectionChrome
-      title="Live Audio"
-      description="Microphone input for live transcription. Turning capture off does not uninstall models."
+      title="Live Audio & AI"
+      description="Microphone input, speech recognition, and offline scripture matching."
     >
       <SettingsToggleRow
         id="live-audio-capture"
         visible={show('live-audio-capture')}
         htmlFor="live-audio-capture-toggle"
         label="Enable audio capture"
-        tooltip="Starts the selected microphone. Disable anytime without removing transcription models."
+        tooltip="Starts live microphone capture for transcription. Turning this off never deletes installed models."
         checked={enabled}
         onCheckedChange={(checked) => {
           void updateSettings({ audioCaptureEnabled: checked })
@@ -183,23 +200,98 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         testId="live-audio-capture-toggle"
       />
 
-      <SettingsToggleRow
-        id="live-transcript-visible"
-        visible={show('live-transcript-visible')}
-        htmlFor="live-transcript-visible-toggle"
-        label="Show live transcript"
-        tooltip="Operator panel in the left stack. Hiding it does not stop capture or transcription."
-        checked={liveTranscriptVisible !== false}
-        onCheckedChange={(checked) => {
-          void updateSettings({ liveTranscriptVisible: checked })
-        }}
-        testId="live-transcript-visible-toggle"
-      />
+      <SettingsRow id="live-audio-device" visible={show('live-audio-device')}>
+        <SettingsFieldLabel
+          label="Input device"
+          tooltip="Choose the pulpit mic or mixer feed. Device names appear after microphone permission is granted."
+        />
+        <Select
+          value={selectedDevice}
+          onValueChange={(value) => {
+            void updateSettings({
+              audioInputDeviceId: value === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? '' : value
+            })
+            setDeviceTopology(null, null)
+          }}
+        >
+          <SelectTrigger
+            size="sm"
+            className="mt-2xs max-w-sm"
+            aria-label="Input device"
+            data-testid="live-audio-device-select"
+          >
+            <SelectValue placeholder="System default" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SYSTEM_DEFAULT_AUDIO_DEVICE_ID}>System default</SelectItem>
+            {audioInputDeviceId &&
+            !devices.some((device) => device.deviceId === audioInputDeviceId) ? (
+              <SelectItem value={audioInputDeviceId}>Saved microphone</SelectItem>
+            ) : null}
+            {devices
+              .filter(
+                (device) => device.deviceId && device.deviceId !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID
+              )
+              .map((device) => (
+                <SelectItem key={device.deviceId} value={device.deviceId}>
+                  {device.label}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow
+        id="live-audio-channel-mode"
+        visible={show('live-audio-channel-mode') && showChannelModeRow}
+      >
+        <SettingsFieldLabel
+          label="Input channel"
+          tooltip="Isolate Left (Ch 1) or Right (Ch 2) when feeding dual mics into a stereo interface."
+        />
+        <Select
+          value={currentChannelMode}
+          onValueChange={(value) => {
+            void updateSettings({
+              audioChannelMode: normalizeInputChannelMode(value as InputChannelMode)
+            })
+          }}
+        >
+          <SelectTrigger
+            size="sm"
+            className="mt-2xs max-w-sm"
+            aria-label="Input channel"
+            data-testid="live-audio-channel-mode-select"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="mono-mix">All Channels (Standard)</SelectItem>
+            <SelectItem value="left-only">Left Channel Only (Ch 1)</SelectItem>
+            <SelectItem value="right-only">Right Channel Only (Ch 2)</SelectItem>
+          </SelectContent>
+        </Select>
+      </SettingsRow>
+
+      <SettingsRow id="live-audio-meter" visible={show('live-audio-meter')}>
+        <SettingsFieldLabel label="Input level" />
+        <LevelMeter
+          value={levelRms}
+          enabled={enabled}
+          capturing={isCapturing}
+          failed={Boolean(error)}
+        />
+        {error ? (
+          <p className="text-[10px] text-status-danger" data-testid="live-audio-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </SettingsRow>
 
       <SettingsRow id="live-transcription-backend" visible={show('live-transcription-backend')}>
         <SettingsFieldLabel
           label="Live transcription backend"
-          tooltip="Streaming Zipformer (default, low-latency with Bible hotwords) for everyday use. Moonshine base (2 s windows) is available as a fallback; changing backend restarts capture ASR."
+          tooltip="Streaming Zipformer (default, low-latency with Bible hotwords) for everyday use. Moonshine base (2 s windows) is available as a fallback."
         />
         <Select
           value={liveTranscriptionBackend === 'moonshine-base' ? 'moonshine-base' : 'zipformer-en'}
@@ -211,7 +303,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
         >
           <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
+            size="sm"
+            className="mt-2xs max-w-sm"
             aria-label="Live transcription backend"
             data-testid="live-transcription-backend-select"
           >
@@ -256,7 +349,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
             }}
           >
             <SelectTrigger
-              className="max-w-sm h-8 text-xs"
+              size="sm"
+              className="max-w-sm"
               aria-label="Scripture search quality"
               data-testid="live-retrieval-quality-select"
             >
@@ -274,7 +368,7 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
               type="button"
               variant="secondary"
               size="sm"
-              className="h-8 text-xs"
+              className="h-7 text-xs"
               disabled={retrievalBusy}
               data-testid="live-retrieval-quality-download"
               onClick={() => {
@@ -313,220 +407,109 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         ) : null}
       </SettingsRow>
 
-      <SettingsRow id="live-automation-level" visible={show('live-automation-level')}>
-        <Label className="text-xs font-semibold text-text-secondary">Automation level</Label>
-        <p className="text-[10px] text-text-muted">
-          Suggestions only is active. Automatic slide selection and display for lyrics and scripture
-          remain locked until field calibration is approved.
-        </p>
-        <Select
-          value={selectedAutomationLevel}
-          onValueChange={(value) => {
-            void updateSettings({ automationLevel: value as AutomationLevel })
-          }}
-        >
-          <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
-            aria-label="Automation level"
-            data-testid="live-automation-level-select"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {AUTOMATION_LEVELS.map((level) => {
-              const available = automationLevelAvailability(level) === 'available'
-              return (
-                <SelectItem
-                  key={level}
-                  value={level}
-                  disabled={!available}
-                  data-testid={`live-automation-level-${level}`}
-                >
-                  {automationLevelLabel(level)}
-                  {automationLevelStatusSuffix(level)}
-                </SelectItem>
-              )
-            })}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="live-suggestion-auto-agenda"
+        visible={show('live-suggestion-auto-agenda')}
+        htmlFor="live-suggestion-auto-agenda-toggle"
+        label="Auto-add accepted suggestions to Agenda"
+        tooltip="Live suggestions stay preview-first. Enable to append accepted scripture suggestions to the Service Agenda."
+        checked={autoAddLiveSuggestionsToAgenda === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ autoAddLiveSuggestionsToAgenda: checked })
+        }}
+        testId="live-suggestion-auto-agenda-toggle"
+      />
 
-      <SettingsRow id="live-suggestion-auto-agenda" visible={show('live-suggestion-auto-agenda')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-suggestion-auto-agenda-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Auto-add accepted suggestions to Agenda
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Automatically appends live scripture suggestions to the Service Agenda when previewed.
-            </p>
-          </div>
-          <Switch
-            id="live-suggestion-auto-agenda-toggle"
-            checked={autoAddLiveSuggestionsToAgenda === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ autoAddLiveSuggestionsToAgenda: checked })
-            }}
-            aria-label="Auto-add accepted suggestions to Agenda"
-            data-testid="live-suggestion-auto-agenda-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="service-recording-default"
+        visible={show('service-recording-default')}
+        htmlFor="service-recording-default-toggle"
+        label="Record services by default"
+        tooltip="Local preference only. A preflight dialog confirms before each recording and can override this run."
+        checked={recordingEnabledDefault === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ recordingEnabledDefault: checked })
+        }}
+        testId="service-recording-default-toggle"
+      />
 
-      <SettingsRow id="live-suggestion-diagnostics" visible={show('live-suggestion-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-suggestion-diagnostics-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Live suggestion diagnostics
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Shows trigger history, retrieval stats, and tracker state inside the Diagnostics
-              workspace panel (Workspace → Diagnostics). Export JSON for support or tuning sessions.
-            </p>
-          </div>
-          <Switch
-            id="live-suggestion-diagnostics-toggle"
-            checked={liveSuggestionDiagnosticsEnabled === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ liveSuggestionDiagnosticsEnabled: checked })
-            }}
-            aria-label="Live suggestion diagnostics"
-            data-testid="live-suggestion-diagnostics-toggle"
-          />
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="lyric-tracking-diagnostics" visible={show('lyric-tracking-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="lyric-tracking-diagnostics-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Lyric tracking diagnostics
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Developer panel for evidence, transitions, queues, and latency during Live song
-              tracking. Exports are redacted by default.
-            </p>
-          </div>
-          <Switch
-            id="lyric-tracking-diagnostics-toggle"
-            checked={lyricTrackingDiagnosticsEnabled === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ lyricTrackingDiagnosticsEnabled: checked })
-            }}
-            aria-label="Lyric tracking diagnostics"
-            data-testid="lyric-tracking-diagnostics-toggle"
-          />
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="live-audio-device" visible={show('live-audio-device')}>
-        <Label className="text-xs font-semibold text-text-secondary">Input device</Label>
-        <p className="text-[10px] text-text-muted">
-          Choose the pulpit mic or mixer feed. Device names appear after microphone access is
-          granted.
-        </p>
-        <Select
-          value={selectedDevice}
-          onValueChange={(value) => {
-            void updateSettings({
-              audioInputDeviceId: value === SYSTEM_DEFAULT_AUDIO_DEVICE_ID ? '' : value
-            })
-            setDeviceTopology(null, null)
-          }}
-        >
-          <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
-            aria-label="Input device"
-            data-testid="live-audio-device-select"
-          >
-            <SelectValue placeholder="System default" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={SYSTEM_DEFAULT_AUDIO_DEVICE_ID}>System default</SelectItem>
-            {audioInputDeviceId &&
-            !devices.some((device) => device.deviceId === audioInputDeviceId) ? (
-              <SelectItem value={audioInputDeviceId}>Saved microphone</SelectItem>
-            ) : null}
-            {devices
-              .filter(
-                (device) => device.deviceId && device.deviceId !== SYSTEM_DEFAULT_AUDIO_DEVICE_ID
-              )
-              .map((device) => (
-                <SelectItem key={device.deviceId} value={device.deviceId}>
-                  {device.label}
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow
-        id="live-audio-channel-mode"
-        visible={show('live-audio-channel-mode') && showChannelModeRow}
-      >
-        <Label className="text-xs font-semibold text-text-secondary">Input channel</Label>
-        <p className="text-[10px] text-text-muted">
-          For bilingual or interpreter setups feeding two mics into stereo Left/Right, isolate the
-          channel you want transcribed.
-        </p>
-        <Select
-          value={currentChannelMode}
-          onValueChange={(value) => {
-            void updateSettings({
-              audioChannelMode: normalizeInputChannelMode(value as InputChannelMode)
-            })
-          }}
-        >
-          <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
-            aria-label="Input channel"
-            data-testid="live-audio-channel-mode-select"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="mono-mix">All Channels (Standard)</SelectItem>
-            <SelectItem value="left-only">Left Channel Only (Ch 1)</SelectItem>
-            <SelectItem value="right-only">Right Channel Only (Ch 2)</SelectItem>
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow id="live-audio-meter" visible={show('live-audio-meter')}>
-        <span className="text-xs font-semibold text-text-secondary">Input level</span>
-        <LevelMeter
-          value={levelRms}
-          enabled={enabled}
-          capturing={isCapturing}
-          failed={Boolean(error)}
+      <SettingsRow id="transcript-retention-mode" visible={show('transcript-retention-mode')}>
+        <SettingsFieldLabel
+          label="Transcript retention"
+          htmlFor="transcript-retention-mode"
+          tooltip="Controls whether committed live transcript text is saved locally. Separate from audio recording; nothing is uploaded."
         />
-        {error ? (
-          <p className="text-[10px] text-status-danger" data-testid="live-audio-error" role="alert">
-            {error}
-          </p>
-        ) : null}
+        <Select
+          value={transcriptRetentionMode}
+          onValueChange={(value) => {
+            if (value !== 'OFF' && value !== 'SESSION_ONLY' && value !== 'SAVE_LOCAL') return
+            void updateSettings({ transcriptRetentionMode: value })
+          }}
+        >
+          <SelectTrigger
+            id="transcript-retention-mode"
+            size="sm"
+            className="mt-2xs max-w-sm"
+            data-testid="transcript-retention-mode"
+            aria-label="Transcript retention mode"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="OFF">Off (no local transcript storage)</SelectItem>
+            <SelectItem value="SESSION_ONLY">Session only (delete at service end)</SelectItem>
+            <SelectItem value="SAVE_LOCAL">Save locally (age prune)</SelectItem>
+          </SelectContent>
+        </Select>
       </SettingsRow>
 
-      <SettingsRow id="live-audio-topology" visible={show('live-audio-topology')}>
-        <div className="flex items-center justify-between gap-sm mb-2xs">
-          <div className="flex flex-col gap-2xs">
-            <span className="text-xs font-semibold text-text-secondary">
-              Input channel topology
-            </span>
-            <p className="text-[10px] text-text-muted">
-              Inspect every available channel without changing Live routing. Labels apply for this
-              session.
-            </p>
-          </div>
+      <SettingsRow id="transcript-retention-days" visible={show('transcript-retention-days')}>
+        <SettingsFieldLabel
+          label="Saved transcript retention (days)"
+          htmlFor="transcript-retention-days"
+          tooltip="Delete closed local transcript sessions older than this many days when Save locally is active. Set 0 to keep indefinitely."
+        />
+        <Input
+          id="transcript-retention-days"
+          inputSize="sm"
+          type="number"
+          min={0}
+          max={3650}
+          value={transcriptRetentionDays}
+          disabled={transcriptRetentionMode !== 'SAVE_LOCAL'}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ transcriptRetentionDays: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="Saved transcript retention days"
+          data-testid="transcript-retention-days"
+          className="mt-2xs max-w-[8rem]"
+        />
+      </SettingsRow>
+
+      {anyAdvancedVisible ? (
+        <div className="pt-sm border-t border-border-subtle">
+          <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted">
+            Advanced &amp; Production
+          </h4>
+        </div>
+      ) : matchingIds === null ? (
+        <p
+          className="text-2xs text-text-muted pt-xs border-t border-border-subtle"
+          data-testid="audio-advanced-mode-hint"
+        >
+          Multichannel routing, VAD tuning, SMPTE/MIDI time code, and diagnostics are available when
+          Advanced / Production Mode is enabled in General settings.
+        </p>
+      ) : null}
+
+      <SettingsRow id="live-audio-topology" visible={showAdvanced('live-audio-topology')}>
+        <div className="w-full flex items-center justify-between gap-sm mb-2xs">
+          <SettingsFieldLabel
+            label="Input channel topology"
+            tooltip="Inspect available hardware channels without altering live routing. Labels apply for this session."
+          />
           <Button
             type="button"
             variant="ghost"
@@ -564,81 +547,54 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         ) : null}
       </SettingsRow>
 
-      <SettingsRow id="audio-routing-matrix" visible={show('audio-routing-matrix')}>
-        <span className="text-xs font-semibold text-text-secondary">
-          Multichannel output routing
-        </span>
-        <p className="text-[10px] text-text-muted mb-2xs">
-          Map Main / Click / Cue / stems to one physical interface. Device loss silences routed
-          audio without falling back to the OS default.
-        </p>
-        <AudioRoutingMatrix
-          library={audioRouting}
-          onChange={(next) => void updateSettings({ audioRouting: next })}
+      <SettingsRow id="audio-routing-matrix" visible={showAdvanced('audio-routing-matrix')}>
+        <SettingsFieldLabel
+          label="Multichannel output routing"
+          tooltip="Map Main, Click, Cue, and stems to one physical interface. Device loss silences routed audio without falling back to the OS default."
         />
-      </SettingsRow>
-
-      <SettingsRow id="live-audio-processing" visible={show('live-audio-processing')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-audio-processing-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Microphone processing
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Echo cancellation, noise suppression, and automatic gain. Turn off for a clean mixer
-              or USB interface feed.
-            </p>
-          </div>
-          <Switch
-            id="live-audio-processing-toggle"
-            checked={processing}
-            onCheckedChange={(checked) => {
-              void updateSettings({ audioProcessingEnabled: checked })
-            }}
-            aria-label="Microphone processing"
-            data-testid="live-audio-processing-toggle"
+        <div className="mt-2xs">
+          <AudioRoutingMatrix
+            library={audioRouting}
+            onChange={(next) => void updateSettings({ audioRouting: next })}
           />
         </div>
       </SettingsRow>
 
-      <SettingsRow id="live-audio-vad" visible={show('live-audio-vad')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="live-audio-vad-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Voice activity detection
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Marks speech start and end for transcription timing. Does not decide verse boundaries.
-            </p>
-          </div>
-          <Switch
-            id="live-audio-vad-toggle"
-            checked={vadEnabled}
-            onCheckedChange={(checked) => {
-              void updateSettings({ audioVadEnabled: checked })
-            }}
-            aria-label="Voice activity detection"
-            data-testid="live-audio-vad-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="live-audio-processing"
+        visible={showAdvanced('live-audio-processing')}
+        htmlFor="live-audio-processing-toggle"
+        label="Microphone processing"
+        tooltip="Echo cancellation, noise suppression, and automatic gain. Turn off for a clean mixer or USB interface feed."
+        checked={processing}
+        onCheckedChange={(checked) => {
+          void updateSettings({ audioProcessingEnabled: checked })
+        }}
+        testId="live-audio-processing-toggle"
+      />
 
-      <SettingsRow id="live-audio-vad-sensitivity" visible={show('live-audio-vad-sensitivity')}>
-        <Label
+      <SettingsToggleRow
+        id="live-audio-vad"
+        visible={showAdvanced('live-audio-vad')}
+        htmlFor="live-audio-vad-toggle"
+        label="Voice activity detection"
+        tooltip="Marks speech start and end for transcription timing without deciding verse boundaries."
+        checked={vadEnabled}
+        onCheckedChange={(checked) => {
+          void updateSettings({ audioVadEnabled: checked })
+        }}
+        testId="live-audio-vad-toggle"
+      />
+
+      <SettingsRow
+        id="live-audio-vad-sensitivity"
+        visible={showAdvanced('live-audio-vad-sensitivity')}
+      >
+        <SettingsFieldLabel
+          label="VAD sensitivity"
           htmlFor="live-audio-vad-sensitivity"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          VAD sensitivity
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Lower is more conservative in noisy rooms. Higher detects quieter speech sooner.
-        </p>
+          tooltip="Lower is more conservative in noisy rooms. Higher detects quieter speech sooner."
+        />
         {/* eslint-disable-next-line no-restricted-syntax -- vrs-103: native range input; no Input range variant yet */}
         <input
           id="live-audio-vad-sensitivity"
@@ -663,190 +619,63 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </p>
       </SettingsRow>
 
-      <SettingsRow id="service-recording-default" visible={show('service-recording-default')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="service-recording-default-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Record services by default
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Local preference only. A preflight dialog discloses this before each recording; you
-              can override for that run without changing this setting. Off by default.
-            </p>
-          </div>
-          <Switch
-            id="service-recording-default-toggle"
-            checked={recordingEnabledDefault === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ recordingEnabledDefault: checked })
-            }}
-            aria-label="Record services by default"
-            data-testid="service-recording-default-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="live-suggestion-diagnostics"
+        visible={showAdvanced('live-suggestion-diagnostics')}
+        htmlFor="live-suggestion-diagnostics-toggle"
+        label="Live suggestion diagnostics"
+        tooltip="Shows trigger history, retrieval stats, and tracker state inside Workspace → Diagnostics."
+        checked={liveSuggestionDiagnosticsEnabled === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ liveSuggestionDiagnosticsEnabled: checked })
+        }}
+        testId="live-suggestion-diagnostics-toggle"
+      />
 
-      <SettingsRow
-        id="service-recording-retention-days"
-        visible={show('service-recording-retention-days')}
-      >
-        <Label
-          htmlFor="service-recording-retention-days"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Recording retention (days)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Delete local recordings older than this many days. Set 0 to disable age-based deletion.
-        </p>
-        <Input
-          id="service-recording-retention-days"
-          type="number"
-          min={0}
-          max={3650}
-          value={recordingRetentionDays}
-          onChange={(event) => {
-            const value = Number(event.target.value)
-            if (!Number.isFinite(value)) return
-            void updateSettings({ recordingRetentionDays: Math.max(0, Math.floor(value)) })
-          }}
-          aria-label="Recording retention days"
-          data-testid="service-recording-retention-days"
-          className="mt-2xs max-w-[8rem] h-8 text-xs"
+      <SettingsToggleRow
+        id="lyric-tracking-diagnostics"
+        visible={showAdvanced('lyric-tracking-diagnostics')}
+        htmlFor="lyric-tracking-diagnostics-toggle"
+        label="Lyric tracking diagnostics"
+        tooltip="Developer readout for evidence, transitions, queues, and latency during Live song tracking."
+        checked={lyricTrackingDiagnosticsEnabled === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ lyricTrackingDiagnosticsEnabled: checked })
+        }}
+        testId="lyric-tracking-diagnostics-toggle"
+      />
+
+      <SettingsToggleRow
+        id="time-code-diagnostics"
+        visible={showAdvanced('time-code-diagnostics')}
+        htmlFor="time-code-diagnostics-toggle"
+        label="Time code diagnostics"
+        tooltip="Operator readout of LTC/MTC lock, drift, offset, and errors inside Workspace → Diagnostics."
+        checked={timeCodeDiagnosticsEnabled === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ timeCodeDiagnosticsEnabled: checked })
+        }}
+        testId="time-code-diagnostics-toggle"
+      />
+
+      <SettingsToggleRow
+        id="time-code-ltc-enabled"
+        visible={showAdvanced('time-code-ltc-enabled')}
+        htmlFor="time-code-ltc-toggle"
+        label="Ingest SMPTE LTC"
+        tooltip="Decode SMPTE LTC from a selected audio channel. Never advances slides or seeks media."
+        checked={ltcEnabled === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ ltcEnabled: checked })
+        }}
+        testId="time-code-ltc-toggle"
+      />
+
+      <SettingsRow id="time-code-ltc-device" visible={showAdvanced('time-code-ltc-device')}>
+        <SettingsFieldLabel
+          label="LTC device filter (optional)"
+          tooltip="LTC taps the live capture device. Leave on No device selected to follow live capture, or pick a device to require an exact match."
         />
-      </SettingsRow>
-
-      <SettingsRow id="service-recording-max-gb" visible={show('service-recording-max-gb')}>
-        <Label
-          htmlFor="service-recording-max-gb"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Recording storage cap (GB)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Soft cap on total recording size. Oldest files are removed first. Set 0 to disable.
-        </p>
-        <Input
-          id="service-recording-max-gb"
-          type="number"
-          min={0}
-          max={1000}
-          step={1}
-          value={recordingMaxGb}
-          onChange={(event) => {
-            const value = Number(event.target.value)
-            if (!Number.isFinite(value)) return
-            void updateSettings({ recordingMaxGb: Math.max(0, value) })
-          }}
-          aria-label="Recording storage cap in gigabytes"
-          data-testid="service-recording-max-gb"
-          className="mt-2xs max-w-[8rem] h-8 text-xs"
-        />
-      </SettingsRow>
-
-      <SettingsRow id="transcript-retention-mode" visible={show('transcript-retention-mode')}>
-        <Label
-          htmlFor="transcript-retention-mode"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Transcript retention
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Controls whether committed live transcript text is stored locally for a service run. Off
-          by default. Separate from audio recording. Nothing is uploaded.
-        </p>
-        <Select
-          value={transcriptRetentionMode}
-          onValueChange={(value) => {
-            if (value !== 'OFF' && value !== 'SESSION_ONLY' && value !== 'SAVE_LOCAL') return
-            void updateSettings({ transcriptRetentionMode: value })
-          }}
-        >
-          <SelectTrigger
-            id="transcript-retention-mode"
-            className="mt-2xs max-w-sm h-8 text-xs"
-            data-testid="transcript-retention-mode"
-            aria-label="Transcript retention mode"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="OFF">Off (no local transcript storage)</SelectItem>
-            <SelectItem value="SESSION_ONLY">Session only (delete at service end)</SelectItem>
-            <SelectItem value="SAVE_LOCAL">Save locally (age prune)</SelectItem>
-          </SelectContent>
-        </Select>
-      </SettingsRow>
-
-      <SettingsRow id="transcript-retention-days" visible={show('transcript-retention-days')}>
-        <Label
-          htmlFor="transcript-retention-days"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Saved transcript retention (days)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          When Save locally is selected, delete closed transcript sessions older than this many
-          days. Set 0 to disable age-based deletion.
-        </p>
-        <Input
-          id="transcript-retention-days"
-          type="number"
-          min={0}
-          max={3650}
-          value={transcriptRetentionDays}
-          disabled={transcriptRetentionMode !== 'SAVE_LOCAL'}
-          onChange={(event) => {
-            const value = Number(event.target.value)
-            if (!Number.isFinite(value)) return
-            void updateSettings({ transcriptRetentionDays: Math.max(0, Math.floor(value)) })
-          }}
-          aria-label="Saved transcript retention days"
-          data-testid="transcript-retention-days"
-          className="mt-2xs max-w-[8rem] h-8 text-xs"
-        />
-      </SettingsRow>
-
-      <SettingsRow id="time-code-ltc-enabled" visible={show('time-code-ltc-enabled')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="time-code-ltc-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Ingest SMPTE LTC
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Decode SMPTE LTC from a selected audio channel. Off by default. Never advances slides
-              or seeks media in this release.
-            </p>
-          </div>
-          <Switch
-            id="time-code-ltc-toggle"
-            checked={ltcEnabled === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ ltcEnabled: checked })
-            }}
-            aria-label="Ingest SMPTE LTC"
-            data-testid="time-code-ltc-toggle"
-          />
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="time-code-ltc-device" visible={show('time-code-ltc-device')}>
-        <Label className="text-xs font-semibold text-text-secondary">
-          LTC device filter (optional)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          LTC decodes from the selected channel of your live capture device — VersAI does not open a
-          second input stack. Leave this on &ldquo;No device selected&rdquo; for LTC to follow
-          whatever input the live capture uses. Pick a device here to require an exact match; if it
-          disagrees with the live capture device, LTC reports DISCONNECTED instead of silently
-          reading the wrong input.
-        </p>
         <Select
           value={ltcAudioDeviceId || SYSTEM_DEFAULT_AUDIO_DEVICE_ID}
           onValueChange={(value) => {
@@ -856,7 +685,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
         >
           <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
+            size="sm"
+            className="mt-2xs max-w-sm"
             aria-label="LTC audio device"
             data-testid="time-code-ltc-device-select"
           >
@@ -877,20 +707,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </Select>
       </SettingsRow>
 
-      <SettingsRow id="time-code-ltc-channel" visible={show('time-code-ltc-channel')}>
-        <Label
+      <SettingsRow id="time-code-ltc-channel" visible={showAdvanced('time-code-ltc-channel')}>
+        <SettingsFieldLabel
+          label="LTC channel index"
           htmlFor="time-code-ltc-channel"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          LTC channel index (primary control)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          0-based channel index within the live capture input. This is the primary LTC control: LTC
-          always taps the live capture device — the field above is only a device filter. Use the
-          topology inspector to identify which channel of your interface carries LTC.
-        </p>
+          tooltip="0-based channel index within the live capture input. Use Inspect channels above to identify which channel carries LTC."
+        />
         <Input
           id="time-code-ltc-channel"
+          inputSize="sm"
           type="number"
           min={0}
           max={63}
@@ -902,16 +727,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
           aria-label="LTC channel index"
           data-testid="time-code-ltc-channel"
-          className="mt-2xs max-w-[8rem] h-8 text-xs"
+          className="mt-2xs max-w-[8rem]"
         />
       </SettingsRow>
 
-      <SettingsRow id="time-code-ltc-frame-rate" visible={show('time-code-ltc-frame-rate')}>
-        <Label className="text-xs font-semibold text-text-secondary">LTC expected rate</Label>
-        <p className="text-[10px] text-text-muted">
-          Auto accepts whatever rate the decoder observes. Explicit rates flag mismatches in the
-          diagnostics panel.
-        </p>
+      <SettingsRow id="time-code-ltc-frame-rate" visible={showAdvanced('time-code-ltc-frame-rate')}>
+        <SettingsFieldLabel
+          label="LTC expected rate"
+          tooltip="Auto accepts the observed rate. Explicit rates flag mismatches in Diagnostics."
+        />
         <Select
           value={ltcExpectedFrameRate ?? 'auto'}
           onValueChange={(value) => {
@@ -921,7 +745,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
         >
           <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
+            size="sm"
+            className="mt-2xs max-w-sm"
             aria-label="LTC expected frame rate"
             data-testid="time-code-ltc-frame-rate-select"
           >
@@ -937,41 +762,28 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </Select>
       </SettingsRow>
 
-      <SettingsRow id="time-code-mtc-enabled" visible={show('time-code-mtc-enabled')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="time-code-mtc-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Ingest MIDI Time Code
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Decode MTC quarter-frame and full-frame messages on a Web MIDI port. Off by default.
-              Never advances slides or seeks media in this release.
-            </p>
-          </div>
-          <Switch
-            id="time-code-mtc-toggle"
-            checked={mtcEnabled === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ mtcEnabled: checked })
-            }}
-            aria-label="Ingest MIDI Time Code"
-            data-testid="time-code-mtc-toggle"
-          />
-        </div>
-      </SettingsRow>
+      <SettingsToggleRow
+        id="time-code-mtc-enabled"
+        visible={showAdvanced('time-code-mtc-enabled')}
+        htmlFor="time-code-mtc-toggle"
+        label="Ingest MIDI Time Code"
+        tooltip="Decode MTC quarter-frame and full-frame messages on a Web MIDI port."
+        checked={mtcEnabled === true}
+        onCheckedChange={(checked) => {
+          void updateSettings({ mtcEnabled: checked })
+        }}
+        testId="time-code-mtc-toggle"
+      />
 
-      <SettingsRow id="time-code-mtc-port" visible={show('time-code-mtc-port')}>
-        <Label htmlFor="time-code-mtc-port" className="text-xs font-semibold text-text-secondary">
-          MTC MIDI port id
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Web MIDI port id (as reported by the browser). Leave blank to keep MTC inactive.
-        </p>
+      <SettingsRow id="time-code-mtc-port" visible={showAdvanced('time-code-mtc-port')}>
+        <SettingsFieldLabel
+          label="MTC MIDI port id"
+          htmlFor="time-code-mtc-port"
+          tooltip="Web MIDI port id reported by the browser. Leave blank to keep MTC inactive."
+        />
         <Input
           id="time-code-mtc-port"
+          inputSize="sm"
           type="text"
           value={mtcMidiPortId ?? ''}
           onChange={(event) => {
@@ -979,15 +791,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
           aria-label="MTC MIDI port id"
           data-testid="time-code-mtc-port"
-          className="mt-2xs max-w-sm h-8 text-xs"
+          className="mt-2xs max-w-sm"
         />
       </SettingsRow>
 
-      <SettingsRow id="time-code-mtc-frame-rate" visible={show('time-code-mtc-frame-rate')}>
-        <Label className="text-xs font-semibold text-text-secondary">MTC expected rate</Label>
-        <p className="text-[10px] text-text-muted">
-          Full-frame SysEx and quarter-frame messages carry a 2-bit rate. Auto trusts the sender.
-        </p>
+      <SettingsRow id="time-code-mtc-frame-rate" visible={showAdvanced('time-code-mtc-frame-rate')}>
+        <SettingsFieldLabel
+          label="MTC expected rate"
+          tooltip="Auto trusts the 2-bit rate carried in incoming MTC messages."
+        />
         <Select
           value={mtcExpectedFrameRate ?? 'auto'}
           onValueChange={(value) => {
@@ -997,7 +809,8 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
         >
           <SelectTrigger
-            className="mt-2xs max-w-sm h-8 text-xs"
+            size="sm"
+            className="mt-2xs max-w-sm"
             aria-label="MTC expected frame rate"
             data-testid="time-code-mtc-frame-rate-select"
           >
@@ -1013,19 +826,15 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
         </Select>
       </SettingsRow>
 
-      <SettingsRow id="time-code-user-offset" visible={show('time-code-user-offset')}>
-        <Label
+      <SettingsRow id="time-code-user-offset" visible={showAdvanced('time-code-user-offset')}>
+        <SettingsFieldLabel
+          label="Operator time-code offset (µs)"
           htmlFor="time-code-user-offset"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Operator time-code offset (µs)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          Signed microsecond bias applied to external TC in diagnostics and mapping segments. Does
-          not alter the service clock.
-        </p>
+          tooltip="Signed microsecond bias applied to external TC in diagnostics and mapping segments."
+        />
         <Input
           id="time-code-user-offset"
+          inputSize="sm"
           type="number"
           value={timeCodeUserOffsetUs ?? 0}
           onChange={(event) => {
@@ -1035,23 +844,19 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
           aria-label="Time-code operator offset in microseconds"
           data-testid="time-code-user-offset"
-          className="mt-2xs max-w-[10rem] h-8 text-xs"
+          className="mt-2xs max-w-[10rem]"
         />
       </SettingsRow>
 
-      <SettingsRow id="time-code-freewheel-ms" visible={show('time-code-freewheel-ms')}>
-        <Label
+      <SettingsRow id="time-code-freewheel-ms" visible={showAdvanced('time-code-freewheel-ms')}>
+        <SettingsFieldLabel
+          label="Freewheel duration (ms)"
           htmlFor="time-code-freewheel-ms"
-          className="text-xs font-semibold text-text-secondary"
-        >
-          Freewheel duration (ms)
-        </Label>
-        <p className="text-[10px] text-text-muted">
-          How long each provider may continue reporting frames after signal loss before its mapping
-          segment closes. Default 2000 ms.
-        </p>
+          tooltip="How long each provider keeps reporting frames after signal loss before closing its mapping segment (default 2000 ms)."
+        />
         <Input
           id="time-code-freewheel-ms"
+          inputSize="sm"
           type="number"
           min={0}
           max={30000}
@@ -1063,64 +868,85 @@ export const AudioSection: React.FC<AudioSectionProps> = ({ matchingIds }) => {
           }}
           aria-label="Time-code freewheel duration in milliseconds"
           data-testid="time-code-freewheel-ms"
-          className="mt-2xs max-w-[10rem] h-8 text-xs"
+          className="mt-2xs max-w-[10rem]"
         />
       </SettingsRow>
 
-      <SettingsRow id="time-code-diagnostics" visible={show('time-code-diagnostics')}>
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex flex-col gap-2xs">
-            <Label
-              htmlFor="time-code-diagnostics-toggle"
-              className="text-xs font-semibold text-text-secondary"
-            >
-              Time code diagnostics
-            </Label>
-            <p className="text-[10px] text-text-muted">
-              Operator-only read-out of LTC / MTC lock, drift, offset, and errors. No slide or media
-              automation is exposed by this panel.
-            </p>
-          </div>
-          <Switch
-            id="time-code-diagnostics-toggle"
-            checked={timeCodeDiagnosticsEnabled === true}
-            onCheckedChange={(checked) => {
-              void updateSettings({ timeCodeDiagnosticsEnabled: checked })
-            }}
-            aria-label="Time code diagnostics"
-            data-testid="time-code-diagnostics-toggle"
-          />
-        </div>
+      <SettingsRow
+        id="service-recording-retention-days"
+        visible={showAdvanced('service-recording-retention-days')}
+      >
+        <SettingsFieldLabel
+          label="Recording retention (days)"
+          htmlFor="service-recording-retention-days"
+          tooltip="Delete local recordings older than this many days. Set 0 to disable age-based deletion."
+        />
+        <Input
+          id="service-recording-retention-days"
+          inputSize="sm"
+          type="number"
+          min={0}
+          max={3650}
+          value={recordingRetentionDays}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ recordingRetentionDays: Math.max(0, Math.floor(value)) })
+          }}
+          aria-label="Recording retention days"
+          data-testid="service-recording-retention-days"
+          className="mt-2xs max-w-[8rem]"
+        />
       </SettingsRow>
 
-      <SettingsRow id="service-recording-wipe" visible={show('service-recording-wipe')}>
-        <div className="flex flex-col gap-2xs">
-          <Label className="text-xs font-semibold text-text-secondary">Delete all recordings</Label>
-          <p className="text-[10px] text-text-muted">
-            Permanently removes every local service recording and its metadata sidecar from this
-            computer. Stop any active recording first.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="mt-2xs w-fit text-action-danger"
-            data-testid="service-recording-wipe"
-            onClick={() => {
-              const ok = window.confirm(
-                'Delete all local service recordings? This cannot be undone.'
-              )
-              if (!ok) return
-              void wipeAllRecordings().then((success) => {
-                if (!success && recordingError) {
-                  window.alert(recordingError)
-                }
-              })
-            }}
-          >
-            Wipe recordings
-          </Button>
-        </div>
+      <SettingsRow id="service-recording-max-gb" visible={showAdvanced('service-recording-max-gb')}>
+        <SettingsFieldLabel
+          label="Recording storage cap (GB)"
+          htmlFor="service-recording-max-gb"
+          tooltip="Soft cap on total recording size. Oldest files are removed first. Set 0 to disable."
+        />
+        <Input
+          id="service-recording-max-gb"
+          inputSize="sm"
+          type="number"
+          min={0}
+          max={1000}
+          step={1}
+          value={recordingMaxGb}
+          onChange={(event) => {
+            const value = Number(event.target.value)
+            if (!Number.isFinite(value)) return
+            void updateSettings({ recordingMaxGb: Math.max(0, value) })
+          }}
+          aria-label="Recording storage cap in gigabytes"
+          data-testid="service-recording-max-gb"
+          className="mt-2xs max-w-[8rem]"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="service-recording-wipe" visible={showAdvanced('service-recording-wipe')}>
+        <SettingsFieldLabel
+          label="Delete all recordings"
+          tooltip="Permanently removes every local service recording and metadata sidecar from this computer."
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="mt-2xs w-fit text-action-danger"
+          data-testid="service-recording-wipe"
+          onClick={() => {
+            const ok = window.confirm('Delete all local service recordings? This cannot be undone.')
+            if (!ok) return
+            void wipeAllRecordings().then((success) => {
+              if (!success && recordingError) {
+                window.alert(recordingError)
+              }
+            })
+          }}
+        >
+          Wipe recordings
+        </Button>
       </SettingsRow>
     </SettingsSectionChrome>
   )

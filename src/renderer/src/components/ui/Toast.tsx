@@ -11,6 +11,11 @@ import { cn } from '@/lib/utils'
 
 export type ToastType = 'success' | 'warning' | 'info' | 'danger'
 
+export interface ToastOptions {
+  duration?: number
+  icon?: React.ReactNode
+}
+
 export interface ToastItem {
   id: string
   message: string
@@ -18,10 +23,11 @@ export interface ToastItem {
   duration?: number
   progress?: number
   isPersistent?: boolean
+  icon?: React.ReactNode
 }
 
 interface ToastContextType {
-  toast: (message: string, type?: ToastType, duration?: number) => string
+  toast: (message: string, type?: ToastType, durationOrOptions?: number | ToastOptions) => string
   updateToast: (id: string, updates: Partial<Omit<ToastItem, 'id'>>) => void
   dismissToast: (id: string) => void
 }
@@ -51,10 +57,19 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [])
 
   const toast = useCallback(
-    (message: string, type: ToastType = 'info', duration = 3000) => {
+    (
+      message: string,
+      type: ToastType = 'info',
+      durationOrOptions: number | ToastOptions = 3000
+    ) => {
       const id = Math.random().toString(36).substring(2, 9)
+      const duration =
+        typeof durationOrOptions === 'number'
+          ? durationOrOptions
+          : (durationOrOptions.duration ?? 3000)
+      const icon = typeof durationOrOptions === 'object' ? durationOrOptions.icon : undefined
       const isPersistent = duration === 0
-      const newToast: ToastItem = { id, message, type, duration, isPersistent }
+      const newToast: ToastItem = { id, message, type, duration, isPersistent, icon }
       setToasts((prev) => [...prev, newToast])
 
       if (!isPersistent) {
@@ -113,9 +128,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             )}
           >
             <div className="flex items-center justify-between w-full gap-lg">
-              <ToastTitle className="text-xs font-semibold text-text-primary">
-                {t.message}
-              </ToastTitle>
+              <div className="flex items-center gap-xs min-w-0">
+                {t.icon ? (
+                  <span className="shrink-0 inline-flex items-center" data-testid="toast-icon">
+                    {t.icon}
+                  </span>
+                ) : null}
+                <ToastTitle className="text-xs font-semibold text-text-primary">
+                  {t.message}
+                </ToastTitle>
+              </div>
               <ToastClose className="static opacity-100 relative right-0 top-0" />
             </div>
             {t.progress !== undefined && (

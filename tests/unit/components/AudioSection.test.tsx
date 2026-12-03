@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { AudioSection } from '../../../src/renderer/src/components/settings/sections/AudioSection'
 import { useAudioCaptureStore } from '../../../src/renderer/src/stores/audioCaptureStore'
 import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
@@ -13,12 +13,12 @@ describe('AudioSection', () => {
     updateSettings.mockReset()
     updateSettings.mockResolvedValue(undefined)
     useSettingsStore.setState({
+      advancedMode: false,
       audioCaptureEnabled: false,
       audioInputDeviceId: '',
       audioProcessingEnabled: true,
       audioVadEnabled: true,
       audioVadSensitivity: 0.35,
-      liveTranscriptVisible: true,
       updateSettings
     })
     useAudioCaptureStore.setState({
@@ -36,20 +36,15 @@ describe('AudioSection', () => {
     expect(updateSettings).toHaveBeenCalledWith({ audioCaptureEnabled: true })
   })
 
-  it('lets the operator restore the live transcript panel without stopping capture', () => {
-    useSettingsStore.setState({ liveTranscriptVisible: false })
-    render(<AudioSection matchingIds={null} />)
-    fireEvent.click(screen.getByTestId('live-transcript-visible-toggle'))
-    expect(updateSettings).toHaveBeenCalledWith({ liveTranscriptVisible: true })
-  })
-
-  it('can disable microphone processing for a clean mixer feed', () => {
+  it('can disable microphone processing for a clean mixer feed in Advanced mode', () => {
+    useSettingsStore.setState({ advancedMode: true })
     render(<AudioSection matchingIds={null} />)
     fireEvent.click(screen.getByTestId('live-audio-processing-toggle'))
     expect(updateSettings).toHaveBeenCalledWith({ audioProcessingEnabled: false })
   })
 
-  it('lets the operator toggle VAD and change sensitivity without recompiling', () => {
+  it('lets the operator toggle VAD and change sensitivity in Advanced mode without recompiling', () => {
+    useSettingsStore.setState({ advancedMode: true })
     render(<AudioSection matchingIds={null} />)
     fireEvent.click(screen.getByTestId('live-audio-vad-toggle'))
     expect(updateSettings).toHaveBeenCalledWith({ audioVadEnabled: false })
@@ -203,5 +198,42 @@ describe('AudioSection', () => {
     expect(
       screen.getByRole('button', { name: 'Scripture search quality information' })
     ).toBeInTheDocument()
+  })
+
+  it('omits Show live transcript and locked Automation level, and gates Advanced controls behind advancedMode unless searched (UI-24)', () => {
+    const { container, rerender } = render(<AudioSection matchingIds={null} />)
+
+    expect(screen.queryByTestId('live-transcript-visible-toggle')).toBeNull()
+    expect(screen.queryByTestId('live-automation-level-select')).toBeNull()
+    expect(container.textContent).not.toContain('field calibration')
+
+    // Essential controls remain visible; Advanced controls are hidden when advancedMode is false
+    expect(screen.getByTestId('live-audio-capture-toggle')).toBeInTheDocument()
+    expect(screen.getByTestId('live-transcription-backend-select')).toBeInTheDocument()
+    expect(screen.getByTestId('audio-advanced-mode-hint')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-audio-inspect-topology')).toBeNull()
+    expect(screen.queryByTestId('live-audio-processing-toggle')).toBeNull()
+    expect(screen.queryByTestId('live-audio-vad-toggle')).toBeNull()
+    expect(screen.queryByTestId('time-code-ltc-toggle')).toBeNull()
+
+    // Enabling advancedMode exposes Advanced & Production controls
+    act(() => {
+      useSettingsStore.setState({ advancedMode: true })
+    })
+    rerender(<AudioSection matchingIds={null} />)
+    expect(screen.queryByTestId('audio-advanced-mode-hint')).toBeNull()
+    expect(screen.getByText(/Advanced & Production/i)).toBeInTheDocument()
+    expect(screen.getByTestId('live-audio-inspect-topology')).toBeInTheDocument()
+    expect(screen.getByTestId('live-audio-processing-toggle')).toBeInTheDocument()
+    expect(screen.getByTestId('live-audio-vad-toggle')).toBeInTheDocument()
+    expect(screen.getByTestId('time-code-ltc-toggle')).toBeInTheDocument()
+
+    // Searching for an advanced row reveals it even when advancedMode is false
+    act(() => {
+      useSettingsStore.setState({ advancedMode: false })
+    })
+    rerender(<AudioSection matchingIds={new Set(['live-audio-vad-sensitivity'])} />)
+    expect(screen.getByTestId('live-audio-vad-sensitivity')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-audio-capture-toggle')).toBeNull()
   })
 })
