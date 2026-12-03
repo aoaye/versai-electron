@@ -9,7 +9,9 @@
  */
 
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { operatorCommandBus } from '../../../src/renderer/src/commands/operatorCommandBus'
 import { ServiceReviewSpeakersPanel } from '../../../src/renderer/src/components/serviceReview/ServiceReviewSpeakersPanel'
+import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore'
 import type {
   DiarizationRun,
   DiarizationRunSummary,
@@ -479,6 +481,7 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
         canUndo={false}
       />
     )
+    fireEvent.click(screen.getByTestId('speaker-advanced-editor-toggle'))
     expect(screen.getByTestId('speaker-edit-toolbar')).toHaveTextContent(
       '(current: Worship / Song)'
     )
@@ -503,5 +506,105 @@ describe('ServiceReviewSpeakersPanel (VRS-278)', () => {
       />
     )
     expect(screen.getByTestId('speaker-edit-toolbar')).toHaveTextContent('(current: Speaker 1)')
+  })
+
+  it('hides low-level editing tools by default, renders friendly empty state, and reveals editor on Advanced toggle (AI-10)', () => {
+    const onOpenSettings = jest.fn()
+    const { rerender } = render(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={null}
+        diarizationSummary={null}
+        clusters={[]}
+        turns={[]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={null}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+        onOpenSettings={onOpenSettings}
+      />
+    )
+
+    expect(screen.getByTestId('speaker-panel-empty-state')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('speaker-empty-open-settings'))
+    expect(onOpenSettings).toHaveBeenCalledTimes(1)
+
+    rerender(
+      <ServiceReviewSpeakersPanel
+        actions={NOOP_ACTIONS}
+        diarizationRun={makeRun()}
+        diarizationSummary={makeSummary()}
+        clusters={[makeCluster('cl-1', 'speaker_1')]}
+        turns={[makeTurn({ id: 't-1', speakerClusterId: 'cl-1' })]}
+        participants={[]}
+        assignments={[]}
+        suggestions={[]}
+        persons={[]}
+        playbackUri={null}
+        selection={{ kind: 'turn', id: 't-1' }}
+        busy={false}
+        error={null}
+        stalePreview={null}
+        canUndo={false}
+      />
+    )
+
+    expect(screen.queryByTestId('speaker-edit-toolbar')).toBeNull()
+    expect(screen.queryByText(/Multi-select/i)).toBeNull()
+    expect(screen.getByTestId('speaker-cluster-legend')).toBeInTheDocument()
+    expect(screen.getByTestId('speaker-turn-list')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('speaker-advanced-editor-toggle'))
+    expect(screen.getByTestId('speaker-edit-toolbar')).toBeInTheDocument()
+    expect(screen.getByText(/Multi-select/i)).toBeInTheDocument()
+  })
+
+  it('dispatches app.open_settings via operatorCommandBus when Open Settings is clicked and supports global advancedMode toggle', () => {
+    const openSettingsHandler = jest.fn()
+    const unregister = operatorCommandBus.registerHandlers({
+      'app.open_settings': openSettingsHandler
+    })
+    const prevAdvancedMode = useSettingsStore.getState().advancedMode
+    useSettingsStore.setState({ advancedMode: true })
+
+    try {
+      render(
+        <ServiceReviewSpeakersPanel
+          actions={NOOP_ACTIONS}
+          diarizationRun={null}
+          diarizationSummary={null}
+          clusters={[makeCluster('cl-1', 'speaker_1')]}
+          turns={[makeTurn({ id: 't-1', speakerClusterId: 'cl-1' })]}
+          participants={[]}
+          assignments={[]}
+          suggestions={[]}
+          persons={[]}
+          playbackUri={null}
+          selection={{ kind: 'turn', id: 't-1' }}
+          busy={false}
+          error={null}
+          stalePreview={null}
+          canUndo={false}
+        />
+      )
+
+      // Open Settings routes through operatorCommandBus when onOpenSettings prop is omitted.
+      fireEvent.click(screen.getByTestId('speaker-empty-open-settings'))
+      expect(openSettingsHandler).toHaveBeenCalledTimes(1)
+
+      // Global advancedMode opens the editor initially, and clicking Hide still collapses it.
+      expect(screen.getByTestId('speaker-edit-toolbar')).toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('speaker-advanced-editor-toggle'))
+      expect(screen.queryByTestId('speaker-edit-toolbar')).toBeNull()
+    } finally {
+      unregister()
+      useSettingsStore.setState({ advancedMode: prevAdvancedMode })
+    }
   })
 })
