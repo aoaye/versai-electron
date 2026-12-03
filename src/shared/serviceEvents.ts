@@ -85,11 +85,19 @@ export const serviceEndedPayloadSchema = z.object({
   reason: z.enum(['EXPLICIT', 'DISCARD']).optional()
 })
 
+export const SCRIPTURE_TRIGGER_SOURCES = [
+  'live_suggestion',
+  'manual_search',
+  'planned_agenda'
+] as const
+export type ScriptureTriggerSource = (typeof SCRIPTURE_TRIGGER_SOURCES)[number]
+
 export const agendaItemDisplayedPayloadSchema = z.object({
   payloadVersion: payloadVersionSchema,
   itemId: z.string().min(1),
   itemType: z.enum(['song', 'scripture', 'presentation', 'media', 'other']),
-  title: z.string().optional()
+  title: z.string().optional(),
+  triggerSource: z.enum(SCRIPTURE_TRIGGER_SOURCES).optional()
 })
 
 export const slideDisplayedPayloadSchema = z.object({

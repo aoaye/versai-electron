@@ -232,7 +232,15 @@ async function resolveCardSlides(
       defaultPresentationFont: settings.defaultPresentationFont
     }
   })
-  return { title: `${card.referenceLabel} (${translationLabel})`, slides }
+  const taggedSlides = slides.map((slide) =>
+    slide.scripture
+      ? {
+          ...slide,
+          scripture: { ...slide.scripture, triggerSource: 'live_suggestion' as const }
+        }
+      : slide
+  )
+  return { title: `${card.referenceLabel} (${translationLabel})`, slides: taggedSlides }
 }
 
 const emptyDiagnostics = (): LiveSuggestionDiagnosticsSnapshot => ({

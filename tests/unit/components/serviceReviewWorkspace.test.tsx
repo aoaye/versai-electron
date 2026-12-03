@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ServiceReviewWorkspace } from '../../../src/renderer/src/components/serviceReview/ServiceReviewWorkspace'
+import { groupFactOccurrences } from '../../../src/renderer/src/components/serviceReview/groupFactOccurrences'
 import { useServiceReviewStore } from '../../../src/renderer/src/stores/serviceReviewStore'
+import type { FactOccurrence } from '../../../src/shared/serviceUnderstanding/facts/types'
 
 describe('ServiceReviewWorkspace streamlined layout (UI-08)', () => {
   beforeEach(() => {
@@ -123,5 +125,130 @@ describe('ServiceReviewWorkspace streamlined layout (UI-08)', () => {
     useServiceReviewStore.getState().selectSpeaker({ kind: 'cluster', id: 'cl-2' })
     const clusterSelection = useServiceReviewStore.getState().selection
     expect(clusterSelection?.label).toBe('Worship / Song')
+  })
+
+  it('collapses repeated song slides and contiguous scripture verses while keeping standalone verses flat (AI-09)', async () => {
+    const user = userEvent.setup()
+    const makeSongOcc = (idx: number): FactOccurrence => ({
+      id: `song-${idx}`,
+      sequence: idx,
+      kind: 'DISPLAYED_SONG',
+      status: 'CONFIRMED',
+      source: 'FACTUAL',
+      startServiceUs: idx * 10_000_000,
+      endServiceUs: (idx + 1) * 10_000_000,
+      confidence: 1,
+      payload: { label: 'Amazing Grace', resourceId: 'song-amazing-grace' },
+      evidence: { segmentIds: [], eventIds: [`ev-s-${idx}`] },
+      configVersion: 'fact-extractor-v1'
+    })
+    const makeVerseOcc = (
+      verse: number,
+      seq: number,
+      triggerSource: 'live_suggestion' | 'manual_search' | 'planned_agenda',
+      bookChapter = 'John 3'
+    ): FactOccurrence => ({
+      id: `verse-${seq}`,
+      sequence: seq,
+      kind: 'DISPLAYED_SCRIPTURE',
+      status: 'CONFIRMED',
+      source: 'FACTUAL',
+      startServiceUs: seq * 10_000_000,
+      endServiceUs: (seq + 1) * 10_000_000,
+      confidence: 1,
+      payload: { label: `${bookChapter}:${verse}`, triggerSource },
+      evidence: { segmentIds: [], eventIds: [`ev-v-${seq}`] },
+      configVersion: 'fact-extractor-v1'
+    })
+
+    const occurrences: FactOccurrence[] = [
+      ...Array.from({ length: 6 }, (_, i) => makeSongOcc(i + 1)),
+      makeVerseOcc(16, 7, 'live_suggestion'),
+      makeVerseOcc(17, 8, 'live_suggestion'),
+      makeVerseOcc(18, 9, 'live_suggestion'),
+      makeVerseOcc(19, 10, 'live_suggestion'),
+      makeVerseOcc(20, 11, 'live_suggestion'),
+      makeVerseOcc(28, 12, 'manual_search', 'Romans 8')
+    ]
+
+    const grouped = groupFactOccurrences(occurrences)
+    expect(grouped).toHaveLength(3)
+    expect(grouped[0]).toMatchObject({
+      type: 'group',
+      groupKind: 'song',
+      label: 'Amazing Grace (6 slides)'
+    })
+    expect(grouped[1]).toMatchObject({
+      type: 'group',
+      groupKind: 'scripture',
+      label: 'John 3:16–20 (5 verses)',
+      triggerSource: 'live_suggestion'
+    })
+    expect(grouped[2]).toMatchObject({ type: 'single', id: 'verse-12' })
+
+    useServiceReviewStore.setState({
+      factOccurrences: occurrences,
+      timelineSegments: [
+        {
+          id: 'tl-1',
+          serviceRunId: 'run-1',
+          versionId: 'v-1',
+          sequence: 1,
+          kind: 'PHASE',
+          phase: 'SERMON',
+          label: 'SERMON',
+          startServiceUs: 0,
+          endServiceUs: 60_000_000,
+          confidence: 1,
+          evidenceEventIds: [],
+          linkedResources: [],
+          configVersion: 'tl-v1'
+        } as never
+      ],
+      alignmentPairs: [
+        {
+          id: 'al-1',
+          serviceRunId: 'run-1',
+          versionId: 'v-1',
+          sequence: 1,
+          observation: 'matched',
+          plannedItemId: 'p-1',
+          actualOccurrenceId: 'a-1',
+          confidence: 1,
+          evidence: { matchBasis: 'exact_id' }
+        } as never
+      ],
+      selection: {
+        source: 'fact',
+        id: 'verse-7',
+        label: 'John 3:16',
+        evidenceIds: ['ev-v-7'],
+        provenance: { domain: 'facts', kind: 'DISPLAYED_SCRIPTURE', configVersion: 'v1' },
+        startServiceUs: 70_000_000,
+        endServiceUs: 80_000_000
+      }
+    } as never)
+
+    render(<ServiceReviewWorkspace onClose={jest.fn()} />)
+
+    // Header hierarchy & plain operator labels on Overview
+    expect(screen.getByTestId('service-review-heading').className).toContain('text-base')
+    expect(screen.getByText('AI Service Summary / Notes')).toBeInTheDocument()
+    expect(screen.getByText('On Plan')).toBeInTheDocument()
+    expect(screen.getByText('Sermon')).toBeInTheDocument()
+    expect(screen.queryByText('Plan matched')).not.toBeInTheDocument()
+    // Developer provenance collapsed by default
+    expect(screen.getByTestId('service-review-provenance')).not.toHaveAttribute('open')
+
+    await user.click(screen.getByRole('tab', { name: /Facts & Claims/i }))
+    expect(screen.getByText('Amazing Grace (6 slides)')).toBeInTheDocument()
+    expect(screen.getByText('John 3:16–20 (5 verses)')).toBeInTheDocument()
+    expect(screen.getByText('Romans 8:28')).toBeInTheDocument()
+    expect(screen.getByText('Live Suggestion')).toBeInTheDocument()
+    expect(screen.getByText('Manual Search')).toBeInTheDocument()
+
+    // Expand grouped scripture row
+    await user.click(screen.getByTestId('review-fact-group-toggle-group-scripture-verse-7'))
+    expect(screen.getByTestId('review-fact-verse-7')).toHaveTextContent('John 3:16')
   })
 })

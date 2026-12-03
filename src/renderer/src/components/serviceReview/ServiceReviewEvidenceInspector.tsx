@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import type { ReviewSelection } from '../../stores/serviceReviewStore'
 import type { TranscriptSegment } from '../../../../shared/serviceTranscript'
+import { useSettingsStore } from '../../stores/settingsStore'
 import { RecordKindBadge } from './RecordKindBadge'
 import { Button } from '../ui'
 
@@ -15,6 +16,7 @@ export function ServiceReviewEvidenceInspector({
   transcriptSegments,
   onClear
 }: ServiceReviewEvidenceInspectorProps): React.ReactElement {
+  const advancedMode = useSettingsStore((s) => Boolean(s.advancedMode))
   const evidenceSegments = useMemo(() => {
     if (!selection || selection.evidenceIds.length === 0) return []
     const idSet = new Set(selection.evidenceIds)
@@ -71,13 +73,16 @@ export function ServiceReviewEvidenceInspector({
             <span className="text-[10px] font-medium text-text-primary">{selection.label}</span>
           </div>
 
-          <div
+          <details
+            open={advancedMode}
             className="rounded-sm border border-border-subtle bg-background-elevated p-2xs"
             data-testid="service-review-provenance"
-            aria-label="Analysis provenance"
+            aria-label="Technical provenance details"
           >
-            <p className="mb-2xs text-[9px] font-bold uppercase text-text-muted">Provenance</p>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-xs gap-y-[2px] text-[9px]">
+            <summary className="cursor-pointer select-none text-[9px] font-bold uppercase text-text-muted">
+              Technical Details
+            </summary>
+            <dl className="mt-2xs grid grid-cols-[auto_1fr] gap-x-xs gap-y-[2px] text-[9px]">
               {Object.entries(selection.provenance).map(([key, value]) => (
                 <React.Fragment key={key}>
                   <dt className="text-text-muted">{key}</dt>
@@ -89,7 +94,7 @@ export function ServiceReviewEvidenceInspector({
                 {selection.evidenceIds.length > 0 ? selection.evidenceIds.join(', ') : '—'}
               </dd>
             </dl>
-          </div>
+          </details>
 
           <div>
             <p className="mb-2xs text-[9px] font-bold uppercase text-text-muted">

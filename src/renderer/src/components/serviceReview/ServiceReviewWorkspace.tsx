@@ -183,12 +183,17 @@ export function ServiceReviewWorkspace({
       onKeyDown={handleKeyDown}
       aria-label="Service Review workspace"
     >
-      <header className="flex shrink-0 flex-wrap items-center gap-2xs border-b border-border-subtle pb-2xs">
+      <header className="flex shrink-0 flex-wrap items-center gap-2xs border-b border-border-subtle pb-xs">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-xs font-bold text-text-primary">
+          <h2
+            className="truncate text-base font-bold tracking-tight text-text-primary"
+            data-testid="service-review-heading"
+          >
             Service Review
             {runMeta ? (
-              <span className="ml-2xs font-medium text-text-secondary">— {runMeta.title}</span>
+              <span className="ml-2xs text-xs font-medium text-text-secondary">
+                — {runMeta.title}
+              </span>
             ) : null}
           </h2>
           <p className="text-2xs text-text-muted" data-testid="service-review-retention">

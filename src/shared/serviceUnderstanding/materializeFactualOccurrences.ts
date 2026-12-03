@@ -1,3 +1,4 @@
+import type { ScriptureTriggerSource } from '../serviceEvents'
 import type { PlanSnapshotItemKind } from './planActual/types'
 
 export type MaterializedOccurrenceKind = PlanSnapshotItemKind | 'slide'
@@ -30,6 +31,7 @@ export interface FactualOccurrenceRecord {
   startServiceUs: number
   endServiceUs: number | null
   evidenceEventIds: string[]
+  triggerSource?: ScriptureTriggerSource
 }
 
 export interface MaterializeFactualOccurrencesInput {
@@ -137,6 +139,7 @@ export function materializeFactualOccurrences(
         itemId?: string
         itemType?: string
         title?: string
+        triggerSource?: ScriptureTriggerSource
       }
       if (!payload.itemId) continue
       if (payload.itemType === 'song' && !input.includeAgendaSongs) continue
@@ -149,7 +152,8 @@ export function materializeFactualOccurrences(
         title: payload.title,
         startServiceUs: startUs,
         endServiceUs: endUs,
-        evidenceEventIds: [event.id]
+        evidenceEventIds: [event.id],
+        ...(payload.triggerSource ? { triggerSource: payload.triggerSource } : {})
       })
       continue
     }
