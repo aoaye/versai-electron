@@ -7,7 +7,8 @@ import type {
   LiveSuggestionDiagnosticsSnapshot,
   LiveTranscriptionDiagnostics,
   LiveVadDiagnostics,
-  SearchTrigger
+  SearchTrigger,
+  SpeakerMemorySuggestionEvent
 } from '../../../shared/liveSuggestions/types'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import type { HydratedCanonicalRef, ProjectSlide } from '../../../shared/types'
@@ -282,6 +283,7 @@ export interface LiveSuggestionState {
   ) => Promise<boolean>
   setFrozenRefId: (refId: string | null) => void
   recallRecent: (card: HydratedSuggestion) => void
+  injectMemorySuggestion: (event: SpeakerMemorySuggestionEvent) => Promise<boolean>
   exportDiagnosticsJson: () => string
   patchRuntimeDiagnostics: (patch: {
     audio?: LiveAudioDiagnostics | null
@@ -344,6 +346,85 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
     }))
   },
 
+  injectMemorySuggestion: async (event) => {
+    const state = get()
+    if (!state.enabled) return false
+    // Do not displace an active direct spoken scripture suggestion.
+    if (state.cards.some((c) => !c.memoryHint)) return false
+
+    const translationId = useSettingsStore.getState().primaryTranslationId
+    let snippet = `Often used by ${event.speakerLabel}`
+    let hydrated: HydratedCanonicalRef | null = null
+
+    const hydrateFn = window.api?.bible?.hydrateCanonicalRefs
+    if (hydrateFn && translationId) {
+      try {
+        const res = await hydrateFn(translationId, [
+          {
+            canonicalVerseId: event.canonicalVerseId,
+            spanEndVerseId: event.spanEndVerseId,
+            score: 0.75,
+            sources: ['semantic']
+          }
+        ])
+        if (res.success && res.data?.[0]) {
+          hydrated = res.data[0]
+          if (res.data[0].text) snippet = res.data[0].text
+        }
+      } catch {
+        // Fallback to minimal reference metadata below
+      }
+    }
+
+    if (!hydrated) {
+      const parts = event.canonicalVerseId.split(':')
+      const endParts = event.spanEndVerseId.split(':')
+      const bookName = event.referenceLabel.replace(/\s+\d+.*$/, '') || 'Scripture'
+      hydrated = {
+        canonicalVerseId: event.canonicalVerseId,
+        spanEndVerseId: event.spanEndVerseId,
+        bookNumber: 1,
+        bookName,
+        bookAbbreviation: bookName.slice(0, 4),
+        chapter: Number.parseInt(parts[1] ?? '1', 10) || 1,
+        verseStart: Number.parseInt(parts[2] ?? '1', 10) || 1,
+        verseEnd: Number.parseInt(endParts[2] ?? parts[2] ?? '1', 10) || 1,
+        text: snippet,
+        score: 0.75,
+        sources: ['semantic']
+      }
+    }
+
+    const latest = get()
+    if (!latest.enabled || latest.cards.some((c) => !c.memoryHint)) return false
+
+    const memoryCard: HydratedSuggestion = {
+      canonicalVerseId: event.canonicalVerseId,
+      spanEndVerseId: event.spanEndVerseId,
+      referenceLabel: event.referenceLabel,
+      snippet,
+      score: 0.75,
+      visible: true,
+      promotedAtMs: Date.now(),
+      dwellRemainingMs: 10_000,
+      hydrated,
+      memoryHint: {
+        speakerLabel: event.speakerLabel,
+        phaseLabel: event.phaseLabel ?? null,
+        priorServiceCount: event.priorServiceCount,
+        similarity: event.similarity
+      }
+    }
+
+    set({
+      cards: [
+        memoryCard,
+        ...latest.cards.filter((c) => c.canonicalVerseId !== memoryCard.canonicalVerseId)
+      ]
+    })
+    return true
+  },
+
   ingestSnapshot: (snapshot) => {
     if (!get().enabled) return
     const trigger = assembler.ingest(snapshot)
@@ -368,15 +449,24 @@ export const useLiveSuggestionStore = create<LiveSuggestionState>((set, get) => 
         return
       }
       set((state) => {
+        // Direct spoken scripture results immediately supersede proactive memory cards (AI-20).
+        const hasDirectHits = result.hydratedCards.length > 0
+        const baseCards = hasDirectHits ? state.cards.filter((c) => !c.memoryHint) : state.cards
+        const frozenNonMemory =
+          hasDirectHits &&
+          state.cards.some((c) => c.canonicalVerseId === state.frozenRefId && c.memoryHint)
+            ? null
+            : state.frozenRefId
         const merged = mergeCardsForSearchResult(
           result.hydratedCards,
-          state.frozenRefId,
-          state.cards,
+          frozenNonMemory,
+          baseCards,
           state.recentCards
         )
         return {
           cards: merged.cards,
           recentCards: merged.recentCards,
+          ...(frozenNonMemory !== state.frozenRefId ? { frozenRefId: frozenNonMemory } : {}),
           lastError: null,
           diagnostics: { ...state.diagnostics, ...result.diagnosticsPatch }
         }

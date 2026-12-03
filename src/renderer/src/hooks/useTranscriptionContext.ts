@@ -4,6 +4,7 @@ import {
   recentTokensFromCommitted
 } from '../../../shared/transcriptionContext'
 import { useServiceFlowStore } from '../stores/serviceFlowStore'
+import { useLiveSuggestionStore } from '../stores/liveSuggestionStore'
 import { useSettingsStore } from '../stores/settingsStore'
 
 /** Pushes agenda/mode/recent layers. Does not start or stop the engine. */
@@ -36,6 +37,14 @@ export function useTranscriptionContext(): void {
       void window.api.transcription.updateContext({
         recent: recentTokensFromCommitted(snapshot.display.committedText)
       })
+    })
+  }, [audioCaptureEnabled])
+
+  useEffect(() => {
+    const onMemory = window.api?.speakerMemory?.onSuggestion
+    if (!onMemory || !audioCaptureEnabled) return
+    return onMemory((event) => {
+      void useLiveSuggestionStore.getState().injectMemorySuggestion(event)
     })
   }, [audioCaptureEnabled])
 }

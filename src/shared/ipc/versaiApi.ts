@@ -1387,4 +1387,9 @@ export interface VersaiAPI {
   media: VersaiMediaApi
   workspacePopout: VersaiWorkspacePopoutApi
   operatorBus?: VersaiOperatorBusApi
+  speakerMemory?: {
+    onSuggestion: (
+      callback: (event: import('../liveSuggestions/types').SpeakerMemorySuggestionEvent) => void
+    ) => () => void
+  }
 }
