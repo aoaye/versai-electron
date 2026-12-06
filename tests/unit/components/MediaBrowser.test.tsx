@@ -220,4 +220,94 @@ describe('MediaBrowser channel topology & compact chrome (UI-19)', () => {
       (window.api.media as unknown as { updateAudioChannel: jest.Mock }).updateAudioChannel
     ).toHaveBeenCalledWith('aud-multi', multiTopology.channels[0].id, { role: 'CLICK' })
   })
+
+  it('places Root, subfolder indicator, Missing, New Folder, and Import File in Bar 1 and supports navigateUp/Root (UI-27)', async () => {
+    const user = userEvent.setup()
+    const navigateToFolder = jest.fn()
+    const navigateUp = jest.fn()
+    ;(
+      window.api.media as unknown as { checkMissing: jest.Mock }
+    ).checkMissing.mockResolvedValueOnce({
+      success: true,
+      data: { missingIds: ['m1', 'm2'] }
+    })
+    useMediaStore.setState({
+      mediaList: [],
+      folders: [],
+      activeCategory: 'videos',
+      currentFolderId: 'sub-1',
+      breadcrumbs: [
+        { id: null, name: 'Root' },
+        { id: 'sub-1', name: 'Subfolder' }
+      ],
+      navigateToFolder,
+      navigateUp
+    } as never)
+
+    const { rerender } = render(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+
+    const videosTab = screen.getByRole('button', { name: 'Videos' })
+    const upBtn = screen.getByRole('button', { name: 'Go up one folder' })
+    const rootBtn = screen.getByRole('button', { name: 'Root' })
+    const missingBtn = await screen.findByRole('button', { name: 'Missing (2)' })
+    const newFolderBtn = screen.getByRole('button', { name: 'New Folder' })
+    const importBtn = screen.getByRole('button', { name: 'Import File' })
+
+    expect(videosTab).toHaveAttribute('title', 'Videos')
+    expect(screen.getByTestId('media-current-folder')).toHaveTextContent('/ Subfolder')
+    expect(videosTab.closest('div.border-b')).toBe(upBtn.closest('div.border-b'))
+    expect(videosTab.closest('div.border-b')).toBe(rootBtn.closest('div.border-b'))
+    expect(videosTab.closest('div.border-b')).toBe(missingBtn.closest('div.border-b'))
+    expect(videosTab.closest('div.border-b')).toBe(newFolderBtn.closest('div.border-b'))
+    expect(videosTab.closest('div.border-b')).toBe(importBtn.closest('div.border-b'))
+
+    await user.click(upBtn)
+    expect(navigateUp).toHaveBeenCalledTimes(1)
+
+    await user.click(rootBtn)
+    expect(navigateToFolder).toHaveBeenCalledWith(null, 'Root')
+
+    act(() => {
+      useMediaStore.setState({
+        currentFolderId: null,
+        breadcrumbs: [{ id: null, name: 'Root' }],
+        recentUsed: [
+          {
+            id: 'recent-1',
+            title: 'Recent Motion',
+            filePath: '/tmp/recent.mp4',
+            mediaType: 'video',
+            folderId: null,
+            duration: 12,
+            width: 1920,
+            height: 1080,
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+            updatedAt: new Date('2026-01-01T00:00:00Z')
+          }
+        ]
+      } as never)
+    })
+    rerender(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+    expect(screen.getByRole('button', { name: 'Root' })).toBeDisabled()
+    expect(screen.getByText('Quick Access')).toBeInTheDocument()
+
+    act(() => {
+      useMediaStore.setState({ activeCategory: 'recent' } as never)
+    })
+    rerender(
+      <ToastProvider>
+        <MediaBrowser {...baseProps} />
+      </ToastProvider>
+    )
+    expect(screen.queryByRole('button', { name: 'Root' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'New Folder' })).toBeNull()
+  })
 })

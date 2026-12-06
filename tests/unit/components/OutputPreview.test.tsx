@@ -176,7 +176,7 @@ describe('OutputPreview responsive monitor layout', () => {
     expect(useMediaStore.getState().playback.isMuted).toBe(true)
   })
 
-  it('shows FROZEN badge and Unfreeze & Go Live / Return to On-Air actions when navigated away (CLN-22)', async () => {
+  it('renders blue ring/dot and Unfreeze & Go Live / Return to On-Air actions without FROZEN badge when navigated away (UI-27)', async () => {
     const user = userEvent.setup()
     useServiceFlowStore.setState({
       items: [
@@ -222,13 +222,62 @@ describe('OutputPreview responsive monitor layout', () => {
       </ToastProvider>
     )
 
-    expect(screen.getByTestId('live-frozen-badge')).toHaveTextContent('FROZEN')
+    expect(screen.queryByTestId('live-frozen-badge')).toBeNull()
+    expect(screen.queryByText('Frozen')).toBeNull()
+    expect(screen.getByTestId('live-monitor-box').className).toContain('border-sky-400/60')
+    expect(
+      screen.getByTestId('live-monitor-box').parentElement?.querySelector('.bg-sky-400')
+    ).not.toBeNull()
     expect(screen.getByTestId('frozen-unfreeze-actions')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Return to On-Air/i }))
     expect(useOutputStore.getState().isFrozen).toBe(false)
     expect(useServiceFlowStore.getState().activeId).toBe('i1')
     expect(usePresentationStore.getState().activeSlideId).toBe('s1')
+  })
+
+  it('hides frozen-unfreeze-actions when frozen on the same slide (UI-27)', () => {
+    useServiceFlowStore.setState({
+      items: [{ id: 'i1', title: 'Song 1', type: 'song' }],
+      slidesByItemId: { i1: [{ id: 's1', text: 'Song 1 Slide' }] },
+      activeId: 'i1',
+      liveId: 'i1'
+    })
+    usePresentationStore.setState({
+      activeSlideId: 's1',
+      liveSlides: [{ id: 's1', text: 'Song 1 Slide' }],
+      liveSlideId: 's1'
+    })
+    useOutputStore.setState({
+      isBlackout: false,
+      isLogoOnly: false,
+      isClear: false,
+      isFrozen: true,
+      frozenSnapshot: {
+        liveSlides: [{ id: 's1', text: 'Song 1 Slide' }],
+        liveSlideId: 's1',
+        liveOutputText: 'Song 1 Slide',
+        liveBackgroundMedia: '',
+        liveId: 'i1',
+        itemNotes: null,
+        slideNotes: null,
+        lyricTracking: null,
+        songStructure: null,
+        suggestedSlideId: null,
+        itemDisplayKey: null
+      },
+      liveOutputText: 'Song 1 Slide'
+    })
+
+    render(
+      <ToastProvider>
+        <OutputPreview />
+      </ToastProvider>
+    )
+
+    expect(screen.getByTestId('live-monitor-box').className).toContain('border-sky-400/60')
+    expect(screen.queryByTestId('live-frozen-badge')).toBeNull()
+    expect(screen.queryByTestId('frozen-unfreeze-actions')).toBeNull()
   })
 
   it('collapses to a single monitor in direct-live mode, switches without blanking Live, and stages Preview when frozen (CLN-23)', async () => {
@@ -306,7 +355,9 @@ describe('OutputPreview responsive monitor layout', () => {
       })
     })
 
-    expect(screen.getByTestId('live-frozen-badge')).toHaveTextContent('FROZEN')
+    expect(screen.queryByTestId('live-frozen-badge')).toBeNull()
+    expect(screen.queryByText('Frozen')).toBeNull()
+    expect(screen.getByTestId('live-monitor-box').className).toContain('border-sky-400/60')
     expect(screen.getByTestId('live-staging-badge')).toHaveTextContent('Audience Frozen')
     expect(screen.getByTestId('mock-live-renderer')).toHaveAttribute(
       'data-live-text',

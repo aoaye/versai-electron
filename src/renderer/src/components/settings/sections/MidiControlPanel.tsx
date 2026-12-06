@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react'
 import {
   Badge,
   Button,
+  InfoTooltip,
+  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -139,22 +141,26 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
         <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
             <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="MIDI control"
-                tooltip="Map notes, CCs, program changes, and transport Start/Continue/Stop. Controllers stay active while VersAI is open (MTC stays on the Audio path and cannot be learned)."
-              />
+              <Label className="text-xs font-semibold text-text-secondary">MIDI control</Label>
               {status?.midiAvailable === false ? (
                 <Badge variant="neutral" size="xs">
                   Web MIDI unavailable
                 </Badge>
               ) : null}
             </div>
-            <Switch
-              checked={status?.settingsEnabled === true}
-              onCheckedChange={(v) => void setAppEnabled(v)}
-              aria-label="MIDI control"
-              data-testid="midi-control-settings-enabled"
-            />
+            <div className="flex items-center gap-xs shrink-0">
+              <InfoTooltip
+                side="left"
+                label="MIDI control information"
+                content="Map MIDI notes, CCs, and transport controls to VersAI actions while the app is open."
+              />
+              <Switch
+                checked={status?.settingsEnabled === true}
+                onCheckedChange={(v) => void setAppEnabled(v)}
+                aria-label="MIDI control"
+                data-testid="midi-control-settings-enabled"
+              />
+            </div>
           </div>
         </div>
       </SettingsRow>
@@ -247,7 +253,7 @@ export const MidiControlPanel: React.FC<MidiControlPanelProps> = ({ matchingIds 
               label="Learn"
               tooltip="Listen for a physical MIDI press or knob turn, then assign it to a VersAI action."
             />
-            <div className="flex gap-sm">
+            <div className="flex gap-sm shrink-0">
               {status?.learnActive ? (
                 <Button type="button" size="sm" variant="ghost" onClick={() => void cancelLearn()}>
                   Cancel

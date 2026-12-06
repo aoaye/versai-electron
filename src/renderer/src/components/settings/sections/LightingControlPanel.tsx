@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Switch } from '../../ui'
+import { Badge, Button, InfoTooltip, Label, Switch } from '../../ui'
 import { SettingsFieldLabel, SettingsRow, SettingsToggleRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type {
@@ -122,22 +122,26 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
         <div className="flex flex-col gap-xs">
           <div className="flex items-center justify-between gap-sm">
             <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="Lighting control"
-                tooltip="Guarded Art-Net / sACN looks via the production command registry (distinct from Audience blackout; disarmed by default). Direct DMX is not production-claimed; loopback hosts only until NIC matrix passes."
-              />
+              <Label className="text-xs font-semibold text-text-secondary">Lighting control</Label>
               <Badge variant="neutral" size="xs" data-testid="lighting-control-phase">
                 Phase: {status?.phase ?? '—'}
                 {status?.lastError ? ` · ${status.lastError}` : ''}
               </Badge>
             </div>
-            <Switch
-              checked={payload?.settingsEnabled === true}
-              disabled={!adminAllowed}
-              onCheckedChange={(v) => void setAppEnabled(v)}
-              aria-label="Lighting control"
-              data-testid="lighting-control-settings-enabled"
-            />
+            <div className="flex items-center gap-xs shrink-0">
+              <InfoTooltip
+                side="left"
+                label="Lighting control information"
+                content="Guarded Art-Net / sACN looks (distinct from Audience blackout; disarmed by default)."
+              />
+              <Switch
+                checked={payload?.settingsEnabled === true}
+                disabled={!adminAllowed}
+                onCheckedChange={(v) => void setAppEnabled(v)}
+                aria-label="Lighting control"
+                data-testid="lighting-control-settings-enabled"
+              />
+            </div>
           </div>
         </div>
       </SettingsRow>
@@ -162,7 +166,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
           </div>
           <div className="flex items-center justify-between gap-sm">
             <div className="flex items-center gap-xs">
-              <SettingsFieldLabel label="Armed" />
+              <SettingsFieldLabel align="inline" label="Armed" />
               <Badge variant={profile?.armed ? 'warning' : 'neutral'} size="xs">
                 {profile?.armed ? 'Armed' : 'Disarmed'}
               </Badge>
@@ -197,10 +201,7 @@ export const LightingControlPanel: React.FC<LightingControlPanelProps> = ({ matc
       <SettingsRow id="lighting-control-endpoints" visible={show('lighting-control-endpoints')}>
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
-            <SettingsFieldLabel
-              label="Endpoints & looks"
-              tooltip="Configured Art-Net / sACN destinations and reusable lighting looks."
-            />
+            <SettingsFieldLabel align="inline" label="Endpoints & looks" />
             {adminAllowed ? (
               <Button
                 type="button"

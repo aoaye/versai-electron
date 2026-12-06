@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button, InfoTooltip, useToast } from '../../ui'
-import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
+import {
+  SettingsSectionChrome,
+  SettingsGroup,
+  SettingsRow,
+  SettingsFieldLabel
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { useEntitlementStore } from '../../../stores/entitlementStore'
 import {
@@ -113,163 +118,168 @@ export const AccountSection: React.FC<AccountSectionProps> = ({ matchingIds }) =
       title="Account"
       description="Plan status, entitlement freshness, and included capabilities."
     >
-      <SettingsRow id="account-plan" visible={show('account-plan')}>
-        <div
-          className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md"
-          data-testid="account-plan-status"
-          data-lifecycle={snapshot.product.lifecycle}
-          data-entitlement-status={snapshot.status}
-          data-operational={operational}
-        >
-          <div className="flex items-start justify-between gap-sm">
-            <div className="flex flex-col gap-2xs">
-              <span className="text-sm font-bold text-text-primary">
-                {snapshot.product.displayName}
-              </span>
-              <span
-                className="text-[11px] text-text-secondary"
-                aria-label={`Lifecycle ${lifecycleLabel}, status ${statusLabel}`}
-              >
-                {lifecycleLabel}
-                <span className="text-text-muted"> · </span>
-                {statusLabel}
-                {!hydrated ? <span className="text-text-muted"> · Loading…</span> : null}
-              </span>
-              {snapshot.product.description ? (
-                <span className="text-[11px] text-text-muted">{snapshot.product.description}</span>
-              ) : null}
-            </div>
-            <InfoTooltip
-              label="Entitlement technical details"
-              content={
-                <div className="flex flex-col gap-1">
-                  <span>
-                    Offline valid until: {formatTimestampMs(snapshot.offlineValidUntilMs, nowMs)}
+      <SettingsGroup visible={show('account-plan')}>
+        <SettingsRow id="account-plan" visible={show('account-plan')}>
+          <div
+            className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md"
+            data-testid="account-plan-status"
+            data-lifecycle={snapshot.product.lifecycle}
+            data-entitlement-status={snapshot.status}
+            data-operational={operational}
+          >
+            <div className="flex items-start justify-between gap-sm">
+              <div className="flex flex-col gap-2xs">
+                <span className="text-sm font-bold text-text-primary">
+                  {snapshot.product.displayName}
+                </span>
+                <span
+                  className="text-[11px] text-text-secondary"
+                  aria-label={`Lifecycle ${lifecycleLabel}, status ${statusLabel}`}
+                >
+                  {lifecycleLabel}
+                  <span className="text-text-muted"> · </span>
+                  {statusLabel}
+                  {!hydrated ? <span className="text-text-muted"> · Loading…</span> : null}
+                </span>
+                {snapshot.product.description ? (
+                  <span className="text-[11px] text-text-muted">
+                    {snapshot.product.description}
                   </span>
-                  <span>Expires: {formatTimestampMs(snapshot.expiresAtMs, nowMs)}</span>
-                  <span>Issued: {formatTimestampMs(snapshot.issuedAtMs, nowMs)}</span>
-                </div>
-              }
-            />
-          </div>
-
-          {fixturesAllowed ? (
-            <div className="flex flex-col gap-3xs" aria-label="Entitlement context">
-              {contextLine('Account', snapshot.context.accountId)}
-              {contextLine('Organization', snapshot.context.organizationId)}
-              {contextLine('Location', snapshot.context.locationId)}
-              {contextLine('Device', snapshot.context.deviceId)}
-              {contextLine('Provider', snapshot.providerKind)}
-              {contextLine('Catalogue', snapshot.catalogueRevision)}
+                ) : null}
+              </div>
+              <InfoTooltip
+                side="left"
+                label="Entitlement technical details"
+                content={
+                  <div className="flex flex-col gap-1">
+                    <span>
+                      Offline valid until: {formatTimestampMs(snapshot.offlineValidUntilMs, nowMs)}
+                    </span>
+                    <span>Expires: {formatTimestampMs(snapshot.expiresAtMs, nowMs)}</span>
+                    <span>Issued: {formatTimestampMs(snapshot.issuedAtMs, nowMs)}</span>
+                  </div>
+                }
+              />
             </div>
-          ) : null}
 
-          {snapshot.errorDetail ? (
-            <p className="text-[11px] text-status-danger" role="alert">
-              {snapshot.errorCode ? `${snapshot.errorCode}: ` : null}
-              {snapshot.errorDetail}
-            </p>
-          ) : null}
+            {fixturesAllowed ? (
+              <div className="flex flex-col gap-3xs" aria-label="Entitlement context">
+                {contextLine('Account', snapshot.context.accountId)}
+                {contextLine('Organization', snapshot.context.organizationId)}
+                {contextLine('Location', snapshot.context.locationId)}
+                {contextLine('Device', snapshot.context.deviceId)}
+                {contextLine('Provider', snapshot.providerKind)}
+                {contextLine('Catalogue', snapshot.catalogueRevision)}
+              </div>
+            ) : null}
 
-          <div className="flex flex-wrap gap-sm">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={refreshBusy}
-              onClick={() => void refresh()}
-              data-testid="account-refresh-entitlements"
-            >
-              {refreshBusy ? 'Refreshing…' : 'Refresh entitlements'}
-            </Button>
-            {canSelfManageBilling(snapshot.product) ? (
+            {snapshot.errorDetail ? (
+              <p className="text-[11px] text-status-danger" role="alert">
+                {snapshot.errorCode ? `${snapshot.errorCode}: ` : null}
+                {snapshot.errorDetail}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap gap-sm">
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={manageBusy}
-                onClick={() => void openManage()}
-                data-testid="account-manage-entitlement"
+                disabled={refreshBusy}
+                onClick={() => void refresh()}
+                data-testid="account-refresh-entitlements"
               >
-                {manageBusy ? 'Opening…' : 'Manage plan'}
+                {refreshBusy ? 'Refreshing…' : 'Refresh entitlements'}
               </Button>
+              {canSelfManageBilling(snapshot.product) ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={manageBusy}
+                  onClick={() => void openManage()}
+                  data-testid="account-manage-entitlement"
+                >
+                  {manageBusy ? 'Opening…' : 'Manage plan'}
+                </Button>
+              ) : null}
+            </div>
+            {snapshot.product.billingManagedBy === 'organization' ? (
+              <p className="text-[11px] text-text-muted" data-testid="account-org-billing-guidance">
+                Billing for this plan is managed by your organization administrator. The desktop app
+                does not open checkout.
+              </p>
             ) : null}
           </div>
-          {snapshot.product.billingManagedBy === 'organization' ? (
-            <p className="text-[11px] text-text-muted" data-testid="account-org-billing-guidance">
-              Billing for this plan is managed by your organization administrator. The desktop app
-              does not open checkout.
-            </p>
-          ) : null}
-        </div>
-      </SettingsRow>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <SettingsRow id="account-capabilities" visible={show('account-capabilities')}>
-        <SettingsFieldLabel
-          label="Plan feature limits"
-          tooltip="Features not included in your current plan or temporarily unavailable on this device."
-        />
-        <ul
-          className="flex flex-col gap-2xs max-h-48 overflow-y-auto"
-          data-testid="account-denied-capabilities"
-        >
-          {denied.length === 0 ? (
-            <li className="text-[11px] text-text-muted">
-              All catalogue capabilities currently allowed.
-            </li>
-          ) : (
-            denied.map((d) => {
-              const explanation = explainCapabilityDecision(d, {
-                upgradeUrl: snapshot.product.manageUrl ?? null
-              })
-              return (
-                <li
-                  key={d.key}
-                  className="text-[11px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field"
-                  data-capability-key={d.key}
-                  data-capability-reason={d.reason}
-                >
-                  <span className="font-mono text-text-primary">{d.key}</span>
-                  <span className="text-text-muted"> — </span>
-                  <span className="text-text-secondary">
-                    {formatCapabilityLockMessage(explanation)}
-                  </span>
-                </li>
-              )
-            })
-          )}
-        </ul>
-      </SettingsRow>
-
-      <SettingsRow id="account-allowance" visible={show('account-allowance')}>
-        <SettingsFieldLabel
-          label="Usage & allowance"
-          tooltip="Privacy-minimal meters only (quantity, unit, limit, source). Cached estimates never grant extra allowance."
-        />
-        <ul className="flex flex-col gap-2xs" data-testid="account-usage-observations">
-          {snapshot.usageObservations.length === 0 ? (
-            <li className="text-[11px] text-text-muted">
-              No usage observations yet. Hosted metering will appear here when available.
-            </li>
-          ) : (
-            snapshot.usageObservations.map((obs) => (
-              <li
-                key={`${obs.meterId}-${obs.periodStartMs}`}
-                className="text-[11px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field font-mono"
-                data-meter-id={obs.meterId}
-                data-usage-source={obs.source}
-              >
-                {obs.meterId}: {obs.quantity}
-                {obs.unit}
-                {obs.limit != null ? ` / ${obs.limit}` : ''}
-                {isEstimatedUsage(obs)
-                  ? ' (estimated/cached — not authoritative)'
-                  : ' (authoritative)'}
+      <SettingsGroup visible={show('account-capabilities') || show('account-allowance')}>
+        <SettingsRow id="account-capabilities" visible={show('account-capabilities')}>
+          <SettingsFieldLabel
+            label="Plan feature limits"
+            tooltip="Features not included in your current plan or temporarily unavailable on this device."
+          />
+          <ul
+            className="flex flex-col gap-2xs max-h-48 overflow-y-auto"
+            data-testid="account-denied-capabilities"
+          >
+            {denied.length === 0 ? (
+              <li className="text-[11px] text-text-muted">
+                All plan features are currently enabled.
               </li>
-            ))
-          )}
-        </ul>
-      </SettingsRow>
+            ) : (
+              denied.map((d) => {
+                const explanation = explainCapabilityDecision(d, {
+                  upgradeUrl: snapshot.product.manageUrl ?? null
+                })
+                return (
+                  <li
+                    key={d.key}
+                    className="text-[11px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field"
+                    data-capability-key={d.key}
+                    data-capability-reason={d.reason}
+                  >
+                    <span className="font-mono text-text-primary">{d.key}</span>
+                    <span className="text-text-muted"> — </span>
+                    <span className="text-text-secondary">
+                      {formatCapabilityLockMessage(explanation)}
+                    </span>
+                  </li>
+                )
+              })
+            )}
+          </ul>
+        </SettingsRow>
+
+        <SettingsRow id="account-allowance" visible={show('account-allowance')}>
+          <SettingsFieldLabel
+            label="Usage & allowance"
+            tooltip="Local usage counters for reference only."
+          />
+          <ul className="flex flex-col gap-2xs" data-testid="account-usage-observations">
+            {snapshot.usageObservations.length === 0 ? (
+              <li className="text-[11px] text-text-muted">
+                No usage recorded yet. Cloud usage stats will appear here when available.
+              </li>
+            ) : (
+              snapshot.usageObservations.map((obs) => (
+                <li
+                  key={`${obs.meterId}-${obs.periodStartMs}`}
+                  className="text-[11px] border border-border-subtle rounded-md px-sm py-2xs bg-background-field font-mono"
+                  data-meter-id={obs.meterId}
+                  data-usage-source={obs.source}
+                >
+                  {obs.meterId}: {obs.quantity}
+                  {obs.unit}
+                  {obs.limit != null ? ` / ${obs.limit}` : ''}
+                  {isEstimatedUsage(obs) ? ' (estimated)' : ' (verified)'}
+                </li>
+              ))
+            )}
+          </ul>
+        </SettingsRow>
+      </SettingsGroup>
 
       {fixturesAllowed ? (
         <SettingsRow id="account-fixture" visible={show('account-fixture')}>

@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Badge, Button } from '../../ui'
+import { Badge, Button, InfoTooltip, Label } from '../../ui'
 import {
   SettingsSectionChrome,
+  SettingsGroup,
   SettingsRow,
   SettingsFieldLabel,
   SettingsToggleRow
@@ -196,176 +197,204 @@ export const LocalControlSection: React.FC<LocalControlSectionProps> = ({ matchi
       title="Local Control"
       description="Control VersAI from external hardware like Stream Deck / Companion, MIDI, or lighting consoles."
     >
-      <SettingsToggleRow
-        id="local-control-enable"
-        visible={show('local-control-enable')}
-        htmlFor="local-control-enabled-toggle"
-        label="Enable local control API"
-        tooltip="Starts the local WebSocket control server (loopback 127.0.0.1 by default, off until enabled). Presentation outputs are unaffected when disabled."
-        checked={enabled}
-        onCheckedChange={(checked) => void setServiceEnabled(checked)}
-        testId="local-control-enabled"
-      />
+      <SettingsGroup
+        visible={
+          show('local-control-enable') ||
+          show('local-control-lan') ||
+          show('local-control-pairing') ||
+          show('local-control-clients')
+        }
+      >
+        <SettingsToggleRow
+          id="local-control-enable"
+          visible={show('local-control-enable')}
+          htmlFor="local-control-enabled-toggle"
+          label="Enable local control API"
+          tooltip="Starts the local server for Stream Deck / Companion (this computer only by default). Outputs are unaffected when off."
+          checked={enabled}
+          onCheckedChange={(checked) => void setServiceEnabled(checked)}
+          testId="local-control-enabled"
+        />
 
-      <SettingsRow id="local-control-lan" visible={show('local-control-lan')}>
-        <div className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md">
-          <div className="flex items-center justify-between gap-sm flex-wrap">
-            <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="LAN exposure"
-                tooltip="Exposes the local control server to other devices on your network (such as a separate Stream Deck / Companion host). Loopback-only is safer unless remote hardware requires LAN access."
-              />
-              <Badge variant={bindMode === 'lan' ? 'warning' : 'neutral'} size="xs">
-                {bindMode === 'lan' ? 'LAN enabled' : 'Loopback only'}
-              </Badge>
+        <SettingsRow id="local-control-lan" visible={show('local-control-lan')}>
+          <div className="flex flex-col gap-sm bg-background-field border border-border-subtle rounded-md p-md">
+            <div className="flex items-center justify-between gap-sm flex-wrap">
+              <div className="flex items-center gap-xs flex-wrap">
+                <Label className="text-xs font-semibold text-text-secondary">LAN exposure</Label>
+                <Badge variant={bindMode === 'lan' ? 'warning' : 'neutral'} size="xs">
+                  {bindMode === 'lan' ? 'LAN enabled' : 'Loopback only'}
+                </Badge>
+              </div>
+              <div className="flex items-center gap-xs shrink-0">
+                <InfoTooltip
+                  side="left"
+                  label="LAN exposure information"
+                  content="Allow controllers on your local network to connect. Leave off unless remote hardware requires LAN access."
+                />
+                {bindMode !== 'lan' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setShowLanDetails((prev) => !prev)}
+                    data-testid="local-control-lan-details-toggle"
+                  >
+                    {showLanDetails ? 'Hide network details' : 'Show network details'}
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            {bindMode !== 'lan' ? (
+
+            {lanDetailsVisible && lanInfo ? (
+              <div
+                className="flex flex-col gap-2xs text-2xs text-text-secondary font-mono bg-background-secondary/50 border border-border-subtle rounded-md p-sm"
+                data-testid="local-control-lan-details"
+              >
+                <span>Mode: {lanInfo.bindMode}</span>
+                <span>
+                  Bind: {lanInfo.host}:{lanInfo.port}
+                </span>
+                <span>Addresses: {lanInfo.addresses.join(', ')}</span>
+                {lanInfo.firewallGuidance ? (
+                  <span className="font-sans text-text-muted whitespace-pre-wrap pt-2xs">
+                    {lanInfo.firewallGuidance}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-sm">
+              {bindMode === 'lan' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void disableLan()}
+                >
+                  Disable LAN (keep loopback)
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => void acknowledgeAndEnableLan()}
+                  data-testid="local-control-enable-lan"
+                >
+                  Confirm addresses & enable LAN
+                </Button>
+              )}
+            </div>
+          </div>
+        </SettingsRow>
+
+        <SettingsRow id="local-control-pairing" visible={show('local-control-pairing')}>
+          <div className="flex flex-col gap-sm">
+            <SettingsFieldLabel
+              label="Pairing"
+              tooltip="Generate a temporary pairing code for Companion or a local controller. Full control allows live cues; read-only allows status polling."
+            />
+            <div className="flex flex-wrap gap-sm">
+              <Button type="button" size="sm" onClick={() => void startPairing('full')}>
+                Pair full control
+              </Button>
               <Button
                 type="button"
                 size="sm"
-                variant="ghost"
-                onClick={() => setShowLanDetails((prev) => !prev)}
-                data-testid="local-control-lan-details-toggle"
+                variant="secondary"
+                onClick={() => void startPairing('observe')}
               >
-                {showLanDetails ? 'Hide network details' : 'Show network details'}
+                Pair read-only
               </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => void cancelPairing()}>
+                Cancel
+              </Button>
+            </div>
+            {pairingCode ? (
+              <p
+                className="text-sm font-mono text-text-primary"
+                data-testid="local-control-pairing-code"
+              >
+                Code: {pairingCode}
+                {pairingExpiresAtMs
+                  ? ` (expires ${new Date(pairingExpiresAtMs).toLocaleTimeString()})`
+                  : ''}
+              </p>
             ) : null}
           </div>
+        </SettingsRow>
 
-          {lanDetailsVisible && lanInfo ? (
-            <div
-              className="flex flex-col gap-2xs text-2xs text-text-secondary font-mono bg-background-secondary/50 border border-border-subtle rounded-md p-sm"
-              data-testid="local-control-lan-details"
-            >
-              <span>Mode: {lanInfo.bindMode}</span>
-              <span>
-                Bind: {lanInfo.host}:{lanInfo.port}
-              </span>
-              <span>Addresses: {lanInfo.addresses.join(', ')}</span>
-              {lanInfo.firewallGuidance ? (
-                <span className="font-sans text-text-muted whitespace-pre-wrap pt-2xs">
-                  {lanInfo.firewallGuidance}
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-
-          <div className="flex flex-wrap gap-sm">
-            {bindMode === 'lan' ? (
-              <Button type="button" size="sm" variant="secondary" onClick={() => void disableLan()}>
-                Disable LAN (keep loopback)
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => void acknowledgeAndEnableLan()}
-                data-testid="local-control-enable-lan"
-              >
-                Confirm addresses & enable LAN
-              </Button>
-            )}
-          </div>
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="local-control-pairing" visible={show('local-control-pairing')}>
-        <div className="flex flex-col gap-sm">
-          <SettingsFieldLabel
-            label="Pairing"
-            tooltip="Generate a temporary pairing code for Companion or a local controller. Full control allows live cues; read-only allows status polling."
-          />
-          <div className="flex flex-wrap gap-sm">
-            <Button type="button" size="sm" onClick={() => void startPairing('full')}>
-              Pair full control
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => void startPairing('observe')}
-            >
-              Pair read-only
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void cancelPairing()}>
-              Cancel
-            </Button>
-          </div>
-          {pairingCode ? (
-            <p
-              className="text-sm font-mono text-text-primary"
-              data-testid="local-control-pairing-code"
-            >
-              Code: {pairingCode}
-              {pairingExpiresAtMs
-                ? ` (expires ${new Date(pairingExpiresAtMs).toLocaleTimeString()})`
-                : ''}
-            </p>
-          ) : null}
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="local-control-clients" visible={show('local-control-clients')}>
-        <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-sm flex-wrap">
-            <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="Connections & clients"
-                tooltip="Active WebSocket connections and paired external controllers."
-              />
-              <Badge variant={authenticatedCount > 0 ? 'success' : 'neutral'} size="xs">
-                {connections.length} live · {authenticatedCount} auth
-              </Badge>
-            </div>
-            <div className="flex gap-sm">
-              <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()}>
-                Refresh
-              </Button>
-              <Button type="button" size="sm" variant="secondary" onClick={() => void revokeAll()}>
-                Revoke all
-              </Button>
-            </div>
-          </div>
-          {clients.length === 0 ? (
-            <p className="text-xs text-text-muted">No paired clients.</p>
-          ) : (
-            <ul className="flex flex-col gap-2xs">
-              {clients.map((client) => (
-                <li
-                  key={client.clientId}
-                  className="flex items-center justify-between gap-sm text-xs border border-border-subtle rounded-md px-sm py-2xs"
+        <SettingsRow id="local-control-clients" visible={show('local-control-clients')}>
+          <div className="flex flex-col gap-sm">
+            <div className="flex items-center justify-between gap-sm flex-wrap">
+              <div className="flex items-center gap-xs flex-wrap">
+                <SettingsFieldLabel align="inline" label="Connections & clients" />
+                <Badge variant={authenticatedCount > 0 ? 'success' : 'neutral'} size="xs">
+                  {connections.length} live · {authenticatedCount} auth
+                </Badge>
+              </div>
+              <div className="flex gap-sm">
+                <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()}>
+                  Refresh
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void revokeAll()}
                 >
-                  <span className="text-text-secondary">
-                    {client.displayName} · {client.scopes.join(', ')}
-                    {client.revokedAtMs ? ' · revoked' : ''}
-                  </span>
-                  {!client.revokedAtMs ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void revoke(client.clientId)}
-                    >
-                      Revoke
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-          {error ? (
-            <p className="text-xs text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null}
-        </div>
-      </SettingsRow>
+                  Revoke all
+                </Button>
+              </div>
+            </div>
+            {clients.length === 0 ? (
+              <p className="text-xs text-text-muted">No paired clients.</p>
+            ) : (
+              <ul className="flex flex-col gap-2xs">
+                {clients.map((client) => (
+                  <li
+                    key={client.clientId}
+                    className="flex items-center justify-between gap-sm text-xs border border-border-subtle rounded-md px-sm py-2xs"
+                  >
+                    <span className="text-text-secondary">
+                      {client.displayName} · {client.scopes.join(', ')}
+                      {client.revokedAtMs ? ' · revoked' : ''}
+                    </span>
+                    {!client.revokedAtMs ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void revoke(client.clientId)}
+                      >
+                        Revoke
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error ? (
+              <p className="text-xs text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </div>
+        </SettingsRow>
+      </SettingsGroup>
 
-      <MidiControlPanel matchingIds={matchingIds} />
-      <LightingControlPanel matchingIds={matchingIds} />
-      <TimecodeCuesPanel matchingIds={matchingIds} />
-      <AutomationWorkspacePanel matchingIds={matchingIds} />
+      <SettingsGroup>
+        <MidiControlPanel matchingIds={matchingIds} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <LightingControlPanel matchingIds={matchingIds} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <TimecodeCuesPanel matchingIds={matchingIds} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <AutomationWorkspacePanel matchingIds={matchingIds} />
+      </SettingsGroup>
     </SettingsSectionChrome>
   )
 }
