@@ -118,6 +118,18 @@ const api: VersaiAPI = {
     updateContext: (layers) => ipcRenderer.invoke('transcription:update-context', layers),
     getContext: () => ipcRenderer.invoke('transcription:get-context')
   },
+  speakerMemory: {
+    onSuggestion: (callback) => {
+      const handler = (
+        _event: unknown,
+        payload: import('../shared/liveSuggestions/types').SpeakerMemorySuggestionEvent
+      ): void => callback(payload)
+      ipcRenderer.on('speakerMemory:suggestion', handler)
+      return () => {
+        ipcRenderer.removeListener('speakerMemory:suggestion', handler)
+      }
+    }
+  },
   serviceEvents: {
     startRun: (input) => ipcRenderer.invoke('serviceEvents:startRun', input),
     endRun: (runId, endedAt) => ipcRenderer.invoke('serviceEvents:endRun', runId, endedAt),
