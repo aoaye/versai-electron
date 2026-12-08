@@ -194,4 +194,132 @@ describe('UI-10 Settings deduplication and formatting', () => {
     expect(screen.getByRole('radio', { name: '4:3' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByLabelText('Custom aspect width')).toBeNull()
   })
+
+  it('hides deterministic-parser behind Off, shows active GGUF model with Disable, omits Dual-Pass ASR jargon, and separates SettingsGroups (UI-27)', async () => {
+    const user = userEvent.setup()
+    const activateModel = jest.fn().mockResolvedValue({ success: true })
+    const listModels = jest
+      .fn()
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          activeModelId: 'deterministic-parser',
+          models: [
+            {
+              modelId: 'qwen-0.5b',
+              runtime: 'llama-cpp-gguf',
+              phase: 'installed',
+              installed: true,
+              isActive: false
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          activeModelId: 'qwen-0.5b',
+          models: [
+            {
+              modelId: 'qwen-0.5b',
+              runtime: 'llama-cpp-gguf',
+              phase: 'active',
+              installed: true,
+              isActive: true
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({
+        success: true,
+        data: {
+          activeModelId: 'deterministic-parser',
+          models: [
+            {
+              modelId: 'qwen-0.5b',
+              runtime: 'llama-cpp-gguf',
+              phase: 'installed',
+              installed: true,
+              isActive: false
+            }
+          ]
+        }
+      })
+    ;(window as unknown as { api: unknown }).api = {
+      settings: { update: jest.fn().mockResolvedValue({ success: true }) },
+      structuredGeneration: {
+        listModels,
+        activateModel,
+        onInstallProgress: jest.fn(() => jest.fn())
+      }
+    }
+
+    const firstRender = render(
+      <ToastProvider>
+        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+      </ToastProvider>
+    )
+
+    expect(await screen.findByText('Off')).toBeInTheDocument()
+    expect(screen.queryByText('deterministic-parser')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
+
+    // Preferred Startup Behavior and Presentation Mode live in separate SettingsGroups
+    const startupGroup = screen
+      .getByText('Preferred Startup Behavior')
+      .closest('div.empty\\:hidden')
+    const presentationGroup = screen.getByText('Presentation Mode').closest('div.empty\\:hidden')
+    expect(startupGroup).not.toBeNull()
+    expect(presentationGroup).not.toBeNull()
+    expect(startupGroup).not.toBe(presentationGroup)
+
+    const perfTooltipBtn = screen.getByRole('button', {
+      name: 'System Performance Mode information'
+    })
+    await user.hover(perfTooltipBtn)
+    const tooltip = screen.getByRole('tooltip')
+    expect(tooltip).toHaveTextContent(/full live speech accuracy/i)
+    expect(tooltip.textContent).not.toMatch(/Dual-Pass ASR/i)
+
+    // When filtered to a single row, SettingsGroup hides unrelated groups
+    firstRender.rerender(
+      <ToastProvider>
+        <GeneralSection
+          matchingIds={new Set(['advanced-mode'])}
+          onProjectOpenSuccess={jest.fn()}
+          onClose={jest.fn()}
+        />
+      </ToastProvider>
+    )
+    expect(screen.getByTestId('settings-advanced-mode-toggle')).toBeInTheDocument()
+    expect(screen.queryByText('Local AI Assistant')).toBeNull()
+    expect(screen.queryByText('System Performance Mode')).toBeNull()
+    firstRender.unmount()
+
+    // Second mount with an active GGUF model renders modelId badge and Disable button
+    render(
+      <ToastProvider>
+        <GeneralSection matchingIds={null} onProjectOpenSuccess={jest.fn()} onClose={jest.fn()} />
+      </ToastProvider>
+    )
+    expect(await screen.findByRole('button', { name: 'Disable' })).toBeInTheDocument()
+    expect(screen.getAllByText('qwen-0.5b').length).toBeGreaterThanOrEqual(1)
+    await user.click(screen.getByRole('button', { name: 'Disable' }))
+    expect(activateModel).toHaveBeenCalledWith('deterministic-parser')
+    expect(await screen.findByText('Local AI Assistant disabled.')).toBeInTheDocument()
+    expect(screen.queryByText(/Activated deterministic-parser/i)).toBeNull()
+    expect(await screen.findByText('Off')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull()
+  })
+
+  it('keeps Display Templates visible when search matchingIds isolates display-templates (UI-27)', () => {
+    render(
+      <ToastProvider>
+        <OutputsSection matchingIds={new Set(['display-templates'])} screens={[]} />
+      </ToastProvider>
+    )
+
+    expect(screen.getByText('Display templates')).toBeInTheDocument()
+    expect(screen.queryByText('Display Routing')).toBeNull()
+  })
 })

@@ -222,4 +222,15 @@ describe('LocalControlSection, AutomationWorkspacePanel & ShortcutsSection (UI-2
     expect(container.querySelector('.text-\\[9px\\]')).toBeNull()
     expect(container.querySelector('.text-\\[10px\\]')).toBeNull()
   })
+
+  it('keeps Pairing visible when search matchingIds isolates local-control-pairing (UI-27)', () => {
+    render(
+      <ToastProvider>
+        <LocalControlSection matchingIds={new Set(['local-control-pairing'])} />
+      </ToastProvider>
+    )
+
+    expect(screen.getByText('Pairing')).toBeInTheDocument()
+    expect(screen.queryByText('Enable local control API')).toBeNull()
+  })
 })

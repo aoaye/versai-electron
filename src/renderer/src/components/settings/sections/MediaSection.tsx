@@ -9,7 +9,12 @@ import {
   type InterchangeFormat
 } from '../../../../../shared/songModel'
 import { SongImportReviewDialog } from '../../workspace/dialogs/SongImportReviewDialog'
-import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
+import {
+  SettingsSectionChrome,
+  SettingsGroup,
+  SettingsRow,
+  SettingsFieldLabel
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface MediaSectionProps {
@@ -255,19 +260,18 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
         title="Media / Library / Import"
         description="Song library import/export, Bible translations, and scripture version display."
       >
-        <SettingsRow id="song-library" visible={show('song-library')}>
-          <span className="text-xs font-semibold text-text-secondary">Song Library Data</span>
-          <div className="flex flex-col gap-2xs">
-            <div className="flex flex-wrap items-center gap-xs">
-              <p className="text-[10px] text-text-muted leading-relaxed">
-                Bulk import songs from multiple files (JSON, TXT, ChordPro, OpenLyrics/OpenSong XML)
-                or export your entire song library.
-              </p>
+        <SettingsGroup visible={show('song-library') || show('bible-translations')}>
+          <SettingsRow id="song-library" visible={show('song-library')}>
+            <SettingsFieldLabel
+              label="Song Library Data"
+              tooltip="Bulk import songs from JSON, TXT, ChordPro, or OpenSong/OpenLyrics XML files, or export your library."
+            />
+            <div className="flex flex-col gap-2xs">
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 px-xs text-[10px] text-action-primary hover:underline"
+                className="h-6 px-xs text-[10px] text-action-primary hover:underline self-start"
                 aria-expanded={showJsonSchema}
                 aria-controls="song-json-format-schema"
                 data-testid="toggle-json-format"
@@ -275,203 +279,206 @@ export const MediaSection: React.FC<MediaSectionProps> = ({ matchingIds }) => {
               >
                 {showJsonSchema ? 'Hide JSON format' : 'View JSON format'}
               </Button>
-            </div>
-            {showJsonSchema ? (
-              <p
-                id="song-json-format-schema"
-                className="text-[10px] text-text-muted/90 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text"
-              >
-                <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
-                <br />
-                Single song or array of objects with fields:
-                <br />•{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  title
-                </code>{' '}
-                (required, string)
-                <br />•{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  lyrics
-                </code>{' '}
-                /{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">text</code>{' '}
-                /{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  content
-                </code>{' '}
-                (lyrics body, string)
-                <br />•{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  artist
-                </code>{' '}
-                /{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  author
-                </code>{' '}
-                (string)
-                <br />•{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  composer
-                </code>{' '}
-                (string)
-                <br />•{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
-                  tagNames
-                </code>{' '}
-                /{' '}
-                <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">tags</code>{' '}
-                (string array)
-              </p>
-            ) : null}
-          </div>
-          <div className="flex gap-sm mt-2xs">
-            <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
-              📥 Import Songs (Bulk)
-            </Button>
-            <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
-              📤 Export Song Library
-            </Button>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow id="bible-translations" visible={show('bible-translations')}>
-          <span className="text-xs font-semibold text-text-secondary">Bible Translations</span>
-          <p className="text-[10px] text-text-muted leading-relaxed">
-            Install and manage Bible translations locally. Supports OpenSong, Zefania, OSIS, USX,
-            and USFM formats.
-          </p>
-
-          {installedBibles && installedBibles.length > 0 ? (
-            <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs mt-2xs">
-              {installedBibles.map((bible) => (
-                <div
-                  key={bible.id}
-                  className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
+              {showJsonSchema ? (
+                <p
+                  id="song-json-format-schema"
+                  className="text-[10px] text-text-muted/90 bg-background-field border border-border-subtle rounded p-2xs leading-relaxed font-sans select-text"
                 >
-                  <div className="flex flex-col truncate flex-1 pr-sm">
-                    <span className="font-semibold text-text-primary truncate">{bible.name}</span>
-                    <span className="text-[10px] text-text-muted truncate font-sans">
-                      Language: {bible.language} | ID: {bible.id}
-                    </span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      if (window.confirm(`Are you sure you want to uninstall ${bible.name}?`)) {
-                        uninstallTranslation(bible.id, { toast })
-                      }
-                    }}
-                    className="text-status-danger hover:text-red-400 font-semibold text-[10px] h-7"
+                  <span className="font-semibold text-text-secondary">JSON Format Schema:</span>
+                  <br />
+                  Single song or array of objects with fields:
+                  <br />•{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    title
+                  </code>{' '}
+                  (required, string)
+                  <br />•{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    lyrics
+                  </code>{' '}
+                  /{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    text
+                  </code>{' '}
+                  /{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    content
+                  </code>{' '}
+                  (lyrics body, string)
+                  <br />•{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    artist
+                  </code>{' '}
+                  /{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    author
+                  </code>{' '}
+                  (string)
+                  <br />•{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    composer
+                  </code>{' '}
+                  (string)
+                  <br />•{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    tagNames
+                  </code>{' '}
+                  /{' '}
+                  <code className="text-[9px] bg-background-secondary px-1 py-0.5 rounded">
+                    tags
+                  </code>{' '}
+                  (string array)
+                </p>
+              ) : null}
+            </div>
+            <div className="flex gap-sm mt-2xs">
+              <Button variant="secondary" size="sm" onClick={handleBulkImportSongs}>
+                📥 Import Songs (Bulk)
+              </Button>
+              <Button variant="secondary" size="sm" onClick={handleExportLibrary}>
+                📤 Export Song Library
+              </Button>
+            </div>
+          </SettingsRow>
+
+          <SettingsRow id="bible-translations" visible={show('bible-translations')}>
+            <SettingsFieldLabel
+              label="Bible Translations"
+              tooltip="Install local Bible files (OpenSong, Zefania, OSIS, USX, USFM)."
+            />
+
+            {installedBibles && installedBibles.length > 0 ? (
+              <div className="flex flex-col gap-2xs max-h-[150px] overflow-y-auto border border-border-subtle rounded-md bg-background-field p-2xs mt-2xs">
+                {installedBibles.map((bible) => (
+                  <div
+                    key={bible.id}
+                    className="flex justify-between items-center p-2xs hover:bg-background-secondary/60 rounded-sm transition-all text-xs"
                   >
-                    Uninstall
-                  </Button>
-                </div>
-              ))}
+                    <div className="flex flex-col truncate flex-1 pr-sm">
+                      <span className="font-semibold text-text-primary truncate">{bible.name}</span>
+                      <span className="text-[10px] text-text-muted truncate font-sans">
+                        Language: {bible.language} | ID: {bible.id}
+                      </span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (window.confirm(`Are you sure you want to uninstall ${bible.name}?`)) {
+                          uninstallTranslation(bible.id, { toast })
+                        }
+                      }}
+                      className="text-status-danger hover:text-red-400 font-semibold text-[10px] h-7"
+                    >
+                      Uninstall
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-field/60 mt-2xs">
+                No Bible translations installed. Click below to install.
+              </div>
+            )}
+
+            <div className="flex gap-sm mt-2xs">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => installTranslation({ toast, updateToast })}
+              >
+                📥 Install Translation
+              </Button>
             </div>
-          ) : (
-            <div className="text-[10px] text-text-muted italic py-xs text-center border border-dashed border-border-subtle rounded-md bg-background-field/60 mt-2xs">
-              No Bible translations installed. Click below to install.
-            </div>
-          )}
+          </SettingsRow>
+        </SettingsGroup>
 
-          <div className="flex gap-sm mt-2xs">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => installTranslation({ toast, updateToast })}
-            >
-              📥 Install Translation
-            </Button>
-          </div>
-        </SettingsRow>
-
-        <SettingsRow id="scripture-version-display" visible={show('scripture-version-display')}>
-          <label className="text-xs font-semibold text-text-secondary">
-            Translation label format
-          </label>
-          <SegmentedControl
-            aria-label="Translation label format"
-            className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
-            value={translationLabelFormat}
-            onChange={(value) => updateSettings({ translationLabelFormat: value as 'id' | 'name' })}
-            items={[
-              { id: 'id', label: 'Abbreviation (e.g. KJV)' },
-              { id: 'name', label: 'Full Name' }
-            ]}
-          />
-          <p className="text-[10px] text-text-muted mt-2xs">
-            Choose whether scripture headers and slide labels display the translation abbreviation
-            or the full translation name.
-          </p>
-        </SettingsRow>
-
-        <SettingsRow id="scripture-browse-mode" visible={show('scripture-browse-mode')}>
-          <label className="text-xs font-semibold text-text-secondary">Scripture Browse Mode</label>
-          <SegmentedControl
-            aria-label="Scripture browse mode"
-            className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
-            value={scriptureBrowseMode}
-            onChange={(value) => {
-              const mode = value as 'chapter' | 'continuous'
-              void updateSettings({ scriptureBrowseMode: mode })
-              if (mode === 'chapter') {
-                useScriptureStore.getState().clearBookVerses()
+        <SettingsGroup
+          visible={
+            show('scripture-version-display') ||
+            show('scripture-browse-mode') ||
+            show('scripture-viewer-columns')
+          }
+        >
+          <SettingsRow id="scripture-version-display" visible={show('scripture-version-display')}>
+            <SettingsFieldLabel label="Translation label format" />
+            <SegmentedControl
+              aria-label="Translation label format"
+              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+              value={translationLabelFormat}
+              onChange={(value) =>
+                updateSettings({ translationLabelFormat: value as 'id' | 'name' })
               }
-            }}
-            items={[
-              {
-                id: 'chapter',
-                label: 'One chapter',
-                'data-testid': 'scripture-browse-mode-chapter'
-              },
-              {
-                id: 'continuous',
-                label: 'Whole book',
-                'data-testid': 'scripture-browse-mode-continuous'
-              }
-            ]}
-          />
-          <p className="text-[10px] text-text-muted mt-2xs">
-            One chapter is the default. Whole-book scrolling is a trial list with sticky chapter
-            headers; two columns are unavailable while it is on.
-          </p>
-        </SettingsRow>
+              items={[
+                { id: 'id', label: 'Abbreviation (e.g. KJV)' },
+                { id: 'name', label: 'Full Name' }
+              ]}
+            />
+          </SettingsRow>
 
-        <SettingsRow id="scripture-viewer-columns" visible={show('scripture-viewer-columns')}>
-          <label className="text-xs font-semibold text-text-secondary">
-            Scripture Viewer Columns
-          </label>
-          <SegmentedControl
-            aria-label="Scripture viewer columns"
-            className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
-            value={String(scriptureViewerColumns)}
-            onChange={(value) => {
-              if (scriptureBrowseMode === 'continuous') return
-              void updateSettings({
-                scriptureViewerColumns: Number(value) as 1 | 2
-              })
-            }}
-            items={[
-              {
-                id: '1',
-                label: 'One column',
-                disabled: scriptureBrowseMode === 'continuous',
-                'data-testid': 'scripture-viewer-columns-1'
-              },
-              {
-                id: '2',
-                label: 'Two columns',
-                disabled: scriptureBrowseMode === 'continuous',
-                'data-testid': 'scripture-viewer-columns-2'
-              }
-            ]}
-          />
-          <p className="text-[10px] text-text-muted mt-2xs">
-            One column is the default so verses read top to bottom. Two columns keep the previous
-            midpoint split for denser browsing.
-          </p>
-        </SettingsRow>
+          <SettingsRow id="scripture-browse-mode" visible={show('scripture-browse-mode')}>
+            <SettingsFieldLabel
+              label="Scripture Browse Mode"
+              tooltip="One chapter is the default; Whole book scrolls continuously and uses one column."
+            />
+            <SegmentedControl
+              aria-label="Scripture browse mode"
+              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+              value={scriptureBrowseMode}
+              onChange={(value) => {
+                const mode = value as 'chapter' | 'continuous'
+                void updateSettings({ scriptureBrowseMode: mode })
+                if (mode === 'chapter') {
+                  useScriptureStore.getState().clearBookVerses()
+                }
+              }}
+              items={[
+                {
+                  id: 'chapter',
+                  label: 'One chapter',
+                  'data-testid': 'scripture-browse-mode-chapter'
+                },
+                {
+                  id: 'continuous',
+                  label: 'Whole book',
+                  'data-testid': 'scripture-browse-mode-continuous'
+                }
+              ]}
+            />
+          </SettingsRow>
+
+          <SettingsRow id="scripture-viewer-columns" visible={show('scripture-viewer-columns')}>
+            <SettingsFieldLabel
+              label="Scripture Viewer Columns"
+              tooltip="One column reads top-to-bottom; Two columns splits verses side-by-side for denser browsing."
+            />
+            <SegmentedControl
+              aria-label="Scripture viewer columns"
+              className="w-full max-w-sm mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill gap-4xs"
+              value={String(scriptureViewerColumns)}
+              onChange={(value) => {
+                if (scriptureBrowseMode === 'continuous') return
+                void updateSettings({
+                  scriptureViewerColumns: Number(value) as 1 | 2
+                })
+              }}
+              items={[
+                {
+                  id: '1',
+                  label: 'One column',
+                  disabled: scriptureBrowseMode === 'continuous',
+                  'data-testid': 'scripture-viewer-columns-1'
+                },
+                {
+                  id: '2',
+                  label: 'Two columns',
+                  disabled: scriptureBrowseMode === 'continuous',
+                  'data-testid': 'scripture-viewer-columns-2'
+                }
+              ]}
+            />
+          </SettingsRow>
+        </SettingsGroup>
       </SettingsSectionChrome>
     </>
   )

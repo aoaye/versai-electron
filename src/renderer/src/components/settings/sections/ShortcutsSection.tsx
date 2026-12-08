@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Button, useToast } from '../../ui'
+import { Button, InfoTooltip, Label, useToast } from '../../ui'
 import { useSettingsStore } from '../../../stores'
 import {
   DEFAULT_SHORTCUTS,
@@ -13,7 +13,7 @@ import {
   type ShortcutActionId,
   type ShortcutCategory
 } from '../../../../../shared/keyboardShortcuts'
-import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
+import { SettingsSectionChrome, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 
 export interface ShortcutsSectionProps {
@@ -133,17 +133,23 @@ export const ShortcutsSection: React.FC<ShortcutsSectionProps> = ({ matchingIds 
       <SettingsRow id="keyboard-shortcuts" visible={show('keyboard-shortcuts')}>
         <div className="flex justify-between items-center gap-sm flex-wrap">
           <div className="flex flex-col gap-3xs">
-            <SettingsFieldLabel
-              label="Custom Keyboard Shortcuts"
-              tooltip="Conflicts and reserved chords (Ctrl+Z/Y/C/V/X/A/K) are blocked. Digits 1–9 jump in the preview deck; Arrow and Escape keys stay with focused lists, grids, and fields."
-            />
+            <Label className="text-xs font-semibold text-text-secondary">
+              Custom Keyboard Shortcuts
+            </Label>
             <p className="text-xs text-text-muted">
               Click a shortcut button to record a new key combination.
             </p>
           </div>
-          <Button variant="secondary" size="sm" onClick={restoreAllDefaults}>
-            Restore Defaults
-          </Button>
+          <div className="flex items-center gap-xs shrink-0">
+            <InfoTooltip
+              side="left"
+              label="Custom Keyboard Shortcuts information"
+              content="Conflicts and reserved system chords are blocked. Arrow and Escape keys stay with focused lists and fields."
+            />
+            <Button variant="secondary" size="sm" onClick={restoreAllDefaults}>
+              Restore Defaults
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-col gap-md mt-sm">

@@ -235,5 +235,9 @@ describe('AudioSection', () => {
     rerender(<AudioSection matchingIds={new Set(['live-audio-vad-sensitivity'])} />)
     expect(screen.getByTestId('live-audio-vad-sensitivity')).toBeInTheDocument()
     expect(screen.queryByTestId('live-audio-capture-toggle')).toBeNull()
+
+    rerender(<AudioSection matchingIds={new Set(['live-retrieval-quality'])} />)
+    expect(screen.getByTestId('live-retrieval-quality-select')).toBeInTheDocument()
+    expect(screen.queryByTestId('live-audio-capture-toggle')).toBeNull()
   })
 })

@@ -34,7 +34,12 @@ import { syncLegacyStageOutput } from '../../../outputs/stageRouteSync'
 import { openStageRouteAndSync } from '../../../outputs/syncOutputPayloads'
 import { recordStageOperatorAction } from '../../../live/serviceEventInstrumentation'
 import { STAGE_MULTI_PROFILE_CAPABILITY } from '../../../../../shared/stageProfiles'
-import { SettingsSectionChrome, SettingsRow, SettingsFieldLabel } from './SettingsSectionChrome'
+import {
+  SettingsSectionChrome,
+  SettingsGroup,
+  SettingsRow,
+  SettingsFieldLabel
+} from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { Button } from '@/components/ui/Button'
 import { DisplayTemplateEditor } from '../../displayTemplateEditor'
@@ -257,7 +262,7 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
     if (!hasMultiRouteCapability && stageRoutes.routes.length >= 1) {
       toast(
         formatCapabilityLockMessage(multiRoute.explanation) ||
-          'Additional Stage routes require outputs.stage.multiProfile entitlement.',
+          'Additional Stage routes require a Stage multi-profile plan.',
         'warning'
       )
       return
@@ -341,420 +346,435 @@ export const OutputsSection: React.FC<OutputsSectionProps> = ({ matchingIds, scr
       title="Outputs & Displays"
       description="Configure output aspect ratio, physical display routing, display templates, and stage routes."
     >
-      <SettingsRow id="outputs-displays" visible={show('outputs-displays')}>
-        <SettingsFieldLabel
-          label="Display Routing"
-          tooltip="Assign physical displays to Audience, Stage, and Stream. Audience/Stage require an external display to go live; Stream can capture into a local window."
-        />
-        <div className="flex flex-col gap-2xs mt-2xs">
-          {(
-            [
-              {
-                id: 'audience' as const,
-                label: 'Audience display',
-                icon: <Monitor size={12} />
-              },
-              {
-                id: 'stage' as const,
-                label: 'Stage confidence',
-                icon: <Desktop size={12} />
-              },
-              {
-                id: 'stream' as const,
-                label: 'Stream capture',
-                icon: <VideoCamera size={12} />
-              }
-            ] as const
-          ).map((outputType) => {
-            const profile = outputs?.[outputType.id]
-            const isOn = Boolean(profile?.enabled)
-            return (
-              <div
-                key={outputType.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors"
-              >
-                <div className="flex items-center gap-xs min-w-0">
-                  <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
-                    {outputType.icon}
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-2xs font-bold text-text-primary leading-tight truncate">
-                      {outputType.label}
-                    </span>
-                    <span className="text-2xs text-text-muted leading-tight">
-                      {isOn ? 'Active' : 'Off'}
-                      {profile?.backgroundMode ? ` · ${profile.backgroundMode}` : ''}
-                    </span>
-                  </div>
-                </div>
-                <Select
-                  value={
-                    profile?.displayId !== undefined ? String(profile.displayId) : 'unassigned'
-                  }
-                  onValueChange={(value) => {
-                    const nextId = value === 'unassigned' ? undefined : Number(value)
-                    applyDisplayAssignment(outputType.id, nextId, { reopenAllOnEnable: true })
-                  }}
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full sm:w-56"
-                    aria-label={`${outputType.label} assignment`}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unassigned">{unassignedLabel(outputType.id)}</SelectItem>
-                    {screens.map((screen) => (
-                      <SelectItem key={screen.id} value={String(screen.id)}>
-                        {screen.label} ({screen.bounds.width}×{screen.bounds.height})
-                        {screen.isPrimary ? ' (Primary)' : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )
-          })}
-        </div>
-      </SettingsRow>
-
-      <SettingsRow id="output-aspect-ratio" visible={show('output-aspect-ratio')}>
-        <SettingsFieldLabel
-          label="Output Aspect Ratio"
-          tooltip="Matches Preview, Live monitors, and Church Logo preview to your projector or LED wall aspect ratio."
-        />
-        <div className="flex flex-col gap-xs mt-2xs">
-          <SegmentedControl
-            aria-label="Output aspect ratio"
-            className="w-fit bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
-            value={activeAspectMode}
-            onChange={handleAspectPresetChange}
-            items={[
-              ...OUTPUT_ASPECT_RATIO_PRESETS.map((preset) => ({ id: preset, label: preset })),
-              { id: 'custom', label: 'Custom' }
-            ]}
+      <SettingsGroup
+        visible={
+          show('outputs-displays') ||
+          show('output-aspect-ratio') ||
+          show('display-templates') ||
+          show('default-presentation-font')
+        }
+      >
+        <SettingsRow id="outputs-displays" visible={show('outputs-displays')}>
+          <SettingsFieldLabel
+            label="Display Routing"
+            tooltip="Assign physical displays to Audience, Stage, and Stream. Audience/Stage require an external display to go live; Stream can capture into a local window."
           />
-          {activeAspectMode === 'custom' ? (
-            <div className="flex flex-col gap-2xs">
-              <div className="flex items-center gap-xs flex-wrap">
-                <Input
-                  aria-label="Custom aspect width"
-                  inputSize="sm"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  step="any"
-                  value={customWidth}
-                  onChange={(e) => updateCustomAspectDraft({ width: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleApplyCustomRatio()
-                    }
-                  }}
-                  className="w-20"
-                />
-                <span className="text-xs font-semibold text-text-muted">:</span>
-                <Input
-                  aria-label="Custom aspect height"
-                  inputSize="sm"
-                  type="number"
-                  min={1}
-                  max={10000}
-                  step="any"
-                  value={customHeight}
-                  onChange={(e) => updateCustomAspectDraft({ height: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      handleApplyCustomRatio()
-                    }
-                  }}
-                  className="w-20"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={handleApplyCustomRatio}
+          <div className="flex flex-col gap-2xs mt-2xs">
+            {(
+              [
+                {
+                  id: 'audience' as const,
+                  label: 'Audience display',
+                  icon: <Monitor size={12} />
+                },
+                {
+                  id: 'stage' as const,
+                  label: 'Stage confidence',
+                  icon: <Desktop size={12} />
+                },
+                {
+                  id: 'stream' as const,
+                  label: 'Stream capture',
+                  icon: <VideoCamera size={12} />
+                }
+              ] as const
+            ).map((outputType) => {
+              const profile = outputs?.[outputType.id]
+              const isOn = Boolean(profile?.enabled)
+              return (
+                <div
+                  key={outputType.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs hover:bg-background-elevated transition-colors"
                 >
-                  Apply
-                </Button>
-                <span className="text-2xs text-text-muted">Active: {resolvedRatio.canonical}</span>
-              </div>
-              {customRatioError ? (
-                <p className="text-2xs text-status-danger" role="alert">
-                  {customRatioError}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </SettingsRow>
+                  <div className="flex items-center gap-xs min-w-0">
+                    <div className="w-8 h-6 bg-background border border-border-subtle rounded flex items-center justify-center text-text-muted shrink-0">
+                      {outputType.icon}
+                    </div>
+                    <div className="flex flex-col min-w-0">
+                      <span className="text-2xs font-bold text-text-primary leading-tight truncate">
+                        {outputType.label}
+                      </span>
+                      <span className="text-2xs text-text-muted leading-tight">
+                        {isOn ? 'Active' : 'Off'}
+                        {profile?.backgroundMode ? ` · ${profile.backgroundMode}` : ''}
+                      </span>
+                    </div>
+                  </div>
+                  <Select
+                    value={
+                      profile?.displayId !== undefined ? String(profile.displayId) : 'unassigned'
+                    }
+                    onValueChange={(value) => {
+                      const nextId = value === 'unassigned' ? undefined : Number(value)
+                      applyDisplayAssignment(outputType.id, nextId, { reopenAllOnEnable: true })
+                    }}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="w-full sm:w-56"
+                      aria-label={`${outputType.label} assignment`}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unassigned">{unassignedLabel(outputType.id)}</SelectItem>
+                      {screens.map((screen) => (
+                        <SelectItem key={screen.id} value={String(screen.id)}>
+                          {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                          {screen.isPrimary ? ' (Primary)' : ''}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )
+            })}
+          </div>
+        </SettingsRow>
 
-      <SettingsRow id="display-templates" visible={show('display-templates')}>
-        <SettingsFieldLabel
-          label="Display templates"
-          tooltip="Author region layouts for scripture, songs, captions, and overlays. Core Free — no paid gate."
-        />
-        <Button
-          type="button"
-          size="sm"
-          className="mt-2xs h-8 text-xs self-start"
-          data-testid="open-display-template-editor"
-          data-capability-gate="none"
-          onClick={() => setTemplateEditorOpen(true)}
-        >
-          Open display template editor
-        </Button>
-        <DisplayTemplateEditor
-          isOpen={templateEditorOpen}
-          onClose={() => setTemplateEditorOpen(false)}
-        />
-      </SettingsRow>
-
-      <SettingsRow id="default-presentation-font" visible={show('default-presentation-font')}>
-        <SettingsFieldLabel
-          label="Default Presentation Font"
-          tooltip="Fallback font for song and slide text when a Display Template does not specify one."
-        />
-        <SegmentedControl
-          aria-label="Default presentation font"
-          className="w-full max-w-lg mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
-          value={defaultPresentationFont}
-          onChange={(value) =>
-            updateSettings({ defaultPresentationFont: value as PresentationFontId })
-          }
-          items={PRESENTATION_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }))}
-        />
-      </SettingsRow>
-
-      <SettingsRow id="stage-routes" visible={show('stage-routes')}>
-        <SettingsFieldLabel
-          label="Stage routes"
-          tooltip="Binds each Stage profile to a display and restores its last Live snapshot on reconnect."
-        />
-        <div className="flex flex-col gap-xs mt-2xs">
-          {stageRoutes.routes.map((route) => (
-            <div
-              key={route.id}
-              className="bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs"
-            >
-              <div className="flex items-center justify-between gap-sm">
-                <span className="text-2xs font-bold text-text-primary">
-                  {route.name}
-                  <span className="font-normal text-text-muted">
-                    {route.enabled ? ' · On' : ' · Off'}
-                    {route.bindingStatus === 'disconnected' ? ' · Display unavailable' : ''}
-                  </span>
-                </span>
-                <label className="flex items-center gap-xs text-2xs text-text-secondary">
-                  <Switch
-                    checked={route.enabled}
-                    onCheckedChange={(checked) => toggleRouteEnabled(route.id, checked)}
-                    aria-label={`Enable ${route.name}`}
-                    className="scale-75 origin-right"
+        <SettingsRow id="output-aspect-ratio" visible={show('output-aspect-ratio')}>
+          <SettingsFieldLabel
+            label="Output Aspect Ratio"
+            tooltip="Matches Preview, Live monitors, and Church Logo preview to your projector or LED wall aspect ratio."
+          />
+          <div className="flex flex-col gap-xs mt-2xs">
+            <SegmentedControl
+              aria-label="Output aspect ratio"
+              className="w-fit bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
+              value={activeAspectMode}
+              onChange={handleAspectPresetChange}
+              items={[
+                ...OUTPUT_ASPECT_RATIO_PRESETS.map((preset) => ({ id: preset, label: preset })),
+                { id: 'custom', label: 'Custom' }
+              ]}
+            />
+            {activeAspectMode === 'custom' ? (
+              <div className="flex flex-col gap-2xs">
+                <div className="flex items-center gap-xs flex-wrap">
+                  <Input
+                    aria-label="Custom aspect width"
+                    inputSize="sm"
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step="any"
+                    value={customWidth}
+                    onChange={(e) => updateCustomAspectDraft({ width: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleApplyCustomRatio()
+                      }
+                    }}
+                    className="w-20"
                   />
-                  Enabled
-                </label>
+                  <span className="text-xs font-semibold text-text-muted">:</span>
+                  <Input
+                    aria-label="Custom aspect height"
+                    inputSize="sm"
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step="any"
+                    value={customHeight}
+                    onChange={(e) => updateCustomAspectDraft({ height: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleApplyCustomRatio()
+                      }
+                    }}
+                    className="w-20"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={handleApplyCustomRatio}
+                  >
+                    Apply
+                  </Button>
+                  <span className="text-2xs text-text-muted">
+                    Active: {resolvedRatio.canonical}
+                  </span>
+                </div>
+                {customRatioError ? (
+                  <p className="text-2xs text-status-danger" role="alert">
+                    {customRatioError}
+                  </p>
+                ) : null}
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-xs">
-                <Select
-                  value={route.displayId !== undefined ? String(route.displayId) : 'unassigned'}
-                  onValueChange={(value) => {
-                    const nextId = value === 'unassigned' ? undefined : Number(value)
-                    applyRouteDisplay(route.id, nextId)
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label={`${route.name} display`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unassigned">Not assigned</SelectItem>
-                    {screens.map((screen) => (
-                      <SelectItem key={screen.id} value={String(screen.id)}>
-                        {screen.label} ({screen.bounds.width}×{screen.bounds.height})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={route.profileId}
-                  onValueChange={(profileId) => {
-                    void applyStageRouteUpdate({ ...route, profileId })
-                  }}
-                >
-                  <SelectTrigger size="sm" aria-label={`${route.name} profile`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {stageProfiles.profiles.map((profile) => (
-                      <SelectItem key={profile.id} value={profile.id}>
-                        {profile.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            ) : null}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow id="display-templates" visible={show('display-templates')}>
+          <SettingsFieldLabel
+            label="Display templates"
+            tooltip="Customize region layouts for scripture, songs, captions, and overlays."
+          />
+          <Button
+            type="button"
+            size="sm"
+            className="mt-2xs h-8 text-xs self-start"
+            data-testid="open-display-template-editor"
+            data-capability-gate="none"
+            onClick={() => setTemplateEditorOpen(true)}
+          >
+            Open display template editor
+          </Button>
+          <DisplayTemplateEditor
+            isOpen={templateEditorOpen}
+            onClose={() => setTemplateEditorOpen(false)}
+          />
+        </SettingsRow>
+
+        <SettingsRow id="default-presentation-font" visible={show('default-presentation-font')}>
+          <SettingsFieldLabel
+            label="Default Presentation Font"
+            tooltip="Fallback font for song and slide text when a Display Template does not specify one."
+          />
+          <SegmentedControl
+            aria-label="Default presentation font"
+            className="w-full max-w-lg mt-2xs bg-background-secondary border border-border-subtle p-3xs rounded-pill flex-wrap gap-4xs"
+            value={defaultPresentationFont}
+            onChange={(value) =>
+              updateSettings({ defaultPresentationFont: value as PresentationFontId })
+            }
+            items={PRESENTATION_FONT_OPTIONS.map((f) => ({ id: f.id, label: f.label }))}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup visible={show('stage-routes') || show('stage-profiles')}>
+        <SettingsRow id="stage-routes" visible={show('stage-routes')}>
+          <SettingsFieldLabel
+            label="Stage routes"
+            tooltip="Assigns each Stage profile to a display and restores what was Live if it reconnects."
+          />
+          <div className="flex flex-col gap-xs mt-2xs">
+            {stageRoutes.routes.map((route) => (
+              <div
+                key={route.id}
+                className="bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs"
+              >
+                <div className="flex items-center justify-between gap-sm">
+                  <span className="text-2xs font-bold text-text-primary">
+                    {route.name}
+                    <span className="font-normal text-text-muted">
+                      {route.enabled ? ' · On' : ' · Off'}
+                      {route.bindingStatus === 'disconnected' ? ' · Display unavailable' : ''}
+                    </span>
+                  </span>
+                  <label className="flex items-center gap-xs text-2xs text-text-secondary">
+                    <Switch
+                      checked={route.enabled}
+                      onCheckedChange={(checked) => toggleRouteEnabled(route.id, checked)}
+                      aria-label={`Enable ${route.name}`}
+                      className="scale-75 origin-right"
+                    />
+                    Enabled
+                  </label>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-xs">
+                  <Select
+                    value={route.displayId !== undefined ? String(route.displayId) : 'unassigned'}
+                    onValueChange={(value) => {
+                      const nextId = value === 'unassigned' ? undefined : Number(value)
+                      applyRouteDisplay(route.id, nextId)
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={`${route.name} display`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unassigned">Not assigned</SelectItem>
+                      {screens.map((screen) => (
+                        <SelectItem key={screen.id} value={String(screen.id)}>
+                          {screen.label} ({screen.bounds.width}×{screen.bounds.height})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={route.profileId}
+                    onValueChange={(profileId) => {
+                      void applyStageRouteUpdate({ ...route, profileId })
+                    }}
+                  >
+                    <SelectTrigger size="sm" aria-label={`${route.name} profile`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {stageProfiles.profiles.map((profile) => (
+                        <SelectItem key={profile.id} value={profile.id}>
+                          {profile.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="h-7 text-xs self-start"
+              data-capability-gate={STAGE_MULTI_PROFILE_CAPABILITY}
+              disabled={!hasMultiRouteCapability && stageRoutes.routes.length >= 1}
+              aria-describedby={
+                !hasMultiRouteCapability && stageRoutes.routes.length >= 1
+                  ? 'outputs-stage-multi-lock'
+                  : undefined
+              }
+              onClick={addStageRoute}
+            >
+              Add Stage route
+            </Button>
+            {!hasMultiRouteCapability && stageRoutes.routes.length >= 1 ? (
+              <CapabilityLockHint
+                id="outputs-stage-multi-lock"
+                explanation={multiRoute.explanation}
+                className="text-2xs text-text-muted"
+              />
+            ) : null}
+          </div>
+        </SettingsRow>
+
+        <SettingsRow id="stage-profiles" visible={show('stage-profiles')}>
+          <SettingsFieldLabel
+            label="Stage profiles"
+            tooltip="Configure Stage widgets (current/next slide, notes, clocks, and live messages)."
+          />
           <Button
             type="button"
             size="sm"
             variant="secondary"
-            className="h-7 text-xs self-start"
-            data-capability-gate={STAGE_MULTI_PROFILE_CAPABILITY}
-            disabled={!hasMultiRouteCapability && stageRoutes.routes.length >= 1}
-            aria-describedby={
-              !hasMultiRouteCapability && stageRoutes.routes.length >= 1
-                ? 'outputs-stage-multi-lock'
-                : undefined
-            }
-            onClick={addStageRoute}
+            className="mt-2xs h-8 text-xs self-start"
+            data-testid="open-stage-profile-editor"
+            data-capability-gate="none"
+            onClick={() => setStageProfileEditorOpen(true)}
           >
-            Add Stage route
+            Open Stage profile editor
           </Button>
-          {!hasMultiRouteCapability && stageRoutes.routes.length >= 1 ? (
-            <CapabilityLockHint
-              id="outputs-stage-multi-lock"
-              explanation={multiRoute.explanation}
-              className="text-2xs text-text-muted"
-            />
-          ) : null}
-        </div>
-      </SettingsRow>
+          <StageProfileEditor
+            isOpen={stageProfileEditorOpen}
+            onClose={() => setStageProfileEditorOpen(false)}
+          />
+        </SettingsRow>
+      </SettingsGroup>
 
-      <SettingsRow id="stage-profiles" visible={show('stage-profiles')}>
-        <SettingsFieldLabel
-          label="Stage profiles"
-          tooltip="Configure Stage widgets (current/next slide, notes, clocks, and live operator messages). One active profile is free."
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          className="mt-2xs h-8 text-xs self-start"
-          data-testid="open-stage-profile-editor"
-          data-capability-gate="none"
-          onClick={() => setStageProfileEditorOpen(true)}
-        >
-          Open Stage profile editor
-        </Button>
-        <StageProfileEditor
-          isOpen={stageProfileEditorOpen}
-          onClose={() => setStageProfileEditorOpen(false)}
-        />
-      </SettingsRow>
-
-      <SettingsRow id="ndi-output" visible={show('ndi-output')}>
-        <SettingsFieldLabel
-          label="NDI network output"
-          tooltip={`Sends the Stream compositor as an NDI High Bandwidth SDR source (linux/x64). Separate from the local Stream capture window (${NDI_INTEGRATION_CAPABILITY}).`}
-        />
-        <div className="mt-2xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs">
-          <div className="flex items-center justify-between gap-sm">
-            <div className="flex items-center gap-xs min-w-0">
-              <Broadcast size={13} className="text-text-muted shrink-0" />
-              <span className="text-2xs font-semibold text-text-primary">Enable NDI send</span>
-            </div>
-            <Switch
-              checked={!!ndi?.enabled}
-              disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
-              aria-describedby={
-                !ndiCapability.explanation.available ? 'outputs-ndi-lock' : undefined
-              }
-              onCheckedChange={(enabled) => {
-                if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
-                  toast(
-                    formatCapabilityLockMessage(ndiCapability.explanation) ||
-                      'NDI requires integration.ndi',
-                    'warning'
-                  )
-                  return
-                }
-                void updateSettings({ ndi: { ...ndi, enabled } })
-              }}
-              aria-label="Enable NDI network output"
-              className="scale-75 origin-right"
-            />
-          </div>
-          <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
-          <div className="flex flex-col gap-2xs">
-            <Label className="text-2xs text-text-secondary">Source name</Label>
-            <Input
-              inputSize="sm"
-              value={ndiNameValue}
-              onChange={(e) => setNdiNameDraft(e.target.value)}
-              onBlur={() => {
-                const next = (ndiNameDraft ?? ndi?.sourceName ?? '').trim()
-                setNdiNameDraft(null)
-                if (next !== (ndi?.sourceName ?? '')) {
-                  void updateSettings({ ndi: { ...ndi, sourceName: next } })
-                }
-              }}
-              maxLength={64}
-            />
-          </div>
-          <div className="flex flex-wrap gap-sm items-end">
-            <div className="flex flex-col gap-2xs">
-              <Label className="text-2xs text-text-secondary">Frame rate</Label>
-              <Select
-                value={String(ndi?.fps ?? 30)}
-                onValueChange={(v) => void updateSettings({ ndi: { ...ndi, fps: Number(v) } })}
-              >
-                <SelectTrigger size="sm" className="w-28">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="30">30 fps</SelectItem>
-                  <SelectItem value="60">60 fps</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-2xs">
-              <Label className="text-2xs text-text-secondary">Audio</Label>
-              <Select
-                value={ndi?.audioSource ?? 'silence'}
-                onValueChange={(v) =>
-                  void updateSettings({
-                    ndi: { ...ndi, audioSource: v === 'program' ? 'program' : 'silence' }
-                  })
-                }
-              >
-                <SelectTrigger size="sm" className="w-36">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="silence">Silence clock</SelectItem>
-                  <SelectItem value="program" disabled>
-                    Program (coming soon)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <label className="flex items-center gap-xs text-2xs text-text-secondary pb-1">
+      <SettingsGroup visible={show('ndi-output')}>
+        <SettingsRow id="ndi-output" visible={show('ndi-output')}>
+          <SettingsFieldLabel
+            label="NDI network output"
+            tooltip="Broadcasts the Stream output over your local network as an NDI video source, separate from local window capture."
+          />
+          <div className="mt-2xs bg-background-elevated/60 border border-border-subtle rounded-md p-xs flex flex-col gap-xs">
+            <div className="flex items-center justify-between gap-sm">
+              <div className="flex items-center gap-xs min-w-0">
+                <Broadcast size={13} className="text-text-muted shrink-0" />
+                <span className="text-2xs font-semibold text-text-primary">Enable NDI send</span>
+              </div>
               <Switch
-                checked={ndi?.transparent !== false}
-                onCheckedChange={(transparent) =>
-                  void updateSettings({ ndi: { ...ndi, transparent } })
+                checked={!!ndi?.enabled}
+                disabled={!ndi?.enabled && !isNdiStartAllowed(hasNdiCapability)}
+                aria-describedby={
+                  !ndiCapability.explanation.available ? 'outputs-ndi-lock' : undefined
                 }
-                aria-label="Transparent NDI alpha"
+                onCheckedChange={(enabled) => {
+                  if (enabled && !isNdiStartAllowed(hasNdiCapability)) {
+                    toast(
+                      formatCapabilityLockMessage(ndiCapability.explanation) ||
+                        'NDI output requires the NDI integration plan.',
+                      'warning'
+                    )
+                    return
+                  }
+                  void updateSettings({ ndi: { ...ndi, enabled } })
+                }}
+                aria-label="Enable NDI network output"
                 className="scale-75 origin-right"
               />
-              Transparent
-            </label>
+            </div>
+            <CapabilityLockHint id="outputs-ndi-lock" explanation={ndiCapability.explanation} />
+            <div className="flex flex-col gap-2xs">
+              <Label className="text-2xs text-text-secondary">Source name</Label>
+              <Input
+                inputSize="sm"
+                value={ndiNameValue}
+                onChange={(e) => setNdiNameDraft(e.target.value)}
+                onBlur={() => {
+                  const next = (ndiNameDraft ?? ndi?.sourceName ?? '').trim()
+                  setNdiNameDraft(null)
+                  if (next !== (ndi?.sourceName ?? '')) {
+                    void updateSettings({ ndi: { ...ndi, sourceName: next } })
+                  }
+                }}
+                maxLength={64}
+              />
+            </div>
+            <div className="flex flex-wrap gap-sm items-end">
+              <div className="flex flex-col gap-2xs">
+                <Label className="text-2xs text-text-secondary">Frame rate</Label>
+                <Select
+                  value={String(ndi?.fps ?? 30)}
+                  onValueChange={(v) => void updateSettings({ ndi: { ...ndi, fps: Number(v) } })}
+                >
+                  <SelectTrigger size="sm" className="w-28">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="30">30 fps</SelectItem>
+                    <SelectItem value="60">60 fps</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-2xs">
+                <Label className="text-2xs text-text-secondary">Audio</Label>
+                <Select
+                  value={ndi?.audioSource ?? 'silence'}
+                  onValueChange={(v) =>
+                    void updateSettings({
+                      ndi: { ...ndi, audioSource: v === 'program' ? 'program' : 'silence' }
+                    })
+                  }
+                >
+                  <SelectTrigger size="sm" className="w-36">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="silence">Silence clock</SelectItem>
+                    <SelectItem value="program" disabled>
+                      Program (coming soon)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex items-center gap-xs text-2xs text-text-secondary pb-1">
+                <Switch
+                  checked={ndi?.transparent !== false}
+                  onCheckedChange={(transparent) =>
+                    void updateSettings({ ndi: { ...ndi, transparent } })
+                  }
+                  aria-label="Transparent NDI alpha"
+                  className="scale-75 origin-right"
+                />
+                Transparent
+              </label>
+            </div>
+            <p className="text-2xs text-text-muted" data-testid="ndi-status-line">
+              Status:{' '}
+              <span className="text-text-secondary font-semibold">{ndiStatus?.phase ?? '…'}</span>
+              {ndiStatus?.detail ? ` — ${ndiStatus.detail}` : ''}
+              {ndiStatus?.diagnostics
+                ? ` · frames ${ndiStatus.diagnostics.framesAccepted} · dropped ${ndiStatus.diagnostics.framesDropped}`
+                : ''}
+            </p>
           </div>
-          <p className="text-2xs text-text-muted" data-testid="ndi-status-line">
-            Status:{' '}
-            <span className="text-text-secondary font-semibold">{ndiStatus?.phase ?? '…'}</span>
-            {ndiStatus?.detail ? ` — ${ndiStatus.detail}` : ''}
-            {ndiStatus?.diagnostics
-              ? ` · frames ${ndiStatus.diagnostics.framesAccepted} · dropped ${ndiStatus.diagnostics.framesDropped}`
-              : ''}
-          </p>
-        </div>
-      </SettingsRow>
+        </SettingsRow>
+      </SettingsGroup>
     </SettingsSectionChrome>
   )
 }

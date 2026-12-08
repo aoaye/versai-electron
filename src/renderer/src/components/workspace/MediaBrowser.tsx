@@ -1196,15 +1196,17 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
         </div>
       )}
 
-      {/* Categories tab bar + contextual Audio Channels trigger */}
-      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex items-center justify-between gap-xs shrink-0">
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-0">
+      {/* Bar 1: Categories tab bar (left) + folder/import & Audio Channels actions (right) */}
+      <div className="px-sm border-b border-border-subtle bg-background-secondary/20 flex flex-wrap items-center justify-between gap-x-xs gap-y-3xs shrink-0">
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none min-w-[160px] flex-1">
           {TABS.map(({ id, label, Icon }) => (
             <Button
               key={id}
               type="button"
               variant="ghost"
               size="sm"
+              title={label}
+              aria-label={label}
               onClick={() => setActiveCategory(id)}
               className={`h-auto min-h-0 [&_svg]:size-[unset] flex items-center gap-[5px] px-xs py-[5px] text-[11px] font-semibold whitespace-nowrap cursor-pointer border-0 bg-transparent transition-colors duration-fast relative shrink-0 ${
                 activeCategory === id
@@ -1221,95 +1223,181 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
           ))}
         </div>
 
-        {canShowAudioChannels && selectedMediaItem && (
-          <Popover
-            isOpen={isAudioChannelsOpen}
-            onClose={() => setAudioChannelsItemId(null)}
-            align="right"
-            aria-label="Audio Channels"
-            contentClassName="w-[min(340px,calc(100vw-2rem))] max-h-[60vh] overflow-y-auto z-50"
-            trigger={
+        <div className="flex items-center gap-2xs flex-wrap min-w-0">
+          {isMediaCategory && (
+            <>
+              {breadcrumbs.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={navigateUp}
+                  className="h-auto min-h-0 [&_svg]:size-[unset] p-1 rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center justify-center"
+                  title="Go up one folder"
+                  aria-label="Go up one folder"
+                >
+                  <ArrowLeft size={11} weight="bold" />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
-                size="xs"
-                onClick={() =>
-                  setAudioChannelsItemId(isAudioChannelsOpen ? null : selectedMediaItem.id)
+                size="sm"
+                disabled={currentFolderId === null}
+                onClick={() => navigateToFolder(null, 'Root')}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer disabled:cursor-default flex items-center gap-1 text-[10px] font-bold disabled:opacity-45"
+                title={
+                  currentFolderId
+                    ? `Back to Root (current: ${breadcrumbs[breadcrumbs.length - 1]?.name ?? 'Folder'})`
+                    : 'At Root folder'
                 }
-                aria-label="Audio Channels"
-                aria-expanded={isAudioChannelsOpen}
-                data-testid="media-audio-channels-button"
-                className={`h-6 rounded-pill px-xs text-2xs font-semibold flex items-center gap-3xs shrink-0 border ${
-                  isAudioChannelsOpen
-                    ? 'bg-action-primary/15 text-action-primary border-action-primary/40'
-                    : 'bg-background text-text-secondary border-border-subtle hover:text-text-primary'
-                }`}
+                aria-label="Root"
               >
-                <Sliders size={12} weight="bold" />
-                <span className={PANE_DENSITY_CLASS.labelVisible}>Audio Channels</span>
+                <Folder size={12} />
+                <span className={PANE_DENSITY_CLASS.labelVisible}>Root</span>
               </Button>
-            }
-          >
-            <div data-testid="media-channel-topology-panel">
-              {selectedMediaTopology ? (
-                <MediaTopologyAuditionPanel
-                  key={selectedMediaItem.id}
-                  mediaId={selectedMediaItem.id}
-                  topology={selectedMediaTopology}
-                  onClose={() => setAudioChannelsItemId(null)}
-                  onRename={(channelId, name) => {
-                    void window.api.media
-                      .updateAudioChannel(selectedMediaItem.id, channelId, { name })
-                      .then((res) => {
-                        if (res.success) void fetchCategoryContents()
-                      })
-                  }}
-                  onSetRole={(channelId, role) => {
-                    void window.api.media
-                      .updateAudioChannel(selectedMediaItem.id, channelId, { role })
-                      .then((res) => {
-                        if (res.success) void fetchCategoryContents()
-                      })
-                  }}
-                />
-              ) : (
-                <div className="flex flex-col gap-xs">
-                  <div className="flex items-center justify-between gap-xs">
-                    <span className="text-xs font-semibold text-text-secondary">
-                      Audio Channels
-                    </span>
+              {breadcrumbs.length > 1 && (
+                <span
+                  data-testid="media-current-folder"
+                  className="text-[10px] font-medium text-text-muted truncate max-w-[110px]"
+                  title={breadcrumbs.map((b) => b.name).join(' / ')}
+                >
+                  / {breadcrumbs[breadcrumbs.length - 1]?.name}
+                </span>
+              )}
+              {missingIds.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsRecoveryOpen(true)}
+                  className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-status-warning/15 hover:bg-status-warning/25 text-status-warning border border-status-warning/40 cursor-pointer flex items-center gap-1 text-[10px] font-bold transition-colors select-none"
+                  title="Recover missing media files"
+                  aria-label={`Missing (${missingIds.length})`}
+                >
+                  <Warning size={12} weight="fill" />
+                  <span className={PANE_DENSITY_CLASS.labelVisible}>
+                    Missing ({missingIds.length})
+                  </span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setModalState({ type: 'createFolder', value: '' })}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
+                title="Create new folder"
+                aria-label="New Folder"
+              >
+                <FolderPlus size={12} />
+                <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleImportTrigger}
+                className="h-auto min-h-0 [&_svg]:size-[unset] px-xs py-[3px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
+                title="Import media file"
+                aria-label="Import File"
+              >
+                <UploadSimple size={12} weight="bold" />
+                <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>
+              </Button>
+            </>
+          )}
+
+          {canShowAudioChannels && selectedMediaItem && (
+            <Popover
+              isOpen={isAudioChannelsOpen}
+              onClose={() => setAudioChannelsItemId(null)}
+              align="right"
+              aria-label="Audio Channels"
+              contentClassName="w-[min(340px,calc(100vw-2rem))] max-h-[60vh] overflow-y-auto z-50"
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() =>
+                    setAudioChannelsItemId(isAudioChannelsOpen ? null : selectedMediaItem.id)
+                  }
+                  aria-label="Audio Channels"
+                  aria-expanded={isAudioChannelsOpen}
+                  data-testid="media-audio-channels-button"
+                  className={`h-6 rounded-pill px-xs text-2xs font-semibold flex items-center gap-3xs shrink-0 border ${
+                    isAudioChannelsOpen
+                      ? 'bg-action-primary/15 text-action-primary border-action-primary/40'
+                      : 'bg-background text-text-secondary border-border-subtle hover:text-text-primary'
+                  }`}
+                >
+                  <Sliders size={12} weight="bold" />
+                  <span className={PANE_DENSITY_CLASS.labelVisible}>Audio Channels</span>
+                </Button>
+              }
+            >
+              <div data-testid="media-channel-topology-panel">
+                {selectedMediaTopology ? (
+                  <MediaTopologyAuditionPanel
+                    key={selectedMediaItem.id}
+                    mediaId={selectedMediaItem.id}
+                    topology={selectedMediaTopology}
+                    onClose={() => setAudioChannelsItemId(null)}
+                    onRename={(channelId, name) => {
+                      void window.api.media
+                        .updateAudioChannel(selectedMediaItem.id, channelId, { name })
+                        .then((res) => {
+                          if (res.success) void fetchCategoryContents()
+                        })
+                    }}
+                    onSetRole={(channelId, role) => {
+                      void window.api.media
+                        .updateAudioChannel(selectedMediaItem.id, channelId, { role })
+                        .then((res) => {
+                          if (res.success) void fetchCategoryContents()
+                        })
+                    }}
+                  />
+                ) : (
+                  <div className="flex flex-col gap-xs">
+                    <div className="flex items-center justify-between gap-xs">
+                      <span className="text-xs font-semibold text-text-secondary">
+                        Audio Channels
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setAudioChannelsItemId(null)}
+                        aria-label="Close channel topology"
+                        data-testid="channel-topology-close"
+                        className="h-5 w-5 p-0 text-text-muted hover:text-text-primary shrink-0"
+                      >
+                        <X size={12} weight="bold" />
+                      </Button>
+                    </div>
+                    <p className="text-[10px] text-text-muted">
+                      {selectedMediaItem.audioProbeError
+                        ? selectedMediaItem.audioProbeError
+                        : 'No channel topology stored yet. Reprocess metadata to probe audio streams.'}
+                    </p>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="secondary"
                       size="xs"
-                      onClick={() => setAudioChannelsItemId(null)}
-                      aria-label="Close channel topology"
-                      data-testid="channel-topology-close"
-                      className="h-5 w-5 p-0 text-text-muted hover:text-text-primary shrink-0"
+                      onClick={() => {
+                        void reprocessMetadata(selectedMediaItem.id)
+                      }}
                     >
-                      <X size={12} weight="bold" />
+                      Probe channels
                     </Button>
                   </div>
-                  <p className="text-[10px] text-text-muted">
-                    {selectedMediaItem.audioProbeError
-                      ? selectedMediaItem.audioProbeError
-                      : 'No channel topology stored yet. Reprocess metadata to probe audio streams.'}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => {
-                      void reprocessMetadata(selectedMediaItem.id)
-                    }}
-                  >
-                    Probe channels
-                  </Button>
-                </div>
-              )}
-            </div>
-          </Popover>
-        )}
+                )}
+              </div>
+            </Popover>
+          )}
+        </div>
       </div>
 
       {/* Slide Category & Search Filter Toolbar */}
@@ -1346,77 +1434,6 @@ export const MediaBrowser: React.FC<MediaBrowserProps> = ({
                 <span className={PANE_DENSITY_CLASS.labelVisible}>{cat}</span>
               </Button>
             ))}
-          </div>
-        </div>
-      )}
-
-      {/* Directory Folder Navigation Header (for media types) */}
-      {isMediaCategory && (
-        <div className="px-sm py-3xs border-b border-border-subtle bg-background-secondary/10 flex items-center justify-between gap-xs text-xs shrink-0">
-          <div className="flex items-center gap-xs">
-            {breadcrumbs.length > 1 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={navigateUp}
-                className="h-auto min-h-0 [&_svg]:size-[unset] p-1 rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center justify-center"
-                title="Go up one folder"
-              >
-                <ArrowLeft size={10} weight="bold" />
-              </Button>
-            )}
-            <div className="flex items-center gap-1 font-mono text-[10px] text-text-secondary">
-              {breadcrumbs.map((b, idx) => (
-                <React.Fragment key={idx}>
-                  {idx > 0 && <span className="text-text-muted">/</span>}
-                  <span
-                    onClick={() => navigateToFolder(b.id, b.name)}
-                    className="hover:underline hover:text-text-primary cursor-pointer font-bold"
-                  >
-                    {b.name}
-                  </span>
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex gap-xs">
-            {missingIds.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsRecoveryOpen(true)}
-                className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-status-warning/15 hover:bg-status-warning/25 text-status-warning border border-status-warning/40 cursor-pointer flex items-center gap-1 text-[10px] font-bold transition-colors select-none"
-                title="Recover missing media files"
-              >
-                <Warning size={12} weight="fill" />
-                <span className={PANE_DENSITY_CLASS.labelVisible}>
-                  Missing ({missingIds.length})
-                </span>
-              </Button>
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setModalState({ type: 'createFolder', value: '' })}
-              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-background hover:bg-background-secondary text-text-secondary border border-border-subtle cursor-pointer flex items-center gap-1 text-[10px] font-bold"
-            >
-              <FolderPlus size={12} />
-              <span className={PANE_DENSITY_CLASS.labelVisible}>New Folder</span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleImportTrigger}
-              className="h-auto min-h-0 [&_svg]:size-[unset] px-sm py-[2px] rounded bg-action-primary hover:bg-action-primary-hover text-white border-0 cursor-pointer flex items-center gap-1 text-[10px] font-bold shadow-sm"
-            >
-              <UploadSimple size={12} weight="bold" />
-              <span className={PANE_DENSITY_CLASS.labelVisible}>Import File</span>
-            </Button>
           </div>
         </div>
       )}

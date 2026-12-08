@@ -491,14 +491,6 @@ export const OutputPreview: React.FC = () => {
             <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
               {showDirectStaging ? 'Staging' : 'Live'}
             </span>
-            {isFrozen && (
-              <span
-                data-testid="live-frozen-badge"
-                className="px-1.5 py-[1px] rounded bg-sky-500/20 border border-sky-400/50 text-[9px] font-bold uppercase tracking-wider text-sky-300"
-              >
-                FROZEN
-              </span>
-            )}
             {showDirectStaging && (
               <span
                 data-testid="live-staging-badge"
@@ -546,12 +538,6 @@ export const OutputPreview: React.FC = () => {
               <span className="absolute z-40 text-[9px] text-status-warning/40 font-semibold uppercase tracking-wider">
                 Output Cleared
               </span>
-            )}
-
-            {isFrozen && !isBlackout && !isLogoOnly && !isClear && (
-              <div className="absolute top-1.5 right-1.5 z-40 px-1.5 py-[1px] rounded bg-sky-500/85 text-[9px] font-bold uppercase tracking-wider text-white pointer-events-none shadow-xs">
-                Frozen
-              </div>
             )}
 
             {!showDirectStaging && isLiveMediaActive && (
@@ -623,7 +609,7 @@ export const OutputPreview: React.FC = () => {
 
             {/* Resolution tag */}
             <div className="absolute bottom-[2px] right-[4px] text-[7px] text-text-muted/40 font-mono z-20">
-              LIVE
+              {showDirectStaging ? 'STAGING' : 'LIVE'}
             </div>
           </div>
           {navigatedAwayWhileFrozen && (

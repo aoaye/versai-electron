@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Switch } from '../../ui'
+import { Badge, Button, InfoTooltip, Label, Switch } from '../../ui'
 import { SettingsFieldLabel, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import type {
@@ -126,22 +126,26 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
       <SettingsRow id="timecode-cues-enable" visible={show('timecode-cues-enable')}>
         <div className="flex items-center justify-between gap-sm">
           <div className="flex items-center gap-xs flex-wrap">
-            <SettingsFieldLabel
-              label="Time-coded cues"
-              tooltip="Armed sequences follow the internal service clock (external LTC/MTC is observational only). Enabling does not arm sequences automatically."
-            />
+            <Label className="text-xs font-semibold text-text-secondary">Time-coded cues</Label>
             <Badge variant="neutral" size="xs" data-testid="timecode-cues-phase">
               Phase: {status?.phase ?? '—'}
               {status?.lastError ? ` · ${status.lastError}` : ''}
             </Badge>
           </div>
-          <Switch
-            checked={payload?.settingsEnabled === true}
-            disabled={!adminAllowed}
-            onCheckedChange={(v) => void setAppEnabled(v)}
-            aria-label="Time-coded cues"
-            data-testid="timecode-cues-settings-enabled"
-          />
+          <div className="flex items-center gap-xs shrink-0">
+            <InfoTooltip
+              side="left"
+              label="Time-coded cues information"
+              content="Armed sequences follow the internal service clock. Enabling does not arm sequences automatically."
+            />
+            <Switch
+              checked={payload?.settingsEnabled === true}
+              disabled={!adminAllowed}
+              onCheckedChange={(v) => void setAppEnabled(v)}
+              aria-label="Time-coded cues"
+              data-testid="timecode-cues-settings-enabled"
+            />
+          </div>
         </div>
       </SettingsRow>
 
@@ -149,24 +153,28 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
         <div className="flex flex-col gap-sm">
           <div className="flex items-center justify-between gap-sm">
             <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="Profile enabled"
-                tooltip={
+              <Label className="text-xs font-semibold text-text-secondary">Profile enabled</Label>
+              <Badge variant={activeRunId ? 'success' : 'neutral'} size="xs">
+                {activeRunId ? `Run ${activeRunId}` : 'No active service run'}
+              </Badge>
+            </div>
+            <div className="flex items-center gap-xs shrink-0">
+              <InfoTooltip
+                side="left"
+                label="Profile enabled information"
+                content={
                   adminAllowed
                     ? 'Enables configured time-coded cue sequences.'
                     : 'Administration requires the timecode cues capability. Saved profiles remain on disk if access is revoked.'
                 }
               />
-              <Badge variant={activeRunId ? 'success' : 'neutral'} size="xs">
-                {activeRunId ? `Run ${activeRunId}` : 'No active service run'}
-              </Badge>
+              <Switch
+                checked={profile?.enabled === true}
+                disabled={!adminAllowed}
+                onCheckedChange={(v) => void setProfileEnabled(v)}
+                aria-label="Timecode cues profile enabled"
+              />
             </div>
-            <Switch
-              checked={profile?.enabled === true}
-              disabled={!adminAllowed}
-              onCheckedChange={(v) => void setProfileEnabled(v)}
-              aria-label="Timecode cues profile enabled"
-            />
           </div>
           <div className="flex gap-sm">
             <Button
@@ -210,6 +218,7 @@ export const TimecodeCuesPanel: React.FC<TimecodeCuesPanelProps> = ({ matchingId
                 type="button"
                 size="sm"
                 variant="secondary"
+                className="shrink-0"
                 onClick={() => void addDemoSequence()}
               >
                 Add demo sequence

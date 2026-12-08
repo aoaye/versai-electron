@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Checkbox, Tabs, Textarea } from '../../ui'
+import { Badge, Button, Checkbox, InfoTooltip, Label, Tabs, Textarea } from '../../ui'
 import { SettingsFieldLabel, SettingsRow } from './SettingsSectionChrome'
 import { isSettingsRowVisible } from '../settingsSearch'
 import { useSettingsStore } from '../../../stores'
@@ -178,19 +178,25 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
         >
           <div className="flex items-center justify-between gap-sm flex-wrap">
             <div className="flex items-center gap-xs flex-wrap">
-              <SettingsFieldLabel
-                label="Automation workspace"
-                tooltip="Read-only inspection of connections, MIDI mappings, lighting looks, cue sequences, conflicts, and armed state. Enable and arm controls stay in the strips above."
-              />
+              <Label className="text-xs font-semibold text-text-secondary">
+                Automation workspace
+              </Label>
               {snapshot ? (
                 <Badge variant={conflictCount > 0 ? 'warning' : 'neutral'} size="xs">
                   {conflictCount === 0 ? 'No conflicts' : `${conflictCount} conflict(s)`}
                 </Badge>
               ) : null}
             </div>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()}>
-              Refresh
-            </Button>
+            <div className="flex items-center gap-xs shrink-0">
+              <InfoTooltip
+                side="left"
+                label="Automation workspace information"
+                content="Read-only inspection of connections, MIDI mappings, lighting looks, cue sequences, conflicts, and armed state."
+              />
+              <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()}>
+                Refresh
+              </Button>
+            </div>
           </div>
 
           {matchingIds === null ? (
@@ -219,6 +225,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
                   <div className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs">
                     <div className="flex items-center justify-between gap-xs">
                       <SettingsFieldLabel
+                        align="inline"
                         label="Connections"
                         tooltip="Live Local Control server sockets and paired external controllers such as Stream Deck / Companion."
                       />
@@ -239,6 +246,8 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
                   <div className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs">
                     <div className="flex items-center justify-between gap-xs">
                       <SettingsFieldLabel
+                        align="inline"
+                        tooltipSide="left"
                         label="Mappings"
                         tooltip="MIDI controller bindings mapping notes, CCs, or transport messages to VersAI actions."
                       />
@@ -258,6 +267,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
                   <div className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs">
                     <div className="flex items-center justify-between gap-xs">
                       <SettingsFieldLabel
+                        align="inline"
                         label="Looks & Arm State"
                         tooltip="Saved Art-Net / sACN lighting looks and whether lighting output is currently armed for live execution."
                       />
@@ -274,6 +284,8 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
                   <div className="bg-background-field border border-border-subtle rounded-md p-sm flex flex-col gap-2xs">
                     <div className="flex items-center justify-between gap-xs">
                       <SettingsFieldLabel
+                        align="inline"
+                        tooltipSide="left"
                         label="Sequences & Arm State"
                         tooltip="Time-coded cue sequences that follow the active service clock when armed."
                       />
@@ -364,6 +376,7 @@ export const AutomationWorkspacePanel: React.FC<AutomationWorkspacePanelProps> =
               type="button"
               size="sm"
               variant="secondary"
+              className="shrink-0"
               data-testid="automation-workspace-dry-run"
               onClick={() => void runDryRun()}
             >

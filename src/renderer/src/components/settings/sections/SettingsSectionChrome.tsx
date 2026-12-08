@@ -7,7 +7,7 @@ interface SettingsSectionChromeProps {
   children: React.ReactNode
 }
 
-/** Shared section header: title + one-line blurb, then full-width settings rows. */
+/** Shared section header: title + one-line blurb, then grouped full-width settings rows. */
 export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
   title,
   description,
@@ -18,9 +18,36 @@ export const SettingsSectionChrome: React.FC<SettingsSectionChromeProps> = ({
       <h3 className="text-sm font-bold text-text-primary">{title}</h3>
       <p className="text-xs text-text-muted leading-relaxed">{description}</p>
     </div>
-    <div className="w-full flex flex-col gap-md">{children}</div>
+    <div className="w-full flex flex-col gap-xl">{children}</div>
   </div>
 )
+
+export interface SettingsGroupProps {
+  visible?: boolean
+  title?: string
+  children: React.ReactNode
+  className?: string
+}
+
+/** Groups related settings rows tightly while keeping clear `gap-xl` separation between unrelated groups. */
+export const SettingsGroup: React.FC<SettingsGroupProps> = ({
+  visible = true,
+  title,
+  children,
+  className = ''
+}) => {
+  if (!visible) return null
+  return (
+    <div className={`w-full flex flex-col gap-md empty:hidden ${className}`.trim()}>
+      {title ? (
+        <h4 className="text-2xs font-bold uppercase tracking-wider text-text-muted pt-xs border-t border-border-subtle">
+          {title}
+        </h4>
+      ) : null}
+      {children}
+    </div>
+  )
+}
 
 interface SettingsRowProps {
   id: string
@@ -39,23 +66,38 @@ export interface SettingsFieldLabelProps {
   htmlFor?: string
   tooltip?: React.ReactNode
   tooltipLabel?: string
+  align?: 'right' | 'inline'
+  tooltipSide?: 'top' | 'bottom' | 'left' | 'right'
   className?: string
 }
 
-/** Standardized settings label with optional `(i)` InfoTooltip for technical context. */
+/** Standardized settings label with optional `(i)` InfoTooltip aligned to the right rail by default. */
 export const SettingsFieldLabel: React.FC<SettingsFieldLabelProps> = ({
   label,
   htmlFor,
   tooltip,
   tooltipLabel,
+  align = 'right',
+  tooltipSide,
   className = ''
 }) => (
-  <div className={`inline-flex items-center gap-1.5 min-w-0 ${className}`.trim()}>
+  <div
+    className={
+      align === 'right'
+        ? `w-full flex items-center justify-between gap-md min-w-0 ${className}`.trim()
+        : `inline-flex items-center gap-1.5 min-w-0 ${className}`.trim()
+    }
+  >
     <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
       {label}
     </Label>
     {tooltip ? (
-      <InfoTooltip content={tooltip} label={tooltipLabel ?? `${label} information`} />
+      <InfoTooltip
+        content={tooltip}
+        label={tooltipLabel ?? `${label} information`}
+        side={tooltipSide ?? (align === 'right' ? 'left' : 'right')}
+        className="shrink-0"
+      />
     ) : null}
   </div>
 )
@@ -73,7 +115,7 @@ export interface SettingsToggleRowProps {
   testId?: string
 }
 
-/** Uniform full-width horizontal toggle row aligning switches to the right rail across all tabs. */
+/** Uniform full-width horizontal toggle row aligning switches and `(i)` tooltips to the right rail. */
 export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
   id,
   visible,
@@ -88,20 +130,26 @@ export const SettingsToggleRow: React.FC<SettingsToggleRowProps> = ({
 }) => (
   <SettingsRow id={id} visible={visible}>
     <div className="w-full flex items-center justify-between gap-md">
-      <SettingsFieldLabel
-        label={label}
-        htmlFor={htmlFor}
-        tooltip={tooltip}
-        tooltipLabel={tooltipLabel}
-      />
-      <Switch
-        id={htmlFor}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-        aria-label={label}
-        data-testid={testId}
-      />
+      <Label htmlFor={htmlFor} className="text-xs font-semibold text-text-secondary">
+        {label}
+      </Label>
+      <div className="flex items-center gap-xs shrink-0">
+        {tooltip ? (
+          <InfoTooltip
+            content={tooltip}
+            label={tooltipLabel ?? `${label} information`}
+            side="left"
+          />
+        ) : null}
+        <Switch
+          id={htmlFor}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onCheckedChange}
+          aria-label={label}
+          data-testid={testId}
+        />
+      </div>
     </div>
   </SettingsRow>
 )
