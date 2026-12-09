@@ -1,6 +1,5 @@
 import type { InferencePriority } from '../../shared/structuredGeneration/types'
 import { StructuredGenerationError } from '../../shared/structuredGeneration/errors'
-import { withMlLock } from '../transcription/mlSerialize'
 
 interface QueuedJob<T> {
   runId: string
@@ -132,7 +131,8 @@ export class StructuredGenerationGovernor {
         }
         this.activeRunId = job.runId
         try {
-          const result = await withMlLock(async () => job.run(), { class: 'structured-gen' })
+          // The host schedules model work under the shared ML lock in both runtime modes.
+          const result = await job.run()
           job.resolve(result)
         } catch (error) {
           job.reject(error)

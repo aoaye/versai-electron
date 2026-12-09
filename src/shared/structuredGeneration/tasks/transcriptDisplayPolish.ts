@@ -77,7 +77,7 @@ export const transcriptDisplayPolishTask: StructuredTask<
     const rawText = input.document.atoms.map((a) => a.text).join(' ')
     return {
       system:
-        'Polish live worship transcript display text only. Return JSON with schemaVersion=1, taskVersion="1.0.0", sourceHash matching the input, and polishedText. Fix only minor homophones, capitalization, punctuation, or leftover parenthetical fragments. Never alter numbers, scripture references, Bible book names, or sentence meaning.',
+        'Polish live worship transcript display text only. Return JSON with schemaVersion=1, taskVersion="1.0.0", sourceHash matching the input, and polishedText. Copy the transcript in its original word order. Prefer capitalization and punctuation. Preserve every spoken word unless correcting a clear homophone or removing a leftover parenthetical fragment. Never alter numbers, scripture references, Bible book names, or sentence meaning.',
       user: `Source hash: ${input.document.hash}\nTranscript:\n${rawText}`
     }
   },

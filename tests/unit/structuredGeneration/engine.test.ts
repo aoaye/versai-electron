@@ -129,6 +129,38 @@ describe('LocalStructuredGenerationEngine (VRS-210)', () => {
 })
 
 describe('StructuredGenerationHost (VRS-210)', () => {
+  it('lets the utility acquire the shared inference lock during a scheduled load', async () => {
+    let receive: (event: unknown) => void = () => {}
+    const host = new StructuredGenerationHost({
+      fork: () => ({
+        on: (event, listener) => {
+          if (event === 'message') receive = listener
+        },
+        postMessage: (message) => {
+          if (message.type === 'load') receive({ type: 'ml-lock', held: true })
+          if (message.type === 'ml-lock-ack') {
+            receive({ type: 'ml-lock', held: false })
+            receive({ type: 'ready' })
+          }
+        },
+        kill: () => {}
+      })
+    })
+    const governor = new StructuredGenerationGovernor()
+    try {
+      await governor.schedule('editor', 'interactive', () =>
+        host.ensureLoaded(
+          'qwen3-1.7b',
+          'llama-cpp-gguf',
+          new DeterministicStructuredGenerationRuntime()
+        )
+      )
+      expect(host.getStatus().phase).toBe('ready')
+    } finally {
+      await host.unload()
+    }
+  })
+
   it('surfaces utility exit as structured host crash errors', async () => {
     const host = new StructuredGenerationHost({
       fork: () => ({

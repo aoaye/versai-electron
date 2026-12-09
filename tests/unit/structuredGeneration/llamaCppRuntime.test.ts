@@ -35,7 +35,18 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
     'taxonomy-suggestion'
   ])('creates JSON schema grammar and generates output for %s', async (taskId) => {
     const createGrammarForJsonSchema = jest.fn(async (schema) => ({ schema }))
-    const promptFn = jest.fn(async () => JSON.stringify({ ok: true, taskId }))
+    const ids = ['line-1', 'line-2', 'line-3', 'line-4']
+    const promptFn = jest.fn(async () =>
+      JSON.stringify(
+        taskId === 'lyric-formatting'
+          ? {
+              boundaries: ['verse', 'continue', 'slide', 'chorus'],
+              warnings: [],
+              sourceHash: 'hash-123'
+            }
+          : { ok: true, taskId }
+      )
+    )
     const disposeSession = jest.fn()
     const disposeContext = jest.fn(async () => {})
     const disposeModel = jest.fn(async () => {})
@@ -67,12 +78,15 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
     const rawJson = await runtime.generate({
       taskId,
       prompt: { system: 'Return JSON', user: 'Analyze lyrics' },
-      input: { document: { hash: 'hash-123' } },
+      input: {
+        allowedTaxonomyIds: ['love'],
+        document: { hash: 'hash-123', atoms: ids.map((id) => ({ id, text: id })) }
+      },
       timeoutMs: 5000,
       maxOutputTokens: 512
     })
 
-    const expectedSchema = getTaskJsonSchema(taskId, 'hash-123')
+    const expectedSchema = getTaskJsonSchema(taskId, 'hash-123', ids, ['love'])
     expect(createGrammarForJsonSchema).toHaveBeenCalledWith(expectedSchema)
     expect(promptFn).toHaveBeenCalledWith(
       'Analyze lyrics',
@@ -83,7 +97,26 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
         temperature: 0
       })
     )
-    expect(JSON.parse(rawJson)).toEqual({ ok: true, taskId })
+    if (taskId === 'lyric-formatting') {
+      expect(JSON.parse(rawJson)).toEqual({
+        sourceHash: 'hash-123',
+        warnings: [],
+        sections: [
+          {
+            proposedType: 'verse',
+            sourceSpanIds: ids.slice(0, 3),
+            slides: [{ sourceSpanIds: ids.slice(0, 2) }, { sourceSpanIds: ['line-3'] }]
+          },
+          {
+            proposedType: 'chorus',
+            sourceSpanIds: ['line-4'],
+            slides: [{ sourceSpanIds: ['line-4'] }]
+          }
+        ]
+      })
+    } else {
+      expect(JSON.parse(rawJson)).toEqual({ ok: true, taskId })
+    }
     expect(disposeSession).toHaveBeenCalledWith({ disposeSequence: true })
 
     await runtime.unload()
@@ -109,8 +142,8 @@ describe('LlamaCppStructuredGenerationRuntime (AI-07)', () => {
         }),
         LlamaChatSession: class {
           prompt = (_user: string, opts?: { signal?: AbortSignal }): Promise<string> =>
-            new Promise<string>((_resolve, reject) => {
-              opts?.signal?.addEventListener('abort', () => reject(new Error('aborted')), {
+            new Promise<string>((resolve) => {
+              opts?.signal?.addEventListener('abort', () => resolve('{'), {
                 once: true
               })
             })

@@ -43,7 +43,6 @@ export class StructuredGenerationHost {
   private mlLockDepth = 0
   private mlLockRelease: (() => void) | null = null
   private loadedModelId: string | null = null
-  private utilityMessageHandler: ((arg: unknown) => void) | null = null
 
   constructor(options: StructuredGenerationHostOptions = {}) {
     this.options = options
@@ -67,8 +66,14 @@ export class StructuredGenerationHost {
       this.options.inProcess === true || !this.options.fork || runtimeId === 'deterministic-parser'
     if (useInProcess) {
       this.runtime = this.options.createRuntime?.() ?? runtime
-      await this.runtime.load()
-      await this.runtime.warm()
+      const activeRuntime = this.runtime
+      await withMlLock(
+        async () => {
+          await activeRuntime.load()
+          await activeRuntime.warm()
+        },
+        { class: 'structured-gen' }
+      )
       this.loadedModelId = modelId
       this.phase = 'ready'
       return
@@ -89,7 +94,11 @@ export class StructuredGenerationHost {
       throw new StructuredGenerationError('HOST_CRASHED', 'Structured-generation host is not ready')
     }
     if (this.runtime) {
-      return this.runtime.generate(options)
+      const runtime = this.runtime
+      return withMlLock(() => runtime.generate(options), {
+        class: 'structured-gen',
+        signal: options.signal
+      })
     }
     return this.generateViaUtility(options)
   }
@@ -121,12 +130,8 @@ export class StructuredGenerationHost {
     }
     if (this.child) {
       this.child.postMessage({ type: 'stop' })
-      if (this.utilityMessageHandler) {
-        this.child.on('message', this.utilityMessageHandler)
-      }
       this.child.kill()
       this.child = null
-      this.utilityMessageHandler = null
     }
     this.releaseMainMlLock()
     this.loadedModelId = null
@@ -203,6 +208,7 @@ export class StructuredGenerationHost {
       const fail = (error: Error): void => {
         if (settled) return
         settled = true
+        clearTimeout(timer)
         reject(error)
       }
       const timer = setTimeout(() => {
@@ -224,9 +230,10 @@ export class StructuredGenerationHost {
           onStartError: (message) => fail(new Error(message))
         })
       }
-      this.utilityMessageHandler = handler
       child.on('message', handler)
       child.on('exit', () => {
+        if (this.child !== child) return
+        this.releaseMainMlLock()
         if (!settled) {
           fail(new Error('Structured-generation utility process exited'))
           return
@@ -274,8 +281,9 @@ export class StructuredGenerationHost {
 
   private async handleUtilityMlLock(held: boolean): Promise<void> {
     if (held) {
+      const child = this.child
       await this.acquireMainMlLock()
-      this.child?.postMessage({ type: 'ml-lock-ack' })
+      if (this.child === child) child?.postMessage({ type: 'ml-lock-ack' })
       return
     }
     this.releaseMainMlLock()
