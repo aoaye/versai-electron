@@ -26,7 +26,7 @@ import {
 import { decodeWavPcm16 } from '../transcribe-spike/src/wav'
 import { sequenceErrorRate, tokenize } from '../transcribe-spike/src/wer'
 import { scoreCriticalSpans, scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
-import { WhisperOnlyReplayEngine } from './whisperOnly'
+import { WHISPER_REPLAY_WINDOW_MS, WhisperOnlyReplayEngine } from './whisperOnly'
 
 const rowSchema = z.object({
   id: z.string().min(1),
@@ -434,11 +434,15 @@ async function main(): Promise<void> {
       gate: { type: 'boolean' },
       stages: { type: 'boolean' },
       'whisper-only': { type: 'boolean' },
-      'whisper-small-en': { type: 'string' }
+      'whisper-small-en': { type: 'string' },
+      'whisper-small-final-only': { type: 'boolean' }
     }
   })
   if (!values.manifest || !values.out)
     throw new Error('Provide --manifest <manifest.jsonl> --out <report.json>')
+  if (values['whisper-small-final-only'] && !values['whisper-small-en']) {
+    throw new Error('--whisper-small-final-only requires --whisper-small-en')
+  }
   if (!resolveWhisperSecondPassModelDir())
     throw new Error('Bundled Whisper Tiny English is required for the Balanced comparison')
   const { clips, sha256 } = loadCorpus(values.manifest)
@@ -464,13 +468,16 @@ async function main(): Promise<void> {
     }
     if (values['whisper-small-en']) {
       const decoder = new WhisperSecondPassFinalizer(resolve(values['whisper-small-en']))
-      runs['whisper-small-en-only-2000ms'] = await english(
-        englishClips,
-        'balanced',
-        temp,
-        false,
-        new WhisperOnlyReplayEngine(decoder, 2000)
-      )
+      const finalOnly = values['whisper-small-final-only']
+      const hopMs = finalOnly ? WHISPER_REPLAY_WINDOW_MS : 2000
+      runs[finalOnly ? 'whisper-small-en-only-final' : 'whisper-small-en-only-2000ms'] =
+        await english(
+          englishClips,
+          'balanced',
+          temp,
+          false,
+          new WhisperOnlyReplayEngine(decoder, hopMs)
+        )
     }
     if (values.stages) {
       runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)

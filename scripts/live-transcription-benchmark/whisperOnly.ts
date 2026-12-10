@@ -10,7 +10,8 @@ import type {
   TranscriptionHypothesis
 } from '../../src/shared/transcription'
 
-const MAX_WINDOW_SAMPLES = 12 * AUDIO_SAMPLE_RATE
+export const WHISPER_REPLAY_WINDOW_MS = 12_000
+const MAX_WINDOW_SAMPLES = (WHISPER_REPLAY_WINDOW_MS * AUDIO_SAMPLE_RATE) / 1000
 
 /** Decode the growing VAD span at each hop and commit on a pause or the window cap. */
 export class WhisperOnlyReplayEngine implements TranscriptionEngine {

@@ -78,7 +78,8 @@ Add `--whisper-small-en /path/to/model-directory` to compare the 2-second lane w
 the [pinned Small English export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small.en/tree/ddd2203158b42ff5752cb9aef1729b5a4126ea47).
 Use its `small.en-encoder.int8.onnx`, `small.en-decoder.int8.onnx`, and
 `small.en-tokens.txt` files. This export requires a fixed 3,000-frame encoder input.
-The benchmark does not add either lane to the app's production backends.
+`--whisper-small-final-only` skips interim decodes and runs Small once at each
+utterance boundary. All lanes are benchmark-only.
 
 The replay reports mean per-clip WER and corpus WER (weighted by reference word
 count). It estimates time from file start to the first correct two-word prefix
