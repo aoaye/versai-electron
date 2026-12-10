@@ -14,6 +14,7 @@ import {
 import { TranscriptStabilizer } from '../../src/main/transcription/transcriptStabilizer'
 import {
   resolveWhisperSecondPassModelDir,
+  WhisperSecondPassFinalizer,
   type SherpaOfflineAsrModule
 } from '../../src/main/transcription/whisperSecondPassFinalizer'
 import { AUDIO_FRAME_TARGET_SAMPLES, AUDIO_SAMPLE_RATE } from '../../src/shared/audioCapture'
@@ -24,7 +25,8 @@ import {
 } from '../../src/shared/transcription'
 import { decodeWavPcm16 } from '../transcribe-spike/src/wav'
 import { sequenceErrorRate, tokenize } from '../transcribe-spike/src/wer'
-import { scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
+import { scoreCriticalSpans, scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
+import { WhisperOnlyReplayEngine } from './whisperOnly'
 
 const rowSchema = z.object({
   id: z.string().min(1),
@@ -61,6 +63,10 @@ interface ClipResult extends Measure {
   computeMs: number
   firstTextMs?: number
   firstUsefulMs?: number
+  referenceWordCount?: number
+  firstCorrectPrefixMs?: number
+  firstCorrectScriptureMs?: number
+  criticalSpans?: EnglishTextScore['criticalSpans']
   lastCommitMs?: number
   maxFrameWorkMs?: number
   committedRewrites?: number
@@ -150,6 +156,13 @@ async function replay(
   let frameEndMs = 0
   let firstTextMs: number | undefined
   let firstUsefulMs: number | undefined
+  let firstCorrectPrefixMs: number | undefined
+  let firstCorrectScriptureMs: number | undefined
+  let simulatedFinishMs = 0
+  let simulatedStartMs = 0
+  let frameStarted = 0
+  const prefix = tokenize(clip.reference).slice(0, 2).join(' ')
+  const scriptureSpans = clip.critical_spans.filter(({ kind }) => kind === 'scripture')
   let lastCommitMs: number | undefined
   let committedRewrites = 0
   let maxFrameWorkMs = 0
@@ -164,6 +177,25 @@ async function replay(
     const previous = stabilizer.getSnapshot().retrieval.committedText
     const next = stabilizer.ingest(event)
     if (next && !next.retrieval.committedText.startsWith(previous)) committedRewrites++
+    if (
+      next &&
+      (firstCorrectPrefixMs === undefined ||
+        (firstCorrectScriptureMs === undefined && scriptureSpans.length > 0))
+    ) {
+      const shown = `${next.retrieval.committedText} ${next.display.provisionalTail}`
+      const words = tokenize(shown)
+      const elapsedMs = Math.max(0, simulatedStartMs + performance.now() - frameStarted - leadMs)
+      if (firstCorrectPrefixMs === undefined && words.slice(0, 2).join(' ') === prefix) {
+        firstCorrectPrefixMs = elapsedMs
+      }
+      if (
+        firstCorrectScriptureMs === undefined &&
+        scriptureSpans.length > 0 &&
+        scoreCriticalSpans(words, scriptureSpans).some(({ correct }) => correct)
+      ) {
+        firstCorrectScriptureMs = elapsedMs
+      }
+    }
     if (event.kind === 'final') {
       lastCommitMs = elapsed - clip.duration_seconds * 1000
       previousPartial = ''
@@ -189,10 +221,15 @@ async function replay(
     for (let i = 0; i < pcm.length; i += AUDIO_FRAME_TARGET_SAMPLES) {
       const frame = pcm.subarray(i, i + AUDIO_FRAME_TARGET_SAMPLES)
       frameEndMs = (i + frame.length) / samplesPerMs
-      const frameStarted = performance.now()
+      simulatedStartMs = Math.max(frameEndMs, simulatedFinishMs)
+      frameStarted = performance.now()
       gateway.pushFrame(frame, 1_000_000 + frameEndMs)
-      maxFrameWorkMs = Math.max(maxFrameWorkMs, performance.now() - frameStarted)
+      const frameWorkMs = performance.now() - frameStarted
+      simulatedFinishMs = simulatedStartMs + frameWorkMs
+      maxFrameWorkMs = Math.max(maxFrameWorkMs, frameWorkMs)
     }
+    simulatedStartMs = Math.max(frameEndMs, simulatedFinishMs)
+    frameStarted = performance.now()
     engine.notifySpeechEnd?.()
   } finally {
     removeEnd()
@@ -219,6 +256,10 @@ async function replay(
     computeMs,
     firstTextMs,
     firstUsefulMs,
+    referenceWordCount: tokenize(clip.reference).length,
+    firstCorrectPrefixMs,
+    firstCorrectScriptureMs,
+    criticalSpans: scoreStage(text).criticalSpans,
     lastCommitMs,
     maxFrameWorkMs,
     committedRewrites,
@@ -236,13 +277,16 @@ async function english(
   clips: Clip[],
   mode: Mode,
   hotwordsDir: string,
-  trace = false
+  trace = false,
+  replayEngine?: TranscriptionEngine
 ): Promise<ClipResult[]> {
   const utterances: ZipformerFinalizationTrace[] = []
-  const engine = new SherpaZipformerEngine({
-    hotwordsDir,
-    onFinalization: trace ? (utterance) => utterances.push(utterance) : undefined
-  })
+  const engine =
+    replayEngine ??
+    new SherpaZipformerEngine({
+      hotwordsDir,
+      onFinalization: trace ? (utterance) => utterances.push(utterance) : undefined
+    })
   const vad = new VadPipeline({ detector: new SileroVad() })
   const gateway = new AudioCaptureGateway()
   gateway.setConsumer(vad.consumeFrame)
@@ -308,6 +352,11 @@ interface CohortResult {
   group: string
   clips: number
   meanClipWordError?: number
+  corpusWordError?: number
+  firstCorrectPrefixP95Ms?: number
+  firstCorrectPrefixMissing?: number
+  firstCorrectScriptureP95Ms?: number
+  firstCorrectScriptureMissing?: number
   meanClipHanError?: number
   empty: number
   bothScripts?: number
@@ -333,28 +382,47 @@ function summarize(rows: ClipResult[]): CohortResult[] {
     values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined
   const p95 = (values: number[]): number | undefined =>
     values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1]
-  return [...groups].map(([group, entries]) => ({
-    group,
-    clips: entries.length,
-    meanClipWordError: mean(numbers(entries, 'wordError')),
-    meanClipHanError: mean(numbers(entries, 'hanError')),
-    empty: entries.filter((row) => row.empty).length,
-    bothScripts:
-      entries[0].retainsBothScripts === undefined
-        ? undefined
-        : entries.filter((row) => row.retainsBothScripts).length,
-    firstTextP95Ms: p95(numbers(entries, 'firstTextMs')),
-    firstUsefulP95Ms: p95(numbers(entries, 'firstUsefulMs')),
-    firstUsefulMissing:
-      entries[0].maxFrameWorkMs === undefined
-        ? undefined
-        : entries.filter((row) => row.firstUsefulMs === undefined).length,
-    clipEndToLastCommitP95Ms: p95(numbers(entries, 'lastCommitMs')),
-    frameWorkP95Ms: p95(numbers(entries, 'maxFrameWorkMs')),
-    computeRatio:
-      entries.reduce((sum, row) => sum + row.computeMs, 0) /
-      (1000 * entries.reduce((sum, row) => sum + row.seconds, 0))
-  }))
+  return [...groups].map(([group, entries]) => {
+    const replayRows = entries.filter((row) => row.referenceWordCount !== undefined)
+    const scriptureRows = replayRows.filter((row) =>
+      row.criticalSpans?.some(({ kind }) => kind === 'scripture')
+    )
+    const refWords = replayRows.reduce((total, row) => total + row.referenceWordCount!, 0)
+    return {
+      group,
+      clips: entries.length,
+      meanClipWordError: mean(numbers(entries, 'wordError')),
+      corpusWordError: refWords
+        ? replayRows.reduce((total, row) => total + row.wordError! * row.referenceWordCount!, 0) /
+          refWords
+        : undefined,
+      firstCorrectPrefixP95Ms: p95(numbers(replayRows, 'firstCorrectPrefixMs')),
+      firstCorrectPrefixMissing: replayRows.length
+        ? replayRows.filter((row) => row.firstCorrectPrefixMs === undefined).length
+        : undefined,
+      firstCorrectScriptureP95Ms: p95(numbers(scriptureRows, 'firstCorrectScriptureMs')),
+      firstCorrectScriptureMissing: scriptureRows.length
+        ? scriptureRows.filter((row) => row.firstCorrectScriptureMs === undefined).length
+        : undefined,
+      meanClipHanError: mean(numbers(entries, 'hanError')),
+      empty: entries.filter((row) => row.empty).length,
+      bothScripts:
+        entries[0].retainsBothScripts === undefined
+          ? undefined
+          : entries.filter((row) => row.retainsBothScripts).length,
+      firstTextP95Ms: p95(numbers(entries, 'firstTextMs')),
+      firstUsefulP95Ms: p95(numbers(entries, 'firstUsefulMs')),
+      firstUsefulMissing:
+        entries[0].maxFrameWorkMs === undefined
+          ? undefined
+          : entries.filter((row) => row.firstUsefulMs === undefined).length,
+      clipEndToLastCommitP95Ms: p95(numbers(entries, 'lastCommitMs')),
+      frameWorkP95Ms: p95(numbers(entries, 'maxFrameWorkMs')),
+      computeRatio:
+        entries.reduce((sum, row) => sum + row.computeMs, 0) /
+        (1000 * entries.reduce((sum, row) => sum + row.seconds, 0))
+    }
+  })
 }
 
 async function main(): Promise<void> {
@@ -364,7 +432,9 @@ async function main(): Promise<void> {
       out: { type: 'string' },
       'whisper-base': { type: 'string' },
       gate: { type: 'boolean' },
-      stages: { type: 'boolean' }
+      stages: { type: 'boolean' },
+      'whisper-only': { type: 'boolean' },
+      'whisper-small-en': { type: 'string' }
     }
   })
   if (!values.manifest || !values.out)
@@ -379,6 +449,28 @@ async function main(): Promise<void> {
     const runs: Record<string, ClipResult[]> = {
       'zipformer-low-power': await english(englishClips, 'low-power', temp),
       'zipformer-balanced': await english(englishClips, 'balanced', temp)
+    }
+    if (values['whisper-only']) {
+      const decoder = new WhisperSecondPassFinalizer()
+      for (const hopMs of [1000, 2000]) {
+        runs[`whisper-tiny-en-only-${hopMs}ms`] = await english(
+          englishClips,
+          'balanced',
+          temp,
+          false,
+          new WhisperOnlyReplayEngine(decoder, hopMs)
+        )
+      }
+    }
+    if (values['whisper-small-en']) {
+      const decoder = new WhisperSecondPassFinalizer(resolve(values['whisper-small-en']))
+      runs['whisper-small-en-only-2000ms'] = await english(
+        englishClips,
+        'balanced',
+        temp,
+        false,
+        new WhisperOnlyReplayEngine(decoder, 2000)
+      )
     }
     if (values.stages) {
       runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)
@@ -402,6 +494,11 @@ async function main(): Promise<void> {
         return issues.map((issue) => `${run}/${row.id}: ${issue}`)
       })
     )
+    for (const [run, rows] of Object.entries(runs)) {
+      if (run.includes('-only-') && rows.every(({ empty }) => empty)) {
+        failures.push(`${run}: all English transcripts were empty`)
+      }
+    }
     const staged = runs['zipformer-quality-before-qwen']
     if (staged) {
       staged.forEach((row, i) => {

@@ -66,3 +66,24 @@ to fixture formatting where the reference has the same words, and warm per-reque
 timing. Exact formatting match is a diagnostic. More than one punctuation choice
 can be acceptable. Actual committed deltas are available for side-by-side review.
 Use the packaged app for paint timing, scheduling contention and display updates.
+
+## Whisper-only live comparison
+
+Add `--whisper-only` to compare the bundled Tiny English model at 1-second and
+2-second hops against Low Power and Balanced. Each decode uses the current speech
+span from the same Silero front end. Partials can change at each hop. A silence
+boundary or 12-second cap commits the span and starts a fresh window.
+
+Add `--whisper-small-en /path/to/model-directory` to compare the 2-second lane with
+the [pinned Small English export](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small.en/tree/ddd2203158b42ff5752cb9aef1729b5a4126ea47).
+Use its `small.en-encoder.int8.onnx`, `small.en-decoder.int8.onnx`, and
+`small.en-tokens.txt` files. This export requires a fixed 3,000-frame encoder input.
+The benchmark does not add either lane to the app's production backends.
+
+The replay reports mean per-clip WER and corpus WER (weighted by reference word
+count). It estimates time from file start to the first correct two-word prefix
+and the first exact annotated scripture span in committed or provisional text.
+These estimates add measured synchronous processing and simulated backlog to the
+capture clock. They exclude IPC, renderer paint and the suggestion engine.
+A missing prefix or reference is counted separately from latency percentiles.
+Use real-time rehearsal playback and packaged-app measurements before selecting a backend.

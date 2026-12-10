@@ -17,16 +17,23 @@ export function scoreEnglishText(
   criticalSpans: CriticalSpan[]
 ): EnglishTextScore {
   const words = tokenize(text)
-  const phrase = ` ${words.join(' ')} `
   return {
     text,
     wordError: sequenceErrorRate(tokenize(reference), words),
-    criticalSpans: criticalSpans.map(({ kind, alternatives }) => ({
-      kind,
-      reference: alternatives[0],
-      correct: alternatives.some((span) => phrase.includes(` ${tokenize(span).join(' ')} `))
-    }))
+    criticalSpans: scoreCriticalSpans(words, criticalSpans)
   }
+}
+
+export function scoreCriticalSpans(
+  words: string[],
+  criticalSpans: CriticalSpan[]
+): EnglishTextScore['criticalSpans'] {
+  const phrase = ` ${words.join(' ')} `
+  return criticalSpans.map(({ kind, alternatives }) => ({
+    kind,
+    reference: alternatives[0],
+    correct: alternatives.some((span) => phrase.includes(` ${tokenize(span).join(' ')} `))
+  }))
 }
 
 export function sameWords(before: string, after: string): boolean {
