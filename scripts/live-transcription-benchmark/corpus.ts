@@ -7,7 +7,10 @@ import { z } from 'zod'
 import { AudioCaptureGateway } from '../../src/main/audio/audioCaptureGateway'
 import { SileroVad } from '../../src/main/audio/sileroVad'
 import { VadPipeline } from '../../src/main/audio/vadPipeline'
-import { SherpaZipformerEngine } from '../../src/main/transcription/sherpaZipformerEngine'
+import {
+  SherpaZipformerEngine,
+  type ZipformerFinalizationTrace
+} from '../../src/main/transcription/sherpaZipformerEngine'
 import { TranscriptStabilizer } from '../../src/main/transcription/transcriptStabilizer'
 import {
   resolveWhisperSecondPassModelDir,
@@ -21,6 +24,7 @@ import {
 } from '../../src/shared/transcription'
 import { decodeWavPcm16 } from '../transcribe-spike/src/wav'
 import { sequenceErrorRate, tokenize } from '../transcribe-spike/src/wer'
+import { scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
 
 const rowSchema = z.object({
   id: z.string().min(1),
@@ -28,11 +32,26 @@ const rowSchema = z.object({
   language: z.string().min(1),
   cohort: z.string().min(1),
   reference: z.string().trim().min(1),
+  critical_spans: z
+    .array(
+      z.object({
+        kind: z.enum(['scripture', 'name', 'number']),
+        alternatives: z.array(z.string().refine((value) => tokenize(value).length > 0)).min(1)
+      })
+    )
+    .default([]),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   duration_seconds: z.number().positive()
 })
 type Clip = z.infer<typeof rowSchema> & { pcm: Int16Array }
-type Mode = 'low-power' | 'balanced'
+type Mode = 'low-power' | 'balanced' | 'quality'
+interface FinalizationReport {
+  utterances: ZipformerFinalizationTrace[]
+  zipformer: EnglishTextScore
+  whisperWithZipformerFallback: EnglishTextScore
+  reconciled: EnglishTextScore
+  committed: EnglishTextScore
+}
 type Measure = ReturnType<typeof score>
 interface ClipResult extends Measure {
   id: string
@@ -48,6 +67,8 @@ interface ClipResult extends Measure {
   partialRevisions?: number
   droppedFrames?: number
   vadEnds?: number
+  finalization?: FinalizationReport
+  displayDeltas?: string[]
   text: string
 }
 
@@ -116,7 +137,8 @@ async function replay(
   clip: Clip,
   engine: TranscriptionEngine,
   gateway: AudioCaptureGateway,
-  vad: VadPipeline
+  vad: VadPipeline,
+  utterances?: ZipformerFinalizationTrace[]
 ): Promise<ClipResult> {
   const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
   vad.resetSession()
@@ -134,6 +156,7 @@ async function replay(
   let partialRevisions = 0
   let previousPartial = ''
   let vadEnds = 0
+  const displayDeltas: string[] = []
   const removeHypothesis = engine.onHypothesis((event) => {
     const elapsed = Math.max(0, frameEndMs - leadMs)
     firstTextMs ??= elapsed
@@ -144,6 +167,12 @@ async function replay(
     if (event.kind === 'final') {
       lastCommitMs = elapsed - clip.duration_seconds * 1000
       previousPartial = ''
+      if (utterances && next?.revision) {
+        const { previousCommitted, committedText } = next.revision
+        if (committedText.startsWith(previousCommitted)) {
+          displayDeltas.push(committedText.slice(previousCommitted.length).trim())
+        }
+      }
     } else {
       if (previousPartial && !event.text.startsWith(previousPartial)) partialRevisions++
       previousPartial = event.text
@@ -171,6 +200,17 @@ async function replay(
   }
   const computeMs = performance.now() - started
   const text = stabilizer.getSnapshot().retrieval.committedText
+  const scoreStage = (candidate: string): EnglishTextScore =>
+    scoreEnglishText(clip.reference, candidate, clip.critical_spans)
+  const finalization = utterances && {
+    utterances: [...utterances],
+    zipformer: scoreStage(utterances.map((row) => row.pass1Text).join(' ')),
+    whisperWithZipformerFallback: scoreStage(
+      utterances.map((row) => row.secondPassText || row.pass1Text).join(' ')
+    ),
+    reconciled: scoreStage(utterances.map((row) => row.reconciledText).join(' ')),
+    committed: scoreStage(text)
+  }
   return {
     id: clip.id,
     language: clip.language,
@@ -185,13 +225,24 @@ async function replay(
     partialRevisions,
     droppedFrames: gateway.getStats().droppedFrames - dropsBefore,
     vadEnds,
+    finalization,
+    displayDeltas: utterances && displayDeltas,
     text,
     ...score(clip.language, clip.reference, text)
   }
 }
 
-async function english(clips: Clip[], mode: Mode, hotwordsDir: string): Promise<ClipResult[]> {
-  const engine = new SherpaZipformerEngine({ hotwordsDir })
+async function english(
+  clips: Clip[],
+  mode: Mode,
+  hotwordsDir: string,
+  trace = false
+): Promise<ClipResult[]> {
+  const utterances: ZipformerFinalizationTrace[] = []
+  const engine = new SherpaZipformerEngine({
+    hotwordsDir,
+    onFinalization: trace ? (utterance) => utterances.push(utterance) : undefined
+  })
   const vad = new VadPipeline({ detector: new SileroVad() })
   const gateway = new AudioCaptureGateway()
   gateway.setConsumer(vad.consumeFrame)
@@ -199,7 +250,10 @@ async function english(clips: Clip[], mode: Mode, hotwordsDir: string): Promise<
   await engine.start(defaultTranscriptionConfig({ performanceMode: mode }))
   try {
     const results: ClipResult[] = []
-    for (const clip of clips) results.push(await replay(clip, engine, gateway, vad))
+    for (const clip of clips) {
+      utterances.length = 0
+      results.push(await replay(clip, engine, gateway, vad, trace ? utterances : undefined))
+    }
     return results
   } finally {
     await engine.stop()
@@ -309,7 +363,8 @@ async function main(): Promise<void> {
       manifest: { type: 'string' },
       out: { type: 'string' },
       'whisper-base': { type: 'string' },
-      gate: { type: 'boolean' }
+      gate: { type: 'boolean' },
+      stages: { type: 'boolean' }
     }
   })
   if (!values.manifest || !values.out)
@@ -324,6 +379,9 @@ async function main(): Promise<void> {
     const runs: Record<string, ClipResult[]> = {
       'zipformer-low-power': await english(englishClips, 'low-power', temp),
       'zipformer-balanced': await english(englishClips, 'balanced', temp)
+    }
+    if (values.stages) {
+      runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)
     }
     if (values['whisper-base']) {
       const model = resolve(values['whisper-base'])
@@ -344,6 +402,14 @@ async function main(): Promise<void> {
         return issues.map((issue) => `${run}/${row.id}: ${issue}`)
       })
     )
+    const staged = runs['zipformer-quality-before-qwen']
+    if (staged) {
+      staged.forEach((row, i) => {
+        if (row.id !== balanced[i].id || row.text !== balanced[i].text) {
+          failures.push(`quality/${row.id}: ASR text differs from Balanced before Qwen`)
+        }
+      })
+    }
     writeFileSync(
       values.out,
       JSON.stringify(

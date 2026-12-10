@@ -41,6 +41,14 @@ interface SherpaOnnxAsrModule {
   OnlineRecognizer: new (config: Record<string, unknown>) => SherpaOnlineRecognizer
 }
 
+export interface ZipformerFinalizationTrace {
+  pass1Text: string
+  secondPassText?: string
+  reconciledText: string
+  fromSecondPass: boolean
+  secondPassMs?: number
+}
+
 export interface SherpaZipformerEngineOptions {
   modelDir?: string
   sherpaModule?: SherpaOnnxAsrModule
@@ -48,6 +56,7 @@ export interface SherpaZipformerEngineOptions {
   bookNames?: readonly string[]
   punctuation?: OnlinePunctuationService
   secondPass?: WhisperSecondPassFinalizer
+  onFinalization?: (trace: ZipformerFinalizationTrace) => void
 }
 
 const ZIPFORMER_FINAL_PADDING_MS = 640
@@ -441,6 +450,10 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private finalizeSegment(pass1Text: string): void {
     const completeAudio = !this.segmentTruncated
     const segmentAudio = this.takeSegmentAudio()
+    const trace = this.options.onFinalization
+    let secondPassText: string | undefined
+    let secondPassMs: number | undefined
+    let finalText = { text: pass1Text, fromSecondPass: false }
     if (
       completeAudio &&
       this.performanceMode !== 'low-power' &&
@@ -449,18 +462,22 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     ) {
       const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
       const durationMs = Math.round((segmentAudio.length / sampleRate) * 1000)
-      const secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
+      const started = trace ? performance.now() : undefined
+      secondPassText = this.secondPassFinalizer.transcribe(segmentAudio, sampleRate)
+      if (started !== undefined) secondPassMs = performance.now() - started
       const reconciled = reconcileDualPassText(pass1Text, secondPassText, this.allowlist, {
         durationMs
       })
-      if (reconciled.text) {
-        this.emit('final', reconciled.text, !reconciled.fromSecondPass)
-        return
-      }
+      if (reconciled.text) finalText = reconciled
     }
-    if (pass1Text) {
-      this.emit('final', pass1Text, true)
-    }
+    trace?.({
+      pass1Text,
+      secondPassText,
+      reconciledText: finalText.text,
+      fromSecondPass: finalText.fromSecondPass,
+      secondPassMs
+    })
+    if (finalText.text) this.emit('final', finalText.text, !finalText.fromSecondPass)
   }
 
   private emit(kind: 'partial' | 'final', text: string, applyPunctuation = true): void {

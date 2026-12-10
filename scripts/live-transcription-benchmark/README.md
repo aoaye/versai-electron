@@ -33,3 +33,36 @@ scripts appear. Both scripts appearing is a coverage measure. Verifying switch
 position requires timed language spans in the reference. Offline decode throughput
 measures feasibility for this machine. A live candidate still needs streaming
 latency, display stability, and packaged-machine measurements.
+
+## Stage-by-stage accuracy and Quality mode
+
+Add `--stages` to the corpus command to replay Quality ASR and record each finalized
+utterance before display polish. The report scores Zipformer, Whisper with first-pass
+fallback when Whisper is unavailable or empty, the reconciled result, and committed
+text after cleanup. The report records whether Whisper ran and how long it took.
+`--stages --gate` also checks that Quality and Balanced commit identical ASR text
+on this replay.
+
+English manifest rows can supply `critical_spans`. Give each span a `kind`
+(`scripture`, `name`, or `number`) and `alternatives` with equivalent forms.
+For example, a scripture span can list both `John chapter three verse sixteen` and
+`John 3:16`. Scoring looks for an exact, contiguous word sequence after normalization.
+Annotate critical spans against the source before running the benchmark. Report
+false references and meaning changes separately in human review.
+
+Use the actual Qwen GGUF model and the app's display-polish prompt, validator and
+time limit to test Quality's optional formatting pass:
+
+```sh
+scripts/transcribe-spike/node_modules/.bin/tsx scripts/live-transcription-benchmark/polish.ts \
+  --model /path/to/Qwen3-1.7B-Q4_K_M.gguf --out /path/to/polish-report.json \
+  --stages /path/to/stage-report.json
+```
+
+Omit `--stages` to run only the formatting and known-error fixtures. Use repeatable
+`--clip-id` values to sample actual committed excerpts from a stage report.
+The report includes proposed and displayed text, word preservation, exact matches
+to fixture formatting where the reference has the same words, and warm per-request
+timing. Exact formatting match is a diagnostic. More than one punctuation choice
+can be acceptable. Actual committed deltas are available for side-by-side review.
+Use the packaged app for paint timing, scheduling contention and display updates.
