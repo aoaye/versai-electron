@@ -66,7 +66,8 @@ export class StreamingCandidate implements TranscriptionEngine {
   }
 
   pushAudio(pcm: Float32Array, timing?: TranscriptionAudioFrameTiming): void {
-    if (!this.stream || pcm.length === 0) return
+    if (!this.recognizer || pcm.length === 0) return
+    this.stream ??= this.recognizer.createStream()
     const start = timing?.audioStartMs ?? this.endMs
     if (this.startMs === undefined) {
       this.startMs = start
@@ -93,7 +94,8 @@ export class StreamingCandidate implements TranscriptionEngine {
   }
 
   resetBuffer(): void {
-    this.stream = this.recognizer?.createStream()
+    // Allocate on the first frame so consecutive resets do not create unused native streams.
+    this.stream = undefined
     this.startMs = undefined
     this.partial = ''
     this.revision = 0
