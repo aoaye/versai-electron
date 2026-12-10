@@ -70,6 +70,35 @@ describe('TranscriptionHost', () => {
     expect(host.getStatus().phase).toBe('idle')
   })
 
+  it('passes pre-gate silence and timing to a continuous provider', async () => {
+    const pushAudio = jest.fn()
+    const notifySpeechEnd = jest.fn()
+    const host = new TranscriptionHost({
+      createEngine: () => ({
+        id: 'continuous',
+        audioInput: 'continuous',
+        capabilities: { languages: ['en'], contextPrompt: false },
+        start: async () => undefined,
+        pushAudio,
+        notifySpeechEnd,
+        onHypothesis: () => () => undefined,
+        stop: async () => undefined
+      })
+    })
+    await host.start()
+    try {
+      const vad = getVadPipeline()
+      vad.consumeFrame(pcmTone(500, 0), 2500)
+      expect(pushAudio).toHaveBeenCalledWith(expect.any(Float32Array), {
+        audioStartMs: 0,
+        capturedStartMs: 2000
+      })
+      expect(notifySpeechEnd).not.toHaveBeenCalled()
+    } finally {
+      await host.stop()
+    }
+  })
+
   it('updates session context without restarting and no-ops when the engine ignores prompts', async () => {
     const start = jest.fn(async () => undefined)
     const host = new TranscriptionHost({

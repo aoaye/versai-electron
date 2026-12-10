@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
@@ -6,6 +7,7 @@ import {
   ZIPFORMER_EN_MODEL_ID,
   defaultTranscriptionConfig,
   type SystemPerformanceMode,
+  type TranscriptionAudioFrameTiming,
   type TranscriptionCapabilities,
   type TranscriptionConfig,
   type TranscriptionEngine,
@@ -195,6 +197,13 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private audioTimeMs = 0
   private segmentStartMs = 0
   private lastPartial = ''
+  private segmentTruncated = false
+  private segmentOpen = false
+  private utteranceId = ''
+  private revision = 0
+  private capturedStartMs: number | undefined
+  private capturedEndMs: number | undefined
+  private contextPending = false
   private running = false
   private performanceMode: SystemPerformanceMode = 'balanced'
 
@@ -219,20 +228,32 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.clearSegmentBuffer()
     this.audioTimeMs = 0
     this.segmentStartMs = 0
+    this.segmentOpen = false
+    this.contextPending = false
     this.lastPartial = ''
     this.rebuildRecognizer(this.activeContext)
     this.running = true
   }
 
-  pushAudio(pcm: Float32Array): void {
+  pushAudio(pcm: Float32Array, timing?: TranscriptionAudioFrameTiming): void {
     if (!this.running || !this.recognizer || !this.stream || pcm.length === 0) return
 
+    const durationMs = (pcm.length / (this.config.sampleRate || AUDIO_SAMPLE_RATE)) * 1000
+    if (!this.segmentOpen) {
+      this.segmentOpen = true
+      this.utteranceId = randomUUID()
+      this.revision = 0
+      this.segmentStartMs = timing?.audioStartMs ?? this.audioTimeMs
+      this.capturedStartMs = timing?.capturedStartMs
+    }
+    this.capturedEndMs =
+      timing?.capturedStartMs === undefined ? undefined : timing.capturedStartMs + durationMs
     this.stream.acceptWaveform({
       sampleRate: this.config.sampleRate || AUDIO_SAMPLE_RATE,
       samples: pcm
     })
     this.appendSegmentAudio(pcm)
-    this.audioTimeMs += (pcm.length / (this.config.sampleRate || AUDIO_SAMPLE_RATE)) * 1000
+    this.audioTimeMs = (timing?.audioStartMs ?? this.audioTimeMs) + durationMs
 
     while (this.recognizer.isReady(this.stream)) {
       this.recognizer.decode(this.stream)
@@ -242,10 +263,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     const text = formatTranscriptCase(result.text ?? '')
 
     if (this.recognizer.isEndpoint(this.stream)) {
-      this.finalizeSegment(text)
-      this.recognizer.reset(this.stream)
-      this.lastPartial = ''
-      this.segmentStartMs = this.audioTimeMs
+      this.finishUtterance(text)
       return
     }
 
@@ -261,30 +279,37 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.recognizer.decode(this.stream)
     }
     const text = formatTranscriptCase(this.recognizer.getResult(this.stream).text ?? '')
+    this.finishUtterance(text)
+  }
+
+  private finishUtterance(text: string): void {
     this.finalizeSegment(text)
-    this.recognizer.reset(this.stream)
-    this.lastPartial = ''
-    this.segmentStartMs = this.audioTimeMs
+    this.resetBuffer()
   }
 
   resetBuffer(): void {
     this.clearSegmentBuffer()
+    this.segmentOpen = false
     if (!this.recognizer || !this.stream) return
     this.recognizer.reset(this.stream)
     this.lastPartial = ''
     this.segmentStartMs = this.audioTimeMs
+    if (this.contextPending) {
+      this.contextPending = false
+      this.allowlist = this.buildAllowlist()
+      this.rebuildRecognizer(this.activeContext)
+    }
   }
 
   async updateContext(context: TranscriptionContext): Promise<void> {
     this.activeContext = context
-    this.allowlist = this.buildAllowlist()
     if (!this.running || !this.modelDir) return
     const content = buildHotwordsContent(context, this.options.bookNames ?? DEFAULT_BOOK_NAMES)
     const nextHash = hashHotwordsContent(content)
-    if (nextHash === this.hotwordsHash) return
-    if (this.lastPartial) {
-      this.notifySpeechEnd()
-    }
+    this.contextPending = nextHash !== this.hotwordsHash
+    if (this.segmentOpen || !this.contextPending) return
+    this.contextPending = false
+    this.allowlist = this.buildAllowlist()
     this.rebuildRecognizer(context)
   }
 
@@ -292,6 +317,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.performanceMode = mode
     if (mode === 'low-power') {
       this.clearSegmentBuffer()
+      this.segmentTruncated = this.segmentOpen
     }
   }
 
@@ -376,6 +402,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   private clearSegmentBuffer(): void {
+    this.segmentTruncated = false
     this.segmentChunks = []
     this.segmentSampleCount = 0
   }
@@ -384,6 +411,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     if (this.performanceMode === 'low-power') return
     if (!this.secondPassFinalizer?.isAvailable()) return
     const remaining = MAX_SECOND_PASS_SAMPLES - this.segmentSampleCount
+    if (pcm.length > remaining) this.segmentTruncated = true
     if (remaining <= 0) return
     const slice = pcm.length > remaining ? pcm.subarray(0, remaining) : pcm
     this.segmentChunks.push(slice.slice())
@@ -403,8 +431,10 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   private finalizeSegment(pass1Text: string): void {
+    const completeAudio = !this.segmentTruncated
     const segmentAudio = this.takeSegmentAudio()
     if (
+      completeAudio &&
       this.performanceMode !== 'low-power' &&
       this.secondPassFinalizer?.isAvailable() &&
       segmentAudio.length >= MIN_SECOND_PASS_SAMPLES
@@ -440,6 +470,10 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
 
     const hypothesis: TranscriptionHypothesis = {
       text: outputText,
+      utteranceId: this.segmentOpen ? this.utteranceId : undefined,
+      revision: this.segmentOpen ? ++this.revision : undefined,
+      capturedStartMs: this.capturedStartMs,
+      capturedEndMs: this.capturedEndMs,
       kind,
       audioTimeMs: Math.round(this.audioTimeMs),
       wallTimeMs: Date.now(),

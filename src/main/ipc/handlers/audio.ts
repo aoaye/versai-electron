@@ -66,11 +66,15 @@ function installAudioPipeline(): void {
 export function registerAudioHandlers(): void {
   installAudioPipeline()
 
-  ipcMain.on('audio:push-frame', (event, payload: unknown) => {
+  ipcMain.on('audio:push-frame', (event, payload: unknown, capturedEndMs: unknown) => {
     if (!isOperatorSender(event) || !audioCaptureEnabled) return
     const frame = parsePcm16Frame(payload)
     if (!frame) return
-    getAudioCaptureGateway().pushFrame(frame)
+    const timestamp =
+      typeof capturedEndMs === 'number' && Number.isFinite(capturedEndMs)
+        ? capturedEndMs
+        : undefined
+    getAudioCaptureGateway().pushFrame(frame, timestamp)
   })
 
   ipcMain.handle('audio:get-stats', async (event: IpcMainInvokeEvent) => {

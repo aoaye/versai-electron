@@ -87,15 +87,20 @@ describe('SherpaZipformerEngine', () => {
     // Same hotwords context skips recognizer rebuild; new context triggers rebuild
     await engine.updateContext({ vocabulary: [] })
     expect(recognizerConfigs).toHaveLength(1)
+    endpoint = false
+    resultText = 'IN THE MIDDLE OF SPEECH'
+    engine.pushAudio(new Float32Array(1600))
     await engine.updateContext({ vocabulary: ['Melchizedek'] })
-    expect(recognizerConfigs).toHaveLength(2)
+    expect(recognizerConfigs).toHaveLength(1)
+    expect(emitted.at(-1)?.kind).toBe('partial')
 
     // notifySpeechEnd flushes pending partial as final
     endpoint = false
     resultText = 'GOD IS GOOD'
     engine.notifySpeechEnd()
-    expect(emitted[2]?.kind).toBe('final')
-    expect(emitted[2]?.text.toLowerCase()).toMatch(/^god is good\.?$/)
+    expect(recognizerConfigs).toHaveLength(2)
+    expect(emitted.at(-1)?.kind).toBe('final')
+    expect(emitted.at(-1)?.text.toLowerCase()).toMatch(/^god is good\.?$/)
 
     await engine.stop()
   })
@@ -201,6 +206,11 @@ describe('SherpaZipformerEngine', () => {
     const preserved = emitted[emitted.length - 1]
     expect(preserved?.kind).toBe('final')
     expect(preserved?.text.toLowerCase()).toContain('habakkuk')
+    ;(fakeSecondPass.transcribe as jest.Mock).mockClear()
+    resultText = 'KEEP THE WHOLE UTTERANCE INCLUDING THE END'
+    engine.pushAudio(new Float32Array(16_000 * 16))
+    expect(fakeSecondPass.transcribe).not.toHaveBeenCalled()
+    expect(emitted.at(-1)?.text.toLowerCase()).toContain('including the end')
 
     await engine.stop()
   })

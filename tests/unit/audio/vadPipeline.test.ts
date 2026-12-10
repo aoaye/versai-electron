@@ -189,6 +189,24 @@ describe('VadPipeline', () => {
     }
   })
 
+  it('preserves timing for continuous input and forwards terminal PCM before speech end', () => {
+    const pipeline = new VadPipeline({ detector: new EnergyVad() })
+    pipeline.configure({ minSpeechMs: 40, minSilenceMs: 40, hopMs: 20 })
+    const continuous: number[] = []
+    const order: string[] = []
+    pipeline.subscribeRawPcm((_pcm, timing) => continuous.push(timing.audioStartMs))
+    pipeline.subscribePcm(() => order.push('pcm'))
+    pipeline.subscribeEvents(({ type }) => {
+      if (type === 'speechEnd') order.push('end')
+    })
+    pipeline.consumeFrame(silence(400), 1400)
+    expect(order).toEqual([])
+    pipeline.consumeFrame(tone(100), 1500)
+    pipeline.consumeFrame(silence(100), 1600)
+    expect(continuous).toEqual([0, 400, 500])
+    expect(order.slice(-2)).toEqual(['pcm', 'end'])
+  })
+
   it('gates silence frames from pcmListeners and flushes 300ms pre-roll on speechStart', () => {
     const pipeline = new VadPipeline({ detector: new EnergyVad(), preRollMs: 300 })
     pipeline.configure({

@@ -3,7 +3,11 @@ import type { StabilizedTranscriptSnapshot } from '../../../src/shared/transcrip
 import { persistStabilizedRevision } from '../../../src/main/transcription/transcriptPersistService'
 import { endRun, getOpenRun, startRun } from '../../../src/db/repositories/serviceEventRepository'
 import { getSessionForRun, listSegments } from '../../../src/db/repositories/transcriptRepository'
-import { clearServiceClock } from '../../../src/db/serviceClock'
+import {
+  clearServiceClock,
+  setServiceClockPerfNow,
+  startServiceClock
+} from '../../../src/db/serviceClock'
 import { getDb } from '../../../src/db/db'
 import { transcriptSessions } from '../../../src/db/schema'
 import { closeActiveTestDatabase, createTestDatabase } from '../db/testDatabase'
@@ -71,7 +75,27 @@ describe('transcriptPersistService (VRS-218)', () => {
   })
 
   afterEach(() => {
+    setServiceClockPerfNow(null)
     closeActiveTestDatabase()
+  })
+
+  it('persists the capture span even when the recognition result arrives later', async () => {
+    retentionMode = 'SAVE_LOCAL'
+    const run = await startRun({ title: 'Capture clock', startSource: 'EXPLICIT' })
+    let now = 0
+    setServiceClockPerfNow(() => now)
+    startServiceClock(run.id)
+    now = 10_000
+    const receipt = performance.timeOrigin + performance.now()
+    await persistStabilizedRevision({
+      hypothesis: hypothesis({ capturedStartMs: receipt - 5000, capturedEndMs: receipt - 3000 }),
+      snapshot: snapshotWithRevision('', 'John chapter three')
+    })
+    const session = await getSessionForRun(run.id)
+    const [segment] = await listSegments(session!.id)
+    expect(segment.endServiceUs! - segment.startServiceUs!).toBe(2_000_000)
+    expect(segment.startServiceUs).toBeGreaterThanOrEqual(4_990_000)
+    expect(segment.endServiceUs).toBeLessThan(7_010_000)
   })
 
   it('writes nothing when retention is OFF', async () => {

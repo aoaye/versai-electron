@@ -88,7 +88,7 @@ const api: VersaiAPI = {
     applyImport: (input) => ipcRenderer.invoke('automationWorkspace:applyImport', input)
   },
   audio: {
-    pushFrame: (pcm16) => ipcRenderer.send('audio:push-frame', pcm16),
+    pushFrame: (pcm16, capturedEndMs) => ipcRenderer.send('audio:push-frame', pcm16, capturedEndMs),
     getStats: () => ipcRenderer.invoke('audio:get-stats'),
     getVadSnapshot: () => ipcRenderer.invoke('audio:get-vad-snapshot'),
     resetVadSession: () => ipcRenderer.invoke('audio:reset-vad-session'),
@@ -98,6 +98,12 @@ const api: VersaiAPI = {
     start: (config) => ipcRenderer.invoke('transcription:start', config),
     stop: () => ipcRenderer.invoke('transcription:stop'),
     getStatus: () => ipcRenderer.invoke('transcription:get-status'),
+    onStatus: (callback) => {
+      const handler = (_event: unknown, status: Parameters<typeof callback>[0]): void =>
+        callback(status)
+      ipcRenderer.on('transcription:status', handler)
+      return () => ipcRenderer.removeListener('transcription:status', handler)
+    },
     onHypothesis: (callback) => {
       const handler = (_event: unknown, hypothesis: TranscriptionHypothesis): void =>
         callback(hypothesis)

@@ -74,7 +74,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     const rms = Math.sqrt(sum / frameLength)
 
     const transfer = [mono.buffer]
-    const payload = { rms, samples: mono, channelCount }
+    const payload = { rms, samples: mono, channelCount, endFrame: currentFrame + frameLength }
 
     if (this.recordingEnabled) {
       const interleaved = new Float32Array(frameLength * channelCount)

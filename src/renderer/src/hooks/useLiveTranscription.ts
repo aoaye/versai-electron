@@ -20,6 +20,11 @@ export function useLiveTranscription(): void {
       return
     }
     let cancelled = false
+    let receivedStatus = false
+    const unsubscribe = window.api.transcription.onStatus?.((status) => {
+      receivedStatus = true
+      useAudioCaptureStore.getState().setTranscriptionError(status.error)
+    })
     const backend = isLiveTranscriptionBackendId(liveTranscriptionBackend)
       ? liveTranscriptionBackend
       : 'zipformer-en'
@@ -38,10 +43,11 @@ export function useLiveTranscription(): void {
         useAudioCaptureStore.getState().setTranscriptionError(statusError)
         return
       }
-      useAudioCaptureStore.getState().setTranscriptionError(null)
+      if (!receivedStatus) useAudioCaptureStore.getState().setTranscriptionError(null)
     })
     return () => {
       cancelled = true
+      unsubscribe?.()
       void window.api.transcription?.stop()
     }
   }, [audioCaptureEnabled, liveTranscriptionBackend])

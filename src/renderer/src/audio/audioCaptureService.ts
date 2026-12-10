@@ -208,6 +208,7 @@ export class AudioCaptureService {
   private worklet: AudioWorkletNode | null = null
   private silentGain: GainNode | null = null
   private stream: MediaStream | null = null
+  private nativeEndFrame: number | undefined
   private nativeBuffer: Float32Array = new Float32Array(0)
   private sampleRate = 48_000
   private running = false
@@ -268,6 +269,7 @@ export class AudioCaptureService {
     const wasEnabled = this.liveCaptureEnabled
     this.liveCaptureEnabled = enabled
     if (wasEnabled && !enabled) {
+      this.nativeEndFrame = undefined
       this.nativeBuffer = new Float32Array(0)
       void window.api?.audio?.resetVadSession?.()
     }
@@ -437,6 +439,7 @@ export class AudioCaptureService {
         return { generation, started: false, fallbackToDefault: false }
       }
 
+      let captureOriginMs: number | undefined
       const worklet = new AudioWorkletNode(context, PROCESSOR_NAME)
       worklet.port.onmessage = (
         event: MessageEvent<{
@@ -444,6 +447,7 @@ export class AudioCaptureService {
           samples?: Float32Array
           interleaved?: Float32Array
           channelCount?: number
+          endFrame?: number
           ltcChannel?: Float32Array
           ltcChannelIndex?: number
         }>
@@ -455,7 +459,9 @@ export class AudioCaptureService {
           this.recordingChannelCount = event.data.channelCount
         }
         if (this.liveCaptureEnabled && event.data?.samples) {
-          this.ingestNative(event.data.samples)
+          captureOriginMs ??=
+            performance.timeOrigin + performance.now() - context.currentTime * 1000
+          this.ingestNative(event.data.samples, event.data.endFrame, captureOriginMs)
         }
         if (this.recordingEnabled && event.data?.interleaved) {
           window.api.recording?.pushFrame(event.data.interleaved)
@@ -523,6 +529,7 @@ export class AudioCaptureService {
       this.lowpassFilter = lowpassFilter
       this.source = source
       this.sampleRate = context.sampleRate
+      this.nativeEndFrame = undefined
       this.nativeBuffer = new Float32Array(0)
       const track = opened.stream.getAudioTracks?.()[0] ?? opened.stream.getTracks()[0]
       if (track) {
@@ -661,7 +668,15 @@ export class AudioCaptureService {
     }
   }
 
-  private ingestNative(chunk: Float32Array): void {
+  private ingestNative(chunk: Float32Array, endFrame?: number, originMs?: number): void {
+    if (
+      endFrame !== undefined &&
+      this.nativeEndFrame !== undefined &&
+      endFrame - chunk.length !== this.nativeEndFrame
+    ) {
+      this.nativeBuffer = new Float32Array(0)
+    }
+    this.nativeEndFrame = endFrame
     const merged = new Float32Array(this.nativeBuffer.length + chunk.length)
     merged.set(this.nativeBuffer)
     merged.set(chunk, this.nativeBuffer.length)
@@ -672,7 +687,12 @@ export class AudioCaptureService {
       const slice = merged.subarray(offset, offset + nativeFrame)
       const pcm16 = floatToPcm16(downsampleTo16kHz(slice, this.sampleRate))
       if (pcm16.length >= AUDIO_FRAME_TARGET_SAMPLES / 2) {
-        window.api.audio?.pushFrame(pcm16)
+        const capturedEndMs =
+          endFrame === undefined || originMs === undefined
+            ? undefined
+            : originMs +
+              ((endFrame - merged.length + offset + nativeFrame) / this.sampleRate) * 1000
+        window.api.audio?.pushFrame(pcm16, capturedEndMs)
       }
       offset += nativeFrame
     }

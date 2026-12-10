@@ -9,14 +9,16 @@ import { useSettingsStore } from '../../../src/renderer/src/stores/settingsStore
 describe('useLiveTranscription', () => {
   const start = jest.fn()
   const stop = jest.fn()
+  const onStatus = jest.fn()
 
   beforeEach(() => {
     start.mockReset()
     stop.mockReset()
+    onStatus.mockReset()
     stop.mockResolvedValue({ success: true })
     start.mockResolvedValue({ success: true, data: { running: true } })
     window.api = {
-      transcription: { start, stop }
+      transcription: { start, stop, onStatus }
     } as unknown as typeof window.api
     useSettingsStore.setState({ audioCaptureEnabled: false })
     useAudioCaptureStore.setState({ transcriptionError: null })
@@ -43,6 +45,17 @@ describe('useLiveTranscription', () => {
       useSettingsStore.setState({ audioCaptureEnabled: true })
     })
     await waitFor(() => expect(useAudioCaptureStore.getState().transcriptionError).toBeNull())
+  })
+
+  it('shows a runtime failure and clears it when recognition recovers', async () => {
+    useSettingsStore.setState({ audioCaptureEnabled: true })
+    renderHook(() => useLiveTranscription())
+    await waitFor(() => expect(start).toHaveBeenCalled())
+    const notify = onStatus.mock.calls[0][0]
+    act(() => notify({ phase: 'error', error: 'Transcription utility process exited' }))
+    expect(useAudioCaptureStore.getState().transcriptionError).toContain('exited')
+    act(() => notify({ phase: 'running', error: null }))
+    expect(useAudioCaptureStore.getState().transcriptionError).toBeNull()
   })
 
   it('ignores a stale start failure after capture is turned off', async () => {

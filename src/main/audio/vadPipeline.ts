@@ -8,10 +8,11 @@ import {
   type VoiceActivityDetector,
   defaultVadConfig
 } from '../../shared/audioVad'
+import type { TranscriptionAudioFrameTiming } from '../../shared/transcription'
 import { EnergyVad } from '../../shared/energyVad'
 import { SileroVad } from './sileroVad'
 
-export type VadPcmListener = (pcm16: Int16Array) => void
+export type VadPcmListener = (pcm16: Int16Array, timing: TranscriptionAudioFrameTiming) => void
 export type VadEventListener = (event: VadEvent) => void
 
 export interface VadPipelineOptions {
@@ -38,6 +39,7 @@ export class VadPipeline {
   private readonly detector: VoiceActivityDetector & { getInSpeech?(): boolean }
   private config: VadConfig
   private audioTimeMs = 0
+  private lastCapturedEndMs: number | undefined
   private inSpeech = false
   private readonly preRollCapacitySamples: number
   private preRollBuffer: Int16Array
@@ -45,6 +47,7 @@ export class VadPipeline {
   private preRollWriteIdx = 0
   private readonly recentEvents: VadEvent[] = []
   private readonly eventListeners = new Set<VadEventListener>()
+  private readonly rawPcmListeners = new Set<VadPcmListener>()
   private readonly pcmListeners = new Set<VadPcmListener>()
 
   constructor(options: VadPipelineOptions = {}) {
@@ -85,6 +88,7 @@ export class VadPipeline {
     this.detector.reset()
     this.clearPreRoll()
     this.audioTimeMs = 0
+    this.lastCapturedEndMs = undefined
     this.recentEvents.length = 0
   }
 
@@ -102,18 +106,38 @@ export class VadPipeline {
     }
   }
 
+  subscribeRawPcm(listener: VadPcmListener): () => void {
+    this.rawPcmListeners.add(listener)
+    return () => this.rawPcmListeners.delete(listener)
+  }
+
   /** Gateway drain consumer entrypoint. */
-  consumeFrame = (pcm16: Int16Array): void => {
+  consumeFrame = (pcm16: Int16Array, capturedEndMs?: number): void => {
     if (pcm16.length === 0) return
 
+    const durationMs = (pcm16.length / AUDIO_SAMPLE_RATE) * 1000
+    const capturedStartMs = capturedEndMs === undefined ? undefined : capturedEndMs - durationMs
+    if (
+      capturedStartMs !== undefined &&
+      this.lastCapturedEndMs !== undefined &&
+      capturedStartMs - this.lastCapturedEndMs > 80
+    ) {
+      this.endOpenSpeech('reset')
+      this.detector.reset()
+      this.clearPreRoll()
+      this.audioTimeMs += capturedStartMs - this.lastCapturedEndMs
+    }
+    this.lastCapturedEndMs = capturedEndMs
+    const chunkStartMs = this.audioTimeMs
+    const timing = { audioStartMs: chunkStartMs, capturedStartMs }
+    for (const listener of this.rawPcmListeners) listener(pcm16, timing)
     if (!this.config.enabled) {
-      this.audioTimeMs += (pcm16.length / AUDIO_SAMPLE_RATE) * 1000
-      this.forwardPcm(pcm16)
+      this.audioTimeMs += durationMs
+      this.forwardPcm(pcm16, timing)
       return
     }
 
     const wasInSpeech = this.inSpeech
-    const chunkStartMs = this.audioTimeMs
     const events = this.detector.process(pcm16, chunkStartMs)
 
     let sawSpeechStart = false
@@ -126,21 +150,28 @@ export class VadPipeline {
         this.inSpeech = false
         sawSpeechEnd = true
       }
-      this.emitEvent(event)
+      if (event.type !== 'speechEnd') this.emitEvent(event)
     }
 
-    this.audioTimeMs += (pcm16.length / AUDIO_SAMPLE_RATE) * 1000
+    this.audioTimeMs += durationMs
 
     if (sawSpeechStart && !wasInSpeech) {
       const preRoll = this.drainPreRoll()
       if (preRoll.length > 0) {
-        this.forwardPcm(preRoll)
+        const preRollMs = (preRoll.length / AUDIO_SAMPLE_RATE) * 1000
+        this.forwardPcm(preRoll, {
+          audioStartMs: chunkStartMs - preRollMs,
+          capturedStartMs: capturedStartMs === undefined ? undefined : capturedStartMs - preRollMs
+        })
       }
-      this.forwardPcm(pcm16)
+      this.forwardPcm(pcm16, timing)
     } else if (wasInSpeech || this.inSpeech || sawSpeechEnd) {
-      this.forwardPcm(pcm16)
+      this.forwardPcm(pcm16, timing)
     } else {
       this.pushPreRoll(pcm16)
+    }
+    for (const event of events) {
+      if (event.type === 'speechEnd') this.emitEvent(event)
     }
   }
 
@@ -154,9 +185,9 @@ export class VadPipeline {
     }
   }
 
-  private forwardPcm(pcm16: Int16Array): void {
+  private forwardPcm(pcm16: Int16Array, timing: TranscriptionAudioFrameTiming): void {
     for (const listener of this.pcmListeners) {
-      listener(pcm16)
+      listener(pcm16, timing)
     }
   }
 

@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
+import { selectTranscriptionLanguageProfile } from '../../../shared/transcription/languagePolicy'
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../../shared/transcription'
 import type { TranscriptionContextLayers } from '../../../shared/transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
@@ -14,7 +15,7 @@ import {
   getLyricTrackingCoordinator
 } from '../../lyricTracking/lyricTrackingHost'
 import { feedPhaseRecognitionTranscript } from '../../serviceUnderstanding/phaseRecognitionHost'
-import { persistStabilizedRevision } from '../../transcription/transcriptPersistService'
+import { prepareStabilizedRevision } from '../../transcription/transcriptPersistService'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -41,7 +42,14 @@ const configSchema = z
     stabilizationPolicyId: z.enum(['streaming-direct', 'local-agreement-2', 'alignatt']).optional(),
     consumerTier: z.enum(['unified', 'display', 'retrieval']).optional(),
     retrievalDelayMs: z.number().optional(),
-    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional()
+    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional(),
+    spokenLanguage: z
+      .discriminatedUnion('mode', [
+        z.object({ mode: z.literal('fixed'), language: z.string().max(80) }),
+        z.object({ mode: z.literal('auto') }),
+        z.object({ mode: z.literal('mixed'), languages: z.array(z.string().max(80)).max(8) })
+      ])
+      .optional()
   })
   .optional()
 
@@ -102,15 +110,21 @@ export function registerTranscriptionHandlers(): void {
   polisher.setPolishedListener((polishedSnap) => {
     broadcastDisplayOnlyStabilized(polishedSnap)
   })
+  host.onStatus((status) => {
+    const main = getMainWindow()
+    if (main && !main.isDestroyed()) main.webContents.send('transcription:status', status)
+  })
+  let pendingPersistence = Promise.resolve()
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
     const snap = stabilizer.ingest(hypothesis)
     if (snap) {
       broadcastStabilized(snap)
-      void persistStabilizedRevision({ hypothesis, snapshot: snap }).catch((err) => {
-        console.warn('[transcript-persist] failed to persist revision', err)
-      })
       if (snap.revision) {
+        const persist = prepareStabilizedRevision({ hypothesis, snapshot: snap })
+        pendingPersistence = pendingPersistence
+          .then(() => persist())
+          .catch((err) => console.warn('[transcript-persist] failed to persist revision', err))
         void polisher.polishRevision(snap)
       }
     }
@@ -122,7 +136,29 @@ export function registerTranscriptionHandlers(): void {
       const parsed = parseConfig(raw)
       const performanceMode =
         parsed?.performanceMode ?? getAppSettings().performanceMode ?? 'balanced'
-      await getTranscriptionHost().start({ ...parsed, performanceMode })
+      const selection = selectTranscriptionLanguageProfile(
+        parsed?.spokenLanguage ?? { mode: 'fixed', language: 'en' },
+        [
+          {
+            id: parsed?.profileId ?? 'local-english',
+            languages: ['en'],
+            autoDetect: false,
+            mixedLanguageSets: []
+          }
+        ]
+      )
+      if (!selection.ok) {
+        throw new Error(
+          selection.reason === 'invalid-language'
+            ? 'Invalid spoken language for transcription'
+            : 'No installed transcription profile supports the selected spoken language'
+        )
+      }
+      await getTranscriptionHost().start({
+        ...parsed,
+        performanceMode,
+        spokenLanguage: selection.spokenLanguage
+      })
       const status = getTranscriptionHost().getStatus()
       const policyId =
         parsed?.stabilizationPolicyId ??
