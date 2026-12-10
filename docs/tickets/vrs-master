@@ -894,8 +894,13 @@ long-session, resource, suggestion-quality, and operator-outcome evidence per ad
 
 ### VRS-150 — Scaffold Remote Intelligence Provider Contracts and Consent UX
 
-After VRS-208, prove local/remote transcript and suggestion event parity, reconnect lifecycle, explicit consent, and
-switching. A production endpoint, hosting controls, and remote recording storage require separate product/ops work.
+Prove local/remote transcript and suggestion event parity, reconnect lifecycle, explicit consent, and
+switching. VRS-330 owns provider selection and the production pilot.
+
+### VRS-330 — Pilot Managed Hosted Transcription
+
+Compare Deepgram Nova-3 and Amazon Transcribe on the same streamed corpus and rehearsals. Put the
+winning provider behind the VersAI gateway once transport and consent gates pass.
 
 ---
 
@@ -1886,6 +1891,15 @@ concurrent workload tests.
 
 Create a fresh tracker per case and replace invalid endpoint/default/macro metrics with versioned weighted coverage,
 recovery, abstention, latency, and actual-correctness calibration before any lyric field decision.
+
+### VRS-329 — Isolate Live Transcription Utterances
+
+Keep native decoder state from crossing utterance boundaries and gate the behavior with a two-clip replay.
+
+### VRS-331 — Tune and Validate Local Live Transcription on Service Audio
+
+Use consented, held-out rehearsal recordings and packaged-app measurements to tune local speech
+detection, endpointing and second-pass recognition.
 
 ### VRS-314 — Align English ASR Scheduling and Stabilization (Complete)
 

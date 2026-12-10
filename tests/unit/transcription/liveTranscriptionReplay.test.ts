@@ -23,10 +23,8 @@ const sampleMs = 1000 / AUDIO_SAMPLE_RATE
 const frameMs = AUDIO_FRAME_TARGET_SAMPLES * sampleMs
 const silenceMs = 2000
 
-function fixturePcm(): Int16Array {
-  const { samples, sampleRate } = decodeWavPcm16(
-    readFileSync(join(root, 'fixtures/speech/jfk.wav'))
-  )
+function fixturePcm(name = 'jfk.wav'): Int16Array {
+  const { samples, sampleRate } = decodeWavPcm16(readFileSync(join(root, 'fixtures/speech', name)))
   expect(sampleRate).toBe(AUDIO_SAMPLE_RATE)
   return floatToPcm16(samples)
 }
@@ -44,8 +42,11 @@ interface ReplayResult {
   secondClipStartMs: number
 }
 
-async function replay(mode: 'low-power' | 'balanced'): Promise<ReplayResult> {
-  const clip = fixturePcm()
+async function replay(
+  mode: 'low-power' | 'balanced',
+  firstClip = fixturePcm(),
+  secondClip = firstClip
+): Promise<ReplayResult> {
   const directory = mkdtempSync(join(tmpdir(), 'versai-transcription-replay-'))
   const engine = new SherpaZipformerEngine({ hotwordsDir: directory })
   const detector = new SileroVad()
@@ -72,9 +73,9 @@ async function replay(mode: 'low-power' | 'balanced'): Promise<ReplayResult> {
     if (next && !next.retrieval.committedText.startsWith(previous)) commitRewrites++
   })
   const gap = new Int16Array(silenceMs / sampleMs)
-  const total = new Int16Array(3 * gap.length + 2 * clip.length)
-  total.set(clip, gap.length)
-  total.set(clip, 2 * gap.length + clip.length)
+  const total = new Int16Array(3 * gap.length + firstClip.length + secondClip.length)
+  total.set(firstClip, gap.length)
+  total.set(secondClip, 2 * gap.length + firstClip.length)
   const originMs = 1_000_000
   try {
     await engine.start(defaultTranscriptionConfig({ performanceMode: mode }))
@@ -98,7 +99,7 @@ async function replay(mode: 'low-power' | 'balanced'): Promise<ReplayResult> {
       computeRatio,
       droppedFrames: gateway.getStats().droppedFrames,
       originMs,
-      secondClipStartMs: silenceMs * 2 + clip.length * sampleMs
+      secondClipStartMs: silenceMs * 2 + firstClip.length * sampleMs
     }
   } finally {
     await engine.stop()
@@ -148,6 +149,41 @@ it.each(['low-power', 'balanced'] as const)(
       computeRatio: run.computeRatio,
       frameMs
     })
+  },
+  30_000
+)
+
+it.each(['low-power', 'balanced'] as const)(
+  'keeps the same words with either clip order in %s mode',
+  async (mode) => {
+    const concord = fixturePcm('clip-order/concord.wav')
+    const hawkeye = fixturePcm('clip-order/hawkeye.wav')
+    const forward = await replay(mode, concord, hawkeye)
+    const reverse = await replay(mode, hawkeye, concord)
+
+    function wordsByClip(run: ReplayResult): [string, string] {
+      const first: string[] = []
+      const second: string[] = []
+      for (const event of run.finals) {
+        expect(event.capturedStartMs).toBeCloseTo(run.originMs + event.windowStartMs, 0)
+        expect(event.capturedEndMs).toBeCloseTo(run.originMs + event.windowEndMs, 0)
+        const clipStart =
+          event.windowEndMs < run.secondClipStartMs ? silenceMs : run.secondClipStartMs
+        const destination = clipStart === silenceMs ? first : second
+        expect(event.windowStartMs).toBeGreaterThanOrEqual(clipStart - 400)
+        destination.push(...tokenize(event.text))
+      }
+      return [first.join(' '), second.join(' ')]
+    }
+
+    const [concordForward, hawkeyeForward] = wordsByClip(forward)
+    const [hawkeyeReverse, concordReverse] = wordsByClip(reverse)
+    expect(concordForward).toBe(concordReverse)
+    expect(hawkeyeForward).toBe(hawkeyeReverse)
+    expect(concordForward).toMatch(/\btents$/)
+    expect(hawkeyeForward).toMatch(/\bincur$/)
+    expect(hawkeyeForward).not.toMatch(/\btents\b/)
+    expect(concordForward).not.toMatch(/\bincur\b/)
   },
   30_000
 )
