@@ -1,4 +1,8 @@
 import { existsSync } from 'node:fs'
+import type {
+  LyricFormattingProposal,
+  LyricSectionType
+} from '../../../shared/structuredGeneration/tasks/lyricFormatting'
 import { getTaskJsonSchema } from '../../../shared/structuredGeneration/taskJsonSchemas'
 import { StructuredGenerationError } from '../../../shared/structuredGeneration/errors'
 import type {
@@ -137,14 +141,26 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     const systemPrompt = request.prompt.system.startsWith('/no_think')
       ? request.prompt.system
       : `/no_think\n${request.prompt.system}`
+    const spanIds = extractInputSpanIds(request.input)
+    const useLyricBoundaries = request.taskId === 'lyric-formatting' && spanIds !== undefined
     const session = new mod.LlamaChatSession({
       contextSequence: sequence,
-      systemPrompt
+      systemPrompt: useLyricBoundaries
+        ? `${systemPrompt}\nFor each input line in order, output one boundary decision. A section type starts a section and slide, "slide" starts another slide in the same section, and "continue" keeps the line on the current slide.`
+        : systemPrompt
     })
 
     try {
       const sourceHash = extractInputSourceHash(request.input)
-      const schema = getTaskJsonSchema(request.taskId, sourceHash)
+      const input = request.input
+      const taxonomyIds =
+        input &&
+        typeof input === 'object' &&
+        'allowedTaxonomyIds' in input &&
+        Array.isArray(input.allowedTaxonomyIds)
+          ? input.allowedTaxonomyIds.filter((id): id is string => typeof id === 'string')
+          : undefined
+      const schema = getTaskJsonSchema(request.taskId, sourceHash, spanIds, taxonomyIds)
       const grammar = await llama.createGrammarForJsonSchema(schema)
       const raw = await session.prompt(request.prompt.user, {
         grammar,
@@ -153,7 +169,8 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
         maxTokens: request.maxOutputTokens,
         temperature: 0
       })
-      return raw.trim()
+      controller.signal.throwIfAborted()
+      return useLyricBoundaries ? expandLyricBoundaries(raw, spanIds) : raw.trim()
     } catch (error) {
       if (controller.signal.aborted) {
         const reason = controller.signal.reason
@@ -206,4 +223,41 @@ function extractInputSourceHash(input: unknown): string | undefined {
     if (typeof hash === 'string' && hash) return hash
   }
   return undefined
+}
+
+function extractInputSpanIds(input: unknown): string[] | undefined {
+  if (!input || typeof input !== 'object' || !('document' in input)) return undefined
+  const doc = input.document
+  if (!doc || typeof doc !== 'object' || !('atoms' in doc) || !Array.isArray(doc.atoms))
+    return undefined
+  const ids: string[] = []
+  for (const atom of doc.atoms) {
+    if (typeof atom?.id !== 'string') return undefined
+    ids.push(atom.id)
+  }
+  return ids
+}
+
+function expandLyricBoundaries(raw: string, spanIds: readonly string[]): string {
+  const { boundaries, ...envelope } = JSON.parse(raw)
+  if (!Array.isArray(boundaries) || boundaries.length !== spanIds.length) {
+    throw new Error('Expected one lyric formatting decision per source line')
+  }
+  const sections: LyricFormattingProposal['sections'] = []
+  for (const [index, boundary] of boundaries.entries()) {
+    if (boundary !== 'slide' && boundary !== 'continue') {
+      sections.push({
+        proposedType: boundary as LyricSectionType,
+        sourceSpanIds: [],
+        slides: [{ sourceSpanIds: [] }]
+      })
+    }
+    const section = sections[sections.length - 1]
+    if (!section) throw new Error('Expected the first lyric line to start a section')
+    if (boundary === 'slide') section.slides.push({ sourceSpanIds: [] })
+    const id = spanIds[index]!
+    section.sourceSpanIds.push(id)
+    section.slides[section.slides.length - 1]!.sourceSpanIds.push(id)
+  }
+  return JSON.stringify({ ...envelope, sections })
 }

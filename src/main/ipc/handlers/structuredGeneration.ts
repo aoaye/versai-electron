@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
+import { anomalyCandidatesSchema } from '../../structuredGeneration/inputParser'
 import { STRUCTURED_TASK_IDS } from '../../../shared/structuredGeneration/taskRegistry'
 import type { InferencePriority } from '../../../shared/structuredGeneration/types'
 import { wrapHandler } from '../wrapHandler'
@@ -31,7 +32,8 @@ const taskInputSchema = z.object({
     hash: z.string().optional(),
     atoms: z.array(sourceAtomSchema).min(1)
   }),
-  allowedTaxonomyIds: z.array(z.string().min(1)).optional()
+  allowedTaxonomyIds: z.array(z.string().min(1)).optional(),
+  ambiguousCandidates: anomalyCandidatesSchema.optional()
 })
 
 const prioritySchema = z.enum(['background', 'interactive', 'live-advisory'])

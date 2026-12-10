@@ -1,3 +1,8 @@
+import { z } from 'zod'
+import {
+  ANOMALY_CODES,
+  type AnomalyClassificationInput
+} from '../../shared/structuredGeneration/tasks/anomalyClassification'
 import { buildSourceDocument } from '../../shared/structuredGeneration/sourceSpans'
 import type { SourceAtom } from '../../shared/structuredGeneration/sourceSpans'
 import { StructuredGenerationError } from '../../shared/structuredGeneration/errors'
@@ -13,6 +18,14 @@ import {
   SERMON_TOPIC_TAXONOMY_IDS,
   TOPIC_UNCLASSIFIED
 } from '../../shared/serviceUnderstanding/topic/types'
+
+export const anomalyCandidatesSchema = z.array(
+  z.object({
+    code: z.enum(ANOMALY_CODES),
+    sourceSpanIds: z.array(z.string().min(1)),
+    hint: z.string()
+  })
+)
 
 function parseAtoms(raw: unknown): SourceAtom[] {
   if (!Array.isArray(raw) || raw.length === 0) {
@@ -38,6 +51,7 @@ export function parseStructuredTaskInput(
   raw: unknown
 ):
   | LyricFormattingInput
+  | AnomalyClassificationInput
   | TaxonomySuggestionInput
   | TopicConsolidationInput
   | FactExtractionInput
@@ -172,6 +186,14 @@ export function parseStructuredTaskInput(
     typeof docRecord.hash === 'string'
       ? { atoms, hash: docRecord.hash }
       : buildSourceDocument(atoms)
+
+  if (taskId === 'anomaly-classification' && input.ambiguousCandidates !== undefined) {
+    const candidates = anomalyCandidatesSchema.safeParse(input.ambiguousCandidates)
+    if (!candidates.success) {
+      throw new StructuredGenerationError('INVALID_INPUT', 'Invalid anomaly candidates')
+    }
+    return { document, ambiguousCandidates: candidates.data }
+  }
 
   if (taskId === 'taxonomy-suggestion') {
     const allowed = input.allowedTaxonomyIds
