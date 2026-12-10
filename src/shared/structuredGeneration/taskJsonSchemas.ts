@@ -17,39 +17,24 @@ function envelopeProperties(sourceHash?: string): Record<string, unknown> {
   }
 }
 
-function buildLyricFormattingSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+const sectionTypes = ['verse', 'chorus', 'bridge', 'tag', 'intro', 'outro', 'unknown'] as const
+
+// One boundary decision per line avoids generating the same IDs in multiple nested arrays.
+function buildLyricFormattingSchema(
+  sourceHash?: string,
+  sourceSpanIds?: readonly string[]
+): GbnfCompatibleJsonSchema {
+  const count = sourceSpanIds?.length ?? 0
   return {
     type: 'object',
     properties: {
       ...envelopeProperties(sourceHash),
-      sections: {
+      boundaries: {
         type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            proposedType: {
-              type: 'string',
-              enum: ['verse', 'chorus', 'bridge', 'tag', 'intro', 'outro', 'unknown']
-            },
-            label: { type: 'string' },
-            sourceSpanIds: { type: 'array', items: { type: 'string' } },
-            slides: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  sourceSpanIds: { type: 'array', items: { type: 'string' } },
-                  splitOffsets: { type: 'array', items: { type: 'integer' } }
-                },
-                required: ['sourceSpanIds'],
-                additionalProperties: false
-              }
-            },
-            repeatsDefinitionId: { type: 'string' }
-          },
-          required: ['proposedType', 'sourceSpanIds', 'slides'],
-          additionalProperties: false
-        }
+        prefixItems: count ? [{ enum: sectionTypes }] : [],
+        items: { enum: [...sectionTypes, 'slide', 'continue'] },
+        minItems: count,
+        maxItems: count
       },
       warnings: {
         type: 'array',
@@ -57,30 +42,42 @@ function buildLyricFormattingSchema(sourceHash?: string): GbnfCompatibleJsonSche
           type: 'object',
           properties: {
             code: { type: 'string' },
-            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            sourceSpanIds: {
+              type: 'array',
+              items: sourceSpanIds?.length ? { enum: sourceSpanIds } : { type: 'string' }
+            },
             explanation: { type: 'string' }
-          },
-          required: ['code', 'sourceSpanIds', 'explanation'],
-          additionalProperties: false
+          }
         }
       }
     },
-    required: ['schemaVersion', 'sourceHash', 'taskVersion', 'sections', 'warnings'],
     additionalProperties: false
   }
 }
 
-function buildSlideGroupingSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+function buildSlideGroupingSchema(
+  sourceHash?: string,
+  sourceSpanIds?: readonly string[]
+): GbnfCompatibleJsonSchema {
+  const bounds = sourceSpanIds
+    ? { minItems: Math.min(sourceSpanIds.length, 1), maxItems: sourceSpanIds.length }
+    : {}
+  const spanList = {
+    type: 'array',
+    ...bounds,
+    items: sourceSpanIds?.length ? { enum: sourceSpanIds } : { type: 'string' }
+  }
   return {
     type: 'object',
     properties: {
       ...envelopeProperties(sourceHash),
       groups: {
         type: 'array',
+        ...bounds,
         items: {
           type: 'object',
           properties: {
-            sourceSpanIds: { type: 'array', items: { type: 'string' } },
+            sourceSpanIds: spanList,
             rationale: { type: 'string' }
           },
           required: ['sourceSpanIds'],
@@ -140,19 +137,28 @@ function buildAnomalyClassificationSchema(sourceHash?: string): GbnfCompatibleJs
   }
 }
 
-function buildTaxonomySuggestionSchema(sourceHash?: string): GbnfCompatibleJsonSchema {
+function buildTaxonomySuggestionSchema(
+  sourceHash?: string,
+  allowedIds?: readonly string[],
+  spanIds?: readonly string[]
+): GbnfCompatibleJsonSchema {
   return {
     type: 'object',
     properties: {
       ...envelopeProperties(sourceHash),
       suggestions: {
         type: 'array',
+        ...(allowedIds ? { maxItems: allowedIds.length } : {}),
         items: {
           type: 'object',
           properties: {
-            taxonomyId: { type: 'string' },
+            taxonomyId: allowedIds?.length ? { enum: allowedIds } : { type: 'string' },
             confidence: { type: 'number' },
-            evidenceSpanIds: { type: 'array', items: { type: 'string' } },
+            evidenceSpanIds: {
+              type: 'array',
+              minItems: 1,
+              items: spanIds?.length ? { enum: spanIds } : { type: 'string' }
+            },
             explanation: { type: 'string' }
           },
           required: ['taxonomyId', 'confidence', 'evidenceSpanIds'],
@@ -183,17 +189,19 @@ const FALLBACK_OBJECT_SCHEMA: GbnfCompatibleJsonSchema = {
 
 export function getTaskJsonSchema(
   taskId: StructuredTaskId,
-  sourceHash?: string
+  sourceHash?: string,
+  sourceSpanIds?: readonly string[],
+  allowedTaxonomyIds?: readonly string[]
 ): GbnfCompatibleJsonSchema {
   switch (taskId) {
     case 'lyric-formatting':
-      return buildLyricFormattingSchema(sourceHash)
+      return buildLyricFormattingSchema(sourceHash, sourceSpanIds)
     case 'slide-grouping':
-      return buildSlideGroupingSchema(sourceHash)
+      return buildSlideGroupingSchema(sourceHash, sourceSpanIds)
     case 'anomaly-classification':
       return buildAnomalyClassificationSchema(sourceHash)
     case 'taxonomy-suggestion':
-      return buildTaxonomySuggestionSchema(sourceHash)
+      return buildTaxonomySuggestionSchema(sourceHash, allowedTaxonomyIds, sourceSpanIds)
     case 'transcript-display-polish':
       return buildTranscriptDisplayPolishSchema(sourceHash)
     default:

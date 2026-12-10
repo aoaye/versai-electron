@@ -45,7 +45,7 @@ export function buildLyricFormattingPrompt(input: LyricFormattingInput): Structu
   const lines = input.document.atoms.map((a) => `${a.id}: ${a.text}`).join('\n')
   return {
     system:
-      'You classify lyric structure only. Return JSON matching the schema with schemaVersion=1, taskVersion="1.0.0", and sourceHash matching the input. Reference every source span ID exactly once in monotonic order; do not rewrite text.',
+      'You classify lyric structure only. Return JSON matching the schema with schemaVersion=1, taskVersion="1.0.0", and sourceHash matching the input. Partition the input lines into sections in their original order. Inside each section, partition its sourceSpanIds into slides. Every line belongs to exactly one section and one slide. After the last line end the sections array. Do not rewrite text.',
     user: `Source hash: ${input.document.hash}\nAtoms:\n${lines}`
   }
 }
