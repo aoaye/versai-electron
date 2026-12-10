@@ -25,11 +25,14 @@ export class WhisperOnlyReplayEngine implements TranscriptionEngine {
   private startMs = 0
   private capturedStartMs?: number
   private utteranceId = ''
-  private lastText = ''
+  private result = { text: '' }
   private revision = 0
+  private pending?: Promise<void>
 
   constructor(
-    private readonly decoder: Pick<WhisperSecondPassFinalizer, 'isAvailable' | 'transcribe'>,
+    private readonly decoder: Pick<WhisperSecondPassFinalizer, 'isAvailable'> & {
+      transcribe(pcm: Float32Array): string | Promise<string>
+    },
     private readonly hopMs: number
   ) {
     this.hopSamples = Math.round((AUDIO_SAMPLE_RATE * hopMs) / 1000)
@@ -71,7 +74,7 @@ export class WhisperOnlyReplayEngine implements TranscriptionEngine {
   resetBuffer(): void {
     this.samples = 0
     this.decodedSamples = 0
-    this.lastText = ''
+    this.result = { text: '' }
     this.revision = 0
   }
 
@@ -84,34 +87,62 @@ export class WhisperOnlyReplayEngine implements TranscriptionEngine {
     this.resetBuffer()
   }
 
+  hasPendingDecode(): boolean {
+    return this.pending !== undefined
+  }
+
+  /** Wait for external decoder work before advancing the replay clock. */
+  async flush(): Promise<void> {
+    const pending = this.pending
+    this.pending = undefined
+    await pending
+  }
+
   private decode(kind: 'partial' | 'final'): void {
-    const text =
-      this.decodedSamples === this.samples
-        ? this.lastText
-        : this.decoder.transcribe(this.window.subarray(0, this.samples))
-    this.decodedSamples = this.samples
-    if (kind === 'partial' && text === this.lastText) return
-    this.lastText = text
+    const cached = this.decodedSamples === this.samples
+    const pcm = cached ? undefined : this.window.subarray(0, this.samples)
     const durationMs = (1000 * this.samples) / AUDIO_SAMPLE_RATE
     const endMs = this.startMs + durationMs
-    for (const listener of this.listeners) {
-      listener({
-        text,
-        kind,
-        utteranceId: this.utteranceId,
-        revision: ++this.revision,
-        capturedStartMs: this.capturedStartMs,
-        capturedEndMs:
-          this.capturedStartMs === undefined ? undefined : this.capturedStartMs + durationMs,
-        audioTimeMs: endMs,
-        wallTimeMs: Date.now(),
-        backendId: this.id,
-        profileId: `${this.id}-${this.hopMs}`,
-        hypothesisContract: 'streaming-incremental',
-        windowStartMs: this.startMs,
-        windowEndMs: endMs,
-        hopMs: this.hopMs
+    const utteranceId = this.utteranceId
+    const windowStartMs = this.startMs
+    const capturedStartMs = this.capturedStartMs
+    const revision = ++this.revision
+    const result = this.result
+    this.decodedSamples = this.samples
+
+    const publish = (text: string): void => {
+      if (kind === 'partial' && text === result.text) return
+      result.text = text
+      for (const listener of this.listeners) {
+        listener({
+          text,
+          kind,
+          utteranceId,
+          revision,
+          capturedStartMs,
+          capturedEndMs: capturedStartMs === undefined ? undefined : capturedStartMs + durationMs,
+          audioTimeMs: endMs,
+          wallTimeMs: Date.now(),
+          backendId: this.id,
+          profileId: `${this.id}-${this.hopMs}`,
+          hypothesisContract: 'streaming-incremental',
+          windowStartMs,
+          windowEndMs: endMs,
+          hopMs: this.hopMs
+        })
+      }
+    }
+
+    if (this.pending) {
+      // The final may be queued in the same frame as the partial at a VAD boundary.
+      const copy = pcm?.slice()
+      this.pending = this.pending.then(async () => {
+        publish(copy ? await this.decoder.transcribe(copy) : result.text)
       })
+    } else {
+      const decoded = pcm ? this.decoder.transcribe(pcm) : result.text
+      if (typeof decoded === 'string') publish(decoded)
+      else this.pending = decoded.then(publish)
     }
   }
 }

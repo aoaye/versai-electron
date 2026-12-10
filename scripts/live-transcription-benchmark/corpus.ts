@@ -23,6 +23,7 @@ import {
   defaultTranscriptionConfig,
   type TranscriptionEngine
 } from '../../src/shared/transcription'
+import { tryCreateWhisperCppBackend } from '../transcribe-spike/src/runtimes/whisperCpp'
 import { decodeWavPcm16 } from '../transcribe-spike/src/wav'
 import { sequenceErrorRate, tokenize } from '../transcribe-spike/src/wer'
 import { scoreCriticalSpans, scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
@@ -224,6 +225,8 @@ async function replay(
       simulatedStartMs = Math.max(frameEndMs, simulatedFinishMs)
       frameStarted = performance.now()
       gateway.pushFrame(frame, 1_000_000 + frameEndMs)
+      if (engine instanceof WhisperOnlyReplayEngine && engine.hasPendingDecode())
+        await engine.flush()
       const frameWorkMs = performance.now() - frameStarted
       simulatedFinishMs = simulatedStartMs + frameWorkMs
       maxFrameWorkMs = Math.max(maxFrameWorkMs, frameWorkMs)
@@ -231,6 +234,7 @@ async function replay(
     simulatedStartMs = Math.max(frameEndMs, simulatedFinishMs)
     frameStarted = performance.now()
     engine.notifySpeechEnd?.()
+    if (engine instanceof WhisperOnlyReplayEngine && engine.hasPendingDecode()) await engine.flush()
   } finally {
     removeEnd()
     removeHypothesis()
@@ -435,11 +439,19 @@ async function main(): Promise<void> {
       stages: { type: 'boolean' },
       'whisper-only': { type: 'boolean' },
       'whisper-small-en': { type: 'string' },
-      'whisper-small-final-only': { type: 'boolean' }
+      'whisper-small-final-only': { type: 'boolean' },
+      'whisper-cpp-server': { type: 'string' },
+      'whisper-cpp-model': { type: 'string' },
+      'whisper-cpp-context': { type: 'string', multiple: true },
+      'whisper-cpp-threads': { type: 'string', default: '4' },
+      'whisper-cpp-hop': { type: 'string', default: '2000' }
     }
   })
   if (!values.manifest || !values.out)
     throw new Error('Provide --manifest <manifest.jsonl> --out <report.json>')
+  if (Boolean(values['whisper-cpp-server']) !== Boolean(values['whisper-cpp-model'])) {
+    throw new Error('Provide both --whisper-cpp-server and --whisper-cpp-model')
+  }
   if (values['whisper-small-final-only'] && !values['whisper-small-en']) {
     throw new Error('--whisper-small-final-only requires --whisper-small-en')
   }
@@ -478,6 +490,49 @@ async function main(): Promise<void> {
           false,
           new WhisperOnlyReplayEngine(decoder, hopMs)
         )
+    }
+    const sidecarResources: Record<string, { modelBytes: number; peakRssBytes?: number }> = {}
+    if (values['whisper-cpp-server'] && values['whisper-cpp-model']) {
+      const threads = Number(values['whisper-cpp-threads'])
+      const hopMs = Number(values['whisper-cpp-hop'])
+      if (!Number.isInteger(threads) || threads < 1)
+        throw new Error('Invalid whisper.cpp thread count')
+      for (const setting of values['whisper-cpp-context'] ?? ['default', '768']) {
+        const context = setting === 'default' ? 'default' : Number(setting)
+        if (
+          context !== 'default' &&
+          (!Number.isInteger(context) || context < 1 || context > 1500)
+        ) {
+          throw new Error(`Invalid whisper.cpp audio context ${setting}`)
+        }
+        const { backend, notes, modelDownloadBytes, peakRssBytes } =
+          await tryCreateWhisperCppBackend('benchmark', context, {
+            serverPath: resolve(values['whisper-cpp-server']),
+            modelPath: resolve(values['whisper-cpp-model']),
+            threads
+          })
+        if (!backend) throw new Error(notes.join('\n'))
+        try {
+          const decoder = {
+            isAvailable: () => true,
+            transcribe: (pcm: Float32Array) => backend.transcribeWindow(pcm, AUDIO_SAMPLE_RATE)
+          }
+          const runId = `whisper-cpp-only-${hopMs}ms-ac-${setting}`
+          runs[runId] = await english(
+            englishClips,
+            'balanced',
+            temp,
+            false,
+            new WhisperOnlyReplayEngine(decoder, hopMs)
+          )
+          sidecarResources[runId] = {
+            modelBytes: modelDownloadBytes,
+            peakRssBytes: peakRssBytes?.()
+          }
+        } finally {
+          await backend.stop()
+        }
+      }
     }
     if (values.stages) {
       runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)
@@ -533,7 +588,7 @@ async function main(): Promise<void> {
           runs: Object.fromEntries(
             Object.entries(runs).map(([id, rows]) => [
               id,
-              { summary: summarize(rows), clips: rows }
+              { summary: summarize(rows), clips: rows, sidecarResources: sidecarResources[id] }
             ])
           )
         },

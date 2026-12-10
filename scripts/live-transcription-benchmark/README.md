@@ -88,3 +88,27 @@ These estimates add measured synchronous processing and simulated backlog to the
 capture clock. They exclude IPC, renderer paint and the suggestion engine.
 A missing prefix or reference is counted separately from latency percentiles.
 Use real-time rehearsal playback and packaged-app measurements before selecting a backend.
+
+## whisper.cpp sidecar comparison
+
+Build `whisper-server` from a pinned [whisper.cpp release](https://github.com/ggml-org/whisper.cpp/releases)
+and use the matching English GGML weights. Pass its path and the model path to the
+same corpus run to compare the sidecar with the desktop profiles.
+
+```sh
+scripts/transcribe-spike/node_modules/.bin/tsx scripts/live-transcription-benchmark/corpus.ts \
+  --manifest /path/to/manifest.jsonl --out /path/to/report.json --gate \
+  --whisper-only --whisper-cpp-server /path/to/whisper-server \
+  --whisper-cpp-model /path/to/ggml-tiny.en.bin \
+  --whisper-cpp-context default --whisper-cpp-context 768 \
+  --whisper-cpp-threads 4 --whisper-cpp-hop 2000
+```
+
+The benchmark starts one CPU-only child per configuration and sends WAV windows
+over loopback. It includes HTTP, audio encoding and decode time in replay timing.
+Linux reports peak resident memory for the sidecar process and model size.
+The benchmark waits for each decode to estimate backlog under serial processing.
+Run the same manifest with a 12000 ms hop to measure boundary-only decoding.
+A production sidecar would need per-platform builds and lifecycle tests. Local
+HTTP is the benchmark transport. A production helper can accept PCM via pipes
+without exposing a listener or needing the Electron native addon ABI.

@@ -1,7 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { once } from 'node:events'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { dirname, join } from 'node:path'
 import type { TranscriptionBackend } from '../schema'
 import { encodeWavPcm16 } from '../wav'
 
@@ -10,16 +11,14 @@ export interface WhisperCppLoadResult {
   packagingCost: string[]
   notes: string[]
   modelDownloadBytes: number
+  peakRssBytes?: () => number | undefined
 }
 
 export function whisperCppPackagingCost(): string[] {
   return [
-    'Native addon must be rebuilt for Electron ABI (electron-rebuild / electron-builder install-app-deps).',
-    'Per-platform prebuilds required (win/mac/linux × x64/arm64) or compile-from-source on first run.',
-    'electron-builder.yml currently sets npmRebuild: false; a whisper.cpp addon would need asarUnpack and a dedicated rebuild step, independent of better-sqlite3.',
-    'Model files (ggml) must ship as extraResources, not inside asar.',
-    'audio_ctx is whisper_full_params / whisper-cli -ac; the spike measures it on a persistent whisper-server started with -ac, not via nodejs-whisper.',
-    'nodejs-whisper is file-oriented and fights @huggingface/transformers in the same node_modules; this spike uses the official whisper-server binary instead, loaded once per config.'
+    'A standalone sidecar needs per-platform binaries and native dependencies outside asar.',
+    'An in-process Node addon also needs Electron-compatible builds and native library unpacking.',
+    'GGML weights can be distributed as extraResources or downloaded as a checksummed optional model.'
   ]
 }
 
@@ -58,38 +57,59 @@ function wait(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
+interface WhisperCppOptions {
+  serverPath?: string
+  modelPath?: string
+  threads?: number
+}
+
+async function loopbackPort(): Promise<number> {
+  const socket = createServer()
+  return new Promise((resolve, reject) => {
+    socket.once('error', reject)
+    socket.listen(0, '127.0.0.1', () => {
+      const address = socket.address()
+      socket.close((error) => {
+        if (error || !address || typeof address === 'string') reject(error ?? new Error('No port'))
+        else resolve(address.port)
+      })
+    })
+  })
+}
+
 /**
  * Persistent whisper.cpp adapter: one whisper-server process per config (model
  * loaded once), windowed PCM posted as WAV. Not a CLI subprocess per segment.
  */
 export async function tryCreateWhisperCppBackend(
   modelId: string,
-  audioCtx: number | 'default'
+  audioCtx: number | 'default',
+  options: WhisperCppOptions = {}
 ): Promise<WhisperCppLoadResult> {
   const notes: string[] = []
   const packagingCost = whisperCppPackagingCost()
   const spikeRoot = spikeRootFromModule()
   const vendor = resolveWhisperVendorDir(spikeRoot)
-  const modelPath = resolveWhisperModelPath(spikeRoot, modelId)
-  if (!vendor || !modelPath) {
+  const modelPath = options.modelPath ?? resolveWhisperModelPath(spikeRoot, modelId)
+  const serverPath = options.serverPath ?? (vendor ? join(vendor, 'whisper-server') : null)
+  if (!serverPath || !modelPath || !existsSync(serverPath) || !existsSync(modelPath)) {
     notes.push(
-      `whisper.cpp node binding unavailable (Cannot find package 'nodejs-whisper'). Official whisper-server/model missing (vendor=${vendor ?? 'none'} model=${modelPath ?? modelId}).`
+      `whisper-server or model missing (server=${serverPath ?? 'none'} model=${modelPath ?? modelId}).`
     )
     notes.push(`audio_ctx requested=${String(audioCtx)} — cannot apply without the C API / server.`)
     return { backend: null, packagingCost, notes, modelDownloadBytes: 0 }
   }
 
-  const serverPath = join(vendor, 'whisper-server')
-  const port = 19000 + (process.pid % 800)
-  const tmpDir = join(tmpdir(), `vrs-134-whisper-${process.pid}`)
-  mkdirSync(tmpDir, { recursive: true })
+  let port: number
   let child: ChildProcess | null = null
-  let seq = 0
+  let startupError: string | undefined
+  let stderr = ''
   const modelDownloadBytes = statSync(modelPath).size
 
   const backend: TranscriptionBackend = {
     id: `whisper-cpp:${modelId}:ac=${String(audioCtx)}`,
     async load(): Promise<void> {
+      port = await loopbackPort()
       const args = [
         '-m',
         modelPath,
@@ -102,15 +122,22 @@ export async function tryCreateWhisperCppBackend(
         '--no-gpu',
         '-nt'
       ]
+      if (options.threads) args.push('--threads', String(options.threads))
       if (audioCtx !== 'default') {
         args.push('--audio-ctx', String(audioCtx))
       }
       child = spawn(serverPath, args, {
         env: {
           ...process.env,
-          LD_LIBRARY_PATH: `${vendor}${process.env.LD_LIBRARY_PATH ? `:${process.env.LD_LIBRARY_PATH}` : ''}`
+          LD_LIBRARY_PATH: `${dirname(serverPath)}${process.env.LD_LIBRARY_PATH ? `:${process.env.LD_LIBRARY_PATH}` : ''}`
         },
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['ignore', 'ignore', 'pipe']
+      })
+      child.stderr?.on('data', (data) => {
+        stderr = (stderr + String(data)).slice(-3000)
+      })
+      child.once('error', (error) => {
+        startupError = error.message
       })
       notes.push(
         `Started persistent whisper-server pid=${String(child.pid)} port=${String(port)} audio_ctx=${String(audioCtx)}`
@@ -118,11 +145,8 @@ export async function tryCreateWhisperCppBackend(
       const deadline = Date.now() + 30_000
       let lastErr = 'timeout waiting for whisper-server'
       while (Date.now() < deadline) {
-        try {
-          const res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(500) })
-          void res
-        } catch {
-          /* server may 404 once up; try inference */
+        if (startupError || child.exitCode !== null || child.signalCode !== null) {
+          throw new Error(startupError ?? `whisper-server exited: ${stderr.trim()}`)
         }
         try {
           const silence = encodeWavPcm16(new Float32Array(1600))
@@ -147,46 +171,51 @@ export async function tryCreateWhisperCppBackend(
       throw new Error(`whisper-server failed to become ready: ${lastErr}`)
     },
     async transcribeWindow(pcm, sampleRate): Promise<string> {
-      seq += 1
-      const wavPath = join(tmpDir, `window-${String(seq)}.wav`)
       const wav = encodeWavPcm16(pcm, sampleRate)
-      writeFileSync(wavPath, wav)
-      try {
-        const form = new FormData()
-        form.append('file', new Blob([new Uint8Array(wav)]), 'window.wav')
-        form.append('response_format', 'json')
-        const infer = await fetch(`http://127.0.0.1:${port}/inference`, {
-          method: 'POST',
-          body: form,
-          signal: AbortSignal.timeout(60_000)
-        })
-        if (!infer.ok) {
-          notes.push(`whisper-server inference HTTP ${String(infer.status)}`)
-          return ''
-        }
-        return parseWhisperServerText(await infer.json())
-      } finally {
-        if (existsSync(wavPath)) unlinkSync(wavPath)
-      }
+      const form = new FormData()
+      form.append('file', new Blob([new Uint8Array(wav)]), 'window.wav')
+      form.append('response_format', 'json')
+      const infer = await fetch(`http://127.0.0.1:${port}/inference`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(60_000)
+      })
+      if (!infer.ok)
+        throw new Error(`whisper-server inference HTTP ${infer.status}: ${stderr.trim()}`)
+      return parseWhisperServerText(await infer.json())
     },
     async stop(): Promise<void> {
-      if (!child) return
-      child.kill('SIGTERM')
-      await wait(200)
-      if (child.exitCode === null && child.pid) {
-        try {
-          process.kill(child.pid, 'SIGKILL')
-        } catch {
-          /* already gone */
-        }
-      }
+      const process = child
       child = null
+      if (!process?.pid || process.exitCode !== null || process.signalCode !== null) return
+      const exited = once(process, 'exit')
+      process.kill('SIGTERM')
+      await Promise.race([exited, wait(500)])
+      if (process.exitCode === null && process.signalCode === null) {
+        process.kill('SIGKILL')
+        await exited
+      }
     }
   }
 
   try {
     await backend.load()
-    return { backend, packagingCost, notes, modelDownloadBytes }
+    return {
+      backend,
+      packagingCost,
+      notes,
+      modelDownloadBytes,
+      peakRssBytes: () => {
+        if (process.platform !== 'linux' || !child?.pid) return undefined
+        try {
+          const status = readFileSync(`/proc/${child.pid}/status`, 'utf8')
+          const match = /^VmHWM:\s+(\d+) kB$/m.exec(status)
+          return match ? Number(match[1]) * 1024 : undefined
+        } catch {
+          return undefined
+        }
+      }
+    }
   } catch (err) {
     notes.push(err instanceof Error ? err.message : String(err))
     await backend.stop()

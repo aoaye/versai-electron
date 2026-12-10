@@ -53,3 +53,22 @@ it('preserves audio after a capped window', async () => {
     { text: 'heard 16000 samples', windowStartMs: 12100, windowEndMs: 13100 }
   ])
 })
+
+it('waits for a sidecar partial before reusing its result for a final in the same frame', async () => {
+  const transcribe = jest.fn(async () => 'a deferred result')
+  const engine = new WhisperOnlyReplayEngine({ isAvailable: () => true, transcribe }, 1000)
+  const events: TranscriptionHypothesis[] = []
+  engine.onHypothesis((event) => events.push(event))
+  await engine.start()
+
+  engine.pushAudio(new Float32Array(AUDIO_SAMPLE_RATE), { audioStartMs: 200 })
+  engine.notifySpeechEnd()
+  expect(events).toHaveLength(0)
+  await engine.flush()
+  expect(transcribe).toHaveBeenCalledTimes(1)
+  expect(events.map(({ kind, text }) => [kind, text])).toEqual([
+    ['partial', 'a deferred result'],
+    ['final', 'a deferred result']
+  ])
+  expect(events[1].utteranceId).toBe(events[0].utteranceId)
+})
