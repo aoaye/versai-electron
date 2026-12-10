@@ -39,7 +39,6 @@ describe('SherpaZipformerEngine', () => {
       isReady: jest.fn(() => false),
       decode: jest.fn(),
       isEndpoint: jest.fn(() => endpoint),
-      reset: jest.fn(),
       getResult: jest.fn(() => ({ text: resultText }))
     }
     const fakeSherpa = {
@@ -82,7 +81,11 @@ describe('SherpaZipformerEngine', () => {
     engine.pushAudio(new Float32Array(1600))
     expect(emitted[1]?.kind).toBe('final')
     expect(emitted[1]?.text.toLowerCase()).toBe('in the book of habakkuk')
-    expect(fakeRecognizer.reset).toHaveBeenCalledWith(fakeStream)
+    expect(fakeRecognizer.createStream).toHaveBeenCalledTimes(2)
+    expect(fakeStream.inputFinished).toHaveBeenCalledTimes(1)
+    engine.notifySpeechEnd()
+    expect(fakeStream.inputFinished).toHaveBeenCalledTimes(1)
+    expect(emitted).toHaveLength(2)
 
     // Same hotwords context skips recognizer rebuild; new context triggers rebuild
     await engine.updateContext({ vocabulary: [] })
@@ -160,7 +163,6 @@ describe('SherpaZipformerEngine', () => {
       isReady: jest.fn(() => false),
       decode: jest.fn(),
       isEndpoint: jest.fn(() => endpoint),
-      reset: jest.fn(),
       getResult: jest.fn(() => ({ text: resultText }))
     }
     const fakeSherpa = { OnlineRecognizer: jest.fn(() => fakeRecognizer) }

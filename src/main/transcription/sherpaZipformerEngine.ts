@@ -34,7 +34,6 @@ interface SherpaOnlineRecognizer {
   isReady(stream: SherpaOnlineStream): boolean
   decode(stream: SherpaOnlineStream): void
   isEndpoint(stream: SherpaOnlineStream): boolean
-  reset(stream: SherpaOnlineStream): void
   getResult(stream: SherpaOnlineStream): { text?: string }
 }
 
@@ -50,6 +49,8 @@ export interface SherpaZipformerEngineOptions {
   punctuation?: OnlinePunctuationService
   secondPass?: WhisperSecondPassFinalizer
 }
+
+const ZIPFORMER_FINAL_PADDING_MS = 640
 
 const DEFAULT_BOOK_NAMES = [
   'Genesis',
@@ -259,14 +260,13 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
       this.recognizer.decode(this.stream)
     }
 
-    const result = this.recognizer.getResult(this.stream)
-    const text = formatTranscriptCase(result.text ?? '')
-
     if (this.recognizer.isEndpoint(this.stream)) {
-      this.finishUtterance(text)
+      this.notifySpeechEnd()
       return
     }
 
+    const result = this.recognizer.getResult(this.stream)
+    const text = formatTranscriptCase(result.text ?? '')
     if (text && text !== this.lastPartial) {
       this.lastPartial = text
       this.emit('partial', text)
@@ -274,7 +274,14 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   notifySpeechEnd(): void {
-    if (!this.running || !this.recognizer || !this.stream) return
+    if (!this.running || !this.recognizer || !this.stream || !this.segmentOpen) return
+    const sampleRate = this.config.sampleRate || AUDIO_SAMPLE_RATE
+    // Supply right context to the streaming encoder without extending the captured interval.
+    this.stream.acceptWaveform({
+      sampleRate,
+      samples: new Float32Array(Math.round((sampleRate * ZIPFORMER_FINAL_PADDING_MS) / 1000))
+    })
+    this.stream.inputFinished()
     while (this.recognizer.isReady(this.stream)) {
       this.recognizer.decode(this.stream)
     }
@@ -291,13 +298,14 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     this.clearSegmentBuffer()
     this.segmentOpen = false
     if (!this.recognizer || !this.stream) return
-    this.recognizer.reset(this.stream)
     this.lastPartial = ''
     this.segmentStartMs = this.audioTimeMs
     if (this.contextPending) {
       this.contextPending = false
       this.allowlist = this.buildAllowlist()
       this.rebuildRecognizer(this.activeContext)
+    } else {
+      this.stream = this.recognizer.createStream()
     }
   }
 
