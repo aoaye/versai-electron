@@ -94,6 +94,8 @@ interface ClipResult extends Measure {
   firstTextMs?: number
   firstUsefulMs?: number
   referenceWordCount?: number
+  firstWordCorrect?: boolean
+  lastWordCorrect?: boolean
   firstCorrectPrefixMs?: number
   firstCorrectScriptureMs?: number
   parsedReferenceMatches?: number
@@ -312,6 +314,8 @@ async function replay(
   }
   const computeMs = paced ? frameWorkTotalMs : performance.now() - started
   const text = stabilizer.getSnapshot().retrieval.committedText
+  const referenceWords = tokenize(clip.reference)
+  const committedWords = tokenize(text)
   const parsedReferences = expectedReferences.size ? [...verseReferences(text)] : []
   const scoreStage = (candidate: string): EnglishTextScore =>
     scoreEnglishText(clip.reference, candidate, clip.critical_spans)
@@ -332,7 +336,11 @@ async function replay(
     computeMs,
     firstTextMs,
     firstUsefulMs,
-    referenceWordCount: tokenize(clip.reference).length,
+    referenceWordCount: referenceWords.length,
+    firstWordCorrect: referenceWords.length ? referenceWords[0] === committedWords[0] : undefined,
+    lastWordCorrect: referenceWords.length
+      ? referenceWords.at(-1) === committedWords.at(-1)
+      : undefined,
     firstCorrectPrefixMs,
     firstCorrectScriptureMs,
     expectedParsedReferences: expectedReferences.size || undefined,
@@ -369,7 +377,8 @@ async function english(
   hotwordsDir: string,
   trace = false,
   replayEngine?: TranscriptionEngine,
-  paced = false
+  paced = false,
+  capture: { continuous?: boolean; preRollMs?: number; minSilenceMs?: number } = {}
 ): Promise<ClipResult[]> {
   const utterances: ZipformerFinalizationTrace[] = []
   const engine =
@@ -378,7 +387,8 @@ async function english(
       hotwordsDir,
       onFinalization: trace ? (utterance) => utterances.push(utterance) : undefined
     })
-  const vad = new VadPipeline({ detector: new SileroVad() })
+  const vad = new VadPipeline({ detector: new SileroVad(), preRollMs: capture.preRollMs })
+  vad.configure({ enabled: !capture.continuous, minSilenceMs: capture.minSilenceMs })
   const gateway = new AudioCaptureGateway()
   gateway.setConsumer(vad.consumeFrame)
   vad.subscribePcm((pcm, timing) => engine.pushAudio(pcm16ToFloat32(pcm), timing))
@@ -543,6 +553,11 @@ async function main(): Promise<void> {
       paced: { type: 'boolean' },
       'skip-baselines': { type: 'boolean' },
       'streaming-model': { type: 'string', multiple: true },
+      'streaming-beam': { type: 'string' },
+      'streaming-hotwords': { type: 'string' },
+      'streaming-continuous': { type: 'boolean' },
+      'streaming-preroll-ms': { type: 'string' },
+      'streaming-silence-ms': { type: 'string' },
       'streaming-threads': { type: 'string', default: '2' }
     }
   })
@@ -559,9 +574,12 @@ async function main(): Promise<void> {
   if (values['hybrid-deadline'] && !values['whisper-cpp-server']) {
     throw new Error('--hybrid-deadline requires --whisper-cpp-server and --whisper-cpp-model')
   }
+  if (values['streaming-hotwords'] && !values['streaming-beam'])
+    throw new Error('--streaming-hotwords requires --streaming-beam')
   const { clips, sha256 } = loadCorpus(values.manifest)
   const englishClips = clips.filter(({ language }) => /^en(?:-|$)/.test(language))
-  if (!englishClips.length) throw new Error('Manifest has no English-only clips for Zipformer')
+  if (!englishClips.length && (!values['skip-baselines'] || !values['whisper-base']))
+    throw new Error('Provide English clips or select --skip-baselines with --whisper-base')
   const temp = mkdtempSync(join(tmpdir(), 'versai-corpus-'))
   try {
     const runs: Record<string, ClipResult[]> = {}
@@ -670,13 +688,35 @@ async function main(): Promise<void> {
       const threads = Number(values['streaming-threads'])
       if (!Number.isInteger(threads) || threads < 1)
         throw new Error('Invalid streaming thread count')
+      const readInteger = (
+        flag: 'streaming-preroll-ms' | 'streaming-silence-ms' | 'streaming-beam',
+        min: number
+      ): number | undefined => {
+        const value = values[flag]
+        if (value === undefined) return undefined
+        const number = Number(value)
+        if (!value.trim() || !Number.isSafeInteger(number) || number < min)
+          throw new Error(`Invalid --${flag}`)
+        return number
+      }
+      const preRollMs = readInteger('streaming-preroll-ms', 0)
+      const minSilenceMs = readInteger('streaming-silence-ms', 1)
+      const beam = readInteger('streaming-beam', 2)
+      const continuous = values['streaming-continuous']
       runs[id] = await english(
         englishClips,
         'low-power',
         temp,
         false,
-        new StreamingCandidate(id, modelDir, threads),
-        values.paced
+        new StreamingCandidate(
+          id,
+          modelDir,
+          threads,
+          beam,
+          values['streaming-hotwords'] ? resolve(values['streaming-hotwords']) : undefined
+        ),
+        values.paced,
+        { continuous, preRollMs, minSilenceMs }
       )
     }
     if (values.stages) {
@@ -725,6 +765,19 @@ async function main(): Promise<void> {
           schemaVersion: 1,
           manifestSha256: sha256,
           paced: values.paced === true,
+          streamingExperiment: values['streaming-model']?.length
+            ? {
+                continuous: values['streaming-continuous'] === true,
+                preRollMs: values['streaming-preroll-ms'],
+                minSilenceMs: values['streaming-silence-ms'],
+                beam: values['streaming-beam'],
+                hotwordsSha256: values['streaming-hotwords']
+                  ? createHash('sha256')
+                      .update(readFileSync(values['streaming-hotwords']))
+                      .digest('hex')
+                  : undefined
+              }
+            : undefined,
           maxProcessRssBytes: process.resourceUsage().maxRSS * 1024,
           platform: process.platform,
           arch: process.arch,

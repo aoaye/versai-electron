@@ -138,3 +138,24 @@ verse IDs produced by the English embedded reference parser. The parser figures
 cover annotated verse-level references. They measure transcript evidence
 available to the suggestion engine. Renderer paint and accepted suggestion
 cards require an Electron replay.
+
+## Streaming capture and decoding comparisons
+
+Use `--skip-baselines --streaming-model <model-directory>` to replay the same
+manifest under one streaming configuration at a time. The default uses the Silero
+gate and greedy decoding.
+
+- `--streaming-continuous` feeds the complete clip through the PCM gateway and
+  finalizes at the known clip boundary. Use it to diagnose clipping and lost context.
+  Compare live endpoint behavior with the gated variants.
+- `--streaming-preroll-ms 500` and `--streaming-silence-ms 450` change the onset
+  buffer and silence threshold independently.
+- `--streaming-beam 4` uses modified beam search. Add `--streaming-hotwords <file>`
+  with one phrase per line, expressed as space-separated model tokens. Include
+  distractor terms when evaluating how often contextual bias inserts unheard words.
+
+Compare matched clip IDs and report first and last committed word accuracy alongside
+WER. Continuous and gated variants use different endpoint information, so inspect
+boundary errors and false text on silence before comparing latency. Run the fixed and
+automatic offline multilingual lanes without English profiles using
+`--skip-baselines --whisper-base <model-directory>`.

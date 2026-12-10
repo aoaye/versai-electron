@@ -35,7 +35,9 @@ export class StreamingCandidate implements TranscriptionEngine {
   constructor(
     readonly id: string,
     private readonly modelDir: string,
-    private readonly threads: number
+    private readonly threads: number,
+    private readonly beam?: number,
+    private readonly hotwordsFile?: string
   ) {}
 
   async start(): Promise<void> {
@@ -55,7 +57,9 @@ export class StreamingCandidate implements TranscriptionEngine {
         provider: 'cpu',
         numThreads: this.threads
       },
-      decodingMethod: 'greedy_search',
+      decodingMethod: this.beam ? 'modified_beam_search' : 'greedy_search',
+      maxActivePaths: this.beam ?? 4,
+      hotwordsFile: this.hotwordsFile ?? '',
       enableEndpoint: false
     })
     this.resetBuffer()
