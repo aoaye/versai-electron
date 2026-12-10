@@ -14,6 +14,8 @@ An Electron application with React and TypeScript
 $ npm install
 ```
 
+The bundled scripture search model runs on the CPU. On Linux, the default install skips the additional ONNX CUDA download. To request the CUDA 12 provider, run `ONNXRUNTIME_NODE_INSTALL_CUDA=v12 npm install`. To verify the bundled model offline, run `node scripts/verify-bundled-embeddings.mjs`.
+
 ### Development
 
 ```bash
