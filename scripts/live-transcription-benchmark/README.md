@@ -112,3 +112,29 @@ Run the same manifest with a 12000 ms hop to measure boundary-only decoding.
 A production sidecar would need per-platform builds and lifecycle tests. Local
 HTTP is the benchmark transport. A production helper can accept PCM via pipes
 without exposing a listener or needing the Electron native addon ABI.
+
+## Deadline and native streaming comparisons
+
+Use repeatable `--hybrid-deadline 400 --hybrid-deadline 800` flags with the
+whisper.cpp server and model. The replay runs Zipformer for partials and sends
+each complete utterance to the sidecar. A deadline of zero waits for the sidecar
+and provides an accuracy comparison. A timed-out job falls back to the Zipformer
+text. A still-busy sidecar skips new work. The report counts accepted refinements,
+deadlines, busy skips and helper errors.
+
+Use `--paced` to feed PCM on the capture clock and let asynchronous refinements
+overlap with capture. Paced compute counts synchronous frame work. Hybrid inference
+elapsed times are reported separately. Use `--skip-baselines` to rerun one
+candidate without loading the other models. Run one native model per invocation
+on memory-constrained machines.
+
+Use repeatable `--streaming-model /path/to/560ms-export` flags for the Sherpa NeMo
+exports with `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx` and
+`tokens.txt`. A Vulkan build can use `--whisper-cpp-gpu`. Confirm device
+selection separately on the test machine.
+
+Reference scoring includes complete normalized scripture spans and canonical
+verse IDs produced by the English embedded reference parser. The parser figures
+cover annotated verse-level references. They measure transcript evidence
+available to the suggestion engine. Renderer paint and accepted suggestion
+cards require an Electron replay.

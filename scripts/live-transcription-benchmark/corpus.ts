@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { cpus, tmpdir } from 'node:os'
-import { join, relative, resolve, sep } from 'node:path'
+import { basename, join, relative, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
+import { setImmediate as yieldToIo, setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { AudioCaptureGateway } from '../../src/main/audio/audioCaptureGateway'
 import { SileroVad } from '../../src/main/audio/sileroVad'
@@ -17,6 +18,11 @@ import {
   WhisperSecondPassFinalizer,
   type SherpaOfflineAsrModule
 } from '../../src/main/transcription/whisperSecondPassFinalizer'
+import { normalizeBookAlias } from '../../src/shared/bookAliasNormalization'
+import { parseEmbeddedSpokenReferences } from '../../src/shared/referenceParser'
+import type { BookResolver } from '../../src/shared/scriptureReference'
+import bookAliases from '../../src/db/data/book-aliases-en.json'
+import canonBooks from '../../src/db/data/canon-books.json'
 import { AUDIO_FRAME_TARGET_SAMPLES, AUDIO_SAMPLE_RATE } from '../../src/shared/audioCapture'
 import { floatToPcm16, pcm16ToFloat32 } from '../../src/shared/audioPcm'
 import {
@@ -27,14 +33,37 @@ import { tryCreateWhisperCppBackend } from '../transcribe-spike/src/runtimes/whi
 import { decodeWavPcm16 } from '../transcribe-spike/src/wav'
 import { sequenceErrorRate, tokenize } from '../transcribe-spike/src/wer'
 import { scoreCriticalSpans, scoreEnglishText, type EnglishTextScore } from './qualityMetrics'
+import { HybridReplayEngine } from './hybridReplay'
+import { StreamingCandidate } from './streamingCandidate'
 import { WHISPER_REPLAY_WINDOW_MS, WhisperOnlyReplayEngine } from './whisperOnly'
+
+const bookPositions = new Map(
+  canonBooks
+    .filter(({ canonId }) => canonId === 'PROTESTANT')
+    .map(({ bookId, position }) => [bookId, position])
+)
+const englishAliases = new Map(bookAliases.aliases.map((row) => [row.normalisedAlias, row]))
+const resolveBook: BookResolver = (book) => {
+  const match = englishAliases.get(normalizeBookAlias(book))
+  const bookNumber = match && bookPositions.get(match.bookId)
+  return match && bookNumber ? { bookId: match.bookId, bookName: match.alias, bookNumber } : null
+}
+
+function verseReferences(text: string): Set<string> {
+  const hits = parseEmbeddedSpokenReferences(text, resolveBook)
+  return new Set(
+    hits.flatMap((hit) =>
+      hit.segments.every(({ start }) => start !== undefined) ? [hit.canonicalIds.join(',')] : []
+    )
+  )
+}
 
 const rowSchema = z.object({
   id: z.string().min(1),
   audio: z.string().min(1),
   language: z.string().min(1),
   cohort: z.string().min(1),
-  reference: z.string().trim().min(1),
+  reference: z.string().trim(),
   critical_spans: z
     .array(
       z.object({
@@ -67,8 +96,15 @@ interface ClipResult extends Measure {
   referenceWordCount?: number
   firstCorrectPrefixMs?: number
   firstCorrectScriptureMs?: number
+  parsedReferenceMatches?: number
+  expectedParsedReferences?: number
+  unparsedScriptureAnnotations?: number
+  falseParsedReferences?: string[]
+  firstCorrectParsedReferenceMs?: number
   criticalSpans?: EnglishTextScore['criticalSpans']
   lastCommitMs?: number
+  finalWorkMs?: number[]
+  hybrid?: ReturnType<HybridReplayEngine['getStats']>
   maxFrameWorkMs?: number
   committedRewrites?: number
   partialRevisions?: number
@@ -145,7 +181,8 @@ async function replay(
   engine: TranscriptionEngine,
   gateway: AudioCaptureGateway,
   vad: VadPipeline,
-  utterances?: ZipformerFinalizationTrace[]
+  utterances?: ZipformerFinalizationTrace[],
+  paced = false
 ): Promise<ClipResult> {
   const stabilizer = new TranscriptStabilizer({ policyId: 'streaming-direct' })
   vad.resetSession()
@@ -164,13 +201,22 @@ async function replay(
   let frameStarted = 0
   const prefix = tokenize(clip.reference).slice(0, 2).join(' ')
   const scriptureSpans = clip.critical_spans.filter(({ kind }) => kind === 'scripture')
+  const expectedReferences = new Set(
+    scriptureSpans.flatMap(({ alternatives }) =>
+      alternatives.flatMap((text) => [...verseReferences(text)])
+    )
+  )
+  let firstCorrectParsedReferenceMs: number | undefined
   let lastCommitMs: number | undefined
   let committedRewrites = 0
   let maxFrameWorkMs = 0
+  let frameWorkTotalMs = 0
   let partialRevisions = 0
   let previousPartial = ''
   let vadEnds = 0
   const displayDeltas: string[] = []
+  const finalWorkMs: number[] = []
+  const started = performance.now()
   const removeHypothesis = engine.onHypothesis((event) => {
     const elapsed = Math.max(0, frameEndMs - leadMs)
     firstTextMs ??= elapsed
@@ -181,12 +227,18 @@ async function replay(
     if (
       next &&
       (firstCorrectPrefixMs === undefined ||
-        (firstCorrectScriptureMs === undefined && scriptureSpans.length > 0))
+        (firstCorrectScriptureMs === undefined && scriptureSpans.length > 0) ||
+        (firstCorrectParsedReferenceMs === undefined && expectedReferences.size > 0))
     ) {
       const shown = `${next.retrieval.committedText} ${next.display.provisionalTail}`
       const words = tokenize(shown)
-      const elapsedMs = Math.max(0, simulatedStartMs + performance.now() - frameStarted - leadMs)
-      if (firstCorrectPrefixMs === undefined && words.slice(0, 2).join(' ') === prefix) {
+      const elapsedMs = Math.max(
+        0,
+        paced
+          ? performance.now() - started - leadMs
+          : simulatedStartMs + performance.now() - frameStarted - leadMs
+      )
+      if (prefix && firstCorrectPrefixMs === undefined && words.slice(0, 2).join(' ') === prefix) {
         firstCorrectPrefixMs = elapsedMs
       }
       if (
@@ -196,9 +248,18 @@ async function replay(
       ) {
         firstCorrectScriptureMs = elapsedMs
       }
+      if (
+        firstCorrectParsedReferenceMs === undefined &&
+        expectedReferences.size > 0 &&
+        [...verseReferences(shown)].some((id) => expectedReferences.has(id))
+      ) {
+        firstCorrectParsedReferenceMs = elapsedMs
+      }
     }
     if (event.kind === 'final') {
-      lastCommitMs = elapsed - clip.duration_seconds * 1000
+      lastCommitMs =
+        (paced ? performance.now() - started - leadMs : elapsed) - clip.duration_seconds * 1000
+      if (paced) finalWorkMs.push(Math.max(0, performance.now() - started - event.windowEndMs))
       previousPartial = ''
       if (utterances && next?.revision) {
         const { previousCommitted, committedText } = next.revision
@@ -217,17 +278,24 @@ async function replay(
     engine.notifySpeechEnd?.()
   })
   const dropsBefore = gateway.getStats().droppedFrames
-  const started = performance.now()
   try {
     for (let i = 0; i < pcm.length; i += AUDIO_FRAME_TARGET_SAMPLES) {
       const frame = pcm.subarray(i, i + AUDIO_FRAME_TARGET_SAMPLES)
       frameEndMs = (i + frame.length) / samplesPerMs
+      if (paced) {
+        const waitMs = started + frameEndMs - performance.now()
+        if (waitMs > 0) await delay(waitMs)
+        else await yieldToIo()
+      }
       simulatedStartMs = Math.max(frameEndMs, simulatedFinishMs)
       frameStarted = performance.now()
       gateway.pushFrame(frame, 1_000_000 + frameEndMs)
       if (engine instanceof WhisperOnlyReplayEngine && engine.hasPendingDecode())
         await engine.flush()
+      if (engine instanceof HybridReplayEngine && !paced && engine.hasPendingDecode())
+        await engine.flush()
       const frameWorkMs = performance.now() - frameStarted
+      frameWorkTotalMs += frameWorkMs
       simulatedFinishMs = simulatedStartMs + frameWorkMs
       maxFrameWorkMs = Math.max(maxFrameWorkMs, frameWorkMs)
     }
@@ -235,12 +303,16 @@ async function replay(
     frameStarted = performance.now()
     engine.notifySpeechEnd?.()
     if (engine instanceof WhisperOnlyReplayEngine && engine.hasPendingDecode()) await engine.flush()
+    if (engine instanceof HybridReplayEngine && !paced) await engine.flush()
+    frameWorkTotalMs += performance.now() - frameStarted
+    if (engine instanceof HybridReplayEngine && paced) await engine.flush()
   } finally {
     removeEnd()
     removeHypothesis()
   }
-  const computeMs = performance.now() - started
+  const computeMs = paced ? frameWorkTotalMs : performance.now() - started
   const text = stabilizer.getSnapshot().retrieval.committedText
+  const parsedReferences = expectedReferences.size ? [...verseReferences(text)] : []
   const scoreStage = (candidate: string): EnglishTextScore =>
     scoreEnglishText(clip.reference, candidate, clip.critical_spans)
   const finalization = utterances && {
@@ -263,8 +335,22 @@ async function replay(
     referenceWordCount: tokenize(clip.reference).length,
     firstCorrectPrefixMs,
     firstCorrectScriptureMs,
+    expectedParsedReferences: expectedReferences.size || undefined,
+    unparsedScriptureAnnotations:
+      scriptureSpans.filter(({ alternatives }) =>
+        alternatives.every((text) => !verseReferences(text).size)
+      ).length || undefined,
+    parsedReferenceMatches: expectedReferences.size
+      ? parsedReferences.filter((id) => expectedReferences.has(id)).length
+      : undefined,
+    falseParsedReferences: expectedReferences.size
+      ? parsedReferences.filter((id) => !expectedReferences.has(id))
+      : undefined,
+    firstCorrectParsedReferenceMs,
     criticalSpans: scoreStage(text).criticalSpans,
     lastCommitMs,
+    finalWorkMs: paced ? finalWorkMs : undefined,
+    hybrid: engine instanceof HybridReplayEngine ? engine.getStats() : undefined,
     maxFrameWorkMs,
     committedRewrites,
     partialRevisions,
@@ -282,7 +368,8 @@ async function english(
   mode: Mode,
   hotwordsDir: string,
   trace = false,
-  replayEngine?: TranscriptionEngine
+  replayEngine?: TranscriptionEngine,
+  paced = false
 ): Promise<ClipResult[]> {
   const utterances: ZipformerFinalizationTrace[] = []
   const engine =
@@ -300,7 +387,7 @@ async function english(
     const results: ClipResult[] = []
     for (const clip of clips) {
       utterances.length = 0
-      results.push(await replay(clip, engine, gateway, vad, trace ? utterances : undefined))
+      results.push(await replay(clip, engine, gateway, vad, trace ? utterances : undefined, paced))
     }
     return results
   } finally {
@@ -397,8 +484,14 @@ function summarize(rows: ClipResult[]): CohortResult[] {
       clips: entries.length,
       meanClipWordError: mean(numbers(entries, 'wordError')),
       corpusWordError: refWords
-        ? replayRows.reduce((total, row) => total + row.wordError! * row.referenceWordCount!, 0) /
-          refWords
+        ? replayRows.reduce(
+            (total, row) =>
+              total +
+              (row.referenceWordCount
+                ? row.wordError! * row.referenceWordCount
+                : tokenize(row.text).length),
+            0
+          ) / refWords
         : undefined,
       firstCorrectPrefixP95Ms: p95(numbers(replayRows, 'firstCorrectPrefixMs')),
       firstCorrectPrefixMissing: replayRows.length
@@ -444,7 +537,13 @@ async function main(): Promise<void> {
       'whisper-cpp-model': { type: 'string' },
       'whisper-cpp-context': { type: 'string', multiple: true },
       'whisper-cpp-threads': { type: 'string', default: '4' },
-      'whisper-cpp-hop': { type: 'string', default: '2000' }
+      'whisper-cpp-hop': { type: 'string', default: '2000' },
+      'hybrid-deadline': { type: 'string', multiple: true },
+      'whisper-cpp-gpu': { type: 'boolean' },
+      paced: { type: 'boolean' },
+      'skip-baselines': { type: 'boolean' },
+      'streaming-model': { type: 'string', multiple: true },
+      'streaming-threads': { type: 'string', default: '2' }
     }
   })
   if (!values.manifest || !values.out)
@@ -457,14 +556,32 @@ async function main(): Promise<void> {
   }
   if (!resolveWhisperSecondPassModelDir())
     throw new Error('Bundled Whisper Tiny English is required for the Balanced comparison')
+  if (values['hybrid-deadline'] && !values['whisper-cpp-server']) {
+    throw new Error('--hybrid-deadline requires --whisper-cpp-server and --whisper-cpp-model')
+  }
   const { clips, sha256 } = loadCorpus(values.manifest)
   const englishClips = clips.filter(({ language }) => /^en(?:-|$)/.test(language))
   if (!englishClips.length) throw new Error('Manifest has no English-only clips for Zipformer')
   const temp = mkdtempSync(join(tmpdir(), 'versai-corpus-'))
   try {
-    const runs: Record<string, ClipResult[]> = {
-      'zipformer-low-power': await english(englishClips, 'low-power', temp),
-      'zipformer-balanced': await english(englishClips, 'balanced', temp)
+    const runs: Record<string, ClipResult[]> = {}
+    if (!values['skip-baselines']) {
+      runs['zipformer-low-power'] = await english(
+        englishClips,
+        'low-power',
+        temp,
+        false,
+        undefined,
+        values.paced
+      )
+      runs['zipformer-balanced'] = await english(
+        englishClips,
+        'balanced',
+        temp,
+        false,
+        undefined,
+        values.paced
+      )
     }
     if (values['whisper-only']) {
       const decoder = new WhisperSecondPassFinalizer()
@@ -509,7 +626,8 @@ async function main(): Promise<void> {
           await tryCreateWhisperCppBackend('benchmark', context, {
             serverPath: resolve(values['whisper-cpp-server']),
             modelPath: resolve(values['whisper-cpp-model']),
-            threads
+            threads,
+            gpu: values['whisper-cpp-gpu']
           })
         if (!backend) throw new Error(notes.join('\n'))
         try {
@@ -517,22 +635,45 @@ async function main(): Promise<void> {
             isAvailable: () => true,
             transcribe: (pcm: Float32Array) => backend.transcribeWindow(pcm, AUDIO_SAMPLE_RATE)
           }
-          const runId = `whisper-cpp-only-${hopMs}ms-ac-${setting}`
-          runs[runId] = await english(
-            englishClips,
-            'balanced',
-            temp,
-            false,
-            new WhisperOnlyReplayEngine(decoder, hopMs)
-          )
-          sidecarResources[runId] = {
-            modelBytes: modelDownloadBytes,
-            peakRssBytes: peakRssBytes?.()
+          const candidates = values['hybrid-deadline']?.map((value) => {
+            const deadline = Number(value)
+            if (!Number.isInteger(deadline) || deadline < 0)
+              throw new Error('Invalid hybrid deadline')
+            return {
+              id: `hybrid-ac-${setting}-deadline-${deadline}`,
+              engine: new HybridReplayEngine(decoder.transcribe, deadline, { hotwordsDir: temp })
+            }
+          }) ?? [
+            {
+              id: `whisper-cpp-only-${hopMs}ms-ac-${setting}`,
+              engine: new WhisperOnlyReplayEngine(decoder, hopMs)
+            }
+          ]
+          for (const { id, engine } of candidates) {
+            runs[id] = await english(englishClips, 'balanced', temp, false, engine, values.paced)
+            sidecarResources[id] = {
+              modelBytes: modelDownloadBytes,
+              peakRssBytes: peakRssBytes?.()
+            }
           }
         } finally {
           await backend.stop()
         }
       }
+    }
+    for (const modelDir of values['streaming-model'] ?? []) {
+      const id = basename(modelDir)
+      const threads = Number(values['streaming-threads'])
+      if (!Number.isInteger(threads) || threads < 1)
+        throw new Error('Invalid streaming thread count')
+      runs[id] = await english(
+        englishClips,
+        'low-power',
+        temp,
+        false,
+        new StreamingCandidate(id, modelDir, threads),
+        values.paced
+      )
     }
     if (values.stages) {
       runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)
@@ -544,10 +685,11 @@ async function main(): Promise<void> {
     }
     const lowPower = runs['zipformer-low-power']
     const balanced = runs['zipformer-balanced']
-    const paired = balanced.map((row, i) => ({
+    const paired = (balanced ?? []).map((row, i) => ({
       id: row.id,
       wordErrorDelta: row.wordError! - lowPower[i].wordError!
     }))
+    if (!Object.keys(runs).length) throw new Error('Select at least one benchmark lane')
     const failures = Object.entries(runs).flatMap(([run, rows]) =>
       rows.flatMap((row) => {
         const issues: string[] = []
@@ -557,12 +699,15 @@ async function main(): Promise<void> {
       })
     )
     for (const [run, rows] of Object.entries(runs)) {
-      if (run.includes('-only-') && rows.every(({ empty }) => empty)) {
+      if (
+        rows.some(({ referenceWordCount }) => referenceWordCount) &&
+        rows.every(({ empty }) => empty)
+      ) {
         failures.push(`${run}: all English transcripts were empty`)
       }
     }
     const staged = runs['zipformer-quality-before-qwen']
-    if (staged) {
+    if (staged && balanced) {
       staged.forEach((row, i) => {
         if (row.id !== balanced[i].id || row.text !== balanced[i].text) {
           failures.push(`quality/${row.id}: ASR text differs from Balanced before Qwen`)
@@ -575,6 +720,8 @@ async function main(): Promise<void> {
         {
           schemaVersion: 1,
           manifestSha256: sha256,
+          paced: values.paced === true,
+          maxProcessRssBytes: process.resourceUsage().maxRSS * 1024,
           platform: process.platform,
           arch: process.arch,
           cpu: cpus()[0]?.model,

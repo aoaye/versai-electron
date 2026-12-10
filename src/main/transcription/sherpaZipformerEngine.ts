@@ -55,8 +55,9 @@ export interface SherpaZipformerEngineOptions {
   hotwordsDir?: string
   bookNames?: readonly string[]
   punctuation?: OnlinePunctuationService
-  secondPass?: WhisperSecondPassFinalizer
+  secondPass?: Pick<WhisperSecondPassFinalizer, 'isAvailable' | 'transcribe'>
   onFinalization?: (trace: ZipformerFinalizationTrace) => void
+  onFinalizationAudio?: (audio: Float32Array, protectedTerms: ReadonlySet<string>) => void
 }
 
 const ZIPFORMER_FINAL_PADDING_MS = 640
@@ -201,7 +202,7 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private hotwordsPath = ''
   private allowlist: Set<string> = new Set()
   private punctuationService: OnlinePunctuationService | null = null
-  private secondPassFinalizer: WhisperSecondPassFinalizer | null = null
+  private secondPassFinalizer: SherpaZipformerEngineOptions['secondPass'] = undefined
   private segmentChunks: Float32Array[] = []
   private segmentSampleCount = 0
   private audioTimeMs = 0
@@ -233,7 +234,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
     }
     this.modelDir = resolvedDir
     this.punctuationService = this.options.punctuation ?? new OnlinePunctuationService()
-    this.secondPassFinalizer = this.options.secondPass ?? new WhisperSecondPassFinalizer()
+    this.secondPassFinalizer =
+      this.options.secondPass ??
+      new WhisperSecondPassFinalizer(this.options.onFinalizationAudio ? null : undefined)
     this.allowlist = this.buildAllowlist()
     this.clearSegmentBuffer()
     this.audioTimeMs = 0
@@ -425,8 +428,11 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   }
 
   private appendSegmentAudio(pcm: Float32Array): void {
-    if (this.performanceMode === 'low-power') return
-    if (!this.secondPassFinalizer?.isAvailable()) return
+    if (
+      !this.options.onFinalizationAudio &&
+      (this.performanceMode === 'low-power' || !this.secondPassFinalizer?.isAvailable())
+    )
+      return
     const remaining = MAX_SECOND_PASS_SAMPLES - this.segmentSampleCount
     if (pcm.length > remaining) this.segmentTruncated = true
     if (remaining <= 0) return
@@ -450,6 +456,9 @@ export class SherpaZipformerEngine implements TranscriptionEngine {
   private finalizeSegment(pass1Text: string): void {
     const completeAudio = !this.segmentTruncated
     const segmentAudio = this.takeSegmentAudio()
+    if (completeAudio && pass1Text && segmentAudio.length >= MIN_SECOND_PASS_SAMPLES) {
+      this.options.onFinalizationAudio?.(segmentAudio, this.allowlist)
+    }
     const trace = this.options.onFinalization
     let secondPassText: string | undefined
     let secondPassMs: number | undefined

@@ -61,6 +61,7 @@ interface WhisperCppOptions {
   serverPath?: string
   modelPath?: string
   threads?: number
+  gpu?: boolean
 }
 
 async function loopbackPort(): Promise<number> {
@@ -119,9 +120,9 @@ export async function tryCreateWhisperCppBackend(
         '127.0.0.1',
         '--port',
         String(port),
-        '--no-gpu',
         '-nt'
       ]
+      if (!options.gpu) args.push('--no-gpu')
       if (options.threads) args.push('--threads', String(options.threads))
       if (audioCtx !== 'default') {
         args.push('--audio-ctx', String(audioCtx))
