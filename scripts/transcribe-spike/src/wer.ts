@@ -27,8 +27,12 @@ function levenshtein(a: string[], b: string[]): number {
 export function wordErrorRate(reference: string, hypothesis: string): number {
   const ref = tokenize(reference)
   const hyp = tokenize(hypothesis)
-  if (ref.length === 0) return hyp.length === 0 ? 0 : 1
-  return levenshtein(ref, hyp) / ref.length
+  return sequenceErrorRate(ref, hyp)
+}
+
+export function sequenceErrorRate(reference: string[], hypothesis: string[]): number {
+  if (reference.length === 0) return hypothesis.length === 0 ? 0 : 1
+  return levenshtein(reference, hypothesis) / reference.length
 }
 
 function spanRate(hypothesisTokens: Set<string>, spans: string[] | undefined): number {

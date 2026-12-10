@@ -2,6 +2,7 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
+import { selectTranscriptionLanguageProfile } from '../../../shared/transcription/languagePolicy'
 import type { TranscriptionConfig, TranscriptionHypothesis } from '../../../shared/transcription'
 import type { TranscriptionContextLayers } from '../../../shared/transcriptionContext'
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
@@ -41,7 +42,14 @@ const configSchema = z
     stabilizationPolicyId: z.enum(['streaming-direct', 'local-agreement-2', 'alignatt']).optional(),
     consumerTier: z.enum(['unified', 'display', 'retrieval']).optional(),
     retrievalDelayMs: z.number().optional(),
-    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional()
+    performanceMode: z.enum(['quality', 'balanced', 'low-power']).optional(),
+    spokenLanguage: z
+      .discriminatedUnion('mode', [
+        z.object({ mode: z.literal('fixed'), language: z.string().max(80) }),
+        z.object({ mode: z.literal('auto') }),
+        z.object({ mode: z.literal('mixed'), languages: z.array(z.string().max(80)).max(8) })
+      ])
+      .optional()
   })
   .optional()
 
@@ -128,7 +136,29 @@ export function registerTranscriptionHandlers(): void {
       const parsed = parseConfig(raw)
       const performanceMode =
         parsed?.performanceMode ?? getAppSettings().performanceMode ?? 'balanced'
-      await getTranscriptionHost().start({ ...parsed, performanceMode })
+      const selection = selectTranscriptionLanguageProfile(
+        parsed?.spokenLanguage ?? { mode: 'fixed', language: 'en' },
+        [
+          {
+            id: parsed?.profileId ?? 'local-english',
+            languages: ['en'],
+            autoDetect: false,
+            mixedLanguageSets: []
+          }
+        ]
+      )
+      if (!selection.ok) {
+        throw new Error(
+          selection.reason === 'invalid-language'
+            ? 'Invalid spoken language for transcription'
+            : 'No installed transcription profile supports the selected spoken language'
+        )
+      }
+      await getTranscriptionHost().start({
+        ...parsed,
+        performanceMode,
+        spokenLanguage: selection.spokenLanguage
+      })
       const status = getTranscriptionHost().getStatus()
       const policyId =
         parsed?.stabilizationPolicyId ??

@@ -1,3 +1,4 @@
+import type { SpokenLanguage } from './transcription/languagePolicy'
 import { AUDIO_SAMPLE_RATE } from './audioCapture'
 import type { TranscriptionContext } from './transcriptionContext'
 import type { StabilizationPolicyId } from './transcriptStabilization'
@@ -65,6 +66,7 @@ export interface TranscriptionConfig {
   consumerTier: LiveAsrConsumerTier
   retrievalDelayMs: number
   performanceMode?: SystemPerformanceMode
+  spokenLanguage?: SpokenLanguage
 }
 
 export interface TranscriptionAudioFrameTiming {
@@ -103,6 +105,7 @@ export interface TranscriptionStatus {
   profileId: string
   hypothesisContract: LiveAsrHypothesisContract
   consumerTier: LiveAsrConsumerTier
+  spokenLanguage?: SpokenLanguage
   error: string | null
 }
 

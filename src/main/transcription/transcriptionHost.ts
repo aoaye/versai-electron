@@ -44,7 +44,7 @@ export interface TranscriptionHostOptions {
   inProcess?: boolean
   fork?: ForkFn
   utilityModulePath?: string
-  createEngine?: () => TranscriptionEngine
+  createEngine?: (reportFailure: (message: string) => void) => TranscriptionEngine
   contextStack?: TranscriptionContextStack
 }
 
@@ -86,6 +86,7 @@ export class TranscriptionHost {
   private child: UtilityChild | null = null
   private audioPort: { postMessage: (msg: HostToUtility) => void; close?: () => void } | null = null
   private engine: TranscriptionEngine | null = null
+  private unEngineHypothesis: (() => void) | null = null
   private unpcm: (() => void) | null = null
   private unevents: (() => void) | null = null
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
@@ -131,6 +132,7 @@ export class TranscriptionHost {
       profileId: this.config.profileId,
       hypothesisContract: this.config.hypothesisContract,
       consumerTier: this.config.consumerTier,
+      spokenLanguage: this.config.spokenLanguage,
       error: this.error
     }
   }
@@ -220,8 +222,15 @@ export class TranscriptionHost {
   }
 
   private async startInProcess(): Promise<void> {
+    let active = false
     const engine =
-      this.options.createEngine?.() ??
+      this.options.createEngine?.((message) => {
+        if (!active || this.engine !== engine) return
+        this.error = message
+        this.phase = 'error'
+        this.publishStatus()
+        void this.detach()
+      }) ??
       (!hasTranscriptionBackend(this.config.backendId) &&
       this.config.backendId === ZIPFORMER_EN_BACKEND_ID
         ? new SherpaZipformerEngine()
@@ -229,7 +238,8 @@ export class TranscriptionHost {
     await engine.updateContext?.(this.contextStack.getContext())
     await engine.start(this.config)
     this.engine = engine
-    engine.onHypothesis((h) => this.emitHypothesis(h))
+    active = true
+    this.unEngineHypothesis = engine.onHypothesis((h) => this.emitHypothesis(h))
   }
 
   private async startUtility(): Promise<void> {
@@ -431,10 +441,11 @@ export class TranscriptionHost {
     const release = this.mlLockRelease
     this.mlLockRelease = null
     release?.()
-    if (this.engine) {
-      await this.engine.stop()
-      this.engine = null
-    }
+    this.unEngineHypothesis?.()
+    this.unEngineHypothesis = null
+    const engine = this.engine
+    this.engine = null
+    if (engine) await engine.stop()
     if (this.child) {
       this.child.postMessage({ type: 'stop' })
       this.child.kill()

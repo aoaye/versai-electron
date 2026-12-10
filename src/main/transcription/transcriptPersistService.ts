@@ -28,6 +28,7 @@ export function prepareStabilizedRevision(input: {
   const atReceipt = clock.serviceUs
   const epochAtReceipt = performance.timeOrigin + performance.now()
   const status = getTranscriptionHost().getStatus()
+  const language = status.spokenLanguage?.mode === 'fixed' ? status.spokenLanguage.language : null
   return async () => {
     const run = await getOpenRun()
     if (!run || run.status !== 'ACTIVE' || (clock.runId && clock.runId !== run.id)) return
@@ -36,7 +37,7 @@ export function prepareStabilizedRevision(input: {
       providerId: input.hypothesis.backendId || status.backendId || 'live-asr',
       modelId: status.modelId || 'unknown',
       backendId: status.backendId || 'unknown',
-      language: null,
+      language,
       policyId: input.snapshot.policyId,
       retentionMode: retention
     })
@@ -71,7 +72,7 @@ export function prepareStabilizedRevision(input: {
       endServiceUs: toServiceUs(input.hypothesis.capturedEndMs),
       hypothesisWindowStartMs: input.hypothesis.windowStartMs,
       hypothesisWindowEndMs: input.hypothesis.windowEndMs,
-      language: null,
+      language,
       confidence: null,
       supersedesSegmentId
     })
