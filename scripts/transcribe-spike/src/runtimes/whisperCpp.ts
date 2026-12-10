@@ -12,6 +12,7 @@ export interface WhisperCppLoadResult {
   notes: string[]
   modelDownloadBytes: number
   peakRssBytes?: () => number | undefined
+  gpuBackend?: string
 }
 
 export function whisperCppPackagingCost(): string[] {
@@ -105,11 +106,15 @@ export async function tryCreateWhisperCppBackend(
   let child: ChildProcess | null = null
   let startupError: string | undefined
   let stderr = ''
+  let gpuBackend: string | undefined
+  let gpuInitFailed = false
   const modelDownloadBytes = statSync(modelPath).size
 
   const backend: TranscriptionBackend = {
     id: `whisper-cpp:${modelId}:ac=${String(audioCtx)}`,
     async load(): Promise<void> {
+      gpuBackend = undefined
+      gpuInitFailed = false
       port = await loopbackPort()
       const args = [
         '-m',
@@ -136,6 +141,8 @@ export async function tryCreateWhisperCppBackend(
       })
       child.stderr?.on('data', (data) => {
         stderr = (stderr + String(data)).slice(-3000)
+        gpuBackend ??= /whisper_backend_init_gpu: using ([^\r\n]+) backend/i.exec(stderr)?.[1]
+        gpuInitFailed ||= /whisper_backend_init_gpu: failed to initialize/i.test(stderr)
       })
       child.once('error', (error) => {
         startupError = error.message
@@ -145,12 +152,13 @@ export async function tryCreateWhisperCppBackend(
       )
       const deadline = Date.now() + 30_000
       let lastErr = 'timeout waiting for whisper-server'
+      let ready = false
       while (Date.now() < deadline) {
         if (startupError || child.exitCode !== null || child.signalCode !== null) {
           throw new Error(startupError ?? `whisper-server exited: ${stderr.trim()}`)
         }
         try {
-          const silence = encodeWavPcm16(new Float32Array(1600))
+          const silence = encodeWavPcm16(new Float32Array(4800))
           const form = new FormData()
           form.append('file', new Blob([silence]), 'warmup.wav')
           form.append('response_format', 'json')
@@ -160,8 +168,8 @@ export async function tryCreateWhisperCppBackend(
             signal: AbortSignal.timeout(8000)
           })
           if (infer.ok) {
-            notes.push('whisper-server ready; model loaded once')
-            return
+            ready = true
+            break
           }
           lastErr = `HTTP ${String(infer.status)}`
         } catch (err) {
@@ -169,7 +177,11 @@ export async function tryCreateWhisperCppBackend(
         }
         await wait(250)
       }
-      throw new Error(`whisper-server failed to become ready: ${lastErr}`)
+      if (!ready) throw new Error(`whisper-server failed to become ready: ${lastErr}`)
+      if (options.gpu && (!gpuBackend || gpuInitFailed)) {
+        throw new Error(`GPU was requested but no GPU backend initialized: ${stderr.trim()}`)
+      }
+      notes.push(`whisper-server ready; model loaded once on ${options.gpu ? gpuBackend : 'CPU'}`)
     },
     async transcribeWindow(pcm, sampleRate): Promise<string> {
       const wav = encodeWavPcm16(pcm, sampleRate)
@@ -206,6 +218,7 @@ export async function tryCreateWhisperCppBackend(
       packagingCost,
       notes,
       modelDownloadBytes,
+      gpuBackend,
       peakRssBytes: () => {
         if (process.platform !== 'linux' || !child?.pid) return undefined
         try {

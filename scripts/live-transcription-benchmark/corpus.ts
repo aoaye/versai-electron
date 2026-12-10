@@ -608,7 +608,10 @@ async function main(): Promise<void> {
           new WhisperOnlyReplayEngine(decoder, hopMs)
         )
     }
-    const sidecarResources: Record<string, { modelBytes: number; peakRssBytes?: number }> = {}
+    const sidecarResources: Record<
+      string,
+      { modelBytes: number; peakRssBytes?: number; gpuBackend?: string }
+    > = {}
     if (values['whisper-cpp-server'] && values['whisper-cpp-model']) {
       const threads = Number(values['whisper-cpp-threads'])
       const hopMs = Number(values['whisper-cpp-hop'])
@@ -622,7 +625,7 @@ async function main(): Promise<void> {
         ) {
           throw new Error(`Invalid whisper.cpp audio context ${setting}`)
         }
-        const { backend, notes, modelDownloadBytes, peakRssBytes } =
+        const { backend, notes, modelDownloadBytes, peakRssBytes, gpuBackend } =
           await tryCreateWhisperCppBackend('benchmark', context, {
             serverPath: resolve(values['whisper-cpp-server']),
             modelPath: resolve(values['whisper-cpp-model']),
@@ -653,7 +656,8 @@ async function main(): Promise<void> {
             runs[id] = await english(englishClips, 'balanced', temp, false, engine, values.paced)
             sidecarResources[id] = {
               modelBytes: modelDownloadBytes,
-              peakRssBytes: peakRssBytes?.()
+              peakRssBytes: peakRssBytes?.(),
+              gpuBackend
             }
           }
         } finally {
