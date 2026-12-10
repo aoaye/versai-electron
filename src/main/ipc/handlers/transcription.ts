@@ -14,7 +14,7 @@ import {
   getLyricTrackingCoordinator
 } from '../../lyricTracking/lyricTrackingHost'
 import { feedPhaseRecognitionTranscript } from '../../serviceUnderstanding/phaseRecognitionHost'
-import { persistStabilizedRevision } from '../../transcription/transcriptPersistService'
+import { prepareStabilizedRevision } from '../../transcription/transcriptPersistService'
 
 function isOperatorSender(event: { sender: { id: number } }): boolean {
   const main = getMainWindow()
@@ -102,15 +102,21 @@ export function registerTranscriptionHandlers(): void {
   polisher.setPolishedListener((polishedSnap) => {
     broadcastDisplayOnlyStabilized(polishedSnap)
   })
+  host.onStatus((status) => {
+    const main = getMainWindow()
+    if (main && !main.isDestroyed()) main.webContents.send('transcription:status', status)
+  })
+  let pendingPersistence = Promise.resolve()
   host.onHypothesis((hypothesis) => {
     broadcastHypothesis(hypothesis)
     const snap = stabilizer.ingest(hypothesis)
     if (snap) {
       broadcastStabilized(snap)
-      void persistStabilizedRevision({ hypothesis, snapshot: snap }).catch((err) => {
-        console.warn('[transcript-persist] failed to persist revision', err)
-      })
       if (snap.revision) {
+        const persist = prepareStabilizedRevision({ hypothesis, snapshot: snap })
+        pendingPersistence = pendingPersistence
+          .then(() => persist())
+          .catch((err) => console.warn('[transcript-persist] failed to persist revision', err))
         void polisher.polishRevision(snap)
       }
     }

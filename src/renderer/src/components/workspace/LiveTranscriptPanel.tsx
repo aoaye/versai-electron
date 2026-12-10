@@ -89,9 +89,11 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
               >
                 {transcriptionError}
               </p>
-            ) : idle ? (
+            ) : null}
+            {!transcriptionError && idle ? (
               <p className="text-[11px] text-text-muted">Waiting for speech…</p>
-            ) : (
+            ) : null}
+            {!idle ? (
               <>
                 {lines.length > 0 ? (
                   <div
@@ -110,7 +112,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                     ))}
                   </div>
                 ) : null}
-                {provisional.length > 0 ? (
+                {!transcriptionError && provisional.length > 0 ? (
                   <p
                     data-kind="provisional"
                     data-testid="live-transcript-provisional"
@@ -122,7 +124,7 @@ export const LiveTranscriptPanel: React.FC<LiveTranscriptPanelProps> = ({
                   </p>
                 ) : null}
               </>
-            )}
+            ) : null}
           </div>
           <SuggestionCardStrip
             onAccept={handleAccept}

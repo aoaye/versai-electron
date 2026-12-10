@@ -112,7 +112,7 @@ async function handle(message: HostToUtility): Promise<void> {
       return
     }
     if (message.type === 'pcm') {
-      activeEngine?.pushAudio(new Float32Array(message.samples))
+      activeEngine?.pushAudio(new Float32Array(message.samples), message.timing)
       return
     }
     if (message.type === 'speech-end') {

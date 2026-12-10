@@ -5,6 +5,7 @@ interface WorkletMessage {
   rms: number
   samples: Float32Array
   channelCount: number
+  endFrame: number
 }
 
 function loadProcessorClass(): new () => {
@@ -26,7 +27,7 @@ function loadProcessorClass(): new () => {
       join(process.cwd(), 'src', 'renderer', 'src', 'audio', 'pcmCaptureProcessor.js'),
       'utf8'
     )
-    new Function(code)()
+    new Function('currentFrame', code)(128)
     return registered as ReturnType<typeof loadProcessorClass>
   } finally {
     g.AudioWorkletProcessor = prevBase
@@ -44,6 +45,7 @@ describe('PcmCaptureProcessor channelMode (AI-05)', () => {
     proc.process([[left, right]])
     let msg = proc.port.postMessage.mock.calls[0]?.[0] as WorkletMessage
     expect(msg.samples[0]).toBeCloseTo(0.5, 5)
+    expect(msg.endFrame).toBe(132)
 
     proc.port.postMessage.mockClear()
     proc.port.onmessage?.({ data: { channelMode: 'left-only' } })

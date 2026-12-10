@@ -89,6 +89,7 @@ export class TranscriptionHost {
   private unpcm: (() => void) | null = null
   private unevents: (() => void) | null = null
   private readonly listeners = new Set<(h: TranscriptionHypothesis) => void>()
+  private readonly statusListeners = new Set<(status: TranscriptionStatus) => void>()
   private readonly options: TranscriptionHostOptions
   private mlLockDepth = 0
   private mlLockRelease: (() => void) | null = null
@@ -134,6 +135,16 @@ export class TranscriptionHost {
     }
   }
 
+  onStatus(cb: (status: TranscriptionStatus) => void): () => void {
+    this.statusListeners.add(cb)
+    return () => this.statusListeners.delete(cb)
+  }
+
+  private publishStatus(): void {
+    const status = this.getStatus()
+    for (const listener of this.statusListeners) listener(status)
+  }
+
   onHypothesis(cb: (hypothesis: TranscriptionHypothesis) => void): () => void {
     this.listeners.add(cb)
     return () => {
@@ -152,6 +163,7 @@ export class TranscriptionHost {
     })
     this.error = null
     this.phase = 'loading'
+    this.publishStatus()
 
     try {
       ensureTransformersAsrBackendsRegistered()
@@ -166,20 +178,25 @@ export class TranscriptionHost {
       }
       this.attachCapture()
       this.phase = 'running'
+      this.publishStatus()
     } catch (error: unknown) {
       if (generation !== this.startGeneration) return
       this.phase = 'error'
       this.error = error instanceof Error ? error.message : String(error)
+      this.publishStatus()
       await this.detach()
       throw error
     }
   }
 
   async stop(): Promise<void> {
-    this.startGeneration += 1
+    const generation = ++this.startGeneration
     this.contextStack.applyLayers({ recent: [] })
     await this.detach()
-    if (this.phase !== 'error') this.phase = 'idle'
+    if (generation !== this.startGeneration) return
+    this.phase = 'idle'
+    this.error = null
+    this.publishStatus()
   }
 
   private async forwardContext(context: TranscriptionContext): Promise<void> {
@@ -192,7 +209,8 @@ export class TranscriptionHost {
 
   resetSession(): void {
     this.engine?.resetBuffer?.()
-    this.child?.postMessage({ type: 'reset' })
+    if (this.audioPort) this.audioPort.postMessage({ type: 'reset' })
+    else this.child?.postMessage({ type: 'reset' })
   }
 
   private emitHypothesis(hypothesis: TranscriptionHypothesis): void {
@@ -263,6 +281,7 @@ export class TranscriptionHost {
         if (this.phase === 'running' || this.phase === 'loading') {
           this.phase = 'error'
           this.error = 'Transcription utility process exited'
+          this.publishStatus()
           void this.detach()
         }
       })
@@ -284,6 +303,10 @@ export class TranscriptionHost {
       return
     }
     if (data.type === 'hypothesis') {
+      if (this.phase === 'running' && this.error) {
+        this.error = null
+        this.publishStatus()
+      }
       this.emitHypothesis(data.hypothesis)
       return
     }
@@ -293,6 +316,7 @@ export class TranscriptionHost {
     }
     if (data.type === 'decode-error') {
       this.error = data.message
+      this.publishStatus()
       return
     }
     if (data.type === 'error') {
@@ -302,6 +326,7 @@ export class TranscriptionHost {
         start.onStartError(data.message)
         return
       }
+      this.publishStatus()
       void this.detach()
     }
   }
@@ -344,16 +369,19 @@ export class TranscriptionHost {
   private attachCapture(): void {
     const vad = getVadPipeline()
     this.setupAudioPort()
-    this.unpcm = vad.subscribePcm((pcm16) => {
+    const continuous = this.engine?.audioInput === 'continuous'
+    const onPcm: Parameters<typeof vad.subscribePcm>[0] = (pcm16, timing) => {
       const float = pcm16ToFloat32(pcm16)
-      this.engine?.pushAudio(float)
-      const msg: HostToUtility = { type: 'pcm', samples: float.slice().buffer }
+      this.engine?.pushAudio(float, timing)
+      const msg: HostToUtility = { type: 'pcm', samples: float.slice().buffer, timing }
       if (this.audioPort) {
         this.audioPort.postMessage(msg)
       } else if (this.child) {
         this.child.postMessage(msg)
       }
-    })
+    }
+    this.unpcm = continuous ? vad.subscribeRawPcm(onPcm) : vad.subscribePcm(onPcm)
+    if (continuous) return
     this.unevents = vad.subscribeEvents((event) => {
       if (event.type !== 'speechEnd') return
       this.engine?.notifySpeechEnd?.()

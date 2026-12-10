@@ -1,6 +1,7 @@
 import type {
   SystemPerformanceMode,
   TranscriptionConfig,
+  TranscriptionAudioFrameTiming,
   TranscriptionHypothesis
 } from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
@@ -16,7 +17,7 @@ export type UtilityToHost =
 export type HostToUtility =
   | { type: 'start'; config: TranscriptionConfig; context?: TranscriptionContext }
   | { type: 'audio-port' }
-  | { type: 'pcm'; samples: ArrayBuffer }
+  | { type: 'pcm'; samples: ArrayBuffer; timing: TranscriptionAudioFrameTiming }
   | { type: 'speech-end' }
   | { type: 'reset' }
   | { type: 'ml-lock-ack' }

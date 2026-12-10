@@ -2,7 +2,7 @@ import { AUDIO_QUEUE_CAPACITY_SAMPLES, type AudioCaptureStats } from '../../shar
 import { DropOldestPcmQueue } from '../../shared/dropOldestPcmQueue'
 import { getVadPipeline } from './vadPipeline'
 
-export type AudioFrameConsumer = (pcm16: Int16Array) => void
+export type AudioFrameConsumer = (pcm16: Int16Array, capturedEndMs?: number) => void
 
 /**
  * Main-process PCM16 inbox. Drained frames feed the VAD pipeline (VRS-136).
@@ -14,6 +14,7 @@ export class AudioCaptureGateway {
   private consumerPaused = false
   private consumer: AudioFrameConsumer | null = null
   private vadInstalled = false
+  private capturedEndMs: number | undefined
 
   constructor(capacitySamples: number = AUDIO_QUEUE_CAPACITY_SAMPLES) {
     this.queue = new DropOldestPcmQueue(capacitySamples)
@@ -27,7 +28,8 @@ export class AudioCaptureGateway {
     this.drainIfRunning()
   }
 
-  pushFrame(pcm16: Int16Array): void {
+  pushFrame(pcm16: Int16Array, capturedEndMs?: number): void {
+    this.capturedEndMs = capturedEndMs
     this.queue.push(pcm16)
     this.drainIfRunning()
   }
@@ -69,7 +71,7 @@ export class AudioCaptureGateway {
     if (this.queue.size === 0) return
     const frame = this.queue.drain(this.queue.size)
     if (this.consumer && frame.length > 0) {
-      this.consumer(frame)
+      this.consumer(frame, this.capturedEndMs)
     }
   }
 }

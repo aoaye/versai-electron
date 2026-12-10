@@ -67,7 +67,16 @@ export interface TranscriptionConfig {
   performanceMode?: SystemPerformanceMode
 }
 
+export interface TranscriptionAudioFrameTiming {
+  audioStartMs: number
+  capturedStartMs?: number
+}
+
 export interface TranscriptionHypothesis {
+  utteranceId?: string
+  revision?: number
+  capturedStartMs?: number
+  capturedEndMs?: number
   text: string
   kind: HypothesisKind
   audioTimeMs: number
@@ -100,8 +109,10 @@ export interface TranscriptionStatus {
 export interface TranscriptionEngine {
   readonly id: string
   readonly capabilities: TranscriptionCapabilities
+  /** Continuous providers own endpointing and receive audio before local gating. */
+  readonly audioInput?: 'continuous' | 'speech-gated'
   start(config: TranscriptionConfig): Promise<void>
-  pushAudio(pcm: Float32Array): void
+  pushAudio(pcm: Float32Array, timing?: TranscriptionAudioFrameTiming): void
   /** Scheduler-only: VAD-gated policy. Windowed engines may no-op. */
   notifySpeechEnd?(): void
   /** Discard pending PCM (VAD session reset / capture pause). */

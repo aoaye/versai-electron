@@ -107,7 +107,11 @@ export class TranscriptDisplayPolisher {
         return null
       }
 
-      const updated = this.getStabilizer().applyDisplayPolish(delta, polishedText)
+      const updated = this.getStabilizer().applyDisplayPolish(
+        delta,
+        polishedText,
+        snapshot.revision
+      )
       if (updated) {
         this.onPolishedSnapshot?.(updated)
       }

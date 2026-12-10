@@ -179,6 +179,15 @@ describe('LiveTranscriptPanel', () => {
     expect(await screen.findByText('Waiting for speech…')).toBeInTheDocument()
   })
 
+  it('keeps committed words visible and hides the provisional tail during a failure', async () => {
+    render(<LiveTranscriptPanel />)
+    await screen.findByTestId('live-transcript-committed')
+    act(() => useAudioCaptureStore.setState({ transcriptionError: 'Recognition stopped' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Recognition stopped')
+    expect(screen.getByTestId('live-transcript-committed')).toHaveTextContent('Blessed')
+    expect(screen.queryByTestId('live-transcript-provisional')).not.toBeInTheDocument()
+  })
+
   it('shows the transcription runtime error instead of idle copy', async () => {
     ;(window.api.transcription.getStabilized as jest.Mock).mockResolvedValue({
       success: true,

@@ -21,7 +21,13 @@ export class TranscriptStabilizer {
   private readonly slidingWindowMerger: SlidingWindowHypothesisNormalizer
   private snapshot: StabilizedTranscriptSnapshot
   private rawCommitted = ''
-  private readonly polishedSegments: Array<{ raw: string; polished: string }> = []
+  private readonly polishedSegments: Array<{ offset: number; raw: string; polished: string }> = []
+  private revisionSpans = new WeakMap<
+    NonNullable<StabilizedTranscriptSnapshot['revision']>,
+    number
+  >()
+  private activeUtterance: { id: string; revision: number } | null = null
+  private readonly finalizedUtterances = new Set<string>()
 
   constructor(options: StabilizerOptions = {}) {
     this.stripFillers = options.stripFillers === true
@@ -40,6 +46,9 @@ export class TranscriptStabilizer {
     this.slidingWindowMerger.reset()
     this.rawCommitted = ''
     this.polishedSegments.length = 0
+    this.revisionSpans = new WeakMap()
+    this.activeUtterance = null
+    this.finalizedUtterances.clear()
     this.snapshot = emptyStabilizedSnapshot(this.policy.id)
     return this.snapshot
   }
@@ -52,6 +61,17 @@ export class TranscriptStabilizer {
   }
 
   ingest(hypothesis: TranscriptionHypothesis): StabilizedTranscriptSnapshot | null {
+    if (hypothesis.utteranceId && hypothesis.revision !== undefined) {
+      if (this.finalizedUtterances.has(hypothesis.utteranceId)) return null
+      if (
+        this.activeUtterance?.id === hypothesis.utteranceId &&
+        this.activeUtterance.revision >= hypothesis.revision
+      ) {
+        return null
+      }
+      this.activeUtterance = { id: hypothesis.utteranceId, revision: hypothesis.revision }
+      if (hypothesis.kind === 'final') this.finalizedUtterances.add(hypothesis.utteranceId)
+    }
     const normalizedText = this.normalizeHypothesisText(hypothesis)
     const result = this.policy.ingest(normalizedText, hypothesis.kind)
     if (result.skip) return null
@@ -60,6 +80,13 @@ export class TranscriptStabilizer {
     const previousCommitted = this.rawCommitted
     const revision =
       rawCommitted !== previousCommitted ? { previousCommitted, committedText: rawCommitted } : null
+    if (revision && rawCommitted.startsWith(previousCommitted)) {
+      const suffix = rawCommitted.slice(previousCommitted.length)
+      this.revisionSpans.set(
+        revision,
+        previousCommitted.length + suffix.length - suffix.trimStart().length
+      )
+    }
     this.rawCommitted = rawCommitted
 
     const displayCommitted = this.buildPolishedDisplay(rawCommitted)
@@ -79,22 +106,28 @@ export class TranscriptStabilizer {
    */
   applyDisplayPolish(
     rawSegment: string,
-    polishedSegment: string
+    polishedSegment: string,
+    revision?: NonNullable<StabilizedTranscriptSnapshot['revision']>
   ): StabilizedTranscriptSnapshot | null {
     const rawTrimmed = rawSegment.trim()
     const polishedTrimmed = polishedSegment.trim()
     if (!rawTrimmed || !polishedTrimmed || rawTrimmed === polishedTrimmed) return null
-    if (!this.rawCommitted || !this.rawCommitted.includes(rawTrimmed)) return null
+    const offset = revision
+      ? this.revisionSpans.get(revision)
+      : this.rawCommitted.indexOf(rawTrimmed)
+    if (offset === undefined || offset < 0 || !this.rawCommitted.startsWith(rawTrimmed, offset)) {
+      return null
+    }
     if (!validateDisplayPolishDiff(rawTrimmed, polishedTrimmed).ok) return null
 
-    const existingIdx = this.polishedSegments.findIndex((s) => s.raw === rawTrimmed)
+    const existingIdx = this.polishedSegments.findIndex((s) => s.offset === offset)
     if (existingIdx >= 0) {
-      this.polishedSegments[existingIdx] = { raw: rawTrimmed, polished: polishedTrimmed }
+      this.polishedSegments[existingIdx] = { offset, raw: rawTrimmed, polished: polishedTrimmed }
     } else {
       if (this.polishedSegments.length >= MAX_POLISHED_SEGMENTS) {
         this.polishedSegments.shift()
       }
-      this.polishedSegments.push({ raw: rawTrimmed, polished: polishedTrimmed })
+      this.polishedSegments.push({ offset, raw: rawTrimmed, polished: polishedTrimmed })
     }
 
     const displayCommitted = this.buildPolishedDisplay(this.rawCommitted)
@@ -114,9 +147,10 @@ export class TranscriptStabilizer {
   private buildPolishedDisplay(rawCommitted: string): string {
     if (!rawCommitted || this.polishedSegments.length === 0) return rawCommitted
     let out = rawCommitted
-    for (const seg of this.polishedSegments) {
-      if (out.includes(seg.raw)) {
-        out = out.replace(seg.raw, seg.polished)
+    const segments = [...this.polishedSegments].sort((a, b) => b.offset - a.offset)
+    for (const seg of segments) {
+      if (rawCommitted.startsWith(seg.raw, seg.offset)) {
+        out = out.slice(0, seg.offset) + seg.polished + out.slice(seg.offset + seg.raw.length)
       }
     }
     return out

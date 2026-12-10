@@ -309,7 +309,7 @@ export interface VersaiAutomationWorkspaceApi {
 }
 
 export interface VersaiAudioApi {
-  pushFrame: (pcm16: Int16Array) => void
+  pushFrame: (pcm16: Int16Array, capturedEndMs?: number) => void
   getStats: () => Promise<IpcResponse<AudioCaptureStats>>
   getVadSnapshot: () => Promise<IpcResponse<VadSnapshot>>
   resetVadSession: () => Promise<IpcResponse<void>>
@@ -320,6 +320,7 @@ export interface VersaiTranscriptionApi {
   start: (config?: Partial<TranscriptionConfig>) => Promise<IpcResponse<TranscriptionStatus>>
   stop: () => Promise<IpcResponse<TranscriptionStatus>>
   getStatus: () => Promise<IpcResponse<TranscriptionStatus>>
+  onStatus: (callback: (status: TranscriptionStatus) => void) => () => void
   onHypothesis: (callback: (hypothesis: TranscriptionHypothesis) => void) => () => void
   getStabilized: () => Promise<IpcResponse<StabilizedTranscriptSnapshot>>
   onStabilized: (callback: (snapshot: StabilizedTranscriptSnapshot) => void) => () => void

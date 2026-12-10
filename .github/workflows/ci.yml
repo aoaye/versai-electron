@@ -31,6 +31,11 @@ jobs:
       - name: Run Typecheck
         run: npm run typecheck
 
+      - name: Gate bundled live transcription replay
+        env:
+          VERSAI_ASR_ISOLATED_REPLAY: '1'
+        run: npm exec -- jest --runInBand --coverage=false tests/unit/transcription/liveTranscriptionReplay.test.ts
+
       - name: Run Tests
         run: npm test
 
