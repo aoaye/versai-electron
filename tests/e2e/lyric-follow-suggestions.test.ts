@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { mkdtemp, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { dismissLaunchOverlay, launchVersai, waitForMainWindow } from './helpers/launchElectron'
+import { launchVersai, waitForMainWindow } from './helpers/launchElectron'
 
 const LYRICS = `[verse]
 Amazing grace how sweet the sound
@@ -20,7 +20,7 @@ test('lyric follow snapshots do not mutate Preview or Live until cue', async () 
 
   try {
     const page = await waitForMainWindow(app)
-    await dismissLaunchOverlay(page)
+    await page.waitForFunction(() => Boolean(window.api?.lyricTracking))
 
     const setup = await page.evaluate(async (lyrics) => {
       const api = (

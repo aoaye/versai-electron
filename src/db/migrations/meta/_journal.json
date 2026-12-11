@@ -267,6 +267,13 @@
       "when": 1789700000000,
       "tag": "0037_drop_unused_services",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1790050000000,
+      "tag": "0038_song_performance",
+      "breakpoints": true
     }
   ]
 }

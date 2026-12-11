@@ -139,7 +139,17 @@ const EXPORT_ADAPTERS: Record<InterchangeFormat, SongExportAdapter> = {
 export function exportSong(format: InterchangeFormat, input: ExportSongInput): SongExportResult {
   const adapter = EXPORT_ADAPTERS[format]
   if (!adapter) throw new Error(`Unsupported export format: ${format}`)
-  return adapter.export(input)
+  const result = adapter.export(input)
+  const annotated = [...input.structure.arrangements, ...input.structure.occurrences].some(
+    (record) => record.performance && Object.keys(record.performance).length > 0
+  )
+  if (format !== 'json' && annotated) {
+    result.report.items.push({
+      feature: 'performance annotations',
+      reason: 'Arrangement defaults and section occurrence overrides are omitted by this export'
+    })
+  }
+  return result
 }
 
 /** Convenience: choose an export format from a file path/extension. */

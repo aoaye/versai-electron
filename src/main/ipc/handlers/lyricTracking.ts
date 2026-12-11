@@ -8,6 +8,7 @@ import {
 } from '../../../shared/lyricTracking/coordinator'
 import {
   getLyricTrackingCoordinator,
+  getLyricTrackingDiagnostics,
   installVadLyricTrackingBridge,
   stopLyricTracking
 } from '../../lyricTracking/lyricTrackingHost'
@@ -71,7 +72,7 @@ export function registerLyricTrackingHandlers(): void {
       if (!isOperatorSender(event)) return unauthorized()
       return wrapHandler(
         async (options?: { includeRawText?: boolean }) => {
-          return getLyricTrackingCoordinator().getDiagnostics(options)
+          return getLyricTrackingDiagnostics(options)
         },
         z.tuple([z.object({ includeRawText: z.boolean().optional() }).optional()])
       )(event, ...raw)

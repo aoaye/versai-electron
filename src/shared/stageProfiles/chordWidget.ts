@@ -6,6 +6,7 @@
 import type { LyricTrackingDocument } from '../lyricTracking/types'
 import {
   projectChordsForDisplay,
+  resolveSectionChordKey,
   type PersistedSongStructure,
   type SongEditorDocument,
   type SongEditorProjectionState
@@ -35,6 +36,7 @@ export interface MusicianChordRow {
   chords: MusicianChordToken[]
   kind: MusicianChordRowKind
   instrumentalOnly: boolean
+  performanceSummary?: string
 }
 
 export interface MusicianChordViewModel {
@@ -196,12 +198,23 @@ export function buildMusicianChordViewModel(input: {
     }
   }
 
-  const projected = projectChordsForDisplay(toEditorDoc(input.structure), toProjection(options))
-  const byLine = new Map<string, typeof projected>()
-  for (const p of projected) {
-    const list = byLine.get(p.lineId) ?? []
-    list.push(p)
-    byLine.set(p.lineId, list)
+  const editorDoc = toEditorDoc(input.structure)
+  const projection = toProjection(options)
+  const projections = new Map<
+    string | undefined,
+    Map<string, ReturnType<typeof projectChordsForDisplay>>
+  >()
+  const chordsForKey = (key?: string): Map<string, ReturnType<typeof projectChordsForDisplay>> => {
+    const cached = projections.get(key)
+    if (cached) return cached
+    const byLine = new Map<string, ReturnType<typeof projectChordsForDisplay>>()
+    for (const chord of projectChordsForDisplay(editorDoc, projection, key)) {
+      const entries = byLine.get(chord.lineId) ?? []
+      entries.push(chord)
+      byLine.set(chord.lineId, entries)
+    }
+    projections.set(key, byLine)
+    return byLine
   }
 
   const chordsById = new Map(input.structure.chords.map((c) => [c.id, c]))
@@ -211,6 +224,24 @@ export function buildMusicianChordViewModel(input: {
 
   const pushOccurrence = (occurrenceId: string, kind: MusicianChordRowKind): void => {
     const label = occurrenceLabel(doc, occurrenceId)
+    const occurrence = input.structure!.occurrences.find((item) => item.id === occurrenceId)
+    const arrangement = input.structure!.arrangements.find(
+      (item) => item.id === occurrence?.arrangementId
+    )
+    const performance = { ...arrangement?.performance, ...occurrence?.performance }
+    const sectionKey = performance.concertKey
+      ? resolveSectionChordKey(editorDoc, projection, performance.concertKey)
+      : null
+    const byLine = chordsForKey(sectionKey?.concertKey)
+    let summary = [
+      sectionKey?.displayKey ?? performance.concertKey,
+      performance.tempoBpm ? `${performance.tempoBpm} BPM` : null,
+      performance.timeSignature,
+      performance.bars ? `${performance.bars} bars` : null,
+      performance.cue
+    ]
+      .filter(Boolean)
+      .join(' · ')
     for (const trackingLineId of collectOccurrenceLineIds(doc, occurrenceId)) {
       const structureLineId = structureLineIdForTrackingLine(input.structure!, trackingLineId, doc)
       const structureLine = structureLines.get(structureLineId)
@@ -232,8 +263,15 @@ export function buildMusicianChordViewModel(input: {
       })
       const instrumentalOnly = lyricText.length === 0 && chords.length > 0
       if (instrumentalOnly && !options.showInstrumentalRows) continue
-      if (options.contentMode === 'chords' && chords.length === 0 && !instrumentalOnly) continue
-      if (options.contentMode === 'lyrics' && lyricText.length === 0 && !instrumentalOnly) continue
+      if (options.contentMode === 'chords' && chords.length === 0 && !instrumentalOnly && !summary)
+        continue
+      if (
+        options.contentMode === 'lyrics' &&
+        lyricText.length === 0 &&
+        !instrumentalOnly &&
+        !summary
+      )
+        continue
       rows.push({
         lineId: structureLineId,
         occurrenceId,
@@ -241,8 +279,10 @@ export function buildMusicianChordViewModel(input: {
         lyricText,
         chords,
         kind,
-        instrumentalOnly
+        instrumentalOnly,
+        ...(summary ? { performanceSummary: summary } : {})
       })
+      summary = ''
     }
   }
 
@@ -271,7 +311,7 @@ export function buildMusicianChordViewModel(input: {
   }
 
   if (rows.length === 0) {
-    if (projected.length === 0) {
+    if (input.structure.chords.length === 0) {
       return { status: 'empty' }
     }
     return {

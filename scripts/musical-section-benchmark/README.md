@@ -275,3 +275,28 @@ If no candidate passes, keep `MUSICAL_SECTION_STRATEGY.decision = 'reject'`.
   permissive model/data licensing.
 - Fingerprinting against catalog services introduces separate network, account, consent, and
   dependency concerns and is not part of the current local-only provider contract.
+
+## Offline rehearsal estimates
+
+`src/analyze.py` uses Python, NumPy and FFmpeg. It produces candidate tempo and key
+estimates and a provisional beat grid. It processes recordings serially and caps
+analysis at 15 minutes per file. These outputs are for musician review.
+
+```sh
+python3 scripts/musical-section-benchmark/src/analyze.py rehearsal.wav \
+  --out /tmp/versai-musical-analysis.json
+```
+
+For an offline comparison with a manually timed chord chart, add `--chart chart.json`.
+The chart is an array of sections. Each section has `label`, `startSeconds`,
+`endSeconds`, and `chords` containing objects with `root` (for example `F#`) and
+optional boolean `minor`. The report compares each recorded section with each chart
+section using triad pitch-class energy and equal-duration chord slots. Add ground
+truth and compare with the current VAD/text baseline before judging recovery gains.
+
+Development check on 14 local recordings produced tempo, key and beat candidates.
+In a synthesized rehearsal with a 120 BPM click and two distinct chord charts,
+the correct chart ranked above the other chart for each section, but the strongest
+tempo candidate was 60.1 BPM and the second was 117.5 BPM. This half-time ambiguity
+is one reason to present estimates for review. The development recordings have
+no independently checked beat/key labels or matched rehearsal charts yet.

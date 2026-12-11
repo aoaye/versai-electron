@@ -1,5 +1,5 @@
 import type { LyricTrackingDocument } from '../types'
-import { resolveCandidateLines } from './candidateScope'
+import { resolveCandidateLines, type CandidateLineRef } from './candidateScope'
 import { LyricFeatureCache } from './featureCache'
 import { normalizeMatchText } from './normalizeMatchText'
 import { disabledSemanticAdapter, type SemanticScoreAdapter } from './semanticAdapter'
@@ -36,6 +36,11 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
   private readonly config: ReturnType<typeof mergeConfig>
   private readonly cache: LyricFeatureCache
   private readonly semanticAdapter: SemanticScoreAdapter
+  private recoveryIndex: {
+    document: LyricTrackingDocument
+    candidates: CandidateLineRef[]
+    postings: Map<string, CandidateLineRef[]> | null
+  } | null = null
 
   constructor(options?: LexicalEvidenceMatcherOptions) {
     this.config = mergeConfig(options?.config)
@@ -48,6 +53,9 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
 
   invalidateCache(sourceRevision?: string): void {
     this.cache.clear(sourceRevision)
+    if (!sourceRevision || this.recoveryIndex?.document.sourceRevision === sourceRevision) {
+      this.recoveryIndex = null
+    }
   }
 
   match(
@@ -78,7 +86,14 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
       return []
     }
 
-    const candidates = resolveCandidateLines(document, scope)
+    const candidates =
+      scope.mode === 'global'
+        ? this.recoveryCandidates(
+            document,
+            query.tokens,
+            scope.maxCandidates ?? this.config.defaultMaxCandidates
+          )
+        : resolveCandidateLines(document, scope)
     const evidence: LyricMatchEvidence[] = []
 
     for (const candidate of candidates) {
@@ -126,6 +141,53 @@ export class LexicalEvidenceMatcher implements LyricEvidenceMatcher {
     }))
 
     return bounded
+  }
+
+  private recoveryCandidates(
+    document: LyricTrackingDocument,
+    tokens: readonly string[],
+    limit: number
+  ): CandidateLineRef[] {
+    if (this.recoveryIndex?.document !== document) {
+      const candidates = resolveCandidateLines(document, {
+        mode: 'global',
+        maxCandidates: Infinity
+      })
+      this.recoveryIndex = { document, candidates, postings: null }
+    }
+
+    const index = this.recoveryIndex
+    const { candidates } = index
+    if (candidates.length <= limit) return candidates
+    if (!index.postings) {
+      const postings = new Map<string, CandidateLineRef[]>()
+      for (const candidate of candidates) {
+        const features = this.getOrBuildFeatures(document, candidate.lineId)
+        for (const token of new Set(features?.tokens)) {
+          const entries = postings.get(token) ?? []
+          entries.push(candidate)
+          postings.set(token, entries)
+        }
+      }
+      index.postings = postings
+    }
+    const { postings } = index
+    const votes = new Map<CandidateLineRef, number>()
+    for (const token of new Set(tokens.slice(-12))) {
+      const entries = postings.get(token)
+      if (!entries) continue
+      const weight = 1 / entries.length
+      for (const entry of entries) votes.set(entry, (votes.get(entry) ?? 0) + weight)
+    }
+    const shortlist = [...votes.keys()].sort(
+      (a, b) => votes.get(b)! - votes.get(a)! || a.orderedIndex - b.orderedIndex
+    )
+    if (shortlist.length >= limit) return shortlist.slice(0, limit)
+    for (const candidate of candidates) {
+      if (!votes.has(candidate)) shortlist.push(candidate)
+      if (shortlist.length >= limit) break
+    }
+    return shortlist
   }
 
   private combineScores(lexical: number, orderedToken: number, semantic: number): number {

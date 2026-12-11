@@ -93,6 +93,9 @@ export class ModelManager {
   private state: ModelManagerPersistedState
   private engine: EmbeddingEngine | null = null
   private engineEpoch = 0
+  private readonly queryEmbeddings = new Map<string, { epoch: number; vector: Float32Array }>()
+  private queryCacheHits = 0
+  private queryCacheMisses = 0
   private switchLock: Promise<void> = Promise.resolve()
 
   constructor(options: ModelManagerOptions) {
@@ -143,6 +146,10 @@ export class ModelManager {
     return this.engineEpoch
   }
 
+  getQueryCacheStats(): { hits: number; misses: number } {
+    return { hits: this.queryCacheHits, misses: this.queryCacheMisses }
+  }
+
   /**
    * Embed with the active engine. Each call captures the engine reference so an
    * overlapping atomic switch cannot tear mid-call — it finishes on old or new consistently.
@@ -158,11 +165,28 @@ export class ModelManager {
     if (!engine || !modelId) {
       throw new Error('No active embedding engine')
     }
+    const cacheKey = role === 'query' && texts.length === 1 ? texts[0] : undefined
+    if (cacheKey !== undefined) {
+      if (options?.signal?.aborted) throw new MlJobCancelledError('aborted')
+      const cached = this.queryEmbeddings.get(cacheKey)
+      if (cached?.epoch === epoch) {
+        this.queryCacheHits += 1
+        return { vectors: [cached.vector.slice()], modelId, epoch }
+      }
+      this.queryCacheMisses += 1
+    }
     if (texts.length <= EMBEDDING_BATCH_SIZE) {
       const vectors = await scheduleMl(
         { class: 'embedding', supersedeKey: options?.supersedeKey, signal: options?.signal },
         () => engine.embed(texts, role)
       )
+      if (cacheKey !== undefined && vectors[0]?.length && this.engineEpoch === epoch) {
+        this.queryEmbeddings.delete(cacheKey)
+        this.queryEmbeddings.set(cacheKey, { epoch, vector: vectors[0].slice() })
+        if (this.queryEmbeddings.size > 64) {
+          this.queryEmbeddings.delete(this.queryEmbeddings.keys().next().value!)
+        }
+      }
       return { vectors, modelId, epoch }
     }
 
@@ -354,6 +378,7 @@ export class ModelManager {
       this.state.activeModelId = modelId
       this.state.desiredTier = manifest.tier
       this.engineEpoch += 1
+      this.queryEmbeddings.clear()
       await this.persistState()
       if (previousManifest && previousManifest.hfModelId !== manifest.hfModelId) {
         previousHfModelId = previousManifest.hfModelId

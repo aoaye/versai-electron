@@ -83,7 +83,7 @@ export class LyricTrackingCoordinator {
   private draining = false
   /** Monotonic ms fed to the tracker (service-clock and wall-delta must not rewind). */
   private logicalMs = 0
-  private bindWallMs = 0
+  private logicalClockOriginMs = 0
   private lastPersistedKey: string | null = null
   private readonly diagnostics = new LyricDiagnosticRingBuffer(64)
   private readonly stageLatenciesMs: number[] = []
@@ -94,6 +94,8 @@ export class LyricTrackingCoordinator {
   private lastEmittedDocument: LyricTrackingDocument | null | undefined = undefined
   private silenceTimer: ReturnType<typeof setTimeout> | null = null
   private pendingSilenceActive = false
+  private lyricLines = new Set<string>()
+  private matchedCommit: string | null = null
   private earlyCueSlideId: string | null = null
 
   constructor(options?: LyricTrackingCoordinatorOptions) {
@@ -161,7 +163,7 @@ export class LyricTrackingCoordinator {
     this.lastError = null
     this.context = context
     this.pendingOperator = null
-    this.bindWallMs = this.nowMs()
+    this.logicalClockOriginMs = this.nowMs() - this.logicalMs
     this.lastPersistedKey = null
     // Keep logicalMs monotonic across rebinds so tracker reset is not ignored as OOO.
 
@@ -228,6 +230,11 @@ export class LyricTrackingCoordinator {
         this.health = 'DEGRADED'
         this.lastError = 'Lyric revision mismatch; using derived document revision'
       }
+      this.lyricLines = new Set(
+        Object.values(this.document.linesById).map(
+          (line) => normalizeMatchText(line.matchingText).text
+        )
+      )
       this.matcher.invalidateCache()
       this.tracker.bindDocument(this.document)
       const resetMs = this.advanceMs(this.logicalMs + 1)
@@ -267,7 +274,6 @@ export class LyricTrackingCoordinator {
     this.pendingOperator = null
     this.health = 'OFF'
     this.lastError = reason === 'unbind' ? null : reason
-    this.logicalMs = 0
     this.lastPersistedKey = null
     this.lastEmittedDocument = undefined
     return this.publish()
@@ -507,7 +513,7 @@ export class LyricTrackingCoordinator {
   }
 
   private applyVadTransition(commandType: 'silence_start' | 'silence_end', sourceId: string): void {
-    const wallDelta = Math.max(0, this.nowMs() - this.bindWallMs)
+    const wallDelta = Math.max(0, this.nowMs() - this.logicalClockOriginMs)
     const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
     const result = this.tracker.apply({ type: commandType, tMs })
     this.recordTrace({
@@ -571,7 +577,10 @@ export class LyricTrackingCoordinator {
         const sourceIds = [this.pendingOperator.eventId, work.event.id]
         this.pendingOperator = null
         this.earlyCueSlideId = null
-        const tMs = this.advanceMs(work.event.startMs)
+        const tMs = this.advanceMs(
+          Math.max(work.event.startMs, this.nowMs() - this.logicalClockOriginMs)
+        )
+        this.logicalClockOriginMs = this.nowMs() - tMs
         const result = this.tracker.apply({
           type: 'manual_anchor',
           tMs,
@@ -610,18 +619,31 @@ export class LyricTrackingCoordinator {
   private applyTranscript(snapshot: StabilizedTranscriptSnapshot): void {
     if (!this.document || !this.context) return
     if (this.health !== 'ACTIVE' && this.health !== 'DEGRADED') return
-    this.clearPendingSilence()
+    // A final may arrive after speechEnd. Only a new speechStart cancels the silence timer.
 
     const started = this.nowMs()
-    const wallDelta = Math.max(0, this.nowMs() - this.bindWallMs)
+    const wallDelta = Math.max(0, this.nowMs() - this.logicalClockOriginMs)
     const tMs = this.advanceMs(Math.max(this.logicalMs + 1, wallDelta))
     const trackerSnap = this.tracker.getSnapshot()
     const anchorLineId = trackerSnap.lineId ?? trackerSnap.lastConfidentAnchor?.lineId
 
+    // Once anchored, a complete sung line is more specific than the service
+    // history. Short fragments still need the recognizer's surrounding words.
+    if (snapshot.revision) {
+      const { previousCommitted, committedText } = snapshot.revision
+      const delta = committedText.startsWith(previousCommitted)
+        ? committedText.slice(previousCommitted.length).trim()
+        : ''
+      const phrase = normalizeMatchText(delta)
+      this.matchedCommit =
+        phrase.tokens.length >= 3 && this.lyricLines.has(phrase.text) ? delta : null
+    }
+    const committedText =
+      (trackerSnap.lastConfidentAnchor && this.matchedCommit) || snapshot.retrieval.committedText
     let scope: 'local' | 'global' = 'local'
     let evidence = this.matcher.match(
       {
-        committedText: snapshot.retrieval.committedText,
+        committedText,
         provisionalTail: snapshot.display.provisionalTail,
         tMs
       },
@@ -645,7 +667,7 @@ export class LyricTrackingCoordinator {
       scope = 'global'
       evidence = this.matcher.match(
         {
-          committedText: snapshot.retrieval.committedText,
+          committedText,
           provisionalTail: snapshot.display.provisionalTail,
           tMs
         },
@@ -698,6 +720,8 @@ export class LyricTrackingCoordinator {
   }
 
   private clearQueuedWork(): void {
+    this.matchedCommit = null
+    this.lyricLines.clear()
     this.clearPendingSilence()
     this.earlyCueSlideId = null
     this.factualQueue.drain()
@@ -811,6 +835,28 @@ export class LyricTrackingCoordinator {
     if (currentWords.some((_, i) => prefix.every((word, j) => word === currentWords[i + j]))) {
       return null
     }
+
+    const currentLine = tracker.lineId ? document.linesById[tracker.lineId] : undefined
+    if (
+      currentLine &&
+      document.slides.some((other) => {
+        if (other.slideId === next.slideId || other.occurrenceId === next.occurrenceId) return false
+        const opening = other.lineIds[0] ? document.linesById[other.lineIds[0]] : undefined
+        const words = opening ? normalizeMatchText(opening.matchingText).tokens : []
+        if (!prefix.every((word, i) => word === words[i])) return false
+        const otherOccurrence = document.occurrencesById[other.occurrenceId]
+        return (
+          document.occurrencesById[currentLine.occurrenceId]?.definitionId ===
+            otherOccurrence?.definitionId ||
+          Object.values(document.linesById).some(
+            (candidate) =>
+              candidate.occurrenceId === other.occurrenceId &&
+              candidate.matchingText === currentLine.matchingText
+          )
+        )
+      })
+    )
+      return null
 
     return next.slideId
   }

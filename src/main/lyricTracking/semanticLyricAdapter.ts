@@ -10,24 +10,9 @@ export type LyricEmbedFn = (
   role: 'query' | 'passage'
 ) => Promise<Float32Array[] | null>
 
-async function defaultEmbedTexts(
-  texts: string[],
-  role: 'query' | 'passage'
-): Promise<Float32Array[] | null> {
-  if (texts.length === 0) return []
-  try {
-    const manager = await getModelManager()
-    if (!manager.list().activeModelId) return null
-    const res = await manager.embedWithActive(texts, role, { supersedeKey: 'lyric-semantic' })
-    return res.vectors
-  } catch {
-    return null
-  }
-}
-
 function dotNormalized(a: Float32Array, b: Float32Array): number {
-  const len = Math.min(a.length, b.length)
-  if (len === 0) return 0
+  const len = a.length
+  if (len === 0 || len !== b.length) return 0
   let sum = 0
   for (let i = 0; i < len; i += 1) {
     sum += a[i]! * b[i]!
@@ -57,22 +42,69 @@ function setBounded(
  */
 export class SemanticLyricAdapter implements SemanticScoreAdapter {
   private readonly embedTexts: LyricEmbedFn
+  private getSharedQueryStats = (): { hits: number; misses: number } => ({ hits: 0, misses: 0 })
+  private readonly getEpoch: () => number | null
+  private epoch: number | null = null
+  private generation = 0
+  private reads = { queryHits: 0, queryMisses: 0, passageHits: 0, passageMisses: 0 }
   private readonly lineVectors = new Map<string, Float32Array>()
   private readonly queryVectors = new Map<string, Float32Array>()
   private readonly pendingLines = new Set<string>()
   private readonly pendingQueries = new Set<string>()
 
-  constructor(embedTexts: LyricEmbedFn = defaultEmbedTexts) {
+  constructor(embedTexts: LyricEmbedFn, getEpoch: () => number | null = () => 0) {
     this.embedTexts = embedTexts
+    this.getEpoch = getEpoch
+  }
+
+  static forActiveModel(): SemanticLyricAdapter {
+    let manager: Awaited<ReturnType<typeof getModelManager>> | null = null
+    const loading = getModelManager().then((value) => {
+      manager = value
+      return value
+    })
+    void loading.catch(() => {})
+    const adapter = new SemanticLyricAdapter(
+      async (texts, role) => {
+        const active = await loading
+        if (!active.getActiveEngine()) return null
+        const result = await active.embedWithActive(
+          texts,
+          role,
+          role === 'query' ? { supersedeKey: 'lyric-query' } : undefined
+        )
+        return result.epoch === active.getEngineEpoch() ? result.vectors : null
+      },
+      () => (manager?.getActiveEngine() ? manager.getEngineEpoch() : null)
+    )
+    adapter.getSharedQueryStats = () => manager?.getQueryCacheStats() ?? { hits: 0, misses: 0 }
+    return adapter
+  }
+
+  getCacheStats(): NonNullable<
+    import('../../shared/lyricTracking/diagnostics').LyricDiagnosticsSnapshot['embeddingCache']
+  > {
+    return { lyric: { ...this.reads }, sharedQuery: this.getSharedQueryStats() }
+  }
+
+  private syncEpoch(): boolean {
+    const epoch = this.getEpoch()
+    if (epoch !== this.epoch) {
+      this.clear()
+      this.epoch = epoch
+    }
+    return epoch !== null
   }
 
   score(transcriptMatchingText: string, lineMatchingText: string): number | null {
     const q = transcriptMatchingText.trim()
     const l = lineMatchingText.trim()
-    if (!q || !l) return null
+    if (!q || !l || !this.syncEpoch()) return null
 
     const qVec = this.queryVectors.get(q)
     const lVec = this.lineVectors.get(l)
+    this.reads[qVec ? 'queryHits' : 'queryMisses'] += 1
+    this.reads[lVec ? 'passageHits' : 'passageMisses'] += 1
 
     if (!lVec) {
       void this.warmTexts([l], 'passage', this.lineVectors, this.pendingLines, MAX_LINE_CACHE)
@@ -86,6 +118,7 @@ export class SemanticLyricAdapter implements SemanticScoreAdapter {
   }
 
   async warmLines(lines: readonly string[]): Promise<void> {
+    if (!this.syncEpoch()) return
     const unique = [
       ...new Set(
         lines
@@ -98,6 +131,7 @@ export class SemanticLyricAdapter implements SemanticScoreAdapter {
   }
 
   clear(): void {
+    this.generation += 1
     this.lineVectors.clear()
     this.queryVectors.clear()
     this.pendingLines.clear()
@@ -111,12 +145,13 @@ export class SemanticLyricAdapter implements SemanticScoreAdapter {
     pending: Set<string>,
     maxSize: number
   ): Promise<void> {
+    const generation = this.generation
     const missing = texts.filter((t) => !cache.has(t) && !pending.has(t))
     if (missing.length === 0) return
     for (const t of missing) pending.add(t)
     try {
       const vectors = await this.embedTexts(missing, role)
-      if (!vectors) return
+      if (!vectors || !this.syncEpoch() || generation !== this.generation) return
       for (let i = 0; i < missing.length && i < vectors.length; i += 1) {
         const vec = vectors[i]
         if (vec && vec.length > 0) {
@@ -126,7 +161,9 @@ export class SemanticLyricAdapter implements SemanticScoreAdapter {
     } catch {
       // Fall back silently to lexical matching when embedding engine is unavailable
     } finally {
-      for (const t of missing) pending.delete(t)
+      if (generation === this.generation) {
+        for (const t of missing) pending.delete(t)
+      }
     }
   }
 }

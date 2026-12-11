@@ -11,7 +11,8 @@ import {
 import type {
   ChordEventRecord,
   PersistedSongStructure,
-  PitchClass
+  PitchClass,
+  SongPerformanceAnnotations
 } from '../../shared/songModel/types'
 import type { SongSectionType } from '../../shared/types'
 
@@ -58,6 +59,7 @@ export async function loadPersistedSongStructure(
     definitionId: string
     position: number
     parseIndex: number
+    performance: SongPerformanceAnnotations | null
     label: string
   }> = []
   for (const arrangement of arrangements) {
@@ -106,6 +108,7 @@ export async function loadPersistedSongStructure(
       songVersionId: a.songVersionId,
       name: a.name,
       isDefault: a.isDefault,
+      ...(a.performance ? { performance: a.performance } : {}),
       orderedOccurrenceIds: occurrences
         .filter((o) => o.arrangementId === a.id)
         .sort((x, y) => x.position - y.position)
@@ -117,7 +120,8 @@ export async function loadPersistedSongStructure(
       definitionId: o.definitionId,
       position: o.position,
       parseIndex: o.parseIndex,
-      label: o.label
+      label: o.label,
+      ...(o.performance ? { performance: o.performance } : {})
     })),
     chords: await loadChordEventsForLines(lines.map((l) => l.id))
   }

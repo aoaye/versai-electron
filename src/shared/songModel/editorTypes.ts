@@ -5,6 +5,7 @@ import type {
   PersistedSongStructure,
   PitchClass,
   ProjectionSlideGroupRecord,
+  SongPerformanceAnnotations,
   SongVersionMeta
 } from './types'
 import { newSongModelId } from './ids'
@@ -70,6 +71,12 @@ export type SongEditorCommand =
   | { type: 'set_section_type'; definitionId: string; sectionType: SongSectionType; label?: string }
   | { type: 'rename_section'; occurrenceId: string; label: string }
   | { type: 'reorder_occurrence'; occurrenceId: string; toPosition: number }
+  | {
+      type: 'set_performance_annotations'
+      target: 'arrangement' | 'occurrence'
+      id: string
+      performance: SongPerformanceAnnotations
+    }
   | { type: 'set_original_key'; originalKey: string | null }
   | { type: 'set_default_key'; defaultKey: string | null }
   | { type: 'set_tempo_bpm'; tempoBpm: number | null }

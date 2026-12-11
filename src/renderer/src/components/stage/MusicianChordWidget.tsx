@@ -77,6 +77,9 @@ function ChordRowView({
           {row.kind === 'suggestion' ? ' · suggestion' : ''}
         </div>
       ) : null}
+      {row.performanceSummary && (
+        <div className="text-[0.65em] opacity-80">{row.performanceSummary}</div>
+      )}
       {contentMode !== 'lyrics' && row.chords.length > 0 ? (
         <ChordOverlay chords={row.chords} color={row.kind === 'suggestion' ? '#7dd3fc' : color} />
       ) : null}

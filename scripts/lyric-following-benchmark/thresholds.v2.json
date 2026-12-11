@@ -11,7 +11,7 @@
     "minCalibrationCoverage": 1,
     "minLineAccuracy": 0.4,
     "minRecoverySuccessRate": 0.5,
-    "minTransitionSuccessRate": 0,
+    "minTransitionSuccessRate": 0.25,
     "minTrackingCoverage": 0.95
   },
   "metricsVersion": 2,

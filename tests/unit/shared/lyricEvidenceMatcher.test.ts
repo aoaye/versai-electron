@@ -54,6 +54,18 @@ describe('lyricEvidenceMatcher (VRS-165)', () => {
     expect(JSON.stringify(document)).toBe(before)
   })
 
+  it('shortlists a distinctive late lyric during global recovery', () => {
+    const verses = Array.from({ length: 70 }, (_, i) => `[verse]\nCommon refrain number ${i}`)
+    const { document } = buildDoc([...verses, '[bridge]\nRadiant rivers awaken'].join('\n'))
+    const matcher = createLexicalEvidenceMatcher()
+    const result = matcher.match({ committedText: 'radiant rivers awaken' }, document, {
+      mode: 'global',
+      maxCandidates: 64
+    })
+    expect(result[0]?.contentScore).toBe(1)
+    expect(document.linesById[result[0]!.lineId]?.displayText).toBe('Radiant rivers awaken')
+  })
+
   it('scores dropped ASR words with missingLineTokens', () => {
     const { document } = buildDoc()
     const matcher = createLexicalEvidenceMatcher()
