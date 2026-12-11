@@ -44,6 +44,14 @@ function score(report, include) {
       timingN: timing.length
     }
   }
+  const freshNegativeDelays = live.flatMap(row => {
+    if (row.expected.length || row.frames[0].cards.length === 0) return []
+    const cleared = row.frames.find(frame => frame.ms >= row.finalMs && frame.cards.length === 0)
+    return cleared ? [cleared.ms - row.finalMs] : []
+  })
+  result.staleNegativeStarts = live.filter(row => !row.expected.length && row.frames[0].cards.length > 0).length
+  result.clearedStaleNegatives = freshNegativeDelays.length
+  result.clearP95Ms = percentile(freshNegativeDelays, 0.95)
   const partials = live.filter((r) => r.partial)
   result.partialBeforeFinal = partials.filter((row) =>
     row.frames.some((f) => f.ms >= row.partialMs && f.ms < row.finalMs && rank(row, f.cards))
