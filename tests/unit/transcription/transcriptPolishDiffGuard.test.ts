@@ -55,6 +55,8 @@ describe('validateDisplayPolishDiff & transcriptDisplayPolishTask (AI-14)', () =
   })
 
   it.each([
+    ['Recording by Eden Ray Hedrick', 'recording by eden ray hedrick'],
+    ['Read John B. Frazier.', 'Read John B Frazier.'],
     ['we shall not go today', 'We shall now go today.'],
     ['pray pray with me', 'Pray with me.'],
     ['the reading (not today)', 'The reading.'],
