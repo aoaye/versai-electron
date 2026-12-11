@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron } from '@playwright/test'
 
+const performanceMode = process.env.VERSAI_ASR_MODE ?? 'balanced'
 const [corpus, output, ...names] = process.argv.slice(2)
 if (!corpus || !output || !names.length)
   throw new Error('Supply corpus, report path and recording filenames')
@@ -47,11 +48,11 @@ try {
       { maxBuffer: 32 * 1024 * 1024 }
     )
     const data = await page.evaluate(
-      async ({ pcm, lyrics, name }) => {
+      async ({ pcm, lyrics, name, performanceMode }) => {
         const api = window.api
         const settings = await api.settings.update({ audioCaptureEnabled: true })
         if (!settings.success) throw new Error(JSON.stringify(settings.error))
-        const start = await api.transcription.start({ performanceMode: 'balanced' })
+        const start = await api.transcription.start({ performanceMode })
         if (!start.success) throw new Error(JSON.stringify(start.error))
         await api.audio.setConsumerPaused(false)
         await api.audio.resetVadSession()
@@ -69,6 +70,7 @@ try {
         let previous = ''
         let partials = 0
         let commits = 0
+        let committedTranscript = ''
         const unlisten = api.lyricTracking.onSnapshot((snap) => {
           const current = snap.followSuggestions.find((item) => item.kind === 'current')
           const early = snap.followSuggestions.find((item) => item.kind === 'early')
@@ -83,7 +85,10 @@ try {
         })
         const unsubscribe = api.transcription.onStabilized((snap) => {
           if (snap.display.provisionalTail) partials++
-          if (snap.revision) commits++
+          if (snap.revision) {
+            commits++
+            committedTranscript = snap.retrieval.committedText
+          }
         })
         try {
           for (let i = 0; i < samples.length + 24000; i += 320) {
@@ -98,6 +103,7 @@ try {
             suggestions,
             partials,
             commits,
+            committedTranscript,
             sections: bind.data.document?.occurrences,
             slides: bind.data.document?.slides,
             audio: await api.audio.getStats(),
@@ -110,7 +116,7 @@ try {
           await api.transcription.stop()
         }
       },
-      { pcm: pcm.toString('base64'), lyrics, name }
+      { pcm: pcm.toString('base64'), lyrics, name, performanceMode }
     )
     const ids = [...sections.keys()]
     const firstCorrect = new Map()
@@ -161,6 +167,7 @@ try {
         {
           evidence:
             'Development audio with draft labels. Real-time IPC replay through Electron. Timing ends at renderer receipt and uses one slide per occurrence.',
+          performanceMode,
           reports
         },
         null,

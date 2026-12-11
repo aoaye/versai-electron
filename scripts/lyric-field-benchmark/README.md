@@ -74,3 +74,12 @@ replay. A narrower ambiguity check preserved coverage at 40 of 89 intended slide
 and reduced early cues outside target intervals from 2 of 20 to 0 of 16. The
 separate higher reacquisition threshold is now enforced after a break. These
 comparisons use the same draft timelines and should be repeated on held-out audio.
+
+In the packaged Linux development run, Balanced Zipformer received both *Abide
+with Me* excerpts with zero dropped frames. The solo emitted 24 partial-bearing
+snapshots and nine committed revisions. The choir emitted no partial-bearing
+snapshots and one committed revision. Neither produced a correct suggestion.
+The offline transcript replay reached both intended solo slides with early cues.
+The two runs differ in decoder and transcript timing and do not isolate either
+factor. Set `VERSAI_ASR_MODE=low-power` to compare the bundled alternative. The
+report contains the committed transcript and belongs beside the local audio.
