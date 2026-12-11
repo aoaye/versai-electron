@@ -1,3 +1,4 @@
+import { createDevicePipeline } from '../ml/inferenceProvider'
 import type { EmbeddingRole } from '../../shared/retrieval/types'
 import type { EmbeddingEngine } from './embeddingEngine'
 import {
@@ -25,6 +26,7 @@ function vectorsFromOutput(output: FeatureExtractionOutput, expectedRows: number
 }
 
 interface FeatureExtractionPipeline {
+  dispose?: () => Promise<unknown>;
   (
     texts: string[],
     options: { pooling: 'mean'; normalize: boolean }
@@ -51,7 +53,7 @@ export async function createTransformersEmbeddingEngine(
   let pipeline: (
     task: string,
     model: string,
-    options?: { dtype?: string }
+    options?: { dtype?: string; device?: string }
   ) => Promise<FeatureExtractionPipeline>
   try {
     const transformers = await importHuggingfaceTransformers()
@@ -60,7 +62,9 @@ export async function createTransformersEmbeddingEngine(
     throw wrapTransformersLoadError('Embedding', error)
   }
 
-  const extractor = await pipeline('feature-extraction', modelId, { dtype: 'q8' })
+  const extractor = await createDevicePipeline('Embeddings · ' + modelId, (device) =>
+    pipeline('feature-extraction', modelId, { dtype: 'q8', device })
+  )
   const nativeDimension =
     options.nativeDimension ?? (modelId.toLowerCase().includes('embeddinggemma') ? 768 : 384)
   const crossLingual =
@@ -77,7 +81,9 @@ export async function createTransformersEmbeddingEngine(
       const vectors: Float32Array[] = []
       for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
         const batch = texts.slice(start, start + EMBEDDING_BATCH_SIZE)
-        const output = await extractor([...batch], { pooling: 'mean', normalize: true })
+        const output = await extractor.run((session) =>
+          session([...batch], { pooling: 'mean', normalize: true })
+        )
         vectors.push(...vectorsFromOutput(output, batch.length))
         if (start + EMBEDDING_BATCH_SIZE < texts.length) {
           await new Promise<void>((resolve) => setImmediate(resolve))
@@ -86,8 +92,7 @@ export async function createTransformersEmbeddingEngine(
       return vectors
     },
     async dispose(): Promise<void> {
-      const disposable = extractor as unknown as { dispose?: () => Promise<void> | void }
-      await disposable.dispose?.()
+      await extractor.dispose()
     }
   }
 }

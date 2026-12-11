@@ -1,3 +1,4 @@
+import type { SherpaModel } from '../ml/inferenceProvider'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
 import type { SpeakerMemorySuggestionEvent } from '../../shared/liveSuggestions/types'
 import { cosineSimilarity } from '../speakerDiarization/clusterCentroidStore'
@@ -14,7 +15,9 @@ export interface SherpaEmbeddingManagerInstance {
 
 export interface LiveSpeakerTurnMatcherOptions {
   readonly index: SpeakerMemoryIndex
-  readonly extractor: SherpaSpeakerEmbeddingExtractorInstance
+  readonly extractor:
+    | SherpaSpeakerEmbeddingExtractorInstance
+    | SherpaModel<SherpaSpeakerEmbeddingExtractorInstance>
   readonly manager?: SherpaEmbeddingManagerInstance
   readonly threshold?: number
   readonly minSpeechMs?: number
@@ -38,7 +41,7 @@ const DEFAULT_COOLDOWN_MS = 15_000
  */
 export class LiveSpeakerTurnMatcher {
   private readonly index: SpeakerMemoryIndex
-  private readonly extractor: SherpaSpeakerEmbeddingExtractorInstance
+  private readonly extractor: LiveSpeakerTurnMatcherOptions['extractor']
   private readonly manager: SherpaEmbeddingManagerInstance | null
   private readonly threshold: number
   private readonly minSpeechSamples: number
@@ -118,14 +121,14 @@ export class LiveSpeakerTurnMatcher {
     return this.scheduleExtract(async () => {
       if (this.isSongActive()) return null
 
-      const stream: SherpaEmbeddingStream = this.extractor.createStream()
-      stream.acceptWaveform({ sampleRate: AUDIO_SAMPLE_RATE, samples: floatSamples })
-      stream.inputFinished()
-      if (!this.extractor.isReady(stream)) return null
-
-      // enableExternalBuffer=false avoids shared ArrayBuffer crashes in Electron.
-      const queryVec = this.extractor.compute(stream, false)
-      if (queryVec.length === 0) return null
+      const embed = (extractor: SherpaSpeakerEmbeddingExtractorInstance): Float32Array | null => {
+        const stream: SherpaEmbeddingStream = extractor.createStream()
+        stream.acceptWaveform({ sampleRate: AUDIO_SAMPLE_RATE, samples: floatSamples })
+        stream.inputFinished()
+        return extractor.isReady(stream) ? extractor.compute(stream, false) : null
+      }
+      const queryVec = 'run' in this.extractor ? this.extractor.run(embed) : embed(this.extractor)
+      if (!queryVec?.length) return null
 
       let matchedKey = ''
       let bestSimilarity = 0

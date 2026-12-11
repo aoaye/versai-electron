@@ -1,3 +1,4 @@
+import { recordInference } from '../../ml/inferenceDiagnostics'
 import { existsSync } from 'node:fs'
 import type {
   LyricFormattingProposal,
@@ -34,18 +35,20 @@ export interface LlamaCppContextLike {
 }
 
 export interface LlamaCppModelLike {
+  readonly gpuLayers?: number
   createContext: (options?: { contextSize?: number }) => Promise<LlamaCppContextLike>
   dispose: () => Promise<void>
 }
 
 export interface LlamaCppInstanceLike {
+  readonly gpu?: string | false
   loadModel: (options: { modelPath: string }) => Promise<LlamaCppModelLike>
   createGrammarForJsonSchema: (schema: unknown) => Promise<LlamaCppGrammarLike>
   dispose?: () => Promise<void>
 }
 
 export interface LlamaCppModuleLike {
-  getLlama: () => Promise<LlamaCppInstanceLike>
+  getLlama: (options: { gpu: 'auto' | false }) => Promise<LlamaCppInstanceLike>
   LlamaChatSession: new (options: {
     contextSequence: unknown
     systemPrompt?: string
@@ -92,14 +95,40 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     }
 
     const mod = await this.loadModule()
-    const llama = await mod.getLlama()
-    const model = await llama.loadModel({ modelPath: this.modelPath })
-    const context = await model.createContext({ contextSize: 4096 })
+    await this.initialize(mod, 'auto')
+  }
 
-    this.module = mod
-    this.llama = llama
-    this.model = model
-    this.context = context
+  private async initialize(
+    mod: LlamaCppModuleLike,
+    gpu: 'auto' | false,
+    fallback?: string
+  ): Promise<void> {
+    const started = performance.now()
+    let llama: LlamaCppInstanceLike | undefined
+    let model: LlamaCppModelLike | undefined
+    try {
+      llama = await mod.getLlama({ gpu })
+      model = await llama.loadModel({ modelPath: this.modelPath })
+      const context = await model.createContext({ contextSize: 4096 })
+      this.module = mod
+      this.llama = llama
+      this.model = model
+      this.context = context
+      const layers = model.gpuLayers ?? 0
+      recordInference(
+        this.id,
+        layers && llama.gpu ? `${llama.gpu} · ${layers} layers` : 'CPU',
+        true,
+        started,
+        fallback
+      )
+    } catch (error) {
+      await model?.dispose().catch(() => {})
+      await llama?.dispose?.().catch(() => {})
+      if (gpu === false || llama?.gpu === false) throw error
+      console.warn('[generation] GPU initialization failed. Retrying the same GGUF on CPU.', error)
+      await this.initialize(mod, false, error instanceof Error ? error.message : String(error))
+    }
   }
 
   async warm(): Promise<void> {
@@ -112,13 +141,6 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
     if (!this.context || !this.llama || !this.module) {
       await this.load()
     }
-    const llama = this.llama
-    const context = this.context
-    const mod = this.module
-    if (!llama || !context || !mod) {
-      throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
-    }
-
     const controller = new AbortController()
     this.activeAbortController = controller
 
@@ -137,6 +159,46 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       controller.abort(new StructuredGenerationError('TIMEOUT', 'Structured generation timed out'))
     }, request.timeoutMs)
 
+    try {
+      try {
+        return await this.prompt(request, controller.signal)
+      } catch (error) {
+        controller.signal.throwIfAborted()
+        const mod = this.module
+        if (!mod || !this.llama?.gpu || !isGpuExecutionError(error)) throw error
+        console.warn('[generation] GPU execution failed. Retrying the same GGUF on CPU.', error)
+        await this.release()
+        controller.signal.throwIfAborted()
+        await this.initialize(mod, false, error instanceof Error ? error.message : String(error))
+        controller.signal.throwIfAborted()
+        return await this.prompt(request, controller.signal)
+      }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        const reason = controller.signal.reason
+        if (reason instanceof StructuredGenerationError) throw reason
+        throw new StructuredGenerationError('CANCELLED', 'Structured generation aborted')
+      }
+      throw error
+    } finally {
+      clearTimeout(timeout)
+      request.signal?.removeEventListener('abort', onExternalAbort)
+      if (this.activeAbortController === controller) {
+        this.activeAbortController = null
+      }
+    }
+  }
+
+  private async prompt(
+    request: StructuredGenerationRuntimeRequest,
+    signal: AbortSignal
+  ): Promise<string> {
+    const llama = this.llama
+    const context = this.context
+    const mod = this.module
+    if (!llama || !context || !mod) {
+      throw new StructuredGenerationError('MODEL_NOT_ACTIVE', 'GGUF runtime failed to initialize')
+    }
     const sequence = context.getSequence()
     const systemPrompt = request.prompt.system.startsWith('/no_think')
       ? request.prompt.system
@@ -164,26 +226,14 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       const grammar = await llama.createGrammarForJsonSchema(schema)
       const raw = await session.prompt(request.prompt.user, {
         grammar,
-        signal: controller.signal,
+        signal,
         stopOnAbortSignal: true,
         maxTokens: request.maxOutputTokens,
         temperature: 0
       })
-      controller.signal.throwIfAborted()
+      signal.throwIfAborted()
       return useLyricBoundaries ? expandLyricBoundaries(raw, spanIds) : raw.trim()
-    } catch (error) {
-      if (controller.signal.aborted) {
-        const reason = controller.signal.reason
-        if (reason instanceof StructuredGenerationError) throw reason
-        throw new StructuredGenerationError('CANCELLED', 'Structured generation aborted')
-      }
-      throw error
     } finally {
-      clearTimeout(timeout)
-      request.signal?.removeEventListener('abort', onExternalAbort)
-      if (this.activeAbortController === controller) {
-        this.activeAbortController = null
-      }
       session.dispose?.({ disposeSequence: true })
     }
   }
@@ -194,6 +244,10 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
 
   async unload(): Promise<void> {
     await this.cancel()
+    await this.release()
+  }
+
+  private async release(): Promise<void> {
     const ctx = this.context
     const mdl = this.model
     const ll = this.llama
@@ -211,6 +265,13 @@ export class LlamaCppStructuredGenerationRuntime implements StructuredGeneration
       await ll.dispose().catch(() => {})
     }
   }
+}
+
+function isGpuExecutionError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /CUDA|Vulkan|Metal backend|GPU|device (?:lost|removed)|out of (?:device )?memory|VK_ERROR/i.test(
+    message
+  )
 }
 
 function extractInputSourceHash(input: unknown): string | undefined {

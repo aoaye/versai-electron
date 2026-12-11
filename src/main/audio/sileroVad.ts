@@ -1,3 +1,4 @@
+import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { AUDIO_SAMPLE_RATE } from '../../shared/audioCapture'
@@ -68,7 +69,7 @@ export class SileroVad implements VoiceActivityDetector {
   private readonly modelPath: string
   private readonly sherpa: SherpaOnnxModule
   private config: VadConfig = defaultVadConfig({ backend: 'silero' })
-  private vad: SherpaVadInstance | null = null
+  private vad: SherpaModel<SherpaVadInstance> | null = null
   private buffer: SherpaCircularBufferInstance
   private inSpeech = false
   private processedSamples = 0
@@ -93,22 +94,26 @@ export class SileroVad implements VoiceActivityDetector {
       0.1,
       this.config.minSilenceMs > 0 ? this.config.minSilenceMs / 1000 : SILERO_MIN_SILENCE_SECONDS
     )
-    this.vad = new this.sherpa.Vad(
-      {
-        sileroVad: {
-          model: this.modelPath,
-          threshold: sileroThresholdFromSensitivity(this.config.sensitivity),
-          minSilenceDuration,
-          minSpeechDuration,
-          maxSpeechDuration: SILERO_MAX_SPEECH_SECONDS,
-          windowSize: SILERO_WINDOW_SAMPLES
-        },
-        sampleRate: AUDIO_SAMPLE_RATE,
-        numThreads: 1,
-        provider: 'cpu',
-        debug: 0
-      },
-      SILERO_BUFFER_SECONDS
+    this.vad = createSherpaModel(
+      'Speech detection · Silero',
+      (provider) =>
+        new this.sherpa.Vad(
+          {
+            sileroVad: {
+              model: this.modelPath,
+              threshold: sileroThresholdFromSensitivity(this.config.sensitivity),
+              minSilenceDuration,
+              minSpeechDuration,
+              maxSpeechDuration: SILERO_MAX_SPEECH_SECONDS,
+              windowSize: SILERO_WINDOW_SAMPLES
+            },
+            sampleRate: AUDIO_SAMPLE_RATE,
+            numThreads: 1,
+            provider,
+            debug: 0
+          },
+          SILERO_BUFFER_SECONDS
+        )
     )
   }
 
@@ -132,7 +137,7 @@ export class SileroVad implements VoiceActivityDetector {
     this.inSpeech = false
     this.processedSamples = 0
     this.buffer.reset()
-    this.vad?.reset()
+    this.vad?.run((vad) => vad.reset())
   }
 
   getInSpeech(): boolean {
@@ -155,12 +160,11 @@ export class SileroVad implements VoiceActivityDetector {
       // enableExternalBuffer = false so Electron/V8 owns the returned Float32Array safely.
       const slice = this.buffer.get(this.buffer.head(), SILERO_WINDOW_SAMPLES, false)
       this.buffer.pop(SILERO_WINDOW_SAMPLES)
-      this.vad.acceptWaveform(slice)
-      while (!this.vad.isEmpty()) {
-        this.vad.pop()
-      }
-
-      const detected = this.vad.isDetected()
+      const detected = this.vad.run((vad) => {
+        vad.acceptWaveform(slice)
+        while (!vad.isEmpty()) vad.pop()
+        return vad.isDetected()
+      })
       const windowEndMs =
         audioTimeMsAtChunkStart +
         ((windowIndex + 1) * SILERO_WINDOW_SAMPLES * 1000) / AUDIO_SAMPLE_RATE

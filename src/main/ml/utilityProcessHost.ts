@@ -1,3 +1,4 @@
+import { acceptInferenceObservation } from './inferenceDiagnostics'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { unwrapUtilityMessage } from './utilityEntryPort'
@@ -27,7 +28,20 @@ export function getElectronUtilityFork<THostToUtility = unknown>(
       utilityProcess?: { fork: (targetPath: string) => UtilityChild<THostToUtility> }
     }
     if (typeof electron?.utilityProcess?.fork === 'function') {
-      forkFn = (targetPath: string) => electron.utilityProcess!.fork(targetPath)
+      forkFn = (targetPath: string) => {
+        const child = electron.utilityProcess!.fork(targetPath)
+        return {
+          postMessage: (message, transfer) => child.postMessage(message, transfer),
+          kill: () => child.kill(),
+          on(event, listener) {
+            if (event === 'message')
+              child.on(event, (value) => {
+                if (!acceptInferenceObservation(unwrapUtilityMessage(value))) listener(value)
+              })
+            else child.on(event, listener)
+          }
+        }
+      }
     }
   } catch {
     // Jest / Node CLI fallback

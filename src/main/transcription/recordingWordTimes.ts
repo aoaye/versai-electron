@@ -1,3 +1,4 @@
+import { createSherpaModel } from '../ml/inferenceProvider'
 import { join } from 'node:path'
 import { alignTimedWords, type TimedWord } from '../../shared/songModel/lyricReview'
 
@@ -20,23 +21,33 @@ export function createRecordingWordTimer(
   }
   const file = (component: string): string =>
     join(dir, component + '-epoch-99-avg-1-chunk-16-left-128.int8.onnx')
-  const recognizer = new sherpa.OnlineRecognizer({
-    featConfig: { sampleRate: 16000, featureDim: 80 },
-    modelConfig: {
-      transducer: { encoder: file('encoder'), decoder: file('decoder'), joiner: file('joiner') },
-      tokens: join(dir, 'tokens.txt'),
-      numThreads: 1,
-      provider: 'cpu'
-    },
-    decodingMethod: 'greedy_search'
-  })
+  const recognizer = createSherpaModel(
+    'Recording word timing · Zipformer',
+    (provider) =>
+      new sherpa.OnlineRecognizer({
+        featConfig: { sampleRate: 16000, featureDim: 80 },
+        modelConfig: {
+          transducer: {
+            encoder: file('encoder'),
+            decoder: file('decoder'),
+            joiner: file('joiner')
+          },
+          tokens: join(dir, 'tokens.txt'),
+          numThreads: 1,
+          provider
+        },
+        decodingMethod: 'greedy_search'
+      })
+  )
   return (samples, text, offsetMs) => {
-    const stream = recognizer.createStream()
-    stream.acceptWaveform({ sampleRate: 16000, samples })
-    stream.acceptWaveform({ sampleRate: 16000, samples: new Float32Array(12800) })
-    stream.inputFinished()
-    while (recognizer.isReady(stream)) recognizer.decode(stream)
-    const { tokens, timestamps } = recognizer.getResult(stream)
+    const { tokens, timestamps } = recognizer.run((model) => {
+      const stream = model.createStream()
+      stream.acceptWaveform({ sampleRate: 16000, samples })
+      stream.acceptWaveform({ sampleRate: 16000, samples: new Float32Array(12800) })
+      stream.inputFinished()
+      while (model.isReady(stream)) model.decode(stream)
+      return model.getResult(stream)
+    })
     const observed: { text: string; startMs: number }[] = []
     if (!tokens || tokens.length !== timestamps?.length) return []
     tokens.forEach((token, i) => {

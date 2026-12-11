@@ -1,3 +1,4 @@
+import { createDevicePipeline, type DevicePipeline } from '../ml/inferenceProvider'
 import {
   MOONSHINE_BASE_BACKEND_ID,
   MOONSHINE_BASE_MODEL_ID,
@@ -15,7 +16,9 @@ import {
 import { scheduleMl } from './mlSerialize'
 import { stripNonSpeechTags } from './nonWordGuard'
 
-export type AsrFn = (pcm: Float32Array, sampleRate: number) => Promise<string>
+export type AsrFn = ((pcm: Float32Array, sampleRate: number) => Promise<string>) & {
+  dispose?: () => Promise<void>
+}
 
 export type CreateAsrFn = (config: TranscriptionConfig) => Promise<AsrFn>
 
@@ -34,8 +37,13 @@ function textFromAsrResult(result: unknown): string {
 export const createTransformersAsr: CreateAsrFn = async (config) => {
   let pipeline: (
     task: 'automatic-speech-recognition',
-    model: string
-  ) => Promise<(audio: Float32Array, options?: { sampling_rate?: number }) => Promise<unknown>>
+    model: string,
+    options: { device: string }
+  ) => Promise<
+    ((audio: Float32Array, options?: { sampling_rate?: number }) => Promise<unknown>) & {
+      dispose?: () => Promise<unknown>
+    }
+  >
   try {
     const transformers = await importHuggingfaceTransformers()
     pipeline = transformers.pipeline as typeof pipeline
@@ -43,23 +51,29 @@ export const createTransformersAsr: CreateAsrFn = async (config) => {
     throw wrapTransformersLoadError('Transcription', error)
   }
 
+  const load = (): Promise<DevicePipeline<Awaited<ReturnType<typeof pipeline>>>> =>
+    createDevicePipeline('Speech · ' + config.modelId, (device) =>
+      pipeline('automatic-speech-recognition', config.modelId, { device })
+    )
   let asr
   try {
-    asr = await pipeline('automatic-speech-recognition', config.modelId)
+    asr = await load()
   } catch (error: unknown) {
     // A truncated/corrupt cached download (e.g. Windows "system error number 13") would fail
     // forever; purge the userData cache copy once and re-download.
     if (!isCorruptModelLoadError(error) || !purgeTransformersModelCache(config.modelId)) {
       throw error
     }
-    asr = await pipeline('automatic-speech-recognition', config.modelId)
+    asr = await load()
   }
-  return async (pcm, sampleRate) => {
+  const decode: AsrFn = async (pcm, sampleRate) => {
     const result = await scheduleMl({ class: 'asr' }, async () =>
-      asr(pcm, { sampling_rate: sampleRate })
+      asr.run((session) => session(pcm, { sampling_rate: sampleRate }))
     )
     return textFromAsrResult(result)
   }
+  decode.dispose = asr.dispose
+  return decode
 }
 
 /** @deprecated Use createTransformersAsr */
@@ -110,7 +124,9 @@ export class MoonshineTransformersEngine {
   }
 
   async stop(): Promise<void> {
+    const previous = this.asr
     this.asr = null
+    await previous?.dispose?.()
   }
 
   get modelId(): string {

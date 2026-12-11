@@ -1,3 +1,4 @@
+import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { validateDisplayPolishDiff } from '../../shared/transcription/transcriptPolishDiffGuard'
@@ -54,7 +55,7 @@ function loadSherpaOnnx(): SherpaOnnxPunctuationModule {
  * Degrades cleanly to pass-through when the model directory is absent.
  */
 export class OnlinePunctuationService {
-  private instance: SherpaOnlinePunctuationInstance | null = null
+  private instance: SherpaModel<SherpaOnlinePunctuationInstance> | null = null
   private readonly available: boolean
 
   constructor(modelDir?: string | null, sherpaModule?: SherpaOnnxPunctuationModule) {
@@ -71,15 +72,19 @@ export class OnlinePunctuationService {
     }
     try {
       const sherpa = sherpaModule ?? loadSherpaOnnx()
-      this.instance = new sherpa.OnlinePunctuation({
-        model: {
-          cnnBilstm: onnxPath,
-          bpeVocab: vocabPath,
-          numThreads: 1,
-          provider: 'cpu',
-          debug: 0
-        }
-      })
+      this.instance = createSherpaModel(
+        'Live punctuation · CNN-BiLSTM',
+        (provider) =>
+          new sherpa.OnlinePunctuation({
+            model: {
+              cnnBilstm: onnxPath,
+              bpeVocab: vocabPath,
+              numThreads: 1,
+              provider,
+              debug: 0
+            }
+          })
+      )
       this.available = true
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -97,7 +102,7 @@ export class OnlinePunctuationService {
     if (!trimmed) return ''
     if (!this.instance || /[.!?]["'”’)]*$/u.test(trimmed)) return trimmed
     try {
-      const result = this.instance.addPunct(trimmed).trim()
+      const result = this.instance.run((model) => model.addPunct(trimmed)).trim()
       return validateDisplayPolishDiff(trimmed, result).ok ? result : trimmed
     } catch {
       return trimmed

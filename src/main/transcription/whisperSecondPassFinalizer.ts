@@ -1,3 +1,4 @@
+import { createSherpaModel, type SherpaModel } from '../ml/inferenceProvider'
 import { existsSync } from 'node:fs'
 import { cpus } from 'node:os'
 import { basename, join } from 'node:path'
@@ -86,7 +87,7 @@ function loadSherpaOnnx(): SherpaOfflineAsrModule {
  * when model files are absent so Pass 1 streaming continues uninterrupted.
  */
 export class WhisperSecondPassFinalizer {
-  private recognizer: SherpaOfflineRecognizer | null = null
+  private recognizer: SherpaModel<SherpaOfflineRecognizer> | null = null
   private readonly available: boolean
 
   constructor(modelDir?: string | null, sherpaModule?: SherpaOfflineAsrModule) {
@@ -102,26 +103,30 @@ export class WhisperSecondPassFinalizer {
     }
     try {
       const sherpa = sherpaModule ?? loadSherpaOnnx()
-      this.recognizer = new sherpa.OfflineRecognizer({
-        featConfig: {
-          sampleRate: AUDIO_SAMPLE_RATE,
-          featureDim: 80
-        },
-        modelConfig: {
-          whisper: {
-            encoder: files.encoder,
-            decoder: files.decoder,
-            language: 'en',
-            task: 'transcribe',
-            // This Small English export expects the full 3,000-frame encoder input.
-            tailPaddings: basename(files.encoder) === 'small.en-encoder.int8.onnx' ? 3000 : -1
-          },
-          tokens: files.tokens,
-          numThreads: Math.min(4, Math.max(2, Math.floor(cpus().length / 2))),
-          provider: 'cpu',
-          debug: 0
-        }
-      })
+      this.recognizer = createSherpaModel(
+        'Whisper · ' + basename(files.encoder),
+        (provider) =>
+          new sherpa.OfflineRecognizer({
+            featConfig: {
+              sampleRate: AUDIO_SAMPLE_RATE,
+              featureDim: 80
+            },
+            modelConfig: {
+              whisper: {
+                encoder: files.encoder,
+                decoder: files.decoder,
+                language: 'en',
+                task: 'transcribe',
+                // This Small English export expects the full 3,000-frame encoder input.
+                tailPaddings: basename(files.encoder) === 'small.en-encoder.int8.onnx' ? 3000 : -1
+              },
+              tokens: files.tokens,
+              numThreads: Math.min(4, Math.max(2, Math.floor(cpus().length / 2))),
+              provider,
+              debug: 0
+            }
+          })
+      )
       this.available = true
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
@@ -139,11 +144,13 @@ export class WhisperSecondPassFinalizer {
       return ''
     }
     try {
-      const stream = this.recognizer.createStream()
-      stream.acceptWaveform({ sampleRate, samples })
-      this.recognizer.decode(stream)
-      const result = this.recognizer.getResult(stream)
-      return stripNonSpeechTags(result.text ?? '')
+      return this.recognizer.run((model) => {
+        const stream = model.createStream()
+        stream.acceptWaveform({ sampleRate, samples })
+        model.decode(stream)
+        const result = model.getResult(stream)
+        return stripNonSpeechTags(result.text ?? '')
+      })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       console.warn(`[transcription] Second-pass decode failed (${message})`)
