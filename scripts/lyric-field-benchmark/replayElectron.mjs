@@ -140,6 +140,24 @@ try {
       const expected = data.sections?.[ids.indexOf(span?.occurrence)]?.id
       return data.slides?.find((item) => item.slideId === event.early)?.occurrenceId !== expected
     }).length
+    const falseCueDurationMs = recording.spans
+      .filter((span) => span.kind === 'spoken' || span.kind === 'instrumental')
+      .reduce(
+        (total, span) =>
+          total +
+          data.suggestions.reduce((duration, event, index) => {
+            if (!event.current && !event.early) return duration
+            return (
+              duration +
+              Math.max(
+                0,
+                Math.min(span.endMs, data.suggestions[index + 1]?.atMs ?? span.endMs) -
+                  Math.max(span.startMs, event.atMs)
+              )
+            )
+          }, 0),
+        0
+      )
     let correctDurationMs = 0
     let labelledDurationMs = 0
     for (const span of recording.spans.filter((item) => item.kind === 'lyric')) {
@@ -169,6 +187,7 @@ try {
       expectedOccurrences: sections.size,
       firstCorrect: [...firstCorrect.values()],
       earlyOutsideLabel,
+      falseCueDurationMs,
       correctDurationMs,
       labelledDurationMs,
       ...data

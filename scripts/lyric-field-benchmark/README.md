@@ -95,3 +95,10 @@ draft lyric labels. Each arm reported zero dropped frames. The retained
 transcripts show that the solo's identifying words were often missing or
 substituted, while the choir produced almost no text. Context bias changed
 some words but yielded no cue improvement in this paired comparison.
+
+A third packaged run on the LibriVox Doxology covered all 31 seconds of
+labelled singing at occurrence granularity. It also suggested the song
+through roughly 21 seconds of the spoken introduction after the title was
+read. The replay now reports false-cue duration on spoken and instrumental
+labels alongside coverage so that a persistent early guess cannot look like
+an unqualified success.
