@@ -400,6 +400,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
           ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse)
           : undefined
       let corroboration: SourceHit[] = []
+      let terminalResult: SemanticRaceResult | undefined
       const semanticOptions = {
         supersedeKey: options.supersedeKey ?? 'live-semantic',
         signal: options.signal
@@ -411,6 +412,7 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
             deps.semanticSearch(wording.terminalQuery, semanticK, semanticOptions),
             profile.semanticTimeoutMs
           )
+          terminalResult = outcome
           if (outcome.kind === 'ok')
             corroboration = outcome.hits.filter(
               (hit) => hit.rank === 1 && hit.canonicalVerseId === wording.exact[0]?.canonicalVerseId
@@ -483,16 +485,19 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       } else {
         const liveSupersedeKey =
           options.supersedeKey ?? (surface === 'live' ? 'live-semantic' : undefined)
-        const raced = await raceSemanticSearch(
-          deps.semanticSearch(query, semanticK, {
-            supersedeKey: liveSupersedeKey,
-            signal: options.signal,
-            ...(surface === 'live' && query.split(/\s+/u).length >= 24
-              ? { longLiveQuery: true }
-              : {})
-          }),
-          profile.semanticTimeoutMs
-        )
+        const raced =
+          wording?.terminalQuery === query.toLowerCase() && terminalResult
+            ? terminalResult
+            : await raceSemanticSearch(
+                deps.semanticSearch(query, semanticK, {
+                  supersedeKey: liveSupersedeKey,
+                  signal: options.signal,
+                  ...(surface === 'live' && query.split(/\s+/u).length >= 24
+                    ? { longLiveQuery: true }
+                    : {})
+                }),
+                profile.semanticTimeoutMs
+              )
         if (raced.kind === 'ok') {
           semanticHits = raced.hits
           semanticOutcome = 'included'
