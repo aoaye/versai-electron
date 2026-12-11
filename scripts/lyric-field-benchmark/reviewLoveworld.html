@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>LoveWorld lyric review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f5f0;
+      color: #242b28;
+      font:
+        16px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1180px;
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: 28px;
+      margin: 0;
+    }
+    p {
+      margin: 8px 0 16px;
+    }
+    section,
+    aside {
+      background: white;
+      border: 1px solid #d6d9d4;
+      border-radius: 8px;
+      padding: 16px;
+      margin: 12px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 14px;
+    }
+    .row {
+      display: flex;
+      align-items: end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    label {
+      display: grid;
+      gap: 3px;
+      font-size: 14px;
+    }
+    input,
+    select,
+    textarea,
+    button {
+      font: inherit;
+      padding: 5px;
+      border: 1px solid #969e98;
+      border-radius: 4px;
+    }
+    button {
+      cursor: pointer;
+      background: #edf2ed;
+      color: #173c31;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    #list button {
+      display: block;
+      width: 100%;
+      margin: 4px 0;
+      text-align: left;
+    }
+    [aria-pressed='true'] {
+      background: #194f40;
+      color: white;
+    }
+    audio,
+    textarea {
+      width: 100%;
+    }
+    #pages {
+      overflow: auto;
+      max-height: 420px;
+      white-space: pre-line;
+    }
+    #pages div {
+      padding: 7px;
+      border-bottom: 1px solid #ddd;
+    }
+    #pages .candidate {
+      background: #f5efd8;
+    }
+    @media (max-width: 700px) {
+      .grid {
+        display: block;
+      }
+      main {
+        padding: 10px;
+      }
+    }
+  </style>
+  <main>
+    <h1>LoveWorld lyric review</h1>
+    <p>
+      Play each interval, correct its boundaries and choose the slide you would cue. Leave an
+      occurrence unresolved when several pages fit. All times are seconds from the start of the
+      excerpt.
+    </p>
+    <section>
+      <div class="row">
+        <label>Recording and excerpt<select id="clip"></select></label
+        ><a id="source" target="_blank" rel="noreferrer">Full recording and lyrics</a>
+      </div>
+      <audio id="audio" controls preload="metadata"></audio>
+      <div class="row">
+        <button id="play">Play selected interval</button
+        ><button id="split">Split at playhead</button
+        ><button id="merge">Merge with next</button>
+      </div>
+    </section>
+    <div class="grid">
+      <section>
+        <div class="row">
+          <label>Start<input id="start" type="number" step=".01" /></label
+          ><label>End<input id="end" type="number" step=".01" /></label
+          ><label>Kind<select id="kind"></select></label
+          ><label>Slide<select id="page"></select></label>
+        </div>
+        <p id="candidates"></p>
+        <div class="row">
+          <label>First word that distinguishes this occurrence<input id="word" /></label
+          ><label>Word time (optional)<input id="wordTime" type="number" step=".01" /></label>
+        </div>
+        <label>Review notes<textarea id="notes" rows="3"></textarea></label>
+        <div class="row">
+          <label
+            ><span><input type="checkbox" id="reviewed" /> Reviewed by listening</span></label
+          ><button id="save">Apply edits</button>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="list"></div>
+      </section>
+      <aside>
+        <h2>Slide deck</h2>
+        <div id="pages"></div>
+      </aside>
+    </div>
+    <section>
+      <button id="export">Download corrected labels</button>
+      <label style="display: inline"
+        >Resume from JSON <input id="import" type="file" accept=".json"
+      /></label>
+      <p>
+        Apply edits before switching intervals. Download the JSON to keep or share your
+        corrections. Browser storage also keeps applied edits when available.
+      </p>
+    </section>
+  </main>
+  <script>
+    const clips = /*CLIP_DATA*/ []
+    const el = (id) => document.getElementById(id)
+    const kinds = ['lyric', 'spoken', 'instrumental', 'ad-lib', 'silence', 'uncertain']
+    const storageKey = 'versai-loveworld-review-v1'
+    let data = clips.map(({ audio, segments }) => ({
+        audio,
+        segments: structuredClone(segments)
+      })),
+      ci = 0,
+      si = 0,
+      stopAt = null
+    function valid(rows) {
+      return (
+        Array.isArray(rows) &&
+        rows.length === clips.length &&
+        rows.every(
+          (r, i) =>
+            r.audio === clips[i].audio &&
+            Array.isArray(r.segments) &&
+            r.segments.length &&
+            r.segments.every(
+              (s, j) =>
+                Number.isFinite(s.startSec) &&
+                Number.isFinite(s.endSec) &&
+                s.startSec === (j ? r.segments[j - 1].endSec : 0) &&
+                s.endSec > s.startSec &&
+                s.endSec <= 45 &&
+                kinds.includes(s.kind) &&
+                (s.page === null ||
+                  (Number.isInteger(s.page) &&
+                    s.page >= 1 &&
+                    s.page <= clips[i].pages.length)) &&
+                Array.isArray(s.candidatePages) &&
+                s.candidatePages.every(
+                  (n) => Number.isInteger(n) && n >= 1 && n <= clips[i].pages.length
+                ) &&
+                typeof s.notes === 'string' &&
+                typeof s.reviewed === 'boolean' &&
+                typeof s.distinguishingWord === 'string' &&
+                (s.distinguishingSec === null ||
+                  (Number.isFinite(s.distinguishingSec) &&
+                    s.distinguishingSec >= s.startSec &&
+                    s.distinguishingSec <= s.endSec))
+            ) &&
+            r.segments.at(-1).endSec === 45
+        )
+      )
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem(storageKey))
+      if (valid(cached)) data = cached
+    } catch {}
+    function persist() {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(data))
+      } catch {
+        el('status').textContent = 'Download the JSON to save your edits on this browser.'
+      }
+    }
+    function loadClip() {
+      si = 0
+      stopAt = null
+      const c = clips[ci]
+      el('audio').src = 'data:audio/wav;base64,' + c.wav
+      el('source').href = c.sourceUrl
+      el('page').replaceChildren(
+        new Option('Unresolved / none', ''),
+        ...c.pages.map((_, i) => new Option(String(i + 1), i + 1))
+      )
+      show()
+    }
+    function show() {
+      const ss = data[ci].segments,
+        s = ss[si]
+      el('start').value = s.startSec
+      el('end').value = s.endSec
+      el('start').disabled = si === 0
+      el('end').disabled = si === ss.length - 1
+      el('kind').value = s.kind
+      el('page').value = s.page ?? ''
+      el('word').value = s.distinguishingWord
+      el('wordTime').value = s.distinguishingSec ?? ''
+      el('notes').value = s.notes
+      el('reviewed').checked = s.reviewed
+      el('candidates').textContent =
+        'Draft confidence ' +
+        s.confidence +
+        ' · Candidate pages ' +
+        (s.candidatePages.join(', ') || 'none assigned')
+      el('merge').disabled = si === ss.length - 1
+      el('list').replaceChildren(
+        ...ss.map((r, j) => {
+          const b = document.createElement('button')
+          b.setAttribute('aria-pressed', j === si)
+          b.textContent =
+            (r.reviewed ? '✓ ' : '') +
+            r.startSec.toFixed(2) +
+            '–' +
+            r.endSec.toFixed(2) +
+            ' s · ' +
+            r.kind +
+            (r.page ? ' · slide ' + r.page : '')
+          b.onclick = () => {
+            el('audio').pause()
+            stopAt = null
+            si = j
+            el('audio').currentTime = r.startSec
+            show()
+          }
+          return b
+        })
+      )
+      el('pages').replaceChildren(
+        ...clips[ci].pages.map((text, j) => {
+          const d = document.createElement('div')
+          d.className = s.candidatePages.includes(j + 1) ? 'candidate' : ''
+          d.textContent = 'Slide ' + (j + 1) + '\n' + text
+          return d
+        })
+      )
+    }
+    function apply() {
+      const ss = structuredClone(data[ci].segments),
+        s = ss[si]
+      Object.assign(s, {
+        startSec: el('start').valueAsNumber,
+        endSec: el('end').valueAsNumber,
+        kind: el('kind').value,
+        page: Number(el('page').value) || null,
+        distinguishingWord: el('word').value,
+        distinguishingSec: el('wordTime').value === '' ? null : el('wordTime').valueAsNumber,
+        notes: el('notes').value,
+        reviewed: el('reviewed').checked
+      })
+      if (si && ss[si - 1].endSec !== s.startSec) {
+        ss[si - 1].endSec = s.startSec
+        ss[si - 1].reviewed = false
+      }
+      if (si + 1 < ss.length && ss[si + 1].startSec !== s.endSec) {
+        ss[si + 1].startSec = s.endSec
+        ss[si + 1].reviewed = false
+      }
+      const proposed = data.map((r, i) => (i === ci ? { ...r, segments: ss } : r))
+      if (!valid(proposed)) {
+        el('status').textContent =
+          'Check the interval boundaries and word time. Adjacent intervals must remain positive.'
+        return false
+      }
+      data = proposed
+      el('status').textContent = 'Edits applied.'
+      persist()
+      show()
+      return true
+    }
+    el('clip').replaceChildren(
+      ...clips.map(
+        (c, i) =>
+          new Option(
+            c.title + ' · ' + (c.offset ? 'mid-song +' + c.offset + ' s' : 'opening'),
+            i
+          )
+      )
+    )
+    el('clip').onchange = () => {
+      ci = Number(el('clip').value)
+      loadClip()
+    }
+    el('kind').replaceChildren(...kinds.map((k) => new Option(k, k)))
+    el('save').onclick = apply
+    el('play').onclick = () => {
+      const s = data[ci].segments[si]
+      el('audio').currentTime = s.startSec
+      stopAt = s.endSec
+      el('audio').play()
+    }
+    el('audio').ontimeupdate = () => {
+      if (stopAt !== null && el('audio').currentTime >= stopAt) {
+        el('audio').pause()
+        stopAt = null
+      }
+    }
+    el('split').onclick = () => {
+      if (!apply()) return
+      const ss = data[ci].segments,
+        s = ss[si],
+        t = Math.round(el('audio').currentTime * 100) / 100
+      if (t <= s.startSec || t >= s.endSec) {
+        el('status').textContent = 'Place the playhead inside the selected interval.'
+        return
+      }
+      const after = { ...s, startSec: t, reviewed: false }
+      s.endSec = t
+      s.reviewed = false
+      if (s.distinguishingSec !== null && s.distinguishingSec >= t) {
+        s.distinguishingSec = null
+        s.distinguishingWord = ''
+      } else {
+        after.distinguishingSec = null
+        after.distinguishingWord = ''
+      }
+      ss.splice(si + 1, 0, after)
+      persist()
+      show()
+    }
+    el('merge').onclick = () => {
+      if (!apply()) return
+      const ss = data[ci].segments,
+        s = ss[si]
+      s.endSec = ss[si + 1].endSec
+      s.reviewed = false
+      ss.splice(si + 1, 1)
+      persist()
+      show()
+    }
+    el('export').onclick = () => {
+      if (!apply()) return
+      const a = document.createElement('a'),
+        u = URL.createObjectURL(
+          new Blob([JSON.stringify({ version: 1, recordings: data }, null, 2)], {
+            type: 'application/json'
+          })
+        )
+      a.href = u
+      a.download = 'loveworld-reviewed.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(u), 1000)
+    }
+    el('import').onchange = async () => {
+      try {
+        const d = JSON.parse(await el('import').files[0].text())
+        if (d.version !== 1 || !valid(d.recordings)) throw Error()
+        data = d.recordings
+        si = 0
+        persist()
+        show()
+        el('status').textContent = 'Corrections loaded.'
+      } catch {
+        el('status').textContent = 'Could not load these labels.'
+      }
+      el('import').value = ''
+    }
+    loadClip()
+  </script>
+</html>

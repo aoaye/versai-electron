@@ -1,0 +1,549 @@
+[
+  {
+    "audio": "glorious-in-all-your-ways-0s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 4,
+        "kind": "spoken",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Opening thanksgiving. Check whether it is spoken or sung.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 4,
+        "endSec": 8,
+        "kind": "uncertain",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Gap before the title phrase; check for sustained vocals.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 8,
+        "endSec": 12,
+        "kind": "lyric",
+        "candidatePages": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          18,
+          20,
+          22,
+          24
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Title phrase. It could also be a spoken introduction; check delivery.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 12,
+        "endSec": 17,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Possible blessing between title and improvised refrain.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 17,
+        "endSec": 29,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "The adjective heard in both short decodes differs from the printed refrain. Check for a simultaneous backing lyric.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 29,
+        "endSec": 41.8,
+        "kind": "uncertain",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Full and short decodes disagree on a possible return to the title refrain.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 41.8,
+        "endSec": 45,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          5,
+          9,
+          17,
+          21
+        ],
+        "page": 1,
+        "confidence": "medium",
+        "notes": "Opening verse entry. Page 1 is proposed from the start-of-song context.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  },
+  {
+    "audio": "glorious-in-all-your-ways-202s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 8.7,
+        "kind": "lyric",
+        "candidatePages": [
+          13,
+          15,
+          25,
+          27,
+          29
+        ],
+        "page": null,
+        "confidence": "high",
+        "notes": "Dwelling-place line followed by peace, strength and shield. Repeated pages sound alike.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 8.7,
+        "endSec": 16,
+        "kind": "lyric",
+        "candidatePages": [
+          14,
+          16,
+          26,
+          28,
+          30
+        ],
+        "page": null,
+        "confidence": "high",
+        "notes": "Wisdom and righteousness lines. Choose an occurrence only if the surrounding arrangement establishes it.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 16,
+        "endSec": 24,
+        "kind": "lyric",
+        "candidatePages": [
+          14,
+          16,
+          26,
+          28,
+          30,
+          31,
+          32
+        ],
+        "page": null,
+        "confidence": "low",
+        "notes": "Likely solid-rock line, with possible repetition. Check wording and switch time.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 24,
+        "endSec": 36,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Beautiful/in all your ways variation. Check lead versus choir.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 36,
+        "endSec": 41,
+        "kind": "uncertain",
+        "candidatePages": [
+          14,
+          16,
+          26,
+          28,
+          30
+        ],
+        "page": null,
+        "confidence": "low",
+        "notes": "Possible righteousness line underneath the ad-lib.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 41,
+        "endSec": 45,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Tail of improvised phrase; check backing voices.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  },
+  {
+    "audio": "god-of-love-0s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 4.2,
+        "kind": "spoken",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Spoken-sounding opening. Check its end against the accompaniment.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 4.2,
+        "endSec": 30,
+        "kind": "instrumental",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Introduction; short windows contain no clear printed words.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 30,
+        "endSec": 45,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          4,
+          7,
+          12
+        ],
+        "page": 1,
+        "confidence": "low",
+        "notes": "Possible living-bread entrance. Long decode hears it from 30 s; short decodes still hear music. Find the first sung word.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  },
+  {
+    "audio": "god-of-love-226s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 11.8,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Exclamations and thanksgiving over the music.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 11.8,
+        "endSec": 16,
+        "kind": "uncertain",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Possible gap or sustained ad-lib.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 16,
+        "endSec": 24,
+        "kind": "ad-lib",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "low",
+        "notes": "Likely improvised words. Check whether the verse starts earlier.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 24,
+        "endSec": 30.5,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          4,
+          7,
+          12
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Living-bread line. The later page 12 contains this line at its end.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 30.5,
+        "endSec": 36.5,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          4,
+          7,
+          13
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Love line. In the later arrangement the page changes to 13 here.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 36.5,
+        "endSec": 42,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          4,
+          7,
+          13
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Peace-within line.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 42,
+        "endSec": 45,
+        "kind": "lyric",
+        "candidatePages": [
+          2,
+          5,
+          8,
+          13
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Calms-my-heart line; check whether the previous page holds across this boundary.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  },
+  {
+    "audio": "freely-0s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 30,
+        "kind": "instrumental",
+        "candidatePages": [],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Instrumental intro; listen for the first vocal under it.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 30,
+        "endSec": 33,
+        "kind": "uncertain",
+        "candidatePages": [
+          1,
+          3
+        ],
+        "page": null,
+        "confidence": "low",
+        "notes": "Short decodes disagree about the pickup into the title.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 33,
+        "endSec": 38,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          3
+        ],
+        "page": 1,
+        "confidence": "medium",
+        "notes": "Title and eternal-life line. Opening order favors page 1.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 38,
+        "endSec": 45,
+        "kind": "lyric",
+        "candidatePages": [
+          1,
+          3
+        ],
+        "page": 1,
+        "confidence": "low",
+        "notes": "Possible continuation of the indestructible-life line. Check if page 2 starts before the cut.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  },
+  {
+    "audio": "freely-222s.wav",
+    "segments": [
+      {
+        "startSec": 0,
+        "endSec": 2.8,
+        "kind": "lyric",
+        "candidatePages": [
+          14,
+          15
+        ],
+        "page": null,
+        "confidence": "medium",
+        "notes": "Excerpt starts within a phrase. Check the transition from knowing how to harness each gift.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 2.8,
+        "endSec": 10.3,
+        "kind": "lyric",
+        "candidatePages": [
+          15
+        ],
+        "page": 15,
+        "confidence": "high",
+        "notes": "Gift line identifies page 15. Listen for the distinguishing word and record its clip-relative time.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 10.3,
+        "endSec": 20.3,
+        "kind": "lyric",
+        "candidatePages": [
+          5,
+          15,
+          23,
+          30
+        ],
+        "page": 15,
+        "confidence": "medium",
+        "notes": "Afford-to-pay line repeated by voices; preceding gift line favors page 15.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 20.3,
+        "endSec": 27.5,
+        "kind": "lyric",
+        "candidatePages": [
+          5,
+          6,
+          16,
+          23,
+          24,
+          30,
+          31
+        ],
+        "page": 16,
+        "confidence": "medium",
+        "notes": "Wealth and freely-given response; following page 15 favors page 16.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 27.5,
+        "endSec": 35,
+        "kind": "lyric",
+        "candidatePages": [
+          6,
+          17,
+          24
+        ],
+        "page": 17,
+        "confidence": "medium",
+        "notes": "Estimate/quantify and value of love. Verify exact transition.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 35,
+        "endSec": 39.8,
+        "kind": "uncertain",
+        "candidatePages": [
+          17,
+          18
+        ],
+        "page": null,
+        "confidence": "low",
+        "notes": "Decoders disagree about the approach to the refrain.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      },
+      {
+        "startSec": 39.8,
+        "endSec": 45,
+        "kind": "lyric",
+        "candidatePages": [
+          8,
+          10,
+          18,
+          21,
+          26,
+          28
+        ],
+        "page": 18,
+        "confidence": "medium",
+        "notes": "Father-of-love refrain. Proposed page follows the preceding verse; confirm the repeat.",
+        "distinguishingWord": "",
+        "distinguishingSec": null,
+        "reviewed": false
+      }
+    ]
+  }
+]
