@@ -176,3 +176,11 @@ all 13.0 correct slide seconds. Across 14 development recordings it would also
 suppress 84.2 of 123.6 draft lyric seconds on Lead, Kindly Light and 15.1 of
 38.2 on the Old Irish excerpt. These intervals need listening review. The
 classifier remains a benchmark dependency.
+
+For the independently timed arm, put a local `reviewed-words.json` beside the
+labels. Each recording supplies its audio filename and chronological segments,
+including spoken introductions. Each word supplies its verbatim text and end
+time on the recording clock, for example
+`{"recordings":[{"audio":"rehearsal.wav","segments":[{"words":[{"word":"Welcome","endMs":820}]}]}]}`.
+Only segment ends commit text. The report identifies the timing source per
+recording, and fails on reversed or out-of-range word timestamps.

@@ -1,5 +1,5 @@
 // Run with node --import tsx so this exercises the production coordinator.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createLyricTrackingCoordinator } from '../../src/shared/lyricTracking/coordinator/lyricTrackingCoordinator.ts'
 import { createLexicalEvidenceMatcher } from '../../src/shared/lyricTracking/evidence/lexicalEvidenceMatcher.ts'
@@ -8,6 +8,11 @@ import { replayDeck, scoreCues } from './replayMetrics.mjs'
 const [corpus, output, capture] = process.argv.slice(2)
 if (!output) throw new Error('Supply corpus, output, and optionally a packaged replay report')
 const labels = JSON.parse(readFileSync(join(corpus, 'labels.draft.json'), 'utf8'))
+// Optional verbatim words from a listening pass independent of ASR output.
+const timingPath = join(corpus, 'reviewed-words.json')
+const timedRecordings = existsSync(timingPath)
+  ? JSON.parse(readFileSync(timingPath, 'utf8')).recordings
+  : []
 const captured = capture ? JSON.parse(readFileSync(capture, 'utf8')).reports : []
 const reports = []
 for (const recording of labels.recordings) {
@@ -15,18 +20,42 @@ for (const recording of labels.recordings) {
   const live = captured.find((report) => report.name === recording.audio)
   let committed = ''
   const reference = []
-  for (const span of recording.spans.filter((s) => s.kind === 'lyric')) {
-    const words = span.referenceText.trim().split(/\s+/)
-    for (let i = 1; i <= words.length; i++) {
+  const reviewed = timedRecordings.find((r) => r.audio === recording.audio)
+  const segments =
+    reviewed?.segments ??
+    recording.spans
+      .filter((s) => s.kind === 'lyric')
+      .map((span) => {
+        const words = span.referenceText.trim().split(/\s+/)
+        return {
+          words: words.map((word, i) => ({
+            word,
+            endMs: span.startMs + Math.round(((span.endMs - span.startMs) * (i + 1)) / words.length)
+          }))
+        }
+      })
+  let lastMs = 0
+  for (const segment of segments) {
+    const words = []
+    for (const [index, item] of segment.words.entries()) {
+      if (
+        !Number.isFinite(item.endMs) ||
+        item.endMs < lastMs ||
+        item.endMs > recording.durationMs ||
+        !item.word?.trim()
+      )
+        throw new Error(`Invalid reference word timing in ${recording.audio}`)
+      lastMs = item.endMs
+      words.push(item.word.trim())
       const previous = committed
-      const final = i === words.length
-      if (final) committed = (committed + ' ' + span.referenceText).trim()
+      const final = index === segment.words.length - 1
+      if (final) committed = (committed + ' ' + words.join(' ')).trim()
       reference.push({
-        atMs: span.startMs + Math.round(((span.endMs - span.startMs) * i) / words.length),
+        atMs: item.endMs,
         snapshot: {
           display: {
             committedText: committed,
-            provisionalTail: final ? '' : words.slice(0, i).join(' ')
+            provisionalTail: final ? '' : words.join(' ')
           },
           revision: final ? { previousCommitted: previous, committedText: committed } : null,
           retrieval: { committedText: committed },
@@ -75,7 +104,17 @@ for (const recording of labels.recordings) {
         suggestions.push({ atMs: now, current, early })
     }
     coordinator.stop()
-    reports.push({ name: recording.audio, source, ...scoreCues(recording.spans, suggestions) })
+    reports.push({
+      name: recording.audio,
+      source,
+      timing:
+        source === 'captured'
+          ? 'renderer-receipt'
+          : reviewed
+            ? 'reviewed-words'
+            : 'draft-interpolated',
+      ...scoreCues(recording.spans, suggestions)
+    })
   }
 }
 writeFileSync(
@@ -83,7 +122,7 @@ writeFileSync(
   JSON.stringify(
     {
       evidence:
-        'Transcript-only diagnostic. Reference words are interpolated within draft line intervals; independent word timing and non-lyric speech are unavailable. Captured snapshots retain receipt times; both paths use production matcher weights without embeddings and omit VAD events.',
+        'Transcript-only diagnostic. Reference timing comes from reviewed-words.json where supplied, otherwise from interpolation within draft lyric intervals. Captured snapshots retain receipt times; both paths use production matcher weights without embeddings and omit VAD events.',
       reports
     },
     null,
