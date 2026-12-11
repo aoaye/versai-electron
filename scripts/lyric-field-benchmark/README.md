@@ -49,3 +49,12 @@ lyric intervals, the correct occurrence line appeared in the first five candidat
 The exact index ranked the expected line first 93 times, compared with 91 and 92.
 The decoder output also helped prepare the draft labels. These figures are for
 exploration and do not measure independently annotated cue accuracy.
+
+Run `npx tsx scripts/lyric-field-benchmark/src/replayDraftEarlyCues.ts <corpus-dir> <report.json>`
+from the repository root to compare the current suggestion alone with the current
+and early suggestions together. This feeds word-timed fragments from the offline
+output into the production coordinator. On 11 draft recordings and 89 intended
+slides, the current suggestion reached 33 intended slides during their label
+intervals. Including early cues reached 40. Two of 20 early cues appeared outside
+the target's draft interval. The replay simulates partials and commits at offline
+segment boundaries, so its lead times are not live latency estimates.
