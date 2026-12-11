@@ -60,8 +60,9 @@ const snapshot: LyricTrackingSessionSnapshot = {
   }
 }
 
+let mockSnapshot = snapshot
 jest.mock('../../../src/renderer/src/hooks/useLyricTrackingSession', () => ({
-  useLyricTrackingSession: () => snapshot
+  useLyricTrackingSession: () => mockSnapshot
 }))
 
 describe('LyricFollowPanel (VRS-168)', () => {
@@ -69,6 +70,7 @@ describe('LyricFollowPanel (VRS-168)', () => {
   const recordOperatorCue = jest.fn(async () => ({ success: true }))
 
   beforeEach(() => {
+    mockSnapshot = snapshot
     manualAnchor.mockClear()
     recordOperatorCue.mockClear()
     act(() => {
@@ -104,6 +106,25 @@ describe('LyricFollowPanel (VRS-168)', () => {
     expect(usePresentationStore.getState().activeSlideId).toBe('slide-1')
     expect(usePresentationStore.getState().liveSlideId).toBe('live-keep')
     expect(recordOperatorCue).toHaveBeenCalledWith({ slideId: 'slide-1' })
+  })
+
+  it('labels the early cue and stages it only when requested', async () => {
+    const user = userEvent.setup()
+    const predicted = snapshot.followSuggestions[1]!
+    mockSnapshot = {
+      ...snapshot,
+      followSuggestions: [
+        snapshot.followSuggestions[0]!,
+        { ...predicted, kind: 'early' },
+        predicted
+      ]
+    }
+    render(<LyricFollowPanel />)
+    expect(screen.getByText('Likely next · Chorus #1')).toBeInTheDocument()
+    expect(usePresentationStore.getState().activeSlideId).toBe('preview-keep')
+    await user.click(screen.getByTestId('lyric-follow-cue-slide-2'))
+    expect(usePresentationStore.getState().activeSlideId).toBe('slide-2')
+    expect(usePresentationStore.getState().liveSlideId).toBe('live-keep')
   })
 
   it('re-anchors via IPC without changing Preview or Live', async () => {

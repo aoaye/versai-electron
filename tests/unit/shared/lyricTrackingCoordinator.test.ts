@@ -50,6 +50,62 @@ function transcript(
 }
 
 describe('lyricTrackingCoordinator (VRS-167)', () => {
+  it('cues the next slide from provisional words and withdraws it when they change', () => {
+    let nowMs = 1000
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => nowMs })
+    const bound = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-a-1',
+      songId: 'a',
+      lyrics: '[verse]\nAmazing grace how sweet the sound\nThat saved a wretch like me',
+      slides: [
+        { id: 'page-1', sourceSlideId: 'song-a-1-1', text: 'Amazing grace how sweet the sound' },
+        { id: 'page-2', sourceSlideId: 'song-a-1-1', text: 'That saved a wretch like me' }
+      ]
+    })
+    const [current, next] = bound.document!.slides
+    expect(next?.occurrenceId).toBe(current?.occurrenceId)
+    const committed = 'Amazing grace how sweet the sound'
+    coordinator.ingestTranscript(transcript(committed))
+    expect(coordinator.getSnapshot().tracker?.slideId).toBe(current!.slideId)
+    nowMs += 500
+
+    coordinator.ingestTranscript(transcript(committed, 'that saved', false))
+    expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
+
+    coordinator.ingestTranscript(transcript(committed, 'sweet the sound that saved a', false))
+    const snapshot = coordinator.getSnapshot()
+    expect(snapshot.tracker?.slideId).toBe(current!.slideId)
+    expect(snapshot.followSuggestions.find((s) => s.kind === 'early')?.slideId).toBe(next!.slideId)
+    expect(coordinator.getDiagnostics().traces.at(-1)?.suggestedSlideId).toBe(next!.slideId)
+
+    coordinator.ingestTranscript(transcript(committed, 'that sounds familiar', false))
+    expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
+
+    coordinator.ingestTranscript(transcript(committed, 'that saved a', false))
+    const anchored = coordinator.manualAnchor({ slideId: next!.slideId })
+    expect(anchored.tracker?.slideId).toBe(next!.slideId)
+    expect(anchored.followSuggestions.some((s) => s.kind === 'early')).toBe(false)
+  })
+
+  it('does not cue an identical next-slide phrase from the current lyric', () => {
+    const coordinator = createLyricTrackingCoordinator({ nowMs: () => 1000 })
+    const bound = coordinator.bindLiveSong({
+      serviceRunId: 'run-1',
+      itemId: 'song-a-1',
+      songId: 'a',
+      lyrics: '[chorus]\nHow sweet the sound\nHow sweet the sound forever',
+      slides: [
+        { id: 'page-1', sourceSlideId: 'song-a-1-1', text: 'How sweet the sound' },
+        { id: 'page-2', sourceSlideId: 'song-a-1-1', text: 'How sweet the sound forever' }
+      ]
+    })
+    expect(bound.document?.slides).toHaveLength(2)
+    coordinator.ingestTranscript(transcript('How sweet the sound'))
+    coordinator.ingestTranscript(transcript('How sweet the sound', 'how sweet the sound', false))
+    expect(coordinator.getSnapshot().followSuggestions.some((s) => s.kind === 'early')).toBe(false)
+  })
+
   it('clears tracker position and queues on song switch bind', () => {
     const songB = `[verse]
 Be thou my vision

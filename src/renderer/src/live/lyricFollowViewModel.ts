@@ -83,7 +83,14 @@ export function buildLyricFollowViewModel(
   const current = showCurrentHighlight
     ? (session.followSuggestions.find((s) => s.kind === 'current') ?? null)
     : null
-  const alternatives = session.followSuggestions.filter((s) => s.kind === 'alternative').slice(0, 3)
+  const early = showCurrentHighlight
+    ? session.followSuggestions.find((s) => s.kind === 'early')
+    : undefined
+  const alternatives = session.followSuggestions
+    .filter((s) =>
+      s.kind === 'early' ? s === early : s.kind === 'alternative' && s.slideId !== early?.slideId
+    )
+    .slice(0, 3)
 
   const visible = suggestionsOnlyEnabled && session.health !== 'OFF' && Boolean(session.itemId)
 

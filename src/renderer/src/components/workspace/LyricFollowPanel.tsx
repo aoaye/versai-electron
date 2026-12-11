@@ -209,7 +209,9 @@ export const LyricFollowPanel: React.FC = () => {
                 >
                   <div className="min-w-0">
                     <div className="text-text-primary truncate text-xs font-medium">
-                      {alt.occurrenceLabel}
+                      {alt.kind === 'early'
+                        ? `Likely next · ${alt.occurrenceLabel}`
+                        : alt.occurrenceLabel}
                     </div>
                     <p className="text-text-secondary line-clamp-1 text-[11px]">
                       {alt.linePreview}

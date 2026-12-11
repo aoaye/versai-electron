@@ -42,7 +42,7 @@ export interface LyricFollowSuggestion {
   occurrenceLabel: string
   linePreview: string
   score: number
-  kind: 'current' | 'alternative'
+  kind: 'current' | 'early' | 'alternative'
 }
 
 export interface LyricTrackingSessionSnapshot {
