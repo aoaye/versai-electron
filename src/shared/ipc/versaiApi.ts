@@ -1296,6 +1296,7 @@ export interface VersaiRetrievalApi {
       surface?: 'manual' | 'live'
       limit?: number
       semanticK?: number
+      nearbyVerse?: string
       includeFusionDebug?: boolean
     }
   ) => Promise<IpcResponse<RetrievalSearchResult>>

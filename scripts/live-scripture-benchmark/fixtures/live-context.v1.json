@@ -1,0 +1,277 @@
+[
+  {
+    "id": "alone",
+    "query": "Jesus wept",
+    "expected": [
+      "JHN.11.35"
+    ]
+  },
+  {
+    "id": "conjunction",
+    "query": "And Jesus wept",
+    "expected": [
+      "JHN.11.35"
+    ]
+  },
+  {
+    "id": "intro-alone",
+    "query": "Before we begin this morning please take a moment to find your seat and settle in because the microphone at the front of the room is picking up sound from the back door and the team will close it as soon as everyone is seated",
+    "expected": []
+  },
+  {
+    "id": "intro-same",
+    "query": "Before we begin this morning please take a moment to find your seat and settle in because the microphone at the front of the room is picking up sound from the back door and the team will close it as soon as everyone is seated And Jesus wept",
+    "expected": [
+      "JHN.11.35"
+    ]
+  },
+  {
+    "id": "past-ref-alone",
+    "query": "While the musicians get ready we previously looked at Romans chapter eight verse twenty eight",
+    "expected": [
+      "ROM.8.28"
+    ]
+  },
+  {
+    "id": "past-ref-same",
+    "query": "While the musicians get ready we previously looked at Romans chapter eight verse twenty eight And Jesus wept",
+    "expected": [
+      "JHN.11.35"
+    ]
+  },
+  {
+    "id": "ambiguous-alone",
+    "query": "Fear not",
+    "expected": []
+  },
+  {
+    "id": "ambiguous-context",
+    "query": "The angel said unto her Fear not Mary for thou hast found favour with God",
+    "expected": [
+      "LUK.1.30"
+    ]
+  },
+  {
+    "id": "negative",
+    "query": "Could someone replace the cable on the projector before we start",
+    "expected": []
+  },
+  {
+    "id": "wept-negative",
+    "query": "Mary wept when her train home was cancelled",
+    "expected": []
+  },
+  {
+    "id": "incidental",
+    "query": "the disciples spoke and Jesus wept then went to the mountain to pray",
+    "expected": [],
+    "forbidden": [
+      "JHN.11.35"
+    ]
+  },
+  {
+    "id": "context-first",
+    "query": "Gabriel appeared to a young woman called Mary in Nazareth and he spoke to her",
+    "expected": [
+      "LUK.1.26"
+    ]
+  },
+  {
+    "id": "context-second",
+    "query": "Fear not",
+    "expected": [
+      "LUK.1.30"
+    ]
+  },
+  {
+    "id": "new-ref",
+    "query": "We previously considered Romans 8:28 but today please turn to James chapter one verse five",
+    "expected": [
+      "JAS.1.5"
+    ]
+  },
+  {
+    "id": "exact-second",
+    "query": "Now while the children are making their way to the front of the church let us remember the words pray without ceasing",
+    "expected": [
+      "1TH.5.17"
+    ]
+  },
+  {
+    "id": "dev-topic",
+    "query": "Please find your seats while we adjust our microphones. Be still and know that I am God",
+    "expected": [
+      "PSA.46.10"
+    ]
+  },
+  {
+    "id": "dev-negative",
+    "query": "If the children are ready they can make their way to the back where their teachers are waiting for them please go out through the main doors",
+    "expected": []
+  },
+  {
+    "id": "ambig-narrative",
+    "query": "The singers were not afraid at all as the angel in the Christmas play forgot the next line and everyone laughed",
+    "expected": []
+  },
+  {
+    "id": "reference-list",
+    "query": "We will read Romans eight verse twenty eight and John chapter three verse sixteen",
+    "expected": [
+      "ROM.8.28",
+      "JHN.3.16"
+    ]
+  },
+  {
+    "id": "reg-long-paraphrase",
+    "query": "Sometimes I am anxious about what is ahead of me tomorrow but Jesus taught us that tomorrow will worry about itself and every day already has enough trouble of its own",
+    "expected": [
+      "MAT.6.34"
+    ]
+  },
+  {
+    "id": "exact-early",
+    "query": "Pray without ceasing was the slogan on the tote bag that someone left by the exit doors",
+    "expected": [],
+    "forbidden": [
+      "1TH.5.17"
+    ]
+  },
+  {
+    "id": "control",
+    "query": "The microphone cable needs to be changed",
+    "expected": []
+  },
+  {
+    "id": "transfer-topic",
+    "query": "We will collect the chairs as soon as the team arrives. The Lord is my shepherd I shall not want",
+    "expected": [
+      "PSA.23.1"
+    ]
+  },
+  {
+    "id": "transfer-exact",
+    "query": "The sound team has asked if you can hear us at the back and in a moment we will read rejoice evermore",
+    "expected": [
+      "1TH.5.16"
+    ]
+  },
+  {
+    "id": "transfer-past",
+    "query": "Our last group read Genesis chapter one verse one and the words for this morning are pray without ceasing",
+    "expected": [
+      "1TH.5.17"
+    ]
+  },
+  {
+    "id": "transfer-negative",
+    "query": "Our team will be carrying the large speakers back to the van while you are having your tea so please give them room in the doorway",
+    "expected": []
+  },
+  {
+    "id": "transfer-narrative",
+    "query": "The musician asked the choir to be still and know the tempo before we began rehearsal at the hall",
+    "expected": []
+  },
+  {
+    "id": "transfer-quote-neg",
+    "query": "The line rejoice evermore is misspelled on the poster and the printer has asked us to return it",
+    "expected": [],
+    "forbidden": [
+      "1TH.5.16"
+    ]
+  },
+  {
+    "id": "transfer-paraphrase",
+    "query": "When I feel weak and I cannot manage the work on my own I remember that Christ is the one who gives me strength to do everything",
+    "expected": [
+      "PHP.4.13",
+      "2CO.12.9"
+    ]
+  },
+  {
+    "id": "transfer-explicit",
+    "query": "Our previous talk was about how short life is. Will you turn with me to Isaiah chapter forty verse thirty one",
+    "expected": [
+      "ISA.40.31"
+    ]
+  },
+  {
+    "id": "title",
+    "query": "the film was called And Jesus Wept",
+    "expected": []
+  },
+  {
+    "id": "denial",
+    "query": "he denied that Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "hymn-title",
+    "query": "the choir finished a piece called Rejoice Evermore",
+    "expected": []
+  },
+  {
+    "id": "negation",
+    "query": "The speaker never said Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "spoken-cue",
+    "query": "Our reading today says rejoice evermore",
+    "expected": [
+      "1TH.5.16"
+    ]
+  },
+  {
+    "id": "transfer-denial",
+    "query": "I cannot remember whether the motto was pray without ceasing",
+    "expected": []
+  },
+  {
+    "id": "transfer-quote-intent",
+    "query": "The scripture we are reading today says pray without ceasing",
+    "expected": [
+      "1TH.5.17"
+    ]
+  },
+  {
+    "id": "hypothetical",
+    "query": "What if Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "contrary",
+    "query": "No one believes Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "song-title",
+    "query": "The track we heard on the radio this afternoon was a song about Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "literary",
+    "query": "In her novel the author uses the phrase Jesus wept",
+    "expected": []
+  },
+  {
+    "id": "governing-ref",
+    "query": "Please open John chapter three verse sixteen while we discuss a film called Jesus wept",
+    "expected": [
+      "JHN.3.16"
+    ]
+  },
+  {
+    "id": "transfer-hypothetical",
+    "query": "Suppose the message on the sign read pray without ceasing",
+    "expected": []
+  },
+  {
+    "id": "transfer-current-ref",
+    "query": "Read Matthew chapter five verse nine even if somebody mentioned a book titled rejoice evermore",
+    "expected": [
+      "MAT.5.9"
+    ]
+  }
+]

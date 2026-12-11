@@ -26,6 +26,7 @@ export interface SearchTriggerWindowMeta {
   committedQueryStartOffset: number
   queryWordCount: number
   queryCharCount: number
+  precedingSpeechGapMs?: number
   queryAgeMs: number
   truncationReason: SearchTriggerTruncationReason
 }

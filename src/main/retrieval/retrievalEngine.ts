@@ -1,3 +1,4 @@
+import { inspectLiveWording, incidentalShortVerseIds } from './liveQueryEvidence'
 import { getSqlite } from '../../db/db'
 import { getCanonicalVerse } from '../../db/repositories/canonRepository'
 import {
@@ -49,9 +50,12 @@ export interface RetrievalSearchOptions {
   /** Cancel older queued live embedding work with the same key (VRS-323). */
   supersedeKey?: string
   signal?: AbortSignal
+  nearbyVerse?: string
 }
 
 export interface RetrievalEngineDeps {
+  inspectLiveWording?: typeof inspectLiveWording
+  incidentalShortVerseIds?: typeof incidentalShortVerseIds
   profileFor: (surface: RetrievalSurface) => RetrievalProfile
   parse: typeof parseScriptureReferenceQuery
   parseEmbedded?: typeof parseEmbeddedScriptureReferences
@@ -65,7 +69,7 @@ export interface RetrievalEngineDeps {
   semanticSearch: (
     query: string,
     k: number,
-    options?: { supersedeKey?: string; signal?: AbortSignal }
+    options?: { supersedeKey?: string; signal?: AbortSignal; longLiveQuery?: boolean }
   ) => Promise<SourceHit[] | null>
   getOrdinal: (canonicalVerseId: string) => number | null
   /** Optional preflight — when not ready, skip the semantic wait (VRS-316). */
@@ -198,7 +202,8 @@ export function mapSemanticHitsToVerses(
 export function calibratedSemanticHits(
   hits: VectorIndexHit[],
   modelId: string,
-  matrixSha256?: string
+  matrixSha256?: string,
+  longLiveQuery = false
 ): VectorIndexHit[] {
   if (
     modelId !== 'balanced-bge-small-en' ||
@@ -207,13 +212,14 @@ export function calibratedSemanticHits(
     return hits
   // The index scores unit vectors quantized at 127 per axis. The replay report
   // records the measured separation and the independent transfer cases.
-  return hits.filter((hit) => hit.score >= 0.65 * INT8_QUANT_SCALE ** 2)
+  const floor = longLiveQuery ? 0.69 : 0.65
+  return hits.filter((hit) => hit.score >= floor * INT8_QUANT_SCALE ** 2)
 }
 
 async function semanticToSourceHits(
   query: string,
   k: number,
-  options?: { supersedeKey?: string; signal?: AbortSignal }
+  options?: { supersedeKey?: string; signal?: AbortSignal; longLiveQuery?: boolean }
 ): Promise<SourceHit[] | null> {
   const manager = await getModelManager()
   const service = await getIndexService()
@@ -235,7 +241,8 @@ async function semanticToSourceHits(
   const hits = calibratedSemanticHits(
     service.search(int8, k),
     embedded.modelId,
-    record?.rawChecksum
+    record?.rawChecksum,
+    options?.longLiveQuery
   )
   const mapped = mapSemanticHitsToVerses(hits.map((hit) => hit.canonicalTextId))
   const byText = new Map(hits.map((hit, index) => [hit.canonicalTextId, index + 1] as const))
@@ -339,7 +346,17 @@ export function resolveReferenceCanonicalIds(
 export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngine {
   return {
     async search(options: RetrievalSearchOptions): Promise<RetrievalSearchResult> {
-      const query = options.query.trim()
+      const rawQuery = options.query.trim()
+      // Only a new directive after a contrast supersedes an earlier citation.
+      // Keep ordinary lists of explicitly requested references together.
+      const retarget =
+        options.surface === 'live' &&
+        /\b(?:but|instead|however)\s+(?:(?:today|now|please)\s+)*(?:(?:let us|let's)\s+)?(?:turn|read|look|open)\b/iu.exec(
+          rawQuery
+        )
+      const query = retarget
+        ? rawQuery.slice(retarget.index + retarget[0].length).trim() || rawQuery
+        : rawQuery
       const surface = options.surface ?? 'manual'
       const profile = deps.profileFor(surface)
       const translationIds =
@@ -371,6 +388,63 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       if (rawRefIds.length === 0 && deps.parseEmbedded) {
         const embedded = deps.parseEmbedded(query, options.languageTag)
         rawRefIds = embedded.flatMap((entry) => entry.canonicalIds)
+      }
+      // A current explicit citation takes precedence over a mention, denial, or
+      // ambiguous quotation elsewhere in the utterance. Historical citations
+      // may yield to independently verified wording that follows them.
+      const mentionsPast = /\b(?:previously|earlier|last (?:week|time|group)|yesterday)\b/iu.test(
+        query
+      )
+      const wording =
+        surface === 'live' && (!rawRefIds.length || mentionsPast)
+          ? deps.inspectLiveWording?.(query, translationIds, options.nearbyVerse)
+          : undefined
+      let corroboration: SourceHit[] = []
+      let terminalResult: SemanticRaceResult | undefined
+      const semanticOptions = {
+        supersedeKey: options.supersedeKey ?? 'live-semantic',
+        signal: options.signal
+      }
+      if (wording?.terminalQuery) {
+        const ready = (await deps.getSemanticReadiness?.()) ?? 'ready'
+        if (ready === 'ready') {
+          const outcome = await raceSemanticSearch(
+            deps.semanticSearch(wording.terminalQuery, semanticK, semanticOptions),
+            profile.semanticTimeoutMs
+          )
+          terminalResult = outcome
+          if (outcome.kind === 'ok')
+            corroboration = outcome.hits.filter(
+              (hit) => hit.rank === 1 && hit.canonicalVerseId === wording.exact[0]?.canonicalVerseId
+            )
+        }
+      }
+      const confirmed = wording?.exact.length && (!wording.terminalQuery || corroboration.length)
+      if (
+        wording &&
+        (confirmed || (!rawRefIds.length && (wording.ambiguous || wording.reported)))
+      ) {
+        const hits = [...wording.exact, ...corroboration]
+        return {
+          query,
+          surface,
+          profileVersion: profile.version,
+          candidates: fuseSourceHits(hits, profile.rrfK).map((candidate) => ({
+            ...candidate,
+            verifiedWording: true
+          })),
+          partial: {
+            semantic: false,
+            semanticOutcome: wording.reported
+              ? 'reported_wording'
+              : wording.ambiguous
+                ? 'ambiguous_wording'
+                : 'wording_resolved'
+          },
+          ...(options.includeFusionDebug
+            ? { fusionDebug: buildFusionDebug(hits, profile.rrfK) }
+            : {})
+        }
       }
       // Exact citations have a complete answer. Preserve their order, ranges and gaps,
       // and avoid a semantic neighbor being attached to the verse the operator named.
@@ -411,13 +485,19 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
       } else {
         const liveSupersedeKey =
           options.supersedeKey ?? (surface === 'live' ? 'live-semantic' : undefined)
-        const raced = await raceSemanticSearch(
-          deps.semanticSearch(query, semanticK, {
-            supersedeKey: liveSupersedeKey,
-            signal: options.signal
-          }),
-          profile.semanticTimeoutMs
-        )
+        const raced =
+          wording?.terminalQuery === query.toLowerCase() && terminalResult
+            ? terminalResult
+            : await raceSemanticSearch(
+                deps.semanticSearch(query, semanticK, {
+                  supersedeKey: liveSupersedeKey,
+                  signal: options.signal,
+                  ...(surface === 'live' && query.split(/\s+/u).length >= 24
+                    ? { longLiveQuery: true }
+                    : {})
+                }),
+                profile.semanticTimeoutMs
+              )
         if (raced.kind === 'ok') {
           semanticHits = raced.hits
           semanticOutcome = 'included'
@@ -430,6 +510,14 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
         }
       }
 
+      if (surface === 'live' && deps.incidentalShortVerseIds && semanticHits.length) {
+        const excluded = deps.incidentalShortVerseIds(
+          query,
+          semanticHits.map((hit) => hit.canonicalVerseId),
+          translationIds
+        )
+        semanticHits = semanticHits.filter((hit) => !excluded.has(hit.canonicalVerseId))
+      }
       const fused = fuseSourceHits(
         [...referenceHits, ...lexicalHits, ...semanticHits],
         profile.rrfK,
@@ -471,6 +559,8 @@ export function createRetrievalEngine(deps: RetrievalEngineDeps): RetrievalEngin
 function productionDeps(): RetrievalEngineDeps {
   return {
     profileFor: profileForSurface,
+    inspectLiveWording,
+    incidentalShortVerseIds,
     parse: parseScriptureReferenceQuery,
     parseEmbedded: parseEmbeddedScriptureReferences,
     lexicalSearch: lexicalToSourceHits,

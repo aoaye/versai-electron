@@ -1,0 +1,85 @@
+{
+  "fixture": "fixtures/live-context.v1.json",
+  "arms": [
+    {
+      "arm": "baseline",
+      "revision": "14b57f60",
+      "model": "balanced-bge-small-en",
+      "cases": 44,
+      "ipcCalls": 89,
+      "stabilizedEvents": 50,
+      "firstLookupWithHydrationMs": 43.2,
+      "warmLookupWithHydrationMedianMs": 60.8,
+      "development": {
+        "positive": 15,
+        "correctFirst": 10,
+        "correctWithinFive": 11,
+        "negative": 15,
+        "abstained": 6,
+        "forbidden": 2,
+        "forbiddenAbsent": 0,
+        "displayed": 32,
+        "relevant": 12,
+        "stableWarmRanks": 32,
+        "timed": 10,
+        "p50": 66,
+        "p95": 115
+      },
+      "transfer": {
+        "positive": 7,
+        "correctFirst": 4,
+        "correctWithinFive": 4,
+        "negative": 4,
+        "abstained": 2,
+        "forbidden": 1,
+        "forbiddenAbsent": 1,
+        "displayed": 8,
+        "relevant": 4,
+        "stableWarmRanks": 12,
+        "timed": 3,
+        "p50": 25,
+        "p95": 70
+      }
+    },
+    {
+      "arm": "candidate",
+      "revision": "b31c6c4b",
+      "model": "balanced-bge-small-en",
+      "cases": 44,
+      "ipcCalls": 89,
+      "stabilizedEvents": 50,
+      "firstLookupWithHydrationMs": 69,
+      "warmLookupWithHydrationMedianMs": 10.5,
+      "development": {
+        "positive": 15,
+        "correctFirst": 15,
+        "correctWithinFive": 15,
+        "negative": 15,
+        "abstained": 15,
+        "forbidden": 2,
+        "forbiddenAbsent": 2,
+        "displayed": 16,
+        "relevant": 16,
+        "stableWarmRanks": 32,
+        "timed": 14,
+        "p50": 27,
+        "p95": 70
+      },
+      "transfer": {
+        "positive": 7,
+        "correctFirst": 7,
+        "correctWithinFive": 7,
+        "negative": 4,
+        "abstained": 4,
+        "forbidden": 1,
+        "forbiddenAbsent": 1,
+        "displayed": 7,
+        "relevant": 7,
+        "stableWarmRanks": 12,
+        "timed": 7,
+        "p50": 24,
+        "p95": 54
+      }
+    }
+  ]
+}

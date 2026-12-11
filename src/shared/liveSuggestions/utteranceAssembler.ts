@@ -154,8 +154,11 @@ export class UtteranceAssembler {
     const pauseThreshold = this.estimatedPauseMs * this.config.pauseThresholdMultiplier
     const sinceSpeech = now - this.lastSpeechActivityMs
     const sinceTrigger = now - this.lastTriggerMs
+    const freshCommitted = committed.startsWith(this.lastCommitted)
+      ? committed.slice(this.lastCommitted.length)
+      : committed
     const hasReferenceCue =
-      (committedChanged && PROVISIONAL_REFERENCE_CUE_RE.test(committed)) ||
+      (committedChanged && PROVISIONAL_REFERENCE_CUE_RE.test(freshCommitted)) ||
       (provisionalChanged && PROVISIONAL_REFERENCE_CUE_RE.test(provisional))
 
     let reason: SearchTriggerReason | null = null
@@ -228,6 +231,9 @@ export class UtteranceAssembler {
       atMs: now,
       reason,
       window: {
+        ...(snapshot.retrieval.precedingSpeechGapMs !== undefined
+          ? { precedingSpeechGapMs: snapshot.retrieval.precedingSpeechGapMs }
+          : {}),
         committedLength: committed.length,
         provisionalLength: provisional.length,
         estimatedPauseMs: Math.round(this.estimatedPauseMs),

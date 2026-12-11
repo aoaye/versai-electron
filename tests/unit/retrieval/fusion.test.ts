@@ -50,6 +50,16 @@ describe('fusion', () => {
     const hits = [score(0.75), score(0.5)]
     const digest = 'caa81676ddd94f6d473f76725d4f0230f33a2649f4d2ce35156984fc2516073e'
     expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', digest)).toEqual(hits.slice(0, 1))
+    const borderline = [score(0.7), score(0.677)]
+    expect(calibratedSemanticHits(borderline, 'balanced-bge-small-en', digest, true)).toEqual(
+      borderline.slice(0, 1)
+    )
+    expect(calibratedSemanticHits(borderline, 'balanced-bge-small-en', digest, false)).toEqual(
+      borderline
+    )
+    expect(calibratedSemanticHits(borderline, 'fast-minilm-l6-v2', digest, true)).toEqual(
+      borderline
+    )
     expect(calibratedSemanticHits(hits, 'fast-minilm-l6-v2', digest)).toEqual(hits)
     expect(calibratedSemanticHits(hits, 'accurate-embeddinggemma-300m', digest)).toEqual(hits)
     expect(calibratedSemanticHits(hits, 'balanced-bge-small-en', 'other')).toEqual(hits)

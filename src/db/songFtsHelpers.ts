@@ -36,6 +36,7 @@ export function buildFtsMatchQuery(raw: string): string | null {
 
   if (tokens.length === 0) return null
 
-  // Prefix match each token so partial typing still hits; quote tokens with '-' or "'" for FTS5.
-  return tokens.map((t) => (/[-']/.test(t) ? `"${t}"*` : `${t}*`)).join(' AND ')
+  // Every token is literal user text, including FTS keywords such as AND and OR.
+  // Keep the prefix operator outside the quoted token so incomplete words still match.
+  return tokens.map((token) => `"${token}"*`).join(' AND ')
 }
