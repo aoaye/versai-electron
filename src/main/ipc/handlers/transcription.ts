@@ -8,7 +8,6 @@ import type { TranscriptionContextLayers } from '../../../shared/transcriptionCo
 import type { StabilizedTranscriptSnapshot } from '../../../shared/transcriptStabilization'
 import { getTranscriptionHost } from '../../transcription/transcriptionHost'
 import { getTranscriptStabilizer } from '../../transcription/transcriptStabilizer'
-import { getTranscriptDisplayPolisher } from '../../transcription/transcriptDisplayPolisher'
 import { getAppSettings } from '../../store'
 import {
   feedLyricTrackingTranscript,
@@ -96,20 +95,9 @@ function broadcastStabilized(snapshot: StabilizedTranscriptSnapshot): void {
   feedPhaseRecognitionTranscript(snapshot)
 }
 
-function broadcastDisplayOnlyStabilized(snapshot: StabilizedTranscriptSnapshot): void {
-  const main = getMainWindow()
-  if (main && !main.isDestroyed()) {
-    main.webContents.send('transcription:stabilized', snapshot)
-  }
-}
-
 export function registerTranscriptionHandlers(): void {
   const host = getTranscriptionHost()
   const stabilizer = getTranscriptStabilizer()
-  const polisher = getTranscriptDisplayPolisher()
-  polisher.setPolishedListener((polishedSnap) => {
-    broadcastDisplayOnlyStabilized(polishedSnap)
-  })
   host.onStatus((status) => {
     const main = getMainWindow()
     if (main && !main.isDestroyed()) main.webContents.send('transcription:status', status)
@@ -125,7 +113,6 @@ export function registerTranscriptionHandlers(): void {
         pendingPersistence = pendingPersistence
           .then(() => persist())
           .catch((err) => console.warn('[transcript-persist] failed to persist revision', err))
-        void polisher.polishRevision(snap)
       }
     }
   })

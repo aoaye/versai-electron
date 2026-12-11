@@ -75,14 +75,7 @@ export const SETTINGS_SEARCH_INDEX: SettingsSearchEntry[] = [
     id: 'system-performance-mode',
     section: 'general',
     label: 'System Performance Mode',
-    keywords: [
-      'system performance',
-      'performance mode',
-      'quality',
-      'low power',
-      'balanced',
-      'slm polish'
-    ]
+    keywords: ['system performance', 'performance mode', 'quality', 'low power', 'balanced']
   },
   {
     id: 'recent-projects',

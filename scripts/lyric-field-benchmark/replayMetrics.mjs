@@ -1,7 +1,7 @@
 /** Build the same split deck for packaged replay and transcript-only diagnostics. */
 export function replayDeck(recording) {
   const sections = Map.groupBy(
-    recording.spans.filter((span) => span.kind === 'lyric'),
+    (recording.arrangement ?? recording.spans).filter((span) => span.kind === 'lyric'),
     (span) => span.occurrence
   )
   const lyrics =
@@ -24,7 +24,18 @@ export function replayDeck(recording) {
 }
 
 /** Integrate the visible cues over labelled time. Unknown gaps have no target. */
-export function scoreCues(spans, suggestions) {
+export function scoreCues(spans, suggestions, arrangement = spans) {
+  const pageLines = Map.groupBy(
+    arrangement.filter((row) => row.kind === 'lyric'),
+    (row) => row.slide
+  )
+  const pageText = new Map(
+    [...pageLines].map(([id, lines]) => [
+      id,
+      lines.map((line) => line.referenceText?.trim().toLowerCase()).join('\n')
+    ])
+  )
+  let sameWordsOtherOccurrenceMs = 0
   const earlyOutsideLabel = suggestions.filter((event, index) => {
     if (!event.early || event.early === suggestions[index - 1]?.early) return false
     const span = spans.find((s) => s.startMs <= event.atMs && event.atMs < s.endMs)
@@ -35,6 +46,7 @@ export function scoreCues(spans, suggestions) {
   const slides = new Map()
   let correctDurationMs = 0
   let currentCorrectDurationMs = 0
+  let wrongCurrentDurationMs = 0
   let falseCueDurationMs = 0
   let negativeDurationMs = 0
   let labelledDurationMs = 0
@@ -53,6 +65,13 @@ export function scoreCues(spans, suggestions) {
       const start = Math.max(span.startMs, event.atMs)
       const end = Math.min(span.endMs, suggestions[index + 1]?.atMs ?? span.endMs)
       if (end <= start) continue
+      if (lyric && event.current && event.current !== span.slide) {
+        wrongCurrentDurationMs += end - start
+        const expected = pageText.get(span.slide)
+        if (expected?.trim() && pageText.get(event.current) === expected) {
+          sameWordsOtherOccurrenceMs += end - start
+        }
+      }
       if (!lyric) {
         falseCueDurationMs += end - start
       } else if (span.slide === event.current || span.slide === event.early) {
@@ -68,8 +87,26 @@ export function scoreCues(spans, suggestions) {
     firstCorrect: [...slides.values()],
     correctDurationMs,
     currentCorrectDurationMs,
+    wrongCurrentDurationMs,
+    sameWordsOtherOccurrenceMs,
     labelledDurationMs,
     falseCueDurationMs,
     negativeDurationMs
+  }
+}
+
+/** Score the part after a known rehearsal jump, retaining any cue already visible at the cut. */
+export function scoreRecovery(recording, suggestions) {
+  if (recording.jumpMs == null) return undefined
+  const spans = recording.spans
+    .filter((span) => span.endMs > recording.jumpMs)
+    .map((span) => ({ ...span, startMs: Math.max(span.startMs, recording.jumpMs) }))
+  const score = scoreCues(spans, suggestions, recording.arrangement ?? recording.spans)
+  const arrivals = score.firstCorrect.filter((slide) => slide.delayMs !== null)
+  return {
+    ...score,
+    firstCorrectAfterJumpMs: arrivals.length
+      ? Math.min(...arrivals.map((slide) => slide.startMs + slide.delayMs)) - recording.jumpMs
+      : null
   }
 }

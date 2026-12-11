@@ -180,7 +180,7 @@ export const GeneralSection: React.FC<GeneralSectionProps> = ({
         <SettingsRow id="system-performance-mode" visible={show('system-performance-mode')}>
           <SettingsFieldLabel
             label="System Performance Mode"
-            tooltip="Quality enables full live speech accuracy and AI polish; Balanced fits most services; Low Power saves CPU and battery."
+            tooltip="Quality prioritizes speech accuracy. Balanced fits most services. Low Power reduces CPU and battery use."
           />
           <SegmentedControl
             aria-label="System performance mode"
