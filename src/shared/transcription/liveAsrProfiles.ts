@@ -1,3 +1,4 @@
+import { ASR_PACKS, ASR_PACK_IDS, isAsrPackId } from './modelPacks'
 import type { StabilizationPolicyId } from '../transcriptStabilization'
 import { AUDIO_SAMPLE_RATE } from '../audioCapture'
 import type {
@@ -139,6 +140,24 @@ const PROFILES: LiveAsrProfile[] = [
   }
 ]
 
+for (const id of ASR_PACK_IDS) {
+  PROFILES.push({
+    ...PROFILES[0],
+    id,
+    backendId: id,
+    modelId: ASR_PACKS[id].modelId,
+    windowMs: 560,
+    hopMs: 560,
+    minWindowMs: 20,
+    hypothesisContract: id === 'qwen-mixed' ? 'cumulative-utterance' : 'streaming-incremental',
+    policy: id === 'qwen-mixed' ? 'vad-gated-decode-once' : 'windowed',
+    notes:
+      id === 'qwen-mixed'
+        ? 'English–Mandarin utterance-end decoding'
+        : 'Streaming transducer with 560 ms chunks'
+  })
+}
+
 const profileById = new Map(PROFILES.map((profile) => [profile.id, profile]))
 
 export function listLiveAsrProfiles(): LiveAsrProfile[] {
@@ -160,6 +179,7 @@ export function resolveLiveAsrProfile(profileId?: string): LiveAsrProfile {
 export function liveAsrProfileForBackend(
   backend: LiveTranscriptionBackendId = 'zipformer-en'
 ): LiveAsrProfile {
+  if (isAsrPackId(backend)) return resolveLiveAsrProfile(backend)
   if (backend === 'moonshine-base') {
     return resolveLiveAsrProfile('moonshine-base-unified-2000-v1')
   }

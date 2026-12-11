@@ -50,21 +50,18 @@ export async function createTransformersEmbeddingEngine(
   modelId: string,
   options: CreateTransformersEngineOptions = {}
 ): Promise<EmbeddingEngine> {
-  let pipeline: (
+  type FeaturePipelineFactory = (
     task: string,
     model: string,
     options?: { dtype?: string; device?: string }
   ) => Promise<FeatureExtractionPipeline>
-  try {
-    const transformers = await importHuggingfaceTransformers()
-    pipeline = transformers.pipeline as typeof pipeline
-  } catch (error: unknown) {
-    throw wrapTransformersLoadError('Embedding', error)
-  }
-
-  const extractor = await createDevicePipeline('Embeddings · ' + modelId, (device) =>
-    pipeline('feature-extraction', modelId, { dtype: 'q8', device })
-  )
+  const extractor = await createDevicePipeline('Embeddings · ' + modelId, async (device) => {
+    const transformers = await importHuggingfaceTransformers(device).catch((error) => {
+      throw wrapTransformersLoadError('Embedding', error)
+    })
+    const pipeline = transformers.pipeline as FeaturePipelineFactory
+    return pipeline('feature-extraction', modelId, { dtype: 'q8', device })
+  })
   const nativeDimension =
     options.nativeDimension ?? (modelId.toLowerCase().includes('embeddinggemma') ? 768 : 384)
   const crossLingual =

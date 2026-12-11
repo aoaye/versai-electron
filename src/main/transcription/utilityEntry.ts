@@ -1,3 +1,5 @@
+import { PackedAsrEngine } from './packedAsrEngine'
+import { isAsrPackId } from '../../shared/transcription/modelPacks'
 import { parentPort } from 'node:worker_threads'
 import { ZIPFORMER_EN_BACKEND_ID, type TranscriptionEngine } from '../../shared/transcription'
 import type { TranscriptionContext } from '../../shared/transcriptionContext'
@@ -96,8 +98,9 @@ async function handle(message: HostToUtility): Promise<void> {
       unsubHypothesis?.()
       unsubHypothesis = null
       await activeEngine?.stop()
-      activeEngine =
-        message.config.backendId === ZIPFORMER_EN_BACKEND_ID
+      activeEngine = isAsrPackId(message.config.backendId)
+        ? new PackedAsrEngine(message.config.backendId, message.config.packDirectory)
+        : message.config.backendId === ZIPFORMER_EN_BACKEND_ID
           ? new SherpaZipformerEngine()
           : createMoonshineWithScheduler()
       unsubHypothesis = activeEngine.onHypothesis((hypothesis) => {

@@ -30,6 +30,7 @@
     "pretest:unit": "node scripts/ensure-sqlite-native-bindings.mjs",
     "test:unit": "jest --coverage tests/unit",
     "pretest:e2e": "node scripts/ensure-sqlite-native-bindings.mjs",
+    "test:packaged-inference": "node scripts/smoke-packaged-inference.mjs",
     "test:e2e": "playwright test",
     "spike:transcribe": "npm --prefix scripts/transcribe-spike run spike --",
     "spike:structured-generation": "npm --prefix scripts/structured-generation-spike run spike --",

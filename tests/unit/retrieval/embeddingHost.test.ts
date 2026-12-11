@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import {
   EmbeddingHost,
   resolveEmbeddingUtilityPath
@@ -42,9 +43,9 @@ function createFakeChild(
 }
 
 describe('EmbeddingHost (CLN-13)', () => {
-  it('rewrites app.asar to app.asar.unpacked in resolveEmbeddingUtilityPath', () => {
+  it('preserves the archive package lookup path for embedding workers', () => {
     const packed = '/app/resources/app.asar/out/main'
-    expect(resolveEmbeddingUtilityPath(packed)).toContain('app.asar.unpacked')
+    expect(resolveEmbeddingUtilityPath(packed)).toBe(join(packed, 'embeddingUtility.js'))
     expect(resolveEmbeddingUtilityPath('/tmp/out/main')).toMatch(/embeddingUtility\.js$/)
   })
 

@@ -1,3 +1,5 @@
+import { PackedAsrEngine } from './packedAsrEngine'
+import { isAsrPackId } from '../../shared/transcription/modelPacks'
 import {
   getElectronUtilityFork,
   resolveUtilityModulePath,
@@ -223,7 +225,7 @@ export class TranscriptionHost {
 
   private async startInProcess(): Promise<void> {
     let active = false
-    const engine =
+    const engine: TranscriptionEngine =
       this.options.createEngine?.((message) => {
         if (!active || this.engine !== engine) return
         this.error = message
@@ -231,10 +233,12 @@ export class TranscriptionHost {
         this.publishStatus()
         void this.detach()
       }) ??
-      (!hasTranscriptionBackend(this.config.backendId) &&
-      this.config.backendId === ZIPFORMER_EN_BACKEND_ID
-        ? new SherpaZipformerEngine()
-        : createTranscriptionBackend(this.config.backendId))
+      (isAsrPackId(this.config.backendId)
+        ? new PackedAsrEngine(this.config.backendId, this.config.packDirectory)
+        : !hasTranscriptionBackend(this.config.backendId) &&
+            this.config.backendId === ZIPFORMER_EN_BACKEND_ID
+          ? new SherpaZipformerEngine()
+          : createTranscriptionBackend(this.config.backendId))
     await engine.updateContext?.(this.contextStack.getContext())
     await engine.start(this.config)
     this.engine = engine

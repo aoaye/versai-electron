@@ -1,4 +1,8 @@
-import { ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { join } from 'node:path'
+import { ASR_PACKS, isAsrPackId } from '../../../shared/transcription/modelPacks'
+import { ZIPFORMER_EN_BACKEND_ID, liveTranscriptionProfile } from '../../../shared/transcription'
+import { asrPackDirectory, listAsrPacks, installAsrPack } from '../../transcription/packInstaller'
+import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { getMainWindow } from '../../windowManager'
 import { wrapHandler } from '../wrapHandler'
@@ -117,16 +121,50 @@ export function registerTranscriptionHandlers(): void {
     }
   })
 
+  const packRoot = (): string => join(app.getPath('userData'), 'models', 'asr')
+  ipcMain.handle('transcription:list-packs', async (event: IpcMainInvokeEvent) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => listAsrPacks(packRoot()))(event)
+  })
+  ipcMain.handle('transcription:install-pack', async (event: IpcMainInvokeEvent, id: unknown) => {
+    if (!isOperatorSender(event)) return unauthorized()
+    return wrapHandler(async () => {
+      if (!isAsrPackId(id)) throw new Error('Unknown transcription pack')
+      await installAsrPack(packRoot(), id)
+      return listAsrPacks(packRoot())
+    })(event)
+  })
+
+  let startGeneration = 0
   ipcMain.handle('transcription:start', async (event: IpcMainInvokeEvent, raw?: unknown) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
       const parsed = parseConfig(raw)
+      const generation = ++startGeneration
       const performanceMode =
         parsed?.performanceMode ?? getAppSettings().performanceMode ?? 'balanced'
+      const requested = parsed?.backendId
+      const automaticQuality =
+        performanceMode === 'quality' && (!requested || requested === ZIPFORMER_EN_BACKEND_ID)
+      const installedPacks =
+        automaticQuality || isAsrPackId(requested) ? await listAsrPacks(packRoot()) : []
+      if (generation !== startGeneration) return host.getStatus()
+      const packId = isAsrPackId(requested)
+        ? requested
+        : automaticQuality &&
+            installedPacks.some((entry) => entry.id === 'nemotron-en' && entry.installed)
+          ? 'nemotron-en'
+          : undefined
+      if (packId && !installedPacks.some((entry) => entry.id === packId && entry.installed)) {
+        throw new Error(
+          'Download this transcription pack in Settings → Audio before starting capture.'
+        )
+      }
+      const pack = packId && ASR_PACKS[packId]
       const selection = selectTranscriptionLanguageProfile(
-        parsed?.spokenLanguage ?? { mode: 'fixed', language: 'en' },
+        parsed?.spokenLanguage ?? pack?.language ?? { mode: 'fixed', language: 'en' },
         [
-          {
+          pack?.capability ?? {
             id: parsed?.profileId ?? 'local-english',
             languages: ['en'],
             autoDetect: false,
@@ -141,15 +179,22 @@ export function registerTranscriptionHandlers(): void {
             : 'No installed transcription profile supports the selected spoken language'
         )
       }
-      await getTranscriptionHost().start({
+      await host.start({
         ...parsed,
+        ...(packId
+          ? {
+              ...liveTranscriptionProfile(packId),
+              packDirectory: asrPackDirectory(packRoot(), packId)
+            }
+          : {}),
         performanceMode,
         spokenLanguage: selection.spokenLanguage
       })
-      const status = getTranscriptionHost().getStatus()
+      const status = host.getStatus()
+      if (generation !== startGeneration) return status
       const policyId =
-        parsed?.stabilizationPolicyId ??
-        (status.backendId === 'zipformer-en-sherpa' ? 'streaming-direct' : 'local-agreement-2')
+        (pack ? 'streaming-direct' : parsed?.stabilizationPolicyId) ??
+        (status.backendId === ZIPFORMER_EN_BACKEND_ID ? 'streaming-direct' : 'local-agreement-2')
       broadcastStabilized(getTranscriptStabilizer().setPolicy(policyId))
       return status
     })(event)
@@ -158,7 +203,9 @@ export function registerTranscriptionHandlers(): void {
   ipcMain.handle('transcription:stop', async (event: IpcMainInvokeEvent) => {
     if (!isOperatorSender(event)) return unauthorized()
     return wrapHandler(async () => {
-      await getTranscriptionHost().stop()
+      const generation = ++startGeneration
+      await host.stop()
+      if (generation !== startGeneration) return host.getStatus()
       broadcastStabilized(getTranscriptStabilizer().reset())
       getLyricTrackingCoordinator().degrade('transcription_stopped')
       return getTranscriptionHost().getStatus()

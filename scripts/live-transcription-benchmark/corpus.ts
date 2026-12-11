@@ -12,6 +12,8 @@ import {
   SherpaZipformerEngine,
   type ZipformerFinalizationTrace
 } from '../../src/main/transcription/sherpaZipformerEngine'
+import { PackedAsrEngine } from '../../src/main/transcription/packedAsrEngine'
+import { ASR_PACKS, isAsrPackId } from '../../src/shared/transcription/modelPacks'
 import { TranscriptStabilizer } from '../../src/main/transcription/transcriptStabilizer'
 import {
   resolveWhisperSecondPassModelDir,
@@ -371,7 +373,7 @@ async function replay(
   }
 }
 
-async function english(
+async function desktopReplay(
   clips: Clip[],
   mode: Mode,
   hotwordsDir: string,
@@ -392,7 +394,14 @@ async function english(
   const gateway = new AudioCaptureGateway()
   gateway.setConsumer(vad.consumeFrame)
   vad.subscribePcm((pcm, timing) => engine.pushAudio(pcm16ToFloat32(pcm), timing))
-  await engine.start(defaultTranscriptionConfig({ performanceMode: mode }))
+  await engine.start(
+    defaultTranscriptionConfig({
+      performanceMode: mode,
+      ...(isAsrPackId(engine.id)
+        ? { backendId: engine.id, spokenLanguage: ASR_PACKS[engine.id].language }
+        : {})
+    })
+  )
   try {
     const results: ClipResult[] = []
     for (const clip of clips) {
@@ -538,6 +547,8 @@ async function main(): Promise<void> {
       manifest: { type: 'string' },
       out: { type: 'string' },
       'whisper-base': { type: 'string' },
+      'asr-pack': { type: 'string' },
+      'asr-pack-dir': { type: 'string' },
       gate: { type: 'boolean' },
       stages: { type: 'boolean' },
       'whisper-only': { type: 'boolean' },
@@ -569,7 +580,12 @@ async function main(): Promise<void> {
   if (values['whisper-small-final-only'] && !values['whisper-small-en']) {
     throw new Error('--whisper-small-final-only requires --whisper-small-en')
   }
-  if (!resolveWhisperSecondPassModelDir())
+  const pack = values['asr-pack']
+  if (Boolean(pack) !== Boolean(values['asr-pack-dir']) || (pack && !isAsrPackId(pack)))
+    throw new Error(
+      'Provide --asr-pack <nemotron-en|nemotron-multi|qwen-mixed> and --asr-pack-dir <verified-directory>'
+    )
+  if (!values['skip-baselines'] && !resolveWhisperSecondPassModelDir())
     throw new Error('Bundled Whisper Tiny English is required for the Balanced comparison')
   if (values['hybrid-deadline'] && !values['whisper-cpp-server']) {
     throw new Error('--hybrid-deadline requires --whisper-cpp-server and --whisper-cpp-model')
@@ -578,13 +594,15 @@ async function main(): Promise<void> {
     throw new Error('--streaming-hotwords requires --streaming-beam')
   const { clips, sha256 } = loadCorpus(values.manifest)
   const englishClips = clips.filter(({ language }) => /^en(?:-|$)/.test(language))
-  if (!englishClips.length && (!values['skip-baselines'] || !values['whisper-base']))
-    throw new Error('Provide English clips or select --skip-baselines with --whisper-base')
+  if (!englishClips.length && (!values['skip-baselines'] || !(values['whisper-base'] || pack)))
+    throw new Error(
+      'Provide English clips or select --skip-baselines with --whisper-base or --asr-pack'
+    )
   const temp = mkdtempSync(join(tmpdir(), 'versai-corpus-'))
   try {
     const runs: Record<string, ClipResult[]> = {}
     if (!values['skip-baselines']) {
-      runs['zipformer-low-power'] = await english(
+      runs['zipformer-low-power'] = await desktopReplay(
         englishClips,
         'low-power',
         temp,
@@ -592,7 +610,7 @@ async function main(): Promise<void> {
         undefined,
         values.paced
       )
-      runs['zipformer-balanced'] = await english(
+      runs['zipformer-balanced'] = await desktopReplay(
         englishClips,
         'balanced',
         temp,
@@ -604,7 +622,7 @@ async function main(): Promise<void> {
     if (values['whisper-only']) {
       const decoder = new WhisperSecondPassFinalizer()
       for (const hopMs of [1000, 2000]) {
-        runs[`whisper-tiny-en-only-${hopMs}ms`] = await english(
+        runs[`whisper-tiny-en-only-${hopMs}ms`] = await desktopReplay(
           englishClips,
           'balanced',
           temp,
@@ -618,7 +636,7 @@ async function main(): Promise<void> {
       const finalOnly = values['whisper-small-final-only']
       const hopMs = finalOnly ? WHISPER_REPLAY_WINDOW_MS : 2000
       runs[finalOnly ? 'whisper-small-en-only-final' : 'whisper-small-en-only-2000ms'] =
-        await english(
+        await desktopReplay(
           englishClips,
           'balanced',
           temp,
@@ -671,7 +689,14 @@ async function main(): Promise<void> {
             }
           ]
           for (const { id, engine } of candidates) {
-            runs[id] = await english(englishClips, 'balanced', temp, false, engine, values.paced)
+            runs[id] = await desktopReplay(
+              englishClips,
+              'balanced',
+              temp,
+              false,
+              engine,
+              values.paced
+            )
             sidecarResources[id] = {
               modelBytes: modelDownloadBytes,
               peakRssBytes: peakRssBytes?.(),
@@ -703,7 +728,7 @@ async function main(): Promise<void> {
       const minSilenceMs = readInteger('streaming-silence-ms', 1)
       const beam = readInteger('streaming-beam', 2)
       const continuous = values['streaming-continuous']
-      runs[id] = await english(
+      runs[id] = await desktopReplay(
         englishClips,
         'low-power',
         temp,
@@ -719,8 +744,30 @@ async function main(): Promise<void> {
         { continuous, preRollMs, minSilenceMs }
       )
     }
+    if (isAsrPackId(pack) && values['asr-pack-dir']) {
+      const covered = clips.filter(({ language }) => {
+        if (pack === 'nemotron-en') return /^en(?:-|$)/.test(language)
+        const tags = language.split('+').map((tag) => new Intl.Locale(tag).language)
+        if (tags.length > 1) return tags.length === 2 && tags.includes('en') && tags.includes('zh')
+        return ASR_PACKS[pack].capability.languages.includes(tags[0])
+      })
+      if (!covered.length) throw new Error('No matching clips for this transcription pack')
+      runs[pack] = await desktopReplay(
+        covered,
+        'quality',
+        temp,
+        false,
+        new PackedAsrEngine(pack, resolve(values['asr-pack-dir'])),
+        values.paced
+      )
+    }
     if (values.stages) {
-      runs['zipformer-quality-before-qwen'] = await english(englishClips, 'quality', temp, true)
+      runs['zipformer-quality-before-qwen'] = await desktopReplay(
+        englishClips,
+        'quality',
+        temp,
+        true
+      )
     }
     if (values['whisper-base']) {
       const model = resolve(values['whisper-base'])

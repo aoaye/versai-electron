@@ -1,3 +1,4 @@
+import type { AsrPackId, AsrPackStatus } from '../transcription/modelPacks'
 import type { AudioCaptureStats } from '../audioCapture'
 import type { VadSnapshot } from '../audioVad'
 import type {
@@ -317,6 +318,8 @@ export interface VersaiAudioApi {
 }
 
 export interface VersaiTranscriptionApi {
+  listPacks: () => Promise<IpcResponse<AsrPackStatus[]>>
+  installPack: (id: AsrPackId) => Promise<IpcResponse<AsrPackStatus[]>>
   start: (config?: Partial<TranscriptionConfig>) => Promise<IpcResponse<TranscriptionStatus>>
   stop: () => Promise<IpcResponse<TranscriptionStatus>>
   getStatus: () => Promise<IpcResponse<TranscriptionStatus>>

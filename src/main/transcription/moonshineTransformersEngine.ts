@@ -35,7 +35,7 @@ function textFromAsrResult(result: unknown): string {
 }
 
 export const createTransformersAsr: CreateAsrFn = async (config) => {
-  let pipeline: (
+  type AsrPipelineFactory = (
     task: 'automatic-speech-recognition',
     model: string,
     options: { device: string }
@@ -44,17 +44,14 @@ export const createTransformersAsr: CreateAsrFn = async (config) => {
       dispose?: () => Promise<unknown>
     }
   >
-  try {
-    const transformers = await importHuggingfaceTransformers()
-    pipeline = transformers.pipeline as typeof pipeline
-  } catch (error: unknown) {
-    throw wrapTransformersLoadError('Transcription', error)
-  }
-
-  const load = (): Promise<DevicePipeline<Awaited<ReturnType<typeof pipeline>>>> =>
-    createDevicePipeline('Speech · ' + config.modelId, (device) =>
-      pipeline('automatic-speech-recognition', config.modelId, { device })
-    )
+  const load = (): Promise<DevicePipeline<Awaited<ReturnType<AsrPipelineFactory>>>> =>
+    createDevicePipeline('Speech · ' + config.modelId, async (device) => {
+      const transformers = await importHuggingfaceTransformers(device).catch((error) => {
+        throw wrapTransformersLoadError('Transcription', error)
+      })
+      const pipeline = transformers.pipeline as AsrPipelineFactory
+      return pipeline('automatic-speech-recognition', config.modelId, { device })
+    })
   let asr
   try {
     asr = await load()
